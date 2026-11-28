@@ -2,7 +2,7 @@
 param()
 
 # Self-tests of the native-run transaction rules (scripts/runtime/FlightLab.Common.ps1) against disposable stand-ins:
-# a temporary lab, owner profile, owner installation, Steam userdata, sibling-lab lock, contender process (PING.EXE)
+# a temporary lab, owner profile, owner installation, Steam userdata, sibling-lab lock, contender process (a uniquely named copy of PING.EXE)
 # and HKCU registry key. Never touches the real lab, game copy, owner state or registry settings. Emits PASS/FAIL lines
 # and a RESULT line.
 . (Join-Path $PSScriptRoot '..\..\scripts\runtime\FlightLab.Common.ps1')
@@ -11,6 +11,13 @@ $ErrorActionPreference = 'Stop'
 $root = Join-Path ([IO.Path]::GetTempPath()) ('kmf-selftest-' + [guid]::NewGuid().ToString('N'))
 $registryName = 'KMFlightSelfTest\' + [guid]::NewGuid().ToString('N')
 $reservationMutex = 'Global\KingmakerNativeTest.SelfTest.' + [guid]::NewGuid().ToString('N')
+# The stand-in contender is PING.EXE under a name private to this run, so other processes on the machine (another
+# suite's PING, for instance) never count as contention here.
+$standInName = 'kmfcontender' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+$standInDirectory = Join-Path ([IO.Path]::GetTempPath()) ('kmf-standin-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Force -Path $standInDirectory | Out-Null
+$standIn = Join-Path $standInDirectory ($standInName + '.exe')
+Copy-Item -LiteralPath (Join-Path $env:WINDIR 'System32\PING.EXE') -Destination $standIn
 $results = New-Object System.Collections.Generic.List[string]
 $contenders = New-Object System.Collections.Generic.List[System.Diagnostics.Process]
 
@@ -32,7 +39,7 @@ function New-FakeLab([string] $Name = 'lab') {
         TestData = Join-Path $root 'owner\LocalLow\KMFlightTest\Pathfinder Kingmaker'
         SteamUserdata = Join-Path $root 'owner\steam\userdata'
         ForeignLocks = @(Join-Path $root 'sibling\runtime-state\active-transaction.lock')
-        ProcessNames = @('PING')
+        ProcessNames = @($standInName)
         # The same convention as production, under a name and path private to this self-test run.
         Reservation = [pscustomobject]@{ MutexName = $reservationMutex; RecordPath = Join-Path $root 'programdata\KingmakerNativeTest\reservation.v1.json' }
     }
@@ -63,7 +70,7 @@ function Stop-Contenders {
 }
 
 function Start-Contender {
-    $process = Start-Process -FilePath (Join-Path $env:WINDIR 'System32\PING.EXE') -ArgumentList @('-n', '60', '127.0.0.1') -WindowStyle Hidden -PassThru
+    $process = Start-Process -FilePath $standIn -ArgumentList @('-n', '60', '127.0.0.1') -WindowStyle Hidden -PassThru
     $contenders.Add($process)
     Start-Sleep -Milliseconds 300
     return $process
@@ -186,7 +193,7 @@ function Set-ReservationRecord($lab, [string] $Holder, [int] $HolderProcessId, [
 }
 
 function Get-DeadProcessId {
-    $process = Start-Process -FilePath (Join-Path $env:WINDIR 'System32\PING.EXE') -ArgumentList @('-n', '1', '127.0.0.1') -WindowStyle Hidden -PassThru
+    $process = Start-Process -FilePath $standIn -ArgumentList @('-n', '1', '127.0.0.1') -WindowStyle Hidden -PassThru
     [void] $process.WaitForExit(10000)
     return $process.Id
 }
@@ -211,7 +218,7 @@ try {
     Test-Case 'a contender already running stops Flight at entry' {
         param($lab)
         [void] (Start-Contender)
-        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'process PING' 'entry with a running contender'
+        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } "process $standInName" 'entry with a running contender'
     }
 
     Test-Case 'a contender arriving after Flight passed preflight is caught before launch' {
@@ -219,7 +226,7 @@ try {
         $held = Enter-RuntimeTransaction $lab 'scenario'
         try {
             [void] (Start-Contender)
-            Assert-Throws { Assert-NoContention $lab 0 'immediately before launch' } 'process PING' 'pre-launch recheck'
+            Assert-Throws { Assert-NoContention $lab 0 'immediately before launch' } "process $standInName" 'pre-launch recheck'
         }
         finally { Exit-RuntimeLock $lab $held }
     }
@@ -405,6 +412,21 @@ try {
         Assert-Throws { Exit-RuntimeLock $lab $held } 'no longer this transaction' 'release of a lost reservation'
         Assert-That ((Read-ReservationRecord $lab.Reservation).lab -eq 'KingmakerBuffPlanner') 'the new holder''s record was removed'
         Assert-That (-not (Test-Path -LiteralPath $lab.Lock)) 'the Flight lock was kept'
+    }
+
+    Test-Case 'a reservation lost before the owner-file repair restores nothing over the new writer' {
+        param($lab)
+        $held = Enter-RuntimeTransaction $lab 'scenario' -RunId 'lost-before-repair'
+        $journal = New-StagedRun $lab 'lost-before-repair' -WithBackup
+        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'written by another writer'
+        $original = Get-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Raw
+        Set-ReservationRecord $lab 'KingmakerMountedCombat' 4 '2020-01-01T00:00:00.0000000Z' 'kmc-run'
+        # The contention wait refuses first (the lost reservation is contention); called past it, the repair still refuses.
+        Assert-Throws { Complete-Restoration $lab $journal -Reservation $held.Reservation } 'lost the Kingmaker native-test reservation' 'restoration with a lost reservation'
+        Assert-That ((Get-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Raw) -eq $original) 'an owner file was restored over the new writer'
+        Assert-That (Test-JournalPresent $lab) 'the journal was removed'
+        try { Exit-RuntimeLock $lab $held } catch { }
+        Assert-That ((Read-ReservationRecord $lab.Reservation).lab -eq 'KingmakerMountedCombat') 'the new holder''s record was touched'
     }
 
     Test-Case 'a stale Flight lock refuses a new run and releases the reservation it took' {
@@ -811,6 +833,7 @@ try {
 }
 finally {
     Remove-FakeLab
+    Remove-Item -LiteralPath $standInDirectory -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 $results | ForEach-Object { Write-Host $_ }

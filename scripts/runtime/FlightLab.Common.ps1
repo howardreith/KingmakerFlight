@@ -667,6 +667,11 @@ function Complete-Restoration($lab, $journal, [switch] $FailAfterRepair, $Reserv
         Set-JournalValue $journal 'phase' 'leak'
         Write-JournalAtomic $lab $journal
         $backup = [string] (Get-OptionalValue $journal @('backup'))
+        # The repair writes the owner's files: only while this transaction still holds the reservation (a lost one means
+        # another writer may own those changes; the leak and journal stay for supervised recovery).
+        if ($Reservation -and -not (Test-NativeReservationHeld $lab $Reservation)) {
+            throw "Lost the Kingmaker native-test reservation before repairing owner files; nothing was restored over them (the leak and journal stay)."
+        }
         if ($backup -and (Test-Path -LiteralPath $backup)) {
             foreach ($copy in @(Get-ChildItem -LiteralPath $backup -File)) {
                 $target = Join-Path $lab.OwnerData $copy.Name
