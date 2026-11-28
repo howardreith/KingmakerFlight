@@ -10,6 +10,7 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.GameModes;
 using Kingmaker.UnitLogic.Commands;
+using Kingmaker.Controllers.Combat;
 using Kingmaker.Utility;
 using Kingmaker.View;
 using Newtonsoft.Json.Linq;
@@ -68,8 +69,14 @@ namespace KingmakerFlight.RuntimeHarness
             UnityEngine.Object.FindObjectOfType<MainMenu>().LoadGame(save); // EnterGame loads BaseMechanics first
             yield return WaitForLoaded();
 
-            UnitEntityData flyer = Game.Instance.Player.MainCharacter.Value;
-            UnitEntityData ally = Game.Instance.Player.Party.Where(u => u != flyer && u.View != null).OrderBy(u => u.DistanceTo(flyer)).First();
+            // The native melee query needs a melee threat hand on each side: fly the first melee-armed humanoid (the main
+            // character when armed for melee) and use another melee-armed party member as the reference unit.
+            List<UnitEntityData> armed = Game.Instance.Player.Party.Where(u => u.View != null && u.GetThreatHand() != null).ToList();
+            UnitEntityData main = Game.Instance.Player.MainCharacter.Value;
+            UnitEntityData flyer = armed.Contains(main) ? main : armed.FirstOrDefault() ?? main;
+            UnitEntityData ally = armed.Where(u => u != flyer).OrderBy(u => u.DistanceTo(flyer)).FirstOrDefault()
+                ?? Game.Instance.Player.Party.Where(u => u != flyer && u.View != null).OrderBy(u => u.DistanceTo(flyer)).First();
+            evidence.Event("pair", new JObject { ["melee-armed"] = new JArray(armed.Select(u => u.CharacterName)), ["flyer"] = flyer.CharacterName, ["ally"] = ally.CharacterName });
             result["environment"] = Environment(flyer, ally);
             Focus(flyer);
             yield return Seconds(2);
@@ -94,7 +101,7 @@ namespace KingmakerFlight.RuntimeHarness
             StartRecording("takeoff");
             string refusal = product.TryTakeOff(flyer, HoldAltitude);
             Check("takeoff accepted", refusal == null, new JObject { ["refusal"] = refusal });
-            yield return Seconds(1.5f);
+            yield return Seconds(3f);
             StopRecording();
             JObject raised = Observe("raised", flyer, ally);
             evidence.Shot("02-elevated");
@@ -133,7 +140,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.75f);
             StartRecording("landing");
             bool landed = product.Land(flyer);
-            yield return Seconds(1.5f);
+            yield return Seconds(3f);
             StopRecording();
             JObject restored = Observe("landed", flyer, ally);
             evidence.Shot("04-restored");
@@ -248,7 +255,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             Game.Instance.LoadGame(save);
             yield return WaitForLoaded();
-            UnitEntityData reloaded = Game.Instance.Player.MainCharacter.Value;
+            UnitEntityData reloaded = Game.Instance.Player.Party.First(u => u.UniqueId == flyer.UniqueId);
             bool released = product.RecentEvents().Any(e => e.Contains("AreaUnloading"));
             Check("interruption: area unload while airborne releases ownership; reloaded unit grounded", released && Near(reloaded.FlyHeight, 0f) && product.OwnedAltitude(reloaded) == null,
                 NativeProbe.Unit(reloaded, product));

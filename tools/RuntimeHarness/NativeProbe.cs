@@ -48,15 +48,11 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 Vector3 floor = new Vector3(entity.x, ground.Value + 0.2f, entity.z);
                 result["overheadClearanceGroundMask"] = Physics.Raycast(floor, Vector3.up, out RaycastHit up, 60f, GroundMask) ? up.distance + 0.2f : (float?)null;
-                if (Physics.Raycast(floor, Vector3.up, out RaycastHit any, 60f, ~0, QueryTriggerInteraction.Ignore))
-                {
-                    result["overheadClearanceAnyLayer"] = any.distance + 0.2f;
-                    result["overheadFirstCollider"] = any.collider.name + " (layer " + any.collider.gameObject.layer + ")";
-                }
-                else
-                {
-                    result["overheadClearanceAnyLayer"] = null;
-                }
+                // First non-unit collider straight up (units' own soft colliders are skipped).
+                RaycastHit[] hits = Physics.RaycastAll(floor, Vector3.up, 60f, ~0, QueryTriggerInteraction.Ignore);
+                RaycastHit? ceiling = hits.Where(h => h.collider.GetComponentInParent<UnitEntityView>() == null).OrderBy(h => h.distance).Cast<RaycastHit?>().FirstOrDefault();
+                result["overheadClearanceAnyLayer"] = ceiling.HasValue ? ceiling.Value.distance + 0.2f : (float?)null;
+                if (ceiling.HasValue) result["overheadFirstCollider"] = ceiling.Value.collider.name + " (layer " + ceiling.Value.collider.gameObject.layer + ")";
             }
 
             var node = ObstacleAnalyzer.GetNearestNode(entity);

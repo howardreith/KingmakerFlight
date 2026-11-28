@@ -135,7 +135,7 @@ try {
     Set-ItemProperty -LiteralPath (Join-Path $profile "Saved Games\$saveName") -Name IsReadOnly -Value $false
 
     $requestPath = Join-Path $evidence 'request.json'
-    Write-JsonFile $requestPath ([ordered]@{ runId = $runId; scenario = $Scenario; evidenceDir = $evidence; profileDir = $profile; save = $saveName; timeoutSeconds = $TimeoutMinutes * 60; exitAfterCompletion = $true; recordEveryFrames = 3 })
+    Write-JsonFile $requestPath ([ordered]@{ runId = $runId; scenario = $Scenario; evidenceDir = $evidence; profileDir = $profile; save = $saveName; timeoutSeconds = $TimeoutMinutes * 60; exitAfterCompletion = $true; recordEveryFrames = 2 })
 
     $journal.phase = 'running'; Write-JsonFile $lab.Journal $journal
     $exe = Join-Path $lab.GameCopy 'Kingmaker.exe'
