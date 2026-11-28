@@ -11,7 +11,9 @@
   <Import Project="$(MSBuildThisFileDirectory)GamePath.props" Condition="Exists('$(MSBuildThisFileDirectory)GamePath.props')" />
   <PropertyGroup>
     <KingmakerInstallDir Condition="'$(KingmakerInstallDir)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\game-copy\PathfinderKingmaker'))</KingmakerInstallDir>
-    <KingmakerManagedDir Condition="'$(KingmakerManagedDir)' == ''">$(KingmakerInstallDir)\Kingmaker_Data\Managed</KingmakerManagedDir>
+    <!-- Always derived from the install directory (the only supported override); the compiler inputs are verified
+         against references\game-identity.json before compilation in any case. -->
+    <KingmakerManagedDir>$(KingmakerInstallDir)\Kingmaker_Data\Managed</KingmakerManagedDir>
     <PinnedReferenceDir>$(MSBuildThisFileDirectory)artifacts\references</PinnedReferenceDir>
   </PropertyGroup>
 </Project>

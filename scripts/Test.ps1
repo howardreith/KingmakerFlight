@@ -2,7 +2,8 @@
 param([ValidateSet('Debug', 'Release')][string] $Configuration = 'Release')
 
 # The required gate: repository hygiene, manifest/loader consistency, pinned loader references, qualified game
-# references, product + harness build, and the offline behavior tests. Native scenarios are separate (docs/VALIDATION.md).
+# references (audited and verified as compiler inputs), product + harness build, the offline behavior tests, and the
+# build-input and runtime-transaction self-tests. Native scenarios are separate (docs/VALIDATION.md).
 . (Join-Path $PSScriptRoot 'Common.ps1')
 $root = Get-RepositoryRoot
 & (Join-Path $PSScriptRoot 'Build.ps1') -Configuration $Configuration
@@ -22,4 +23,11 @@ Write-JsonFile (Join-Path $root 'artifacts\qualification\tests.json') ([ordered]
     failed = [int] $match.Groups[3].Value
 })
 if ($exitCode -ne 0) { throw "Tests failed (exit=$exitCode)." }
+
+# Self-tests of the build-input identity and of the native-run transaction rules, against disposable stand-ins.
+foreach ($suite in @('tests\build\Test-BuildInputs.ps1', 'tests\runtime\Test-RuntimeLab.ps1')) {
+    Write-Host "== $suite"
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root $suite)
+    if ($LASTEXITCODE -ne 0) { throw "$suite failed (exit=$LASTEXITCODE)." }
+}
 Write-Host 'Gate passed.'

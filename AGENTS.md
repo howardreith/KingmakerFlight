@@ -1,15 +1,15 @@
 # Kingmaker Flight — repository instructions
 
 Standalone Unity Mod Manager mod adding tactical flight to Pathfinder: Kingmaker
-(Windows, game 2.1.7). Product scope and milestones: `docs/CHARTER.md` (summary)
-and the owner's charter 1.1. Validation policy: `docs/VALIDATION.md`.
+(Windows, game 2.1.7). Product scope and milestones: the owner's charter 1.1
+(`Kingmaker_Flight_Project_Charter_v1_1.docx`). Native contract: `docs/NATIVE-CONTRACT.md`. Validation policy: `docs/VALIDATION.md`.
 
 ## Rules for every change
 
 - This repository is **public**. Never commit game or loader binaries, decompiled
   game source, saves, raw game logs, credentials or machine-private paths beyond
   the documented defaults. Reference DLLs are resolved from a local game install
-  and verified against `references/REFERENCES.json`.
+  and verified against `scripts/reference-pins.json` (loader) and `references/game-identity.json` (game).
 - Build baseline: .NET Framework 4.7, C# 7.3, compile references UnityModManager
   0.31.1.0 and Harmony12 1.2.0.1 (hash-pinned). The installed loader runtime is
   recorded separately and never raises the compile baseline.

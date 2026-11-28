@@ -12,10 +12,12 @@ param(
 #  4. Quiets the copy's loader (no update check, no manager window on start) and empties its Mods folder.
 . (Join-Path $PSScriptRoot 'FlightLab.Common.ps1')
 $lab = Get-LabPaths
+# Copy preparation is a runtime transaction like a scenario: same exclusive lock, same checks, before any change.
+$held = Enter-RuntimeTransaction $lab 'initialize-copy'
+try {
 
 if (-not (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker.exe'))) {
     if (-not $CreateIfMissing) { throw "No game copy at $($lab.GameCopy); rerun with -CreateIfMissing." }
-    if (Get-KingmakerProcesses) { throw 'Close Kingmaker before copying the installation.' }
     New-Item -ItemType Directory -Force -Path $lab.GameCopy | Out-Null
     & robocopy.exe $lab.OwnerInstall $lab.GameCopy /E /COPY:DAT /DCOPY:T /R:1 /W:1 /XD (Join-Path $lab.OwnerInstall 'Mods') (Join-Path $lab.OwnerInstall 'DigitalRewards') /NFL /NDL /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "robocopy failed (exit $LASTEXITCODE)." }
@@ -91,3 +93,5 @@ $identity = [ordered]@{
 }
 Write-JsonFile (Join-Path $lab.State 'game-copy-identity.json') $identity
 $identity | ConvertTo-Json -Depth 4
+}
+finally { Exit-RuntimeLock $lab $held }

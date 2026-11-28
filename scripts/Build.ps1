@@ -28,6 +28,11 @@ $result = [ordered]@{
     info_json_sha256 = Get-Sha256 (Join-Path $root 'Info.json')
     harness_sha256 = Get-Sha256 $harness
     references = @(Get-BuildReferenceIdentities $game)
+    # The game assemblies the compiler actually received, verified before compilation (LoaderReferences.Final.targets).
+    compiler_game_inputs = [ordered]@{
+        product = (Get-Content -LiteralPath (Join-Path $root 'artifacts\qualification\compiler-inputs-KingmakerFlight.json') -Raw | ConvertFrom-Json).inputs
+        harness = (Get-Content -LiteralPath (Join-Path $root 'artifacts\qualification\compiler-inputs-KingmakerFlight.RuntimeHarness.json') -Raw | ConvertFrom-Json).inputs
+    }
     built_utc = (Get-Date).ToUniversalTime().ToString('o')
 }
 Write-JsonFile (Join-Path $root 'artifacts\qualification\build.json') $result

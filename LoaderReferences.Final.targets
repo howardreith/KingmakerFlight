@@ -18,4 +18,9 @@
     <Error Condition="'@(_KmfResolvedOutside)' != ''" Text="Loader compiler references must be the pinned files in $(_KmfPinnedDirectory); resolved: @(_KmfResolvedOutside)" />
     <Exec Command="powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)scripts\Assert-PinnedReferences.ps1&quot; -CompilerInputs &quot;@(_KmfResolvedUmm->'%(FullPath)')|@(_KmfResolvedHarmony12->'%(FullPath)')&quot;" />
   </Target>
+  <!-- The game assemblies Csc actually receives (whatever directory or property override resolved them) must be the
+       qualified build named in references\game-identity.json; they are recorded for the build receipt. -->
+  <Target Name="AssertGameReferencesResolved" BeforeTargets="CoreCompile">
+    <Exec Command="powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)scripts\Assert-GameReferences.ps1&quot; -CompilerInputs &quot;@(ReferencePathWithRefAssemblies->'%(FullPath)','|')&quot; -Record &quot;$(MSBuildThisFileDirectory)artifacts\qualification\compiler-inputs-$(MSBuildProjectName).json&quot;" />
+  </Target>
 </Project>

@@ -27,11 +27,14 @@ function Write-JsonFile([string] $Path, [object] $Value) {
 
 # The game install the build references: GamePath.props when present, otherwise the lab's disposable copy two levels
 # above the repository (the same rule as Directory.Build.props).
-function Get-KingmakerConfiguration {
+function Get-KingmakerConfiguration([string] $PropsPath = (Join-Path $script:RepositoryRoot 'GamePath.props')) {
     $install = $null
-    $props = Join-Path $script:RepositoryRoot 'GamePath.props'
+    $props = $PropsPath
     if (Test-Path -LiteralPath $props) {
         [xml] $xml = Get-Content -LiteralPath $props -Raw
+        if (@($xml.Project.PropertyGroup | Where-Object { $_.PSObject.Properties['KingmakerManagedDir'] }).Count -gt 0) {
+            throw 'GamePath.props may set only KingmakerInstallDir; the managed directory is always derived from it.'
+        }
         $group = @($xml.Project.PropertyGroup) | Where-Object { $_.KingmakerInstallDir } | Select-Object -First 1
         if ($group) { $install = [Environment]::ExpandEnvironmentVariables([string] $group.KingmakerInstallDir) }
     }

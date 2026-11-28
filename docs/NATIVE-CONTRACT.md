@@ -3,7 +3,7 @@
 Game: Pathfinder: Kingmaker 2.1.7b, Unity 2018.4.10f1, `Assembly-CSharp.dll` SHA-256 `3b6450ff…5afb` (MVID
 `07fa1e4d-…`, the same build the TRE aerial research recorded). Source statements below come from local inspection of
 that installed assembly (not committed); native statements come from the S01-A harness runs listed in
-`docs/sprints/` and the PR's review records.
+`docs/evidence/` and the PR's review records.
 
 ## Axes, units and the four quantities
 
