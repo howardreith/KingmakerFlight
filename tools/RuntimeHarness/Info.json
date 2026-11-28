@@ -1,0 +1,11 @@
+{
+  "Id": "KingmakerFlightHarness",
+  "DisplayName": "Kingmaker Flight test harness (test-only)",
+  "Author": "Howie Reith",
+  "Version": "0.0.1",
+  "ManagerVersion": "0.31.1",
+  "GameVersion": "2.1.7",
+  "AssemblyName": "KingmakerFlightHarness.dll",
+  "EntryMethod": "KingmakerFlight.RuntimeHarness.HarnessMain.Load",
+  "Requirements": ["KingmakerFlight"]
+}

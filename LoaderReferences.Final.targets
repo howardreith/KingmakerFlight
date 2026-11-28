@@ -1,0 +1,21 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Imported last by the product project (after Microsoft.CSharp.targets and so after Directory.Build.targets and every
+       other standard or repository-level hook): the last check before compilation. The UnityModManager and 0Harmony12
+       entries Csc receives (@(ReferencePathWithRefAssemblies)) must be exactly the files in the pinned cache, and their
+       bytes are verified against the parsed pin definition. -->
+  <Target Name="AssertPinnedReferencesResolved" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_KmfPinnedDirectory>$([MSBuild]::NormalizeDirectory('$(PinnedReferenceDir)'))</_KmfPinnedDirectory>
+    </PropertyGroup>
+    <ItemGroup>
+      <_KmfResolvedUmm Include="@(ReferencePathWithRefAssemblies)" Condition="'%(Filename)' == 'UnityModManager' or $([System.String]::Copy('%(ReferencePathWithRefAssemblies.FusionName)').StartsWith('UnityModManager,'))" />
+      <_KmfResolvedHarmony12 Include="@(ReferencePathWithRefAssemblies)" Condition="'%(Filename)' == '0Harmony12' or $([System.String]::Copy('%(ReferencePathWithRefAssemblies.FusionName)').StartsWith('0Harmony12,'))" />
+      <_KmfResolvedOutside Include="@(_KmfResolvedUmm)" Condition="'%(FullPath)' != '$(_KmfPinnedDirectory)UnityModManager.dll'" />
+      <_KmfResolvedOutside Include="@(_KmfResolvedHarmony12)" Condition="'%(FullPath)' != '$(_KmfPinnedDirectory)0Harmony12.dll'" />
+    </ItemGroup>
+    <Error Condition="'@(_KmfResolvedUmm->Count())' != '1'" Text="Exactly one UnityModManager compiler input is required; resolved: @(_KmfResolvedUmm)" />
+    <Error Condition="'@(_KmfResolvedHarmony12->Count())' != '1'" Text="Exactly one 0Harmony12 compiler input is required; resolved: @(_KmfResolvedHarmony12)" />
+    <Error Condition="'@(_KmfResolvedOutside)' != ''" Text="Loader compiler references must be the pinned files in $(_KmfPinnedDirectory); resolved: @(_KmfResolvedOutside)" />
+    <Exec Command="powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)scripts\Assert-PinnedReferences.ps1&quot; -CompilerInputs &quot;@(_KmfResolvedUmm->'%(FullPath)')|@(_KmfResolvedHarmony12->'%(FullPath)')&quot;" />
+  </Target>
+</Project>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildToolsPath)\Microsoft.Common.props" Condition="Exists('$(MSBuildToolsPath)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{7A2E9C4B-1D3F-4B6A-8E5C-2F9D0B1A3C47}</ProjectGuid>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>KingmakerFlight.Tests</RootNamespace>
+    <AssemblyName>KingmakerFlight.Tests</AssemblyName>
+    <TargetFrameworkVersion>v4.7</TargetFrameworkVersion>
+    <ResolveAssemblyReferenceIgnoreTargetFrameworkAttributeVersionMismatch>true</ResolveAssemblyReferenceIgnoreTargetFrameworkAttributeVersionMismatch>
+    <OutputPath>..\..\artifacts\tests\$(Configuration)\</OutputPath>
+    <IntermediateOutputPath>..\..\artifacts\obj\$(Configuration)\KingmakerFlight.Tests\</IntermediateOutputPath>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="**\*.cs" Exclude="bin\**;obj\**" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\KingmakerFlight\KingmakerFlight.csproj">
+      <Project>{3F6C2B1E-8D4A-4E7B-9C2D-5A1B7E3F9D21}</Project>
+      <Name>KingmakerFlight</Name>
+      <Private>True</Private>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

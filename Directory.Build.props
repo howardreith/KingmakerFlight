@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <LangVersion>7.3</LangVersion>
+    <Deterministic>true</Deterministic>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningLevel>4</WarningLevel>
+    <GenerateSerializationAssemblies>Off</GenerateSerializationAssemblies>
+  </PropertyGroup>
+  <!-- Optional local override (ignored by git); otherwise the lab's disposable game copy beside the checkout. -->
+  <Import Project="$(MSBuildThisFileDirectory)GamePath.props" Condition="Exists('$(MSBuildThisFileDirectory)GamePath.props')" />
+  <PropertyGroup>
+    <KingmakerInstallDir Condition="'$(KingmakerInstallDir)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\game-copy\PathfinderKingmaker'))</KingmakerInstallDir>
+    <KingmakerManagedDir Condition="'$(KingmakerManagedDir)' == ''">$(KingmakerInstallDir)\Kingmaker_Data\Managed</KingmakerManagedDir>
+    <PinnedReferenceDir>$(MSBuildThisFileDirectory)artifacts\references</PinnedReferenceDir>
+  </PropertyGroup>
+</Project>

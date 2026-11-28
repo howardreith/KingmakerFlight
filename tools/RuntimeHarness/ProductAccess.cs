@@ -1,0 +1,63 @@
+using System;
+using System.Reflection;
+using Kingmaker.EntitySystem.Entities;
+using UnityModManagerNet;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// The product as the loader loaded it, reached by reflection (mods load in separate assembly contexts). Calls go
+    /// through the product's public FlightApi exactly as its own controls do.
+    /// </summary>
+    internal sealed class ProductAccess
+    {
+        private readonly Type api;
+
+        private ProductAccess(UnityModManager.ModEntry entry, Type api)
+        {
+            Entry = entry;
+            this.api = api;
+        }
+
+        public UnityModManager.ModEntry Entry { get; }
+
+        public string Version => Entry.Info.Version;
+
+        public Assembly Assembly => Entry.Assembly;
+
+        public static ProductAccess Find()
+        {
+            UnityModManager.ModEntry entry = UnityModManager.FindMod("KingmakerFlight");
+            if (entry == null || entry.Assembly == null) throw new InvalidOperationException("KingmakerFlight is not loaded.");
+            Type api = entry.Assembly.GetType("KingmakerFlight.Native.FlightApi", true);
+            return new ProductAccess(entry, api);
+        }
+
+        public bool Active => (bool)api.GetProperty("Active").GetValue(null, null);
+
+        public string TryTakeOff(UnitEntityData unit, float altitude) => (string)Call("TryTakeOff", unit, altitude);
+
+        public string TrySetAltitude(UnitEntityData unit, float altitude) => (string)Call("TrySetAltitude", unit, altitude);
+
+        public bool Land(UnitEntityData unit) => (bool)Call("Land", unit);
+
+        public float? OwnedAltitude(UnitEntityData unit) => (float?)Call("OwnedAltitude", unit);
+
+        public string[] RecentEvents() => (string[])Call("RecentEvents");
+
+        /// <summary>Toggles the product through the loader, as the UMM window does (OnToggle).</summary>
+        public void SetEnabled(bool enabled) => Entry.Active = enabled;
+
+        private object Call(string name, params object[] args)
+        {
+            try
+            {
+                return api.GetMethod(name, BindingFlags.Public | BindingFlags.Static).Invoke(null, args);
+            }
+            catch (TargetInvocationException exception)
+            {
+                throw exception.InnerException ?? exception;
+            }
+        }
+    }
+}
