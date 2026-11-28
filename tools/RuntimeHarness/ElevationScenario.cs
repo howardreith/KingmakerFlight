@@ -396,6 +396,7 @@ namespace KingmakerFlight.RuntimeHarness
             Focus(reloaded);
             yield return Seconds(1f);
             yield return Shot("05-final");
+            yield return Seconds(1.5f); // stills are written asynchronously; let the last one land before teardown
         }
 
         /// <summary>Takes off and records the measured airborne state as the interruption's precondition check.</summary>

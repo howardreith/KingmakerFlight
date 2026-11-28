@@ -72,9 +72,11 @@ namespace KingmakerFlight.RuntimeHarness
                 MethodBase method = frame.GetMethod();
                 if (method == null || method.DeclaringType == null) continue;
                 string type = method.DeclaringType.FullName ?? method.DeclaringType.Name;
-                if (type.StartsWith("Harmony", System.StringComparison.Ordinal) || type.StartsWith("KingmakerFlight.RuntimeHarness.WriterTrace", System.StringComparison.Ordinal)) continue;
+                if (type.StartsWith("Harmony", System.StringComparison.Ordinal) || type.StartsWith("MonoMod", System.StringComparison.Ordinal)
+                    || type.StartsWith("KingmakerFlight.RuntimeHarness.WriterTrace", System.StringComparison.Ordinal)) continue;
                 if (method.Name == "ForcePlaceAboveGround" || (method.Name == "Move" && type.EndsWith("UnitMovementAgentBase", System.StringComparison.Ordinal))) continue;
-                if (method.Name.StartsWith("DMD<", System.StringComparison.Ordinal)) continue;
+                // Harmony's generated replacement of the patched engine method (for example "…ForcePlaceAboveGround_Patch1").
+                if (method.Name.StartsWith("DMD<", System.StringComparison.Ordinal) || method.Name.Contains("_Patch")) continue;
                 return type + "." + method.Name;
             }
 

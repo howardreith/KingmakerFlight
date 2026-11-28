@@ -1,0 +1,46 @@
+{
+ "description": "Machine-generated real-input check copied verbatim from the harness result and timeline of native run 20261128T043242Z (lab evidence folder). The harness sent OS key events with keybd_event only while the game held the Windows foreground and read Game.Instance.IsPaused after each Space press.",
+ "runId": "20261128T043242Z-s01a-elevation",
+ "commit": "f6a5e0bcd06725e5673873bb8788eb4e9b7f2d6b",
+ "dirty": false,
+ "product_dll_sha256": "b36af6ba0a2c03f8d8ec994a830f7838c568c799f7cc5cac6fb5a78cdb43f884",
+ "product_dll_mvid": "f6931b54-06c8-4c7d-8212-25199cbf3bea",
+ "harness_dll_sha256": "b9ed84f6798a8aa58c208ec20f53f5952ae680f08bd200b9b1f6f05827bba424",
+ "fixture_sha256": "3405d7c813668ad646788efd746a62c1b16e1438fad1bc4bcbebc961821b924f",
+ "restoration": {
+  "owner_unchanged_without_intervention": true,
+  "owner_digest_before": "6b9055ea04b60ca03c157fed03e054660bbe7a32c5155e6392465244133aad90",
+  "owner_digest_after": "6b9055ea04b60ca03c157fed03e054660bbe7a32c5155e6392465244133aad90"
+ },
+ "check": {
+  "name": "real input: OS Space key events reach the game's native pause binding",
+  "passed": true,
+  "data": {
+   "foreground": true,
+   "sent": true,
+   "pausedBefore": false,
+   "afterFirstSpace": true,
+   "afterSecondSpace": false
+  },
+  "t": "2026-11-28T04:33:24.3389136Z",
+  "frame": 824,
+  "kind": "check"
+ },
+ "timeline": [
+  {
+   "name": "real input: OS Space key events reach the game's native pause binding",
+   "passed": true,
+   "data": {
+    "foreground": true,
+    "sent": true,
+    "pausedBefore": false,
+    "afterFirstSpace": true,
+    "afterSecondSpace": false
+   },
+   "t": "2026-11-28T04:33:24.3389136Z",
+   "frame": 824,
+   "kind": "check"
+  }
+ ],
+ "applicability": "Same product DLL bytes as every later PR A candidate (deterministic build b36af6ba...). The harness's input code changed afterwards (foreground acquisition with attached input, own-window minimize/restore fallback, balanced key pairs); the corrected harness sends the same key-down/key-up events through the same API. Later candidates' own runs record real input as not_run when Windows refuses the foreground."
+}
