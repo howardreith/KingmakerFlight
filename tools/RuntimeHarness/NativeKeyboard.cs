@@ -45,6 +45,13 @@ namespace KingmakerFlight.RuntimeHarness
                 ShowWindow(window, 9); // SW_RESTORE
                 BringWindowToTop(window);
                 SetForegroundWindow(window);
+                if (!IsGameForeground())
+                {
+                    // Only this game's own window is touched: minimizing and restoring it lets Windows activate it.
+                    ShowWindow(window, 6); // SW_MINIMIZE
+                    ShowWindow(window, 9); // SW_RESTORE
+                    SetForegroundWindow(window);
+                }
             }
             finally
             {
