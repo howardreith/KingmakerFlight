@@ -6,18 +6,18 @@ namespace KingmakerFlight.Core
     /// <summary>
     /// A unit's native height carrier, seen without game types. Altitude is metres above the unit's reference surface
     /// (the ground the engine's own placement raycast finds under it); world elevation is the engine's business. The
-    /// carrier lives on the entity; placing the unit at surface + carrier needs its view, which can be absent while the
-    /// entity survives (for example while the view is rebuilt).
+    /// carrier lives on the entity for its whole lifetime; placing the unit at surface + carrier needs it to be in the
+    /// scene with a view, which can be unavailable while the entity survives (out of the scene, or a view rebuilt).
     /// </summary>
     public interface IFlightBody
     {
         /// <summary>Stable identity of the unit in the loaded game.</summary>
         string Id { get; }
 
-        /// <summary>True while the unit's entity is alive in the loaded game.</summary>
+        /// <summary>True while the unit's entity has not been destroyed (its carrier can still be written).</summary>
         bool Exists { get; }
 
-        /// <summary>True while the unit has a view the engine can place.</summary>
+        /// <summary>True while the unit is in the scene with a view the engine can place.</summary>
         bool CanPlace { get; }
 
         /// <summary>The native carrier's current value, whoever wrote it.</summary>
@@ -84,11 +84,12 @@ namespace KingmakerFlight.Core
         /// <summary>The carrier is restored but the engine has not yet placed the unit (no view, or placement failed).</summary>
         public bool PlacementPending { get; internal set; }
 
-        /// <summary>Whether the carrier currently holds a value this controller wrote.</summary>
+        /// <summary>
+        /// Whether the carrier holds exactly a value this controller wrote. The carrier is a float field that reads back
+        /// the exact value written, so any other value, however close, belongs to another writer.
+        /// </summary>
         internal bool HoldsOurValue(float native) =>
-            Near(native, Altitude) || (Interrupted.HasValue && Near(native, Interrupted.Value)) || (Releasing.HasValue && Near(native, Baseline));
-
-        internal static bool Near(float a, float b) => Math.Abs(a - b) <= FlightController.Tolerance;
+            native == Altitude || (Interrupted.HasValue && native == Interrupted.Value) || (Releasing.HasValue && native == Baseline);
     }
 
     public sealed class FlightEvent
@@ -226,7 +227,8 @@ namespace KingmakerFlight.Core
 
             if (!record.Body.CanPlace)
             {
-                // The entity survives without a view: restore its carrier now; placement follows when a view returns.
+                // The entity survives out of the scene or without a view: restore its carrier now; placement follows
+                // when it can be placed again.
                 Release(record, ReleaseReason.ViewLost);
                 return false;
             }
@@ -289,8 +291,16 @@ namespace KingmakerFlight.Core
 
             if (!body.CanPlace)
             {
-                if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier restored, placement waits for a view");
+                if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier restored, placement waits for the unit to return to the scene");
                 return false;
+            }
+
+            if (body.NativeHeight != record.Baseline)
+            {
+                // Another writer took the carrier while placement was pending: its value and placement are its own.
+                owned.Remove(body.Id);
+                Raise(body.Id, "released", record.Altitude, reason + "; carrier taken by another writer (" + body.NativeHeight.ToString("0.###") + ") before placement, left unchanged");
+                return true;
             }
 
             try

@@ -18,7 +18,9 @@ try {
 
 if (-not (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker.exe'))) {
     if (-not $CreateIfMissing) { throw "No game copy at $($lab.GameCopy); rerun with -CreateIfMissing." }
+    Assert-CopyDestination $lab  # before the first byte is written
     New-Item -ItemType Directory -Force -Path $lab.GameCopy | Out-Null
+    Assert-CopyDestination $lab
     & robocopy.exe $lab.OwnerInstall $lab.GameCopy /E /COPY:DAT /DCOPY:T /R:1 /W:1 /XD (Join-Path $lab.OwnerInstall 'Mods') (Join-Path $lab.OwnerInstall 'DigitalRewards') /NFL /NDL /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "robocopy failed (exit $LASTEXITCODE)." }
 }
@@ -72,6 +74,9 @@ if (Test-Path -LiteralPath $params) {
     $mods = $xml.Param.SelectSingleNode('ModParams')
     if ($mods) { $mods.RemoveAll() }
     $xml.Save($params)
+    # The prepared loader settings are the baseline every run's restoration returns the copy to.
+    Assert-WritableDestination $lab.State $lab.ParamsBaseline 'Loader-settings baseline'
+    Copy-Item -LiteralPath $params -Destination $lab.ParamsBaseline -Force
 }
 $ummLog = Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Log.txt'
 if (Test-Path -LiteralPath $ummLog) { Clear-Content -LiteralPath $ummLog }

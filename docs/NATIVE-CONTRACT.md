@@ -67,9 +67,12 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
 - **View-only offset** (moving the model without the entity): rejected; gameplay position would disagree with the
   model, which the charter forbids.
 - **`AbilityCustomFly` as the flight state:** rejected; it is a one-shot delivery that resets the carrier.
-- **Navigation anchor plus separate altitude:** not needed for PR A; the engine's navigation already projects the
-  airborne entity onto the ground mesh (`ObstacleAnalyzer.GetNearestNode`) and movement re-adds the carrier. Stacked
-  floors and large heights near other walkable surfaces may select a different node; PR B constrains airspace.
+- **Navigation anchor plus separate altitude:** not needed for PR A. Movement re-adds the carrier above the ground the
+  agent's own raycast finds, so ordinary navigation keeps working while airborne. `ObstacleAnalyzer.GetNearestNode`
+  only selects a navigation node: on this fixture's planar navmesh its `clampedPosition` kept the query's height (3.275
+  at 3 m altitude over a 0.275 surface), so it is not a ground-height position; the reference surface comes from the
+  placement raycast (`entity Y − carrier`). Stacked floors and large heights near other walkable surfaces may select a
+  different node; PR B constrains airspace.
 
 ## Known limits after PR A
 

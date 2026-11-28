@@ -2,14 +2,16 @@
 param()
 
 # Self-tests of the native-run transaction rules (scripts/runtime/FlightLab.Common.ps1) against disposable stand-ins:
-# a temporary lab, owner profile, owner installation, Steam remote mirror, sibling-lab lock and HKCU registry key. Never
-# touches the real lab, game copy, owner state or registry settings. Emits PASS/FAIL lines and a RESULT line.
+# a temporary lab, owner profile, owner installation, Steam userdata, sibling-lab lock, contender process (PING.EXE)
+# and HKCU registry key. Never touches the real lab, game copy, owner state or registry settings. Emits PASS/FAIL lines
+# and a RESULT line.
 . (Join-Path $PSScriptRoot '..\..\scripts\runtime\FlightLab.Common.ps1')
 $ErrorActionPreference = 'Stop'
 
 $root = Join-Path ([IO.Path]::GetTempPath()) ('kmf-selftest-' + [guid]::NewGuid().ToString('N'))
 $registryName = 'KMFlightSelfTest\' + [guid]::NewGuid().ToString('N')
 $results = New-Object System.Collections.Generic.List[string]
+$contenders = New-Object System.Collections.Generic.List[System.Diagnostics.Process]
 
 function New-FakeLab {
     $lab = [pscustomobject]@{
@@ -18,6 +20,7 @@ function New-FakeLab {
         State = Join-Path $root 'lab\runtime-state'
         Lock = Join-Path $root 'lab\runtime-state\flight-runtime.lock'
         Journal = Join-Path $root 'lab\runtime-state\active-run.json'
+        ParamsBaseline = Join-Path $root 'lab\runtime-state\copy-params.baseline.xml'
         Evidence = Join-Path $root 'lab\evidence\native'
         Profiles = Join-Path $root 'lab\runtime-profiles'
         Backups = Join-Path $root 'lab\runtime-backups'
@@ -26,28 +29,47 @@ function New-FakeLab {
         OwnerData = Join-Path $root 'owner\LocalLow\Owlcat Games\Pathfinder Kingmaker'
         OwnerRegistry = 'HKCU\Software\' + $registryName
         TestData = Join-Path $root 'owner\LocalLow\KMFlightTest\Pathfinder Kingmaker'
-        SteamRemotes = @(Join-Path $root 'owner\steam\640820\remote')
+        SteamUserdata = Join-Path $root 'owner\steam\userdata'
         ForeignLocks = @(Join-Path $root 'sibling\runtime-state\active-transaction.lock')
-        ProcessName = 'KmfSelfTestNoSuchProcess'
+        ProcessNames = @('PING')
     }
-    foreach ($directory in @($lab.State, $lab.Evidence, $lab.Profiles, $lab.Backups, (Join-Path $lab.GameCopy 'Kingmaker_Data\Managed'), (Join-Path $lab.GameCopy 'Mods'),
-            (Join-Path $lab.OwnerInstall 'Mods\OwnerMod'), (Join-Path $lab.OwnerInstall 'Kingmaker_Data\Managed\UnityModManager'), (Join-Path $lab.OwnerData 'Saved Games'), $lab.SteamRemotes[0], (Join-Path $root 'sibling\runtime-state'))) {
+    $loader = Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager'
+    foreach ($directory in @($lab.State, $lab.Evidence, $lab.Profiles, $lab.Backups, $loader, (Join-Path $lab.GameCopy 'Mods'),
+            (Join-Path $lab.OwnerInstall 'Mods\OwnerMod'), (Join-Path $lab.OwnerInstall 'Kingmaker_Data\Managed\UnityModManager'), (Join-Path $lab.OwnerData 'Saved Games'),
+            (Join-Path $lab.SteamUserdata '111\640820\remote'), (Join-Path $lab.SteamUserdata '222'), (Join-Path $root 'sibling\runtime-state'))) {
         New-Item -ItemType Directory -Force -Path $directory | Out-Null
     }
     Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker.exe') -Value 'copy exe'
+    Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker_Data\app.info') -Value 'KMFlightTest'
+    Set-Content -LiteralPath (Join-Path $loader 'Params.xml') -Value '<Param><ModParams /></Param>'
+    Copy-Item -LiteralPath (Join-Path $loader 'Params.xml') -Destination $lab.ParamsBaseline
     Set-Content -LiteralPath (Join-Path $lab.OwnerInstall 'Kingmaker.exe') -Value 'owner exe'
     Set-Content -LiteralPath (Join-Path $lab.OwnerInstall 'Mods\OwnerMod\Info.json') -Value '{}'
+    Set-Content -LiteralPath (Join-Path $lab.OwnerInstall 'Kingmaker_Data\Managed\UnityModManager\Params.xml') -Value '<owner params/>'
     Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'owner player log'
     Set-Content -LiteralPath (Join-Path $lab.OwnerData 'Saved Games\Manual_1.zks') -Value 'owner save'
-    Set-Content -LiteralPath (Join-Path $lab.SteamRemotes[0] 'Auto_1.zks') -Value 'remote save'
+    Set-Content -LiteralPath (Join-Path $lab.SteamUserdata '111\640820\remote\Auto_1.zks') -Value 'remote save'
     New-Item -Path ('HKCU:\Software\' + $registryName) -Force | Out-Null
     Set-ItemProperty -Path ('HKCU:\Software\' + $registryName) -Name 'Screenmanager Resolution Width' -Value 1920
     return $lab
 }
 
+function Stop-Contenders {
+    foreach ($process in $contenders) { if (-not $process.HasExited) { $process.Kill(); [void] $process.WaitForExit(5000) } }
+    $contenders.Clear()
+}
+
+function Start-Contender {
+    $process = Start-Process -FilePath (Join-Path $env:WINDIR 'System32\PING.EXE') -ArgumentList @('-n', '60', '127.0.0.1') -WindowStyle Hidden -PassThru
+    $contenders.Add($process)
+    Start-Sleep -Milliseconds 300
+    return $process
+}
+
 function Remove-FakeLab {
-    # Remove junctions without following them, then the tree.
+    Stop-Contenders
     if (Test-Path -LiteralPath $root) {
+        # Remove junctions and links without following them, then the tree.
         Get-ChildItem -LiteralPath $root -Recurse -Force -Attributes ReparsePoint -ErrorAction SilentlyContinue | ForEach-Object { [IO.Directory]::Delete($_.FullName) }
         Remove-Item -LiteralPath $root -Recurse -Force
     }
@@ -78,19 +100,68 @@ function Assert-Throws([scriptblock] $Body, [string] $Fragment, [string] $Messag
 
 function Assert-That([bool] $Condition, [string] $Message) { if (-not $Condition) { throw $Message } }
 
-function Write-Baseline($lab, [string] $Evidence) {
-    New-Item -ItemType Directory -Force -Path $Evidence | Out-Null
-    Write-JsonFile (Join-Path $Evidence 'owner-inventory-before.json') (Get-OwnerStateInventory $lab)
+# A staged run's journal and baseline, as the launcher leaves them before launching.
+function New-StagedRun($lab, [string] $Name, [switch] $WithBackup) {
+    $evidence = Join-Path $lab.Evidence $Name
+    $backup = Join-Path $lab.Backups $Name
+    New-Item -ItemType Directory -Force -Path $evidence, $backup | Out-Null
+    Write-JsonFile (Join-Path $evidence 'owner-inventory-before.json') (Get-OwnerStateInventory $lab)
+    if ($WithBackup) { Copy-Item -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Destination $backup }
+    $journal = [ordered]@{ runId = $Name; evidence = $evidence; profile = (Join-Path $lab.Profiles $Name); backup = $backup; phase = 'staged' }
+    Write-JournalAtomic $lab $journal
+    return $journal
+}
+
+function New-Junction([string] $Path, [string] $Target) {
+    New-Item -ItemType Directory -Force -Path $Target | Out-Null
+    if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Recurse -Force }
+    New-Item -ItemType Junction -Path $Path -Target $Target | Out-Null
 }
 
 try {
+    # --- exclusion -------------------------------------------------------------------------------------------------
     Test-Case 'a contending lab lock stops the run before its first mutation' {
         param($lab)
         Set-Content -LiteralPath $lab.ForeignLocks[0] -Value 'sibling'
         Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt') -Value 'untouched'
-        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'Another lab holds' 'entry with a sibling lock'
+        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'sibling lock' 'entry with a sibling lock'
         Assert-That (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt')) 'the copy was changed'
         Assert-That (-not (Test-Path -LiteralPath $lab.Lock)) 'the Flight lock was left behind'
+    }
+
+    Test-Case 'a contender already running stops Flight at entry' {
+        param($lab)
+        [void] (Start-Contender)
+        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'process PING' 'entry with a running contender'
+    }
+
+    Test-Case 'a contender arriving after Flight passed preflight is caught before launch' {
+        param($lab)
+        $held = Enter-RuntimeTransaction $lab 'scenario'
+        try {
+            [void] (Start-Contender)
+            Assert-Throws { Assert-NoContention $lab 0 'immediately before launch' } 'process PING' 'pre-launch recheck'
+        }
+        finally { Exit-RuntimeLock $lab $held }
+    }
+
+    Test-Case 'a sibling lock appearing after preflight is caught before launch' {
+        param($lab)
+        $held = Enter-RuntimeTransaction $lab 'scenario'
+        try {
+            Set-Content -LiteralPath $lab.ForeignLocks[0] -Value 'sibling started late'
+            Assert-Throws { Assert-NoContention $lab 0 'immediately before launch' } 'sibling lock' 'pre-launch recheck'
+        }
+        finally { Exit-RuntimeLock $lab $held }
+    }
+
+    Test-Case 'while running, only the launched process is allowed' {
+        param($lab)
+        $own = Start-Contender
+        Assert-That ((Get-Contention $lab $own.Id).Count -eq 0) 'the own process counted as contention'
+        $other = Start-Contender
+        $conflicts = Get-Contention $lab $own.Id
+        Assert-That ($conflicts.Count -eq 1 -and $conflicts[0] -like "*($($other.Id))*") "unexpected contention: $($conflicts -join '; ')"
     }
 
     Test-Case 'a concurrent initializer cannot enter while a run holds the lock' {
@@ -98,15 +169,15 @@ try {
         $held = Enter-RuntimeTransaction $lab 'scenario'
         try { Assert-Throws { Enter-RuntimeTransaction $lab 'initialize-copy' } 'Another Flight transaction' 'second entry' }
         finally { Exit-RuntimeLock $lab $held }
-        $again = Enter-RuntimeTransaction $lab 'scenario'
-        Exit-RuntimeLock $lab $again
+        Exit-RuntimeLock $lab (Enter-RuntimeTransaction $lab 'scenario')
     }
 
+    # --- recovery and journal --------------------------------------------------------------------------------------
     Test-Case 'recovery refuses a live launcher' {
         param($lab)
         $held = Enter-RuntimeTransaction $lab 'scenario'
         try {
-            Write-JournalAtomic $lab ([ordered]@{ runId = 'live'; phase = 'running'; evidence = $lab.Evidence; backup = $null })
+            [void] (New-StagedRun $lab 'live')
             Assert-Throws { Invoke-Recovery $lab } 'live Flight launcher' 'recovery while held'
             Assert-That (Test-Path -LiteralPath $lab.Journal) 'the journal was removed'
         }
@@ -120,42 +191,97 @@ try {
         Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt') -Value 'untouched'
         $message = Invoke-Recovery $lab
         Assert-That ($message -like '*interrupted before staging*') "unexpected recovery result: $message"
-        Assert-That (-not (Test-Path -LiteralPath $lab.Journal)) 'journal kept'
+        Assert-That (-not (Test-JournalPresent $lab)) 'journal kept'
         Assert-That (-not (Test-Path -LiteralPath $lab.Lock)) 'lock kept'
         Assert-That (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt')) 'the copy was changed'
     }
 
-    Test-Case 'a linked Mods directory is refused before anything is deleted' {
+    Test-Case 'an interrupted journal replacement is still recovered' {
         param($lab)
-        $standIn = Join-Path $root 'owner-mods-standin'
-        New-Item -ItemType Directory -Force -Path $standIn | Out-Null
-        Set-Content -LiteralPath (Join-Path $standIn 'precious.txt') -Value 'owner file'
-        Remove-Item -LiteralPath (Join-Path $lab.GameCopy 'Mods') -Force
-        New-Item -ItemType Junction -Path (Join-Path $lab.GameCopy 'Mods') -Target $standIn | Out-Null
-        Assert-Throws { Clear-CopyMods $lab } 'link or junction' 'clearing a linked Mods'
-        Assert-That (Test-Path -LiteralPath (Join-Path $standIn 'precious.txt')) 'the stand-in owner file was deleted'
+        $journal = New-StagedRun $lab 'swap'
+        # The launcher stopped mid-replacement: only the new state's temporary file remains.
+        Move-Item -LiteralPath $lab.Journal -Destination ($lab.Journal + '.tmp') -Force
+        Assert-That (Test-JournalPresent $lab) 'leftover not seen'
+        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'interrupted or leaked' 'a new run over the leftover'
+        $message = Invoke-Recovery $lab
+        Assert-That ($message -like '*Recovered run swap*') "unexpected recovery result: $message"
+        Assert-That (-not (Test-JournalPresent $lab)) 'leftovers kept'
     }
 
-    Test-Case 'a link inside Mods is refused before anything is deleted' {
+    Test-Case 'journal updates replace the file and leave no temporary' {
+        param($lab)
+        Write-JournalAtomic $lab ([ordered]@{ runId = 'r'; phase = 'inventory' })
+        Write-JournalAtomic $lab ([ordered]@{ runId = 'r'; phase = 'staged' })
+        Assert-That ((Read-Journal $lab).phase -eq 'staged') 'journal not updated'
+        Assert-That (-not (Test-Path -LiteralPath ($lab.Journal + '.tmp'))) 'temporary journal left'
+    }
+
+    # --- physical isolation ----------------------------------------------------------------------------------------
+    Test-Case 'a linked data directory is refused before a write reaches the owner' {
+        param($lab)
+        $standIn = Join-Path $root 'owner-data-standin'
+        New-Item -ItemType Directory -Force -Path $standIn | Out-Null
+        Set-Content -LiteralPath (Join-Path $standIn 'app.info') -Value 'Owlcat Games'
+        Remove-Item -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker_Data') -Recurse -Force
+        New-Junction (Join-Path $lab.GameCopy 'Kingmaker_Data') $standIn
+        Assert-Throws { Assert-GameCopy $lab } 'Kingmaker_Data' 'a linked Kingmaker_Data'
+        Assert-That ((Get-Content -LiteralPath (Join-Path $standIn 'app.info') -Raw).Trim() -eq 'Owlcat Games') 'stand-in owner file changed'
+    }
+
+    Test-Case 'a linked loader directory is refused before staging or restoring' {
+        param($lab)
+        $standIn = Join-Path $root 'owner-loader-standin'
+        New-Item -ItemType Directory -Force -Path $standIn | Out-Null
+        Set-Content -LiteralPath (Join-Path $standIn 'Params.xml') -Value '<owner params/>'
+        New-Junction (Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager') $standIn
+        Assert-Throws { Clear-CopyMods $lab } 'UnityModManager' 'staging with a linked loader'
+        Assert-Throws { Restore-CopyParams $lab } 'UnityModManager' 'restoring through a linked loader'
+        Assert-That ((Get-Content -LiteralPath (Join-Path $standIn 'Params.xml') -Raw).Trim() -eq '<owner params/>') 'stand-in owner file changed'
+    }
+
+    Test-Case 'a hard-linked loader settings file is refused' {
+        param($lab)
+        $params = Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml'
+        Remove-Item -LiteralPath $params -Force
+        New-Item -ItemType HardLink -Path $params -Target (Join-Path $lab.OwnerInstall 'Kingmaker_Data\Managed\UnityModManager\Params.xml') | Out-Null
+        Assert-Throws { Restore-CopyParams $lab } 'hard-linked' 'restoring into a shared file'
+        Assert-That ((Get-Content -LiteralPath (Join-Path $lab.OwnerInstall 'Kingmaker_Data\Managed\UnityModManager\Params.xml') -Raw).Trim() -eq '<owner params/>') 'owner file changed'
+    }
+
+    Test-Case 'a linked Mods directory or a link inside Mods is refused before anything is deleted' {
         param($lab)
         $standIn = Join-Path $root 'owner-mods-standin'
         New-Item -ItemType Directory -Force -Path $standIn | Out-Null
         Set-Content -LiteralPath (Join-Path $standIn 'precious.txt') -Value 'owner file'
         New-Item -ItemType Junction -Path (Join-Path $lab.GameCopy 'Mods\Linked') -Target $standIn | Out-Null
         Assert-Throws { Clear-CopyMods $lab } 'link or junction' 'clearing Mods with a link inside'
+        [IO.Directory]::Delete((Join-Path $lab.GameCopy 'Mods\Linked'))
+        New-Junction (Join-Path $lab.GameCopy 'Mods') $standIn
+        Assert-Throws { Clear-CopyMods $lab } 'link or junction' 'clearing a linked Mods'
         Assert-That (Test-Path -LiteralPath (Join-Path $standIn 'precious.txt')) 'the stand-in owner file was deleted'
     }
 
-    Test-Case 'misdirected or linked run profiles are refused' {
+    Test-Case 'a new copy is never created behind a link' {
+        param($lab)
+        $standIn = Join-Path $root 'owner-install-standin'
+        Remove-Item -LiteralPath (Join-Path $lab.Root 'game-copy') -Recurse -Force
+        New-Junction (Join-Path $lab.Root 'game-copy') $standIn
+        Assert-Throws { Assert-CopyDestination $lab } 'link or junction' 'creating a copy through a junction'
+        Assert-That (@(Get-ChildItem -LiteralPath $standIn -Force).Count -eq 0) 'something was written to the stand-in'
+    }
+
+    Test-Case 'misdirected or linked run profiles and profile children are refused' {
         param($lab)
         Assert-Throws { Assert-RunDirectory $lab (Join-Path $lab.OwnerData 'run') 'Profile' } 'inside the lab' 'a profile in the owner data'
         Assert-Throws { Assert-RunDirectory $lab (Join-Path $root 'elsewhere\run') 'Profile' } 'inside the lab' 'a profile outside the lab'
-        New-Item -ItemType Junction -Path (Join-Path $lab.Profiles 'redirected') -Target $lab.OwnerData | Out-Null
-        Assert-Throws { Assert-RunDirectory $lab (Join-Path $lab.Profiles 'redirected\run') 'Profile' } 'link or junction' 'a profile through a junction'
-        Assert-RunDirectory $lab (Join-Path $lab.Profiles 'run-1') 'Profile'
+        $profile = Join-Path $lab.Profiles 'run-1'
+        New-Item -ItemType Directory -Force -Path $profile | Out-Null
+        Assert-RunDirectory $lab $profile 'Profile' @('Saved Games', 'Areas')
+        New-Item -ItemType Junction -Path (Join-Path $profile 'Saved Games') -Target (Join-Path $lab.OwnerData 'Saved Games') | Out-Null
+        Assert-Throws { Assert-RunDirectory $lab $profile 'Profile' @('Saved Games', 'Areas') } 'Saved Games' 'a linked Saved Games child'
     }
 
-    Test-Case 'a hard-linked copy file is refused' {
+    Test-Case 'a hard-linked copy executable is refused' {
         param($lab)
         $exe = Join-Path $lab.GameCopy 'Kingmaker.exe'
         Remove-Item -LiteralPath $exe -Force
@@ -163,6 +289,7 @@ try {
         Assert-Throws { Assert-GameCopy $lab } 'hard-linked' 'a hard-linked exe'
     }
 
+    # --- inventories and restoration -------------------------------------------------------------------------------
     Test-Case 'a registry value difference is detected exactly' {
         param($lab)
         $before = Get-OwnerStateInventory $lab
@@ -179,42 +306,59 @@ try {
         Assert-That ((Compare-Inventory $a ([ordered]@{ k = [string[]] @('x', 'y') })).Count -eq 0) 'identical lists differed'
     }
 
-    Test-Case 'a repaired owner file keeps its leak verdict and incident record' {
+    Test-Case 'a Steam mirror created during the run is a leak' {
         param($lab)
-        $evidence = Join-Path $lab.Evidence 'leak'
-        $backup = Join-Path $lab.Backups 'leak'
-        Write-Baseline $lab $evidence
-        New-Item -ItemType Directory -Force -Path $backup | Out-Null
-        $log = Join-Path $lab.OwnerData 'output_log.txt'
-        Copy-Item -LiteralPath $log -Destination $backup
-        Set-Content -LiteralPath $log -Value 'overwritten by a test process'
-        $record = Complete-Restoration $lab $evidence $backup
-        Assert-That ($record.leak -and -not $record.clean) 'leak not reported'
-        Assert-That ($record.owner_restored) "owner file not restored: $($record.remaining_differences -join '; ')"
+        $journal = New-StagedRun $lab 'mirror'
+        New-Item -ItemType Directory -Force -Path (Join-Path $lab.SteamUserdata '222\640820\remote') | Out-Null
+        Set-Content -LiteralPath (Join-Path $lab.SteamUserdata '222\640820\remote\Manual_9.zks') -Value 'new'
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($record.leak -and -not $record.clean) 'the new mirror was not detected'
+        Assert-That (@($record.initial_differences | Where-Object { $_ -like 'steam_remote_222*' }).Count -eq 1) "unexpected differences: $($record.initial_differences -join '; ')"
+    }
+
+    Test-Case 'a repaired owner file keeps its leak verdict, incident and journal' {
+        param($lab)
+        $journal = New-StagedRun $lab 'leak' -WithBackup
+        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'overwritten by a test process'
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($record.leak -and -not $record.clean -and $record.owner_restored) 'leak not reported or not repaired'
         Assert-That (@($record.restored_from_backup) -contains 'output_log.txt') 'repair not recorded'
-        Assert-That (@($record.initial_differences).Count -gt 0) 'initial difference lost'
-        Assert-That (Test-Path -LiteralPath (Join-Path $evidence 'restoration-incident.json')) 'no incident record'
-        Assert-That ((Get-Content -LiteralPath $log -Raw).Trim() -eq 'owner player log') 'content not restored'
+        Assert-That (Test-Path -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json')) 'no incident record'
+        Assert-That ((Read-Journal $lab).phase -eq 'leak') 'the journal does not record the leak'
+        Assert-That ((Get-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Raw).Trim() -eq 'owner player log') 'content not restored'
+    }
+
+    Test-Case 'an interruption after the repair keeps the leak for recovery' {
+        param($lab)
+        $journal = New-StagedRun $lab 'interrupted' -WithBackup
+        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'overwritten by a test process'
+        Assert-Throws { Complete-Restoration $lab $journal -FailAfterRepair } 'interrupted after repair' 'the interrupted repair'
+        # The bytes are back, so a fresh comparison alone would look clean.
+        $message = Invoke-Recovery $lab
+        Assert-That ($message -like '*leak=True*') "recovery lost the leak: $message"
+        $recovered = Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-recovered.json') -Raw | ConvertFrom-Json
+        Assert-That ($recovered.leak -and @($recovered.initial_differences).Count -gt 0) 'the recovered record dropped the original difference'
     }
 
     Test-Case 'an unrepairable difference keeps the run unrestored' {
         param($lab)
-        $evidence = Join-Path $lab.Evidence 'unrepaired'
-        Write-Baseline $lab $evidence
+        $journal = New-StagedRun $lab 'unrepaired'
         Set-Content -LiteralPath (Join-Path $lab.OwnerData 'Saved Games\Manual_2.zks') -Value 'a new save'
-        $record = Complete-Restoration $lab $evidence $null
+        $record = Complete-Restoration $lab $journal
         Assert-That ($record.leak -and -not $record.owner_restored -and @($record.remaining_differences).Count -gt 0) 'difference not retained'
     }
 
-    Test-Case 'a clean run restores cleanly and empties the copy Mods' {
+    Test-Case 'a clean run empties Mods and restores the loader settings' {
         param($lab)
-        $evidence = Join-Path $lab.Evidence 'clean'
-        Write-Baseline $lab $evidence
+        $journal = New-StagedRun $lab 'clean'
         New-Item -ItemType Directory -Force -Path (Join-Path $lab.GameCopy 'Mods\KingmakerFlight') | Out-Null
-        $record = Complete-Restoration $lab $evidence $null
-        Assert-That ($record.clean -and $record.owner_restored -and $record.copy_mods_empty -and -not $record.leak) "clean run not clean: $($record.initial_differences -join '; ') mods_empty=$($record.copy_mods_empty)"
+        Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml') -Value '<Param><ModParams><Mod Id="KingmakerFlight" Enabled="false" /></ModParams></Param>'
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($record.clean -and $record.owner_restored -and $record.copy_mods_empty -and $record.copy_params_restored -and -not $record.leak) "clean run not clean: $($record.initial_differences -join '; ')"
+        Assert-That ((Get-Sha256 (Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml')) -eq (Get-Sha256 $lab.ParamsBaseline)) 'loader settings not restored'
     }
 
+    # --- identity, deadlines and verdicts --------------------------------------------------------------------------
     Test-Case 'stale runtime identity or mismatched staged files are refused' {
         param($lab)
         $game = [pscustomobject]@{ assemblies = @([pscustomobject]@{ file = 'Assembly-CSharp.dll'; sha256 = 'aa' }) }
@@ -230,31 +374,44 @@ try {
         Assert-Throws { Assert-RunIdentity $good ([pscustomobject]@{ dirty = $true; harness_sha256 = $hash }) $game @{} } 'dirty' 'dirty build'
     }
 
-    Test-Case 'verdicts handle early errors and forced termination' {
+    Test-Case 'the harness deadline leaves the teardown reserve and short timeouts are refused' {
+        param($lab)
+        $launch = [datetime]::new(2026, 11, 28, 6, 0, 0, [DateTimeKind]::Utc)
+        Assert-That ((Get-ScenarioDeadline $launch 25) -eq $launch.AddMinutes(25).AddSeconds(-120)) 'wrong deadline'
+        Assert-Throws { Get-ScenarioDeadline $launch 2 } 'at least' 'a two-minute timeout'
+    }
+
+    Test-Case 'verdicts handle early errors, missing evidence, cleanup failures and forced termination' {
         param($lab)
         $clean = [pscustomobject]@{ clean = $true }
-        $ok = [pscustomobject]@{ terminated = $false; exit_code = 0 }
-        $early = Get-RunVerdict 's01a-elevation' ([pscustomobject]@{ status = 'error'; failure = 'isolation: refused' }) $ok $clean
-        Assert-That (-not $early.passed -and $early.real_input -eq 'not_run') 'an early error passed or failed to parse'
-        $passed = [pscustomobject]@{ status = 'passed'; realInput = [pscustomobject]@{ status = 'pass' } }
+        $ok = [pscustomobject]@{ terminated = $false; exit_code = 0; contention = $null }
+        $early = [pscustomobject]@{ status = 'error'; failure = 'isolation: refused' }  # before the scenario existed: no checks, no teardown
+        foreach ($scenario in @('s01a-elevation', 's01a-teardown')) {
+            $verdict = Get-RunVerdict $scenario $early $ok $clean
+            Assert-That (-not $verdict.passed -and $verdict.real_input -eq 'not_run') "an early error passed for $scenario"
+        }
+        $printed = & { Write-GateRecord 's01a-teardown' ([pscustomobject]@{ runId = 'x' }) $early } 6>&1 | Out-String
+        Assert-That ($printed -like '*isolation: refused*') 'the gate printer failed on an early error'
+        $stills = @('01-before.png', '02-elevated.png', '03-elevated-6m.png', '04-restored.png') | ForEach-Object { [pscustomobject]@{ name = $_; bytes = 100 } }
+        $passed = [pscustomobject]@{ status = 'passed'; realInput = [pscustomobject]@{ status = 'pass' }; checks = @([pscustomobject]@{ name = 'c'; passed = $true }); teardown = [pscustomobject]@{ grounded = $true }; stills = $stills }
         Assert-That ((Get-RunVerdict 's01a-elevation' $passed $ok $clean).passed) 'a clean pass failed'
         Assert-That (-not (Get-RunVerdict 's01a-elevation' $passed ([pscustomobject]@{ terminated = $true; exit_code = 0 }) $clean).passed) 'a forced termination passed'
         Assert-That (-not (Get-RunVerdict 's01a-elevation' $passed ([pscustomobject]@{ terminated = $false; exit_code = 1 }) $clean).passed) 'an abnormal exit passed'
+        Assert-That (-not (Get-RunVerdict 's01a-elevation' $passed ([pscustomobject]@{ terminated = $false; exit_code = 0; contention = 'process Kingmaker (9)' }) $clean).passed) 'contention passed'
         Assert-That (-not (Get-RunVerdict 's01a-elevation' $passed $ok ([pscustomobject]@{ clean = $false })).passed) 'an unclean restoration passed'
-        Assert-That (-not (Get-RunVerdict 's01a-elevation' $null $ok $clean).passed) 'a missing result passed'
-        $abort = [pscustomobject]@{ status = 'error'; failure = 'InvalidOperationException: harness controlled abort after a confirmed takeoff'
-            teardown = [pscustomobject]@{ grounded = $true }; checks = @([pscustomobject]@{ name = 'teardown setup: takeoff confirmed airborne before the abort'; passed = $true }) }
-        Assert-That ((Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) 'the controlled abort did not pass'
+        $noRestored = [pscustomobject]@{ status = 'passed'; checks = $passed.checks; teardown = $passed.teardown; stills = @($stills | Where-Object { $_.name -ne '04-restored.png' }) }
+        Assert-That (-not (Get-RunVerdict 's01a-elevation' $noRestored $ok $clean).passed) 'a missing restored frame passed'
+        $teardownError = [pscustomobject]@{ status = 'passed'; checks = $passed.checks; stills = $stills; teardown = [pscustomobject]@{ grounded = $true; error = 'productLanding: boom; ' } }
+        Assert-That (-not (Get-RunVerdict 's01a-elevation' $teardownError $ok $clean).passed) 'a teardown error passed'
+        $abortChecks = @([pscustomobject]@{ name = 'fixture is inside the isolated profile'; passed = $true }, [pscustomobject]@{ name = 'teardown setup: takeoff confirmed airborne before the abort'; passed = $true })
+        $abort = [pscustomobject]@{ status = 'error'; failure = 'InvalidOperationException: harness controlled abort after a confirmed takeoff'; checks = $abortChecks
+            teardown = [pscustomobject]@{ grounded = $true; preObservation = 'failed: harness injected diagnostic read failure' } }
+        Assert-That ((Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) "the controlled abort did not pass: $((Get-RunVerdict 's01a-teardown' $abort $ok $clean).problems -join '; ')"
+        $abort.checks[0].passed = $false
+        Assert-That (-not (Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) 'an abort after a failed isolation check passed'
+        $abort.checks[0].passed = $true
         $abort.teardown.grounded = $false
         Assert-That (-not (Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) 'an ungrounded teardown passed'
-    }
-
-    Test-Case 'journal updates are atomic' {
-        param($lab)
-        Write-JournalAtomic $lab ([ordered]@{ runId = 'r'; phase = 'inventory' })
-        Write-JournalAtomic $lab ([ordered]@{ runId = 'r'; phase = 'staged' })
-        Assert-That ((Read-Journal $lab).phase -eq 'staged') 'journal not updated'
-        Assert-That (-not (Test-Path -LiteralPath ($lab.Journal + '.tmp'))) 'temporary journal left'
     }
 }
 finally {

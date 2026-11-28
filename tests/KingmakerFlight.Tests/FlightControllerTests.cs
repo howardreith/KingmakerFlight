@@ -20,7 +20,8 @@ namespace KingmakerFlight.Tests
         public string Id { get; }
         public bool Exists { get; set; } = true;
         public bool HasView { get; set; } = true;
-        public bool CanPlace => Exists && HasView;
+        public bool InScene { get; set; } = true;
+        public bool CanPlace => Exists && InScene && HasView;
         public float NativeHeight { get; set; }
         public float Surface { get; }
         public float Elevation { get; private set; }
@@ -229,6 +230,62 @@ namespace KingmakerFlight.Tests
             Assert.Contains("ViewLost", events[events.Count - 1].Detail, "reason");
             Assert.Null(controller.TryTakeOff(body, 1.5f), "takeoff succeeds afterwards");
             Assert.Near(3.5f, body.Elevation, "and flies normally");
+        }
+
+        public static void AnEntityLeavingTheSceneKeepsItsCarrierRestoredAndReturns()
+        {
+            var body = new FakeBody("ranger", surface: 2f);
+            var events = new List<FlightEvent>();
+            var controller = NewController(events);
+            controller.TryTakeOff(body, 4f);
+
+            body.InScene = false; // out of the scene, entity not destroyed
+            controller.Tick();
+
+            Assert.Near(0f, body.NativeHeight, "carrier restored on the surviving off-scene entity");
+            Assert.Equal(1, controller.PendingReleaseCount, "placement pending");
+
+            body.InScene = true; // the same entity re-enters the scene
+            controller.Tick();
+
+            Assert.True(body.Grounded, "placed on its surface once back in the scene");
+            Assert.Equal(0, controller.OwnedCount, "ownership released");
+            Assert.Null(controller.TryTakeOff(body, 1f), "it can take off again");
+        }
+
+        public static void AForeignCarrierWithinTheGeometryToleranceIsStillForeign()
+        {
+            var body = new FakeBody("ranger", surface: 2f);
+            var controller = NewController();
+            controller.TryTakeOff(body, 3f);
+            body.FailPlacements = 1;
+            body.AfterFailedPlacement = () => body.ForeignWrite(5.0005f); // 0.0005 from the attempted 5 m write
+
+            Throws(() => controller.TrySetAltitude(body, 5f), "placement failure propagates");
+            controller.ReleaseAll(ReleaseReason.Fault);
+
+            Assert.Equal(5.0005f, body.NativeHeight, "the nearby foreign value survives bit for bit");
+            Assert.Equal(0, controller.OwnedCount, "relinquished");
+        }
+
+        public static void ATakeoverBetweenLandingAttemptsIsLeftAlone()
+        {
+            var body = new FakeBody("ranger", surface: 2f);
+            var events = new List<FlightEvent>();
+            var controller = NewController(events);
+            controller.TryTakeOff(body, 3f);
+            body.FailPlacements = 1;
+
+            Assert.True(!controller.Land(body), "landing pending after a placement failure");
+            int placements = body.Placements;
+            body.ForeignWrite(2f); // another writer takes the unit before the retry
+
+            controller.Tick();
+
+            Assert.Equal(2f, body.NativeHeight, "foreign carrier kept");
+            Assert.Equal(placements, body.Placements, "no placement over the foreign writer");
+            Assert.Equal(0, controller.OwnedCount, "relinquished");
+            Assert.Contains("taken by another writer", events[events.Count - 1].Detail, "recorded");
         }
 
         public static void AFailedLandingKeepsItsRecordAndFinishesLater()

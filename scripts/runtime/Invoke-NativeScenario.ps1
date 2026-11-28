@@ -9,12 +9,13 @@ param(
 )
 
 # One native scenario in the disposable, profile-isolated game copy, as an owned transaction:
-#   Flight lock (held open) -> sibling-lab locks, game processes and interrupted runs checked under it -> journal ->
-#   inventory of everything of the owner's a Kingmaker process could write (+ byte copies of small profile files) ->
-#   stage the clean build's product and test-only harness into the COPY's Mods (verified against the build receipt) ->
-#   fresh fixture copy in a run-owned profile -> runtime identity measured -> launch the copy directly -> collect
-#   evidence -> remove the staged mods -> exact re-inventory -> verdict -> release.
-# The owner's installation, profile, Steam remote-storage mirror and registry settings are never written.
+#   Flight lock (held open) -> contention (sibling locks, game processes) and interrupted runs checked under it ->
+#   journal -> inventory of everything of the owner's a Kingmaker process could write (+ byte copies of small profile
+#   files) -> stage the clean build's product and test-only harness into the COPY's Mods (verified against the receipt) ->
+#   fresh fixture copy in a run-owned profile -> runtime identity measured -> contention rechecked -> launch the copy
+#   directly -> only Flight's game process may exist while it runs -> restore (Mods, loader settings, exact owner
+#   re-inventory) -> verdict -> release. The owner's installation, profile, Steam remote-storage mirrors and registry
+#   settings are never written.
 . (Join-Path $PSScriptRoot 'FlightLab.Common.ps1')
 $lab = Get-LabPaths
 $root = Get-RepositoryRoot
@@ -24,109 +25,128 @@ if ($RecoverOnly) {
     return
 }
 
+[void] (Get-ScenarioDeadline (Get-Date).ToUniversalTime() $TimeoutMinutes)  # refuses an unusable timeout before anything
 $held = Enter-RuntimeTransaction $lab "scenario $Scenario"
 $journal = $null
 $process = $null
-$exit = [ordered]@{ launched = $false; terminated = $false; exit_code = $null }
+$exit = [ordered]@{ launched = $false; terminated = $false; exit_code = $null; contention = $null }
 $summary = $null
+$evidence = $null
 try {
-    Assert-CopyIdentity $lab
-    $build = Get-Content -LiteralPath (Join-Path $root 'artifacts\qualification\build.json') -Raw | ConvertFrom-Json
-    $git = Get-GitMetadata
-    if ($build.commit -ne $git.Commit -or $git.Dirty) { throw "The build receipt ($($build.commit)) is not the clean current commit ($($git.Commit), dirty=$($git.Dirty)); rebuild." }
-    $dll = Join-Path $root "artifacts\bin\$Configuration\KingmakerFlight\KingmakerFlight.dll"
-    $harnessDll = Join-Path $root "artifacts\bin\$Configuration\RuntimeHarness\KingmakerFlightHarness.dll"
-    $fixturePath = Join-Path $lab.Fixtures $Fixture
-    Assert-FileExists $fixturePath 'Fixture master'
-    $runId = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ') + '-' + $Scenario
-    $evidence = Join-Path $lab.Evidence $runId
-    $profile = Join-Path $lab.Profiles $runId
-    $backup = Join-Path $lab.Backups $runId
-    foreach ($directory in @($evidence, $profile, $backup)) { Assert-RunDirectory $lab $directory 'Run directory' }
-    New-Item -ItemType Directory -Force -Path $evidence, (Join-Path $profile 'Saved Games'), $backup | Out-Null
-    $journal = [ordered]@{ runId = $runId; evidence = $evidence; profile = $profile; backup = $backup; phase = 'inventory'; launcherPid = $PID; startedUtc = (Get-Date).ToUniversalTime().ToString('o') }
-    Write-JournalAtomic $lab $journal
-    $summary = [ordered]@{ runId = $runId; scenario = $Scenario; commit = $git.Commit; dirty = $git.Dirty; build_commit = $build.commit
-        dll_sha256 = $build.dll_sha256; dll_mvid = $build.dll_mvid; harness_sha256 = $build.harness_sha256
-        fixture = $Fixture; fixture_sha256 = Get-Sha256 $fixturePath }
+    try {
+        Assert-CopyIdentity $lab
+        $build = Get-Content -LiteralPath (Join-Path $root 'artifacts\qualification\build.json') -Raw | ConvertFrom-Json
+        $git = Get-GitMetadata
+        if ($build.commit -ne $git.Commit -or $git.Dirty) { throw "The build receipt ($($build.commit)) is not the clean current commit ($($git.Commit), dirty=$($git.Dirty)); rebuild." }
+        $dll = Join-Path $root "artifacts\bin\$Configuration\KingmakerFlight\KingmakerFlight.dll"
+        $harnessDll = Join-Path $root "artifacts\bin\$Configuration\RuntimeHarness\KingmakerFlightHarness.dll"
+        $fixturePath = Join-Path $lab.Fixtures $Fixture
+        Assert-FileExists $fixturePath 'Fixture master'
+        $runId = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ') + '-' + $Scenario
+        $evidence = Join-Path $lab.Evidence $runId
+        $profile = Join-Path $lab.Profiles $runId
+        $backup = Join-Path $lab.Backups $runId
+        foreach ($directory in @($evidence, $profile, $backup)) { Assert-RunDirectory $lab $directory 'Run directory' }
+        New-Item -ItemType Directory -Force -Path $evidence, (Join-Path $profile 'Saved Games'), $backup | Out-Null
+        Assert-RunDirectory $lab $profile 'Run profile' @('Saved Games', 'Areas')
+        $journal = [ordered]@{ runId = $runId; evidence = $evidence; profile = $profile; backup = $backup; phase = 'inventory'; launcherPid = $PID; startedUtc = (Get-Date).ToUniversalTime().ToString('o') }
+        Write-JournalAtomic $lab $journal
+        $summary = [ordered]@{ runId = $runId; scenario = $Scenario; commit = $git.Commit; dirty = $git.Dirty; build_commit = $build.commit
+            dll_sha256 = $build.dll_sha256; dll_mvid = $build.dll_mvid; harness_sha256 = $build.harness_sha256
+            fixture = $Fixture; fixture_sha256 = Get-Sha256 $fixturePath }
 
-    $before = Get-OwnerStateInventory $lab
-    Write-JsonFile (Join-Path $evidence 'owner-inventory-before.json') $before
-    # Byte copies of the owner's small profile files a Unity process could touch, so a leak is restorable.
-    Get-ChildItem -LiteralPath $lab.OwnerData -File -Force | Where-Object { $_.Length -le 16MB -and $_.Extension -in @('.txt', '.json', '.log') } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $backup }
+        $before = Get-OwnerStateInventory $lab
+        Write-JsonFile (Join-Path $evidence 'owner-inventory-before.json') $before
+        # Byte copies of the owner's small profile files a Unity process could touch, so a leak is restorable.
+        Get-ChildItem -LiteralPath $lab.OwnerData -File -Force | Where-Object { $_.Length -le 16MB -and $_.Extension -in @('.txt', '.json', '.log') } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $backup }
 
-    # Stage into the copy only.
-    $journal.phase = 'staged'; Write-JournalAtomic $lab $journal
-    Clear-CopyMods $lab
-    $mods = Join-Path $lab.GameCopy 'Mods'
-    New-Item -ItemType Directory -Force -Path (Join-Path $mods 'KingmakerFlight'), (Join-Path $mods 'KingmakerFlightHarness') | Out-Null
-    Copy-Item -LiteralPath $dll -Destination (Join-Path $mods 'KingmakerFlight')
-    Copy-Item -LiteralPath (Join-Path $root 'Info.json') -Destination (Join-Path $mods 'KingmakerFlight')
-    Copy-Item -LiteralPath $harnessDll -Destination (Join-Path $mods 'KingmakerFlightHarness')
-    Copy-Item -LiteralPath (Join-Path $root 'tools\RuntimeHarness\Info.json') -Destination (Join-Path $mods 'KingmakerFlightHarness')
-    $params = Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml'
-    if (Test-Path -LiteralPath $params) {
-        [xml] $xml = Get-Content -LiteralPath $params -Raw
-        $modParams = $xml.Param.SelectSingleNode('ModParams')
-        if ($modParams) { $modParams.RemoveAll(); $xml.Save($params) }
+        # Stage into the copy only.
+        $journal.phase = 'staged'; Write-JournalAtomic $lab $journal
+        Clear-CopyMods $lab
+        [void] (Restore-CopyParams $lab)
+        $mods = Join-Path $lab.GameCopy 'Mods'
+        New-Item -ItemType Directory -Force -Path (Join-Path $mods 'KingmakerFlight'), (Join-Path $mods 'KingmakerFlightHarness') | Out-Null
+        Copy-Item -LiteralPath $dll -Destination (Join-Path $mods 'KingmakerFlight')
+        Copy-Item -LiteralPath (Join-Path $root 'Info.json') -Destination (Join-Path $mods 'KingmakerFlight')
+        Copy-Item -LiteralPath $harnessDll -Destination (Join-Path $mods 'KingmakerFlightHarness')
+        Copy-Item -LiteralPath (Join-Path $root 'tools\RuntimeHarness\Info.json') -Destination (Join-Path $mods 'KingmakerFlightHarness')
+        $saveName = 'Manual_1_FLIGHT_FIXTURE.zks'
+        Copy-Item -LiteralPath $fixturePath -Destination (Join-Path $profile "Saved Games\$saveName")
+        Set-ItemProperty -LiteralPath (Join-Path $profile "Saved Games\$saveName") -Name IsReadOnly -Value $false
+
+        # Identity measured now, from the files this launch uses.
+        $runtime = Measure-RuntimeIdentity $lab
+        Assert-RunIdentity $runtime $build (Get-GameIdentityDefinition) @{
+            dll_sha256 = (Join-Path $mods 'KingmakerFlight\KingmakerFlight.dll')
+            harness_sha256 = (Join-Path $mods 'KingmakerFlightHarness\KingmakerFlightHarness.dll')
+            info_json_sha256 = (Join-Path $mods 'KingmakerFlight\Info.json') }
+        $summary.runtime_identity = $runtime
+
+        # Contention again immediately before launch (a sibling may have started since entry).
+        Assert-NoContention $lab 0 'immediately before launch'
+        $launchUtc = (Get-Date).ToUniversalTime()
+        $requestPath = Join-Path $evidence 'request.json'
+        Write-JsonFile $requestPath ([ordered]@{ runId = $runId; scenario = $Scenario; evidenceDir = $evidence; profileDir = $profile; save = $saveName
+            timeoutSeconds = $TimeoutMinutes * 60; scenarioDeadlineUtc = (Get-ScenarioDeadline $launchUtc $TimeoutMinutes).ToString('o'); exitAfterCompletion = $true; recordEveryFrames = 2 })
+
+        $journal.phase = 'running'; Write-JournalAtomic $lab $journal
+        $exe = Join-Path $lab.GameCopy 'Kingmaker.exe'
+        $process = Start-Process -FilePath $exe -WorkingDirectory $lab.GameCopy -PassThru -ArgumentList @('-screen-fullscreen', '0', '-screen-width', '1600', '-screen-height', '900', '-logFile', ('"' + (Join-Path $evidence 'player.log') + '"'), "-kmfRequest=$requestPath")
+        $exit.launched = $true
+        $journal.pid = $process.Id; Write-JournalAtomic $lab $journal
+        Write-Host "Launched game copy pid $($process.Id); run $runId"
+        $resultPath = Join-Path $evidence 'runtime-result.json'
+        $deadline = $launchUtc.AddMinutes($TimeoutMinutes)
+        while ((Get-Date).ToUniversalTime() -lt $deadline -and -not $process.HasExited -and -not (Test-Path -LiteralPath $resultPath)) {
+            # Only Flight's own game process may exist while it runs; anything else is contention and ends the run.
+            $conflicts = Get-Contention $lab $process.Id
+            if ($conflicts.Count -gt 0) { $exit.contention = $conflicts -join '; '; break }
+            Start-Sleep -Seconds 2
+        }
+        if (Test-Path -LiteralPath $resultPath) { [void] $process.WaitForExit(60000) }
     }
-    $saveName = 'Manual_1_FLIGHT_FIXTURE.zks'
-    Copy-Item -LiteralPath $fixturePath -Destination (Join-Path $profile "Saved Games\$saveName")
-    Set-ItemProperty -LiteralPath (Join-Path $profile "Saved Games\$saveName") -Name IsReadOnly -Value $false
-
-    # Identity measured now, from the files this launch uses.
-    $runtime = Measure-RuntimeIdentity $lab
-    Assert-RunIdentity $runtime $build (Get-GameIdentityDefinition) @{
-        dll_sha256 = (Join-Path $mods 'KingmakerFlight\KingmakerFlight.dll')
-        harness_sha256 = (Join-Path $mods 'KingmakerFlightHarness\KingmakerFlightHarness.dll')
-        info_json_sha256 = (Join-Path $mods 'KingmakerFlight\Info.json') }
-    $summary.runtime_identity = $runtime
-
-    $requestPath = Join-Path $evidence 'request.json'
-    Write-JsonFile $requestPath ([ordered]@{ runId = $runId; scenario = $Scenario; evidenceDir = $evidence; profileDir = $profile; save = $saveName; timeoutSeconds = $TimeoutMinutes * 60; exitAfterCompletion = $true; recordEveryFrames = 2 })
-
-    $journal.phase = 'running'; Write-JournalAtomic $lab $journal
-    $exe = Join-Path $lab.GameCopy 'Kingmaker.exe'
-    $process = Start-Process -FilePath $exe -WorkingDirectory $lab.GameCopy -PassThru -ArgumentList @('-screen-fullscreen', '0', '-screen-width', '1600', '-screen-height', '900', '-logFile', ('"' + (Join-Path $evidence 'player.log') + '"'), "-kmfRequest=$requestPath")
-    $exit.launched = $true
-    $journal.pid = $process.Id; Write-JournalAtomic $lab $journal
-    Write-Host "Launched game copy pid $($process.Id); run $runId"
-    $resultPath = Join-Path $evidence 'runtime-result.json'
-    $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
-    while ((Get-Date) -lt $deadline -and -not $process.HasExited -and -not (Test-Path -LiteralPath $resultPath)) { Start-Sleep -Seconds 2 }
-    if (Test-Path -LiteralPath $resultPath) { [void] $process.WaitForExit(60000) }
+    finally {
+        if ($process -and -not $process.HasExited) {
+            $exit.terminated = $true
+            $process.CloseMainWindow() | Out-Null
+            if (-not $process.WaitForExit(20000)) { $process.Kill(); [void] $process.WaitForExit(20000) }
+        }
+        if ($process -and $process.HasExited) { $exit.exit_code = $process.ExitCode }
+        if ($journal -and $journal.phase -ne 'inventory') {
+            $journal.phase = 'restoring'; Write-JournalAtomic $lab $journal
+            # Optional log collection never blocks restoration.
+            try {
+                foreach ($log in @(@{ from = Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Log.txt'; to = 'umm-log.txt' }, @{ from = Join-Path $lab.TestData 'output_log.txt'; to = 'test-profile-output-log.txt' })) {
+                    if (Test-Path -LiteralPath $log.from) { Copy-Item -LiteralPath $log.from -Destination (Join-Path $evidence $log.to) -Force }
+                }
+            }
+            catch { Write-Warning "Log collection failed: $($_.Exception.Message)" }
+            $restoration = Complete-Restoration $lab $journal
+            $result = $null
+            try {
+                $resultFile = Join-Path $evidence 'runtime-result.json'
+                if (Test-Path -LiteralPath $resultFile) { $result = Get-Content -LiteralPath $resultFile -Raw | ConvertFrom-Json }
+            }
+            catch { Write-Warning "The runtime result could not be read: $($_.Exception.Message)" }
+            $verdict = Get-RunVerdict $Scenario $result ([pscustomobject]$exit) ([pscustomobject]$restoration)
+            $summary.exit = $exit
+            $summary.restoration = $restoration
+            $summary.verdict = $verdict
+            $summary.result = $verdict.status
+            $summary.real_input = $verdict.real_input
+            $summary.profile_saves_after = @(Get-ChildItem -LiteralPath (Join-Path $journal.profile 'Saved Games') -File | ForEach-Object { [string] $_.Name })
+            $summary.finishedUtc = (Get-Date).ToUniversalTime().ToString('o')
+            Write-JsonFile (Join-Path $evidence 'run-summary.json') $summary
+            if ($restoration.leak) { Write-Warning "Owner state differed during this run (leak); the journal stays for supervised -RecoverOnly: $($restoration.initial_differences -join '; ')" }
+            elseif ($restoration.owner_restored -and $restoration.copy_mods_empty -and $restoration.copy_params_restored) { Remove-Journal $lab }
+            else { Write-Warning "Restoration NOT confirmed; the journal stays for -RecoverOnly. Differences: $($restoration.remaining_differences -join '; ')" }
+        }
+        elseif ($journal) {
+            Remove-Journal $lab  # nothing was staged or launched
+        }
+    }
 }
 finally {
-    if ($process -and -not $process.HasExited) {
-        $exit.terminated = $true
-        $process.CloseMainWindow() | Out-Null
-        if (-not $process.WaitForExit(20000)) { $process.Kill(); [void] $process.WaitForExit(20000) }
-    }
-    if ($process -and $process.HasExited) { $exit.exit_code = $process.ExitCode }
-    if ($journal -and $journal.phase -ne 'inventory') {
-        # Cleanup never depends on the result file: restore first, then judge.
-        $journal.phase = 'restoring'; Write-JournalAtomic $lab $journal
-        foreach ($log in @(@{ from = Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Log.txt'; to = 'umm-log.txt' }, @{ from = Join-Path $lab.TestData 'output_log.txt'; to = 'test-profile-output-log.txt' })) {
-            if (Test-Path -LiteralPath $log.from) { Copy-Item -LiteralPath $log.from -Destination (Join-Path $journal.evidence $log.to) -Force }
-        }
-        $restoration = Complete-Restoration $lab $journal.evidence $journal.backup
-        $resultFile = Join-Path $journal.evidence 'runtime-result.json'
-        $result = if (Test-Path -LiteralPath $resultFile) { Get-Content -LiteralPath $resultFile -Raw | ConvertFrom-Json } else { $null }
-        $verdict = Get-RunVerdict $Scenario $result ([pscustomobject]$exit) ([pscustomobject]$restoration)
-        $summary.exit = $exit
-        $summary.restoration = $restoration
-        $summary.verdict = $verdict
-        $summary.result = $verdict.status
-        $summary.real_input = $verdict.real_input
-        $summary.profile_saves_after = @(Get-ChildItem -LiteralPath (Join-Path $journal.profile 'Saved Games') -File | ForEach-Object { [string] $_.Name })
-        $summary.finishedUtc = (Get-Date).ToUniversalTime().ToString('o')
-        Write-JsonFile (Join-Path $journal.evidence 'run-summary.json') $summary
-        if ($restoration.owner_restored -and $restoration.copy_mods_empty) { Remove-Item -LiteralPath $lab.Journal -Force }
-        else { Write-Warning "Restoration NOT confirmed; the journal stays for -RecoverOnly. Differences: $($restoration.remaining_differences -join '; ')" }
-    }
-    elseif ($journal) {
-        Remove-Item -LiteralPath $lab.Journal -Force  # nothing was staged or launched
-    }
     Exit-RuntimeLock $lab $held
 }
 

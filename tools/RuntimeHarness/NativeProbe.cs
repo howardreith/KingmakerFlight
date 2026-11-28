@@ -24,8 +24,17 @@ namespace KingmakerFlight.RuntimeHarness
             return Physics.Raycast(p + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 100f, GroundMask) ? hit.point.y : (float?)null;
         }
 
+        /// <summary>Test hook: the next Unit() read throws once (the teardown scenario proves cleanup does not depend on it).</summary>
+        public static bool FailNextRead;
+
         public static JObject Unit(UnitEntityData unit, ProductAccess product)
         {
+            if (FailNextRead)
+            {
+                FailNextRead = false;
+                throw new System.InvalidOperationException("harness injected diagnostic read failure");
+            }
+
             Vector3 entity = unit.Position;
             Vector3 view = unit.View.transform.position;
             float? ground = GroundBelow(entity);

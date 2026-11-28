@@ -38,6 +38,10 @@ namespace KingmakerFlight.RuntimeHarness
         private readonly HarmonyInstance harmony;
         private ProductAccess product;
         private UnitEntityData flyer;
+        // Changes the harness itself made, so teardown undoes exactly those and nothing else.
+        private float? harnessCarrierWrite;
+        private bool harnessPaused;
+        private bool harnessDisabledProduct;
         private bool recording;
         private string recordingSegment;
 
@@ -154,9 +158,12 @@ namespace KingmakerFlight.RuntimeHarness
             Check("attack query: native IsReach changes with mechanical altitude; reciprocal at every point; in reach at 0.5 m, not at 8 m", ScenarioChecks.ReachChangesWithAltitude(points),
                 new JArray(points.Select(p => new JObject { ["altitude"] = p.Label, ["measured"] = p.MeasuredAboveSurface, ["flyerToRef"] = p.FlyerReaches, ["refToFlyer"] = p.ReferenceReaches })));
 
-            // Land and restore.
+            // Return to 3 m (measured), then land.
             string back = product.TrySetAltitude(flyer, HoldAltitude);
             yield return Seconds(0.75f);
+            JObject preLanding = NativeProbe.Unit(flyer, product);
+            stages.Add(new JObject { ["label"] = "pre-landing", ["flyer"] = preLanding });
+            Check("pre-landing: return to 3 m accepted and measured", ScenarioChecks.ReachedAltitude(back, F(preLanding["entityAboveSurface"]), HoldAltitude), new JObject { ["refusal"] = back, ["flyer"] = preLanding });
             WriterTrace.Stage("landing");
             StartRecording("landing");
             bool landed = product.Land(flyer);
@@ -165,8 +172,8 @@ namespace KingmakerFlight.RuntimeHarness
             WriterTrace.Stage("restored");
             JObject restored = Observe("restored", flyer, ally);
             yield return Shot("04-restored");
-            Check("landed: landing from a measured 3 m completed; carrier 0, entity on its surface, nothing owned", back == null && landed
-                && ScenarioChecks.Grounded(F(restored["flyer"]["flyHeight"]), F(restored["flyer"]["entityAboveSurface"])) && restored["flyer"]["productOwnedAltitude"].Type == JTokenType.Null, restored["flyer"]);
+            Check("landed: landing completed; carrier 0, entity on its surface, nothing owned", landed
+                && ScenarioChecks.Grounded(F(restored["flyer"]["flyHeight"]), F(restored["flyer"]["entityAboveSurface"])) && product.OwnedCount == 0, restored["flyer"]);
             Check("landed: native melee reach restored", B(restored["reach"]["attackerToTarget"]["isReach"]) == true, restored["reach"]);
             WriterTrace.Stage("grounded-move-after");
             yield return GroundedMove(flyer, "after-landing", 2.5f);
@@ -177,7 +184,10 @@ namespace KingmakerFlight.RuntimeHarness
             result["writerTrace"] = WriterTrace.Snapshot();
         }
 
-        /// <summary>Teardown proof: abort the scenario (outside any product call) right after a confirmed takeoff.</summary>
+        /// <summary>
+        /// Teardown proof: abort the scenario (outside any product call) right after a confirmed takeoff, with the next
+        /// diagnostic read armed to fail, so the teardown must land the unit without relying on that observation.
+        /// </summary>
         private IEnumerator AbortAfterTakeoff(UnitEntityData unit)
         {
             WriterTrace.Stage("takeoff");
@@ -188,88 +198,134 @@ namespace KingmakerFlight.RuntimeHarness
             bool airborne = ScenarioChecks.ReachedAltitude(refusal, F(raised["entityAboveSurface"]), HoldAltitude);
             Check("teardown setup: takeoff confirmed airborne before the abort", airborne, raised);
             yield return Shot("01-airborne-before-abort");
+            yield return Seconds(1f);
+            NativeProbe.FailNextRead = true;
             throw new InvalidOperationException("harness controlled abort after a confirmed takeoff");
         }
 
         /// <summary>
-        /// Common teardown for success, error and timeout: lands the flyer through the product when it still owns it,
-        /// otherwise restores a raised carrier directly; removes the harness's own patches; unpauses; records what it saw.
+        /// Common teardown for success, error and timeout. Cleanup comes first and does not depend on diagnostics: it
+        /// undoes only what the product owns (through the product's release) or what the harness itself changed (its own
+        /// carrier write, pause, loader toggle, patches), waits a bounded time for pending releases, and then measures the
+        /// outcome (carrier, height above the surface, entity/view separation, product records).
         /// </summary>
-        public JObject Teardown()
+        public IEnumerator Teardown()
         {
             var record = new JObject();
-            try
-            {
-                harmony.UnpatchAll(harmony.Id);
-                record["harnessPatchesRemoved"] = true;
-            }
-            catch (Exception exception)
-            {
-                record["harnessPatchesRemoved"] = "failed: " + exception.Message;
-            }
-
-            try
-            {
-                if (Game.Instance != null && Game.Instance.IsPaused) Game.Instance.IsPaused = false;
-                if (flyer != null && flyer.View != null)
-                {
-                    record["before"] = NativeProbe.Unit(flyer, product);
-                    if (product != null && product.OwnedAltitude(flyer).HasValue) record["productLanding"] = product.Land(flyer);
-                    if (Math.Abs(flyer.FlyHeight) > 0.002f)
-                    {
-                        flyer.FlyHeight = 0f;
-                        flyer.View.ForcePlaceAboveGround();
-                        record["harnessRestoredCarrier"] = true;
-                    }
-
-                    JObject after = NativeProbe.Unit(flyer, product);
-                    record["after"] = after;
-                    record["grounded"] = ScenarioChecks.Grounded(F(after["flyHeight"]), F(after["entityAboveSurface"])) && after["productOwnedAltitude"].Type == JTokenType.Null;
-                }
-                else
-                {
-                    record["grounded"] = flyer == null ? (JToken)"no flyer selected yet" : "flyer has no view";
-                }
-
-                if (product != null) record["productEvents"] = new JArray(product.RecentEvents());
-            }
-            catch (Exception exception)
-            {
-                record["error"] = exception.ToString();
-            }
-
             result["teardown"] = record;
+            try { record["before"] = flyer != null ? (JToken)NativeProbe.Unit(flyer, product) : "no flyer selected"; }
+            catch (Exception exception) { record["preObservation"] = "failed: " + exception.Message; }
+
+            var plan = ScenarioChecks.PlanTeardown(new ScenarioChecks.TeardownState
+            {
+                ProductHoldsFlyer = product != null && SafeCount() > 0,
+                HarnessCarrierWrite = harnessCarrierWrite,
+                CurrentCarrier = flyer?.FlyHeight,
+                HarnessPaused = harnessPaused,
+                HarnessDisabledProduct = harnessDisabledProduct,
+            });
+            record["plan"] = JObject.FromObject(plan);
+            Attempt(record, "removeHarnessPatches", () => harmony.UnpatchAll(harmony.Id));
+            if (plan.ReEnableProduct) Attempt(record, "reEnableProduct", () => { product.SetEnabled(true); harnessDisabledProduct = false; });
+            if (plan.LandThroughProduct) Attempt(record, "productLanding", () => record["productLanded"] = product.Land(flyer));
+            if (plan.RestoreHarnessCarrier) Attempt(record, "restoreHarnessCarrier", () => { flyer.FlyHeight = 0f; flyer.View.ForcePlaceAboveGround(); harnessCarrierWrite = null; });
+            if (plan.Unpause) Attempt(record, "unpause", () => { Game.Instance.IsPaused = false; harnessPaused = false; });
+
+            float waited = 0f;
+            while (product != null && SafeCount() > 0 && waited < 5f)
+            {
+                waited += 0.25f;
+                yield return new WaitForSecondsRealtime(0.25f);
+            }
+
+            record["waitedForPendingSeconds"] = waited;
+            try
+            {
+                JObject after = NativeProbe.Unit(flyer, product);
+                int records = product.OwnedCount;
+                record["after"] = after;
+                record["productRecords"] = records;
+                record["grounded"] = ScenarioChecks.TeardownSucceeded(F(after["flyHeight"]), F(after["entityAboveSurface"]), F(after["entityViewDelta"]), records);
+            }
+            catch (Exception exception)
+            {
+                record["postObservation"] = "failed: " + exception.Message;
+                record["grounded"] = false;
+            }
+
+            try { record["productEvents"] = new JArray(product?.RecentEvents() ?? new string[0]); }
+            catch (Exception) { }
             result["stills"] = evidence.VerifyStills();
             if (result["writerTrace"] == null) result["writerTrace"] = WriterTrace.Snapshot();
-            return record;
+        }
+
+        private int SafeCount()
+        {
+            try { return product.OwnedCount; }
+            catch (Exception) { return -1; }
+        }
+
+        private static void Attempt(JObject record, string step, Action action)
+        {
+            try
+            {
+                action();
+                record[step] = "done";
+            }
+            catch (Exception exception)
+            {
+                record[step] = "failed: " + exception.Message;
+                record["error"] = (string)record["error"] + step + ": " + exception.Message + "; ";
+            }
         }
 
         private IEnumerator Hold(UnitEntityData unit, float altitude, float seconds)
         {
             var samples = new JArray();
             float start = Time.realtimeSinceStartup;
-            float minY = float.MaxValue, maxY = float.MinValue, maxDelta = 0f, maxCarrierError = 0f;
-            int count = 0;
+            Vector3 entityStart = unit.Position, viewStart = unit.View.transform.position;
+            float maxEntity = 0f, maxView = 0f, maxDelta = 0f, maxCarrierError = 0f;
+            float? minAbove = null, maxAbove = null;
+            int count = 0, withoutGround = 0;
             bool moved = false;
             while (Time.realtimeSinceStartup - start < seconds)
             {
-                float y = unit.Position.y;
-                minY = Mathf.Min(minY, y);
-                maxY = Mathf.Max(maxY, y);
-                maxDelta = Mathf.Max(maxDelta, (unit.Position - unit.View.transform.position).magnitude);
+                Vector3 entity = unit.Position, view = unit.View.transform.position;
+                maxEntity = Mathf.Max(maxEntity, (entity - entityStart).magnitude);
+                maxView = Mathf.Max(maxView, (view - viewStart).magnitude);
+                maxDelta = Mathf.Max(maxDelta, (entity - view).magnitude);
                 maxCarrierError = Mathf.Max(maxCarrierError, Mathf.Abs(unit.FlyHeight - altitude));
+                float? ground = NativeProbe.GroundBelow(entity);
+                if (ground.HasValue)
+                {
+                    float above = entity.y - ground.Value;
+                    minAbove = minAbove.HasValue ? Mathf.Min(minAbove.Value, above) : above;
+                    maxAbove = maxAbove.HasValue ? Mathf.Max(maxAbove.Value, above) : above;
+                }
+                else
+                {
+                    withoutGround++;
+                }
+
                 moved |= unit.View.MovementAgent != null && unit.View.MovementAgent.IsReallyMoving;
                 count++;
-                if (Time.frameCount % 10 == 0) samples.Add(new JObject { ["f"] = Time.frameCount, ["entityY"] = y, ["viewY"] = unit.View.transform.position.y, ["flyHeight"] = unit.FlyHeight });
+                if (Time.frameCount % 10 == 0) samples.Add(new JObject { ["f"] = Time.frameCount, ["entity"] = NativeProbe.V(entity), ["view"] = NativeProbe.V(view), ["flyHeight"] = unit.FlyHeight });
                 yield return null;
             }
 
             float? owned = product.OwnedAltitude(unit);
-            var summary = new JObject { ["seconds"] = seconds, ["frames"] = count, ["moved"] = moved, ["entityYRange"] = maxY - minY, ["maxEntityViewDelta"] = maxDelta, ["maxCarrierError"] = maxCarrierError, ["ownedAltitude"] = owned };
+            if (withoutGround > 0)
+            {
+                minAbove = null;
+                maxAbove = null;
+            }
+
+            var summary = new JObject { ["seconds"] = seconds, ["frames"] = count, ["moved"] = moved, ["maxEntityDisplacement"] = maxEntity, ["maxViewDisplacement"] = maxView,
+                ["maxEntityViewDelta"] = maxDelta, ["minAboveSurface"] = minAbove, ["maxAboveSurface"] = maxAbove, ["framesWithoutGround"] = withoutGround, ["maxCarrierError"] = maxCarrierError, ["ownedAltitude"] = owned };
             evidence.WriteJson("hold.json", new JObject(summary) { ["samples"] = samples });
             stages.Add(new JObject { ["label"] = "hold", ["summary"] = summary });
-            Check("hold: idle unit stable at the owned altitude for " + seconds + " s (no drift, snap or competing writer)",
-                ScenarioChecks.Hold(count, moved, maxY - minY, maxDelta, maxCarrierError, owned, altitude), summary);
+            Check("hold: idle unit stayed put at the measured owned altitude for " + seconds + " s (no drift, snap or competing writer)",
+                ScenarioChecks.Hold(count, moved, maxEntity, maxView, maxDelta, minAbove, maxAbove, maxCarrierError, owned, altitude), summary);
         }
 
         private IEnumerator GroundedMove(UnitEntityData unit, string label, float distance)
@@ -321,11 +377,13 @@ namespace KingmakerFlight.RuntimeHarness
             // 1. Disabled through the loader while airborne.
             WriterTrace.Stage("interrupt-disable");
             yield return Airborne(unit, 4f, "disable");
+            harnessDisabledProduct = true;
             product.SetEnabled(false);
             yield return Seconds(1f);
             JObject disabled = NativeProbe.Unit(unit, product);
             Check("interruption: disabling the mod while airborne lands the unit", !product.Active && ScenarioChecks.Grounded(F(disabled["flyHeight"]), F(disabled["entityAboveSurface"])) && product.OwnedCount == 0, disabled);
             product.SetEnabled(true);
+            harnessDisabledProduct = false;
             yield return Seconds(0.5f);
             Check("interruption: re-enabled cleanly", product.Active && product.OwnedCount == 0, null);
 
@@ -348,12 +406,14 @@ namespace KingmakerFlight.RuntimeHarness
             // 3. Another native writer takes the carrier (as a jump ability or pit would).
             WriterTrace.Stage("interrupt-foreign");
             yield return Airborne(unit, 3f, "foreign");
+            harnessCarrierWrite = 1.25f;
             unit.FlyHeight = 1.25f;
             yield return Seconds(0.5f);
             JObject foreign = NativeProbe.Unit(unit, product);
             Check("interruption: a foreign height writer is never overridden; ownership is relinquished", product.OwnedCount == 0 && Near(unit.FlyHeight, 1.25f), foreign);
-            unit.FlyHeight = 0f; // the foreign writer finishing
+            unit.FlyHeight = 0f; // the foreign writer (the harness) finishing
             unit.View.ForcePlaceAboveGround();
+            harnessCarrierWrite = null;
             yield return Seconds(0.5f);
 
             // 4. Area unload while airborne (reloading the fixture unloads the area).
@@ -429,40 +489,31 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             bool before = Game.Instance.IsPaused;
-            var presses = new List<KeyPress>();
-            bool afterFirst, afterSecond;
-            try
-            {
-                KeyPress first = NativeKeyboard.Press(NativeKeyboard.Space);
-                presses.Add(first);
-                first.Down();
-                yield return Seconds(0.1f);
-                first.Up();
-                yield return Seconds(0.75f);
-                afterFirst = Game.Instance.IsPaused;
-                KeyPress second = NativeKeyboard.Press(NativeKeyboard.Space);
-                presses.Add(second);
-                second.Down();
-                yield return Seconds(0.1f);
-                second.Up();
-                yield return Seconds(0.75f);
-                afterSecond = Game.Instance.IsPaused;
-            }
-            finally
-            {
-                foreach (KeyPress press in presses) press.Dispose(); // never leave a key down (focus loss, cancellation)
-            }
-
+            KeyPress first = NativeKeyboard.Press(NativeKeyboard.Space);
+            first.Press();
+            yield return Seconds(0.75f);
+            bool afterFirst = Game.Instance.IsPaused;
+            harnessPaused = afterFirst && !before;
+            KeyPress second = NativeKeyboard.Press(NativeKeyboard.Space);
+            second.Press();
+            yield return Seconds(0.75f);
+            bool afterSecond = Game.Instance.IsPaused;
+            harnessPaused = afterSecond && !before;
             var data = new JObject
             {
-                ["foreground"] = foreground, ["pausedBefore"] = before, ["afterFirstSpace"] = afterFirst, ["afterSecondSpace"] = afterSecond,
-                ["presses"] = new JArray(presses.Select(p => new JObject { ["downSent"] = p.DownSent, ["upSent"] = p.UpSent, ["balanced"] = p.Balanced })),
+                ["foreground"] = foreground, ["gameProcess"] = NativeKeyboard.GameProcess, ["pausedBefore"] = before, ["afterFirstSpace"] = afterFirst, ["afterSecondSpace"] = afterSecond,
+                ["presses"] = new JArray(new[] { first, second }.Select(p => new JObject { ["sent"] = p.Sent, ["recipient"] = p.Recipient })),
             };
-            bool sent = presses.Count == 2 && presses.All(p => p.DownSent && p.UpSent);
+            bool sent = first.Sent && second.Sent && first.Recipient == NativeKeyboard.GameProcess && second.Recipient == NativeKeyboard.GameProcess;
             bool passed = sent && afterFirst != before && afterSecond == before;
-            result["realInput"] = new JObject { ["status"] = passed ? "pass" : "fail", ["data"] = data };
-            Check("real input: balanced OS Space key events reach the game's native pause binding", passed, data);
-            if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+            result["realInput"] = new JObject { ["status"] = !first.Sent ? "not_run" : passed ? "pass" : "fail", ["data"] = data };
+            if (first.Sent) Check("real input: atomic OS Space presses delivered to the game reach its native pause binding", passed, data);
+            if (harnessPaused)
+            {
+                Game.Instance.IsPaused = false;
+                harnessPaused = false;
+            }
+
             yield return Seconds(0.5f);
         }
 

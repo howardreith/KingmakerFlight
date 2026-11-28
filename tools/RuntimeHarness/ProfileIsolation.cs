@@ -18,11 +18,17 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal static class ProfileIsolation
     {
-        public static JObject Apply(HarmonyInstance harmony, string profileDir)
+        public static JObject Apply(HarmonyInstance harmony, string profileDir, string runId)
         {
             string root = Path.GetFullPath(profileDir);
-            ValidateRunProfile(root);
+            ValidateRunProfile(root, runId);
             Directory.CreateDirectory(Path.Combine(root, SaveManager.SaveFolderName));
+            foreach (string child in new[] { SaveManager.SaveFolderName, "Areas" })
+            {
+                string path = Path.Combine(root, child);
+                if (Directory.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) throw new InvalidOperationException("Run profile child is a link or junction: " + path);
+            }
+
             string unityPersistent = Application.persistentDataPath;
 
             PropertyInfo persistent = typeof(ApplicationPaths).GetProperty("persistentDataPath", BindingFlags.Static | BindingFlags.Public);
@@ -69,12 +75,13 @@ namespace KingmakerFlight.RuntimeHarness
         /// The run profile the launcher created: an existing lab run-profile directory (…\runtime-profiles\&lt;run&gt;) with
         /// no link or junction on its path, never inside the owner's Owlcat profile. Refused before anything is redirected.
         /// </summary>
-        private static void ValidateRunProfile(string root)
+        private static void ValidateRunProfile(string root, string runId)
         {
             string owner = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Owlcat Games");
             if (!Path.IsPathRooted(root) || !Directory.Exists(root)) throw new InvalidOperationException("Run profile does not exist: " + root);
             if (root.StartsWith(owner, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Run profile is inside the owner's profile: " + root);
             if (!string.Equals(Path.GetFileName(Path.GetDirectoryName(root)), "runtime-profiles", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Run profile is not a lab run profile: " + root);
+            if (!string.Equals(Path.GetFileName(root), runId, StringComparison.Ordinal)) throw new InvalidOperationException("Run profile " + root + " does not belong to run " + runId);
             for (string current = root; !string.IsNullOrEmpty(current); current = Path.GetDirectoryName(current))
             {
                 if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) throw new InvalidOperationException("Run profile path contains a link or junction: " + current);

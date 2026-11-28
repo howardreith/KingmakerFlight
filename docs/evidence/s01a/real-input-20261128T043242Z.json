@@ -42,5 +42,5 @@
    "kind": "check"
   }
  ],
- "applicability": "Same product DLL bytes as every later PR A candidate (deterministic build b36af6ba...). The harness's input code changed afterwards (foreground acquisition with attached input, own-window minimize/restore fallback, balanced key pairs); the corrected harness sends the same key-down/key-up events through the same API. Later candidates' own runs record real input as not_run when Windows refuses the foreground."
+ "applicability": "This run exercised commit f6a5e0b: product DLL b36af6ba... (the product before the round-1 corrections) and the harness listed above. It establishes a desktop capability, not a property of a later candidate: on DESKTOP, OS key events sent while the game copy held the foreground reached the game's native pause binding (IsPaused false -> true -> false). Later candidates carry a different product DLL (48ebfd13... from be1e694 on) and a changed input path (atomic SendInput pairs from the round-2 corrections); each candidate's own run records its own real-input status (pass, fail or not_run). See real-input-20261128T051743Z.json for the corrected harness's pass."
 }

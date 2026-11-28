@@ -30,9 +30,16 @@ namespace KingmakerFlight.RuntimeHarness
         public static bool GroundedMove(bool moved, bool stopped, int samples, int framesWithoutGround, float maxDistanceFromSurface, float travelled, float remaining, float carrier, int minSamples = 10) =>
             moved && stopped && samples >= minSamples && framesWithoutGround == 0 && maxDistanceFromSurface <= 0.15f && travelled > 1f && remaining < 0.6f && Math.Abs(carrier) <= 0.002f;
 
-        /// <summary>An idle hold: enough samples, unit idle throughout, no drift, no entity/view split, carrier unchanged.</summary>
-        public static bool Hold(int samples, bool movedDuringHold, float entityYRange, float maxEntityViewDelta, float maxCarrierError, float? ownedAltitude, float altitude, int minSamples = 30) =>
-            samples >= minSamples && !movedDuringHold && entityYRange < 0.01f && maxEntityViewDelta < 0.01f && maxCarrierError < 0.001f && ownedAltitude.HasValue && Math.Abs(ownedAltitude.Value - altitude) < 0.002f;
+        /// <summary>
+        /// An idle hold: enough samples; the unit idle throughout; entity and view each stayed within 1 cm of where the hold
+        /// began (in all three axes, so drift the two share is caught too); no entity/view split; height above the
+        /// measured reference surface stayed at the altitude; carrier unchanged; still owned at that altitude.
+        /// </summary>
+        public static bool Hold(int samples, bool movedDuringHold, float maxEntityDisplacement, float maxViewDisplacement, float maxEntityViewDelta,
+            float? minAboveSurface, float? maxAboveSurface, float maxCarrierError, float? ownedAltitude, float altitude, int minSamples = 30) =>
+            samples >= minSamples && !movedDuringHold && maxEntityDisplacement < 0.01f && maxViewDisplacement < 0.01f && maxEntityViewDelta < 0.01f
+            && minAboveSurface.HasValue && maxAboveSurface.HasValue && Math.Abs(minAboveSurface.Value - altitude) <= HeightTolerance && Math.Abs(maxAboveSurface.Value - altitude) <= HeightTolerance
+            && maxCarrierError < 0.001f && ownedAltitude.HasValue && Math.Abs(ownedAltitude.Value - altitude) < 0.002f;
 
         /// <summary>Each sweep point was accepted and measured at its labelled altitude.</summary>
         public static bool SweepMeasured(IList<SweepPoint> points, IEnumerable<float> expectedAltitudes) =>
@@ -47,12 +54,47 @@ namespace KingmakerFlight.RuntimeHarness
             && points.First().FlyerReaches == true && points.Last().FlyerReaches == false;
 
         /// <summary>
-        /// The product released this unit because its area unloaded, after the reload began, and the reloaded unit is
-        /// grounded and unowned.
+        /// The product completed a restoring release of this unit because its area unloaded (the event ends with exactly
+        /// "(AreaUnloading)": not a discard of a gone entity, not a pending or foreign outcome), after the reload began, and
+        /// the reloaded unit is grounded and unowned.
         /// </summary>
         public static bool AreaUnloadReleased(IList<string> eventsSinceReload, string unitId, bool wasAirborne, float? reloadedCarrier, bool reloadedOwned) =>
-            wasAirborne && eventsSinceReload != null && eventsSinceReload.Any(e => e.Contains("released " + unitId + " ") && e.Contains("AreaUnloading"))
+            wasAirborne && eventsSinceReload != null && eventsSinceReload.Any(e => e.Contains("released " + unitId + " ") && e.EndsWith("(AreaUnloading)", StringComparison.Ordinal))
             && reloadedCarrier.HasValue && Math.Abs(reloadedCarrier.Value) <= 0.002f && !reloadedOwned;
+
+        /// <summary>
+        /// A successful teardown: measured after cleanup, the carrier is exactly zero, the entity is on its surface, the view
+        /// sits on the entity, and the product holds no record at all (pending releases included).
+        /// </summary>
+        public static bool TeardownSucceeded(float? carrier, float? entityAboveSurface, float? entityViewDelta, int? productRecords) =>
+            carrier.HasValue && carrier.Value == 0f && entityAboveSurface.HasValue && Math.Abs(entityAboveSurface.Value) <= GroundTolerance
+            && entityViewDelta.HasValue && entityViewDelta.Value < 0.01f && productRecords.HasValue && productRecords.Value == 0;
+
+        /// <summary>What teardown may undo: only changes the product owns (through the product) or the harness itself made.</summary>
+        public static TeardownActions PlanTeardown(TeardownState state) => new TeardownActions
+        {
+            LandThroughProduct = state.ProductHoldsFlyer,
+            RestoreHarnessCarrier = state.HarnessCarrierWrite.HasValue && state.CurrentCarrier.HasValue && state.CurrentCarrier.Value == state.HarnessCarrierWrite.Value,
+            Unpause = state.HarnessPaused,
+            ReEnableProduct = state.HarnessDisabledProduct,
+        };
+
+        internal sealed class TeardownState
+        {
+            public bool ProductHoldsFlyer;
+            public float? HarnessCarrierWrite;
+            public float? CurrentCarrier;
+            public bool HarnessPaused;
+            public bool HarnessDisabledProduct;
+        }
+
+        internal sealed class TeardownActions
+        {
+            public bool LandThroughProduct;
+            public bool RestoreHarnessCarrier;
+            public bool Unpause;
+            public bool ReEnableProduct;
+        }
 
         internal sealed class SweepPoint
         {

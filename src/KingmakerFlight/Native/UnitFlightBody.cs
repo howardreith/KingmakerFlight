@@ -21,10 +21,11 @@ namespace KingmakerFlight.Native
 
         public string Id { get; }
 
-        public bool Exists => Unit != null && !Unit.Destroyed && Unit.IsInGame;
+        // Entity lifetime: an undestroyed entity keeps its (saved) carrier even while it is out of the scene.
+        public bool Exists => Unit != null && !Unit.Destroyed;
 
-        // Unity's overloaded null check: a destroyed view compares equal to null.
-        public bool CanPlace => Exists && Unit.View != null;
+        // Scene participation and a live view (Unity's overloaded null check: a destroyed view compares equal to null).
+        public bool CanPlace => Exists && Unit.IsInGame && Unit.View != null;
 
         public float NativeHeight => Unit.FlyHeight;
 
