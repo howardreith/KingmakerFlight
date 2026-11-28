@@ -496,7 +496,8 @@ function Read-ReservationRecord($convention) {
         if ($valid) {
             $valid = ($record.protocol -is [string]) -and ($record.protocol -ceq $script:ReservationProtocol) -and
                 ($record.lab -is [string]) -and ($record.lab -cmatch '^[A-Za-z][A-Za-z0-9.-]{0,63}$') -and
-                ($record.token -is [string]) -and ($record.token -cmatch '^[0-9a-f]{32}$') -and
+                ($record.token -is [string]) -and ($record.token -cmatch '^\S{1,128}$') -and
+                (($record.lab -cne $script:ReservationLab) -or ($record.token -cmatch '^[0-9a-f]{32}$')) -and
                 (($record.holderProcessId -is [int]) -or ($record.holderProcessId -is [long])) -and ($record.holderProcessId -gt 0) -and
                 ($record.holderStartUtc -is [string])
         }
