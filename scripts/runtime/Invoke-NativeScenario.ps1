@@ -51,6 +51,15 @@ function Complete-Restoration($journal, [string] $evidence) {
 if ($RecoverOnly) {
     if (-not (Test-Path -LiteralPath $lab.Journal)) { Write-Host 'No interrupted run.'; Exit-RuntimeLock $lab; return }
     $journal = Get-Content -LiteralPath $lab.Journal -Raw | ConvertFrom-Json
+    if ($journal.phase -eq 'inventory') {
+        # Interrupted before anything was staged or launched: nothing of the owner's or the copy's was changed.
+        if (Get-KingmakerProcesses) { throw 'A Kingmaker process is running; recovery waits for it to exit.' }
+        if (@(Get-ChildItem -LiteralPath (Join-Path $lab.GameCopy 'Mods') -Force).Count -ne 0) { throw 'The copy has staged mods although the run never staged; inspect before recovering.' }
+        Remove-Item -LiteralPath $lab.Journal -Force
+        Exit-RuntimeLock $lab
+        Write-Host "Recovered run $($journal.runId) (interrupted before staging; nothing to restore)."
+        return
+    }
     $restoration = Complete-Restoration $journal $journal.evidence
     Write-JsonFile (Join-Path $journal.evidence 'restoration-recovered.json') $restoration
     if (-not $restoration.restored) { throw "Recovery could not confirm restoration: $($restoration.owner_changes -join '; ')" }

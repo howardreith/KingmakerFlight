@@ -81,7 +81,8 @@ function Get-RegistryExport([string] $Key) {
     try {
         & reg.exe export $Key $file /y 2>$null | Out-Null
         if ($LASTEXITCODE -ne 0) { return @('<absent>') }
-        return @(Get-Content -LiteralPath $file -Encoding Unicode)
+        # Plain strings: Get-Content lines carry provider note properties that ConvertTo-Json would walk.
+        return [string[]] @([IO.File]::ReadAllLines($file, [Text.Encoding]::Unicode))
     }
     finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
 }
