@@ -25,12 +25,39 @@ namespace KingmakerFlight.RuntimeHarness
         [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr window);
         [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
         [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+        [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int capacity);
+
+        private delegate bool EnumWindowsProc(IntPtr window, IntPtr lParam);
 
         public const byte Space = 0x20;
 
         public static int GameProcess => Process.GetCurrentProcess().Id;
 
-        public static IntPtr GameWindow => Process.GetCurrentProcess().MainWindowHandle;
+        /// <summary>
+        /// The game's own visible Unity player window (class UnityWndClass, owned by this process), found by enumerating
+        /// top-level windows; Mono's Process.MainWindowHandle is zero inside the player. Zero when there is none.
+        /// </summary>
+        public static IntPtr GameWindow
+        {
+            get
+            {
+                int self = GameProcess;
+                IntPtr found = IntPtr.Zero;
+                var name = new System.Text.StringBuilder(64);
+                EnumWindows((window, _) =>
+                {
+                    if (WindowProcess(window) != self || !IsWindowVisible(window)) return true;
+                    name.Length = 0;
+                    GetClassName(window, name, name.Capacity);
+                    if (name.ToString() != "UnityWndClass") return true;
+                    found = window;
+                    return false;
+                }, IntPtr.Zero);
+                return found;
+            }
+        }
 
         public static int WindowProcess(IntPtr window)
         {
