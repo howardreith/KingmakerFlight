@@ -55,7 +55,8 @@ identity, restoration) into the gate log.
   and keeps it open and unshared; only then does it check contention and interrupted runs, refusing before any
   mutation. The reservation is held across baseline reads, inventory, staging, launch, the run, restoration and final
   verification, including the periods without a game process, and released last; while a run stays unresolved (its
-  journal remains) the reservation stays too. Exclusion against another lab holds only where that lab's entrypoints
+  journal remains) the reservation stays too. Each run records whether it released its lock and reservation, and the
+  native gate fails a run that did not. Exclusion against another lab holds only where that lab's entrypoints
   implement the same protocol; entrypoints that do not are nonparticipating and must not be used during a Flight run
   (the participating entrypoints and their activation are recorded in the sprint evidence). In addition, Flight still
   refuses on any game or loader process other than its own and on a present sibling lock file (optional checks; a

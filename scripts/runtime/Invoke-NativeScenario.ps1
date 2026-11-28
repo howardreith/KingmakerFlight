@@ -152,7 +152,18 @@ try {
     }
 }
 finally {
-    Exit-RuntimeLock $lab $held
+    # Whether this transaction released everything it owned is part of its record (a retained reservation marks an
+    # unresolved run; a failed release is reported and fails the gate).
+    $releaseError = $null
+    try { Exit-RuntimeLock $lab $held } catch { $releaseError = $_.Exception.Message }
+    if ($summary -and $evidence -and (Test-Path -LiteralPath (Join-Path $evidence 'run-summary.json'))) {
+        $summary.release = [ordered]@{
+            flight_lock_released = -not (Test-Path -LiteralPath $lab.Lock)
+            reservation = $(if ($releaseError) { "release failed: $releaseError" } elseif ($held.Reservation) { 'retained for the unresolved run' } else { 'released' })
+        }
+        Write-JsonFile (Join-Path $evidence 'run-summary.json') $summary
+    }
+    if ($releaseError) { throw "Release after the run failed: $releaseError" }
 }
 
 # Recording: assemble the transition frames into short videos when ffmpeg is available.

@@ -17,9 +17,10 @@ foreach ($run in $scenarios) {
     $resultPath = Join-Path (Join-Path (Get-LabPaths).Evidence $summary.runId) 'runtime-result.json'
     $result = if (Test-Path -LiteralPath $resultPath) { Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json } else { $null }
     Write-GateRecord $run $summary $result
-    Write-Host "native gate: run=$($summary.runId) scenario=$run verdict=$($summary.verdict.passed) status=$($summary.result) window_input=$($summary.window_input) leak=$($summary.restoration.leak) commit=$($summary.commit) dll=$($summary.dll_sha256)"
+    Write-Host "native gate: run=$($summary.runId) scenario=$run verdict=$($summary.verdict.passed) status=$($summary.result) window_input=$($summary.window_input) leak=$($summary.restoration.leak) reservation=$(Get-OptionalValue $summary @('release', 'reservation')) commit=$($summary.commit) dll=$($summary.dll_sha256)"
     if ($summary.commit -ne (Get-GitMetadata).Commit -or $summary.dirty) { $failures += "$run is not bound to the clean current candidate" }
     elseif (-not $summary.verdict.passed) { $failures += "$run did not pass: $($summary.verdict.problems -join '; ')" }
+    elseif ((Get-OptionalValue $summary @('release', 'reservation')) -ne 'released' -or -not (Get-OptionalValue $summary @('release', 'flight_lock_released'))) { $failures += "$run did not release what it owned: reservation=$(Get-OptionalValue $summary @('release', 'reservation')) lock_released=$(Get-OptionalValue $summary @('release', 'flight_lock_released'))" }
     if ($failures.Count -gt 0 -or $summary.restoration.leak) {
         if ($summary.restoration.leak) { $failures += "$run recorded an owner-state leak; no further native run starts" }
         break
