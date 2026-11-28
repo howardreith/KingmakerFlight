@@ -53,13 +53,16 @@ identity, restoration) into the gate log.
   Kingmaker, Wrath and UnityModManager; Waking Rune and Buff Planner check Kingmaker) and checks its own lock file; no
   shared lock file exists that they would honor for Flight, and Flight does not modify sibling labs. Flight therefore
   checks every sibling lock file and those processes at entry, again immediately before launch, and every two seconds
-  while its game runs, when only its own game process may exist; any contention ends the run and fails its verdict. The
-  residual window is the instant between Flight's last pre-launch check and its game process appearing; a sibling
-  starting exactly then is detected by the in-run check (and by the sibling's own process check).
+  while its game runs, when only its own game process may exist, and again before restoration compares owner state;
+  any contention ends the run and fails its verdict. **Open (owner decision):** a sibling that does not honor Flight's
+  lock can still begin its own transaction while Flight prepares, stages or restores its copy before a Flight game
+  process exists; no reservation honored by the sibling launchers exists within the authorized scope, so the
+  cross-lab exclusion criterion stays blocked until the owner decides on a shared reservation.
 - **Recovery and journal:** recovery refuses while a live launcher still holds the lock, adopts a stale lock otherwise,
   and acts on the journal's last completed phase (a run interrupted during its inventory changed nothing). Journal
   updates are written to a temporary file and swapped in with `File.Replace`; an interrupted swap leaves a `.tmp` or
-  `.bak` that recovery still reads.
+  `.bak` that recovery still reads. Removal deletes the stale generations before the authoritative journal. A run
+  stranded without its loader baseline is recovered with `-RecoverOnly -ReestablishParamsBaseline` (supervised).
 - **Identity at launch:** the executable, game assembly, loader, Harmony12, app ID and identity files are measured from
   the copy at launch; the game assembly must be the qualified build; the staged product, its manifest and the harness
   must be byte-identical to the clean build receipt of the current commit.
@@ -67,26 +70,39 @@ identity, restoration) into the gate log.
   remote-storage mirror for app 640820 and the live installation's Mods/loader/root files are inventoried before and
   after and compared exactly (same lines, same order); Steam accounts and their app 640820 mirrors are enumerated at
   each inventory, so a mirror created during a run is a difference. Small owner profile files are byte-copied first.
-  Any difference is a leak: the incident record and the journal's leak entry are written before byte-copied files are
-  put back, so the leak verdict survives the repair and any interruption; after a leak the journal stays (no new run
+  An app mirror that is absent and a Steam account that is absent are the same state. Any difference is a leak: the
+  first incident record (written once, never replaced, consulted by every recovery) and the journal's leak entry are
+  written before byte-copied files are put back, so the leak verdict survives the repair, any interruption and any
+  journal generation; later comparisons are recorded separately; after a leak the journal stays (no new run
   starts until a supervised `-RecoverOnly`) and the native gate starts no further scenario. The copy's Mods folder is
-  emptied and its loader settings (`Params.xml`) are restored to the baseline recorded at preparation.
+  emptied and its loader settings (`Params.xml`) are restored to the baseline recorded at preparation; a run refuses
+  to start without that baseline before it writes a journal or stages anything.
 - **Destinations:** every directory and file the preparation, staging and restoration write (the copy's data, loader,
   identity files, Mods; the run profile's `Saved Games` and `Areas`) must physically resolve inside its root after every
   link, junction or mount point and, if it is a file, must not be hard-linked; a new copy's destination is checked
-  before the first byte is copied. The harness binds the run profile to its run ID and refuses linked profile children.
+  before the first byte is copied, a copy is created only into a fresh directory (a partial copy is refused) and the
+  finished tree must contain no link. Run evidence, profile and backup directories must not exist before the run. The
+  harness requires the profile to be exactly `<lab of the launched copy>\runtime-profiles\<runId>` and refuses linked
+  profile children.
 - **Deadlines:** the launcher gives the harness an absolute deadline that reserves two minutes before the launcher's
-  own timeout for the harness teardown and the game's exit; timeouts under six minutes are refused.
+  own timeout for the harness teardown and the game's exit; timeouts under six minutes are refused. `s01a-deadline`
+  proves expiry natively: airborne after a confirmed takeoff, the host's deadline stops the scenario, records the
+  product's records and the carrier at expiry, and the teardown releases the unit before the outer cutoff.
 - **Teardown:** on success, error or timeout the harness first undoes only what is attributable to it or the product:
   the product's own release for product-owned altitude, its own temporary carrier write, a pause it caused, a loader
-  toggle it made, its own patches; it never clears foreign or pre-existing state. It then waits (bounded) for pending
+  toggle it made, its own patches; it never clears foreign or pre-existing state. Pause and loader activation are
+  restored to the values captured before the harness first changed them. The product landing is always attempted,
+  independently of optional reads, which are confined to the step that needs them. It then waits (bounded) for pending
   releases and measures the outcome; diagnostics before cleanup are best effort.
 - **Verdict:** a run passes only with the expected scenario outcome, every check passed, a successful error-free
   teardown (carrier exactly 0, entity on its surface, view on the entity, no product record), a game that exited by
-  itself with code 0, no contention, and a clean restoration; `s01a-elevation` also needs its before, raised, 6 m and
-  restored stills non-empty. `s01a-teardown` deliberately aborts right after a confirmed takeoff with the next
-  diagnostic read armed to fail, and passes only when every earlier check passed, the failed read was observed and the
-  teardown still left the unit grounded and released.
+  itself with code 0, no contention, a clean restoration, and every mission-critical check of the scenario present by
+  name and passed (an omitted check fails like a failed one); `s01a-elevation` also needs its before, raised, 6 m and
+  restored stills non-empty and fails on an explicit real-input failure. `s01a-teardown` deliberately aborts right
+  after a confirmed takeoff with the next diagnostic read and the next ownership-count read armed to fail, and passes
+  only when both exact injected failures were observed, the product landing still ran and the teardown left the unit
+  grounded and released. `s01a-deadline` passes only with the host's deadline stop, an airborne product record at
+  expiry and a grounded teardown.
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.
@@ -96,12 +112,12 @@ identity, restoration) into the gate log.
   videos; loader and player logs; owner inventories. Sanitized results and reduced stills are committed under
   `docs/evidence/`.
 
-Real OS input needs the game window to hold the Windows foreground. The harness asks for it using only the game's own
-window and never sends input to another application: each press is one `SendInput` call carrying key-down and key-up
-together, made only while the game holds the foreground, so the pair cannot be split by a focus change and no key is
-left down; the recipient is recorded. When Windows refuses the foreground (another
-application holds it on an unattended desktop), the run records real input as `not_run` with the reason, and the native
-gate prints that status. A run whose input was sent but not observed by the game fails.
+Real OS input is confined to the game: each press posts `WM_KEYDOWN` and `WM_KEYUP` to the game's own main window
+handle, after confirming that handle belongs to the game process, so the events travel through the game's message
+queue and cannot reach another application whatever holds the focus; the recipient window and process are recorded and
+receipt is judged by the game's reaction (its native pause binding). When the game has no window to address, nothing is
+sent and real input is `not_run`. A refused first press ends the sequence; a sequence that was sent but not observed as
+both transitions is `fail` and fails the verdict.
 
 A check that did not run is reported as not run. Source inspection and offline tests never substitute for a native
 acceptance criterion.

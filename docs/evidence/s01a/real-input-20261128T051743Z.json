@@ -86,5 +86,5 @@
    "kind": "check"
   }
  ],
- "applicability": "Commit be1e694: product DLL 48ebfd13... (the same product bytes as candidates f598496 through 81ef85b) with the round-1 harness, which sent each Space as a key-down/key-up pair through keybd_event while the game held the foreground (balanced, both events to the game). The round-2 harness sends each press as one atomic SendInput pair; its own runs record their own real-input status."
+ "applicability": "Commit be1e694: product DLL 48ebfd13... (used by commits be1e694 through 81ef85b only) with the round-1 harness, which sent each Space as a key-down/key-up pair through keybd_event while the game held the foreground. Later commits carry other builds and record their own real-input status in their own runs and gate receipts."
 }

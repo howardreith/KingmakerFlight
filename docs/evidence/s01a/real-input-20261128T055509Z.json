@@ -50,5 +50,5 @@
   "frame": 652,
   "kind": "check"
  },
- "applicability": "The round-2 harness: each Space press is one SendInput call carrying key-down and key-up, sent only while the game held the foreground; the recipient is the game's process."
+ "applicability": "Commit ff0a553 developer run: product DLL 4fb7a219..., harness d0b5e012..., each Space press one SendInput call (key-down and key-up) sent only while the game held the foreground. The round-3 candidate 038f771 (same product DLL, harness 038eff8e...) recorded real input not_run in its gate receipt (run 20261128T055831Z); later candidates post window messages to the game's own window and record their own status."
 }

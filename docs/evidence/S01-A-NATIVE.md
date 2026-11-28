@@ -2,14 +2,16 @@
 
 Sanitized record of the Sprint 1 PR A native runs on DESKTOP. Full evidence (full-resolution screenshots, transition
 videos, timelines, logs, owner inventories) stays in the lab's local `evidence\native\<runId>` folders; nothing here
-contains raw logs, save data or personal paths. Reduced stills of the current candidate are in `s01a/` (each captioned
+contains raw logs, save data or personal paths. Reduced stills from run `20261128T055509Z` (commit `ff0a553`) are in `s01a/` (each captioned
 with its run ID and product DLL hash). Every run used the disposable, profile-isolated game copy and the owner-supplied,
 mod-free development fixture (Human Ranger, Valerie, Linzi, Amiri; `SpiderCave` area). Combat mode: none (the party
 was out of combat; real time). Turn-based combat is not exercised in PR A.
 
 The controller's `native` gate (`-Scenario s01a-elevation`, which also runs the `s01a-teardown` abort scenario) prints
 the same record (checks, problems, stage observations, writer trace, hold, sweep, stills, input, teardown, runtime
-identity, restoration) for the candidate it ran on; its log is the authoritative record for that candidate.
+identity, restoration) for the candidate it ran on; its log is the authoritative record for that candidate. The runs
+below are developer runs, each labelled with the commit and builds it actually used; none of them stands in for a
+later candidate's gate receipt.
 
 ## Run history (PR A native runs, in order)
 
@@ -23,13 +25,14 @@ identity, restoration) for the candidate it ran on; its log is the authoritative
 | `20261128T051743Z` | `be1e694` | `48ebfd13…` | All checks of the round-1 corrections passed **including real input** (record `s01a/real-input-20261128T051743Z.json`) | unchanged |
 | `20261128T051934Z` – `20261128T052624Z` | `f598496` – `81ef85b` | `48ebfd13…` | All checks passed (elevation and teardown scenarios); real input not run | unchanged |
 | `20261128T055441Z` | `ff0a553` | `4fb7a219…` | Stopped at staging: the new loader-settings baseline had not been recorded yet; recovered (`leak=False`) after re-preparing the copy | unchanged |
-| `20261128T055509Z`, `20261128T055631Z` | `ff0a553` | `4fb7a219…` | Round-2 corrections: all elevation checks passed **including real input** (atomic `SendInput` pairs, record `s01a/real-input-20261128T055509Z.json`); teardown proof passed (below) | unchanged |
+| `20261128T055509Z`, `20261128T055631Z` | `ff0a553` | `4fb7a219…` | Round-2 corrections (harness `d0b5e012…`): all elevation checks passed **including real input** (atomic `SendInput` pairs, record `s01a/real-input-20261128T055509Z.json`); teardown proof passed (below) | unchanged |
+| `20261128T055831Z`, `20261128T055957Z` | `038f771` | `4fb7a219…` | Gate receipt of the round-3 candidate (harness `038eff8e…`): every check passed; real input **not_run** (foreground refused); teardown proof passed | unchanged |
 
 Real input: the harness sends OS key events only while the game window holds the Windows foreground and never sends
 input to another application. On the unattended desktop another application often held the foreground and Windows
 refused the request, so those runs record real input as `not_run`.
 
-## Current candidate: native run `20261128T055509Z-s01a-elevation`
+## Developer run `20261128T055509Z-s01a-elevation` (commit `ff0a553`, harness `d0b5e012…`)
 
 Scenario `s01a-elevation` · verdict **pass** (status passed, real input pass) · candidate `ff0a55343f1635e04193278397bc1e646856c4cb` (clean: True) · product DLL SHA-256 `4fb7a219a0e76ac558b44ca859b2a876116e8ac89bc492ce7543f1a362ab40c2` (MVID `421afb37-40da-4dfe-80ea-fb2e80951c61`) · harness SHA-256 `d0b5e012c3e4b7a78be74c1d40fb82dc27af9ee1c740866a445dd3779f04f67d` · fixture SHA-256 `3405d7c813668ad6…` · game exit code 0, terminated by launcher: False
 
