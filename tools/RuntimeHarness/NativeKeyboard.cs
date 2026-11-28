@@ -17,6 +17,10 @@ namespace KingmakerFlight.RuntimeHarness
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
         [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
         [DllImport("user32.dll")] private static extern uint MapVirtualKey(uint code, uint mapType);
+        [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint attach, uint attachTo, bool doAttach);
+        [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr window);
+        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
+        [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
 
         public static bool IsGameForeground()
         {
@@ -24,11 +28,29 @@ namespace KingmakerFlight.RuntimeHarness
             return processId == (uint)Process.GetCurrentProcess().Id;
         }
 
+        /// <summary>
+        /// Brings the game window forward. Windows refuses SetForegroundWindow from a background process, so the call is
+        /// made with this thread's input attached to the current foreground thread (no input is sent to any other window).
+        /// </summary>
         public static bool EnsureForeground()
         {
             if (IsGameForeground()) return true;
             IntPtr window = Process.GetCurrentProcess().MainWindowHandle;
-            if (window != IntPtr.Zero) SetForegroundWindow(window);
+            if (window == IntPtr.Zero) return false;
+            uint foregroundThread = GetWindowThreadProcessId(GetForegroundWindow(), out uint _);
+            uint thisThread = GetCurrentThreadId();
+            bool attached = foregroundThread != 0 && foregroundThread != thisThread && AttachThreadInput(thisThread, foregroundThread, true);
+            try
+            {
+                ShowWindow(window, 9); // SW_RESTORE
+                BringWindowToTop(window);
+                SetForegroundWindow(window);
+            }
+            finally
+            {
+                if (attached) AttachThreadInput(thisThread, foregroundThread, false);
+            }
+
             return IsGameForeground();
         }
 

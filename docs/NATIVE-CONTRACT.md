@@ -1,0 +1,68 @@
+# Native position contract (Sprint 1, PR A)
+
+Game: Pathfinder: Kingmaker 2.1.7b, Unity 2018.4.10f1, `Assembly-CSharp.dll` SHA-256 `3b6450ff…5afb` (MVID
+`07fa1e4d-…`, the same build the TRE aerial research recorded). Source statements below come from local inspection of
+that installed assembly (not committed); native statements come from the S01-A harness runs listed in
+`docs/sprints/` and the PR's review records.
+
+## Axes, units and the four quantities
+
+Unity's **Y axis is up** and world units are **metres** (`Feet.Meters` = feet × 0.3048). Product logic calls vertical
+distance *altitude* and keeps four quantities separate:
+
+| Quantity | Meaning | Where it lives |
+|---|---|---|
+| Reference surface | Ground under the unit found by the engine's own placement raycast (layer mask 2097409) | Computed by the engine on placement |
+| Mechanical altitude | Metres above the reference surface that gameplay uses | `UnitEntityData.FlyHeight`, owned by the Flight controller |
+| World position | Entity position = reference surface + altitude | `UnitEntityData.Position` (gameplay) and the view transform |
+| Cosmetic offset | Presentation-only displacement (future bob/pose) | Not used in PR A; never written to the carrier |
+
+## Who writes position
+
+- **`UnitEntityData.FlyHeight`** (`float`, `[JsonProperty]`, so it is saved). Native readers:
+  `UnitMovementAgentBase.Move` and `MoveChecked` (moving units), `UnitEntityView.ForcePlaceAboveGround` (standing
+  placement, teleports, spawn), and the turn-based movement simulation. Native writers besides Flight:
+  `AbilityCustomFly` (one-shot jump/flight delivery; resets to 0 when done) and `UnitInPitController` (pits).
+- **Moving:** `UnitMoveController.Tick` advances the view's movement agent; `Move` raycasts the ground and adds
+  `FlyHeight`; the entity position then copies the view transform.
+- **Standing:** the view transform copies the entity position; when the agent and entity differ,
+  `ForcePlaceAboveGround` re-places both at ground + `FlyHeight`.
+
+So `FlyHeight` is the engine's own single carrier for "this unit is above its surface": setting it and re-placing the
+view moves gameplay position and the rendered model together, and ordinary movement keeps it.
+
+## Selected approach (PR A)
+
+One authoritative `FlightController` per game session owns the carrier for participating units and is its only
+writer while it owns them: takeoff writes the altitude and calls the engine's own placement; landing writes 0 and
+re-places. It never takes off over a non-zero foreign value and yields (without writing) if another writer changes
+the carrier. Every release path restores only what Flight wrote: landing, loader disable, unload, area unloading,
+an exception in a Flight operation (including a placement that fails after writing), and a unit leaving the scene.
+No Harmony patch is needed for elevation itself.
+
+## Attack/range query path
+
+`UnitEngagementExtension.IsReach` (melee reach, used by engagement/threat and attack-of-opportunity checks) →
+`UnitEntityData.DistanceTo` → `GeometryUtils.MechanicsDistance(a, b)`: horizontal distance when |Δy| ≤ 1.5 m,
+otherwise `max(horizontal, |Δy| / 2)`. Mechanical altitude therefore already reaches this query through the entity
+position, with a native rule that counts vertical separation at half weight above a 1.5 m dead band. PR A measures
+the query at a sweep of altitudes in both directions. Whether to keep the native half-weight rule or substitute an
+explicit occupied-space/reach model is a later rules decision (Sprint 2 / M1); the credible route is a single
+spatial query used by reach, approach and targeting, scoped to participating units, rather than a global distance
+rewrite. PR A does not claim that every attack, range, area or line-of-sight query consumes altitude correctly.
+
+## Rejected or deferred alternatives
+
+- **View-only offset** (moving the model without the entity): rejected; gameplay position would disagree with the
+  model, which the charter forbids.
+- **`AbilityCustomFly` as the flight state:** rejected; it is a one-shot delivery that resets the carrier.
+- **Navigation anchor plus separate altitude:** not needed for PR A; the engine's navigation already projects the
+  airborne entity onto the ground mesh (`ObstacleAnalyzer.GetNearestNode`) and movement re-adds the carrier. Stacked
+  floors and large heights near other walkable surfaces may select a different node; PR B constrains airspace.
+
+## Known limits after PR A
+
+- The carrier is saved with the unit. Flight releases it on area unload, and Sprint 1 never saves; airborne
+  persistence is later scope (M3).
+- No airspace/ceiling restriction yet: overhead clearance is measured and recorded, not enforced (PR B).
+- No player controls, altitude feedback, movement-cost accounting, combat-mode coverage or pose (PRs B–D).

@@ -279,8 +279,13 @@ namespace KingmakerFlight.RuntimeHarness
 
         private IEnumerator RealInput()
         {
-            bool foreground = NativeKeyboard.EnsureForeground();
-            yield return Seconds(0.5f);
+            bool foreground = false;
+            for (int attempt = 0; attempt < 20 && !foreground; attempt++)
+            {
+                foreground = NativeKeyboard.EnsureForeground();
+                yield return Seconds(0.5f);
+            }
+
             bool before = Game.Instance.IsPaused;
             bool sentDown = NativeKeyboard.Send(NativeKeyboard.Space, true);
             yield return Seconds(0.1f);
