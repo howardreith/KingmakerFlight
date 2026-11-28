@@ -57,6 +57,17 @@ function Assert-GameCopy($lab) {
     Assert-FileExists (Join-Path $copy 'Kingmaker.exe') 'Game copy Kingmaker.exe'
 }
 
+# The copy must carry the test identity in both Unity sources before anything launches it.
+function Assert-CopyIdentity($lab) {
+    Assert-GameCopy $lab
+    $appInfo = [IO.File]::ReadAllText((Join-Path $lab.GameCopy 'Kingmaker_Data\app.info')).Split("`n")[0]
+    $ggm = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes((Join-Path $lab.GameCopy 'Kingmaker_Data\globalgamemanagers')))
+    if ($appInfo -ne $script:TestCompanyName -or $ggm.IndexOf($script:OwnerCompanyName, [StringComparison]::Ordinal) -ge 0 -or $ggm.IndexOf($script:TestCompanyName, [StringComparison]::Ordinal) -lt 0) {
+        throw 'The game copy does not carry the test company identity in app.info and globalgamemanagers; run Initialize-GameCopy.ps1.'
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'steam_appid.txt'))) { throw 'The game copy lacks steam_appid.txt; run Initialize-GameCopy.ps1.' }
+}
+
 function Get-SteamRemoteDirectories($lab) {
     if (-not $lab.SteamRoot) { return @() }
     $userdata = Join-Path $lab.SteamRoot 'userdata'

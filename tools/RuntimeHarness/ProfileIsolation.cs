@@ -44,10 +44,12 @@ namespace KingmakerFlight.RuntimeHarness
             string savePath = Path.GetFullPath(Game.Instance.SaveManager.SavePath);
             string areaFolder = Path.GetFullPath((string)stash.GetProperty("Folder", BindingFlags.Static | BindingFlags.Public).GetValue(null, null));
             string ownerRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Owlcat Games");
-            bool unityIsolated = !unityPersistent.Replace('/', Path.DirectorySeparatorChar).StartsWith(ownerRoot, StringComparison.OrdinalIgnoreCase);
+            string consoleLog = Application.consoleLogPath ?? "";
+            bool unityIsolated = !unityPersistent.Replace('/', Path.DirectorySeparatorChar).StartsWith(ownerRoot, StringComparison.OrdinalIgnoreCase)
+                && !consoleLog.Replace('/', Path.DirectorySeparatorChar).StartsWith(ownerRoot, StringComparison.OrdinalIgnoreCase);
             if (!savePath.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !areaFolder.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !unityIsolated)
             {
-                throw new InvalidOperationException("Profile isolation failed: unity=" + unityPersistent + " saves=" + savePath + " areas=" + areaFolder);
+                throw new InvalidOperationException("Profile isolation failed: unity=" + unityPersistent + " log=" + consoleLog + " saves=" + savePath + " areas=" + areaFolder);
             }
 
             return new JObject

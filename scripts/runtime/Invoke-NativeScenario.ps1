@@ -29,6 +29,8 @@ function Restore-Copy {
 }
 
 function Complete-Restoration($journal, [string] $evidence) {
+    $wait = (Get-Date).AddSeconds(30)
+    while ((Get-KingmakerProcesses) -and (Get-Date) -lt $wait) { Start-Sleep -Milliseconds 500 }
     if (Get-KingmakerProcesses) { throw 'A Kingmaker process is still running; restoration waits for it to exit.' }
     Restore-Copy
     $after = Get-OwnerStateInventory $lab
@@ -36,12 +38,30 @@ function Complete-Restoration($journal, [string] $evidence) {
     $beforeTable = [ordered]@{}
     foreach ($p in $before.PSObject.Properties) { $beforeTable[$p.Name] = @($p.Value) }
     $changes = Compare-Inventory $beforeTable $after
+    $restoredFromBackup = @()
+    if ($changes.Count -gt 0 -and $journal.backup -and (Test-Path -LiteralPath $journal.backup)) {
+        # Put back any changed owner file that has a byte copy, with its original timestamp, then measure again.
+        foreach ($copy in @(Get-ChildItem -LiteralPath $journal.backup -File)) {
+            $target = Join-Path $lab.OwnerData $copy.Name
+            if (-not (Test-Path -LiteralPath $target) -or (Get-Sha256 $target) -ne (Get-Sha256 $copy.FullName)) {
+                Copy-Item -LiteralPath $copy.FullName -Destination $target -Force
+                (Get-Item -LiteralPath $target).LastWriteTimeUtc = $copy.LastWriteTimeUtc
+                $restoredFromBackup += $copy.Name
+            }
+        }
+        if ($restoredFromBackup.Count -gt 0) {
+            $after = Get-OwnerStateInventory $lab
+            $changes = Compare-Inventory $beforeTable $after
+        }
+    }
     Write-JsonFile (Join-Path $evidence 'owner-inventory-after.json') $after
     $staged = @(Get-ChildItem -LiteralPath (Join-Path $lab.GameCopy 'Mods') -Force)
     return [ordered]@{
         owner_digest_before = Get-InventoryDigest $beforeTable
         owner_digest_after = Get-InventoryDigest $after
         owner_changes = @($changes)
+        restored_from_backup = @($restoredFromBackup)
+        owner_unchanged_without_intervention = ($restoredFromBackup.Count -eq 0 -and $changes.Count -eq 0)
         owner_unchanged = ($changes.Count -eq 0)
         copy_mods_empty = ($staged.Count -eq 0)
         restored = ($changes.Count -eq 0 -and $staged.Count -eq 0)
@@ -69,7 +89,7 @@ if ($RecoverOnly) {
     return
 }
 
-Assert-GameCopy $lab
+Assert-CopyIdentity $lab
 Assert-RuntimePreflight $lab
 $build = Get-Content -LiteralPath (Join-Path $root 'artifacts\qualification\build.json') -Raw | ConvertFrom-Json
 $dll = Join-Path $root "artifacts\bin\$Configuration\KingmakerFlight\KingmakerFlight.dll"
@@ -94,6 +114,11 @@ $summary = [ordered]@{ runId = $runId; scenario = $Scenario; commit = $git.Commi
 try {
     $before = Get-OwnerStateInventory $lab
     Write-JsonFile (Join-Path $evidence 'owner-inventory-before.json') $before
+    # Byte copies of the owner's small profile files a Unity process could touch, so a leak is restorable.
+    $backup = Join-Path $lab.Root "runtime-backups\$runId"
+    New-Item -ItemType Directory -Force -Path $backup | Out-Null
+    Get-ChildItem -LiteralPath $lab.OwnerData -File -Force | Where-Object { $_.Length -le 16MB -and $_.Extension -in @('.txt', '.json', '.log') } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $backup }
+    $journal.backup = $backup; Write-JsonFile $lab.Journal $journal
     $summary.test_profile_before = @(Get-TreeManifest $lab.TestData).Count
 
     # Stage into the copy only.
@@ -114,7 +139,7 @@ try {
 
     $journal.phase = 'running'; Write-JsonFile $lab.Journal $journal
     $exe = Join-Path $lab.GameCopy 'Kingmaker.exe'
-    $process = Start-Process -FilePath $exe -WorkingDirectory $lab.GameCopy -PassThru -ArgumentList @('-screen-fullscreen', '0', '-screen-width', '1600', '-screen-height', '900', "-kmfRequest=$requestPath")
+    $process = Start-Process -FilePath $exe -WorkingDirectory $lab.GameCopy -PassThru -ArgumentList @('-screen-fullscreen', '0', '-screen-width', '1600', '-screen-height', '900', '-logFile', ('"' + (Join-Path $evidence 'player.log') + '"'), "-kmfRequest=$requestPath")
     $journal.pid = $process.Id; Write-JsonFile $lab.Journal $journal
     Write-Host "Launched game copy pid $($process.Id); run $runId"
     $resultPath = Join-Path $evidence 'runtime-result.json'
@@ -128,7 +153,7 @@ finally {
         if (-not $process.WaitForExit(20000)) { $process.Kill(); [void] $process.WaitForExit(20000) }
     }
     $journal.phase = 'restoring'; Write-JsonFile $lab.Journal $journal
-    foreach ($log in @(@{ from = Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Log.txt'; to = 'umm-log.txt' }, @{ from = Join-Path $lab.TestData 'output_log.txt'; to = 'player-log.txt' })) {
+    foreach ($log in @(@{ from = Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Log.txt'; to = 'umm-log.txt' }, @{ from = Join-Path $lab.TestData 'output_log.txt'; to = 'test-profile-output-log.txt' })) {
         if (Test-Path -LiteralPath $log.from) { Copy-Item -LiteralPath $log.from -Destination (Join-Path $evidence $log.to) -Force }
     }
     $restoration = Complete-Restoration $journal $evidence

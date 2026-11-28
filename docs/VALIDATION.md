@@ -25,13 +25,19 @@ product and harness build with warnings as errors, and the offline tests.
 - **Target:** only the disposable full game copy at `<lab>\game-copy\PathfinderKingmaker`, prepared by
   `scripts/runtime/Initialize-GameCopy.ps1`, launched directly (never through Steam, which would start the owner's
   installed game). The owner's installation is never written.
-- **Profile isolation (two layers):** the copy's Unity company identity is `KMFlightTest`, so Unity's persistent-data
-  path, PlayerPrefs registry key and player log resolve outside the owner's profile; inside the process the test-only
-  harness redirects the game's persistent-data root, saves and area cache to a run-owned profile and blocks Steam
-  remote-storage replication (whose local mirror is shared with the owner's install). Runs never save.
+- **Profile isolation (two layers):** the copy's Unity company identity is `KMFlightTest` in both of Unity's identity
+  sources (`globalgamemanagers`: persistent-data path and PlayerPrefs registry key; `app.info`: player log path), the
+  launcher refuses a copy without both, and `-logFile` sends the player log into the run's evidence folder; inside the
+  process the test-only
+  harness redirects the game's persistent-data root, saves and area cache to a run-owned profile, blocks Steam
+  remote-storage replication (whose local mirror is shared with the owner's install), and fails closed if Unity's
+  persistent-data or log path resolves into the owner's profile. Runs never save. (Sprint 1 found the `app.info` log
+  path the hard way: one early run overwrote the owner's player log before it was stopped; see the S01 results.)
 - **Proof, every run:** the owner's profile tree, `HKCU\Software\Owlcat Games\Pathfinder Kingmaker`, the Steam
   remote-storage mirror for app 640820 and the live installation's Mods/loader/root files are inventoried before and
-  after; any difference fails restoration, and the lock and journal stay for `-RecoverOnly`. The harness also asserts
+  after, and the owner's small profile files are byte-copied first; any difference fails restoration (files with a byte
+  copy are put back and reported as a leak, which also fails the native gate), and the lock and journal stay for
+  `-RecoverOnly`. The harness also asserts
   the resolved paths in-process.
 - **Locks:** a run refuses to start while any sibling lab's runtime lock, an interrupted Flight run, or any Kingmaker
   process exists; it holds `<lab>\runtime-state\flight-runtime.lock` until restoration is confirmed.

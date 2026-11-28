@@ -48,6 +48,16 @@ elseif (-not ($owner.Count -eq 0 -and $test.Count -eq 1)) {
     throw "globalgamemanagers has $($owner.Count) owner and $($test.Count) test company strings; expected exactly one of either."
 }
 
+# 2b. app.info (company and product, one per line) is a second identity source: Unity derives the player log path from it.
+$appInfo = Join-Path $lab.GameCopy 'Kingmaker_Data\app.info'
+$lines = [IO.File]::ReadAllText($appInfo).Split("`n")
+if ($lines[0] -ne $script:TestCompanyName) {
+    if ($lines[0] -ne $script:OwnerCompanyName) { throw "app.info names an unexpected company '$($lines[0])'." }
+    $lines[0] = $script:TestCompanyName
+    [IO.File]::WriteAllText($appInfo, ($lines -join "`n"), (New-Object Text.UTF8Encoding $false))
+    Write-Host "app.info company: '$($script:OwnerCompanyName)' -> '$($script:TestCompanyName)'"
+}
+
 # 3. Direct launch identity.
 Set-Content -LiteralPath (Join-Path $lab.GameCopy 'steam_appid.txt') -Value '640820' -NoNewline -Encoding ASCII
 
@@ -70,6 +80,7 @@ $identity = [ordered]@{
     game_copy = $lab.GameCopy
     company_name = $script:TestCompanyName
     globalgamemanagers_sha256 = Get-Sha256 $ggm
+    app_info_sha256 = Get-Sha256 $appInfo
     kingmaker_exe_sha256 = Get-Sha256 (Join-Path $lab.GameCopy 'Kingmaker.exe')
     assembly_csharp_sha256 = Get-Sha256 (Join-Path $managed 'Assembly-CSharp.dll')
     unity_mod_manager = Get-AssemblyIdentity (Join-Path $managed 'UnityModManager\UnityModManager.dll') 'installed loader runtime (copy)'

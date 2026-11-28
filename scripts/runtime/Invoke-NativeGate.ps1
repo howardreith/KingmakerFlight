@@ -13,5 +13,6 @@ $build = Get-Content -LiteralPath (Join-Path (Get-RepositoryRoot) 'artifacts\qua
 Write-Host "native gate: run=$($summary.runId) result=$($summary.result) restored=$($summary.restoration.restored) commit=$($summary.commit) dll=$($summary.dll_sha256)"
 if ($summary.commit -ne $build.commit -or $summary.dirty) { throw 'The native run is not bound to the clean built candidate.' }
 if (-not $summary.restoration.restored) { throw "Restoration not confirmed: $($summary.restoration.owner_changes -join '; ')" }
+if (-not $summary.restoration.owner_unchanged_without_intervention) { throw "Isolation leak: owner files had to be restored from backup ($($summary.restoration.restored_from_backup -join ', '))." }
 if ($summary.result -ne 'passed') { throw "Native scenario $Scenario did not pass (result: $($summary.result))." }
 Write-Host 'Native gate passed.'
