@@ -559,27 +559,61 @@ function Get-OptionalValue($object, [string[]] $Path) {
 
 $script:RequiredElevationStills = @('01-before.png', '02-elevated.png', '03-elevated-6m.png', '04-restored.png')
 
+# Checks each scenario must record as passed (name prefix -> how many entries at least). Absence fails like failure.
+$script:RequiredChecks = @{
+    's01a-elevation' = [ordered]@{
+        'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'baseline: flyer is grounded' = 1
+        'baseline: ally is within native melee reach' = 1; 'raised: takeoff accepted' = 1; 'raised: rendered model lifted' = 1
+        'hold: idle unit stayed put' = 1; 'sweep: every labelled altitude' = 1; 'attack query: native IsReach changes' = 1
+        'pre-landing: return to 3 m' = 1; 'landed: landing completed' = 1; 'landed: native melee reach restored' = 1; 'grounded move (' = 2
+        'interruption: disabling the mod' = 1; 'interruption: a fault during a product write' = 1; 'interruption: a foreign height writer' = 1
+        'interruption: area unload' = 1; 'repeat: five measured' = 1
+    }
+    's01a-teardown' = [ordered]@{ 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'teardown setup: takeoff confirmed' = 1 }
+    's01a-deadline' = [ordered]@{ 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'deadline setup: takeoff confirmed' = 1 }
+}
+$script:InjectedReadFailure = 'failed: harness injected diagnostic read failure'
+$script:InjectedCountFailure = 'harness injected ownership-count read failure'
+
 # One verdict for a run. Every scenario needs a game that exited by itself with code 0, no contention, a clean
-# restoration and a successful, error-free teardown. s01a-elevation needs status "passed" with every check passed and
-# the required non-empty stills. s01a-teardown expects its controlled abort (status "error") after every earlier check
-# passed, with the injected diagnostic failure observed and the unit grounded and released by the teardown.
+# restoration, a successful error-free teardown, every recorded check passed and every required check present and
+# passed. s01a-elevation needs status "passed", the required non-empty stills, and a real-input status that is not
+# "fail". s01a-teardown expects its controlled abort, both injected diagnostic failures (exactly) and the product
+# landing still attempted. s01a-deadline expects the host's deadline stop with the product still holding an airborne
+# participant at expiry.
 function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration) {
     $problems = @()
     $status = [string] (Get-OptionalValue $Result @('status'))
     $checks = @(Get-OptionalValue $Result @('checks') | Where-Object { $null -ne $_ })
+    $inputStatus = [string] (Get-OptionalValue $Result @('realInput', 'status'))
     if (-not $Result) { $problems += 'no runtime result' }
     else {
         foreach ($check in $checks) { if (-not (Get-OptionalValue $check @('passed'))) { $problems += "check failed: $(Get-OptionalValue $check @('name'))" } }
+        $required = $script:RequiredChecks[$Scenario]
+        if (-not $required) { $problems += "unknown scenario '$Scenario'" }
+        else {
+            foreach ($prefix in $required.Keys) {
+                $found = @($checks | Where-Object { ([string](Get-OptionalValue $_ @('name'))).StartsWith($prefix) -and (Get-OptionalValue $_ @('passed')) -eq $true }).Count
+                if ($found -lt $required[$prefix]) { $problems += "required check missing: $prefix" }
+            }
+        }
         if ((Get-OptionalValue $Result @('teardown', 'grounded')) -ne $true) { $problems += 'teardown did not leave the unit grounded and released' }
         if (Get-OptionalValue $Result @('teardown', 'error')) { $problems += "teardown error: $(Get-OptionalValue $Result @('teardown', 'error'))" }
+        if ($inputStatus -eq 'fail') { $problems += 'real input failed' }
         if ($Scenario -eq 's01a-teardown') {
             if ($status -ne 'error' -or -not ([string](Get-OptionalValue $Result @('failure'))).Contains('harness controlled abort')) { $problems += "expected the controlled abort, got '$status'" }
-            if (@($checks | Where-Object { (Get-OptionalValue $_ @('name')) -like 'teardown setup*' -and (Get-OptionalValue $_ @('passed')) }).Count -ne 1) { $problems += 'the takeoff before the abort was not confirmed' }
-            if (-not ([string](Get-OptionalValue $Result @('teardown', 'preObservation'))).StartsWith('failed')) { $problems += 'the injected diagnostic failure was not observed' }
+            if ([string](Get-OptionalValue $Result @('teardown', 'preObservation')) -ne $script:InjectedReadFailure) { $problems += 'the injected diagnostic read failure was not observed' }
+            if (@(Get-OptionalValue $Result @('teardown', 'countReadFailures') | Where-Object { [string]$_ -eq $script:InjectedCountFailure }).Count -ne 1) { $problems += 'the injected ownership-count failure was not observed' }
+            if ((Get-OptionalValue $Result @('teardown', 'productLanded')) -ne $true) { $problems += 'the product landing was not attempted and completed' }
+        }
+        elseif ($Scenario -eq 's01a-deadline') {
+            if ($status -ne 'error' -or -not ([string](Get-OptionalValue $Result @('failure'))).Contains('scenario reached its deadline')) { $problems += "expected the deadline stop, got '$status'" }
+            $records = Get-OptionalValue $Result @('atInterruption', 'productRecords')
+            $carrier = Get-OptionalValue $Result @('atInterruption', 'carrier')
+            if (-not ($records -is [ValueType] -and [double]$records -gt 0 -and $carrier -is [ValueType] -and [double]$carrier -gt 0)) { $problems += 'no airborne participant recorded at the deadline' }
         }
         else {
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
-            if ($checks.Count -eq 0) { $problems += 'no checks ran' }
             $stills = @(Get-OptionalValue $Result @('stills') | Where-Object { $null -ne $_ })
             foreach ($name in $script:RequiredElevationStills) {
                 if (@($stills | Where-Object { (Get-OptionalValue $_ @('name')) -eq $name -and [long](Get-OptionalValue $_ @('bytes')) -gt 0 }).Count -ne 1) { $problems += "required still missing or empty: $name" }
@@ -590,7 +624,6 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration) {
     if (Get-OptionalValue $Exit @('terminated')) { $problems += 'the launcher had to terminate the game' }
     if ((Get-OptionalValue $Exit @('exit_code')) -ne 0) { $problems += "game exit code $(Get-OptionalValue $Exit @('exit_code'))" }
     if (-not (Get-OptionalValue $Restoration @('clean'))) { $problems += 'restoration was not clean' }
-    $inputStatus = [string] (Get-OptionalValue $Result @('realInput', 'status'))
     return [ordered]@{
         passed = ($problems.Count -eq 0)
         problems = @($problems)
@@ -609,7 +642,7 @@ function Write-GateRecord([string] $Scenario, $Summary, $Result) {
     Show 'run summary' $Summary
     if ($Result) {
         Show 'checks' @(@(Get-OptionalValue $Result @('checks') | Where-Object { $null -ne $_ }) | ForEach-Object { [ordered]@{ passed = (Get-OptionalValue $_ @('passed')); name = (Get-OptionalValue $_ @('name')) } })
-        foreach ($name in @('problems', 'environment', 'isolation', 'product', 'realInput', 'teardown', 'stills', 'writerTrace', 'failure')) {
+        foreach ($name in @('problems', 'environment', 'isolation', 'product', 'realInput', 'atInterruption', 'teardown', 'stills', 'writerTrace', 'failure')) {
             $value = Get-OptionalValue $Result @($name)
             if ($null -ne $value) { Show $name $value }
         }

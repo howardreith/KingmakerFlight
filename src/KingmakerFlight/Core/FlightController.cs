@@ -72,11 +72,17 @@ namespace KingmakerFlight.Core
         /// <summary>The carrier value found at takeoff; every release restores exactly this.</summary>
         public float Baseline { get; }
 
-        /// <summary>The value this controller last wrote successfully.</summary>
+        /// <summary>The carrier value this controller's last completed write set (confirmed, whatever placement did after).</summary>
         public float Altitude { get; internal set; }
 
-        /// <summary>The value of a write that threw part-way; the carrier may hold it or <see cref="Altitude"/>.</summary>
-        public float? Interrupted { get; internal set; }
+        /// <summary>
+        /// A carrier write whose outcome is unknown because it threw: the carrier may hold this value or
+        /// <see cref="Altitude"/>. Null whenever the last write completed.
+        /// </summary>
+        public float? UnknownWrite { get; internal set; }
+
+        /// <summary>A write or placement of this controller failed; the unit is released as a fault.</summary>
+        public bool Faulted { get; internal set; }
 
         /// <summary>Set once a release has begun; the record stays until the carrier and placement are both restored.</summary>
         public ReleaseReason? Releasing { get; internal set; }
@@ -85,11 +91,11 @@ namespace KingmakerFlight.Core
         public bool PlacementPending { get; internal set; }
 
         /// <summary>
-        /// Whether the carrier holds exactly a value this controller wrote. The carrier is a float field that reads back
-        /// the exact value written, so any other value, however close, belongs to another writer.
+        /// Whether the carrier holds exactly the value this controller's last completed write set, or (only while a write's
+        /// outcome is unknown) the value of that write. The carrier is a float field that reads back the exact value
+        /// written, so any other value, however close, and any earlier value of ours, belongs to another writer.
         /// </summary>
-        internal bool HoldsOurValue(float native) =>
-            native == Altitude || (Interrupted.HasValue && native == Interrupted.Value) || (Releasing.HasValue && native == Baseline);
+        internal bool HoldsOurValue(float native) => native == Altitude || (UnknownWrite.HasValue && native == UnknownWrite.Value);
     }
 
     public sealed class FlightEvent
@@ -233,7 +239,7 @@ namespace KingmakerFlight.Core
                 return false;
             }
 
-            if (record.Interrupted.HasValue)
+            if (record.Faulted)
             {
                 Release(record, ReleaseReason.Fault);
                 return false;
@@ -276,6 +282,7 @@ namespace KingmakerFlight.Core
 
                 try
                 {
+                    record.UnknownWrite = record.Baseline;
                     body.WriteCarrier(record.Baseline);
                 }
                 catch (Exception exception)
@@ -285,7 +292,7 @@ namespace KingmakerFlight.Core
                 }
 
                 record.Altitude = record.Baseline;
-                record.Interrupted = null;
+                record.UnknownWrite = null;
                 record.PlacementPending = true;
             }
 
@@ -295,7 +302,7 @@ namespace KingmakerFlight.Core
                 return false;
             }
 
-            if (body.NativeHeight != record.Baseline)
+            if (body.NativeHeight != record.Altitude)
             {
                 // Another writer took the carrier while placement was pending: its value and placement are its own.
                 owned.Remove(body.Id);
@@ -320,11 +327,28 @@ namespace KingmakerFlight.Core
 
         private static void Apply(FlightRecord record, float altitude)
         {
-            record.Interrupted = altitude;
-            record.Body.WriteCarrier(altitude);
-            record.Body.Place();
-            record.Altitude = altitude;
-            record.Interrupted = null;
+            record.UnknownWrite = altitude;
+            try
+            {
+                record.Body.WriteCarrier(altitude);
+            }
+            catch
+            {
+                record.Faulted = true; // the carrier may hold the old or the new value
+                throw;
+            }
+
+            record.Altitude = altitude; // the write completed: only this value is ours from now on
+            record.UnknownWrite = null;
+            try
+            {
+                record.Body.Place();
+            }
+            catch
+            {
+                record.Faulted = true;
+                throw;
+            }
         }
 
         private string OutsideLimits(float altitude) =>

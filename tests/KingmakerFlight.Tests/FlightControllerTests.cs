@@ -364,6 +364,52 @@ namespace KingmakerFlight.Tests
             Assert.Contains("another writer", events[events.Count - 1].Detail, "recorded as foreign");
         }
 
+        public static void AnotherWriterRestoringTheSupersededValueAfterAConfirmedWriteIsForeign()
+        {
+            var body = new FakeBody("ranger", surface: 2f);
+            var controller = NewController();
+            controller.TryTakeOff(body, 3f);
+            int placements = body.Placements;
+            body.FailPlacements = 1;
+            body.AfterFailedPlacement = () => body.ForeignWrite(3f); // the confirmed 5 m write is followed by a foreign 3 m
+
+            Throws(() => controller.TrySetAltitude(body, 5f), "placement failure propagates");
+            controller.ReleaseAll(ReleaseReason.Fault);
+
+            Assert.Equal(3f, body.NativeHeight, "the foreign 3 m survives");
+            Assert.Equal(placements, body.Placements, "no placement over the foreign writer");
+            Assert.Equal(0, controller.OwnedCount, "relinquished");
+        }
+
+        public static void AForeignReturnToTheBaselineBeforeLandingIsLeftAlone()
+        {
+            var body = new FakeBody("ranger", surface: 2f);
+            var events = new List<FlightEvent>();
+            var controller = NewController(events);
+            controller.TryTakeOff(body, 3f);
+            int placements = body.Placements;
+            body.ForeignWrite(0f); // another writer grounds the unit first
+
+            controller.Land(body);
+
+            Assert.Equal(placements, body.Placements, "landing did not write or place over the foreign writer");
+            Assert.Equal(0, controller.OwnedCount, "relinquished");
+            Assert.Contains("another writer", events[events.Count - 1].Detail, "recorded as foreign");
+        }
+
+        public static void AFailedCarrierWriteIsReleasedFromEitherPossibleValue()
+        {
+            var body = new FakeBody("ranger", surface: 2f);
+            var controller = NewController();
+            controller.TryTakeOff(body, 3f);
+            body.FailWrites = 1;
+
+            Throws(() => controller.TrySetAltitude(body, 5f), "write failure propagates");
+            controller.ReleaseAll(ReleaseReason.Fault);
+
+            Assert.True(body.Grounded, "the unknown-outcome write was restored from the old value");
+        }
+
         public static void InterruptedWriteNoticedByTickIsReleasedAsAFault()
         {
             var body = new FakeBody("ranger");

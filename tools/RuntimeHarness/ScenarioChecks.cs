@@ -70,31 +70,19 @@ namespace KingmakerFlight.RuntimeHarness
             carrier.HasValue && carrier.Value == 0f && entityAboveSurface.HasValue && Math.Abs(entityAboveSurface.Value) <= GroundTolerance
             && entityViewDelta.HasValue && entityViewDelta.Value < 0.01f && productRecords.HasValue && productRecords.Value == 0;
 
-        /// <summary>What teardown may undo: only changes the product owns (through the product) or the harness itself made.</summary>
-        public static TeardownActions PlanTeardown(TeardownState state) => new TeardownActions
-        {
-            LandThroughProduct = state.ProductHoldsFlyer,
-            RestoreHarnessCarrier = state.HarnessCarrierWrite.HasValue && state.CurrentCarrier.HasValue && state.CurrentCarrier.Value == state.HarnessCarrierWrite.Value,
-            Unpause = state.HarnessPaused,
-            ReEnableProduct = state.HarnessDisabledProduct,
-        };
+        /// <summary>
+        /// Whether the carrier still holds exactly the harness's own temporary write, so the harness may undo it. Any other
+        /// value, however close, belongs to another writer and is left alone.
+        /// </summary>
+        public static bool HarnessCarrierIsOurs(float? harnessWrite, float? currentCarrier) =>
+            harnessWrite.HasValue && currentCarrier.HasValue && currentCarrier.Value == harnessWrite.Value;
 
-        internal sealed class TeardownState
-        {
-            public bool ProductHoldsFlyer;
-            public float? HarnessCarrierWrite;
-            public float? CurrentCarrier;
-            public bool HarnessPaused;
-            public bool HarnessDisabledProduct;
-        }
-
-        internal sealed class TeardownActions
-        {
-            public bool LandThroughProduct;
-            public bool RestoreHarnessCarrier;
-            public bool Unpause;
-            public bool ReEnableProduct;
-        }
+        /// <summary>
+        /// The deadline proof: when the host's deadline stopped the run the product still held the participant (an active
+        /// release was needed), and the teardown that followed released it to the ground.
+        /// </summary>
+        public static bool DeadlineReleased(int? recordsAtExpiry, float? carrierAtExpiry, bool teardownGrounded) =>
+            recordsAtExpiry.HasValue && recordsAtExpiry.Value > 0 && carrierAtExpiry.HasValue && carrierAtExpiry.Value > 0f && teardownGrounded;
 
         internal sealed class SweepPoint
         {

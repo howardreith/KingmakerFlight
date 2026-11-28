@@ -35,8 +35,23 @@ namespace KingmakerFlight.RuntimeHarness
 
         public bool Active => (bool)api.GetProperty("Active").GetValue(null, null);
 
+        /// <summary>Test hook: the next OwnedCount read throws once (the teardown proof shows release does not depend on it).</summary>
+        public static bool FailNextCount;
+
         /// <summary>Owned units, including releases that have not completed.</summary>
-        public int OwnedCount => (int)api.GetProperty("OwnedCount").GetValue(null, null);
+        public int OwnedCount
+        {
+            get
+            {
+                if (FailNextCount)
+                {
+                    FailNextCount = false;
+                    throw new InvalidOperationException("harness injected ownership-count read failure");
+                }
+
+                return (int)api.GetProperty("OwnedCount").GetValue(null, null);
+            }
+        }
 
         public string TryTakeOff(UnitEntityData unit, float altitude) => (string)Call("TryTakeOff", unit, altitude);
 

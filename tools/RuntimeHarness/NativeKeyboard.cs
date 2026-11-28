@@ -5,51 +5,18 @@ using System.Runtime.InteropServices;
 namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
-    /// Real operating-system key events. Each press is one SendInput call carrying key-down and key-up together, made only
-    /// while this game process owns the foreground window (see <see cref="KeyPress"/>), so a test never types into another
-    /// application and never leaves a key down. Adapted from the owner's KingmakerSkipCinematic harness (MIT).
+    /// OS key events confined to the game: each press posts WM_KEYDOWN and WM_KEYUP to the game's own window handle (see
+    /// <see cref="KeyPress"/>), so the events travel through the game's message queue and can never reach another
+    /// application, whatever holds the focus. The window is brought forward first when Windows allows it (using only the
+    /// game's own window); receipt is judged by the game's reaction. Adapted from the owner's KingmakerSkipCinematic
+    /// harness (MIT).
     /// </summary>
     internal static class NativeKeyboard
     {
-        private const uint InputKeyboard = 1;
-        private const uint KeyEventKeyUp = 0x0002;
+        private const uint WmKeyDown = 0x0100;
+        private const uint WmKeyUp = 0x0101;
 
-        [StructLayout(LayoutKind.Sequential)]
-        private struct Input
-        {
-            public uint Type;
-            public InputUnion Data;
-        }
-
-        [StructLayout(LayoutKind.Explicit)]
-        private struct InputUnion
-        {
-            [FieldOffset(0)] public MouseInput Mouse;
-            [FieldOffset(0)] public KeyboardInput Keyboard;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct MouseInput
-        {
-            public int Dx;
-            public int Dy;
-            public uint MouseData;
-            public uint Flags;
-            public uint Time;
-            public IntPtr ExtraInfo;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct KeyboardInput
-        {
-            public ushort VirtualKey;
-            public ushort ScanCode;
-            public uint Flags;
-            public uint Time;
-            public IntPtr ExtraInfo;
-        }
-
-        [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, Input[] inputs, int size);
+        [DllImport("user32.dll", SetLastError = true)] private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
         [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
@@ -63,13 +30,15 @@ namespace KingmakerFlight.RuntimeHarness
 
         public static int GameProcess => Process.GetCurrentProcess().Id;
 
-        public static int ForegroundProcess()
+        public static IntPtr GameWindow => Process.GetCurrentProcess().MainWindowHandle;
+
+        public static int WindowProcess(IntPtr window)
         {
-            GetWindowThreadProcessId(GetForegroundWindow(), out uint processId);
+            GetWindowThreadProcessId(window, out uint processId);
             return (int)processId;
         }
 
-        public static bool IsGameForeground() => ForegroundProcess() == GameProcess;
+        public static bool IsGameForeground() => WindowProcess(GetForegroundWindow()) == GameProcess;
 
         /// <summary>
         /// Brings the game window forward. Windows refuses SetForegroundWindow from a background process, so the call is
@@ -78,7 +47,7 @@ namespace KingmakerFlight.RuntimeHarness
         public static bool EnsureForeground()
         {
             if (IsGameForeground()) return true;
-            IntPtr window = Process.GetCurrentProcess().MainWindowHandle;
+            IntPtr window = GameWindow;
             if (window == IntPtr.Zero) return false;
             uint foregroundThread = GetWindowThreadProcessId(GetForegroundWindow(), out uint _);
             uint thisThread = GetCurrentThreadId();
@@ -104,16 +73,13 @@ namespace KingmakerFlight.RuntimeHarness
             return IsGameForeground();
         }
 
-        /// <summary>One press of a key: down and up injected together by a single SendInput call, game foreground only.</summary>
-        public static KeyPress Press(byte virtualKey) => new KeyPress(ForegroundProcess, GameProcess, () =>
+        /// <summary>One press of a key, posted to the game's window as a down/up pair.</summary>
+        public static KeyPress Press(byte virtualKey) => new KeyPress(() => GameWindow, WindowProcess, GameProcess, window =>
         {
-            ushort scan = (ushort)MapVirtualKey(virtualKey, 0);
-            var inputs = new[]
-            {
-                new Input { Type = InputKeyboard, Data = new InputUnion { Keyboard = new KeyboardInput { VirtualKey = virtualKey, ScanCode = scan } } },
-                new Input { Type = InputKeyboard, Data = new InputUnion { Keyboard = new KeyboardInput { VirtualKey = virtualKey, ScanCode = scan, Flags = KeyEventKeyUp } } },
-            };
-            return SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(Input))) == inputs.Length;
+            long scan = MapVirtualKey(virtualKey, 0);
+            var down = new IntPtr(1L | (scan << 16));
+            var up = new IntPtr(1L | (scan << 16) | (1L << 30) | (1L << 31));
+            return PostMessage(window, WmKeyDown, new IntPtr(virtualKey), down) && PostMessage(window, WmKeyUp, new IntPtr(virtualKey), up);
         });
     }
 }

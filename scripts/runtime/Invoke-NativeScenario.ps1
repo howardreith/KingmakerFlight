@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('s01a-elevation', 's01a-teardown')][string] $Scenario = 's01a-elevation',
+    [ValidateSet('s01a-elevation', 's01a-teardown', 's01a-deadline')][string] $Scenario = 's01a-elevation',
     [string] $Fixture = 'FLIGHT_FIXTURE_NO_MODS_SEED.master.zks',
     [int] $TimeoutMinutes = 25,
     [ValidateSet('Release', 'Debug')][string] $Configuration = 'Release',

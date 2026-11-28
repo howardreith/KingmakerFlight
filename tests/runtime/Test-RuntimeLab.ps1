@@ -386,32 +386,70 @@ try {
         $clean = [pscustomobject]@{ clean = $true }
         $ok = [pscustomobject]@{ terminated = $false; exit_code = 0; contention = $null }
         $early = [pscustomobject]@{ status = 'error'; failure = 'isolation: refused' }  # before the scenario existed: no checks, no teardown
-        foreach ($scenario in @('s01a-elevation', 's01a-teardown')) {
+        foreach ($scenario in @('s01a-elevation', 's01a-teardown', 's01a-deadline')) {
             $verdict = Get-RunVerdict $scenario $early $ok $clean
             Assert-That (-not $verdict.passed -and $verdict.real_input -eq 'not_run') "an early error passed for $scenario"
         }
         $printed = & { Write-GateRecord 's01a-teardown' ([pscustomobject]@{ runId = 'x' }) $early } 6>&1 | Out-String
         Assert-That ($printed -like '*isolation: refused*') 'the gate printer failed on an early error'
         $stills = @('01-before.png', '02-elevated.png', '03-elevated-6m.png', '04-restored.png') | ForEach-Object { [pscustomobject]@{ name = $_; bytes = 100 } }
-        $passed = [pscustomobject]@{ status = 'passed'; realInput = [pscustomobject]@{ status = 'pass' }; checks = @([pscustomobject]@{ name = 'c'; passed = $true }); teardown = [pscustomobject]@{ grounded = $true }; stills = $stills }
-        Assert-That ((Get-RunVerdict 's01a-elevation' $passed $ok $clean).passed) 'a clean pass failed'
+        $elevationRequired = $script:RequiredChecks['s01a-elevation']
+        $required = @($elevationRequired.Keys | ForEach-Object { $prefix = $_; foreach ($i in 1..$elevationRequired[$prefix]) { [pscustomobject]@{ name = "$prefix $i"; passed = $true } } })
+        function New-Elevation($checks) { [pscustomobject]@{ status = 'passed'; realInput = [pscustomobject]@{ status = 'pass' }; checks = @($checks); teardown = [pscustomobject]@{ grounded = $true }; stills = $stills } }
+        $passed = New-Elevation $required
+        Assert-That ((Get-RunVerdict 's01a-elevation' $passed $ok $clean).passed) "a clean pass failed: $((Get-RunVerdict 's01a-elevation' $passed $ok $clean).problems -join '; ')"
+        $dummyOnly = New-Elevation @([pscustomobject]@{ name = 'c'; passed = $true })
+        Assert-That (-not (Get-RunVerdict 's01a-elevation' $dummyOnly $ok $clean).passed) 'a record with only a dummy check passed'
+        $missingSweep = New-Elevation @($required | Where-Object { -not $_.name.StartsWith('sweep:') })
+        Assert-That ((Get-RunVerdict 's01a-elevation' $missingSweep $ok $clean).problems -contains 'required check missing: sweep: every labelled altitude') 'an omitted required observation passed'
+        $oneGroundedMove = New-Elevation @($required | Where-Object { $_.name -ne 'grounded move ( 2' })
+        Assert-That (-not (Get-RunVerdict 's01a-elevation' $oneGroundedMove $ok $clean).passed) 'one grounded move instead of two passed'
+        $inputFailed = New-Elevation $required; $inputFailed.realInput.status = 'fail'
+        Assert-That (-not (Get-RunVerdict 's01a-elevation' $inputFailed $ok $clean).passed) 'an explicit real-input failure passed'
+        $inputNotRun = New-Elevation $required; $inputNotRun.realInput.status = 'not_run'
+        Assert-That ((Get-RunVerdict 's01a-elevation' $inputNotRun $ok $clean).passed) 'real input not_run (nothing sent) must not fail the run by itself'
         Assert-That (-not (Get-RunVerdict 's01a-elevation' $passed ([pscustomobject]@{ terminated = $true; exit_code = 0 }) $clean).passed) 'a forced termination passed'
         Assert-That (-not (Get-RunVerdict 's01a-elevation' $passed ([pscustomobject]@{ terminated = $false; exit_code = 1 }) $clean).passed) 'an abnormal exit passed'
         Assert-That (-not (Get-RunVerdict 's01a-elevation' $passed ([pscustomobject]@{ terminated = $false; exit_code = 0; contention = 'process Kingmaker (9)' }) $clean).passed) 'contention passed'
         Assert-That (-not (Get-RunVerdict 's01a-elevation' $passed $ok ([pscustomobject]@{ clean = $false })).passed) 'an unclean restoration passed'
-        $noRestored = [pscustomobject]@{ status = 'passed'; checks = $passed.checks; teardown = $passed.teardown; stills = @($stills | Where-Object { $_.name -ne '04-restored.png' }) }
+        $noRestored = New-Elevation $required; $noRestored.stills = @($stills | Where-Object { $_.name -ne '04-restored.png' })
         Assert-That (-not (Get-RunVerdict 's01a-elevation' $noRestored $ok $clean).passed) 'a missing restored frame passed'
-        $teardownError = [pscustomobject]@{ status = 'passed'; checks = $passed.checks; stills = $stills; teardown = [pscustomobject]@{ grounded = $true; error = 'productLanding: boom; ' } }
+        $teardownError = New-Elevation $required; $teardownError.teardown = [pscustomobject]@{ grounded = $true; error = 'productLanding: boom; ' }
         Assert-That (-not (Get-RunVerdict 's01a-elevation' $teardownError $ok $clean).passed) 'a teardown error passed'
-        $abortChecks = @([pscustomobject]@{ name = 'fixture is inside the isolated profile'; passed = $true }, [pscustomobject]@{ name = 'teardown setup: takeoff confirmed airborne before the abort'; passed = $true })
-        $abort = [pscustomobject]@{ status = 'error'; failure = 'InvalidOperationException: harness controlled abort after a confirmed takeoff'; checks = $abortChecks
-            teardown = [pscustomobject]@{ grounded = $true; preObservation = 'failed: harness injected diagnostic read failure' } }
+        function New-Abort {
+            [pscustomobject]@{ status = 'error'; failure = 'InvalidOperationException: harness controlled abort after a confirmed takeoff'
+                checks = @([pscustomobject]@{ name = 'product loaded and enabled'; passed = $true }, [pscustomobject]@{ name = 'fixture is inside the isolated profile'; passed = $true }, [pscustomobject]@{ name = 'teardown setup: takeoff confirmed airborne before the abort'; passed = $true })
+                teardown = [pscustomobject]@{ grounded = $true; productLanded = $true; preObservation = 'failed: harness injected diagnostic read failure'; countReadFailures = @('harness injected ownership-count read failure') } }
+        }
+        $abort = New-Abort
         Assert-That ((Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) "the controlled abort did not pass: $((Get-RunVerdict 's01a-teardown' $abort $ok $clean).problems -join '; ')"
-        $abort.checks[0].passed = $false
+        $abort.checks[1].passed = $false
         Assert-That (-not (Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) 'an abort after a failed isolation check passed'
-        $abort.checks[0].passed = $true
-        $abort.teardown.grounded = $false
+        $abort = New-Abort; $abort.checks = @($abort.checks | Where-Object { $_.name -notlike 'fixture*' })
+        Assert-That (-not (Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) 'an abort record without the fixture prerequisite passed'
+        $abort = New-Abort; $abort.teardown.preObservation = 'failed: NullReferenceException'
+        Assert-That (-not (Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) 'an unrelated diagnostic failure passed as the injected one'
+        $abort = New-Abort; $abort.teardown.countReadFailures = @()
+        Assert-That (-not (Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) 'an abort without the injected count failure passed'
+        $abort = New-Abort; $abort.teardown.productLanded = $false
+        Assert-That (-not (Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) 'an abort whose product landing did not run passed'
+        $abort = New-Abort; $abort.teardown.grounded = $false
         Assert-That (-not (Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) 'an ungrounded teardown passed'
+        function New-Deadline {
+            [pscustomobject]@{ status = 'error'; failure = 'System.TimeoutException: scenario reached its deadline'
+                checks = @([pscustomobject]@{ name = 'product loaded and enabled'; passed = $true }, [pscustomobject]@{ name = 'fixture is inside the isolated profile'; passed = $true }, [pscustomobject]@{ name = 'deadline setup: takeoff confirmed airborne before the deadline'; passed = $true })
+                atInterruption = [pscustomobject]@{ why = 'deadline'; productRecords = 1; carrier = 3.0 }; teardown = [pscustomobject]@{ grounded = $true; productLanded = $true } }
+        }
+        $deadline = New-Deadline
+        Assert-That ((Get-RunVerdict 's01a-deadline' $deadline $ok $clean).passed) "the deadline proof did not pass: $((Get-RunVerdict 's01a-deadline' $deadline $ok $clean).problems -join '; ')"
+        $deadline = New-Deadline; $deadline.atInterruption.productRecords = 0
+        Assert-That (-not (Get-RunVerdict 's01a-deadline' $deadline $ok $clean).passed) 'a deadline with nothing airborne passed'
+        $deadline = New-Deadline; $deadline.atInterruption.productRecords = 'failed: boom'
+        Assert-That (-not (Get-RunVerdict 's01a-deadline' $deadline $ok $clean).passed) 'an unread expiry state passed'
+        $deadline = New-Deadline; $deadline.failure = 'System.Exception: other'
+        Assert-That (-not (Get-RunVerdict 's01a-deadline' $deadline $ok $clean).passed) 'another failure passed as the deadline'
+        $deadline = New-Deadline
+        Assert-That (-not (Get-RunVerdict 's01a-deadline' $deadline ([pscustomobject]@{ terminated = $true; exit_code = 0 }) $clean).passed) 'a forced termination at the deadline passed'
     }
 }
 finally {

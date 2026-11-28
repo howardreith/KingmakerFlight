@@ -23,7 +23,8 @@ namespace KingmakerFlight.RuntimeHarness
     /// the product, hold, sweep altitude while querying the native melee path, land, and verify ordinary grounded movement
     /// plus every interruption release (disable, fault, foreign writer, area unload, repeated cycles). Each check passes
     /// only on measured preconditions and outcomes (ScenarioChecks). Stage observations and the writer trace are recorded
-    /// for review. The "s01a-teardown" variant aborts right after a confirmed takeoff to prove the harness teardown.
+    /// for review. The "s01a-teardown" variant aborts right after a confirmed takeoff to prove the harness teardown; the
+    /// "s01a-deadline" variant stays airborne until the host's deadline stops it, proving release at expiry.
     /// </summary>
     internal sealed class ElevationScenario
     {
@@ -38,10 +39,12 @@ namespace KingmakerFlight.RuntimeHarness
         private readonly HarmonyInstance harmony;
         private ProductAccess product;
         private UnitEntityData flyer;
-        // Changes the harness itself made, so teardown undoes exactly those and nothing else.
+        // State the harness changes, captured before it changes it, so cleanup restores exactly that and nothing else.
         private float? harnessCarrierWrite;
-        private bool harnessPaused;
-        private bool harnessDisabledProduct;
+        private bool? originalPaused;
+        private bool? originalProductActive;
+        /// <summary>Set by the host: brings its deadline forward (the deadline proof).</summary>
+        public Action<DateTime> ShortenDeadline;
         private bool recording;
         private string recordingSegment;
 
@@ -88,12 +91,20 @@ namespace KingmakerFlight.RuntimeHarness
             evidence.Event("pair", new JObject { ["melee-armed"] = new JArray(armed.Select(u => u.CharacterName)), ["flyer"] = flyer.CharacterName, ["ally"] = ally.CharacterName });
             result["environment"] = Environment(flyer, ally);
             WriterTrace.Trace(flyer.View);
+            originalPaused = Game.Instance.IsPaused;
+            originalProductActive = product.Active;
             Focus(flyer);
             yield return Seconds(2);
 
             if (request.Scenario == "s01a-teardown")
             {
                 yield return AbortAfterTakeoff(flyer);
+                yield break;
+            }
+
+            if (request.Scenario == "s01a-deadline")
+            {
+                yield return AirborneUntilDeadline(flyer);
                 yield break;
             }
 
@@ -200,7 +211,44 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Shot("01-airborne-before-abort");
             yield return Seconds(1f);
             NativeProbe.FailNextRead = true;
+            ProductAccess.FailNextCount = true;
             throw new InvalidOperationException("harness controlled abort after a confirmed takeoff");
+        }
+
+        /// <summary>
+        /// Deadline proof: take off, confirm, then keep the unit airborne until the launcher-given scenario deadline stops
+        /// the run; the host records the participant at expiry and runs the teardown before the launcher's outer cutoff.
+        /// </summary>
+        private IEnumerator AirborneUntilDeadline(UnitEntityData unit)
+        {
+            string refusal = product.TryTakeOff(unit, HoldAltitude);
+            yield return Seconds(2f);
+            JObject raised = NativeProbe.Unit(unit, product);
+            stages.Add(new JObject { ["label"] = "raised-before-deadline", ["flyer"] = raised });
+            Check("deadline setup: takeoff confirmed airborne before the deadline", ScenarioChecks.ReachedAltitude(refusal, F(raised["entityAboveSurface"]), HoldAltitude), raised);
+            ShortenDeadline?.Invoke(DateTime.UtcNow.AddSeconds(5));
+            while (true) yield return Seconds(1f);
+        }
+
+        /// <summary>Called by the host when the deadline stops the scenario, before the teardown: who is still airborne.</summary>
+        public void RecordInterruption(string why)
+        {
+            var state = new JObject { ["why"] = why, ["utc"] = DateTime.UtcNow.ToString("o") };
+            try { state["productRecords"] = product?.OwnedCount; } catch (Exception exception) { state["productRecords"] = "failed: " + exception.Message; }
+            try { state["carrier"] = flyer?.FlyHeight; } catch (Exception exception) { state["carrier"] = "failed: " + exception.Message; }
+            result["atInterruption"] = state;
+        }
+
+        /// <summary>Undoes the harness's own temporary carrier write, only while the carrier still holds exactly that value.</summary>
+        private bool RestoreHarnessCarrier()
+        {
+            if (!harnessCarrierWrite.HasValue || flyer == null) return false;
+            bool ours = ScenarioChecks.HarnessCarrierIsOurs(harnessCarrierWrite, flyer.FlyHeight);
+            harnessCarrierWrite = null;
+            if (!ours) return false;
+            flyer.FlyHeight = 0f;
+            flyer.View.ForcePlaceAboveGround();
+            return true;
         }
 
         /// <summary>
@@ -216,33 +264,42 @@ namespace KingmakerFlight.RuntimeHarness
             try { record["before"] = flyer != null ? (JToken)NativeProbe.Unit(flyer, product) : "no flyer selected"; }
             catch (Exception exception) { record["preObservation"] = "failed: " + exception.Message; }
 
-            var plan = ScenarioChecks.PlanTeardown(new ScenarioChecks.TeardownState
-            {
-                ProductHoldsFlyer = product != null && SafeCount() > 0,
-                HarnessCarrierWrite = harnessCarrierWrite,
-                CurrentCarrier = flyer?.FlyHeight,
-                HarnessPaused = harnessPaused,
-                HarnessDisabledProduct = harnessDisabledProduct,
-            });
-            record["plan"] = new JObject
-            {
-                ["landThroughProduct"] = plan.LandThroughProduct, ["restoreHarnessCarrier"] = plan.RestoreHarnessCarrier,
-                ["unpause"] = plan.Unpause, ["reEnableProduct"] = plan.ReEnableProduct,
-            };
             Attempt(record, "removeHarnessPatches", () => harmony.UnpatchAll(harmony.Id));
-            if (plan.ReEnableProduct) Attempt(record, "reEnableProduct", () => { product.SetEnabled(true); harnessDisabledProduct = false; });
-            if (plan.LandThroughProduct) Attempt(record, "productLanding", () => record["productLanded"] = product.Land(flyer));
-            if (plan.RestoreHarnessCarrier) Attempt(record, "restoreHarnessCarrier", () => { flyer.FlyHeight = 0f; flyer.View.ForcePlaceAboveGround(); harnessCarrierWrite = null; });
-            if (plan.Unpause) Attempt(record, "unpause", () => { Game.Instance.IsPaused = false; harnessPaused = false; });
+            // The product's release of the participant is always attempted (a no-op when the product holds nothing).
+            if (product != null && flyer != null) Attempt(record, "productLanding", () => record["productLanded"] = product.Land(flyer));
+            if (originalProductActive.HasValue && product != null)
+            {
+                Attempt(record, "restoreProductActivation", () =>
+                {
+                    if (product.Active != originalProductActive.Value) product.SetEnabled(originalProductActive.Value);
+                    record["productActive"] = product.Active;
+                });
+            }
+
+            Attempt(record, "restoreHarnessCarrier", () => record["harnessCarrierRestored"] = RestoreHarnessCarrier());
+            if (originalPaused.HasValue)
+            {
+                Attempt(record, "restorePause", () =>
+                {
+                    if (Game.Instance.IsPaused != originalPaused.Value) Game.Instance.IsPaused = originalPaused.Value;
+                    record["paused"] = Game.Instance.IsPaused;
+                });
+            }
 
             float waited = 0f;
-            while (product != null && SafeCount() > 0 && waited < 5f)
+            var countFailures = new JArray();
+            while (product != null && waited < 5f)
             {
+                int? count = null;
+                try { count = product.OwnedCount; }
+                catch (Exception exception) { countFailures.Add(exception.Message); }
+                if (count == 0) break;
                 waited += 0.25f;
                 yield return new WaitForSecondsRealtime(0.25f);
             }
 
             record["waitedForPendingSeconds"] = waited;
+            if (countFailures.Count > 0) record["countReadFailures"] = countFailures;
             try
             {
                 JObject after = NativeProbe.Unit(flyer, product);
@@ -261,12 +318,6 @@ namespace KingmakerFlight.RuntimeHarness
             catch (Exception) { }
             result["stills"] = evidence.VerifyStills();
             if (result["writerTrace"] == null) result["writerTrace"] = WriterTrace.Snapshot();
-        }
-
-        private int SafeCount()
-        {
-            try { return product.OwnedCount; }
-            catch (Exception) { return -1; }
         }
 
         private static void Attempt(JObject record, string step, Action action)
@@ -380,20 +431,22 @@ namespace KingmakerFlight.RuntimeHarness
         {
             // 1. Disabled through the loader while airborne.
             WriterTrace.Stage("interrupt-disable");
-            yield return Airborne(unit, 4f, "disable");
-            harnessDisabledProduct = true;
+            bool disableReady = false;
+            yield return Airborne(unit, 4f, "disable", ok => disableReady = ok);
+            if (!disableReady) yield break;
             product.SetEnabled(false);
             yield return Seconds(1f);
             JObject disabled = NativeProbe.Unit(unit, product);
             Check("interruption: disabling the mod while airborne lands the unit", !product.Active && ScenarioChecks.Grounded(F(disabled["flyHeight"]), F(disabled["entityAboveSurface"])) && product.OwnedCount == 0, disabled);
-            product.SetEnabled(true);
-            harnessDisabledProduct = false;
+            product.SetEnabled(originalProductActive ?? true);
             yield return Seconds(0.5f);
             Check("interruption: re-enabled cleanly", product.Active && product.OwnedCount == 0, null);
 
             // 2. A fault inside a product write: the engine placement throws once after the carrier is written.
             WriterTrace.Stage("interrupt-fault");
-            yield return Airborne(unit, 4f, "fault");
+            bool faultReady = false;
+            yield return Airborne(unit, 4f, "fault", ok => faultReady = ok);
+            if (!faultReady) yield break;
             MethodInfo place = typeof(UnitEntityView).GetMethod(nameof(UnitEntityView.ForcePlaceAboveGround));
             HarmonyMethod fault = new HarmonyMethod(typeof(FaultInjection).GetMethod(nameof(FaultInjection.Prefix), BindingFlags.Static | BindingFlags.NonPublic));
             harmony.Patch(place, fault, null);
@@ -409,21 +462,23 @@ namespace KingmakerFlight.RuntimeHarness
 
             // 3. Another native writer takes the carrier (as a jump ability or pit would).
             WriterTrace.Stage("interrupt-foreign");
-            yield return Airborne(unit, 3f, "foreign");
+            bool foreignReady = false;
+            yield return Airborne(unit, 3f, "foreign", ok => foreignReady = ok);
+            if (!foreignReady) yield break;
             harnessCarrierWrite = 1.25f;
             unit.FlyHeight = 1.25f;
             yield return Seconds(0.5f);
             JObject foreign = NativeProbe.Unit(unit, product);
-            Check("interruption: a foreign height writer is never overridden; ownership is relinquished", product.OwnedCount == 0 && Near(unit.FlyHeight, 1.25f), foreign);
-            unit.FlyHeight = 0f; // the foreign writer (the harness) finishing
-            unit.View.ForcePlaceAboveGround();
-            harnessCarrierWrite = null;
+            Check("interruption: a foreign height writer is never overridden; ownership is relinquished", product.OwnedCount == 0 && unit.FlyHeight == 1.25f, foreign);
+            bool restored = RestoreHarnessCarrier(); // the foreign writer (the harness) finishing, only over its own value
+            Check("interruption: the harness's own foreign write was undone from its own value", restored && unit.FlyHeight == 0f, NativeProbe.Unit(unit, product));
             yield return Seconds(0.5f);
 
             // 4. Area unload while airborne (reloading the fixture unloads the area).
             WriterTrace.Stage("interrupt-area-unload");
             bool airborne = false;
             yield return Airborne(unit, 3f, "area-unload", ok => airborne = ok);
+            if (!airborne) yield break;
             int eventsBefore = product.RecentEvents().Length;
             string flyerId = unit.UniqueId;
             Game.Instance.LoadGame(save);
@@ -494,30 +549,28 @@ namespace KingmakerFlight.RuntimeHarness
 
             bool before = Game.Instance.IsPaused;
             KeyPress first = NativeKeyboard.Press(NativeKeyboard.Space);
-            first.Press();
-            yield return Seconds(0.75f);
-            bool afterFirst = Game.Instance.IsPaused;
-            harnessPaused = afterFirst && !before;
-            KeyPress second = NativeKeyboard.Press(NativeKeyboard.Space);
-            second.Press();
-            yield return Seconds(0.75f);
-            bool afterSecond = Game.Instance.IsPaused;
-            harnessPaused = afterSecond && !before;
-            var data = new JObject
+            if (!first.Press())
             {
-                ["foreground"] = foreground, ["gameProcess"] = NativeKeyboard.GameProcess, ["pausedBefore"] = before, ["afterFirstSpace"] = afterFirst, ["afterSecondSpace"] = afterSecond,
-                ["presses"] = new JArray(new[] { first, second }.Select(p => new JObject { ["sent"] = p.Sent, ["recipient"] = p.Recipient })),
-            };
-            bool sent = first.Sent && second.Sent && first.Recipient == NativeKeyboard.GameProcess && second.Recipient == NativeKeyboard.GameProcess;
-            bool passed = sent && afterFirst != before && afterSecond == before;
-            result["realInput"] = new JObject { ["status"] = !first.Sent ? "not_run" : passed ? "pass" : "fail", ["data"] = data };
-            if (first.Sent) Check("real input: atomic OS Space presses delivered to the game reach its native pause binding", passed, data);
-            if (harnessPaused)
-            {
-                Game.Instance.IsPaused = false;
-                harnessPaused = false;
+                result["realInput"] = new JObject { ["status"] = "not_run", ["reason"] = "the game window could not be addressed; nothing was sent", ["foreground"] = foreground };
+                evidence.Event("real-input", (JObject)result["realInput"]);
+                yield break;
             }
 
+            yield return Seconds(0.75f);
+            bool afterFirst = Game.Instance.IsPaused;
+            KeyPress second = NativeKeyboard.Press(NativeKeyboard.Space);
+            bool secondSent = second.Press();
+            yield return Seconds(0.75f);
+            bool afterSecond = Game.Instance.IsPaused;
+            var data = new JObject
+            {
+                ["foregroundAtStart"] = foreground, ["gameProcess"] = NativeKeyboard.GameProcess, ["pausedBefore"] = before, ["afterFirstSpace"] = afterFirst, ["afterSecondSpace"] = afterSecond,
+                ["presses"] = new JArray(new[] { first, second }.Select(p => new JObject { ["sent"] = p.Sent, ["recipientProcess"] = p.RecipientProcess, ["recipientWindow"] = p.RecipientWindow?.ToInt64() })),
+            };
+            bool passed = secondSent && first.RecipientProcess == NativeKeyboard.GameProcess && second.RecipientProcess == NativeKeyboard.GameProcess && afterFirst != before && afterSecond == before;
+            result["realInput"] = new JObject { ["status"] = passed ? "pass" : "fail", ["data"] = data };
+            Check("real input: window-confined OS key messages (posted to the game's window) reach its native pause binding", passed, data);
+            if (originalPaused.HasValue && Game.Instance.IsPaused != originalPaused.Value) Game.Instance.IsPaused = originalPaused.Value;
             yield return Seconds(0.5f);
         }
 

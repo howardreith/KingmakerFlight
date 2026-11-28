@@ -152,6 +152,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             scenario = run;
             deadlineUtc = scenarioDeadlineUtc ?? DateTime.UtcNow.AddMinutes(15);
+            run.ShortenDeadline = ShortenDeadline;
             StartCoroutine(Drive(run.Run()));
         }
 
@@ -159,7 +160,17 @@ namespace KingmakerFlight.RuntimeHarness
         {
             if (done) return;
             scenario.OnFrame();
-            if (DateTime.UtcNow > deadlineUtc) End(new TimeoutException("scenario reached its deadline"));
+            if (DateTime.UtcNow > deadlineUtc)
+            {
+                scenario.RecordInterruption("deadline");
+                End(new TimeoutException("scenario reached its deadline"));
+            }
+        }
+
+        /// <summary>Brings the deadline forward (never later); the deadline proof uses it after a confirmed takeoff.</summary>
+        public void ShortenDeadline(DateTime utc)
+        {
+            if (utc < deadlineUtc) deadlineUtc = utc;
         }
 
         private void End(Exception failure)

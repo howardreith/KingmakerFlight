@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using KingmakerFlight.RuntimeHarness;
 
@@ -6,42 +7,60 @@ namespace KingmakerFlight.Tests
     /// <summary>The runtime harness's pure logic (linked from tools/RuntimeHarness): key presses, check rules, teardown plan.</summary>
     public static class HarnessLogicTests
     {
-        /// <summary>A desktop whose foreground can move; records the recipient and direction of every injected event.</summary>
+        /// <summary>A desktop of windows owned by processes; records which window receives every posted event.</summary>
         private sealed class FakeDesktop
         {
-            public int Foreground = Game;
             public const int Game = 100;
             public const int Other = 200;
+            public static readonly IntPtr GameWindow = new IntPtr(11);
+            public static readonly IntPtr OtherWindow = new IntPtr(22);
+            public IntPtr Foreground = GameWindow;
+            public IntPtr GameMainWindow = GameWindow;
+            public Action BeforePost;
             public readonly List<string> Delivered = new List<string>();
 
-            public bool SendPair()
+            public int Owner(IntPtr window) => window == GameWindow ? Game : window == OtherWindow ? Other : 0;
+
+            public bool PostPair(IntPtr window)
             {
-                // One injection call: both events reach whatever holds the foreground at that instant.
-                Delivered.Add(Foreground + ":down");
-                Delivered.Add(Foreground + ":up");
+                BeforePost?.Invoke(); // focus may move between the check and the dispatch
+                Delivered.Add(Owner(window) + ":down");
+                Delivered.Add(Owner(window) + ":up");
                 return true;
             }
+
+            public KeyPress Press() => new KeyPress(() => GameMainWindow, Owner, Game, PostPair);
         }
 
-        public static void APressGoesWhollyToTheGameOrNotAtAll()
+        public static void APressIsPostedToTheGameWindowWhateverTheFocusDoes()
         {
             var desktop = new FakeDesktop();
-            var first = new KeyPress(() => desktop.Foreground, FakeDesktop.Game, desktop.SendPair);
-            Assert.True(first.Press(), "sent while the game holds the foreground");
-            Assert.Equal(FakeDesktop.Game, first.Recipient.Value, "recipient recorded");
+            desktop.BeforePost = () => desktop.Foreground = FakeDesktop.OtherWindow; // focus moves after the check
+            KeyPress first = desktop.Press();
+            Assert.True(first.Press(), "posted");
+            Assert.Equal(FakeDesktop.Game, first.RecipientProcess.Value, "recipient recorded");
 
-            desktop.Foreground = FakeDesktop.Other; // focus moves to another application
-            var second = new KeyPress(() => desktop.Foreground, FakeDesktop.Game, desktop.SendPair);
-            Assert.True(!second.Press(), "nothing sent once another application holds the foreground");
+            desktop.Foreground = FakeDesktop.OtherWindow; // another application holds the focus throughout
+            KeyPress second = desktop.Press();
+            Assert.True(second.Press(), "still posted to the game's own window");
 
-            Assert.Equal(2, desktop.Delivered.Count, "exactly one down/up pair delivered");
+            Assert.Equal(4, desktop.Delivered.Count, "two down/up pairs");
             Assert.True(desktop.Delivered.TrueForAll(e => e.StartsWith(FakeDesktop.Game + ":")), "every event went to the game: " + string.Join(",", desktop.Delivered));
+        }
+
+        public static void APressIsNotSentWithoutAGameWindow()
+        {
+            var desktop = new FakeDesktop { GameMainWindow = IntPtr.Zero };
+            Assert.True(!desktop.Press().Press(), "no window, nothing sent");
+            desktop.GameMainWindow = FakeDesktop.OtherWindow; // a handle that does not belong to the game
+            Assert.True(!desktop.Press().Press(), "a foreign window is never addressed");
+            Assert.Equal(0, desktop.Delivered.Count, "nothing delivered");
         }
 
         public static void APressIsSentOnce()
         {
             var desktop = new FakeDesktop();
-            var press = new KeyPress(() => desktop.Foreground, FakeDesktop.Game, desktop.SendPair);
+            KeyPress press = desktop.Press();
             press.Press();
             Assert.True(!press.Press(), "a second send of the same press is refused");
             Assert.Equal(2, desktop.Delivered.Count, "one pair");
@@ -129,25 +148,20 @@ namespace KingmakerFlight.Tests
             Assert.True(!ScenarioChecks.TeardownSucceeded(0f, 0.01f, 0f, null), "unknown ownership is not success");
         }
 
-        public static void TeardownUndoesOnlyWhatTheHarnessOrProductOwns()
+        public static void TheHarnessUndoesOnlyItsOwnExactCarrierWrite()
         {
-            ScenarioChecks.TeardownActions foreign = ScenarioChecks.PlanTeardown(new ScenarioChecks.TeardownState { ProductHoldsFlyer = false, HarnessCarrierWrite = null, CurrentCarrier = 1.5f });
-            Assert.True(!foreign.LandThroughProduct && !foreign.RestoreHarnessCarrier, "an unowned foreign carrier is left alone");
+            Assert.True(ScenarioChecks.HarnessCarrierIsOurs(1.25f, 1.25f), "its own write is undone");
+            Assert.True(!ScenarioChecks.HarnessCarrierIsOurs(1.25f, 1.2500001f), "a carrier someone else changed since is left alone");
+            Assert.True(!ScenarioChecks.HarnessCarrierIsOurs(null, 1.5f), "an unowned foreign carrier is left alone");
+            Assert.True(!ScenarioChecks.HarnessCarrierIsOurs(1.25f, null), "an unreadable carrier is left alone");
+        }
 
-            ScenarioChecks.TeardownActions harness = ScenarioChecks.PlanTeardown(new ScenarioChecks.TeardownState { HarnessCarrierWrite = 1.25f, CurrentCarrier = 1.25f });
-            Assert.True(harness.RestoreHarnessCarrier, "the harness's own carrier write is undone");
-
-            ScenarioChecks.TeardownActions overwritten = ScenarioChecks.PlanTeardown(new ScenarioChecks.TeardownState { HarnessCarrierWrite = 1.25f, CurrentCarrier = 1.2500001f });
-            Assert.True(!overwritten.RestoreHarnessCarrier, "a carrier someone else changed since is left alone");
-
-            ScenarioChecks.TeardownActions disabled = ScenarioChecks.PlanTeardown(new ScenarioChecks.TeardownState { HarnessDisabledProduct = true, ProductHoldsFlyer = false });
-            Assert.True(disabled.ReEnableProduct && !disabled.LandThroughProduct, "a product the harness disabled is re-enabled");
-
-            ScenarioChecks.TeardownActions paused = ScenarioChecks.PlanTeardown(new ScenarioChecks.TeardownState { HarnessPaused = true });
-            Assert.True(paused.Unpause, "a pause the harness caused is undone");
-
-            ScenarioChecks.TeardownActions owned = ScenarioChecks.PlanTeardown(new ScenarioChecks.TeardownState { ProductHoldsFlyer = true, CurrentCarrier = 3f });
-            Assert.True(owned.LandThroughProduct && !owned.RestoreHarnessCarrier && !owned.Unpause, "product altitude goes through the product; pause untouched unless the harness paused");
+        public static void TheDeadlineProofNeedsAnActiveParticipantAndAGroundedTeardown()
+        {
+            Assert.True(ScenarioChecks.DeadlineReleased(1, 3f, true), "airborne at expiry, released after");
+            Assert.True(!ScenarioChecks.DeadlineReleased(0, 0f, true), "nothing active at expiry proves nothing");
+            Assert.True(!ScenarioChecks.DeadlineReleased(null, 3f, true), "an unread expiry state proves nothing");
+            Assert.True(!ScenarioChecks.DeadlineReleased(1, 3f, false), "a teardown that did not ground fails");
         }
     }
 }
