@@ -5,8 +5,8 @@ using System.Runtime.InteropServices;
 namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
-    /// Real operating-system key events, sent only while this game process owns the foreground window, so a test can
-    /// never type into another application. Adapted from the owner's KingmakerSkipCinematic harness (MIT).
+    /// Real operating-system key events. A key-down is sent only while this game process owns the foreground window, so
+    /// a test never types into another application; the matching key-up always follows (see <see cref="KeyPress"/>). Adapted from the owner's KingmakerSkipCinematic harness (MIT).
     /// </summary>
     internal static class NativeKeyboard
     {
@@ -61,12 +61,12 @@ namespace KingmakerFlight.RuntimeHarness
             return IsGameForeground();
         }
 
-        public static bool Send(byte virtualKey, bool down)
+        /// <summary>A balanced press of one key: down only while the game holds the foreground, up always after a down.</summary>
+        public static KeyPress Press(byte virtualKey) => new KeyPress(IsGameForeground, down =>
         {
-            if (!IsGameForeground()) return false;
             keybd_event(virtualKey, (byte)MapVirtualKey(virtualKey, 0), down ? 0u : KeyUp, UIntPtr.Zero);
             return true;
-        }
+        });
 
         public const byte Space = 0x20;
     }

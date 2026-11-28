@@ -1,4 +1,3 @@
-using System;
 using Kingmaker.PubSubSystem;
 using KingmakerFlight.Core;
 using KingmakerFlight.Native;
@@ -20,7 +19,6 @@ namespace KingmakerFlight
             entry = modEntry;
             modEntry.OnToggle = OnToggle;
             modEntry.OnUnload = OnUnload;
-            modEntry.OnUpdate = OnUpdate;
             Enable(); // UMM also calls OnToggle(true) for an enabled mod; Enable is idempotent.
             return true;
         }
@@ -34,37 +32,38 @@ namespace KingmakerFlight
             return true;
         }
 
+        // The loader keeps the mod loaded (and its per-frame host retrying) while any release is still pending.
         private static bool OnUnload(UnityModManager.ModEntry modEntry)
         {
             Disable(ReleaseReason.Unloaded);
-            return true;
-        }
-
-        private static void OnUpdate(UnityModManager.ModEntry modEntry, float deltaTime)
-        {
-            try { FlightApi.Tick(); }
-            catch (Exception) { /* FlightApi logged it and released every owned unit. */ }
-        }
-
-        private static void Enable()
-        {
-            if (FlightApi.Active) return;
-            FlightApi.Start(new FlightController(Limits));
-            areaWatcher = new AreaWatcher();
-            EventBus.Subscribe(areaWatcher);
-            Log("Flight enabled; altitude " + Limits.Minimum + "-" + Limits.Maximum + " m.");
-        }
-
-        private static void Disable(ReleaseReason reason)
-        {
-            if (areaWatcher != null)
+            bool done = FlightApi.Shutdown();
+            if (done && areaWatcher != null)
             {
                 EventBus.Unsubscribe(areaWatcher);
                 areaWatcher = null;
             }
 
-            FlightApi.Stop(reason);
-            Log("Flight disabled (" + reason + ").");
+            if (!done) Log("Unload refused: " + FlightApi.PendingReleaseCount + " release(s) still pending.");
+            return done;
+        }
+
+        private static void Enable()
+        {
+            if (FlightApi.Active) return;
+            FlightApi.Enable(Limits);
+            if (areaWatcher == null)
+            {
+                areaWatcher = new AreaWatcher();
+                EventBus.Subscribe(areaWatcher);
+            }
+
+            Log("Flight enabled; altitude " + Limits.Minimum + "-" + Limits.Maximum + " m.");
+        }
+
+        private static void Disable(ReleaseReason reason)
+        {
+            int pending = FlightApi.Disable(reason);
+            Log("Flight disabled (" + reason + ")" + (pending > 0 ? "; " + pending + " release(s) pending" : "") + ".");
         }
 
         /// <summary>Lands every owned unit before its area unloads, so no airborne height crosses a transition.</summary>

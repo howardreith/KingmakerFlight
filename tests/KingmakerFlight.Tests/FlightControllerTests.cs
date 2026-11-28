@@ -4,8 +4,9 @@ using KingmakerFlight.Core;
 namespace KingmakerFlight.Tests
 {
     /// <summary>
-    /// Stands in for a game unit: a native height carrier plus the placement it implies. Placement models the engine
-    /// contract (world elevation = reference surface + carrier), so tests assert the resulting elevation, not calls.
+    /// Stands in for a game unit. The carrier lives on the entity; placement (which needs a view) moves the visible and
+    /// gameplay position to surface + carrier, as the engine's placement does. Tests assert the resulting carrier,
+    /// elevation and ownership, not call sequences.
     /// </summary>
     internal sealed class FakeBody : IFlightBody
     {
@@ -17,41 +18,54 @@ namespace KingmakerFlight.Tests
         }
 
         public string Id { get; }
-        public bool IsValid { get; set; } = true;
+        public bool Exists { get; set; } = true;
+        public bool HasView { get; set; } = true;
+        public bool CanPlace => Exists && HasView;
         public float NativeHeight { get; set; }
         public float Surface { get; }
         public float Elevation { get; private set; }
         public int Placements { get; private set; }
-        public bool FailNextApply { get; set; }
+        public int FailWrites { get; set; }
+        public int FailPlacements { get; set; }
 
-        /// <summary>Like the game adapter: the carrier is written, then placement throws.</summary>
-        public bool FailAfterWriteNextApply { get; set; }
+        /// <summary>Runs once, after a placement throws: lets a test model another writer acting in that gap.</summary>
+        public System.Action AfterFailedPlacement { get; set; }
 
-        public void ApplyHeight(float metres)
+        public void WriteCarrier(float metres)
         {
-            if (FailNextApply)
+            if (FailWrites > 0)
             {
-                FailNextApply = false;
-                throw new System.InvalidOperationException("placement failed");
+                FailWrites--;
+                throw new System.InvalidOperationException("carrier write failed");
             }
 
             NativeHeight = metres;
-            if (FailAfterWriteNextApply)
+        }
+
+        public void Place()
+        {
+            if (!CanPlace) throw new System.InvalidOperationException("no view");
+            if (FailPlacements > 0)
             {
-                FailAfterWriteNextApply = false;
-                throw new System.InvalidOperationException("placement failed after write");
+                FailPlacements--;
+                System.Action gap = AfterFailedPlacement;
+                AfterFailedPlacement = null;
+                gap?.Invoke();
+                throw new System.InvalidOperationException("placement failed");
             }
 
-            Elevation = Surface + metres;
+            Elevation = Surface + NativeHeight;
             Placements++;
         }
 
-        /// <summary>Another native writer (a jump ability, a pit) changing the carrier.</summary>
+        /// <summary>Another native writer (a jump ability, a pit) changing the carrier and placing the unit.</summary>
         public void ForeignWrite(float metres)
         {
             NativeHeight = metres;
             Elevation = Surface + metres;
         }
+
+        public bool Grounded => System.Math.Abs(NativeHeight) < 1e-6f && System.Math.Abs(Elevation - Surface) < 1e-6f;
     }
 
     public static class FlightControllerTests
@@ -61,6 +75,13 @@ namespace KingmakerFlight.Tests
             var controller = new FlightController(new AltitudeLimits(0.5f, 9f));
             if (events != null) controller.Changed += events.Add;
             return controller;
+        }
+
+        private static void Throws(System.Action action, string message)
+        {
+            try { action(); }
+            catch (System.InvalidOperationException) { return; }
+            throw new System.Exception(message + ": expected an exception");
         }
 
         public static void TakeOffRaisesTheBodyAboveItsSurfaceAndOwnsIt()
@@ -83,11 +104,10 @@ namespace KingmakerFlight.Tests
             var controller = NewController(events);
             controller.TryTakeOff(body, 3f);
 
-            Assert.True(controller.Land(body), "land");
+            Assert.True(controller.Land(body), "land completed");
 
-            Assert.Near(0f, body.NativeHeight, "carrier cleared");
-            Assert.Near(4.25f, body.Elevation, "back on the surface");
-            Assert.True(!controller.IsAirborne("ranger"), "released");
+            Assert.True(body.Grounded, "carrier 0 and back on the surface");
+            Assert.True(!controller.IsAirborne("ranger") && controller.OwnedCount == 0, "released");
             Assert.Contains("Landed", events[events.Count - 1].Detail, "release reason");
             Assert.True(!controller.Land(body), "a second land is a no-op");
         }
@@ -129,12 +149,26 @@ namespace KingmakerFlight.Tests
             Assert.Near(1.5f, body.NativeHeight, "foreign value untouched");
         }
 
+        public static void ASmallPreExistingCarrierIsRestoredExactly()
+        {
+            var body = new FakeBody("ranger");
+            body.NativeHeight = 0.0004f; // within tolerance: accepted as ground, but restored exactly
+            var controller = NewController();
+
+            Assert.Null(controller.TryTakeOff(body, 2f), "takeoff");
+            Assert.True(controller.Land(body), "land");
+
+            Assert.Equal(0.0004f, body.NativeHeight, "baseline restored bit for bit");
+        }
+
         public static void InvalidOrDuplicateTakeOffIsRefused()
         {
             var controller = NewController();
-            var gone = new FakeBody("gone") { IsValid = false };
-            Assert.Contains("not in the loaded scene", controller.TryTakeOff(gone, 2f), "invalid body");
-            Assert.Equal(0, gone.Placements, "invalid body untouched");
+            var gone = new FakeBody("gone") { Exists = false };
+            Assert.Contains("not in the loaded scene", controller.TryTakeOff(gone, 2f), "no entity");
+            var viewless = new FakeBody("viewless") { HasView = false };
+            Assert.Contains("not in the loaded scene", controller.TryTakeOff(viewless, 2f), "no view");
+            Assert.Equal(0, gone.Placements + viewless.Placements, "untouched");
 
             var body = new FakeBody("ranger");
             controller.TryTakeOff(body, 2f);
@@ -153,45 +187,152 @@ namespace KingmakerFlight.Tests
             body.ForeignWrite(0.75f);
             controller.Tick();
 
-            Assert.True(!controller.IsAirborne("ranger"), "ownership relinquished");
+            Assert.True(controller.OwnedCount == 0, "ownership relinquished");
             Assert.Near(0.75f, body.NativeHeight, "foreign value not overwritten");
             Assert.Equal(placements, body.Placements, "no write after yielding");
             Assert.Contains("ForeignWriter", events[events.Count - 1].Detail, "reason");
         }
 
-        public static void UnitLeavingTheSceneIsDroppedWithoutWriting()
+        public static void EntityLeavingTheGameIsDroppedWithoutWriting()
         {
             var body = new FakeBody("ranger");
             var controller = NewController();
             controller.TryTakeOff(body, 3f);
             int placements = body.Placements;
 
-            body.IsValid = false;
+            body.Exists = false;
             controller.Tick();
 
-            Assert.True(!controller.IsAirborne("ranger"), "dropped");
-            Assert.Equal(placements, body.Placements, "never touches a unit outside the scene");
+            Assert.True(controller.OwnedCount == 0, "dropped");
+            Assert.Equal(placements, body.Placements, "never touches a unit that is gone");
         }
 
-        public static void ReleaseAllLandsEveryOwnedUnitAndOnlyRestoresWhatItWrote()
+        public static void ViewLossRestoresTheCarrierAndPlacementFollowsWhenTheViewReturns()
         {
-            var a = new FakeBody("a", surface: 0f);
-            var b = new FakeBody("b", surface: 2f);
-            var c = new FakeBody("c", surface: 5f);
+            var body = new FakeBody("ranger", surface: 2f);
             var events = new List<FlightEvent>();
             var controller = NewController(events);
+            controller.TryTakeOff(body, 4f);
+
+            body.HasView = false;
+            controller.Tick();
+
+            Assert.Near(0f, body.NativeHeight, "carrier restored on the surviving entity without a view");
+            Assert.True(!controller.IsAirborne("ranger") && controller.PendingReleaseCount == 1, "release pending its placement");
+            Assert.Contains("previous landing", controller.TryTakeOff(new FakeBody("ranger"), 1f), "the same unit cannot take off while its landing is pending");
+
+            body.HasView = true;
+            controller.Tick();
+
+            Assert.True(body.Grounded, "placed on the surface once the view returned");
+            Assert.Equal(0, controller.OwnedCount, "release completed");
+            Assert.Contains("ViewLost", events[events.Count - 1].Detail, "reason");
+            Assert.Null(controller.TryTakeOff(body, 1.5f), "takeoff succeeds afterwards");
+            Assert.Near(3.5f, body.Elevation, "and flies normally");
+        }
+
+        public static void AFailedLandingKeepsItsRecordAndFinishesLater()
+        {
+            var body = new FakeBody("ranger", surface: 1f);
+            var other = new FakeBody("valerie", surface: 5f);
+            var controller = NewController();
+            controller.TryTakeOff(body, 3f);
+            controller.TryTakeOff(other, 2f);
+            body.FailPlacements = 1;
+
+            Assert.True(!controller.Land(body), "landing did not complete");
+            Assert.Near(0f, body.NativeHeight, "carrier already restored");
+            Assert.True(controller.Find("ranger") != null && controller.PendingReleaseCount == 1, "record kept for completion");
+            Assert.True(controller.IsAirborne("valerie"), "the healthy body is unaffected");
+
+            controller.Tick();
+
+            Assert.True(body.Grounded, "placement retried and completed");
+            Assert.True(controller.Find("ranger") == null, "record removed only now");
+            Assert.True(controller.IsAirborne("valerie") && System.Math.Abs(other.Elevation - 7f) < 1e-4f, "other unit still flying");
+        }
+
+        public static void ReleaseAllHandlesEachRecordIndependentlyAndReportsUnresolved()
+        {
+            var a = new FakeBody("a", surface: 0f);
+            var b = new FakeBody("b", surface: 2f) { };
+            var c = new FakeBody("c", surface: 5f);
+            var controller = NewController();
             controller.TryTakeOff(a, 1f);
             controller.TryTakeOff(b, 4f);
             controller.TryTakeOff(c, 2f);
+            b.FailWrites = 1;
             c.ForeignWrite(0.5f); // taken over but not yet noticed by a tick
 
-            controller.ReleaseAll(ReleaseReason.Disabled);
+            int unresolved = controller.ReleaseAll(ReleaseReason.Disabled);
 
-            Assert.Equal(0, controller.OwnedCount, "nothing owned");
-            Assert.Near(0f, a.Elevation, "a landed");
-            Assert.Near(2f, b.Elevation, "b landed");
+            Assert.Equal(1, unresolved, "b could not be restored yet");
+            Assert.True(a.Grounded, "a landed despite b's failure");
             Assert.Near(0.5f, c.NativeHeight, "c's foreign value left alone");
-            Assert.Equal(3, events.FindAll(e => e.Kind == "released" && e.Detail.StartsWith("Disabled")).Count, "three disabled releases");
+            Assert.Near(4f, b.NativeHeight, "b still at altitude, still owned");
+            Assert.Equal(1, controller.OwnedCount, "only b remains");
+
+            controller.Tick();
+            Assert.True(b.Grounded && controller.OwnedCount == 0, "b completed on the next frame");
+        }
+
+        public static void FaultCleanupRestoresAPartialWrite()
+        {
+            var body = new FakeBody("ranger", surface: 2f);
+            var controller = NewController();
+            controller.TryTakeOff(body, 3f);
+            body.FailPlacements = 1;
+
+            Throws(() => controller.TrySetAltitude(body, 5f), "placement failure propagates");
+            Assert.Near(5f, body.NativeHeight, "carrier holds the partial write");
+
+            Assert.Equal(0, controller.ReleaseAll(ReleaseReason.Fault), "fault release completes");
+            Assert.True(body.Grounded, "partial write restored, not mistaken for a foreign writer");
+        }
+
+        public static void AForeignWriteAfterAPlacementFaultSurvivesTheFaultCleanup()
+        {
+            var body = new FakeBody("ranger", surface: 2f);
+            var events = new List<FlightEvent>();
+            var controller = NewController(events);
+            controller.TryTakeOff(body, 3f);
+            body.FailPlacements = 1;
+            body.AfterFailedPlacement = () => body.ForeignWrite(1.25f); // a pit grabs the unit in the gap
+
+            Throws(() => controller.TrySetAltitude(body, 5f), "placement failure propagates");
+            controller.ReleaseAll(ReleaseReason.Fault);
+
+            Assert.Near(1.25f, body.NativeHeight, "foreign value survives");
+            Assert.Equal(0, controller.OwnedCount, "ownership relinquished");
+            Assert.Contains("another writer", events[events.Count - 1].Detail, "recorded as foreign");
+        }
+
+        public static void InterruptedWriteNoticedByTickIsReleasedAsAFault()
+        {
+            var body = new FakeBody("ranger");
+            var events = new List<FlightEvent>();
+            var controller = NewController(events);
+            controller.TryTakeOff(body, 3f);
+            body.FailPlacements = 1;
+            Throws(() => controller.TrySetAltitude(body, 4f), "placement failure propagates");
+
+            controller.Tick();
+
+            Assert.True(body.Grounded, "restored");
+            Assert.Contains("Fault", events[events.Count - 1].Detail, "reason");
+        }
+
+        public static void FailedTakeOffPlacementIsRestoredByTheFaultRelease()
+        {
+            var body = new FakeBody("ranger") { FailPlacements = 1 };
+            var controller = NewController();
+
+            Throws(() => controller.TryTakeOff(body, 3f), "placement failure propagates");
+            Assert.True(controller.Find("ranger") != null, "still tracked for the fault release");
+            controller.ReleaseAll(ReleaseReason.Fault);
+
+            Assert.True(body.Grounded, "restored");
+            Assert.Equal(0, controller.OwnedCount, "released");
         }
 
         public static void RepeatedTakeOffAndLandCyclesLeaveNoResidue()
@@ -205,66 +346,8 @@ namespace KingmakerFlight.Tests
                 Assert.True(controller.Land(body), "land " + i);
             }
 
-            Assert.Near(0f, body.NativeHeight, "carrier");
-            Assert.Near(3f, body.Elevation, "surface");
+            Assert.True(body.Grounded, "grounded");
             Assert.Equal(0, controller.OwnedCount, "no owned residue");
-        }
-
-        public static void FailedPlacementDuringTakeOffStaysOwnedSoAFaultReleaseCanRestoreIt()
-        {
-            var body = new FakeBody("ranger") { FailNextApply = true };
-            var controller = NewController();
-
-            try
-            {
-                controller.TryTakeOff(body, 3f);
-                Assert.True(false, "placement failure should propagate");
-            }
-            catch (System.InvalidOperationException)
-            {
-            }
-
-            Assert.True(controller.IsAirborne("ranger"), "still tracked for the fault release");
-            controller.ReleaseAll(ReleaseReason.Fault);
-            Assert.Near(0f, body.NativeHeight, "restored");
-            Assert.Equal(0, controller.OwnedCount, "released");
-        }
-
-        public static void AltitudeChangeThatFailsAfterWritingIsStillRestoredByTheFaultRelease()
-        {
-            var body = new FakeBody("ranger", surface: 2f);
-            var controller = NewController();
-            controller.TryTakeOff(body, 3f);
-            body.FailAfterWriteNextApply = true;
-
-            try
-            {
-                controller.TrySetAltitude(body, 5f);
-                Assert.True(false, "placement failure should propagate");
-            }
-            catch (System.InvalidOperationException)
-            {
-            }
-
-            Assert.Near(5f, body.NativeHeight, "carrier holds the partial write");
-            controller.ReleaseAll(ReleaseReason.Fault);
-            Assert.Near(0f, body.NativeHeight, "partial write restored, not mistaken for a foreign writer");
-            Assert.Near(2f, body.Elevation, "back on the surface");
-        }
-
-        public static void InterruptedWriteNoticedByTickIsReleasedAsAFault()
-        {
-            var body = new FakeBody("ranger");
-            var events = new List<FlightEvent>();
-            var controller = NewController(events);
-            controller.TryTakeOff(body, 3f);
-            body.FailAfterWriteNextApply = true;
-            try { controller.TrySetAltitude(body, 4f); } catch (System.InvalidOperationException) { }
-
-            controller.Tick();
-
-            Assert.Near(0f, body.NativeHeight, "restored");
-            Assert.Contains("Fault", events[events.Count - 1].Detail, "reason");
         }
 
         public static void LimitsRejectNonPositiveOrInvertedBounds()

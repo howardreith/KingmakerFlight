@@ -20,6 +20,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="**\*.cs" Exclude="bin\**;obj\**" />
+    <Compile Include="..\..\tools\RuntimeHarness\KeyPress.cs" Link="Linked\KeyPress.cs" />
+    <Compile Include="..\..\tools\RuntimeHarness\ScenarioChecks.cs" Link="Linked\ScenarioChecks.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\KingmakerFlight\KingmakerFlight.csproj">

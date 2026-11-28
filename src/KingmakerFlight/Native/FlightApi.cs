@@ -2,47 +2,78 @@ using System;
 using System.Collections.Generic;
 using Kingmaker.EntitySystem.Entities;
 using KingmakerFlight.Core;
+using UnityEngine;
 
 namespace KingmakerFlight.Native
 {
     /// <summary>
     /// The mod's operations on game units, shared by its controls and the test harness (which calls them by reflection).
-    /// Any exception releases every owned unit before it propagates.
+    /// The controller lives for the whole game session; disabling the mod refuses new flight and releases every owned
+    /// unit, and any release that cannot finish at once (no view, a failed placement) keeps being retried by the
+    /// product's own per-frame host until it completes. Any exception releases every owned unit before it propagates.
     /// </summary>
     public static class FlightApi
     {
         private const int EventCapacity = 200;
         private static readonly LinkedList<string> events = new LinkedList<string>();
+        private static FlightHost host;
 
         internal static FlightController Controller { get; private set; }
 
-        public static bool Active => Controller != null;
+        /// <summary>Whether new flight is accepted (the mod is enabled).</summary>
+        public static bool Active { get; private set; }
 
-        internal static void Start(FlightController controller)
+        /// <summary>Owned units, including releases that have not completed yet.</summary>
+        public static int OwnedCount => Controller?.OwnedCount ?? 0;
+
+        /// <summary>Releases begun but not yet complete.</summary>
+        public static int PendingReleaseCount => Controller?.PendingReleaseCount ?? 0;
+
+        internal static void Enable(AltitudeLimits limits)
         {
-            Controller = controller;
-            controller.Changed += Record;
+            if (Controller == null)
+            {
+                Controller = new FlightController(limits);
+                Controller.Changed += Record;
+            }
+
+            if (host == null)
+            {
+                var gameObject = new GameObject("KingmakerFlight");
+                UnityEngine.Object.DontDestroyOnLoad(gameObject);
+                host = gameObject.AddComponent<FlightHost>();
+            }
+
+            Active = true;
         }
 
-        internal static void Stop(ReleaseReason reason)
+        /// <summary>Stops accepting flight and releases every owned unit; returns how many releases are still pending.</summary>
+        internal static int Disable(ReleaseReason reason)
         {
-            FlightController controller = Controller;
-            if (controller == null) return;
-            try { controller.ReleaseAll(reason); }
-            finally
-            {
-                controller.Changed -= Record;
-                Controller = null;
-            }
+            Active = false;
+            return ReleaseAll(reason);
+        }
+
+        /// <summary>Tears down after a final release attempt; refused (false) while any release is still pending.</summary>
+        internal static bool Shutdown()
+        {
+            if (ReleaseAll(ReleaseReason.Unloaded) > 0) return false;
+            if (host != null) UnityEngine.Object.Destroy(host.gameObject);
+            host = null;
+            if (Controller != null) Controller.Changed -= Record;
+            Controller = null;
+            Active = false;
+            return true;
         }
 
         /// <summary>Null on success, otherwise why nothing was changed.</summary>
         public static string TryTakeOff(UnitEntityData unit, float altitude) =>
-            Guarded(() => Controller == null ? "flight is disabled" : unit == null ? "no unit" : Controller.TryTakeOff(new UnitFlightBody(unit), altitude));
+            Guarded(() => !Active ? "flight is disabled" : unit == null ? "no unit" : Controller.TryTakeOff(new UnitFlightBody(unit), altitude));
 
         public static string TrySetAltitude(UnitEntityData unit, float altitude) =>
-            Guarded(() => Controller == null ? "flight is disabled" : unit == null ? "no unit" : Controller.TrySetAltitude(Find(unit), altitude));
+            Guarded(() => !Active ? "flight is disabled" : unit == null ? "no unit" : Controller.TrySetAltitude(Find(unit), altitude));
 
+        /// <summary>True when the landing completed now; false if the unit was not airborne or the landing is pending.</summary>
         public static bool Land(UnitEntityData unit) => Guarded(() => Controller != null && unit != null && Controller.Land(Find(unit)));
 
         public static float? OwnedAltitude(UnitEntityData unit) => unit == null ? null : Controller?.OwnedAltitude(unit.UniqueId);
@@ -63,21 +94,15 @@ namespace KingmakerFlight.Native
             return true;
         });
 
-        internal static void ReleaseAll(ReleaseReason reason) => Guarded(() =>
+        internal static int ReleaseAll(ReleaseReason reason)
         {
-            Controller?.ReleaseAll(reason);
-            return true;
-        });
-
-        private static IFlightBody Find(UnitEntityData unit)
-        {
-            foreach (FlightRecord record in Controller.Owned)
-            {
-                if (record.Body.Id == unit.UniqueId) return record.Body;
-            }
-
-            return null;
+            if (Controller == null) return 0;
+            int pending = Controller.ReleaseAll(reason);
+            if (pending > 0) Main.Log(pending + " release(s) could not complete yet (" + reason + "); retrying every frame.");
+            return pending;
         }
+
+        private static IFlightBody Find(UnitEntityData unit) => Controller.Find(unit.UniqueId)?.Body;
 
         private static T Guarded<T>(Func<T> operation)
         {
@@ -88,7 +113,7 @@ namespace KingmakerFlight.Native
             catch (Exception exception)
             {
                 Main.Log("Flight operation failed; releasing every owned unit: " + exception);
-                try { Controller?.ReleaseAll(ReleaseReason.Fault); }
+                try { ReleaseAll(ReleaseReason.Fault); }
                 catch (Exception release) { Main.Log("Release after fault also failed: " + release); }
                 throw;
             }
@@ -102,6 +127,16 @@ namespace KingmakerFlight.Native
             {
                 events.AddLast(line);
                 while (events.Count > EventCapacity) events.RemoveFirst();
+            }
+        }
+
+        /// <summary>Ticks the controller every frame, independently of the loader's enabled state, so releases finish.</summary>
+        private sealed class FlightHost : MonoBehaviour
+        {
+            private void Update()
+            {
+                try { Tick(); }
+                catch (Exception) { /* Guarded logged it and released every owned unit. */ }
             }
         }
     }

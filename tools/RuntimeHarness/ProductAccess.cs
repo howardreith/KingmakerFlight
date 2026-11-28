@@ -35,6 +35,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         public bool Active => (bool)api.GetProperty("Active").GetValue(null, null);
 
+        /// <summary>Owned units, including releases that have not completed.</summary>
+        public int OwnedCount => (int)api.GetProperty("OwnedCount").GetValue(null, null);
+
         public string TryTakeOff(UnitEntityData unit, float altitude) => (string)Call("TryTakeOff", unit, altitude);
 
         public string TrySetAltitude(UnitEntityData unit, float altitude) => (string)Call("TrySetAltitude", unit, altitude);

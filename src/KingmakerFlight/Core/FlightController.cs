@@ -5,21 +5,29 @@ namespace KingmakerFlight.Core
 {
     /// <summary>
     /// A unit's native height carrier, seen without game types. Altitude is metres above the unit's reference surface
-    /// (the ground the engine's own placement raycast finds under it); world elevation is the engine's business.
+    /// (the ground the engine's own placement raycast finds under it); world elevation is the engine's business. The
+    /// carrier lives on the entity; placing the unit at surface + carrier needs its view, which can be absent while the
+    /// entity survives (for example while the view is rebuilt).
     /// </summary>
     public interface IFlightBody
     {
         /// <summary>Stable identity of the unit in the loaded game.</summary>
         string Id { get; }
 
-        /// <summary>True while the unit is in the loaded scene with a view that can be placed.</summary>
-        bool IsValid { get; }
+        /// <summary>True while the unit's entity is alive in the loaded game.</summary>
+        bool Exists { get; }
+
+        /// <summary>True while the unit has a view the engine can place.</summary>
+        bool CanPlace { get; }
 
         /// <summary>The native carrier's current value, whoever wrote it.</summary>
         float NativeHeight { get; }
 
-        /// <summary>Writes the native carrier and re-places the unit on its reference surface at that height.</summary>
-        void ApplyHeight(float metres);
+        /// <summary>Writes the native carrier on the entity.</summary>
+        void WriteCarrier(float metres);
+
+        /// <summary>Has the engine place the unit on its reference surface at the current carrier value (needs a view).</summary>
+        void Place();
     }
 
     public enum ReleaseReason
@@ -29,6 +37,7 @@ namespace KingmakerFlight.Core
         Unloaded,
         AreaUnloading,
         BodyInvalid,
+        ViewLost,
         ForeignWriter,
         Fault,
     }
@@ -48,20 +57,38 @@ namespace KingmakerFlight.Core
         public bool Contains(float altitude) => altitude >= Minimum && altitude <= Maximum;
     }
 
-    /// <summary>One owned airborne unit: the altitude this controller wrote to its carrier.</summary>
+    /// <summary>One owned unit: what this controller wrote to its carrier and what it must restore.</summary>
     public sealed class FlightRecord
     {
-        internal FlightRecord(IFlightBody body, float altitude)
+        internal FlightRecord(IFlightBody body, float baseline)
         {
             Body = body;
-            Altitude = altitude;
+            Baseline = baseline;
+            Altitude = baseline;
         }
 
         public IFlightBody Body { get; }
+
+        /// <summary>The carrier value found at takeoff; every release restores exactly this.</summary>
+        public float Baseline { get; }
+
+        /// <summary>The value this controller last wrote successfully.</summary>
         public float Altitude { get; internal set; }
 
-        /// <summary>A write of this controller threw part-way: the carrier may hold its partial value, so it stays ours.</summary>
-        public bool WriteInterrupted { get; internal set; }
+        /// <summary>The value of a write that threw part-way; the carrier may hold it or <see cref="Altitude"/>.</summary>
+        public float? Interrupted { get; internal set; }
+
+        /// <summary>Set once a release has begun; the record stays until the carrier and placement are both restored.</summary>
+        public ReleaseReason? Releasing { get; internal set; }
+
+        /// <summary>The carrier is restored but the engine has not yet placed the unit (no view, or placement failed).</summary>
+        public bool PlacementPending { get; internal set; }
+
+        /// <summary>Whether the carrier currently holds a value this controller wrote.</summary>
+        internal bool HoldsOurValue(float native) =>
+            Near(native, Altitude) || (Interrupted.HasValue && Near(native, Interrupted.Value)) || (Releasing.HasValue && Near(native, Baseline));
+
+        internal static bool Near(float a, float b) => Math.Abs(a - b) <= FlightController.Tolerance;
     }
 
     public sealed class FlightEvent
@@ -84,9 +111,10 @@ namespace KingmakerFlight.Core
 
     /// <summary>
     /// The single authoritative flight state: which units this mod holds airborne and at what altitude. It is the only
-    /// writer of their native height while it owns them. It never overrides a value another writer put there: it
-    /// refuses to take off over a foreign height, and if the carrier changes under it, it relinquishes ownership.
-    /// Every release it performs restores only what it wrote.
+    /// writer of their native height while it owns them. It never overrides a value another writer put there: it refuses
+    /// to take off over a foreign height, and if the carrier changes under it, it relinquishes ownership. Every release
+    /// restores exactly the carrier value found at takeoff and keeps the unit's record until the carrier and the
+    /// engine's placement are both restored, retrying each frame if a step fails or the view is missing.
     /// </summary>
     public sealed class FlightController
     {
@@ -103,22 +131,37 @@ namespace KingmakerFlight.Core
 
         public event Action<FlightEvent> Changed;
 
+        /// <summary>Units this controller still holds, including releases that have not completed.</summary>
         public int OwnedCount => owned.Count;
 
         public IEnumerable<FlightRecord> Owned => owned.Values;
 
-        public bool IsAirborne(string unitId) => unitId != null && owned.ContainsKey(unitId);
+        /// <summary>Releases begun but not yet complete (carrier or placement still to restore).</summary>
+        public int PendingReleaseCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (FlightRecord record in owned.Values) if (record.Releasing.HasValue) count++;
+                return count;
+            }
+        }
 
-        public float? OwnedAltitude(string unitId) => unitId != null && owned.TryGetValue(unitId, out FlightRecord record) ? record.Altitude : (float?)null;
+        public bool IsAirborne(string unitId) => unitId != null && owned.TryGetValue(unitId, out FlightRecord record) && !record.Releasing.HasValue;
+
+        public float? OwnedAltitude(string unitId) => IsAirborne(unitId) ? owned[unitId].Altitude : (float?)null;
+
+        public FlightRecord Find(string unitId) => unitId != null && owned.TryGetValue(unitId, out FlightRecord record) ? record : null;
 
         /// <summary>Raises a grounded unit. Returns null on success, otherwise why it was refused (nothing written).</summary>
         public string TryTakeOff(IFlightBody body, float altitude)
         {
-            if (body == null || !body.IsValid) return "the unit is not in the loaded scene";
-            if (owned.ContainsKey(body.Id)) return "the unit is already airborne";
-            if (!Limits.Contains(altitude)) return "altitude " + altitude.ToString("0.###") + " m is outside " + Limits.Minimum.ToString("0.###") + "-" + Limits.Maximum.ToString("0.###") + " m";
-            if (Math.Abs(body.NativeHeight) > Tolerance) return "another writer holds the unit's height (" + body.NativeHeight.ToString("0.###") + " m)";
-            var record = new FlightRecord(body, altitude);
+            if (body == null || !body.Exists || !body.CanPlace) return "the unit is not in the loaded scene";
+            if (owned.TryGetValue(body.Id, out FlightRecord existing)) return existing.Releasing.HasValue ? "the unit's previous landing has not finished" : "the unit is already airborne";
+            if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
+            float baseline = body.NativeHeight;
+            if (Math.Abs(baseline) > Tolerance) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
+            var record = new FlightRecord(body, baseline);
             owned[body.Id] = record;
             Apply(record, altitude);
             Raise(body.Id, "takeoff", altitude, null);
@@ -128,53 +171,74 @@ namespace KingmakerFlight.Core
         /// <summary>Changes an owned unit's altitude within limits. Returns null on success, otherwise the refusal.</summary>
         public string TrySetAltitude(IFlightBody body, float altitude)
         {
-            if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record)) return "the unit is not airborne";
-            if (!Limits.Contains(altitude)) return "altitude " + altitude.ToString("0.###") + " m is outside " + Limits.Minimum.ToString("0.###") + "-" + Limits.Maximum.ToString("0.###") + " m";
+            if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return "the unit is not airborne";
+            if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
             if (!Verify(record)) return "the unit's flight was released";
-            record.Altitude = altitude;
             Apply(record, altitude);
             Raise(body.Id, "altitude", altitude, null);
             return null;
         }
 
-        /// <summary>Returns an owned unit to the ground and releases it. False when it was not owned.</summary>
+        /// <summary>
+        /// Returns an owned unit to the ground. True when the landing completed; false when the unit was not airborne or
+        /// a step failed, in which case the record stays and later frames finish it.
+        /// </summary>
         public bool Land(IFlightBody body)
         {
-            if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record)) return false;
-            Release(record, ReleaseReason.Landed);
-            return true;
+            if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return false;
+            return Release(record, ReleaseReason.Landed);
         }
 
-        /// <summary>Per-frame ownership check: drops units that left the scene and yields to foreign writers.</summary>
+        /// <summary>Per-frame upkeep: finishes pending releases, drops vanished units and yields to foreign writers.</summary>
         public void Tick()
         {
             if (owned.Count == 0) return;
-            foreach (FlightRecord record in Snapshot()) Verify(record);
+            foreach (FlightRecord record in Snapshot())
+            {
+                if (record.Releasing.HasValue) Release(record, record.Releasing.Value);
+                else Verify(record);
+            }
         }
 
-        /// <summary>Releases every owned unit (disable, unload, area change, fault), restoring what this controller wrote.</summary>
-        public void ReleaseAll(ReleaseReason reason)
+        /// <summary>
+        /// Releases every owned unit (disable, unload, area change, fault). Each record is handled independently; returns
+        /// how many could not be completed now (their records stay, and later ticks retry them).
+        /// </summary>
+        public int ReleaseAll(ReleaseReason reason)
         {
-            foreach (FlightRecord record in Snapshot()) Release(record, reason);
+            int unresolved = 0;
+            foreach (FlightRecord record in Snapshot())
+            {
+                if (!Release(record, record.Releasing ?? reason)) unresolved++;
+            }
+
+            return unresolved;
         }
 
         private bool Verify(FlightRecord record)
         {
-            if (!record.Body.IsValid)
+            if (!record.Body.Exists)
             {
                 owned.Remove(record.Body.Id);
-                Raise(record.Body.Id, "released", record.Altitude, ReleaseReason.BodyInvalid.ToString());
+                Raise(record.Body.Id, "released", record.Altitude, ReleaseReason.BodyInvalid + "; entity gone, nothing written");
                 return false;
             }
 
-            if (record.WriteInterrupted)
+            if (!record.Body.CanPlace)
+            {
+                // The entity survives without a view: restore its carrier now; placement follows when a view returns.
+                Release(record, ReleaseReason.ViewLost);
+                return false;
+            }
+
+            if (record.Interrupted.HasValue)
             {
                 Release(record, ReleaseReason.Fault);
                 return false;
             }
 
             float native = record.Body.NativeHeight;
-            if (Math.Abs(native - record.Altitude) > Tolerance)
+            if (!record.HoldsOurValue(native))
             {
                 // Another writer (for example a jump/flight ability or a pit) took the carrier: never fight it.
                 owned.Remove(record.Body.Id);
@@ -185,38 +249,76 @@ namespace KingmakerFlight.Core
             return true;
         }
 
-        private void Release(FlightRecord record, ReleaseReason reason)
+        /// <summary>Restores the carrier and placement; true when the record is finished and removed.</summary>
+        private bool Release(FlightRecord record, ReleaseReason reason)
         {
-            owned.Remove(record.Body.Id);
-            string detail = reason.ToString();
-            if (!record.Body.IsValid)
+            bool first = !record.Releasing.HasValue;
+            record.Releasing = reason;
+            IFlightBody body = record.Body;
+            if (!body.Exists)
             {
-                detail += "; unit no longer in scene, nothing written";
-            }
-            else if (!record.WriteInterrupted && Math.Abs(record.Body.NativeHeight - record.Altitude) > Tolerance)
-            {
-                detail += "; carrier held by another writer (" + record.Body.NativeHeight.ToString("0.###") + "), left unchanged";
-            }
-            else
-            {
-                record.Body.ApplyHeight(0f);
+                owned.Remove(body.Id);
+                Raise(body.Id, "released", record.Altitude, reason + "; entity gone, nothing written");
+                return true;
             }
 
-            Raise(record.Body.Id, "released", record.Altitude, detail);
+            if (!record.PlacementPending)
+            {
+                float native = body.NativeHeight;
+                if (!record.HoldsOurValue(native))
+                {
+                    owned.Remove(body.Id);
+                    Raise(body.Id, "released", record.Altitude, reason + "; carrier held by another writer (" + native.ToString("0.###") + "), left unchanged");
+                    return true;
+                }
+
+                try
+                {
+                    body.WriteCarrier(record.Baseline);
+                }
+                catch (Exception exception)
+                {
+                    if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier restore failed: " + exception.Message);
+                    return false;
+                }
+
+                record.Altitude = record.Baseline;
+                record.Interrupted = null;
+                record.PlacementPending = true;
+            }
+
+            if (!body.CanPlace)
+            {
+                if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier restored, placement waits for a view");
+                return false;
+            }
+
+            try
+            {
+                body.Place();
+            }
+            catch (Exception exception)
+            {
+                if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; placement failed: " + exception.Message);
+                return false;
+            }
+
+            owned.Remove(body.Id);
+            Raise(body.Id, "released", record.Altitude, reason.ToString());
+            return true;
         }
 
         private static void Apply(FlightRecord record, float altitude)
         {
-            try
-            {
-                record.Body.ApplyHeight(altitude);
-            }
-            catch
-            {
-                record.WriteInterrupted = true;
-                throw;
-            }
+            record.Interrupted = altitude;
+            record.Body.WriteCarrier(altitude);
+            record.Body.Place();
+            record.Altitude = altitude;
+            record.Interrupted = null;
         }
+
+        private string OutsideLimits(float altitude) =>
+            "altitude " + altitude.ToString("0.###") + " m is outside " + Limits.Minimum.ToString("0.###") + "-" + Limits.Maximum.ToString("0.###") + " m";
 
         private List<FlightRecord> Snapshot() => new List<FlightRecord>(owned.Values);
 

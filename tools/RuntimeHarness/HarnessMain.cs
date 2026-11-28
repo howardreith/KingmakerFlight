@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using Harmony12;
 using Newtonsoft.Json;
@@ -22,6 +23,7 @@ namespace KingmakerFlight.RuntimeHarness
         private static JObject result;
         private static HarmonyInstance harmony;
         private static bool started;
+        private static bool finished;
 
         public static bool Load(UnityModManager.ModEntry modEntry)
         {
@@ -54,39 +56,42 @@ namespace KingmakerFlight.RuntimeHarness
             }
             catch (Exception exception)
             {
-                Fail("isolation: " + exception);
+                Finish(null, exception);
                 return;
             }
 
             var host = new GameObject("KingmakerFlightHarnessHost");
             UnityEngine.Object.DontDestroyOnLoad(host);
-            host.AddComponent<HarnessHost>().Begin(new ElevationScenario(request, evidence, result, harmony));
+            host.AddComponent<HarnessHost>().Begin(new ElevationScenario(request, evidence, result), (float)request.TimeoutSeconds);
         }
 
+        /// <summary>
+        /// The single end of every run (success, scenario error, timeout): teardown first, then the verdict, then exit.
+        /// A check failure makes the run "failed"; an exception or timeout makes it "error". Both keep the teardown record.
+        /// </summary>
         internal static void Finish(ElevationScenario scenario, Exception failure)
         {
-            if (failure != null)
-            {
-                Fail(failure.ToString());
-                return;
-            }
+            if (finished) return;
+            finished = true;
+            JObject teardown = null;
+            try { teardown = scenario?.Teardown(); }
+            catch (Exception exception) { result["teardownError"] = exception.ToString(); }
 
             bool allPassed = true;
-            foreach (JToken check in (JArray)result["checks"]) allPassed &= (bool)check["passed"];
-            result["status"] = allPassed ? "passed" : "failed";
-            result["finishedUtc"] = DateTime.UtcNow.ToString("o");
-            evidence.WriteJson("runtime-result.json", result);
-            entry.Logger.Log("Harness run finished: " + result["status"]);
-            if (request.ExitAfterCompletion) Application.Quit();
-        }
+            foreach (JToken check in (JArray)result["checks"] ?? new JArray()) allPassed &= (bool)check["passed"];
+            if (failure != null)
+            {
+                result["status"] = "error";
+                result["failure"] = failure.ToString();
+            }
+            else
+            {
+                result["status"] = allPassed ? "passed" : "failed";
+            }
 
-        private static void Fail(string reason)
-        {
-            result["status"] = "error";
-            result["failure"] = reason;
             result["finishedUtc"] = DateTime.UtcNow.ToString("o");
             evidence?.WriteJson("runtime-result.json", result);
-            entry?.Logger.Log("Harness run error: " + reason);
+            entry?.Logger.Log("Harness run finished: " + result["status"] + (teardown != null ? "; teardown grounded=" + teardown["grounded"] : ""));
             if (request == null || request.ExitAfterCompletion) Application.Quit();
         }
 
@@ -104,14 +109,15 @@ namespace KingmakerFlight.RuntimeHarness
     /// <summary>Runs the scenario coroutine, records frames while asked, and enforces the request's overall timeout.</summary>
     internal sealed class HarnessHost : MonoBehaviour
     {
+        private readonly Stack<IEnumerator> stack = new Stack<IEnumerator>();
         private ElevationScenario scenario;
         private float deadline;
         private bool done;
 
-        public void Begin(ElevationScenario run)
+        public void Begin(ElevationScenario run, float timeoutSeconds)
         {
             scenario = run;
-            deadline = Time.realtimeSinceStartup + 1200f;
+            deadline = Time.realtimeSinceStartup + Math.Max(timeoutSeconds - 60f, 120f);
             StartCoroutine(Drive(run.Run()));
         }
 
@@ -119,18 +125,27 @@ namespace KingmakerFlight.RuntimeHarness
         {
             if (done) return;
             scenario.OnFrame();
-            if (Time.realtimeSinceStartup > deadline)
+            if (Time.realtimeSinceStartup > deadline) End(new TimeoutException("scenario exceeded its deadline"));
+        }
+
+        private void End(Exception failure)
+        {
+            if (done) return;
+            done = true;
+            StopAllCoroutines();
+            // Disposing the suspended iterators runs their finally blocks (for example, releasing a pressed key).
+            while (stack.Count > 0)
             {
-                done = true;
-                StopAllCoroutines();
-                HarnessMain.Finish(scenario, new TimeoutException("scenario exceeded its deadline"));
+                try { (stack.Pop() as IDisposable)?.Dispose(); }
+                catch (Exception) { }
             }
+
+            HarnessMain.Finish(scenario, failure);
         }
 
         // Steps an enumerator manually (nested enumerators included) so an exception anywhere ends the run as an error.
         private IEnumerator Drive(IEnumerator root)
         {
-            var stack = new System.Collections.Generic.Stack<IEnumerator>();
             stack.Push(root);
             while (stack.Count > 0)
             {
@@ -147,8 +162,7 @@ namespace KingmakerFlight.RuntimeHarness
                 }
                 catch (Exception exception)
                 {
-                    done = true;
-                    HarnessMain.Finish(scenario, exception);
+                    End(exception);
                     yield break;
                 }
 
@@ -156,8 +170,7 @@ namespace KingmakerFlight.RuntimeHarness
                 else yield return current;
             }
 
-            done = true;
-            HarnessMain.Finish(scenario, null);
+            End(null);
         }
     }
 }
