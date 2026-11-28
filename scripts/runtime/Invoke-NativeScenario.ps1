@@ -5,7 +5,9 @@ param(
     [int] $TimeoutMinutes = 25,
     [ValidateSet('Release', 'Debug')][string] $Configuration = 'Release',
     # Only restore an interrupted run (no launch).
-    [switch] $RecoverOnly
+    [switch] $RecoverOnly,
+    # With -RecoverOnly: re-prepare a missing loader-settings baseline from the copy before restoring (supervised).
+    [switch] $ReestablishParamsBaseline
 )
 
 # One native scenario in the disposable, profile-isolated game copy, as an owned transaction:
@@ -21,7 +23,7 @@ $lab = Get-LabPaths
 $root = Get-RepositoryRoot
 
 if ($RecoverOnly) {
-    Write-Host (Invoke-Recovery $lab)
+    Write-Host (Invoke-Recovery $lab -ReestablishParamsBaseline:$ReestablishParamsBaseline)
     return
 }
 
@@ -35,6 +37,7 @@ $evidence = $null
 try {
     try {
         Assert-CopyIdentity $lab
+        Assert-ParamsBaseline $lab  # restoration needs it: refuse before anything is declared staged
         $build = Get-Content -LiteralPath (Join-Path $root 'artifacts\qualification\build.json') -Raw | ConvertFrom-Json
         $git = Get-GitMetadata
         if ($build.commit -ne $git.Commit -or $git.Dirty) { throw "The build receipt ($($build.commit)) is not the clean current commit ($($git.Commit), dirty=$($git.Dirty)); rebuild." }
@@ -46,8 +49,9 @@ try {
         $evidence = Join-Path $lab.Evidence $runId
         $profile = Join-Path $lab.Profiles $runId
         $backup = Join-Path $lab.Backups $runId
-        foreach ($directory in @($evidence, $profile, $backup)) { Assert-RunDirectory $lab $directory 'Run directory' }
-        New-Item -ItemType Directory -Force -Path $evidence, (Join-Path $profile 'Saved Games'), $backup | Out-Null
+        New-RunDirectory $lab $evidence 'Run evidence'
+        New-RunDirectory $lab $profile 'Run profile' @('Saved Games')
+        New-RunDirectory $lab $backup 'Run backup'
         Assert-RunDirectory $lab $profile 'Run profile' @('Saved Games', 'Areas')
         $journal = [ordered]@{ runId = $runId; evidence = $evidence; profile = $profile; backup = $backup; phase = 'inventory'; launcherPid = $PID; startedUtc = (Get-Date).ToUniversalTime().ToString('o') }
         Write-JournalAtomic $lab $journal

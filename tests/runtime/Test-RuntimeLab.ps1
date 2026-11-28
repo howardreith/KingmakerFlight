@@ -281,6 +281,72 @@ try {
         Assert-Throws { Assert-RunDirectory $lab $profile 'Profile' @('Saved Games', 'Areas') } 'Saved Games' 'a linked Saved Games child'
     }
 
+    Test-Case 'a partial copy (missing executable, linked descendant) is refused before any byte is copied' {
+        param($lab)
+        $standIn = Join-Path $root 'owner-partial-standin'
+        New-Item -ItemType Directory -Force -Path $standIn | Out-Null
+        Set-Content -LiteralPath (Join-Path $standIn 'precious.txt') -Value 'owner file'
+        Remove-Item -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker.exe') -Force
+        New-Item -ItemType Junction -Path (Join-Path $lab.GameCopy 'Kingmaker_Data\Linked') -Target $standIn | Out-Null
+        Assert-Throws { New-GameCopy $lab } 'partial game copy' 'creating over a partial copy'
+        Assert-That (@(Get-ChildItem -LiteralPath $standIn -Force).Count -eq 1 -and (Get-Content -LiteralPath (Join-Path $standIn 'precious.txt') -Raw).Trim() -eq 'owner file') 'the stand-in changed'
+        Assert-That (-not (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker.exe'))) 'something was copied'
+    }
+
+    Test-Case 'a fresh copy is created only into a new directory and contains no link' {
+        param($lab)
+        Remove-Item -LiteralPath $lab.GameCopy -Recurse -Force
+        New-GameCopy $lab
+        Assert-That ((Get-Content -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker.exe') -Raw).Trim() -eq 'owner exe') 'the copy was not made'
+        Assert-That (-not (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Mods\OwnerMod'))) 'the owner Mods were copied'
+    }
+
+    Test-Case 'run directories are never reused; a pre-existing shared fixture file is never written' {
+        param($lab)
+        $profile = Join-Path $lab.Profiles 'reused-run'
+        New-Item -ItemType Directory -Force -Path (Join-Path $profile 'Saved Games') | Out-Null
+        $shared = Join-Path $profile 'Saved Games\Manual_1_FLIGHT_FIXTURE.zks'
+        New-Item -ItemType HardLink -Path $shared -Target (Join-Path $lab.OwnerData 'Saved Games\Manual_1.zks') | Out-Null
+        Assert-Throws { New-RunDirectory $lab $profile 'Run profile' @('Saved Games') } 'never reused' 'a reused profile'
+        Assert-That ((Get-Content -LiteralPath (Join-Path $lab.OwnerData 'Saved Games\Manual_1.zks') -Raw).Trim() -eq 'owner save') 'the owner stand-in changed'
+        $fresh = Join-Path $lab.Profiles 'fresh-run'
+        New-RunDirectory $lab $fresh 'Run profile' @('Saved Games')
+        Assert-That (Test-Path -LiteralPath (Join-Path $fresh 'Saved Games')) 'a fresh profile was not created'
+        Assert-Throws { New-RunDirectory $lab (Join-Path $root 'elsewhere\run') 'Run profile' } 'inside the lab' 'a run directory outside the lab'
+    }
+
+    Test-Case 'the launcher checks the loader baseline before it declares anything staged' {
+        param($lab)
+        $launcher = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\scripts\runtime\Invoke-NativeScenario.ps1') -Raw
+        $check = $launcher.IndexOf('Assert-ParamsBaseline $lab')
+        $journal = $launcher.IndexOf('Write-JournalAtomic $lab $journal')
+        $staged = $launcher.IndexOf("`$journal.phase = 'staged'")
+        Assert-That ($check -gt 0 -and $check -lt $journal -and $check -lt $staged) 'the baseline check does not precede the journal and staging'
+        Remove-Item -LiteralPath $lab.ParamsBaseline -Force
+        Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt') -Value 'untouched'
+        Assert-Throws { Assert-ParamsBaseline $lab } 'No loader-settings baseline' 'a missing baseline'
+        Assert-That (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt')) 'the copy changed'
+        Assert-That (-not (Test-JournalPresent $lab)) 'a journal was written'
+    }
+
+    Test-Case 'a run stranded without its loader baseline is recovered under supervision and the next run restores settings' {
+        param($lab)
+        $journal = New-StagedRun $lab 'stranded'
+        Remove-Item -LiteralPath $lab.ParamsBaseline -Force
+        Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml') -Value '<Param><CheckUpdates>1</CheckUpdates><ModParams><Mod Id="X" /></ModParams></Param>'
+        Assert-Throws { Invoke-Recovery $lab } 'No loader-settings baseline' 'recovery without the baseline'
+        Assert-That (Test-JournalPresent $lab) 'the journal was lost'
+        $message = Invoke-Recovery $lab -ReestablishParamsBaseline
+        Assert-That ($message -like '*Recovered run stranded*') "unexpected recovery result: $message"
+        Assert-That (-not (Test-JournalPresent $lab) -and -not (Test-Path -LiteralPath $lab.Lock)) 'journal or lock kept'
+        [xml] $baseline = Get-Content -LiteralPath $lab.ParamsBaseline -Raw
+        Assert-That ($baseline.Param.CheckUpdates -eq '0' -and $baseline.Param.ShowOnStart -eq '0' -and -not $baseline.Param.SelectSingleNode('ModParams').HasChildNodes) 'the re-established baseline is not prepared'
+        $next = New-StagedRun $lab 'next'
+        Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml') -Value '<Param><ModParams><Mod Id="KingmakerFlight" /></ModParams></Param>'
+        $record = Complete-Restoration $lab $next
+        Assert-That ($record.clean -and $record.copy_params_restored) 'the next run did not restore the settings'
+    }
+
     Test-Case 'a hard-linked copy executable is refused' {
         param($lab)
         $exe = Join-Path $lab.GameCopy 'Kingmaker.exe'
@@ -314,6 +380,51 @@ try {
         $record = Complete-Restoration $lab $journal
         Assert-That ($record.leak -and -not $record.clean) 'the new mirror was not detected'
         Assert-That (@($record.initial_differences | Where-Object { $_ -like 'steam_remote_222*' }).Count -eq 1) "unexpected differences: $($record.initial_differences -join '; ')"
+    }
+
+    Test-Case 'an unrelated Steam account appearing is not a leak; a new app mirror (even empty) is' {
+        param($lab)
+        $journal = New-StagedRun $lab 'account'
+        New-Item -ItemType Directory -Force -Path (Join-Path $lab.SteamUserdata '333\7\remote') | Out-Null
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($record.clean -and -not $record.leak) "an unrelated account produced a leak: $($record.initial_differences -join '; ')"
+        $journal = New-StagedRun $lab 'empty-mirror'
+        New-Item -ItemType Directory -Force -Path (Join-Path $lab.SteamUserdata '444\640820\remote') | Out-Null
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($record.leak -and @($record.initial_differences | Where-Object { $_ -like 'steam_remote_444*' }).Count -eq 1) 'a new empty app mirror was not a leak'
+    }
+
+    Test-Case 'an interrupted journal removal after a repaired leak still recovers the leak and its first incident' {
+        param($lab)
+        $journal = New-StagedRun $lab 'removal' -WithBackup
+        $journal.phase = 'restoring'; Write-JournalAtomic $lab $journal  # the pre-leak generation becomes .bak below
+        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'overwritten by a test process'
+        $first = Complete-Restoration $lab $journal
+        Assert-That ($first.leak -and $first.owner_restored) 'leak not repaired'
+        $incident = Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json') -Raw
+        # Interrupted removal: only the stale pre-leak generation survives.
+        Remove-Item -LiteralPath $lab.Journal -Force
+        Assert-That ((Read-Journal $lab).phase -eq 'restoring') 'the surviving generation is not the pre-leak one'
+        $message = Invoke-Recovery $lab
+        Assert-That ($message -like '*leak=True*') "recovery from the stale generation lost the leak: $message"
+        $recovered = Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-recovered.json') -Raw | ConvertFrom-Json
+        Assert-That ($recovered.leak -and (@($recovered.initial_differences) -join ';') -like '*output_log.txt*') 'the recovered record dropped the original difference'
+        Assert-That ((Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json') -Raw) -eq $incident) 'the first incident was replaced'
+    }
+
+    Test-Case 'a partial repair keeps both initial differences in the first incident and records the remainder separately' {
+        param($lab)
+        $journal = New-StagedRun $lab 'partial' -WithBackup
+        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'overwritten by a test process'
+        Set-ItemProperty -Path ('HKCU:\Software\' + $registryName) -Name 'Screenmanager Resolution Width' -Value 1600
+        $first = Complete-Restoration $lab $journal
+        Assert-That ($first.leak -and -not $first.owner_restored -and @($first.initial_differences).Count -eq 2) "unexpected first record: $($first.initial_differences -join '; ')"
+        Assert-Throws { Invoke-Recovery $lab } 'could not confirm restoration' 'recovery with a remaining difference'
+        $incident = Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json') -Raw | ConvertFrom-Json
+        Assert-That (@($incident.initial_differences).Count -eq 2) 'the first incident lost a difference'
+        $remainders = @(Get-ChildItem -LiteralPath $journal.evidence -Filter 'restoration-differences-*.json')
+        Assert-That ($remainders.Count -ge 2) 'later comparisons were not recorded separately'
+        Assert-That ((Read-Journal $lab).leak.initial_differences.Count -eq 2) 'the journal replaced the first incident'
     }
 
     Test-Case 'a repaired owner file keeps its leak verdict, incident and journal' {

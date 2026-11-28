@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 namespace KingmakerFlight.RuntimeHarness
@@ -69,6 +70,22 @@ namespace KingmakerFlight.RuntimeHarness
         public static bool TeardownSucceeded(float? carrier, float? entityAboveSurface, float? entityViewDelta, int? productRecords) =>
             carrier.HasValue && carrier.Value == 0f && entityAboveSurface.HasValue && Math.Abs(entityAboveSurface.Value) <= GroundTolerance
             && entityViewDelta.HasValue && entityViewDelta.Value < 0.01f && productRecords.HasValue && productRecords.Value == 0;
+
+        /// <summary>
+        /// The run profile must be exactly &lt;lab&gt;\runtime-profiles\&lt;runId&gt;, the lab being the one that holds the
+        /// launched copy (&lt;lab&gt;\game-copy\&lt;copy&gt;\Kingmaker_Data is the game's data path). Null when it matches.
+        /// </summary>
+        public static string RunProfileMismatch(string root, string runId, string dataPath)
+        {
+            if (string.IsNullOrEmpty(runId) || runId.IndexOfAny(new[] { '\\', '/', ':' }) >= 0 || runId.Contains("..")) return "Invalid run id: " + runId;
+            string data = Path.GetFullPath(dataPath).TrimEnd('\\', '/');
+            string copy = Path.GetDirectoryName(data);
+            string copies = copy == null ? null : Path.GetDirectoryName(copy);
+            if (copies == null || !string.Equals(Path.GetFileName(copies), "game-copy", StringComparison.OrdinalIgnoreCase)) return "The running game is not a lab game copy: " + dataPath;
+            string expected = Path.Combine(Path.Combine(Path.GetDirectoryName(copies), "runtime-profiles"), runId);
+            string actual = Path.GetFullPath(root).TrimEnd('\\', '/');
+            return string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase) ? null : "Run profile " + root + " is not this lab's profile for run " + runId + " (" + expected + ")";
+        }
 
         /// <summary>
         /// Whether the carrier still holds exactly the harness's own temporary write, so the harness may undo it. Any other

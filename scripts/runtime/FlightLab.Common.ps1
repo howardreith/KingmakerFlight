@@ -171,6 +171,19 @@ function Assert-CopyDestination($lab) {
     if (Test-Path -LiteralPath $copies) { Assert-WritableDestination $copies $copy 'Game copy destination' }
 }
 
+# Creates the copy from the owner's installation (read-only there) into a fresh directory only: a partial copy, whatever
+# it contains, is refused rather than resumed; the destination is checked before the first byte and the finished tree
+# must contain no link or junction.
+function New-GameCopy($lab) {
+    Assert-CopyDestination $lab
+    if (Test-Path -LiteralPath $lab.GameCopy) { throw "A partial game copy exists at $($lab.GameCopy) (no Kingmaker.exe); remove it by hand after inspection, then rerun." }
+    New-Item -ItemType Directory -Path $lab.GameCopy | Out-Null
+    Assert-CopyDestination $lab
+    & robocopy.exe $lab.OwnerInstall $lab.GameCopy /E /COPY:DAT /DCOPY:T /R:1 /W:1 /XD (Join-Path $lab.OwnerInstall 'Mods') (Join-Path $lab.OwnerInstall 'DigitalRewards') /NFL /NDL /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "robocopy failed (exit $LASTEXITCODE)." }
+    Assert-NoLinksBelow $lab.GameCopy 'New game copy'
+}
+
 # The copy must be the lab's own physical copy: a valid destination, a different directory object from the owner's
 # installation, and every descendant the lab writes physically inside it and unshared.
 function Assert-GameCopy($lab) {
@@ -198,6 +211,17 @@ function Assert-CopyIdentity($lab) {
     if (-not (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'steam_appid.txt'))) { throw 'The game copy lacks steam_appid.txt; run Initialize-GameCopy.ps1.' }
 }
 
+# Creates a run-owned directory that must not exist yet (a fresh directory has no pre-existing leaves to validate),
+# after checking where it would land; then re-checks it and its named children physically.
+function New-RunDirectory($lab, [string] $Path, [string] $Label, [string[]] $Children = @()) {
+    Assert-RunDirectory $lab $Path $Label
+    if (Test-Path -LiteralPath $Path) { throw "$Label already exists; run directories are never reused: $Path" }
+    [void] (New-Item -ItemType Directory -Path $Path)
+    foreach ($child in $Children) { [void] (New-Item -ItemType Directory -Path (Join-Path $Path $child)) }
+    Assert-RunDirectory $lab $Path $Label $Children
+    Assert-NoLinksBelow $Path $Label
+}
+
 # A run-owned directory (profile, evidence, backup) and its named children: inside the lab, physically there, never
 # inside the owner's data or install.
 function Assert-RunDirectory($lab, [string] $Path, [string] $Label, [string[]] $Children = @()) {
@@ -215,12 +239,41 @@ function Clear-CopyMods($lab) {
     else { New-Item -ItemType Directory -Path $mods | Out-Null }
 }
 
+# The prepared loader-settings baseline must exist, be readable XML and sit physically in the lab state folder. Checked
+# before a run declares anything staged, so a missing baseline refuses the run before the copy changes.
+function Assert-ParamsBaseline($lab) {
+    if (-not (Test-Path -LiteralPath $lab.ParamsBaseline -PathType Leaf)) { throw "No loader-settings baseline at $($lab.ParamsBaseline); run Initialize-GameCopy.ps1 (or -RecoverOnly -ReestablishParamsBaseline for a stranded run)." }
+    Assert-WritableDestination $lab.State $lab.ParamsBaseline 'Loader-settings baseline'
+    try { [void] ([xml] [IO.File]::ReadAllText($lab.ParamsBaseline)) } catch { throw "The loader-settings baseline is not readable XML: $($lab.ParamsBaseline)" }
+}
+
+# Prepares the copy's loader settings (no update check, no manager window, no per-mod settings) and records them as the
+# baseline every restoration returns the copy to. Used by Initialize-GameCopy and by supervised recovery of a run
+# stranded without a baseline; fails when the copy has no loader settings at all.
+function Set-PreparedParams($lab) {
+    Assert-GameCopy $lab
+    $params = Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml'
+    if (-not (Test-Path -LiteralPath $params -PathType Leaf)) { throw "The copy has no loader settings at $params; the loader baseline cannot be established." }
+    [xml] $xml = [IO.File]::ReadAllText($params)
+    if (-not $xml.Param) { throw "The copy's loader settings have no Param element: $params" }
+    foreach ($name in @('CheckUpdates', 'ShowOnStart')) {
+        $node = $xml.Param.SelectSingleNode($name)
+        if (-not $node) { $node = $xml.Param.AppendChild($xml.CreateElement($name)) }
+        $node.InnerText = '0'
+    }
+    $mods = $xml.Param.SelectSingleNode('ModParams')
+    if ($mods) { $mods.RemoveAll() }
+    $xml.Save($params)
+    Assert-WritableDestination $lab.State $lab.ParamsBaseline 'Loader-settings baseline'
+    Copy-Item -LiteralPath $params -Destination $lab.ParamsBaseline -Force
+    Assert-ParamsBaseline $lab
+}
+
 # Puts the copy's loader settings (Params.xml) back to the baseline recorded when the copy was prepared.
 function Restore-CopyParams($lab) {
     Assert-GameCopy $lab
     $params = Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml'
-    if (-not (Test-Path -LiteralPath $lab.ParamsBaseline)) { throw "No loader-settings baseline at $($lab.ParamsBaseline); run Initialize-GameCopy.ps1." }
-    Assert-WritableDestination $lab.State $lab.ParamsBaseline 'Loader-settings baseline'
+    Assert-ParamsBaseline $lab
     Copy-Item -LiteralPath $lab.ParamsBaseline -Destination $params -Force
     return ((Get-Sha256 $params) -eq (Get-Sha256 $lab.ParamsBaseline))
 }
@@ -275,6 +328,14 @@ function Get-OwnerStateInventory($lab) {
     return $inventory
 }
 
+# A Steam account's app mirror absent on one side and the whole account absent on the other are the same state: no
+# app 640820 mirror. Any mirror that exists (empty or populated) stays a difference against its absence.
+function Get-InventoryLines($inventory, [string] $Key) {
+    if ($inventory.Contains($Key)) { return ,([string[]] @($inventory[$Key])) }
+    if ($Key.StartsWith('steam_remote_')) { return ,([string[]] @('<absent>')) }
+    return ,([string[]] @('<key absent>'))
+}
+
 function ConvertTo-Inventory($json) {
     $table = [ordered]@{}
     foreach ($p in $json.PSObject.Properties) { $table[$p.Name] = [string[]] @($p.Value) }
@@ -287,8 +348,8 @@ function Compare-Inventory($before, $after) {
     $differences = @()
     $keys = @(@($before.Keys) + @($after.Keys | Where-Object { -not $before.Contains($_) }))
     foreach ($key in $keys) {
-        $a = [string[]] @(if ($before.Contains($key)) { $before[$key] } else { @('<key absent>') })
-        $b = [string[]] @(if ($after.Contains($key)) { $after[$key] } else { @('<key absent>') })
+        $a = Get-InventoryLines $before $key
+        $b = Get-InventoryLines $after $key
         $n = [Math]::Max($a.Count, $b.Count)
         for ($i = 0; $i -lt $n; $i++) {
             $x = if ($i -lt $a.Count) { $a[$i] } else { '<none>' }
@@ -347,8 +408,10 @@ function Test-JournalPresent($lab) {
     return @(@($lab.Journal, ($lab.Journal + '.tmp'), ($lab.Journal + '.bak')) | Where-Object { Test-Path -LiteralPath $_ }).Count -gt 0
 }
 
+# Removes the stale generations (.bak, then .tmp) before the authoritative journal, so an interruption can only leave
+# the newest state behind, never fall back to an older one.
 function Remove-Journal($lab) {
-    foreach ($candidate in @($lab.Journal, ($lab.Journal + '.tmp'), ($lab.Journal + '.bak'))) {
+    foreach ($candidate in @(($lab.Journal + '.bak'), ($lab.Journal + '.tmp'), $lab.Journal)) {
         if (Test-Path -LiteralPath $candidate) { Remove-Item -LiteralPath $candidate -Force }
     }
 }
@@ -425,11 +488,13 @@ function Exit-RuntimeLock($lab, $held) {
 # loader settings restored to the prepared baseline. Returns the restoration record; 'clean' requires no difference at
 # all, an empty Mods folder and restored loader settings. -FailAfterRepair is a test hook (interruption after repair).
 function Complete-Restoration($lab, $journal, [switch] $FailAfterRepair) {
+    # No game process and no sibling transaction while the owner's state is compared (either could change it).
     $wait = (Get-Date).AddSeconds(30)
-    while ((Get-Contention ([pscustomobject]@{ ForeignLocks = @(); ProcessNames = $lab.ProcessNames })).Count -gt 0 -and (Get-Date) -lt $wait) { Start-Sleep -Milliseconds 500 }
-    $running = Get-Contention ([pscustomobject]@{ ForeignLocks = @(); ProcessNames = $lab.ProcessNames })
-    if ($running.Count -gt 0) { throw "Restoration waits for the game to exit: $($running -join '; ')" }
+    while ((Get-Contention $lab).Count -gt 0 -and (Get-Date) -lt $wait) { Start-Sleep -Milliseconds 500 }
+    $running = Get-Contention $lab
+    if ($running.Count -gt 0) { throw "Restoration waits for: $($running -join '; ') (the journal stays; recover later)." }
     $evidence = [string] $journal.evidence
+    $incidentPath = Join-Path $evidence 'restoration-incident.json'
     $baselinePath = Join-Path $evidence 'owner-inventory-before.json'
     Assert-FileExists $baselinePath 'Owner inventory baseline'
     Clear-CopyMods $lab
@@ -437,12 +502,19 @@ function Complete-Restoration($lab, $journal, [switch] $FailAfterRepair) {
     $before = ConvertTo-Inventory (Get-Content -LiteralPath $baselinePath -Raw | ConvertFrom-Json)
     $after = Get-OwnerStateInventory $lab
     $initial = Compare-Inventory $before $after
-    $priorLeak = Get-OptionalValue $journal @('leak')
+    # The first incident is durable: written once, never replaced, and consulted whatever journal generation recovers.
+    $priorLeak = $null
+    if (Test-Path -LiteralPath $incidentPath) { $priorLeak = Get-Content -LiteralPath $incidentPath -Raw | ConvertFrom-Json }
+    elseif (Get-OptionalValue $journal @('leak')) { $priorLeak = Get-OptionalValue $journal @('leak') }
     $repaired = @()
     if ($initial.Count -gt 0) {
-        $incident = [ordered]@{ kind = 'owner state differed after the run'; initial_differences = @($initial); recordedUtc = (Get-Date).ToUniversalTime().ToString('o') }
-        Write-JsonFile (Join-Path $evidence 'restoration-incident.json') $incident
-        Set-JournalValue $journal 'leak' ([pscustomobject]$incident)
+        if ($priorLeak) { $incident = $priorLeak }
+        else {
+            $incident = [pscustomobject]([ordered]@{ kind = 'owner state differed after the run'; initial_differences = @($initial); recordedUtc = (Get-Date).ToUniversalTime().ToString('o') })
+            Write-JsonFile $incidentPath $incident
+        }
+        Write-JsonFile (Join-Path $evidence ('restoration-differences-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssfffZ') + '.json')) ([ordered]@{ differences = @($initial) })
+        Set-JournalValue $journal 'leak' $incident
         Set-JournalValue $journal 'phase' 'leak'
         Write-JournalAtomic $lab $journal
         $backup = [string] (Get-OptionalValue $journal @('backup'))
@@ -463,7 +535,7 @@ function Complete-Restoration($lab, $journal, [switch] $FailAfterRepair) {
     Write-JsonFile (Join-Path $evidence 'owner-inventory-after.json') $after
     $staged = @(Get-ChildItem -LiteralPath (Join-Path $lab.GameCopy 'Mods') -Force)
     $leak = ($initial.Count -gt 0) -or ($null -ne $priorLeak)
-    $initialDifferences = if ($initial.Count -gt 0) { @($initial) } elseif ($priorLeak) { @($priorLeak.initial_differences) } else { @() }
+    $initialDifferences = if ($priorLeak) { @($priorLeak.initial_differences) } else { @($initial) }
     return [ordered]@{
         owner_digest_before = Get-InventoryDigest $before
         owner_digest_after = Get-InventoryDigest $after
@@ -481,9 +553,11 @@ function Complete-Restoration($lab, $journal, [switch] $FailAfterRepair) {
 # Recovers an interrupted run under the same exclusive lock (never while a live launcher holds it). A run interrupted
 # in its inventory step changed nothing; later phases are restored and re-inventoried. A leak (recorded now or before
 # the interruption) is reported; the journal is removed only once the owner's state and the copy are confirmed restored.
-function Invoke-Recovery($lab) {
+function Invoke-Recovery($lab, [switch] $ReestablishParamsBaseline) {
     $held = Enter-RuntimeTransaction $lab 'recovery' -Recovery
     try {
+        # A run stranded by a missing loader baseline: supervised re-preparation of the copy's settings (only when absent).
+        if ($ReestablishParamsBaseline -and -not (Test-Path -LiteralPath $lab.ParamsBaseline)) { Set-PreparedParams $lab }
         $journal = Read-Journal $lab
         if (-not $journal) {
             if (Test-JournalPresent $lab) { throw 'A journal file exists but none is readable; inspect the runtime-state folder.' }

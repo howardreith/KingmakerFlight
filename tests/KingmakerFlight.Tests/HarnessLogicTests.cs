@@ -148,6 +148,16 @@ namespace KingmakerFlight.Tests
             Assert.True(!ScenarioChecks.TeardownSucceeded(0f, 0.01f, 0f, null), "unknown ownership is not success");
         }
 
+        public static void TheRunProfileMustBeThisLabsProfileForThisRun()
+        {
+            const string data = @"C:\Lab\game-copy\PathfinderKingmaker\Kingmaker_Data";
+            Assert.True(ScenarioChecks.RunProfileMismatch(@"C:\Lab\runtime-profiles\run-1", "run-1", data) == null, "this lab, this run");
+            Assert.True(ScenarioChecks.RunProfileMismatch(@"D:\Other\runtime-profiles\run-1", "run-1", data) != null, "a correctly named run under another lab is refused");
+            Assert.True(ScenarioChecks.RunProfileMismatch(@"C:\Lab\runtime-profiles\run-2", "run-1", data) != null, "another run's profile is refused");
+            Assert.True(ScenarioChecks.RunProfileMismatch(@"C:\Lab\runtime-profiles\run-1", "run-1", @"C:\Games\Kingmaker\Kingmaker_Data") != null, "a game outside a lab copy is refused");
+            Assert.True(ScenarioChecks.RunProfileMismatch(@"C:\Lab\runtime-profiles\..", "..", data) != null, "a traversing run id is refused");
+        }
+
         public static void TheHarnessUndoesOnlyItsOwnExactCarrierWrite()
         {
             Assert.True(ScenarioChecks.HarnessCarrierIsOurs(1.25f, 1.25f), "its own write is undone");
