@@ -45,8 +45,9 @@ No Harmony patch is needed for elevation itself.
 `UnitEngagementExtension.IsReach` (melee reach, used by engagement/threat and attack-of-opportunity checks) →
 `UnitEntityData.DistanceTo` → `GeometryUtils.MechanicsDistance(a, b)`: horizontal distance when |Δy| ≤ 1.5 m,
 otherwise `max(horizontal, |Δy| / 2)`. Mechanical altitude therefore already reaches this query through the entity
-position, with a native rule that counts vertical separation at half weight above a 1.5 m dead band. PR A measures
-the query at a sweep of altitudes in both directions. Whether to keep the native half-weight rule or substitute an
+position, with a native rule that counts vertical separation at half weight above a 1.5 m dead band. Measured natively (two medium
+humanoids 1.3 m apart, 5-ft melee weapons, reach limit 1.61 m): in reach in both directions up to 3 m of altitude
+(mechanics distance 1.51 m), out of reach from 4 m (2.01 m) through 8 m; see `docs/evidence/S01-A-NATIVE.md`. Whether to keep the native half-weight rule or substitute an
 explicit occupied-space/reach model is a later rules decision (Sprint 2 / M1); the credible route is a single
 spatial query used by reach, approach and targeting, scoped to participating units, rather than a global distance
 rewrite. PR A does not claim that every attack, range, area or line-of-sight query consumes altitude correctly.
