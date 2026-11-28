@@ -286,6 +286,15 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(0.5f);
             }
 
+            if (!foreground)
+            {
+                // Windows gives the foreground only to the process that last received input; input is never sent to
+                // another application to force it. Recorded as not run (an environment condition), never as a pass.
+                result["realInput"] = new JObject { ["status"] = "not_run", ["reason"] = "Windows did not give the game window the foreground; no key was sent" };
+                evidence.Event("real-input", (JObject)result["realInput"]);
+                yield break;
+            }
+
             bool before = Game.Instance.IsPaused;
             bool sentDown = NativeKeyboard.Send(NativeKeyboard.Space, true);
             yield return Seconds(0.1f);
@@ -298,7 +307,9 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.75f);
             bool afterSecond = Game.Instance.IsPaused;
             var data = new JObject { ["foreground"] = foreground, ["sent"] = sentDown && sentUp, ["pausedBefore"] = before, ["afterFirstSpace"] = afterFirst, ["afterSecondSpace"] = afterSecond };
-            Check("real input: OS Space key events reach the game's native pause binding", foreground && sentDown && sentUp && afterFirst != before && afterSecond == before, data);
+            bool passed = sentDown && sentUp && afterFirst != before && afterSecond == before;
+            result["realInput"] = new JObject { ["status"] = passed ? "pass" : "fail", ["data"] = data };
+            Check("real input: OS Space key events reach the game's native pause binding", passed, data);
             if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
             yield return Seconds(0.5f);
         }

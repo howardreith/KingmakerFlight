@@ -46,5 +46,10 @@ product and harness build with warnings as errors, and the offline tests.
   harness hash; timeline; per-check results with engine observations; screenshots; transition videos; loader and
   player logs; owner inventories. Sanitized results are summarized in `docs/sprints/`.
 
+Real OS input needs the game window to hold the Windows foreground. The harness asks for it using only the game's own
+window and never sends input to another application; when Windows refuses (another application holds the foreground
+on an unattended desktop), the run records real input as `not_run` with the reason, and the native gate prints that
+status. A run whose input was sent but not observed by the game fails.
+
 A check that did not run is reported as not run. Source inspection and offline tests never substitute for a native
 acceptance criterion.

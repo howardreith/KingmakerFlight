@@ -162,6 +162,7 @@ finally {
     $summary.profile_saves_after = @(Get-ChildItem -LiteralPath (Join-Path $profile 'Saved Games') -File | ForEach-Object { $_.Name })
     $resultFile = Join-Path $evidence 'runtime-result.json'
     $summary.result = if (Test-Path -LiteralPath $resultFile) { (Get-Content -LiteralPath $resultFile -Raw | ConvertFrom-Json).status } else { 'no-result' }
+    $summary.real_input = if (Test-Path -LiteralPath $resultFile) { [string] (Get-Content -LiteralPath $resultFile -Raw | ConvertFrom-Json).realInput.status } else { 'not_run' }
     $summary.exit_code = if ($process -and $process.HasExited) { $process.ExitCode } else { $null }
     $summary.finishedUtc = (Get-Date).ToUniversalTime().ToString('o')
     Write-JsonFile (Join-Path $evidence 'run-summary.json') $summary
