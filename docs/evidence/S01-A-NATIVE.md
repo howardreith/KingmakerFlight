@@ -7,7 +7,7 @@ with its run ID and product DLL hash). Every run used the disposable, profile-is
 mod-free development fixture (Human Ranger, Valerie, Linzi, Amiri; `SpiderCave` area). Combat mode: none (the party
 was out of combat; real time). Turn-based combat is not exercised in PR A.
 
-The controller's `native` gate prints the same record (checks, stage observations, writer trace, hold, sweep, stills,
+The controller's `native` gate (`-Scenario s01a-elevation`, which also runs the `s01a-teardown` abort scenario) prints the same record (checks, stage observations, writer trace, hold, sweep, stills,
 input, teardown, runtime identity, restoration) for the candidate it ran on; its log is the authoritative record for
 that candidate.
 
