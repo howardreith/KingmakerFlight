@@ -224,7 +224,11 @@ namespace KingmakerFlight.RuntimeHarness
                 HarnessPaused = harnessPaused,
                 HarnessDisabledProduct = harnessDisabledProduct,
             });
-            record["plan"] = JObject.FromObject(plan);
+            record["plan"] = new JObject
+            {
+                ["landThroughProduct"] = plan.LandThroughProduct, ["restoreHarnessCarrier"] = plan.RestoreHarnessCarrier,
+                ["unpause"] = plan.Unpause, ["reEnableProduct"] = plan.ReEnableProduct,
+            };
             Attempt(record, "removeHarnessPatches", () => harmony.UnpatchAll(harmony.Id));
             if (plan.ReEnableProduct) Attempt(record, "reEnableProduct", () => { product.SetEnabled(true); harnessDisabledProduct = false; });
             if (plan.LandThroughProduct) Attempt(record, "productLanding", () => record["productLanded"] = product.Land(flyer));

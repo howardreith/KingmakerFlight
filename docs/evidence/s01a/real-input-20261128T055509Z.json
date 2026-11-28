@@ -1,0 +1,54 @@
+{
+ "description": "Machine-generated real-input record copied verbatim from the harness result of native run 20261128T055509Z-s01a-elevation (lab evidence folder).",
+ "runId": "20261128T055509Z-s01a-elevation",
+ "commit": "ff0a55343f1635e04193278397bc1e646856c4cb",
+ "dirty": false,
+ "product_dll_sha256": "4fb7a219a0e76ac558b44ca859b2a876116e8ac89bc492ce7543f1a362ab40c2",
+ "product_dll_mvid": "421afb37-40da-4dfe-80ea-fb2e80951c61",
+ "harness_dll_sha256": "d0b5e012c3e4b7a78be74c1d40fb82dc27af9ee1c740866a445dd3779f04f67d",
+ "realInput": {
+  "status": "pass",
+  "data": {
+   "foreground": true,
+   "gameProcess": 38544,
+   "pausedBefore": false,
+   "afterFirstSpace": true,
+   "afterSecondSpace": false,
+   "presses": [
+    {
+     "sent": true,
+     "recipient": 38544
+    },
+    {
+     "sent": true,
+     "recipient": 38544
+    }
+   ]
+  }
+ },
+ "check": {
+  "name": "real input: atomic OS Space presses delivered to the game reach its native pause binding",
+  "passed": true,
+  "data": {
+   "foreground": true,
+   "gameProcess": 38544,
+   "pausedBefore": false,
+   "afterFirstSpace": true,
+   "afterSecondSpace": false,
+   "presses": [
+    {
+     "sent": true,
+     "recipient": 38544
+    },
+    {
+     "sent": true,
+     "recipient": 38544
+    }
+   ]
+  },
+  "t": "2026-11-28T05:55:36.7287330Z",
+  "frame": 652,
+  "kind": "check"
+ },
+ "applicability": "The round-2 harness: each Space press is one SendInput call carrying key-down and key-up, sent only while the game held the foreground; the recipient is the game's process."
+}
