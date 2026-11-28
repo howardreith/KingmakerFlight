@@ -126,7 +126,7 @@ function Assert-RuntimePreflight($lab) {
     }
     if (Test-Path -LiteralPath $lab.Lock) { throw "A Flight run is in progress or was interrupted (recover first): $($lab.Lock)" }
     if (Test-Path -LiteralPath $lab.Journal) { throw "An interrupted Flight run journal exists (recover first): $($lab.Journal)" }
-    $running = Get-KingmakerProcesses
+    $running = @(Get-KingmakerProcesses)
     if ($running.Count -gt 0) { throw "A Kingmaker process is already running (pid $(@($running | ForEach-Object Id) -join ', ')); runs never share the game." }
 }
 
