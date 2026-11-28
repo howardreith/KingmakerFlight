@@ -65,7 +65,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("fixture is inside the isolated profile", File.Exists(savePath) && savePath.StartsWith(request.ProfileDir, StringComparison.OrdinalIgnoreCase), new JObject { ["path"] = savePath });
             SaveInfo save = Game.Instance.SaveManager.LoadZipSave(savePath);
             evidence.Event("load", new JObject { ["save"] = save?.Name });
-            Game.Instance.LoadGameFromMainMenu(save);
+            UnityEngine.Object.FindObjectOfType<MainMenu>().LoadGame(save); // EnterGame loads BaseMechanics first
             yield return WaitForLoaded();
 
             UnitEntityData flyer = Game.Instance.Player.MainCharacter.Value;
