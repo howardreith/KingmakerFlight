@@ -14,6 +14,10 @@ $script:OwnerCompanyName = 'Owlcat Games'
 # Time reserved, before the launcher's outer deadline, for the harness's teardown and the game's own exit.
 $script:TeardownReserveSeconds = 120
 $script:MinimumTimeoutMinutes = 6
+# Kingmaker native-test reservation, protocol 1 (docs/NATIVE-RESERVATION.md): a machine-wide convention that every
+# participating Kingmaker lab implements independently; it names no lab installation and needs none to exist.
+$script:ReservationProtocol = 'kingmaker-native-test-reservation/1'
+$script:ReservationLab = 'KingmakerFlight'
 
 if (-not ('KmfFileIdentity' -as [type])) {
     Add-Type -TypeDefinition @'
@@ -100,6 +104,16 @@ function Get-LabPaths {
             'C:\Dev\KingmakerSkipCinematicLab\runtime-state\runtime.lock',
             'C:\Dev\KingmakerWakingRuneLab\runtime-state\transaction.json')
         ProcessNames = @('Kingmaker', 'Wrath', 'UnityModManager')
+        Reservation = Get-ReservationConvention
+    }
+}
+
+# The neutral reservation every participating lab acquires: a named mutex in the Global namespace (all sessions of this
+# machine) guards a lease record under %ProgramData% that any lab creates on demand. Neither depends on any lab.
+function Get-ReservationConvention {
+    return [pscustomobject]@{
+        MutexName = 'Global\KingmakerNativeTest.Reservation.v1'
+        RecordPath = Join-Path $env:ProgramData 'KingmakerNativeTest\reservation.v1.json'
     }
 }
 
@@ -427,10 +441,12 @@ function Test-LockHeld($lab) {
     catch [IO.IOException] { return $true }
 }
 
-# What would conflict with a Flight run right now: a sibling lab's lock file, or a game/loader process other than the one
-# Flight launched ($OwnProcessId). Empty when there is none.
-function Get-Contention($lab, [int] $OwnProcessId = 0) {
+# What would conflict with a Flight run right now: a lost reservation (when one is given), a sibling lab's lock file (an
+# optional check, for labs that are present), or a game/loader process other than the one Flight launched
+# ($OwnProcessId). Empty when there is none.
+function Get-Contention($lab, [int] $OwnProcessId = 0, $Reservation = $null) {
     $conflicts = @()
+    if ($Reservation -and -not (Test-NativeReservationHeld $lab $Reservation)) { $conflicts += "lost the Kingmaker native-test reservation $($lab.Reservation.RecordPath)" }
     foreach ($lock in @($lab.ForeignLocks)) {
         if (Test-Path -LiteralPath $lock) { $conflicts += "sibling lock $lock" }
     }
@@ -442,42 +458,157 @@ function Get-Contention($lab, [int] $OwnProcessId = 0) {
     return ,$conflicts
 }
 
-function Assert-NoContention($lab, [int] $OwnProcessId = 0, [string] $When = 'before staging') {
-    $conflicts = Get-Contention $lab $OwnProcessId
+function Assert-NoContention($lab, [int] $OwnProcessId = 0, [string] $When = 'before staging', $Reservation = $null) {
+    $conflicts = Get-Contention $lab $OwnProcessId $Reservation
     if ($conflicts.Count -gt 0) { throw "Runtime contention $When`: $($conflicts -join '; ')" }
 }
 
-# Takes the Flight lock and keeps it open (unshared) until Exit-RuntimeLock; then checks contention (sibling locks and
-# game processes, the exclusion the sibling labs honor) and interrupted runs, refusing before any mutation. -Recovery
-# adopts a stale lock left by a dead launcher (never one a live process still holds) and tolerates the journal it is
-# recovering.
-function Enter-RuntimeTransaction($lab, [string] $Purpose, [switch] $Recovery) {
+# --- neutral reservation ------------------------------------------------------------------------------------------
+
+# Runs $Body while holding the reservation mutex (a short critical section around the lease record, never held across a
+# transaction). A mutex abandoned by a dead holder is owned all the same; the record, written atomically, stays the
+# authority. A busy or inaccessible mutex refuses.
+function Invoke-UnderReservationMutex($convention, [scriptblock] $Body) {
+    $mutex = New-Object System.Threading.Mutex($false, $convention.MutexName)
+    $owned = $false
+    try {
+        try { $owned = $mutex.WaitOne([TimeSpan]::FromSeconds(10)) }
+        catch [System.Threading.AbandonedMutexException] { $owned = $true }
+        if (-not $owned) { throw "The Kingmaker native-test reservation mutex stayed busy: $($convention.MutexName)" }
+        return (& $Body)
+    }
+    finally {
+        if ($owned) { $mutex.ReleaseMutex() }
+        $mutex.Dispose()
+    }
+}
+
+# The lease record, or $null when the resources are free. A record that is unreadable or of another protocol is
+# ambiguous: it refuses, and no participant ever removes it.
+function Read-ReservationRecord($convention) {
+    if (-not (Test-Path -LiteralPath $convention.RecordPath)) { return $null }
+    $record = $null
+    try { $record = Get-Content -LiteralPath $convention.RecordPath -Raw | ConvertFrom-Json } catch { }
+    if (-not $record -or -not ($record.PSObject.Properties.Name -contains 'protocol') -or $record.protocol -ne $script:ReservationProtocol) {
+        throw "The Kingmaker native-test reservation record is unreadable or of an unknown protocol; it is left for the owner: $($convention.RecordPath)"
+    }
+    return $record
+}
+
+# Whether the process that wrote a record is still running (same PID and same start time, so a reused PID is not it).
+function Test-ReservationHolderAlive($record) {
+    $process = Get-Process -Id ([int] $record.holderProcessId) -ErrorAction SilentlyContinue
+    if (-not $process) { return $false }
+    try { return ($process.StartTime.ToUniversalTime().ToString('o') -eq [string] $record.holderStartUtc) } catch { return $true }
+}
+
+# Reserves the shared Kingmaker native-test resources for this Flight transaction, or refuses with the holder. A present
+# record means reserved whoever wrote it and whether or not its writer still runs: an abandoned reservation is not proof
+# that its transaction restored. Only recovery adopts a record, and only Flight's own record whose launcher is gone
+# (Invoke-Recovery then restores through the journal before anything is admitted).
+function Enter-NativeReservation($lab, [string] $RunId, [string] $Purpose, [switch] $Recovery) {
+    $convention = $lab.Reservation
+    return Invoke-UnderReservationMutex $convention {
+        $directory = Split-Path -Parent $convention.RecordPath
+        [IO.Directory]::CreateDirectory($directory) | Out-Null
+        Assert-NoReparsePoints $directory 'Reservation directory'
+        $existing = Read-ReservationRecord $convention
+        if ($existing) {
+            $adoptable = $Recovery -and $existing.lab -eq $script:ReservationLab -and -not (Test-ReservationHolderAlive $existing)
+            if (-not $adoptable) {
+                throw "Kingmaker native-test resources are reserved by $($existing.lab) run $($existing.runId) ($($existing.purpose); process $($existing.holderProcessId); since $($existing.createdUtc)); $($convention.RecordPath)"
+            }
+        }
+        $record = [ordered]@{
+            protocol = $script:ReservationProtocol; lab = $script:ReservationLab; runId = $RunId; purpose = $Purpose
+            token = [guid]::NewGuid().ToString('N'); holderProcessId = $PID
+            holderStartUtc = (Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o'); host = $env:COMPUTERNAME
+            createdUtc = (Get-Date).ToUniversalTime().ToString('o')
+            adopted = $(if ($existing) { [ordered]@{ runId = $existing.runId; token = $existing.token; holderProcessId = $existing.holderProcessId } } else { $null })
+        }
+        $temporary = $convention.RecordPath + '.' + $record.token + '.tmp'
+        $bytes = [Text.UTF8Encoding]::new($false).GetBytes(($record | ConvertTo-Json -Depth 4))
+        $stream = [IO.File]::Open($temporary, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try { $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true) } finally { $stream.Dispose() }
+        if ($existing) { [IO.File]::Replace($temporary, $convention.RecordPath, [NullString]::Value) }
+        else { [IO.File]::Move($temporary, $convention.RecordPath) }
+        [pscustomobject] $record
+    }
+}
+
+# Whether the record is still this transaction's own (a lost reservation is contention: another writer or the owner).
+function Test-NativeReservationHeld($lab, $reservation) {
+    if (-not $reservation) { return $false }
+    try { $record = Read-ReservationRecord $lab.Reservation } catch { return $false }
+    return ($null -ne $record -and $record.lab -eq $script:ReservationLab -and $record.token -eq $reservation.token)
+}
+
+# Releases this transaction's reservation. A record that is no longer its own is left alone and reported.
+function Exit-NativeReservation($lab, $reservation) {
+    Invoke-UnderReservationMutex $lab.Reservation {
+        $record = Read-ReservationRecord $lab.Reservation
+        if (-not $record -or $record.lab -ne $script:ReservationLab -or $record.token -ne $reservation.token) {
+            $holder = if ($record) { "$($record.lab) run $($record.runId)" } else { 'nobody' }
+            throw "The Kingmaker native-test reservation is no longer this transaction's (now: $holder); it is left alone."
+        }
+        Remove-Item -LiteralPath $lab.Reservation.RecordPath -Force
+    }
+}
+
+# --- transaction admission ----------------------------------------------------------------------------------------
+
+# One acquisition order for preparation, scenarios and recovery: the neutral reservation, then the Flight lock (kept
+# open, unshared, until Exit-RuntimeLock); then, under both, contention (game processes; sibling lock files when those
+# labs are present) and interrupted runs, refusing before any mutation. -Recovery adopts Flight's own stale reservation
+# and lock left by a dead launcher (never ones a live process holds) and tolerates the journal it is recovering.
+function Enter-RuntimeTransaction($lab, [string] $Purpose, [switch] $Recovery, [string] $RunId = '') {
     [IO.Directory]::CreateDirectory($lab.State) | Out-Null
     Assert-NoReparsePoints $lab.State 'Runtime state'
-    if ((Test-Path -LiteralPath $lab.Lock) -and $Recovery) {
-        if (Test-LockHeld $lab) { throw "A live Flight launcher holds $($lab.Lock); recovery refuses to interfere." }
-        Remove-Item -LiteralPath $lab.Lock -Force
-    }
-    try { $stream = [IO.File]::Open($lab.Lock, [IO.FileMode]::CreateNew, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
-    catch [IO.IOException] { throw "Another Flight transaction holds or left $($lab.Lock) (recover with -RecoverOnly)." }
-    $held = [pscustomobject]@{ Stream = $stream; Purpose = $Purpose }
+    if (-not $RunId) { $RunId = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssfffZ') + '-' + ($Purpose -replace '[^A-Za-z0-9.-]', '-') }
+    $reservation = Enter-NativeReservation $lab $RunId $Purpose -Recovery:$Recovery
+    $held = [pscustomobject]@{ Stream = $null; Purpose = $Purpose; RunId = $RunId; Reservation = $reservation }
     try {
-        $bytes = [Text.Encoding]::UTF8.GetBytes((@{ purpose = $Purpose; pid = $PID; createdUtc = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress))
-        $stream.Write($bytes, 0, $bytes.Length)
-        $stream.Flush()
-        Assert-NoContention $lab 0 'at entry'
+        if ((Test-Path -LiteralPath $lab.Lock) -and $Recovery) {
+            if (Test-LockHeld $lab) { throw "A live Flight launcher holds $($lab.Lock); recovery refuses to interfere." }
+            Remove-Item -LiteralPath $lab.Lock -Force
+        }
+        try { $held.Stream = [IO.File]::Open($lab.Lock, [IO.FileMode]::CreateNew, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
+        catch [IO.IOException] { throw "Another Flight transaction holds or left $($lab.Lock) (recover with -RecoverOnly)." }
+        $bytes = [Text.Encoding]::UTF8.GetBytes((@{ purpose = $Purpose; runId = $RunId; pid = $PID; reservation = $reservation.token; createdUtc = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress))
+        $held.Stream.Write($bytes, 0, $bytes.Length)
+        $held.Stream.Flush()
+        Assert-NoContention $lab 0 'at entry' $reservation
         if (-not $Recovery -and (Test-JournalPresent $lab)) { throw "An interrupted or leaked Flight run journal exists (recover first): $($lab.Journal)" }
         return $held
     }
     catch {
-        Exit-RuntimeLock $lab $held
-        throw
+        # A refused entry mutated nothing: it releases what it took, except an adopted record, which keeps standing for
+        # the unresolved Flight transaction it belonged to.
+        $failure = $_
+        try {
+            if ($held.Stream) { $held.Stream.Dispose(); $held.Stream = $null; Remove-Item -LiteralPath $lab.Lock -Force -ErrorAction SilentlyContinue }
+            if (-not $reservation.adopted) { Exit-NativeReservation $lab $reservation }
+        }
+        catch { Write-Warning "Release after a refused entry: $($_.Exception.Message)" }
+        throw $failure
     }
 }
 
+# Releases in reverse order: the Flight lock, then the reservation, but only once the transaction is resolved. While a
+# journal remains (an interrupted, unrestored or leaked run) the reservation stays, so no participating lab starts over
+# unresolved shared state; Flight's recovery adopts it and releases it after confirmed restoration.
 function Exit-RuntimeLock($lab, $held) {
     if ($held -and $held.Stream) { $held.Stream.Dispose(); $held.Stream = $null }
     if (Test-Path -LiteralPath $lab.Lock) { Remove-Item -LiteralPath $lab.Lock -Force }
+    if ($held -and $held.Reservation) {
+        if (Test-JournalPresent $lab) {
+            Write-Warning "The Kingmaker native-test reservation stays held for the unresolved run (recover with -RecoverOnly): $($lab.Reservation.RecordPath)"
+        }
+        else {
+            Exit-NativeReservation $lab $held.Reservation
+            $held.Reservation = $null
+        }
+    }
 }
 
 # --- restoration --------------------------------------------------------------------------------------------------
@@ -487,11 +618,11 @@ function Exit-RuntimeLock($lab, $held) {
 # compared again; the leak verdict survives the repair and any interruption. The copy's Mods folder is emptied and its
 # loader settings restored to the prepared baseline. Returns the restoration record; 'clean' requires no difference at
 # all, an empty Mods folder and restored loader settings. -FailAfterRepair is a test hook (interruption after repair).
-function Complete-Restoration($lab, $journal, [switch] $FailAfterRepair) {
-    # No game process and no sibling transaction while the owner's state is compared (either could change it).
+function Complete-Restoration($lab, $journal, [switch] $FailAfterRepair, $Reservation = $null) {
+    # Still holding the reservation, with no game process and no sibling transaction, while the owner's state is compared.
     $wait = (Get-Date).AddSeconds(30)
-    while ((Get-Contention $lab).Count -gt 0 -and (Get-Date) -lt $wait) { Start-Sleep -Milliseconds 500 }
-    $running = Get-Contention $lab
+    while ((Get-Contention $lab 0 $Reservation).Count -gt 0 -and (Get-Date) -lt $wait) { Start-Sleep -Milliseconds 500 }
+    $running = Get-Contention $lab 0 $Reservation
     if ($running.Count -gt 0) { throw "Restoration waits for: $($running -join '; ') (the journal stays; recover later)." }
     $evidence = [string] $journal.evidence
     $incidentPath = Join-Path $evidence 'restoration-incident.json'
@@ -550,7 +681,8 @@ function Complete-Restoration($lab, $journal, [switch] $FailAfterRepair) {
     }
 }
 
-# Recovers an interrupted run under the same exclusive lock (never while a live launcher holds it). A run interrupted
+# Recovers an interrupted run under the reservation and the same exclusive lock (never while a live launcher holds
+# either). A run interrupted
 # in its inventory step changed nothing; later phases are restored and re-inventoried. A leak (recorded now or before
 # the interruption) is reported; the journal is removed only once the owner's state and the copy are confirmed restored.
 function Invoke-Recovery($lab, [switch] $ReestablishParamsBaseline) {
@@ -567,7 +699,7 @@ function Invoke-Recovery($lab, [switch] $ReestablishParamsBaseline) {
             Remove-Journal $lab
             return "Recovered run $($journal.runId) (interrupted before staging; nothing to restore)."
         }
-        $restoration = Complete-Restoration $lab $journal
+        $restoration = Complete-Restoration $lab $journal -Reservation $held.Reservation
         Write-JsonFile (Join-Path $journal.evidence 'restoration-recovered.json') $restoration
         if (-not $restoration.owner_restored -or -not $restoration.copy_mods_empty -or -not $restoration.copy_params_restored) {
             throw "Recovery could not confirm restoration; the journal stays: $($restoration.remaining_differences -join '; ')"
@@ -651,7 +783,7 @@ $script:InjectedCountFailure = 'harness injected ownership-count read failure'
 
 # One verdict for a run. Every scenario needs a game that exited by itself with code 0, no contention, a clean
 # restoration, a successful error-free teardown, every recorded check passed and every required check present and
-# passed. s01a-elevation needs status "passed", the required non-empty stills, and a real-input status that is not
+# passed. s01a-elevation needs status "passed", the required non-empty stills, and a window-input status that is not
 # "fail". s01a-teardown expects its controlled abort, both injected diagnostic failures (exactly) and the product
 # landing still attempted. s01a-deadline expects the host's deadline stop with the product still holding an airborne
 # participant at expiry.
@@ -659,7 +791,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration) {
     $problems = @()
     $status = [string] (Get-OptionalValue $Result @('status'))
     $checks = @(Get-OptionalValue $Result @('checks') | Where-Object { $null -ne $_ })
-    $inputStatus = [string] (Get-OptionalValue $Result @('realInput', 'status'))
+    $inputStatus = [string] (Get-OptionalValue $Result @('windowInput', 'status'))
     if (-not $Result) { $problems += 'no runtime result' }
     else {
         foreach ($check in $checks) { if (-not (Get-OptionalValue $check @('passed'))) { $problems += "check failed: $(Get-OptionalValue $check @('name'))" } }
@@ -673,7 +805,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration) {
         }
         if ((Get-OptionalValue $Result @('teardown', 'grounded')) -ne $true) { $problems += 'teardown did not leave the unit grounded and released' }
         if (Get-OptionalValue $Result @('teardown', 'error')) { $problems += "teardown error: $(Get-OptionalValue $Result @('teardown', 'error'))" }
-        if ($inputStatus -eq 'fail') { $problems += 'real input failed' }
+        if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         if ($Scenario -eq 's01a-teardown') {
             if ($status -ne 'error' -or -not ([string](Get-OptionalValue $Result @('failure'))).Contains('harness controlled abort')) { $problems += "expected the controlled abort, got '$status'" }
             if ([string](Get-OptionalValue $Result @('teardown', 'preObservation')) -ne $script:InjectedReadFailure) { $problems += 'the injected diagnostic read failure was not observed' }
@@ -702,7 +834,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration) {
         passed = ($problems.Count -eq 0)
         problems = @($problems)
         status = $status
-        real_input = $(if ($inputStatus) { $inputStatus } else { 'not_run' })
+        window_input = $(if ($inputStatus) { $inputStatus } else { 'not_run' })
     }
 }
 
@@ -716,7 +848,7 @@ function Write-GateRecord([string] $Scenario, $Summary, $Result) {
     Show 'run summary' $Summary
     if ($Result) {
         Show 'checks' @(@(Get-OptionalValue $Result @('checks') | Where-Object { $null -ne $_ }) | ForEach-Object { [ordered]@{ passed = (Get-OptionalValue $_ @('passed')); name = (Get-OptionalValue $_ @('name')) } })
-        foreach ($name in @('problems', 'environment', 'isolation', 'product', 'realInput', 'atInterruption', 'teardown', 'stills', 'writerTrace', 'failure')) {
+        foreach ($name in @('problems', 'environment', 'isolation', 'product', 'windowInput', 'atInterruption', 'teardown', 'stills', 'writerTrace', 'failure')) {
             $value = Get-OptionalValue $Result @($name)
             if ($null -ne $value) { Show $name $value }
         }

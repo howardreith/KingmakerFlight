@@ -11,12 +11,13 @@ param(
 )
 
 # One native scenario in the disposable, profile-isolated game copy, as an owned transaction:
-#   Flight lock (held open) -> contention (sibling locks, game processes) and interrupted runs checked under it ->
+#   neutral Kingmaker native-test reservation -> Flight lock (held open) -> contention (game processes; sibling lock
+#   files when present) and interrupted runs checked under both ->
 #   journal -> inventory of everything of the owner's a Kingmaker process could write (+ byte copies of small profile
 #   files) -> stage the clean build's product and test-only harness into the COPY's Mods (verified against the receipt) ->
 #   fresh fixture copy in a run-owned profile -> runtime identity measured -> contention rechecked -> launch the copy
 #   directly -> only Flight's game process may exist while it runs -> restore (Mods, loader settings, exact owner
-#   re-inventory) -> verdict -> release. The owner's installation, profile, Steam remote-storage mirrors and registry
+#   re-inventory) -> verdict -> release (lock, then the reservation once nothing is unresolved). The owner's installation, profile, Steam remote-storage mirrors and registry
 #   settings are never written.
 . (Join-Path $PSScriptRoot 'FlightLab.Common.ps1')
 $lab = Get-LabPaths
@@ -28,7 +29,8 @@ if ($RecoverOnly) {
 }
 
 [void] (Get-ScenarioDeadline (Get-Date).ToUniversalTime() $TimeoutMinutes)  # refuses an unusable timeout before anything
-$held = Enter-RuntimeTransaction $lab "scenario $Scenario"
+$runId = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ') + '-' + $Scenario
+$held = Enter-RuntimeTransaction $lab "scenario $Scenario" -RunId $runId
 $journal = $null
 $process = $null
 $exit = [ordered]@{ launched = $false; terminated = $false; exit_code = $null; contention = $null }
@@ -45,7 +47,6 @@ try {
         $harnessDll = Join-Path $root "artifacts\bin\$Configuration\RuntimeHarness\KingmakerFlightHarness.dll"
         $fixturePath = Join-Path $lab.Fixtures $Fixture
         Assert-FileExists $fixturePath 'Fixture master'
-        $runId = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ') + '-' + $Scenario
         $evidence = Join-Path $lab.Evidence $runId
         $profile = Join-Path $lab.Profiles $runId
         $backup = Join-Path $lab.Backups $runId
@@ -87,7 +88,7 @@ try {
         $summary.runtime_identity = $runtime
 
         # Contention again immediately before launch (a sibling may have started since entry).
-        Assert-NoContention $lab 0 'immediately before launch'
+        Assert-NoContention $lab 0 'immediately before launch' $held.Reservation
         $launchUtc = (Get-Date).ToUniversalTime()
         $requestPath = Join-Path $evidence 'request.json'
         Write-JsonFile $requestPath ([ordered]@{ runId = $runId; scenario = $Scenario; evidenceDir = $evidence; profileDir = $profile; save = $saveName
@@ -103,7 +104,7 @@ try {
         $deadline = $launchUtc.AddMinutes($TimeoutMinutes)
         while ((Get-Date).ToUniversalTime() -lt $deadline -and -not $process.HasExited -and -not (Test-Path -LiteralPath $resultPath)) {
             # Only Flight's own game process may exist while it runs; anything else is contention and ends the run.
-            $conflicts = Get-Contention $lab $process.Id
+            $conflicts = Get-Contention $lab $process.Id $held.Reservation
             if ($conflicts.Count -gt 0) { $exit.contention = $conflicts -join '; '; break }
             Start-Sleep -Seconds 2
         }
@@ -125,7 +126,7 @@ try {
                 }
             }
             catch { Write-Warning "Log collection failed: $($_.Exception.Message)" }
-            $restoration = Complete-Restoration $lab $journal
+            $restoration = Complete-Restoration $lab $journal -Reservation $held.Reservation
             $result = $null
             try {
                 $resultFile = Join-Path $evidence 'runtime-result.json'
@@ -137,7 +138,7 @@ try {
             $summary.restoration = $restoration
             $summary.verdict = $verdict
             $summary.result = $verdict.status
-            $summary.real_input = $verdict.real_input
+            $summary.window_input = $verdict.window_input
             $summary.profile_saves_after = @(Get-ChildItem -LiteralPath (Join-Path $journal.profile 'Saved Games') -File | ForEach-Object { [string] $_.Name })
             $summary.finishedUtc = (Get-Date).ToUniversalTime().ToString('o')
             Write-JsonFile (Join-Path $evidence 'run-summary.json') $summary

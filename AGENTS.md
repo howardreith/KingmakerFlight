@@ -21,7 +21,8 @@ Standalone Unity Mod Manager mod adding tactical flight to Pathfinder: Kingmaker
 - Native experiments run only against the disposable, profile-isolated test copy
   through `scripts/runtime/`. Never launch, modify or save in the owner's live
   installation or campaign profile.
-- Do not add dependencies without a concrete benefit. Do not modify sibling mods.
+- Do not add dependencies without a concrete benefit. Do not modify sibling mods. Native runs coordinate with other
+  Kingmaker labs only through the neutral reservation in `docs/NATIVE-RESERVATION.md`; no lab depends on another.
 - Never merge, tag, release, force-push or request human reviewers.
 
 ## Commands

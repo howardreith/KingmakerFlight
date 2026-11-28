@@ -1,6 +1,6 @@
 # Validation policy
 
-Kingmaker Flight distinguishes six kinds of evidence and never relabels one as another:
+Kingmaker Flight distinguishes seven kinds of evidence and never relabels one as another:
 
 | Kind | What establishes it |
 |---|---|
@@ -8,7 +8,8 @@ Kingmaker Flight distinguishes six kinds of evidence and never relabels one as a
 | Offline behavior | `scripts/Test.ps1`: product logic against fakes that model the native contract; asserts outcomes. |
 | Loader binding | The product loads under Unity Mod Manager in the game copy and its entry points run. |
 | Native API scenario | The runtime harness calls the product in the running game and observes engine state independently. |
-| Real input | Operating-system input events reaching the game window (recorded per scenario). |
+| Window-message input | Key messages posted to the game's own window (`WM_KEYDOWN`/`WM_KEYUP`); recorded per scenario. |
+| Real OS input | Operating-system input events (`SendInput`). Used only by historical Sprint 1 runs; current runs do not. |
 | Cold load / persistence | A fresh game process reading a real save. Not claimed in Sprint 1. |
 
 ## Required gate
@@ -23,7 +24,9 @@ Kingmaker Flight distinguishes six kinds of evidence and never relabels one as a
 - product and harness build with warnings as errors;
 - the offline tests: flight-state logic and the harness's pure check and key-pairing rules (`tests/KingmakerFlight.Tests`);
 - self-tests against disposable stand-ins: build-input identity (`tests/build`) and the native-run transaction rules
-  (`tests/runtime`: lock contention, live-launcher recovery refusal, interrupted-inventory recovery, linked or
+  (`tests/runtime`: the neutral reservation with separate-process contenders in both arrival orders and simultaneous
+  arrivals, recovery admission and a lab alone; lock contention, live-launcher recovery refusal, interrupted-inventory
+  recovery, linked or
   hard-linked paths, misdirected profiles, exact registry/file inventory comparison, leak verdicts after repair, stale
   runtime identity, and verdicts for early errors and forced termination).
 
@@ -46,20 +49,23 @@ identity, restoration) into the gate log.
   local mirror is shared with the owner's install), and fails closed if Unity's persistent-data or log path resolves into
   the owner's profile. Runs never save. (Sprint 1 found the `app.info` log path the hard way: one early run overwrote the
   owner's player log before it was stopped; see `docs/evidence/S01-A-NATIVE.md`.)
-- **Exclusive ownership:** every runtime operation (scenario, copy preparation, recovery) first takes
-  `<lab>\runtime-state\flight-runtime.lock` and keeps it open and unshared for its whole duration; only then does it
-  check contention and interrupted runs, refusing before any mutation. Contention is what the sibling Kingmaker labs on
-  DESKTOP actually honor: each of their launchers refuses to start while a game process runs (Mounted Combat checks
-  Kingmaker, Wrath and UnityModManager; Waking Rune and Buff Planner check Kingmaker) and checks its own lock file; no
-  shared lock file exists that they would honor for Flight, and Flight does not modify sibling labs. Flight therefore
-  checks every sibling lock file and those processes at entry, again immediately before launch, and every two seconds
-  while its game runs, when only its own game process may exist, and again before restoration compares owner state;
-  any contention ends the run and fails its verdict. **Open (owner decision):** a sibling that does not honor Flight's
-  lock can still begin its own transaction while Flight prepares, stages or restores its copy before a Flight game
-  process exists; no reservation honored by the sibling launchers exists within the authorized scope, so the
-  cross-lab exclusion criterion stays blocked until the owner decides on a shared reservation.
-- **Recovery and journal:** recovery refuses while a live launcher still holds the lock, adopts a stale lock otherwise,
-  and acts on the journal's last completed phase (a run interrupted during its inventory changed nothing). Journal
+- **Exclusive ownership:** every runtime operation (scenario, copy preparation, recovery) first acquires the neutral
+  Kingmaker native-test reservation (`docs/NATIVE-RESERVATION.md`: a lease record under `%ProgramData%` written only
+  under the `Global\KingmakerNativeTest.Reservation.v1` mutex), then takes `<lab>\runtime-state\flight-runtime.lock`
+  and keeps it open and unshared; only then does it check contention and interrupted runs, refusing before any
+  mutation. The reservation is held across baseline reads, inventory, staging, launch, the run, restoration and final
+  verification, including the periods without a game process, and released last; while a run stays unresolved (its
+  journal remains) the reservation stays too. Exclusion against another lab holds only where that lab's entrypoints
+  implement the same protocol; entrypoints that do not are nonparticipating and must not be used during a Flight run
+  (the participating entrypoints and their activation are recorded in the sprint evidence). In addition, Flight still
+  refuses on any game or loader process other than its own and on a present sibling lock file (optional checks; a
+  missing sibling lab is the normal standalone configuration), at entry, immediately before launch, every two seconds
+  while its game runs and before restoration compares owner state; losing the reservation counts as contention. Any
+  contention ends the run and fails its verdict.
+- **Recovery and journal:** recovery adopts only Flight's own reservation whose launcher is gone (never another lab's,
+  never a live holder's, never an unreadable record), refuses while a live launcher still holds the lock, adopts a
+  stale lock otherwise, releases the reservation only after confirmed restoration, and acts on the journal's last
+  completed phase (a run interrupted during its inventory changed nothing). Journal
   updates are written to a temporary file and swapped in with `File.Replace`; an interrupted swap leaves a `.tmp` or
   `.bak` that recovery still reads. Removal deletes the stale generations before the authoritative journal. A run
   stranded without its loader baseline is recovered with `-RecoverOnly -ReestablishParamsBaseline` (supervised).
@@ -98,7 +104,7 @@ identity, restoration) into the gate log.
   teardown (carrier exactly 0, entity on its surface, view on the entity, no product record), a game that exited by
   itself with code 0, no contention, a clean restoration, and every mission-critical check of the scenario present by
   name and passed (an omitted check fails like a failed one); `s01a-elevation` also needs its before, raised, 6 m and
-  restored stills non-empty and fails on an explicit real-input failure. `s01a-teardown` deliberately aborts right
+  restored stills non-empty and fails on an explicit window-input failure. `s01a-teardown` deliberately aborts right
   after a confirmed takeoff with the next diagnostic read and the next ownership-count read armed to fail, and passes
   only when both exact injected failures were observed, the product landing still ran and the teardown left the unit
   grounded and released. `s01a-deadline` passes only with the host's deadline stop, an airborne product record at
@@ -112,12 +118,16 @@ identity, restoration) into the gate log.
   videos; loader and player logs; owner inventories. Sanitized results and reduced stills are committed under
   `docs/evidence/`.
 
-Real OS input is confined to the game: each press posts `WM_KEYDOWN` and `WM_KEYUP` to the game's own main window
-handle, after confirming that handle belongs to the game process, so the events travel through the game's message
-queue and cannot reach another application whatever holds the focus; the recipient window and process are recorded and
-receipt is judged by the game's reaction (its native pause binding). When the game has no window to address, nothing is
-sent and real input is `not_run`. A refused first press ends the sequence; a sequence that was sent but not observed as
-both transitions is `fail` and fails the verdict.
+Keyboard input in current runs is **window-message input**, not operating-system input and not a product API call:
+each press posts `WM_KEYDOWN` and `WM_KEYUP` to the game's own `UnityWndClass` window, after confirming that window
+belongs to the game process, so nothing can reach another application; the recipient window and process are recorded
+and receipt is judged by the game's reaction (its native pause binding toggled and toggled back). It is attempted only
+once the game holds the foreground, so a pass is foreground evidence; delivery without focus is not claimed. Statuses:
+`not_run` when zero events were dispatched (no foreground, or no game window to address), `pass` when both presses
+reached the game window and the pause state toggled and returned, `fail` for anything sent but partial, misdirected,
+unobserved or unrestored (which fails the verdict). Pause and loader activation are restored to their captured values
+afterwards. A historical failed input experiment stays failed; an API-only run never turns it into a pass. PR A's
+elevation and restoration criteria rest on the native API scenarios, not on keyboard input.
 
 A check that did not run is reported as not run. Source inspection and offline tests never substitute for a native
 acceptance criterion.

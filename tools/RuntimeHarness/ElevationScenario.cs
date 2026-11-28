@@ -19,7 +19,7 @@ using UnityEngine;
 namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
-    /// S01-A native scenario: load the fixture in the isolated profile, record real input, then raise one humanoid with
+    /// S01-A native scenario: load the fixture in the isolated profile, record window-message input, then raise one humanoid with
     /// the product, hold, sweep altitude while querying the native melee path, land, and verify ordinary grounded movement
     /// plus every interruption release (disable, fault, foreign writer, area unload, repeated cycles). Each check passes
     /// only on measured preconditions and outcomes (ScenarioChecks). Stage observations and the writer trace are recorded
@@ -108,7 +108,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            yield return RealInput();
+            yield return WindowInput();
             WriterTrace.Stage("grounded-move-before");
             yield return GroundedMove(flyer, "before-flight", 2.5f);
 
@@ -529,7 +529,10 @@ namespace KingmakerFlight.RuntimeHarness
             observed?.Invoke(ok);
         }
 
-        private IEnumerator RealInput()
+        // What the input check delivers: window messages, not operating-system input and not a product API call.
+        private const string WindowInputKind = "window-message: WM_KEYDOWN/WM_KEYUP posted to the game's own UnityWndClass window (not SendInput)";
+
+        private IEnumerator WindowInput()
         {
             bool foreground = false;
             for (int attempt = 0; attempt < 20 && !foreground; attempt++)
@@ -542,8 +545,8 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 // Windows gives the foreground only to the process that last received input; input is never sent to
                 // another application to force it. Recorded as not run (an environment condition), never as a pass.
-                result["realInput"] = new JObject { ["status"] = "not_run", ["reason"] = "Windows did not give the game window the foreground; no key was sent" };
-                evidence.Event("real-input", (JObject)result["realInput"]);
+                result["windowInput"] = new JObject { ["status"] = "not_run", ["reason"] = "Windows did not give the game window the foreground; no key was sent" };
+                evidence.Event("window-input", (JObject)result["windowInput"]);
                 yield break;
             }
 
@@ -551,8 +554,8 @@ namespace KingmakerFlight.RuntimeHarness
             KeyPress first = NativeKeyboard.Press(NativeKeyboard.Space);
             if (!first.Press())
             {
-                result["realInput"] = new JObject { ["status"] = "not_run", ["reason"] = "the game window could not be addressed; nothing was sent", ["foreground"] = foreground };
-                evidence.Event("real-input", (JObject)result["realInput"]);
+                result["windowInput"] = new JObject { ["status"] = "not_run", ["reason"] = "the game window could not be addressed; nothing was sent", ["foreground"] = foreground };
+                evidence.Event("window-input", (JObject)result["windowInput"]);
                 yield break;
             }
 
@@ -568,8 +571,8 @@ namespace KingmakerFlight.RuntimeHarness
                 ["presses"] = new JArray(new[] { first, second }.Select(p => new JObject { ["sent"] = p.Sent, ["recipientProcess"] = p.RecipientProcess, ["recipientWindow"] = p.RecipientWindow?.ToInt64() })),
             };
             bool passed = secondSent && first.RecipientProcess == NativeKeyboard.GameProcess && second.RecipientProcess == NativeKeyboard.GameProcess && afterFirst != before && afterSecond == before;
-            result["realInput"] = new JObject { ["status"] = passed ? "pass" : "fail", ["data"] = data };
-            Check("real input: window-confined OS key messages (posted to the game's window) reach its native pause binding", passed, data);
+            result["windowInput"] = new JObject { ["status"] = passed ? "pass" : "fail", ["kind"] = WindowInputKind, ["data"] = data };
+            Check("window-message input: key messages posted to the game's own window, while it held the foreground, toggle its native pause binding and back", passed, data);
             if (originalPaused.HasValue && Game.Instance.IsPaused != originalPaused.Value) Game.Instance.IsPaused = originalPaused.Value;
             yield return Seconds(0.5f);
         }
