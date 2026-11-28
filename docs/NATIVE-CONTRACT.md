@@ -34,11 +34,21 @@ view moves gameplay position and the rendered model together, and ordinary movem
 ## Selected approach (PR A)
 
 One authoritative `FlightController` per game session owns the carrier for participating units and is its only
-writer while it owns them: takeoff writes the altitude and calls the engine's own placement; landing writes 0 and
-re-places. It never takes off over a non-zero foreign value and yields (without writing) if another writer changes
-the carrier. Every release path restores only what Flight wrote: landing, loader disable, unload, area unloading,
-an exception in a Flight operation (including a placement that fails after writing), and a unit leaving the scene.
-No Harmony patch is needed for elevation itself.
+writer while it owns them: takeoff writes the altitude and calls the engine's own placement; landing writes the
+carrier value found at takeoff and re-places. It never takes off over a non-zero foreign value and yields (without
+writing) if another writer changes the carrier, including in the gap after a failed placement. Every release path
+restores exactly what Flight wrote: landing, loader disable, unload, area unloading, an exception in a Flight
+operation (including a placement that fails after writing), a missing view (the carrier is restored on the surviving
+entity and placement follows when a view returns) and a unit leaving the game. A release keeps its record until both
+the carrier and the placement are restored, and the product's own per-frame host retries it; unloading the mod is
+refused while one is pending. No Harmony patch is needed for elevation itself.
+
+Native observation (run `20261128T051934Z`): raised to 3 m, carrier, entity and view agree to 0.0001 m, the rendered
+model's lowest point rises from −0.13 m to 2.89 m above the surface, and the only position writer during takeoff,
+sweep and landing is the engine placement called by Flight (`UnitFlightBody.Place`); the 6 s idle hold has no writer
+call at all; grounded moves are written by the native agent (`UnitMovementAgent.TickMovement`). On this area's planar
+navmesh, `ObstacleAnalyzer.GetNearestNode` keeps the query's height, so the nearest-node anchor of the raised unit is
+at its raised Y rather than on the ground.
 
 ## Attack/range query path
 
