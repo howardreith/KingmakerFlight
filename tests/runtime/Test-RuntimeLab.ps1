@@ -178,9 +178,9 @@ function Invoke-ArrivalOrder($winnerLab, [string] $Winner, $loserLab, [string] $
 }
 
 # A record as another writer would leave it (a dead or live holder, another lab, or the owner's own file).
-function Set-ReservationRecord($lab, [string] $Holder, [int] $HolderProcessId, [string] $HolderStartUtc, [string] $RunId = 'elsewhere') {
+function Set-ReservationRecord($lab, [string] $Holder, [int] $HolderProcessId, [string] $HolderStartUtc, [string] $RunId = 'elsewhere', [string] $LabRoot = $lab.Root) {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $lab.Reservation.RecordPath) | Out-Null
-    Write-JsonFile $lab.Reservation.RecordPath ([ordered]@{ protocol = 'kingmaker-native-test-reservation/1'; lab = $Holder; runId = $RunId; purpose = 'stand-in'
+    Write-JsonFile $lab.Reservation.RecordPath ([ordered]@{ protocol = 'kingmaker-native-test-reservation/1'; lab = $Holder; labRoot = $LabRoot; runId = $RunId; purpose = 'stand-in'
         token = [guid]::NewGuid().ToString('N'); holderProcessId = $HolderProcessId; holderStartUtc = $HolderStartUtc; host = $env:COMPUTERNAME; createdUtc = (Get-Date).ToUniversalTime().ToString('o') })
 }
 
@@ -334,7 +334,7 @@ try {
         Assert-That (-not (Test-Path -LiteralPath $lab.Reservation.RecordPath)) 'the adopted reservation was not released after restoration'
     }
 
-    Test-Case 'recovery never adopts another lab''s abandoned reservation or a live holder''s' {
+    Test-Case 'recovery never adopts another lab''s, another Flight root''s or a live holder''s reservation' {
         param($lab)
         Set-ReservationRecord $lab 'KingmakerMountedCombat' (Get-DeadProcessId) '2020-01-01T00:00:00.0000000Z' 'kmc-run'
         $bytes = Get-Sha256 $lab.Reservation.RecordPath
@@ -342,6 +342,8 @@ try {
         Assert-That ((Get-Sha256 $lab.Reservation.RecordPath) -eq $bytes) 'the foreign record was changed'
         Set-ReservationRecord $lab 'KingmakerFlight' $PID ((Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o')) 'live'
         Assert-Throws { Invoke-Recovery $lab } 'reserved by KingmakerFlight run live' 'recovery over a live holder'
+        Set-ReservationRecord $lab 'KingmakerFlight' (Get-DeadProcessId) '2020-01-01T00:00:00.0000000Z' 'other-root' (Join-Path $root 'another-flight-lab')
+        Assert-Throws { Invoke-Recovery $lab } 'reserved by KingmakerFlight run other-root' 'recovery over another Flight lab root''s record'
     }
 
     Test-Case 'an unresolved run keeps the reservation until recovery confirms restoration' {

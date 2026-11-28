@@ -504,8 +504,8 @@ function Test-ReservationHolderAlive($record) {
 
 # Reserves the shared Kingmaker native-test resources for this Flight transaction, or refuses with the holder. A present
 # record means reserved whoever wrote it and whether or not its writer still runs: an abandoned reservation is not proof
-# that its transaction restored. Only recovery adopts a record, and only Flight's own record whose launcher is gone
-# (Invoke-Recovery then restores through the journal before anything is admitted).
+# that its transaction restored. Only recovery adopts a record, and only this Flight lab root's own record whose
+# launcher is gone (Invoke-Recovery then restores through the journal before anything is admitted).
 function Enter-NativeReservation($lab, [string] $RunId, [string] $Purpose, [switch] $Recovery) {
     $convention = $lab.Reservation
     return Invoke-UnderReservationMutex $convention {
@@ -514,13 +514,15 @@ function Enter-NativeReservation($lab, [string] $RunId, [string] $Purpose, [swit
         Assert-NoReparsePoints $directory 'Reservation directory'
         $existing = Read-ReservationRecord $convention
         if ($existing) {
-            $adoptable = $Recovery -and $existing.lab -eq $script:ReservationLab -and -not (Test-ReservationHolderAlive $existing)
+            # Only this lab root's own record: another Flight checkout on the machine has its own journal to recover.
+            $sameRoot = ($existing.PSObject.Properties.Name -contains 'labRoot') -and ([string] $existing.labRoot -eq [string] $lab.Root)
+            $adoptable = $Recovery -and $existing.lab -eq $script:ReservationLab -and $sameRoot -and -not (Test-ReservationHolderAlive $existing)
             if (-not $adoptable) {
                 throw "Kingmaker native-test resources are reserved by $($existing.lab) run $($existing.runId) ($($existing.purpose); process $($existing.holderProcessId); since $($existing.createdUtc)); $($convention.RecordPath)"
             }
         }
         $record = [ordered]@{
-            protocol = $script:ReservationProtocol; lab = $script:ReservationLab; runId = $RunId; purpose = $Purpose
+            protocol = $script:ReservationProtocol; lab = $script:ReservationLab; labRoot = [string] $lab.Root; runId = $RunId; purpose = $Purpose
             token = [guid]::NewGuid().ToString('N'); holderProcessId = $PID
             holderStartUtc = (Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o'); host = $env:COMPUTERNAME
             createdUtc = (Get-Date).ToUniversalTime().ToString('o')
