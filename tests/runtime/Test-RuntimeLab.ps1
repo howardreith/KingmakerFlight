@@ -116,11 +116,12 @@ function New-StagedRun($lab, [string] $Name, [switch] $WithBackup) {
 }
 
 # Reservation contenders: separate processes running Flight's actual admission (tests/runtime/ReservationContender.ps1).
-function Start-ReservationContender($lab, [string] $Name, [string] $Signals) {
+function Start-ReservationContender($lab, [string] $Name, [string] $Signals, [switch] $Barrier) {
     $labFile = Join-Path $Signals "$Name.lab.json"
     $lab | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $labFile -Encoding UTF8
     $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $PSScriptRoot 'ReservationContender.ps1') + '"'),
         '-LabFile', ('"' + $labFile + '"'), '-Name', $Name, '-Signals', ('"' + $Signals + '"'))
+    if ($Barrier) { $arguments += '-Barrier' }
     $process = Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -WindowStyle Hidden -PassThru
     $contenders.Add($process)
     return $process
@@ -286,12 +287,34 @@ try {
         Assert-That ((Get-Sha256 $lab.Reservation.RecordPath) -eq $bytes) 'the foreign record was changed'
     }
 
+    Test-Case 'malformed or case-changed reservation records refuse and keep their bytes' {
+        param($lab)
+        $base = [ordered]@{ protocol = 'kingmaker-native-test-reservation/1'; lab = 'KingmakerFlight'; labRoot = $lab.Root; runId = 'm'; purpose = 'stand-in'
+            token = ('a' * 32); holderProcessId = 4; holderStartUtc = '2020-01-01T00:00:00.0000000Z'; host = 'x'; createdUtc = 'x' }
+        $variants = @(@{ protocol = 'Kingmaker-Native-Test-Reservation/1' }, @{ holderProcessId = 'not a number' }, @{ holderProcessId = -1 }, @{ token = 'short' }, @{ lab = 42 })
+        foreach ($variant in $variants) {
+            $record = [ordered]@{}
+            foreach ($key in $base.Keys) { $record[$key] = $base[$key] }
+            foreach ($key in $variant.Keys) { $record[$key] = $variant[$key] }
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $lab.Reservation.RecordPath) | Out-Null
+            Write-JsonFile $lab.Reservation.RecordPath $record
+            $bytes = Get-Sha256 $lab.Reservation.RecordPath
+            $label = @($variant.Keys) -join ','
+            Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'malformed' "entry over a bad $label"
+            Assert-Throws { Invoke-Recovery $lab } 'malformed' "recovery over a bad $label"
+            Assert-That ((Get-Sha256 $lab.Reservation.RecordPath) -eq $bytes) "the record with a bad $label was changed"
+        }
+        # A live PID whose recorded start time cannot be parsed counts as alive: never adopted.
+        Set-ReservationRecord $lab 'KingmakerFlight' $PID 'not a time' 'live-garbled'
+        Assert-Throws { Invoke-Recovery $lab } 'reserved by KingmakerFlight run live-garbled' 'recovery over a live PID with an unparsable start time'
+    }
+
     Test-Case 'an unreadable reservation record refuses and is left for the owner' {
         param($lab)
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $lab.Reservation.RecordPath) | Out-Null
         Set-Content -LiteralPath $lab.Reservation.RecordPath -Value 'not json'
-        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'unreadable or of an unknown protocol' 'entry over an unreadable record'
-        Assert-Throws { Invoke-Recovery $lab } 'unreadable or of an unknown protocol' 'recovery over an unreadable record'
+        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'unreadable, malformed or of an unknown protocol' 'entry over an unreadable record'
+        Assert-Throws { Invoke-Recovery $lab } 'unreadable, malformed or of an unknown protocol' 'recovery over an unreadable record'
         Assert-That ((Get-Content -LiteralPath $lab.Reservation.RecordPath -Raw).Trim() -eq 'not json') 'the record was changed'
     }
 
@@ -310,12 +333,23 @@ try {
         $signals = Join-Path $root 'signals'
         New-Item -ItemType Directory -Force -Path $signals | Out-Null
         foreach ($round in 1..3) {
-            [void] (Start-ReservationContender $lab "X$round" $signals)
-            [void] (Start-ReservationContender $peer "Y$round" $signals)
+            # Both contenders are started and ready before a shared barrier releases them together.
+            Remove-Item -LiteralPath (Join-Path $signals 'start') -Force -ErrorAction SilentlyContinue
+            [void] (Start-ReservationContender $lab "X$round" $signals -Barrier)
+            [void] (Start-ReservationContender $peer "Y$round" $signals -Barrier)
+            [void] (Wait-Signal $signals "X$round" @('ready'))
+            [void] (Wait-Signal $signals "Y$round" @('ready'))
+            Set-Content -LiteralPath (Join-Path $signals 'start') -Value 'go'
             $x = Wait-Signal $signals "X$round" @('prepare', 'refused')
             $y = Wait-Signal $signals "Y$round" @('prepare', 'refused')
             Assert-That (@(@($x.What, $y.What) | Where-Object { $_ -eq 'prepare' }).Count -eq 1) "round ${round}: $($x.What) / $($y.What)"
             $winner = if ($x.What -eq 'prepare') { "X$round" } else { "Y$round" }
+            $loser = if ($x.What -eq 'prepare') { $y } else { $x }
+            $loserName = if ($x.What -eq 'prepare') { "Y$round" } else { "X$round" }
+            $loserLab = if ($x.What -eq 'prepare') { $peer } else { $lab }
+            Assert-That ($loser.Text -like "*reserved by KingmakerFlight run contender-$winner*") "round ${round}: the loser was refused for another reason: $($loser.Text)"
+            Assert-That (@(Get-ChildItem -LiteralPath (Join-Path $loserLab.GameCopy 'Mods') -Filter "$loserName.*").Count -eq 0 -and -not (Test-Path -LiteralPath $loserLab.Lock)) "round ${round}: the loser mutated its lab"
+
             foreach ($phase in @('prepare', 'run', 'restore')) {
                 [void] (Wait-Signal $signals $winner @($phase))
                 Send-Go $signals $winner $phase

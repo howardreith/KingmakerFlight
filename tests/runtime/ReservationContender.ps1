@@ -2,7 +2,9 @@
 param(
     [Parameter(Mandatory = $true)][string] $LabFile,
     [Parameter(Mandatory = $true)][string] $Name,
-    [Parameter(Mandatory = $true)][string] $Signals
+    [Parameter(Mandatory = $true)][string] $Signals,
+    # Announce <Name>.ready, then wait at the shared start barrier (<Signals>\start) before admission.
+    [switch] $Barrier
 )
 
 # A disposable contender for tests/runtime/Test-RuntimeLab.ps1: a separate process that runs Flight's actual admission
@@ -16,6 +18,14 @@ function Write-Signal([string] $What, [string] $Text = '') {
     Set-Content -LiteralPath (Join-Path $Signals "$Name.$What") -Value $Text
 }
 
+if ($Barrier) {
+    Write-Signal 'ready'
+    $until = (Get-Date).AddSeconds(60)
+    while (-not (Test-Path -LiteralPath (Join-Path $Signals 'start'))) {
+        if ((Get-Date) -gt $until) { Write-Signal 'refused' 'no start signal'; exit 4 }
+        Start-Sleep -Milliseconds 1
+    }
+}
 try { $held = Enter-RuntimeTransaction $lab "contender $Name" -RunId "contender-$Name" }
 catch {
     Write-Signal 'refused' $_.Exception.Message

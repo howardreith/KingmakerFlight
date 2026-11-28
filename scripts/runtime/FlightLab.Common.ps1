@@ -483,23 +483,39 @@ function Invoke-UnderReservationMutex($convention, [scriptblock] $Body) {
     }
 }
 
-# The lease record, or $null when the resources are free. A record that is unreadable or of another protocol is
-# ambiguous: it refuses, and no participant ever removes it.
+# The lease record, or $null when the resources are free. A record that is unreadable, of another protocol (compared
+# exactly) or missing a well-formed required field is ambiguous: it refuses, and no participant ever removes it.
 function Read-ReservationRecord($convention) {
     if (-not (Test-Path -LiteralPath $convention.RecordPath)) { return $null }
     $record = $null
-    try { $record = Get-Content -LiteralPath $convention.RecordPath -Raw | ConvertFrom-Json } catch { }
-    if (-not $record -or -not ($record.PSObject.Properties.Name -contains 'protocol') -or $record.protocol -ne $script:ReservationProtocol) {
-        throw "The Kingmaker native-test reservation record is unreadable or of an unknown protocol; it is left for the owner: $($convention.RecordPath)"
+    try { $record = [IO.File]::ReadAllText($convention.RecordPath, [Text.UTF8Encoding]::new($false, $true)) | ConvertFrom-Json } catch { }
+    $valid = $false
+    if ($record -is [pscustomobject]) {
+        $names = @($record.PSObject.Properties.Name)
+        $valid = @(@('protocol', 'lab', 'runId', 'token', 'holderProcessId', 'holderStartUtc') | Where-Object { $names -notcontains $_ }).Count -eq 0
+        if ($valid) {
+            $valid = ($record.protocol -is [string]) -and ($record.protocol -ceq $script:ReservationProtocol) -and
+                ($record.lab -is [string]) -and ($record.lab -cmatch '^[A-Za-z][A-Za-z0-9.-]{0,63}$') -and
+                ($record.token -is [string]) -and ($record.token -cmatch '^[0-9a-f]{32}$') -and
+                (($record.holderProcessId -is [int]) -or ($record.holderProcessId -is [long])) -and ($record.holderProcessId -gt 0) -and
+                ($record.holderStartUtc -is [string])
+        }
+    }
+    if (-not $valid) {
+        throw "The Kingmaker native-test reservation record is unreadable, malformed or of an unknown protocol; it is left for the owner: $($convention.RecordPath)"
     }
     return $record
 }
 
-# Whether the process that wrote a record is still running (same PID and same start time, so a reused PID is not it).
+# Whether the process that wrote a record may still be running. Gone only when no process has that PID, or one does but
+# demonstrably started at another time (a reused PID); an unparsable start time or an inconclusive lookup counts as
+# alive.
 function Test-ReservationHolderAlive($record) {
     $process = Get-Process -Id ([int] $record.holderProcessId) -ErrorAction SilentlyContinue
     if (-not $process) { return $false }
-    try { return ($process.StartTime.ToUniversalTime().ToString('o') -eq [string] $record.holderStartUtc) } catch { return $true }
+    $recorded = [datetime]::MinValue
+    if (-not [datetime]::TryParseExact([string] $record.holderStartUtc, 'o', [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind, [ref] $recorded)) { return $true }
+    try { return ($process.StartTime.ToUniversalTime() -eq $recorded.ToUniversalTime()) } catch { return $true }
 }
 
 # Reserves the shared Kingmaker native-test resources for this Flight transaction, or refuses with the holder. A present
@@ -516,7 +532,7 @@ function Enter-NativeReservation($lab, [string] $RunId, [string] $Purpose, [swit
         if ($existing) {
             # Only this lab root's own record: another Flight checkout on the machine has its own journal to recover.
             $sameRoot = ($existing.PSObject.Properties.Name -contains 'labRoot') -and ([string] $existing.labRoot -eq [string] $lab.Root)
-            $adoptable = $Recovery -and $existing.lab -eq $script:ReservationLab -and $sameRoot -and -not (Test-ReservationHolderAlive $existing)
+            $adoptable = $Recovery -and $existing.lab -ceq $script:ReservationLab -and $sameRoot -and -not (Test-ReservationHolderAlive $existing)
             if (-not $adoptable) {
                 throw "Kingmaker native-test resources are reserved by $($existing.lab) run $($existing.runId) ($($existing.purpose); process $($existing.holderProcessId); since $($existing.createdUtc)); $($convention.RecordPath)"
             }
@@ -542,14 +558,14 @@ function Enter-NativeReservation($lab, [string] $RunId, [string] $Purpose, [swit
 function Test-NativeReservationHeld($lab, $reservation) {
     if (-not $reservation) { return $false }
     try { $record = Read-ReservationRecord $lab.Reservation } catch { return $false }
-    return ($null -ne $record -and $record.lab -eq $script:ReservationLab -and $record.token -eq $reservation.token)
+    return ($null -ne $record -and $record.lab -ceq $script:ReservationLab -and $record.token -ceq $reservation.token)
 }
 
 # Releases this transaction's reservation. A record that is no longer its own is left alone and reported.
 function Exit-NativeReservation($lab, $reservation) {
     Invoke-UnderReservationMutex $lab.Reservation {
         $record = Read-ReservationRecord $lab.Reservation
-        if (-not $record -or $record.lab -ne $script:ReservationLab -or $record.token -ne $reservation.token) {
+        if (-not $record -or $record.lab -cne $script:ReservationLab -or $record.token -cne $reservation.token) {
             $holder = if ($record) { "$($record.lab) run $($record.runId)" } else { 'nobody' }
             throw "The Kingmaker native-test reservation is no longer this transaction's (now: $holder); it is left alone."
         }
