@@ -36,7 +36,7 @@ function Get-KingmakerConfiguration([string] $PropsPath = (Join-Path $script:Rep
         # compiler baseline or the derived managed directory.
         [xml] $xml = Get-Content -LiteralPath $props -Raw
         $elements = @($xml.DocumentElement.ChildNodes | Where-Object { $_.NodeType -eq 'Element' })
-        $children = if ($elements.Count -eq 1 -and $elements[0].LocalName -eq 'PropertyGroup') { @($elements[0].ChildNodes | Where-Object { $_.NodeType -eq 'Element' }) } else { @() }
+        $children = @(if ($elements.Count -eq 1 -and $elements[0].LocalName -eq 'PropertyGroup') { $elements[0].ChildNodes | Where-Object { $_.NodeType -eq 'Element' } })
         $conditioned = @(@($elements) + @($children) | Where-Object { $_.Attributes -and $_.Attributes['Condition'] }).Count -gt 0
         if ($xml.DocumentElement.LocalName -ne 'Project' -or $elements.Count -ne 1 -or $children.Count -ne 1 -or $children[0].LocalName -ne 'KingmakerInstallDir' -or $conditioned) {
             throw 'GamePath.props may set only KingmakerInstallDir (one PropertyGroup, one property, no conditions); the managed directory and compiler settings are fixed by the build.'

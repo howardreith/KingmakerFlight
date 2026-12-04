@@ -43,7 +43,7 @@ namespace KingmakerFlight.Tests
 
         public static void IsolationChecksActualDestinationsOnPathBoundaries()
         {
-            const string low = @"C:\Users\u\AppData\LocalLow";
+            const string low = @"D:\Profile\AppData\LocalLow";
             const string ev = @"C:\Lab\evidence\native\r1";
             const string prof = @"C:\Lab\runtime-profiles\r1";
             Assert.Null(ScenarioChecks.IsolationMismatch(low + @"\KMFlightTest\Pathfinder Kingmaker", ev + @"\player.log", low, "KMFlightTest", "Pathfinder Kingmaker", ev, prof, prof + @"\Saved Games", prof + @"\Areas"), "a correct layout");
