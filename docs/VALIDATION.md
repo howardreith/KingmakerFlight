@@ -48,7 +48,8 @@ identity, restoration) into the gate log.
   process the test-only harness redirects the game's persistent-data root, saves and area cache to a run-owned profile
   (which must be inside the lab, link-free and outside the owner's data), blocks Steam remote-storage replication (whose
   local mirror is shared with the owner's install), and fails closed if Unity's persistent-data or log path resolves into
-  the owner's profile. Runs never save. (Sprint 1 found the `app.info` log path the hard way: one early run overwrote the
+  the owner's profile. Scenario runs never save; only the supervised fixture tool (`s00-make-fixture`, below) writes
+  one save, and only into its own run profile. (Sprint 1 found the `app.info` log path the hard way: one early run overwrote the
   owner's player log before it was stopped; see `docs/evidence/S01-A-NATIVE.md`.)
 - **Exclusive ownership:** every runtime operation (scenario, copy preparation, recovery) first acquires the neutral
   Kingmaker native-test reservation (`docs/NATIVE-RESERVATION.md`: a lease record under `%ProgramData%` written only
@@ -59,7 +60,9 @@ identity, restoration) into the gate log.
   journal remains) the reservation stays too. Each run records whether it released its lock and reservation, and the
   native gate fails a run that did not. Exclusion against another lab holds only where that lab's entrypoints
   implement the same protocol; entrypoints that do not are nonparticipating and must not be used during a Flight run
-  (the participating entrypoints and their activation are recorded in the sprint evidence). In addition, Flight still
+  (Flight's own preparation, scenario and recovery entrypoints implement it; no sibling lab entrypoint is known to
+  participate, so Flight native evidence is serialized Flight-only operation: sibling native launchers, recovery commands
+  and process-spawning suites are not used during Flight transactions, coordinated by agreement between the sessions). In addition, Flight still
   refuses on any game or loader process other than its own and on a present sibling lock file (optional checks; a
   missing sibling lab is the normal standalone configuration), at entry, immediately before launch, every two seconds
   while its game runs and before restoration compares owner state; losing the reservation counts as contention. Any
@@ -125,7 +128,7 @@ identity, restoration) into the gate log.
   reserved and restored copy: a new vanilla campaign started as the game's own `MainMenu.FastStartNewGame` does with a
   melee-armed pregenerated character, ordinary play reached (cutscenes awaited, dialogue ended without a choice), a second
   melee-armed pregenerated character recruited through the game's own `EntityCreator.RecruitNPC`, and one manual save
-  written into the run profile; the save is copied into `<lab>ixtures` by hand. This is the only run that saves, and only
+  written into the run profile; the save is copied into `<lab>\fixtures` by hand. This is the only run that saves, and only
   into its own run profile. (The DESKTOP Sprint 1 runs used an owner-created SpiderCave save that is not on DATA.)
 - **Evidence:** `<lab>\evidence\native\<runId>\` (local; not committed): run summary bound to commit, DLL hash/MVID and
   harness hash; timeline; per-check results with engine observations; per-stage writer trace; screenshots; transition

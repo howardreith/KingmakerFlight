@@ -1,4 +1,8 @@
+using Kingmaker.Blueprints;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic.Abilities.Components;
+using Kingmaker.UnitLogic.Commands;
+using Kingmaker.UnitLogic.Parts;
 using KingmakerFlight.Core;
 
 namespace KingmakerFlight.Native
@@ -32,5 +36,23 @@ namespace KingmakerFlight.Native
         public void WriteCarrier(float metres) => Unit.FlyHeight = metres;
 
         public void Place() => Unit.View.ForcePlaceAboveGround();
+
+        /// <summary>
+        /// The engine's only other writers of <see cref="UnitEntityData.FlyHeight"/>, detected on this unit:
+        /// <c>UnitInPitController</c> acts on every unit that has a <see cref="UnitPartInPit"/> (falling in, lying in,
+        /// climbing out of a pit), and <see cref="AbilityCustomFly"/> writes the caster's height while its ability runs,
+        /// that is while the unit's standard command is a started, unfinished <see cref="UnitUseAbility"/> of an ability
+        /// with that component (the command lasts until the ability's engage-unit delivery has ended).
+        /// </summary>
+        public bool NativeWriterActive
+        {
+            get
+            {
+                if (!Exists) return false;
+                if (Unit.Get<UnitPartInPit>() != null) return true;
+                var ability = Unit.Commands?.Standard as UnitUseAbility;
+                return ability != null && ability.IsStarted && !ability.IsFinished && ability.Spell?.Blueprint.GetComponent<AbilityCustomFly>() != null;
+            }
+        }
     }
 }

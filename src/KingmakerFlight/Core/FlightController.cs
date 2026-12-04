@@ -28,6 +28,13 @@ namespace KingmakerFlight.Core
 
         /// <summary>Has the engine place the unit on its reference surface at the current carrier value (needs a view).</summary>
         void Place();
+
+        /// <summary>
+        /// True while one of the engine's own height writers is acting on this unit (for example a pit holding it, or a
+        /// flight ability moving it). Such a writer may write any value, including exactly the one this controller wrote,
+        /// so the carrier's value alone cannot reveal it.
+        /// </summary>
+        bool NativeWriterActive { get; }
     }
 
     public enum ReleaseReason
@@ -133,9 +140,11 @@ namespace KingmakerFlight.Core
     /// <summary>
     /// The single authoritative flight state: which units this mod holds airborne and at what altitude. It is the only
     /// writer of their native height while it owns them. It never overrides a value another writer put there: it refuses
-    /// to take off over a foreign height, and if the carrier changes under it, it relinquishes ownership. Every release
-    /// restores exactly the carrier value found at takeoff and keeps the unit's record until the carrier and the
-    /// engine's placement are both restored, retrying each frame if a step fails or the view is missing.
+    /// to take off over a foreign height or while a native writer acts on the unit, and if the carrier changes under it or
+    /// a native writer starts acting on the unit (even at exactly this controller's value), it relinquishes ownership
+    /// without writing. Every release restores exactly the carrier value found at takeoff and keeps the unit's record
+    /// until the carrier and the engine's placement are both restored, retrying each frame if a step fails or the view is
+    /// missing.
     /// </summary>
     public sealed class FlightController
     {
@@ -181,6 +190,7 @@ namespace KingmakerFlight.Core
             if (body == null || !body.Exists || !body.CanPlace) return "the unit is not in the loaded scene";
             if (owned.TryGetValue(body.Id, out FlightRecord existing)) return existing.Releasing.HasValue ? "the unit's previous landing has not finished" : "the unit is already airborne";
             if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
+            if (body.NativeWriterActive) return "a native writer (a pit or a flight ability) is acting on the unit's height";
             float baseline = body.NativeHeight;
             // The carrier reads back exactly what was written: any value but an exact zero, however small, is another
             // writer's height (and NaN is never ground).
@@ -292,6 +302,15 @@ namespace KingmakerFlight.Core
                 return false;
             }
 
+            if (record.Body.NativeWriterActive)
+            {
+                // A native writer acts on the unit: it owns the carrier whatever value it holds (possibly exactly ours), so
+                // nothing is written or placed, even on a view loss or a fault.
+                owned.Remove(record.Body.Id);
+                Raise(record.Body.Id, "released", record.Altitude, ReleaseReason.ForeignWriter + " active: a native writer is acting on the unit's height, left unchanged");
+                return false;
+            }
+
             if (!record.Body.CanPlace)
             {
                 // The entity survives out of the scene or without a view: restore its carrier now; placement follows
@@ -333,6 +352,15 @@ namespace KingmakerFlight.Core
                 owned.Remove(body.Id);
                 Raise(body.Id, "released", record.Altitude, reason + "; entity gone, nothing written");
                 return ReleaseOutcome.Dropped;
+            }
+
+            if (body.NativeWriterActive)
+            {
+                // A native writer acting on the unit has taken over, whatever value the carrier holds: neither the carrier
+                // nor the placement is touched (as for a foreign value).
+                owned.Remove(body.Id);
+                Raise(body.Id, "released", record.Altitude, reason + "; a native writer is acting on the unit's height, left unchanged");
+                return ReleaseOutcome.Yielded;
             }
 
             if (!record.PlacementPending)

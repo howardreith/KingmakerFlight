@@ -21,8 +21,8 @@ namespace KingmakerFlight.RuntimeHarness
     /// <summary>
     /// S01-A native scenario: load the fixture in the isolated profile, record window-message input, then raise one humanoid with
     /// the product, hold, sweep altitude while querying the native melee path, land, and verify ordinary grounded movement
-    /// plus every interruption release (disable, fault, foreign writer, area unload, repeated cycles). Each check passes
-    /// only on measured preconditions and outcomes (ScenarioChecks). Stage observations and the writer trace are recorded
+    /// plus every interruption release (disable, fault, foreign writer, area unload, repeated cycles, the loader's unload).
+    /// Each check passes only on measured preconditions and outcomes (ScenarioChecks). Stage observations and the writer trace are recorded
     /// for review. The "s01a-teardown" variant aborts right after a confirmed takeoff to prove the harness teardown; the
     /// "s01a-deadline" variant stays airborne until the host's deadline stops it, proving release at expiry.
     /// </summary>
@@ -45,6 +45,9 @@ namespace KingmakerFlight.RuntimeHarness
         private bool? originalProductActive;
         private readonly HarnessChange<bool> pauseChange = new HarnessChange<bool>();
         private readonly HarnessChange<bool> activationChange = new HarnessChange<bool>();
+        // Set once the harness invoked the product's registered unload callback: the product is inert afterwards and
+        // teardown must not re-enable it.
+        private bool unloaded;
         /// <summary>Set by the host: brings its deadline forward (the deadline proof).</summary>
         public Action<DateTime> ShortenDeadline;
         private bool recording;
@@ -275,27 +278,44 @@ namespace KingmakerFlight.RuntimeHarness
             catch (Exception exception) { record["preObservation"] = "failed: " + exception.Message; }
 
             Attempt(record, "removeHarnessPatches", () => harmony.UnpatchAll(harmony.Id));
-            // The product's release of the participant is always attempted (a no-op when the product holds nothing).
+            // The product's release of the participant is always attempted (a no-op when the product holds nothing; after
+            // the product was unloaded it has no controller and returns false).
             if (product != null && flyer != null) Attempt(record, "productLanding", () => record["productLanded"] = product.Land(flyer));
-            if (product != null)
+            record["unloaded"] = unloaded;
+            if (product != null && unloaded)
+            {
+                // The product was unloaded through its registered callback: re-enabling it would revive an unloaded mod.
+                record["restoreProductActivation"] = "skipped: the product was unloaded";
+            }
+            else if (product != null)
             {
                 Attempt(record, "restoreProductActivation", () =>
                 {
-                    // Only a change the harness made and that still stands is undone (to the value seen before it).
+                    // Only a change the harness made and that still stands is undone (to the value seen before it), and
+                    // the undo is read back: a state that did not return to the captured value is a teardown error.
                     bool undo = activationChange.ShouldUndo(product.Active);
                     if (undo) product.SetEnabled(activationChange.Before);
+                    bool active = product.Active;
                     record["productActivationUndone"] = undo;
-                    record["productActive"] = product.Active;
+                    record["productActive"] = active;
+                    if (undo)
+                    {
+                        bool restored = active == activationChange.Before;
+                        record["productActivationRestoredToCaptured"] = restored;
+                        if (!restored) throw new InvalidOperationException("product activation read back " + active + " after the undo; captured " + activationChange.Before);
+                        activationChange.Settled();
+                    }
                 });
             }
 
             Attempt(record, "restoreHarnessCarrier", () => record["harnessCarrierRestored"] = RestoreHarnessCarrier());
+            bool pauseUndone = false;
             Attempt(record, "restorePause", () =>
             {
                 bool undo = pauseChange.ShouldUndo(Game.Instance.IsPaused);
                 if (undo) Game.Instance.IsPaused = pauseChange.Before;
+                pauseUndone = undo;
                 record["pauseUndone"] = undo;
-                record["paused"] = Game.Instance.IsPaused;
             });
 
             float waited = 0f;
@@ -312,6 +332,24 @@ namespace KingmakerFlight.RuntimeHarness
 
             record["waitedForPendingSeconds"] = waited;
             if (countFailures.Count > 0) record["countReadFailures"] = countFailures;
+
+            // The game applies a pause change through its mode stack, so the undo is read back after a bounded wait; a
+            // pause that did not return to the captured value is a teardown error.
+            if (pauseUndone)
+            {
+                for (float w = 0f; w < 2f && PausedNow() != pauseChange.Before; w += 0.1f) yield return new WaitForSecondsRealtime(0.1f);
+            }
+
+            Attempt(record, "verifyPause", () =>
+            {
+                bool paused = Game.Instance.IsPaused;
+                record["paused"] = paused;
+                if (!pauseUndone) return;
+                bool restored = paused == pauseChange.Before;
+                record["pauseRestoredToCaptured"] = restored;
+                if (!restored) throw new InvalidOperationException("pause read back " + paused + " after the undo; captured " + pauseChange.Before);
+                pauseChange.Settled();
+            });
             try
             {
                 JObject after = NativeProbe.Unit(flyer, product);
@@ -330,6 +368,12 @@ namespace KingmakerFlight.RuntimeHarness
             catch (Exception) { }
             result["stills"] = evidence.VerifyStills();
             if (result["writerTrace"] == null) result["writerTrace"] = WriterTrace.Snapshot();
+        }
+
+        private static bool? PausedNow()
+        {
+            try { return Game.Instance.IsPaused; }
+            catch (Exception) { return null; }
         }
 
         private static void Attempt(JObject record, string step, Action action)
@@ -402,10 +446,14 @@ namespace KingmakerFlight.RuntimeHarness
             unit.Commands.Run(new UnitMoveTo(target, 0.3f));
             float began = Time.realtimeSinceStartup;
             float maxAbove = 0f;
-            int samples = 0, withoutGround = 0;
+            float maxAbsCarrier = 0f;
+            int samples = 0, withoutGround = 0, carrierSamples = 0;
             bool moved = false, stopped = false;
             while (Time.realtimeSinceStartup - began < 12f)
             {
+                // The carrier on every frame of the move: it must stay exactly 0 throughout (a NaN is kept and fails).
+                maxAbsCarrier = MaxAbs(maxAbsCarrier, unit.FlyHeight);
+                carrierSamples++;
                 float? g = NativeProbe.GroundBelow(unit.Position);
                 if (g.HasValue)
                 {
@@ -428,14 +476,18 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return null;
             }
 
+            float endCarrier = unit.FlyHeight;
+            maxAbsCarrier = MaxAbs(maxAbsCarrier, endCarrier);
+            carrierSamples++;
             float travelled = (unit.Position - start).To2D().magnitude;
             float remaining = (unit.Position - target).To2D().magnitude;
             var data = new JObject { ["label"] = label, ["start"] = NativeProbe.V(start), ["target"] = NativeProbe.V(target), ["end"] = NativeProbe.V(unit.Position), ["moved"] = moved, ["stopped"] = stopped,
-                ["travelled"] = travelled, ["remaining"] = remaining, ["maxDistanceFromSurfaceWhileMoving"] = maxAbove, ["samples"] = samples, ["framesWithoutGround"] = withoutGround, ["flyHeight"] = unit.FlyHeight };
+                ["travelled"] = travelled, ["remaining"] = remaining, ["maxDistanceFromSurfaceWhileMoving"] = maxAbove, ["samples"] = samples, ["framesWithoutGround"] = withoutGround, ["flyHeight"] = endCarrier,
+                ["maxAbsCarrierWhileMoving"] = maxAbsCarrier, ["carrierSamples"] = carrierSamples };
             evidence.Event("grounded-move", data);
             stages.Add(new JObject { ["label"] = "grounded-move-" + label, ["move"] = data });
             Check("grounded move (" + label + "): native move order moved, stopped near its target and stayed on sampled ground",
-                ScenarioChecks.GroundedMove(moved, stopped, samples, withoutGround, maxAbove, travelled, remaining, unit.FlyHeight), data);
+                ScenarioChecks.GroundedMove(moved, stopped, samples, withoutGround, maxAbove, travelled, remaining, maxAbsCarrier), data);
             yield return Seconds(0.5f);
         }
 
@@ -526,6 +578,40 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             Check("repeat: five measured takeoff/land cycles end grounded with nothing owned", allCycles, cycles);
+
+            // 6. The loader unloads the mod while the unit is airborne: the callback the product registered with the
+            // loader (modEntry.OnUnload) is invoked exactly as the loader invokes it. The product is inert afterwards.
+            WriterTrace.Stage("interrupt-unload");
+            bool unloadReady = false;
+            yield return Airborne(reloaded, HoldAltitude, "unload", ok => unloadReady = ok);
+            if (unloadReady)
+            {
+                var unload = new JObject { ["callback"] = product.UnloadCallbackName };
+                bool? returned = null;
+                try
+                {
+                    unloaded = true; // from here on the product may be unloaded: teardown must never re-enable it
+                    result["unloaded"] = true;
+                    returned = product.InvokeRegisteredUnload();
+                }
+                catch (Exception exception)
+                {
+                    unload["error"] = exception.Message;
+                }
+
+                unload["returned"] = returned;
+                yield return Seconds(1f);
+                JObject afterUnload = NativeProbe.Unit(reloaded, product);
+                int records = product.OwnedCount;
+                bool activeAfter = product.Active;
+                unload["after"] = afterUnload;
+                unload["productRecords"] = records;
+                unload["productActive"] = activeAfter;
+                stages.Add(new JObject { ["label"] = "unloaded", ["unload"] = unload });
+                Check("interruption: the loader's registered unload callback while airborne lands the unit and unloads",
+                    ScenarioChecks.UnloadLanded(returned, F(afterUnload["flyHeight"]), F(afterUnload["entityAboveSurface"]), F(afterUnload["entityViewDelta"]), records, activeAfter), unload);
+            }
+
             Focus(reloaded);
             yield return Seconds(1f);
             yield return Shot("05-final");
@@ -577,21 +663,47 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            // Progress is recorded before every wait that follows a dispatch, so an interruption cannot lose a dispatched
+            // event: until the sequence is observed complete the recorded status is "fail".
+            RecordWindowInput(foreground, before, first, null, null, null, "first press dispatched; its effect not yet observed");
             yield return Seconds(0.75f);
             bool afterFirst = Game.Instance.IsPaused;
             KeyPress second = null;
-            bool afterSecond = afterFirst;
+            bool? afterSecond = null;
             if (first.Sent)
             {
-                // The second press runs only after a complete first press; a partial first press ends the sequence.
+                // The second press runs only after a complete first press; a partial first press ends the sequence. No
+                // pause change is recorded for it: the harness's first change (to !before) stands until the second
+                // transition is observed, so a second press that does not toggle, or an interruption, leaves that first
+                // change for the undo below or the teardown (to the captured value).
                 second = NativeKeyboard.Press(NativeKeyboard.Space);
-                pauseChange.Record(afterFirst, !afterFirst);
                 second.Press();
+                RecordWindowInput(foreground, before, first, second, afterFirst, null, "second press dispatched; its effect not yet observed");
                 yield return Seconds(0.75f);
                 afterSecond = Game.Instance.IsPaused;
             }
 
+            // The second transition was observed back at the captured value: nothing of the harness's is left standing.
             if (afterSecond == before) pauseChange.Settled();
+            JObject data = RecordWindowInput(foreground, before, first, second, afterFirst, afterSecond, null);
+            // Any dispatched event makes this a pass or a fail, never not_run: a partial, misdirected, unfocused or
+            // unobserved sequence fails.
+            Check("window-message input: key messages posted to the game's own window, while it held the foreground, toggle its native pause binding and back",
+                (string)result["windowInput"]["status"] == "pass", data);
+            if (pauseChange.ShouldUndo(Game.Instance.IsPaused))
+            {
+                Game.Instance.IsPaused = pauseChange.Before;
+                yield return Seconds(0.5f);
+                // Settled only once the undo is observed; otherwise the change still stands and teardown retries it.
+                if (Game.Instance.IsPaused == pauseChange.Before) pauseChange.Settled();
+            }
+
+            yield return Seconds(0.5f);
+        }
+
+        /// <summary>Records the window-input sequence as far as it went (status from <see cref="WindowInputVerdict"/>).</summary>
+        private JObject RecordWindowInput(bool foregroundAtStart, bool before, KeyPress first, KeyPress second, bool? afterFirst, bool? afterSecond, string progress)
+        {
             var presses = new JArray();
             foreach (KeyPress p in new[] { first, second })
             {
@@ -601,21 +713,13 @@ namespace KingmakerFlight.RuntimeHarness
 
             var data = new JObject
             {
-                ["foregroundAtStart"] = foreground, ["gameProcess"] = NativeKeyboard.GameProcess, ["pausedBefore"] = before, ["afterFirstSpace"] = afterFirst, ["afterSecondSpace"] = afterSecond,
+                ["foregroundAtStart"] = foregroundAtStart, ["gameProcess"] = NativeKeyboard.GameProcess, ["pausedBefore"] = before, ["afterFirstSpace"] = afterFirst, ["afterSecondSpace"] = afterSecond,
                 ["presses"] = presses,
             };
-            // Any dispatched event makes this a pass or a fail, never not_run: a partial or unobserved sequence fails.
-            bool passed = first.Sent && second != null && second.Sent && first.RecipientProcess == NativeKeyboard.GameProcess && second.RecipientProcess == NativeKeyboard.GameProcess
-                && afterFirst != before && afterSecond == before;
-            result["windowInput"] = new JObject { ["status"] = passed ? "pass" : "fail", ["kind"] = WindowInputKind, ["data"] = data };
-            Check("window-message input: key messages posted to the game's own window, while it held the foreground, toggle its native pause binding and back", passed, data);
-            if (pauseChange.ShouldUndo(Game.Instance.IsPaused))
-            {
-                Game.Instance.IsPaused = pauseChange.Before;
-                pauseChange.Settled();
-            }
-
-            yield return Seconds(0.5f);
+            var record = new JObject { ["status"] = WindowInputVerdict.Classify(first, second, NativeKeyboard.GameProcess, before, afterFirst, afterSecond), ["kind"] = WindowInputKind, ["data"] = data };
+            if (progress != null) record["progress"] = progress;
+            result["windowInput"] = record;
+            return data;
         }
 
         private JObject Observe(string label, UnitEntityData unit, UnitEntityData ally)
@@ -694,6 +798,13 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         private static bool Near(float a, float b, float tolerance = 0.002f) => Math.Abs(a - b) <= tolerance;
+
+        /// <summary>The larger of a running maximum and |value|; a NaN value makes (and keeps) the result NaN.</summary>
+        private static float MaxAbs(float runningMax, float value)
+        {
+            if (float.IsNaN(runningMax) || float.IsNaN(value)) return float.NaN;
+            return Math.Max(runningMax, Math.Abs(value));
+        }
 
         private static float? F(JToken token) => token == null || token.Type == JTokenType.Null ? (float?)null : (float)token;
 

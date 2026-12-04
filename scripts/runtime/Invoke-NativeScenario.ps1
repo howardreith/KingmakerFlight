@@ -69,6 +69,9 @@ try {
 
         $before = Get-OwnerStateInventory $lab
         Write-JsonFile (Join-Path $evidence 'owner-inventory-before.json') $before
+        # An unreadable owner observation makes the baseline inconclusive: refuse before anything is staged.
+        $unreadable = @($before.Keys | Where-Object { @($before[$_] | Where-Object { $_.EndsWith('<unreadable>') }).Count -gt 0 })
+        if ($unreadable.Count -gt 0) { throw "The owner baseline is inconclusive (unreadable: $($unreadable -join ', ')); nothing was staged." }
         # Byte copies of the owner's small profile files a Unity process could touch, so a leak is restorable.
         Get-ChildItem -LiteralPath $lab.OwnerData -File -Force | Where-Object { $_.Length -le 16MB -and $_.Extension -in @('.txt', '.json', '.log') } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $backup }
 
@@ -119,7 +122,7 @@ try {
             if ($conflicts.Count -gt 0) { $exit.contention = $conflicts -join '; '; break }
             Start-Sleep -Seconds 2
         }
-        if (Test-Path -LiteralPath $resultPath) { [void] $process.WaitForExit(60000) }
+        if (Test-Path -LiteralPath $resultPath) { Wait-GameExit $lab $process $held.Reservation $exit 60 }
     }
     finally {
         if ($process -and -not $process.HasExited) {
@@ -191,3 +194,6 @@ if ($ffmpeg) {
     }
 }
 Get-Content -LiteralPath (Join-Path $evidence 'run-summary.json') -Raw
+# The command's own result follows the transaction verdict (the raw harness outcome stays in the summary's 'result').
+$final = Get-Content -LiteralPath (Join-Path $evidence 'run-summary.json') -Raw | ConvertFrom-Json
+if (-not $final.verdict.passed -or $final.restoration.leak) { exit 1 }

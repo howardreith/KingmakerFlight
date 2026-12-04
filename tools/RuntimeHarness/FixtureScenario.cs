@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Kingmaker;
@@ -138,33 +139,66 @@ namespace KingmakerFlight.RuntimeHarness
 
             // One manual save into the run-owned profile (profile isolation redirected SavePath before the menu).
             // The game saves only in ordinary play (SaveManager.IsSaveAllowed); the prologue can start another dialogue or
-            // cutscene at any moment, so wait for permission (ending a dialogue without a choice) before each attempt.
-            // The game writes the save on its own copy of the SaveInfo, so completion is observed on disk: a new manual save
-            // file in the run profile's save folder whose size has stopped changing.
+            // cutscene at any moment, so wait for permission (ending a dialogue without a choice) before the attempt; a
+            // permission wait that expires fails the attempt and ends the tool (no further attempt). The game writes the
+            // save on its own copy of the SaveInfo, so completion is observed on disk: a new manual save file in the run
+            // profile's save folder whose size has stopped changing. A retry starts only once a previous save can no longer
+            // be in progress (no loading process, the folder's new files unchanged) and none of its files appeared late.
+            // Success is certified only if, after completion, exactly one new save file exists in that folder.
             string saves = Path.Combine(request.ProfileDir, SaveManager.SaveFolderName);
-            var existing = new System.Collections.Generic.HashSet<string>(Directory.GetFiles(saves, "*.zks"), StringComparer.OrdinalIgnoreCase);
+            string[] existing = Directory.GetFiles(saves);
             string path = null;
+            bool stop = false;
             var attempts = new JArray();
             result["saveAttempts"] = attempts;
-            for (int attempt = 1; attempt <= 3 && path == null; attempt++)
+            for (int attempt = 1; attempt <= 3 && path == null && !stop; attempt++)
             {
+                var record = new JObject { ["attempt"] = attempt };
+                attempts.Add(record);
+                if (attempt > 1)
+                {
+                    bool settled = false;
+                    yield return SaveFolderSettled(saves, existing, 60f, ok => settled = ok);
+                    List<string> late = ScenarioChecks.NewFiles(existing, Directory.GetFiles(saves));
+                    record["beforeRetryNewFiles"] = new JArray(late);
+                    if (!settled || late.Count > 0)
+                    {
+                        // A previous save may still be in progress, or it wrote after its observation window: another
+                        // attempt could add a second save, so none is started.
+                        record["outcome"] = settled ? "not started: a previous attempt's save appeared late" : "not started: a previous save may still be in progress";
+                        stop = true;
+                        break;
+                    }
+                }
+
                 float waitedForPermission = 0f;
-                while (waitedForPermission < 120f && !(Game.Instance.CurrentMode == GameModeType.Default && Game.Instance.SaveManager.IsSaveAllowed() && !LoadingProcess.Instance.IsLoadingInProcess))
+                while (waitedForPermission < 120f && !SaveAllowedNow())
                 {
                     if (Game.Instance.CurrentMode == GameModeType.Dialog && waitedForPermission > 0f && waitedForPermission % 5f < 0.5f) Game.Instance.DialogController.StopDialog();
                     waitedForPermission += 0.5f;
                     yield return Seconds(0.5f);
                 }
 
+                record["mode"] = Game.Instance.CurrentMode.ToString();
+                record["saveAllowed"] = Game.Instance.SaveManager.IsSaveAllowed();
+                record["waitedForPermission"] = waitedForPermission;
+                if (!SaveAllowedNow())
+                {
+                    // The game never allowed the save within the wait: the attempt fails and the tool stops.
+                    record["outcome"] = "failed: no save permission within 120 s; no save started, no further attempt";
+                    stop = true;
+                    break;
+                }
+
                 SaveInfo save = Game.Instance.SaveManager.CreateNewSave("FLIGHT_FIXTURE_DATA");
-                var record = new JObject { ["attempt"] = attempt, ["mode"] = Game.Instance.CurrentMode.ToString(), ["saveAllowed"] = Game.Instance.SaveManager.IsSaveAllowed(), ["waitedForPermission"] = waitedForPermission };
                 Game.Instance.SaveGame(save);
+                record["saveStarted"] = true;
                 long lastSize = -1;
                 int stable = 0;
                 for (float saving = 0f; saving < 60f && stable < 4; saving += 0.5f)
                 {
                     yield return Seconds(0.5f);
-                    string written = Directory.GetFiles(saves, "Manual_*FLIGHT_FIXTURE_DATA*.zks").FirstOrDefault(f => !existing.Contains(f));
+                    string written = ScenarioChecks.NewFiles(existing, Directory.GetFiles(saves)).FirstOrDefault(ScenarioChecks.IsFixtureManualSave);
                     long size = written == null ? -1 : new FileInfo(written).Length;
                     stable = written != null && size > 0 && size == lastSize && !LoadingProcess.Instance.IsLoadingInProcess ? stable + 1 : 0;
                     lastSize = size;
@@ -172,13 +206,56 @@ namespace KingmakerFlight.RuntimeHarness
                 }
 
                 record["written"] = path;
-                attempts.Add(record);
+                record["outcome"] = path != null ? "written" : "no completed save observed within 60 s";
             }
 
-            bool saved = path != null && ScenarioChecks.PathInside(path, request.ProfileDir);
-            result["fixtureSave"] = new JObject { ["path"] = path, ["bytes"] = saved ? new FileInfo(path).Length : 0, ["sha256"] = saved ? Evidence.Sha256(path) : null, ["area"] = Game.Instance.CurrentlyLoadedArea?.name };
+            // After completion: the folder no longer changing, then the complete set of new files is recorded.
+            bool folderSettled = false;
+            yield return SaveFolderSettled(saves, existing, 60f, ok => folderSettled = ok);
+            List<string> newFiles = ScenarioChecks.NewFiles(existing, Directory.GetFiles(saves));
+            List<string> newSaves = newFiles.Where(f => f.EndsWith(".zks", StringComparison.OrdinalIgnoreCase)).ToList();
+            bool saved = folderSettled && ScenarioChecks.FixtureSaveCertified(newSaves, path, request.ProfileDir);
+            result["fixtureSave"] = new JObject
+            {
+                ["path"] = path, ["bytes"] = saved ? new FileInfo(path).Length : 0, ["sha256"] = saved ? Evidence.Sha256(path) : null, ["area"] = Game.Instance.CurrentlyLoadedArea?.name,
+                ["folderSettled"] = folderSettled, ["newFiles"] = new JArray(newFiles), ["newSaveFiles"] = new JArray(newSaves),
+            };
             Check("fixture: one manual save written inside the run profile", saved, result["fixtureSave"]);
             result["productEvents"] = new JArray(product.RecentEvents());
+        }
+
+        private static bool SaveAllowedNow() =>
+            Game.Instance.CurrentMode == GameModeType.Default && Game.Instance.SaveManager.IsSaveAllowed() && !LoadingProcess.Instance.IsLoadingInProcess;
+
+        /// <summary>
+        /// Waits (bounded) until no save can still be in progress: no loading process and the save folder's new files
+        /// (names and sizes, temporary files included) unchanged over four consecutive half-second observations.
+        /// </summary>
+        private static IEnumerator SaveFolderSettled(string saves, string[] existing, float limitSeconds, Action<bool> done)
+        {
+            string last = null;
+            int stable = 0;
+            for (float waited = 0f; waited < limitSeconds; waited += 0.5f)
+            {
+                string state = string.Join("|", ScenarioChecks.NewFiles(existing, Directory.GetFiles(saves)).Select(f => f + ":" + SizeOrMissing(f)));
+                stable = !LoadingProcess.Instance.IsLoadingInProcess && state == last ? stable + 1 : 0;
+                last = state;
+                if (stable >= 4)
+                {
+                    done(true);
+                    yield break;
+                }
+
+                yield return Seconds(0.5f);
+            }
+
+            done(false);
+        }
+
+        private static long SizeOrMissing(string file)
+        {
+            try { return new FileInfo(file).Exists ? new FileInfo(file).Length : -1; }
+            catch (IOException) { return -1; }
         }
 
         private static JObject Hands(UnitEntityData unit, string blueprint, float waited)

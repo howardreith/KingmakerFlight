@@ -52,7 +52,19 @@ namespace KingmakerFlight.RuntimeHarness
             try
             {
                 // Isolation before any save-list work: the game must never resolve the owner's profile in a harness run.
-                result["isolation"] = ProfileIsolation.Apply(harmony, request.ProfileDir, request.RunId, request.EvidenceDir);
+                // Unity's in-process company identity (which names its persistent-data and PlayerPrefs locations) must be
+                // exactly the test company; anything else fails closed before anything is redirected.
+                string company = Application.companyName;
+                string companyMismatch = ScenarioChecks.CompanyMismatch(company, ProfileIsolation.TestCompany);
+                if (companyMismatch != null)
+                {
+                    result["isolation"] = new JObject { ["unityCompanyName"] = company, ["failure"] = companyMismatch };
+                    throw new InvalidOperationException("Profile isolation failed: " + companyMismatch);
+                }
+
+                JObject isolation = ProfileIsolation.Apply(harmony, request.ProfileDir, request.RunId, request.EvidenceDir);
+                isolation["unityCompanyName"] = company;
+                result["isolation"] = isolation;
                 evidence.WriteJson("runtime-stage-isolated.json", result);
             }
             catch (Exception exception)

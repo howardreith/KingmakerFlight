@@ -167,6 +167,13 @@ installed loader runtime is UMM 0.33.0.0 (`63e5baf7…`; DESKTOP's copy had 0.33
 messages, not SendInput, deliver keys (see `docs/VALIDATION.md`). The DESKTOP runs above remain the historical record
 for their own candidates; the `041956Z` output-log incident stays disclosed and is not erased by later clean runs.
 
+**Scope of the DATA evidence.** Serialized Flight-only operation: every DATA run held Flight's neutral reservation and
+lock from admission through restoration, and the other Kingmaker sessions on DATA (Gunslinger, Mounted Combat) held
+their native work while Flight announced it held the lane; their entrypoints do not participate in the reservation, so
+exclusion against them rests on that serialization plus Flight's process and lock checks (which end a run on any other
+game or loader process). The entry-script self-tests exercise admission and release against disposable separate-process
+contenders, not sibling labs.
+
 **Fixture on DATA.** The DESKTOP SpiderCave fixture is not available on DATA. At the owner's request a mod-free fixture
 was made by the supervised fixture tool `s00-make-fixture` (run `20261204T140913Z`, verdict passed, owner state
 unchanged): a new vanilla campaign in `JamandisMansionThroneroom` (prologue) with the pregenerated fighter as main

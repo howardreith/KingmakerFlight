@@ -43,6 +43,12 @@ namespace KingmakerFlight.Tests
         public float Surface { get; }
         public float Elevation { get; private set; }
         public int Placements { get; private set; }
+
+        /// <summary>Completed carrier writes by the controller.</summary>
+        public int Writes { get; private set; }
+
+        /// <summary>One of the engine's own height writers (a pit, a flight ability) is acting on the unit.</summary>
+        public bool NativeWriterActive { get; set; }
         public int FailWrites { get; set; }
         public int FailPlacements { get; set; }
 
@@ -71,6 +77,7 @@ namespace KingmakerFlight.Tests
             }
 
             nativeHeight = metres;
+            Writes++;
         }
 
         public void Place()
@@ -615,6 +622,87 @@ namespace KingmakerFlight.Tests
             controller.TryTakeOff(normal, 2f);
             Assert.True(controller.Land(normal), "a normal landing still reports true");
             Assert.True(normal.Grounded, "and grounds the unit");
+        }
+
+        public static void ANativeWriterAtFlightsOwnValueIsYieldedToWithoutWriting()
+        {
+            var body = new FakeBody("ranger", surface: 2f);
+            var events = new List<FlightEvent>();
+            var controller = NewController(events);
+            controller.TryTakeOff(body, 3f);
+            int writes = body.Writes, placements = body.Placements;
+            body.NativeWriterActive = true; // a flight ability starts acting and happens to hold exactly 3 m
+
+            controller.Tick();
+
+            Assert.Equal(0, controller.OwnedCount, "ownership relinquished although the carrier still equals Flight's value");
+            Assert.Equal(3f, body.NativeHeight, "carrier left to the native writer");
+            Assert.Near(5f, body.Elevation, "placement left to the native writer");
+            Assert.Equal(writes, body.Writes, "no carrier write");
+            Assert.Equal(placements, body.Placements, "no placement");
+            Assert.Contains("ForeignWriter", events[events.Count - 1].Detail, "recorded as a takeover");
+        }
+
+        public static void ANativeWriterAtFlightsOwnValueIsYieldedToByLandAndSetAltitude()
+        {
+            var landing = new FakeBody("ranger", surface: 2f);
+            var adjusting = new FakeBody("valerie", surface: 1f);
+            var controller = NewController();
+            controller.TryTakeOff(landing, 3f);
+            controller.TryTakeOff(adjusting, 2f);
+            int landingWrites = landing.Writes, landingPlacements = landing.Placements;
+            int adjustingWrites = adjusting.Writes, adjustingPlacements = adjusting.Placements;
+            landing.NativeWriterActive = true; // a pit captures the unit at exactly Flight's value
+            adjusting.NativeWriterActive = true;
+
+            Assert.True(!controller.Land(landing), "Flight did not ground a unit a native writer holds");
+            Assert.True(controller.TrySetAltitude(adjusting, 4f) != null, "an altitude change under a native writer is refused");
+
+            Assert.Equal(3f, landing.NativeHeight, "landing: carrier left unchanged");
+            Assert.Equal(landingWrites, landing.Writes, "landing: no write");
+            Assert.Equal(landingPlacements, landing.Placements, "landing: no placement");
+            Assert.Equal(2f, adjusting.NativeHeight, "adjusting: carrier left unchanged");
+            Assert.Equal(adjustingWrites, adjusting.Writes, "adjusting: no write");
+            Assert.Equal(adjustingPlacements, adjusting.Placements, "adjusting: no placement");
+            Assert.Equal(0, controller.OwnedCount, "both relinquished");
+        }
+
+        public static void ANativeWriterDuringAPendingPlacementIsYieldedTo()
+        {
+            var body = new FakeBody("ranger", surface: 2f);
+            var controller = NewController();
+            controller.TryTakeOff(body, 3f);
+            body.HasView = false;
+            controller.Tick(); // carrier restored, placement waits for the view
+            Assert.Equal(0f, body.NativeHeight, "carrier restored while the view is missing");
+            int placements = body.Placements;
+            body.NativeWriterActive = true; // a pit captures the unit (carrier still 0, Flight's value)
+            body.HasView = true;
+
+            controller.Tick();
+
+            Assert.Equal(placements, body.Placements, "no placement over the native writer");
+            Assert.Equal(0, controller.OwnedCount, "ownership relinquished");
+        }
+
+        public static void TakeOffIsRefusedWhileANativeWriterIsActive()
+        {
+            var body = new FakeBody("ranger", surface: 2f) { NativeWriterActive = true }; // carrier 0, yet a pit holds it
+            var controller = NewController();
+
+            Assert.True(controller.TryTakeOff(body, 3f) != null, "takeoff accepted under a native writer");
+            Assert.Equal(0f, body.NativeHeight, "nothing written");
+            Assert.Equal(0, body.Writes, "no write");
+            Assert.Equal(0, body.Placements, "no placement");
+            Assert.Equal(0, controller.OwnedCount, "nothing owned");
+
+            body.NativeWriterActive = false; // the writer finished: normal flight is unaffected
+            Assert.Null(controller.TryTakeOff(body, 3f), "takeoff once the writer finished");
+            Assert.Null(controller.TrySetAltitude(body, 4f), "altitude change");
+            controller.Tick();
+            Assert.True(controller.IsAirborne("ranger"), "still owned after upkeep");
+            Assert.True(controller.Land(body), "landing");
+            Assert.True(body.Grounded, "grounded");
         }
 
         public static void LimitsRejectNonPositiveOrInvertedBounds()

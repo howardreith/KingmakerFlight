@@ -71,4 +71,30 @@ namespace KingmakerFlight.RuntimeHarness
             return Sent;
         }
     }
+
+    /// <summary>
+    /// The window-message input verdict over a two-press sequence (press, then press back). Pure logic, covered offline.
+    /// </summary>
+    internal static class WindowInputVerdict
+    {
+        /// <summary>
+        /// "not_run" only when zero events were dispatched by either press (no game window, or no press made); "pass" only
+        /// when both presses were completely dispatched to a window of the game process while the game held the foreground
+        /// (observed true at each press) and the pause state was observed toggled after the first press and back to its
+        /// starting value after the second; anything else that dispatched an event is "fail" (partial, misdirected,
+        /// without the foreground, unobserved, not toggled or not returned).
+        /// </summary>
+        /// <param name="afterFirst">Pause observed after the first press (null when not observed yet).</param>
+        /// <param name="afterSecond">Pause observed after the second press (null when not observed yet).</param>
+        public static string Classify(KeyPress first, KeyPress second, int gameProcess, bool pausedBefore, bool? afterFirst, bool? afterSecond)
+        {
+            int dispatched = (first?.EventsPosted ?? 0) + (second?.EventsPosted ?? 0);
+            if (dispatched == 0) return "not_run";
+            bool pressesOk = first != null && second != null && first.Sent && second.Sent
+                && first.RecipientProcess == gameProcess && second.RecipientProcess == gameProcess
+                && first.ForegroundAtPress == true && second.ForegroundAtPress == true;
+            bool toggledAndBack = afterFirst.HasValue && afterSecond.HasValue && afterFirst.Value != pausedBefore && afterSecond.Value == pausedBefore;
+            return pressesOk && toggledAndBack ? "pass" : "fail";
+        }
+    }
 }

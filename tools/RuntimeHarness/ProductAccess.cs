@@ -66,6 +66,21 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Toggles the product through the loader, as the UMM window does (OnToggle).</summary>
         public void SetEnabled(bool enabled) => Entry.Active = enabled;
 
+        /// <summary>The unload callback the product registered with the loader (declaring type and method), or null.</summary>
+        public string UnloadCallbackName => Entry.OnUnload == null ? null : Entry.OnUnload.Method.DeclaringType?.FullName + "." + Entry.OnUnload.Method.Name;
+
+        /// <summary>
+        /// Invokes the unload callback the product registered with the loader exactly as the loader does when it unloads
+        /// the mod (<c>OnUnload(modEntry)</c>) and returns the callback's result (false: the product refused to unload).
+        /// Afterwards the product is inert.
+        /// </summary>
+        public bool InvokeRegisteredUnload()
+        {
+            Func<UnityModManager.ModEntry, bool> callback = Entry.OnUnload;
+            if (callback == null) throw new InvalidOperationException("KingmakerFlight registered no unload callback with the loader.");
+            return callback(Entry);
+        }
+
         private object Call(string name, params object[] args)
         {
             try

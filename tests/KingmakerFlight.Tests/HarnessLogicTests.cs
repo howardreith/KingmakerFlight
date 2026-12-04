@@ -151,6 +151,10 @@ namespace KingmakerFlight.Tests
             Assert.True(!ScenarioChecks.Grounded(0f, null), "missing surface measurement fails");
             Assert.True(!ScenarioChecks.Grounded(null, 0f), "missing carrier fails");
             Assert.True(!ScenarioChecks.Grounded(3f, 0f), "carrier still raised fails");
+            Assert.True(!ScenarioChecks.Grounded(0.001f, 0f), "a 0.001 m carrier is another writer's value, not ground");
+            Assert.True(!ScenarioChecks.Grounded(-0.001f, 0f), "a negative carrier is not ground");
+            Assert.True(!ScenarioChecks.Grounded(float.NaN, 0f), "a NaN carrier is not ground");
+            Assert.True(ScenarioChecks.Grounded(0f, 0.09f), "the position keeps its geometric tolerance");
         }
 
         public static void GroundedMoveNeedsGroundHitsAMoveAndAStop()
@@ -161,6 +165,8 @@ namespace KingmakerFlight.Tests
             Assert.True(!ScenarioChecks.GroundedMove(true, true, 40, 3, 0.02f, 2.4f, 0.2f, 0f), "frames without a ground hit");
             Assert.True(!ScenarioChecks.GroundedMove(true, true, 2, 0, 0.02f, 2.4f, 0.2f, 0f), "too few samples");
             Assert.True(!ScenarioChecks.GroundedMove(true, true, 40, 0, 0.5f, 2.4f, 0.2f, 0f), "left the surface");
+            Assert.True(!ScenarioChecks.GroundedMove(true, true, 40, 0, 0.02f, 2.4f, 0.2f, 0.001f), "a 0.001 m carrier seen during the move fails");
+            Assert.True(!ScenarioChecks.GroundedMove(true, true, 40, 0, 0.02f, 2.4f, 0.2f, float.NaN), "a NaN carrier seen during the move fails");
         }
 
         public static void HoldNeedsAnIdleUnitThatStaysPutAtTheMeasuredAltitude()
@@ -203,6 +209,7 @@ namespace KingmakerFlight.Tests
             Assert.True(!ScenarioChecks.AreaUnloadReleased(restored, "abc", false, 0f, false), "the unit was never airborne");
             Assert.True(!ScenarioChecks.AreaUnloadReleased(new List<string>(), "abc", true, 0f, false), "no release event since the reload");
             Assert.True(!ScenarioChecks.AreaUnloadReleased(restored, "abc", true, null, false), "reloaded carrier not measured");
+            Assert.True(!ScenarioChecks.AreaUnloadReleased(restored, "abc", true, 0.001f, false), "a 0.001 m reloaded carrier is not ground");
             var discarded = new List<string> { "12:00:01.000 released abc altitude=3 (AreaUnloading; entity gone, nothing written)" };
             Assert.True(!ScenarioChecks.AreaUnloadReleased(discarded, "abc", true, 0f, false), "a discard-only event is not a restoration");
             var pending = new List<string> { "12:00:01.000 release-pending abc altitude=0 (AreaUnloading; placement failed: x)" };
@@ -235,6 +242,93 @@ namespace KingmakerFlight.Tests
             Assert.True(!ScenarioChecks.HarnessCarrierIsOurs(1.25f, 1.2500001f), "a carrier someone else changed since is left alone");
             Assert.True(!ScenarioChecks.HarnessCarrierIsOurs(null, 1.5f), "an unowned foreign carrier is left alone");
             Assert.True(!ScenarioChecks.HarnessCarrierIsOurs(1.25f, null), "an unreadable carrier is left alone");
+        }
+
+        public static void TheLoaderUnloadNeedsTheCallbackAndAGroundedReleasedInertProduct()
+        {
+            Assert.True(ScenarioChecks.UnloadLanded(true, 0f, 0.01f, 0f, 0, false), "unloaded, grounded and released");
+            Assert.True(!ScenarioChecks.UnloadLanded(false, 0f, 0.01f, 0f, 0, false), "a refused unload fails");
+            Assert.True(!ScenarioChecks.UnloadLanded(null, 0f, 0.01f, 0f, 0, false), "a callback that threw or never ran fails");
+            Assert.True(!ScenarioChecks.UnloadLanded(true, 0.001f, 0.01f, 0f, 0, false), "a 0.001 m carrier after unload fails");
+            Assert.True(!ScenarioChecks.UnloadLanded(true, 0f, 3f, 0f, 0, false), "an entity left above its surface fails");
+            Assert.True(!ScenarioChecks.UnloadLanded(true, 0f, 0.01f, 3f, 0, false), "a view left off the entity fails");
+            Assert.True(!ScenarioChecks.UnloadLanded(true, 0f, 0.01f, 0f, 1, false), "a product record after unload fails");
+            Assert.True(!ScenarioChecks.UnloadLanded(true, 0f, 0.01f, 0f, 0, true), "a product still accepting flight fails");
+            Assert.True(!ScenarioChecks.UnloadLanded(true, null, 0.01f, 0f, 0, false), "an unmeasured carrier fails");
+        }
+
+        public static void UnityCompanyIdentityMustBeExactlyTheTestCompany()
+        {
+            Assert.Null(ScenarioChecks.CompanyMismatch("KMFlightTest", "KMFlightTest"), "the test company");
+            Assert.True(ScenarioChecks.CompanyMismatch("Owlcat Games", "KMFlightTest") != null, "the owner's company accepted");
+            Assert.True(ScenarioChecks.CompanyMismatch("kmflighttest", "KMFlightTest") != null, "a case variant accepted");
+            Assert.True(ScenarioChecks.CompanyMismatch("KMFlightTest2", "KMFlightTest") != null, "a prefixed name accepted");
+            Assert.True(ScenarioChecks.CompanyMismatch(null, "KMFlightTest") != null, "an unread identity accepted");
+            Assert.True(ScenarioChecks.CompanyMismatch("", "") != null, "an empty expectation accepted");
+        }
+
+        public static void TheFixtureSaveIsCertifiedOnlyForExactlyOneNewManualSave()
+        {
+            const string prof = @"C:\Lab\runtime-profiles\r1";
+            string folder = prof + @"\Saved Games";
+            string old = folder + @"\Auto_1.zks";
+            string first = folder + @"\Manual_1_FLIGHT_FIXTURE_DATA.zks";
+            string second = folder + @"\Manual_2_FLIGHT_FIXTURE_DATA.zks";
+            List<string> added = ScenarioChecks.NewFiles(new[] { old }, new[] { old, first });
+            Assert.Equal(1, added.Count, "one new file");
+            Assert.True(ScenarioChecks.FixtureSaveCertified(added, first, prof), "exactly one new manual save, observed");
+            Assert.True(!ScenarioChecks.FixtureSaveCertified(ScenarioChecks.NewFiles(new[] { old }, new[] { old, first, second }), first, prof), "a second save from another attempt fails");
+            Assert.True(!ScenarioChecks.FixtureSaveCertified(ScenarioChecks.NewFiles(new[] { old }, new[] { old }), null, prof), "no new save fails");
+            Assert.True(!ScenarioChecks.FixtureSaveCertified(added, second, prof), "the observed file must be the new file");
+            Assert.True(!ScenarioChecks.FixtureSaveCertified(added, first, @"C:\Lab\runtime-profiles\r2"), "a save outside the run profile fails");
+            string auto = folder + @"\Auto_2.zks";
+            Assert.True(!ScenarioChecks.FixtureSaveCertified(ScenarioChecks.NewFiles(new[] { old }, new[] { old, auto }), auto, prof), "a non-manual save fails");
+            Assert.True(ScenarioChecks.IsFixtureManualSave(first) && !ScenarioChecks.IsFixtureManualSave(auto), "manual fixture save names");
+        }
+
+        public static void WindowInputPassesOnlyWithBothPressesInTheForegroundToggledAndBack()
+        {
+            var desktop = new FakeDesktop();
+            KeyPress first = desktop.Press();
+            first.Press();
+            KeyPress second = desktop.Press();
+            second.Press();
+            Assert.Equal("pass", WindowInputVerdict.Classify(first, second, FakeDesktop.Game, false, true, false), "complete, focused, toggled and back");
+            Assert.Equal("fail", WindowInputVerdict.Classify(first, null, FakeDesktop.Game, false, null, null), "progress recorded after the first dispatch");
+            Assert.Equal("fail", WindowInputVerdict.Classify(first, second, FakeDesktop.Game, false, true, null), "progress recorded after the second dispatch");
+            Assert.Equal("fail", WindowInputVerdict.Classify(first, second, FakeDesktop.Game, false, true, true), "the second press did not toggle back");
+            Assert.Equal("fail", WindowInputVerdict.Classify(first, second, FakeDesktop.Game, false, false, false), "the first press did not toggle");
+            Assert.Equal("fail", WindowInputVerdict.Classify(first, second, FakeDesktop.Other, false, true, false), "presses addressed to another process");
+
+            var unfocused = new FakeDesktop();
+            KeyPress a = unfocused.Press();
+            a.Press();
+            unfocused.Foreground = FakeDesktop.OtherWindow; // the second press is dispatched without the foreground
+            KeyPress b = unfocused.Press();
+            b.Press();
+            Assert.Equal("fail", WindowInputVerdict.Classify(a, b, FakeDesktop.Game, false, true, false), "a press without the foreground is a fail, not not_run");
+
+            var none = new FakeDesktop { GameMainWindow = IntPtr.Zero };
+            KeyPress skipped = none.Press();
+            skipped.Press();
+            Assert.Equal("not_run", WindowInputVerdict.Classify(skipped, null, FakeDesktop.Game, false, null, null), "zero events dispatched");
+            Assert.Equal("not_run", WindowInputVerdict.Classify(null, null, FakeDesktop.Game, false, null, null), "no press made");
+
+            var partial = new FakeDesktop { RefuseNextUp = true };
+            KeyPress half = partial.Press();
+            half.Press();
+            Assert.Equal("fail", WindowInputVerdict.Classify(half, null, FakeDesktop.Game, false, true, null), "a partial press fails");
+        }
+
+        public static void TheFirstPauseChangeStandsUntilTheSecondTransitionIsObserved()
+        {
+            // The harness records only its first change (false -> true); the second press is not recorded beforehand.
+            var pause = new HarnessChange<bool>();
+            pause.Record(false, true);
+            // Second press dispatched but it did not toggle: the game is still paused by the harness's first press.
+            Assert.True(pause.ShouldUndo(true) && !pause.Before, "the standing first change is undone to the captured value");
+            // Second press toggled back (observed): the state is the captured value and nothing is left to undo.
+            Assert.True(!pause.ShouldUndo(false), "a returned state is never overwritten");
         }
 
         public static void TheDeadlineProofNeedsAnActiveParticipantAndAGroundedTeardown()

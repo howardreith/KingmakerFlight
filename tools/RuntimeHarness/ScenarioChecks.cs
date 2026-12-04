@@ -19,17 +19,22 @@ namespace KingmakerFlight.RuntimeHarness
         public static bool ReachedAltitude(string refusal, float? measuredAboveSurface, float expected) =>
             refusal == null && measuredAboveSurface.HasValue && Math.Abs(measuredAboveSurface.Value - expected) <= HeightTolerance;
 
-        /// <summary>The unit was measured on its surface with an empty carrier.</summary>
+        /// <summary>
+        /// The unit was measured on its surface with an exactly empty carrier. The carrier reads back exactly what was
+        /// written and the product treats any nonzero value as another writer's, so no tolerance applies to it; only the
+        /// position keeps a geometric tolerance.
+        /// </summary>
         public static bool Grounded(float? carrier, float? measuredAboveSurface) =>
-            carrier.HasValue && Math.Abs(carrier.Value) <= 0.002f && measuredAboveSurface.HasValue && Math.Abs(measuredAboveSurface.Value) <= GroundTolerance;
+            carrier.HasValue && carrier.Value == 0f && measuredAboveSurface.HasValue && Math.Abs(measuredAboveSurface.Value) <= GroundTolerance;
 
         /// <summary>
         /// A grounded move order: the unit moved, every sampled frame found the ground under it, at least
         /// <paramref name="minSamples"/> frames were sampled, it stayed on the surface, it stopped near the target and the
-        /// carrier stayed empty.
+        /// carrier, sampled on every frame of the move, was exactly zero throughout (<paramref name="maxAbsCarrier"/> is the
+        /// largest absolute carrier seen; NaN fails).
         /// </summary>
-        public static bool GroundedMove(bool moved, bool stopped, int samples, int framesWithoutGround, float maxDistanceFromSurface, float travelled, float remaining, float carrier, int minSamples = 10) =>
-            moved && stopped && samples >= minSamples && framesWithoutGround == 0 && maxDistanceFromSurface <= 0.15f && travelled > 1f && remaining < 0.6f && Math.Abs(carrier) <= 0.002f;
+        public static bool GroundedMove(bool moved, bool stopped, int samples, int framesWithoutGround, float maxDistanceFromSurface, float travelled, float remaining, float maxAbsCarrier, int minSamples = 10) =>
+            moved && stopped && samples >= minSamples && framesWithoutGround == 0 && maxDistanceFromSurface <= 0.15f && travelled > 1f && remaining < 0.6f && maxAbsCarrier == 0f;
 
         /// <summary>
         /// An idle hold: enough samples; the unit idle throughout; entity and view each stayed within 1 cm of where the hold
@@ -61,7 +66,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         public static bool AreaUnloadReleased(IList<string> eventsSinceReload, string unitId, bool wasAirborne, float? reloadedCarrier, bool reloadedOwned) =>
             wasAirborne && eventsSinceReload != null && eventsSinceReload.Any(e => e.Contains("released " + unitId + " ") && e.EndsWith("(AreaUnloading)", StringComparison.Ordinal))
-            && reloadedCarrier.HasValue && Math.Abs(reloadedCarrier.Value) <= 0.002f && !reloadedOwned;
+            && reloadedCarrier.HasValue && reloadedCarrier.Value == 0f && !reloadedOwned;
 
         /// <summary>
         /// A successful teardown: measured after cleanup, the carrier is exactly zero, the entity is on its surface, the view
@@ -70,6 +75,47 @@ namespace KingmakerFlight.RuntimeHarness
         public static bool TeardownSucceeded(float? carrier, float? entityAboveSurface, float? entityViewDelta, int? productRecords) =>
             carrier.HasValue && carrier.Value == 0f && entityAboveSurface.HasValue && Math.Abs(entityAboveSurface.Value) <= GroundTolerance
             && entityViewDelta.HasValue && entityViewDelta.Value < 0.01f && productRecords.HasValue && productRecords.Value == 0;
+
+        /// <summary>
+        /// The loader's registered unload callback, invoked while the unit was airborne, returned true (the product unloaded)
+        /// and, measured afterwards, the unit is grounded and released exactly as a successful teardown requires (carrier
+        /// exactly zero, entity on its surface, view on the entity, no product record) and the product no longer accepts flight.
+        /// </summary>
+        public static bool UnloadLanded(bool? callbackReturned, float? carrier, float? entityAboveSurface, float? entityViewDelta, int? productRecords, bool? productActive) =>
+            callbackReturned == true && TeardownSucceeded(carrier, entityAboveSurface, entityViewDelta, productRecords) && productActive == false;
+
+        /// <summary>
+        /// Unity's company identity inside the process must be exactly the test company (it names the persistent-data and
+        /// PlayerPrefs locations). Null when it matches, otherwise the reason (an unread identity fails too).
+        /// </summary>
+        public static string CompanyMismatch(string companyName, string testCompany) =>
+            !string.IsNullOrEmpty(testCompany) && string.Equals(companyName, testCompany, StringComparison.Ordinal)
+                ? null
+                : "Unity company identity is not the test company: " + (companyName ?? "<null>") + " (expected " + testCompany + ")";
+
+        /// <summary>Whether a file name is a manual save of the fixture tool (Manual_*FLIGHT_FIXTURE_DATA*.zks).</summary>
+        public static bool IsFixtureManualSave(string path)
+        {
+            string name = Path.GetFileName(path ?? "");
+            return name.StartsWith("Manual_", StringComparison.OrdinalIgnoreCase) && name.IndexOf("FLIGHT_FIXTURE_DATA", StringComparison.OrdinalIgnoreCase) >= 0
+                && name.EndsWith(".zks", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>The files present after that were not present before (full paths, case-insensitive), sorted.</summary>
+        public static List<string> NewFiles(IEnumerable<string> before, IEnumerable<string> after)
+        {
+            var old = new HashSet<string>(before ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+            return (after ?? Enumerable.Empty<string>()).Where(f => !old.Contains(f)).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        /// <summary>
+        /// The fixture save is certified only when, after every attempt has completed, exactly one new save file exists in
+        /// the run profile's save folder, it is a manual fixture save inside the run profile, and it is the file whose
+        /// completed write was observed. Any additional new save (a second attempt that also wrote) fails.
+        /// </summary>
+        public static bool FixtureSaveCertified(IList<string> newSaveFiles, string observedPath, string runProfile) =>
+            newSaveFiles != null && newSaveFiles.Count == 1 && observedPath != null && string.Equals(newSaveFiles[0], observedPath, StringComparison.OrdinalIgnoreCase)
+            && IsFixtureManualSave(observedPath) && PathInside(observedPath, runProfile);
 
         /// <summary>
         /// The run profile must be exactly &lt;lab&gt;\runtime-profiles\&lt;runId&gt;, the lab being the one that holds the
