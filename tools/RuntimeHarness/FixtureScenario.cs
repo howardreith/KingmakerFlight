@@ -137,12 +137,35 @@ namespace KingmakerFlight.RuntimeHarness
             if (armed < 2) yield break;
 
             // One manual save into the run-owned profile (profile isolation redirected SavePath before the menu).
-            SaveInfo save = Game.Instance.SaveManager.CreateNewSave("FLIGHT_FIXTURE_DATA");
-            Game.Instance.SaveGame(save);
-            float saving = Time.realtimeSinceStartup;
-            while (Time.realtimeSinceStartup - saving < 120f && !(save.IsActuallySaved && save.OperationState == SaveInfo.StateType.None && File.Exists(save.FolderName)))
+            // The game saves only in ordinary play (SaveManager.IsSaveAllowed); the prologue can start another dialogue or
+            // cutscene at any moment, so wait for permission (ending a dialogue without a choice) before each attempt.
+            SaveInfo save = null;
+            var attempts = new JArray();
+            result["saveAttempts"] = attempts;
+            for (int attempt = 1; attempt <= 3 && !(save != null && save.IsActuallySaved); attempt++)
             {
-                yield return Seconds(0.5f);
+                float waitedForPermission = 0f;
+                while (waitedForPermission < 120f && !(Game.Instance.CurrentMode == GameModeType.Default && Game.Instance.SaveManager.IsSaveAllowed() && !LoadingProcess.Instance.IsLoadingInProcess))
+                {
+                    if (Game.Instance.CurrentMode == GameModeType.Dialog && waitedForPermission > 0f && waitedForPermission % 5f < 0.5f) Game.Instance.DialogController.StopDialog();
+                    waitedForPermission += 0.5f;
+                    yield return Seconds(0.5f);
+                }
+
+                save = Game.Instance.SaveManager.CreateNewSave("FLIGHT_FIXTURE_DATA");
+                var record = new JObject { ["attempt"] = attempt, ["mode"] = Game.Instance.CurrentMode.ToString(), ["saveAllowed"] = Game.Instance.SaveManager.IsSaveAllowed(), ["waitedForPermission"] = waitedForPermission };
+                Game.Instance.SaveGame(save);
+                float saving = 0f;
+                while (saving < 60f && !(save.IsActuallySaved && save.OperationState == SaveInfo.StateType.None && File.Exists(save.FolderName)))
+                {
+                    saving += 0.5f;
+                    yield return Seconds(0.5f);
+                }
+
+                record["saved"] = save.IsActuallySaved;
+                record["folder"] = save.FolderName;
+                record["state"] = save.OperationState.ToString();
+                attempts.Add(record);
             }
 
             string path = save.FolderName;
