@@ -158,3 +158,44 @@ plan: land through the product (the product held the flyer); product landing `do
 after cleanup carrier 0.0, entity -0.0000 m above its surface,
 entity−view 0.0000 m, product records 0; grounded and released: **True**.
 Owner inventory: leak False, clean True; game exit code 0, terminated: False.
+
+## DATA continuation (2026-12-04)
+
+The sprint moved to the machine DATA (DESKTOP unreachable). DATA has the same qualified game build (Assembly-CSharp
+`3b6450ff…`); its disposable copy was created on DATA and validated file by file (45,006 files) before use; the copy's
+installed loader runtime is UMM 0.33.0.0 (`63e5baf7…`; DESKTOP's copy had 0.33.2) with Harmony12 1.2.0.1. Window
+messages, not SendInput, deliver keys (see `docs/VALIDATION.md`). The DESKTOP runs above remain the historical record
+for their own candidates; the `041956Z` output-log incident stays disclosed and is not erased by later clean runs.
+
+**Fixture on DATA.** The DESKTOP SpiderCave fixture is not available on DATA. At the owner's request a mod-free fixture
+was made by the supervised fixture tool `s00-make-fixture` (run `20261204T140913Z`, verdict passed, owner state
+unchanged): a new vanilla campaign in `JamandisMansionThroneroom` (prologue) with the pregenerated fighter as main
+character ("Flight Tester") and the pregenerated paladin recruited through the game's own recruitment and given a new
+`StandardFlail` (a copy of the fighter's weapon blueprint); both melee-armed, out of combat. Master SHA-256
+`964da49c…`. Five earlier tool runs (`134050Z`, `135323Z`, `135600Z`, `135850Z`, `140311Z`) failed while the tool was
+developed (game not entered, empty-handed recruits, save completion observed on the wrong object); each restored
+cleanly with owner state unchanged and released its reservation.
+
+**Gate receipt on candidate `002fdd6`** (product DLL `2df405fd…`, MVID `a61ca078-…`; controller `native` gate, 190 s):
+
+| Run | Scenario | Verdict | Notes |
+|---|---|---|---|
+| `20261204T141127Z` | `s01a-elevation` | **pass** | Every required check passed; window-message input **pass** (Space toggled the native pause and back while the game held the foreground). |
+| `20261204T141307Z` | `s01a-teardown` | **pass** | Controlled abort after a confirmed 3 m takeoff with the diagnostic read and first ownership-count read armed to fail; both injected failures observed; product landing ran; grounded and released. |
+| `20261204T141351Z` | `s01a-deadline` | **pass** | Airborne product record at the host's deadline; teardown released the unit before the outer cutoff. |
+
+All three: owner inventories compared exactly with no difference, copy Mods emptied and loader settings restored,
+Flight lock and reservation released, Unity test profile `…\LocalLow\KMFlightTest\Pathfinder Kingmaker` checked
+before launch.
+
+Measured on `20261204T141127Z` (fighter; reference unit the paladin with `StandardFlail`): surface Y 1.381; raised to
+3 m with carrier, entity and view at Y 4.381 (entity/view delta 0); 6 s hold over 194 frames with zero displacement and
+carrier error; altitude sweep 0.5–8 m each accepted and measured exactly; native `IsReach` in reach both ways at
+0.5–3 m (mechanics distance 1.3–1.5) and out of reach both ways at 4–8 m (2.0–4.0); landing restored carrier 0 and the
+surface; grounded move orders before flight (2.49 m, stopped 0.009 m from target) and after landing (2.50 m, 0.005 m);
+the writer trace attributes the takeoff and landing placements to `UnitFlightBody.Place`. Interruptions (disable,
+fault, foreign writer, area unload) and five takeoff/land cycles passed.
+
+Limitation: the throne room's pillars partly occlude the flyer in the raised stills (the raised model shows as the
+engine's occlusion silhouette); the measurements, not the framing, establish the elevation. Visual acceptance of the
+hover presentation remains the owner's.
