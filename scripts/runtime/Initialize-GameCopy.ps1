@@ -86,6 +86,7 @@ $identity = [ordered]@{
     steam_appid = [string] [IO.File]::ReadAllText((Join-Path $lab.GameCopy 'steam_appid.txt'))
     verified_utc = (Get-Date).ToUniversalTime().ToString('o')
 }
+Assert-WritableDestination $lab.State (Join-Path $lab.State 'game-copy-identity.json') 'Copy identity record'
 Write-JsonFile (Join-Path $lab.State 'game-copy-identity.json') $identity
 $identity | ConvertTo-Json -Depth 4
 }

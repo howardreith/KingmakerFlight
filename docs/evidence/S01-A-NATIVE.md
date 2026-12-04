@@ -203,6 +203,8 @@ surface; grounded move orders before flight (2.49 m, stopped 0.009 m from target
 the writer trace attributes the takeoff and landing placements to `UnitFlightBody.Place`. Interruptions (disable,
 fault, foreign writer, area unload) and five takeoff/land cycles passed.
 
+Reduced DATA stills (960 px, captioned with run, stage, commit and product DLL) are in `s01a/DATA-20261204T151448Z-s01a-elevation-0[1-4]-*.jpg`, from the developer run of the round-2 corrections (`b4d75bf`, product DLL `798e747e…`; that run also passed the new airborne loader-unload step); the controller gate receipts of the submitted candidate are the authoritative record for it.
+
 Limitation: the throne room's pillars partly occlude the flyer in the raised stills (the raised model shows as the
 engine's occlusion silhouette); the measurements, not the framing, establish the elevation. Visual acceptance of the
 hover presentation remains the owner's.

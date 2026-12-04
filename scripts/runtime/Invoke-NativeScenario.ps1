@@ -87,8 +87,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $root 'tools\RuntimeHarness\Info.json') -Destination (Join-Path $mods 'KingmakerFlightHarness')
         $saveName = if ($makingFixture) { $null } else { 'Manual_1_FLIGHT_FIXTURE.zks' }
         if (-not $makingFixture) {
-            Copy-Item -LiteralPath $fixturePath -Destination (Join-Path $profile "Saved Games\$saveName")
-            Set-ItemProperty -LiteralPath (Join-Path $profile "Saved Games\$saveName") -Name IsReadOnly -Value $false
+            $summary.fixture_staged_sha256 = Copy-FixtureVerified $fixturePath (Join-Path $profile "Saved Games\$saveName") $summary.fixture_sha256
         }
 
         # Identity measured now, from the files this launch uses.
