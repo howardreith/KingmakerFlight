@@ -11,6 +11,7 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.GameModes;
 using Kingmaker.UnitLogic.Commands;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 using Kingmaker.View;
 using Newtonsoft.Json.Linq;
@@ -21,7 +22,8 @@ namespace KingmakerFlight.RuntimeHarness
     /// <summary>
     /// S01-A native scenario: load the fixture in the isolated profile, record window-message input, then raise one humanoid with
     /// the product, hold, sweep altitude while querying the native melee path, land, and verify ordinary grounded movement
-    /// plus every interruption release (disable, fault, foreign writer, area unload, repeated cycles, the loader's unload).
+    /// plus every interruption release (disable, fault, foreign writer, area unload, repeated cycles, a same-value handoff to a
+    /// native writer, the loader's unload refused while a release is pending and completed afterwards).
     /// Each check passes only on measured preconditions and outcomes (ScenarioChecks). Stage observations and the writer trace are recorded
     /// for review. The "s01a-teardown" variant aborts right after a confirmed takeoff to prove the harness teardown; the
     /// "s01a-deadline" variant stays airborne until the host's deadline stops it, proving release at expiry.
@@ -41,6 +43,8 @@ namespace KingmakerFlight.RuntimeHarness
         private UnitEntityData flyer;
         // State the harness changes, captured before it changes it, so cleanup restores exactly that and nothing else.
         private float? harnessCarrierWrite;
+        // The native writer the harness attached for the same-value handoff (removed by the step or by teardown).
+        private UnitPartInPit harnessPitPart;
         private bool? originalPaused;
         private bool? originalProductActive;
         private readonly HarnessChange<bool> pauseChange = new HarnessChange<bool>();
@@ -177,12 +181,18 @@ namespace KingmakerFlight.RuntimeHarness
                 if (Math.Abs(altitude - 6f) < 0.01f) yield return Shot("03-elevated-6m");
             }
 
+            Dictionary<string, int> sweepWriters = WriterTrace.Counts("sweep");
+            int accepted = points.Count(p => p.Refusal == null);
             evidence.WriteJson("reach-sweep.json", sweep);
             Check("sweep: every labelled altitude was accepted and measured at that height", ScenarioChecks.SweepMeasured(points, Sweep), null);
             Check("attack query: native IsReach changes with mechanical altitude; reciprocal at every point; in reach at 0.5 m, not at 8 m", ScenarioChecks.ReachChangesWithAltitude(points),
                 new JArray(points.Select(p => new JObject { ["altitude"] = p.Label, ["measured"] = p.MeasuredAboveSurface, ["flyerToRef"] = p.FlyerReaches, ["refToFlyer"] = p.ReferenceReaches })));
 
+            Check("sweep: the writer trace shows only the product's placement, at least once per accepted altitude change",
+                ScenarioChecks.SweepWritersOnlyProduct(sweepWriters, accepted), new JObject { ["acceptedChanges"] = accepted, ["writers"] = Writers(sweepWriters) });
+
             // Return to 3 m (measured), then land.
+            WriterTrace.Stage("pre-landing");
             string back = product.TrySetAltitude(flyer, HoldAltitude);
             yield return Seconds(0.75f);
             JObject preLanding = NativeProbe.Unit(flyer, product);
@@ -252,15 +262,30 @@ namespace KingmakerFlight.RuntimeHarness
             result["atInterruption"] = state;
         }
 
-        /// <summary>Undoes the harness's own temporary carrier write, only while the carrier still holds exactly that value.</summary>
+        /// <summary>
+        /// Undoes the harness's own temporary carrier value, only while no native writer acts on the unit and the carrier
+        /// still holds exactly that value. While a native writer acts nothing is written and the claim is kept, so a later
+        /// cleanup can still undo exactly its own value once the writer is gone; any other value ends the claim.
+        /// </summary>
         private bool RestoreHarnessCarrier()
         {
             if (!harnessCarrierWrite.HasValue || flyer == null) return false;
-            bool ours = ScenarioChecks.HarnessCarrierIsOurs(harnessCarrierWrite, flyer.FlyHeight);
-            harnessCarrierWrite = null;
+            bool nativeWriter = NativeProbe.NativeWriterActive(flyer);
+            bool ours = ScenarioChecks.HarnessCarrierIsOurs(harnessCarrierWrite, flyer.FlyHeight, nativeWriter);
+            if (!nativeWriter) harnessCarrierWrite = null;
             if (!ours) return false;
             flyer.FlyHeight = 0f;
             flyer.View.ForcePlaceAboveGround();
+            return true;
+        }
+
+        /// <summary>Removes the native writer the harness attached, only while it is still that same part on the flyer.</summary>
+        private bool RemoveHarnessPitPart()
+        {
+            UnitPartInPit part = harnessPitPart;
+            harnessPitPart = null;
+            if (part == null || flyer == null || !ReferenceEquals(flyer.Get<UnitPartInPit>(), part)) return false;
+            flyer.Remove<UnitPartInPit>();
             return true;
         }
 
@@ -277,7 +302,14 @@ namespace KingmakerFlight.RuntimeHarness
             try { record["before"] = flyer != null ? (JToken)NativeProbe.Unit(flyer, product) : "no flyer selected"; }
             catch (Exception exception) { record["preObservation"] = "failed: " + exception.Message; }
 
-            Attempt(record, "removeHarnessPatches", () => harmony.UnpatchAll(harmony.Id));
+            Attempt(record, "removeHarnessPatches", () =>
+            {
+                Obstruction.Clear();
+                harmony.UnpatchAll(harmony.Id);
+            });
+            // The harness's own native writer goes first, so neither the product's release nor the harness's carrier cleanup
+            // has to yield to it.
+            Attempt(record, "removeHarnessPitPart", () => record["harnessPitPartRemoved"] = RemoveHarnessPitPart());
             // The product's release of the participant is always attempted (a no-op when the product holds nothing; after
             // the product was unloaded it has no controller and returns false).
             if (product != null && flyer != null) Attempt(record, "productLanding", () => record["productLanded"] = product.Land(flyer));
@@ -293,18 +325,12 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     // Only a change the harness made and that still stands is undone (to the value seen before it), and
                     // the undo is read back: a state that did not return to the captured value is a teardown error.
-                    bool undo = activationChange.ShouldUndo(product.Active);
-                    if (undo) product.SetEnabled(activationChange.Before);
-                    bool active = product.Active;
+                    bool undo = HarnessUndo.Begin(activationChange, () => product.Active, product.SetEnabled);
+                    string error = HarnessUndo.Verify(activationChange, undo, () => product.Active, "product activation");
                     record["productActivationUndone"] = undo;
-                    record["productActive"] = active;
-                    if (undo)
-                    {
-                        bool restored = active == activationChange.Before;
-                        record["productActivationRestoredToCaptured"] = restored;
-                        if (!restored) throw new InvalidOperationException("product activation read back " + active + " after the undo; captured " + activationChange.Before);
-                        activationChange.Settled();
-                    }
+                    record["productActive"] = product.Active;
+                    if (undo) record["productActivationRestoredToCaptured"] = error == null;
+                    if (error != null) throw new InvalidOperationException(error);
                 });
             }
 
@@ -312,10 +338,8 @@ namespace KingmakerFlight.RuntimeHarness
             bool pauseUndone = false;
             Attempt(record, "restorePause", () =>
             {
-                bool undo = pauseChange.ShouldUndo(Game.Instance.IsPaused);
-                if (undo) Game.Instance.IsPaused = pauseChange.Before;
-                pauseUndone = undo;
-                record["pauseUndone"] = undo;
+                pauseUndone = HarnessUndo.Begin(pauseChange, () => Game.Instance.IsPaused, SetPaused);
+                record["pauseUndone"] = pauseUndone;
             });
 
             float waited = 0f;
@@ -342,13 +366,10 @@ namespace KingmakerFlight.RuntimeHarness
 
             Attempt(record, "verifyPause", () =>
             {
-                bool paused = Game.Instance.IsPaused;
-                record["paused"] = paused;
-                if (!pauseUndone) return;
-                bool restored = paused == pauseChange.Before;
-                record["pauseRestoredToCaptured"] = restored;
-                if (!restored) throw new InvalidOperationException("pause read back " + paused + " after the undo; captured " + pauseChange.Before);
-                pauseChange.Settled();
+                record["paused"] = Game.Instance.IsPaused;
+                string error = HarnessUndo.Verify(pauseChange, pauseUndone, () => Game.Instance.IsPaused, "pause");
+                if (pauseUndone) record["pauseRestoredToCaptured"] = error == null;
+                if (error != null) throw new InvalidOperationException(error);
             });
             try
             {
@@ -369,6 +390,8 @@ namespace KingmakerFlight.RuntimeHarness
             result["stills"] = evidence.VerifyStills();
             if (result["writerTrace"] == null) result["writerTrace"] = WriterTrace.Snapshot();
         }
+
+        private static void SetPaused(bool paused) => Game.Instance.IsPaused = paused;
 
         private static bool? PausedNow()
         {
@@ -425,6 +448,9 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             float? owned = product.OwnedAltitude(unit);
+            // Every engine position writer (ForcePlaceAboveGround, UnitMovementAgentBase.Move) traced for the unit while
+            // the hold stage was current: an idle hold expects none at all.
+            Dictionary<string, int> writers = WriterTrace.Counts("hold");
             if (withoutGround > 0)
             {
                 minAbove = null;
@@ -432,11 +458,12 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             var summary = new JObject { ["seconds"] = seconds, ["frames"] = count, ["moved"] = moved, ["maxEntityDisplacement"] = maxEntity, ["maxViewDisplacement"] = maxView,
-                ["maxEntityViewDelta"] = maxDelta, ["minAboveSurface"] = minAbove, ["maxAboveSurface"] = maxAbove, ["framesWithoutGround"] = withoutGround, ["maxCarrierError"] = maxCarrierError, ["ownedAltitude"] = owned };
+                ["maxEntityViewDelta"] = maxDelta, ["minAboveSurface"] = minAbove, ["maxAboveSurface"] = maxAbove, ["framesWithoutGround"] = withoutGround, ["maxCarrierError"] = maxCarrierError, ["ownedAltitude"] = owned,
+                ["writers"] = Writers(writers) };
             evidence.WriteJson("hold.json", new JObject(summary) { ["samples"] = samples });
             stages.Add(new JObject { ["label"] = "hold", ["summary"] = summary });
             Check("hold: idle unit stayed put at the measured owned altitude for " + seconds + " s (no drift, snap or competing writer)",
-                ScenarioChecks.Hold(count, moved, maxEntity, maxView, maxDelta, minAbove, maxAbove, maxCarrierError, owned, altitude), summary);
+                ScenarioChecks.Hold(count, moved, maxEntity, maxView, maxDelta, minAbove, maxAbove, maxCarrierError, owned, altitude, writers), summary);
         }
 
         private IEnumerator GroundedMove(UnitEntityData unit, string label, float distance)
@@ -579,37 +606,150 @@ namespace KingmakerFlight.RuntimeHarness
 
             Check("repeat: five measured takeoff/land cycles end grounded with nothing owned", allCycles, cycles);
 
-            // 6. The loader unloads the mod while the unit is airborne: the callback the product registered with the
-            // loader (modEntry.OnUnload) is invoked exactly as the loader invokes it. The product is inert afterwards.
+            // 6. Same-value handoff: while the product owns the unit at 3 m, a supported native writer (the pit part the
+            // engine's UnitInPitController acts on) takes over at exactly that value. The game is paused first: that
+            // controller does not tick in Pause mode, so the part holds the carrier without writing, while the product's
+            // per-frame host keeps running. The product must relinquish ownership without a write or a placement.
+            WriterTrace.Stage("interrupt-handoff-takeoff");
+            bool handoffReady = false;
+            yield return Airborne(reloaded, HoldAltitude, "handoff", ok => handoffReady = ok);
+            if (!handoffReady) yield break;
+            var handoff = new JObject();
+            if (!Game.Instance.IsPaused)
+            {
+                pauseChange.Record(false, true);
+                SetPaused(true);
+            }
+
+            for (float w = 0f; w < 2f && !Game.Instance.IsPaused; w += 0.1f) yield return new WaitForSecondsRealtime(0.1f);
+            handoff["paused"] = Game.Instance.IsPaused;
+            int ownedBefore = product.OwnedCount;
+            float handoffValue = reloaded.FlyHeight;
+            handoff["ownedBefore"] = ownedBefore;
+            handoff["carrierAtHandoff"] = handoffValue;
+            WriterTrace.Stage("interrupt-handoff");
+            // From here the 3 m value belongs to the harness's writer: its cleanup may undo exactly that value, nothing else.
+            harnessCarrierWrite = handoffValue;
+            harnessPitPart = reloaded.Ensure<UnitPartInPit>();
+            bool writerActive = NativeProbe.NativeWriterActive(reloaded);
+            for (int frame = 0; frame < 5; frame++) yield return null;
+            yield return Seconds(0.5f);
+            writerActive &= NativeProbe.NativeWriterActive(reloaded) && Game.Instance.IsPaused;
+            int ownedAfter = product.OwnedCount;
+            bool ownedAltitudeAfter = product.OwnedAltitude(reloaded).HasValue;
+            float carrierAfter = reloaded.FlyHeight;
+            Dictionary<string, int> handoffWriters = WriterTrace.Counts("interrupt-handoff");
+            handoff["nativeWriterActiveThroughout"] = writerActive;
+            handoff["ownedAfter"] = ownedAfter;
+            handoff["ownedAltitudeAfter"] = ownedAltitudeAfter;
+            handoff["carrierAfter"] = carrierAfter;
+            handoff["productPlacements"] = ScenarioChecks.WriterCount(handoffWriters, ScenarioChecks.ProductPlacement);
+            handoff["writers"] = Writers(handoffWriters);
+            handoff["after"] = NativeProbe.Unit(reloaded, product);
+            Check("interruption: a native writer taking over at the same height is never overridden; ownership is relinquished without a write",
+                ScenarioChecks.HandoffYielded(handoffReady, ownedBefore, writerActive, ownedAfter, ownedAltitudeAfter, carrierAfter, HoldAltitude, handoffWriters), handoff);
+
+            // The harness's own cleanup of that value yields while the native writer is active, then (writer removed)
+            // undoes exactly its own value.
+            WriterTrace.Stage("interrupt-handoff-cleanup");
+            var cleanup = new JObject();
+            bool restoredWhileActive = RestoreHarnessCarrier();
+            float carrierWhileActive = reloaded.FlyHeight;
+            bool partRemoved = RemoveHarnessPitPart();
+            bool restoredAfter = RestoreHarnessCarrier();
+            cleanup["restoredWhileWriterActive"] = restoredWhileActive;
+            cleanup["carrierWhileWriterActive"] = carrierWhileActive;
+            cleanup["harnessPartRemoved"] = partRemoved;
+            cleanup["restoredAfterWriterGone"] = restoredAfter;
+            bool pauseUndone = HarnessUndo.Begin(pauseChange, () => Game.Instance.IsPaused, SetPaused);
+            for (float w = 0f; pauseUndone && w < 2f && Game.Instance.IsPaused != pauseChange.Before; w += 0.1f) yield return new WaitForSecondsRealtime(0.1f);
+            cleanup["pauseUndo"] = HarnessUndo.Verify(pauseChange, pauseUndone, () => Game.Instance.IsPaused, "pause") ?? (pauseUndone ? "restored to the captured value" : "nothing to undo");
+            yield return Seconds(0.5f);
+            JObject cleaned = NativeProbe.Unit(reloaded, product);
+            cleanup["after"] = cleaned;
+            Check("interruption: the harness's own cleanup yields to an active native writer and undoes only its own exact value afterwards",
+                ScenarioChecks.HarnessCleanupYielded(restoredWhileActive, carrierWhileActive, handoffValue, restoredAfter, F(cleaned["flyHeight"]), F(cleaned["entityAboveSurface"])), cleanup);
+
+            // 7. The loader unloads the mod while the unit is airborne and its release cannot finish at once: the product's
+            // placement is obstructed (the engine placement it calls throws while armed) for the first unload attempt. The
+            // callback the product registered with the loader (modEntry.OnUnload) is invoked exactly as the loader invokes
+            // it: it must refuse while the release is pending, the product's own host must finish the release once the
+            // obstruction clears, and a second call must succeed. The product is inert afterwards.
             WriterTrace.Stage("interrupt-unload");
             bool unloadReady = false;
             yield return Airborne(reloaded, HoldAltitude, "unload", ok => unloadReady = ok);
             if (unloadReady)
             {
-                var unload = new JObject { ["callback"] = product.UnloadCallbackName };
-                bool? returned = null;
+                var unload = new JObject { ["callback"] = product.UnloadCallbackName, ["ownedBefore"] = product.OwnedCount, ["carrierBefore"] = reloaded.FlyHeight };
+                MethodInfo obstructed = typeof(UnitEntityView).GetMethod(nameof(UnitEntityView.ForcePlaceAboveGround));
+                harmony.Patch(obstructed, new HarmonyMethod(typeof(Obstruction).GetMethod(nameof(Obstruction.Prefix), BindingFlags.Static | BindingFlags.NonPublic)), null);
+                Obstruction.Arm(reloaded.View);
+                bool? firstReturned = null;
                 try
                 {
                     unloaded = true; // from here on the product may be unloaded: teardown must never re-enable it
                     result["unloaded"] = true;
-                    returned = product.InvokeRegisteredUnload();
+                    firstReturned = product.InvokeRegisteredUnload();
                 }
                 catch (Exception exception)
                 {
-                    unload["error"] = exception.Message;
+                    unload["firstError"] = exception.Message;
                 }
 
-                unload["returned"] = returned;
-                yield return Seconds(1f);
-                JObject afterUnload = NativeProbe.Unit(reloaded, product);
+                int pending = product.PendingReleaseCount;
+                int recordsWhilePending = product.OwnedCount;
+                bool activeWhilePending = product.Active;
+                bool hostWhilePending = product.HostRunning;
+                unload["firstReturned"] = firstReturned;
+                unload["obstructedPlacements"] = Obstruction.Thrown;
+                unload["pendingReleases"] = pending;
+                unload["productRecordsWhilePending"] = recordsWhilePending;
+                unload["productActiveWhilePending"] = activeWhilePending;
+                unload["hostRunningWhilePending"] = hostWhilePending;
+                unload["whilePending"] = NativeProbe.Unit(reloaded, product);
+                bool refused = ScenarioChecks.UnloadRefusedWhilePending(firstReturned, pending, recordsWhilePending, activeWhilePending, hostWhilePending);
+                Check("interruption: the loader's registered unload callback refuses while a release is pending", refused, unload);
+
+                // The obstruction clears; from now on the harness calls nothing that places: any placement comes from the
+                // product's own per-frame host finishing the pending release.
+                int unloadEventsBefore = product.RecentEvents().Length;
+                WriterTrace.Stage("interrupt-unload-host");
+                Obstruction.Clear();
+                harmony.Unpatch(obstructed, HarmonyPatchType.Prefix, harmony.Id);
+                float waited = 0f;
+                while (waited < 5f && product.OwnedCount > 0)
+                {
+                    waited += 0.1f;
+                    yield return new WaitForSecondsRealtime(0.1f);
+                }
+
+                yield return Seconds(0.5f);
+                Dictionary<string, int> hostWriters = WriterTrace.Counts("interrupt-unload-host");
+                string[] allEvents = product.RecentEvents();
+                var unloadSince = allEvents.Skip(Math.Min(unloadEventsBefore, allEvents.Length)).ToList();
+                bool releaseEvent = unloadSince.Any(e => e.Contains("released " + reloaded.UniqueId + " ") && e.EndsWith("(Unloaded)", StringComparison.Ordinal));
+                JObject afterHost = NativeProbe.Unit(reloaded, product);
                 int records = product.OwnedCount;
+                unload["waitedForHostSeconds"] = waited;
+                unload["hostWriters"] = Writers(hostWriters);
+                unload["eventsWhilePending"] = new JArray(unloadSince);
+                unload["afterHost"] = afterHost;
+                unload["productRecordsAfterHost"] = records;
+
+                WriterTrace.Stage("interrupt-unload-final");
+                bool? secondReturned = null;
+                try { secondReturned = product.InvokeRegisteredUnload(); }
+                catch (Exception exception) { unload["secondError"] = exception.Message; }
+                yield return null;
                 bool activeAfter = product.Active;
-                unload["after"] = afterUnload;
-                unload["productRecords"] = records;
+                bool hostAfter = product.HostRunning;
+                unload["secondReturned"] = secondReturned;
                 unload["productActive"] = activeAfter;
+                unload["hostRunningAfter"] = hostAfter;
                 stages.Add(new JObject { ["label"] = "unloaded", ["unload"] = unload });
-                Check("interruption: the loader's registered unload callback while airborne lands the unit and unloads",
-                    ScenarioChecks.UnloadLanded(returned, F(afterUnload["flyHeight"]), F(afterUnload["entityAboveSurface"]), F(afterUnload["entityViewDelta"]), records, activeAfter), unload);
+                Check("interruption: the pending release completes on the product's host and a second unload callback succeeds",
+                    ScenarioChecks.PendingUnloadCompleted(refused, ScenarioChecks.WriterCount(hostWriters, ScenarioChecks.ProductPlacement), releaseEvent, F(afterHost["flyHeight"]),
+                        F(afterHost["entityAboveSurface"]), F(afterHost["entityViewDelta"]), records, secondReturned, activeAfter, hostAfter), unload);
             }
 
             Focus(reloaded);
@@ -690,12 +830,12 @@ namespace KingmakerFlight.RuntimeHarness
             // unobserved sequence fails.
             Check("window-message input: key messages posted to the game's own window, while it held the foreground, toggle its native pause binding and back",
                 (string)result["windowInput"]["status"] == "pass", data);
-            if (pauseChange.ShouldUndo(Game.Instance.IsPaused))
+            if (HarnessUndo.Begin(pauseChange, () => Game.Instance.IsPaused, SetPaused))
             {
-                Game.Instance.IsPaused = pauseChange.Before;
                 yield return Seconds(0.5f);
-                // Settled only once the undo is observed; otherwise the change still stands and teardown retries it.
-                if (Game.Instance.IsPaused == pauseChange.Before) pauseChange.Settled();
+                // Settled only once the undo is read back; otherwise the change still stands and teardown retries it.
+                string error = HarnessUndo.Verify(pauseChange, true, () => Game.Instance.IsPaused, "pause");
+                result["windowInput"]["undo"] = error ?? "restored to the captured value";
             }
 
             yield return Seconds(0.5f);
@@ -806,6 +946,13 @@ namespace KingmakerFlight.RuntimeHarness
             return Math.Max(runningMax, Math.Abs(value));
         }
 
+        private static JObject Writers(Dictionary<string, int> writers)
+        {
+            var o = new JObject();
+            foreach (KeyValuePair<string, int> w in writers) o[w.Key] = w.Value;
+            return o;
+        }
+
         private static float? F(JToken token) => token == null || token.Type == JTokenType.Null ? (float?)null : (float)token;
 
         private static bool Near(float? a, float b) => a.HasValue && Near(a.Value, b);
@@ -824,6 +971,44 @@ namespace KingmakerFlight.RuntimeHarness
                 if (target == null || !ReferenceEquals(__instance, target)) return;
                 target = null;
                 throw new InvalidOperationException("harness controlled placement fault");
+            }
+        }
+
+        /// <summary>
+        /// A placement obstruction: while armed, every engine placement of the armed view that the product makes
+        /// throws (engine-initiated placements are left alone), so a release cannot complete until it is cleared.
+        /// </summary>
+        internal static class Obstruction
+        {
+            private static UnitEntityView target;
+
+            public static int Thrown { get; private set; }
+
+            public static void Arm(UnitEntityView view)
+            {
+                target = view;
+                Thrown = 0;
+            }
+
+            public static void Clear() => target = null;
+
+            internal static void Prefix(UnitEntityView __instance)
+            {
+                if (target == null || !ReferenceEquals(__instance, target) || !CalledByProduct()) return;
+                Thrown++;
+                throw new InvalidOperationException("harness controlled placement obstruction");
+            }
+
+            private static bool CalledByProduct()
+            {
+                foreach (System.Diagnostics.StackFrame frame in new System.Diagnostics.StackTrace(1, false).GetFrames() ?? new System.Diagnostics.StackFrame[0])
+                {
+                    // The product's assembly (its body, or its controller if the body's one-line call was inlined).
+                    string type = frame.GetMethod()?.DeclaringType?.FullName ?? "";
+                    if (type.StartsWith("KingmakerFlight.", StringComparison.Ordinal) && !type.StartsWith("KingmakerFlight.RuntimeHarness", StringComparison.Ordinal)) return true;
+                }
+
+                return false;
             }
         }
     }

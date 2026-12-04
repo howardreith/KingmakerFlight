@@ -1,7 +1,11 @@
 using System.Linq;
+using Kingmaker.Blueprints;
 using Kingmaker.Controllers.Combat;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Items.Slots;
+using Kingmaker.UnitLogic.Abilities.Components;
+using Kingmaker.UnitLogic.Commands;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 using Kingmaker.View;
 using Newtonsoft.Json.Linq;
@@ -22,6 +26,19 @@ namespace KingmakerFlight.RuntimeHarness
         public static float? GroundBelow(Vector3 p)
         {
             return Physics.Raycast(p + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 100f, GroundMask) ? hit.point.y : (float?)null;
+        }
+
+        /// <summary>
+        /// The harness's own reading of the engine's other carrier writers on a unit, by the same rule the product's body
+        /// uses: a <see cref="UnitPartInPit"/> (UnitInPitController acts on it), or a started, unfinished
+        /// <see cref="UnitUseAbility"/> standard command of an ability with <see cref="AbilityCustomFly"/>.
+        /// </summary>
+        public static bool NativeWriterActive(UnitEntityData unit)
+        {
+            if (unit == null || unit.Destroyed) return false;
+            if (unit.Get<UnitPartInPit>() != null) return true;
+            var ability = unit.Commands?.Standard as UnitUseAbility;
+            return ability != null && ability.IsStarted && !ability.IsFinished && ability.Spell?.Blueprint.GetComponent<AbilityCustomFly>() != null;
         }
 
         /// <summary>Test hook: the next Unit() read throws once (the teardown scenario proves cleanup does not depend on it).</summary>

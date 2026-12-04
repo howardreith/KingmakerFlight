@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Text;
+using System.Text.RegularExpressions;
 using KingmakerFlight.RuntimeHarness;
 
 namespace KingmakerFlight.Tests
@@ -171,13 +175,13 @@ namespace KingmakerFlight.Tests
 
         public static void HoldNeedsAnIdleUnitThatStaysPutAtTheMeasuredAltitude()
         {
-            Assert.True(ScenarioChecks.Hold(200, false, 0f, 0f, 0f, 3f, 3f, 0f, 3f, 3f), "stable idle hold");
-            Assert.True(!ScenarioChecks.Hold(200, false, 0.3f, 0.3f, 0f, 3f, 3f, 0f, 3f, 3f), "entity and view drifting together horizontally");
-            Assert.True(!ScenarioChecks.Hold(200, true, 0f, 0f, 0f, 3f, 3f, 0f, 3f, 3f), "moving during the hold");
-            Assert.True(!ScenarioChecks.Hold(0, false, 0f, 0f, 0f, 3f, 3f, 0f, 3f, 3f), "no samples");
-            Assert.True(!ScenarioChecks.Hold(200, false, 0f, 0f, 0f, null, null, 0f, 3f, 3f), "height above the surface not measured");
-            Assert.True(!ScenarioChecks.Hold(200, false, 0f, 0f, 0f, 2.5f, 3f, 0f, 3f, 3f), "sank below the altitude");
-            Assert.True(!ScenarioChecks.Hold(200, false, 0f, 0f, 0f, 3f, 3f, 0f, null, 3f), "not owned");
+            Assert.True(ScenarioChecks.Hold(200, false, 0f, 0f, 0f, 3f, 3f, 0f, 3f, 3f, Idle), "stable idle hold");
+            Assert.True(!ScenarioChecks.Hold(200, false, 0.3f, 0.3f, 0f, 3f, 3f, 0f, 3f, 3f, Idle), "entity and view drifting together horizontally");
+            Assert.True(!ScenarioChecks.Hold(200, true, 0f, 0f, 0f, 3f, 3f, 0f, 3f, 3f, Idle), "moving during the hold");
+            Assert.True(!ScenarioChecks.Hold(0, false, 0f, 0f, 0f, 3f, 3f, 0f, 3f, 3f, Idle), "no samples");
+            Assert.True(!ScenarioChecks.Hold(200, false, 0f, 0f, 0f, null, null, 0f, 3f, 3f, Idle), "height above the surface not measured");
+            Assert.True(!ScenarioChecks.Hold(200, false, 0f, 0f, 0f, 2.5f, 3f, 0f, 3f, 3f, Idle), "sank below the altitude");
+            Assert.True(!ScenarioChecks.Hold(200, false, 0f, 0f, 0f, 3f, 3f, 0f, null, 3f, Idle), "not owned");
         }
 
         public static void SweepNeedsEveryLabelledPointMeasured()
@@ -238,10 +242,11 @@ namespace KingmakerFlight.Tests
 
         public static void TheHarnessUndoesOnlyItsOwnExactCarrierWrite()
         {
-            Assert.True(ScenarioChecks.HarnessCarrierIsOurs(1.25f, 1.25f), "its own write is undone");
-            Assert.True(!ScenarioChecks.HarnessCarrierIsOurs(1.25f, 1.2500001f), "a carrier someone else changed since is left alone");
-            Assert.True(!ScenarioChecks.HarnessCarrierIsOurs(null, 1.5f), "an unowned foreign carrier is left alone");
-            Assert.True(!ScenarioChecks.HarnessCarrierIsOurs(1.25f, null), "an unreadable carrier is left alone");
+            Assert.True(ScenarioChecks.HarnessCarrierIsOurs(1.25f, 1.25f, false), "its own write is undone");
+            Assert.True(!ScenarioChecks.HarnessCarrierIsOurs(1.25f, 1.2500001f, false), "a carrier someone else changed since is left alone");
+            Assert.True(!ScenarioChecks.HarnessCarrierIsOurs(null, 1.5f, false), "an unowned foreign carrier is left alone");
+            Assert.True(!ScenarioChecks.HarnessCarrierIsOurs(1.25f, null, false), "an unreadable carrier is left alone");
+            Assert.True(!ScenarioChecks.HarnessCarrierIsOurs(1.25f, 1.25f, true), "an active native writer holding exactly the harness's value is left alone");
         }
 
         public static void TheLoaderUnloadNeedsTheCallbackAndAGroundedReleasedInertProduct()
@@ -337,6 +342,224 @@ namespace KingmakerFlight.Tests
             Assert.True(!ScenarioChecks.DeadlineReleased(0, 0f, true), "nothing active at expiry proves nothing");
             Assert.True(!ScenarioChecks.DeadlineReleased(null, 3f, true), "an unread expiry state proves nothing");
             Assert.True(!ScenarioChecks.DeadlineReleased(1, 3f, false), "a teardown that did not ground fails");
+        }
+        private static readonly Dictionary<string, int> Idle = new Dictionary<string, int>();
+
+        private const string EngineStanding = "ForcePlaceAboveGround <- Kingmaker.Controllers.Units.UnitMoveController.Tick";
+        private const string EngineMove = "UnitMovementAgentBase.Move <- Kingmaker.View.UnitMovementAgent.TickMovement";
+
+        public static void HoldFailsOnAnyTracedWriterEvenWhenTheUnitStayedPut()
+        {
+            Assert.True(ScenarioChecks.Hold(200, false, 0f, 0f, 0f, 3f, 3f, 0f, 3f, 3f, Idle), "a stable hold with no traced writer");
+            Assert.True(ScenarioChecks.Hold(200, false, 0f, 0f, 0f, 3f, 3f, 0f, 3f, 3f, null), "a hold stage that never traced a writer");
+            var competing = new Dictionary<string, int> { [EngineStanding] = 1 };
+            Assert.True(!ScenarioChecks.Hold(200, false, 0f, 0f, 0f, 3f, 3f, 0f, 3f, 3f, competing), "a stable hold with a traced competing placement passed");
+            var product = new Dictionary<string, int> { [ScenarioChecks.ProductPlacement] = 1 };
+            Assert.True(!ScenarioChecks.Hold(200, false, 0f, 0f, 0f, 3f, 3f, 0f, 3f, 3f, product), "an idle hold expects no writer at all, the product's included");
+        }
+
+        public static void SweepWritersMustBeOnlyTheProductsPlacementOncePerAcceptedChange()
+        {
+            var clean = new Dictionary<string, int> { [ScenarioChecks.ProductPlacement] = 9 };
+            Assert.True(ScenarioChecks.SweepWritersOnlyProduct(clean, 9), "only the product's placement, once per accepted change");
+            var competing = new Dictionary<string, int> { [ScenarioChecks.ProductPlacement] = 9, [EngineMove] = 1 };
+            Assert.True(!ScenarioChecks.SweepWritersOnlyProduct(competing, 9), "a sweep with a competing writer passed");
+            Assert.True(!ScenarioChecks.SweepWritersOnlyProduct(new Dictionary<string, int> { [ScenarioChecks.ProductPlacement] = 8 }, 9), "fewer placements than accepted changes");
+            Assert.True(!ScenarioChecks.SweepWritersOnlyProduct(Idle, 9), "no traced placement");
+            Assert.True(!ScenarioChecks.SweepWritersOnlyProduct(null, 9), "no trace for the stage");
+            Assert.True(!ScenarioChecks.SweepWritersOnlyProduct(clean, 0), "no accepted change proves nothing");
+            Assert.Equal(0, ScenarioChecks.WriterCount(null, ScenarioChecks.ProductPlacement), "an untraced stage counts zero");
+        }
+
+        public static void ASameValueHandoffMustBeYieldedWithoutAWriteOrPlacement()
+        {
+            Assert.True(ScenarioChecks.HandoffYielded(true, 1, true, 0, false, 3f, 3f, Idle), "relinquished, value untouched, no placement");
+            var placed = new Dictionary<string, int> { [ScenarioChecks.ProductPlacement] = 1 };
+            Assert.True(!ScenarioChecks.HandoffYielded(true, 1, true, 0, false, 3f, 3f, placed), "a product placement during the handoff");
+            Assert.True(!ScenarioChecks.HandoffYielded(true, 1, true, 1, true, 3f, 3f, Idle), "ownership kept over the native writer");
+            Assert.True(!ScenarioChecks.HandoffYielded(true, 1, true, 0, false, 0f, 3f, Idle), "the carrier was restored (written) instead of left");
+            Assert.True(!ScenarioChecks.HandoffYielded(true, 1, false, 0, false, 3f, 3f, Idle), "no native writer was acting: nothing was handed off");
+            Assert.True(!ScenarioChecks.HandoffYielded(false, 1, true, 0, false, 3f, 3f, Idle), "never airborne");
+            Assert.True(!ScenarioChecks.HandoffYielded(true, 0, true, 0, false, 3f, 3f, Idle), "not owned before the handoff");
+            Assert.True(!ScenarioChecks.HandoffYielded(true, 1, true, null, false, 3f, 3f, Idle), "unread ownership");
+        }
+
+        public static void TheHarnessCarrierCleanupYieldsToAnActiveNativeWriter()
+        {
+            Assert.True(ScenarioChecks.HarnessCleanupYielded(false, 3f, 3f, true, 0f, 0.01f), "yielded while active, restored its own value afterwards");
+            Assert.True(!ScenarioChecks.HarnessCleanupYielded(true, 3f, 3f, true, 0f, 0.01f), "the harness wrote over an active native writer");
+            Assert.True(!ScenarioChecks.HarnessCleanupYielded(false, 0f, 3f, true, 0f, 0.01f), "the value changed while the writer was active");
+            Assert.True(!ScenarioChecks.HarnessCleanupYielded(false, 3f, 3f, false, 3f, 3f), "never restored after the writer was gone");
+            Assert.True(!ScenarioChecks.HarnessCleanupYielded(false, 3f, 3f, true, 0f, 2f), "restored carrier but left above the surface");
+        }
+
+        public static void TheUnloadCallbackMustRefuseWhileAReleaseIsPending()
+        {
+            Assert.True(ScenarioChecks.UnloadRefusedWhilePending(false, 1, 1, false, true), "refused, pending, inactive, host running");
+            Assert.True(!ScenarioChecks.UnloadRefusedWhilePending(true, 1, 1, false, true), "an unload accepted with a release pending");
+            Assert.True(!ScenarioChecks.UnloadRefusedWhilePending(null, 1, 1, false, true), "a callback that threw");
+            Assert.True(!ScenarioChecks.UnloadRefusedWhilePending(false, 0, 1, false, true), "no pending release recorded");
+            Assert.True(!ScenarioChecks.UnloadRefusedWhilePending(false, 1, 0, false, true), "the pending record was dropped");
+            Assert.True(!ScenarioChecks.UnloadRefusedWhilePending(false, 1, 1, true, true), "still accepting flight");
+            Assert.True(!ScenarioChecks.UnloadRefusedWhilePending(false, 1, 1, false, false), "the refused unload stopped the host that must finish the release");
+        }
+
+        public static void ThePendingReleaseMustCompleteOnTheHostBeforeASecondUnloadSucceeds()
+        {
+            Assert.True(ScenarioChecks.PendingUnloadCompleted(true, 1, true, 0f, 0.01f, 0f, 0, true, false, false), "completed on the host, second unload succeeded");
+            Assert.True(!ScenarioChecks.PendingUnloadCompleted(false, 1, true, 0f, 0.01f, 0f, 0, true, false, false), "no refusal observed first (an attempted unload is not a pending one)");
+            Assert.True(!ScenarioChecks.PendingUnloadCompleted(true, 0, true, 0f, 0.01f, 0f, 0, true, false, false), "no host-driven placement");
+            Assert.True(!ScenarioChecks.PendingUnloadCompleted(true, 1, false, 0f, 0.01f, 0f, 0, true, false, false), "no completed release event for the unload");
+            Assert.True(!ScenarioChecks.PendingUnloadCompleted(true, 1, true, 0.001f, 0.01f, 0f, 0, true, false, false), "a nonzero carrier");
+            Assert.True(!ScenarioChecks.PendingUnloadCompleted(true, 1, true, 0f, 3f, 0f, 0, true, false, false), "the entity left above its surface");
+            Assert.True(!ScenarioChecks.PendingUnloadCompleted(true, 1, true, 0f, 0.01f, 3f, 0, true, false, false), "the view off the entity");
+            Assert.True(!ScenarioChecks.PendingUnloadCompleted(true, 1, true, 0f, 0.01f, 0f, 1, true, false, false), "a record left");
+            Assert.True(!ScenarioChecks.PendingUnloadCompleted(true, 1, true, 0f, 0.01f, 0f, 0, false, false, false), "the second callback refused");
+            Assert.True(!ScenarioChecks.PendingUnloadCompleted(true, 1, true, 0f, 0.01f, 0f, 0, true, false, true), "the host survived a completed shutdown");
+        }
+
+        /// <summary>A game state behind injectable read/set delegates; counts set calls.</summary>
+        private sealed class FakeState
+        {
+            public bool Value;
+            public bool IgnoreSets;
+            public int Sets;
+
+            public bool Read() => Value;
+
+            public void Set(bool value)
+            {
+                Sets++;
+                if (!IgnoreSets) Value = value;
+            }
+        }
+
+        public static void PauseUndoRestoresTheCapturedValueWhenTheSecondPressDispatchedNothing()
+        {
+            var game = new FakeState();
+            var pause = new HarnessChange<bool>();
+            pause.Record(game.Value, true); // the first press paused
+            game.Value = true;
+            // The second press dispatched zero events: the game stays paused by the harness's first press.
+            bool undone = HarnessUndo.Begin(pause, game.Read, game.Set);
+            Assert.True(undone && game.Sets == 1, "the standing first change was not undone");
+            Assert.Null(HarnessUndo.Verify(pause, undone, game.Read, "pause"), "readback error after a working undo");
+            Assert.True(!game.Value, "not restored to the captured value");
+            Assert.True(!pause.ShouldUndo(true) && !pause.ShouldUndo(false), "a verified undo is not settled");
+        }
+
+        public static void AnIgnoredUndoSetterIsReportedAsACleanupError()
+        {
+            var game = new FakeState { IgnoreSets = true };
+            var activation = new HarnessChange<bool>();
+            game.Value = true;
+            activation.Record(true, false); // the harness disabled the product
+            game.Value = false;
+            bool undone = HarnessUndo.Begin(activation, game.Read, game.Set);
+            Assert.True(undone && game.Sets == 1, "the undo was not attempted");
+            string error = HarnessUndo.Verify(activation, undone, game.Read, "product activation");
+            Assert.Contains("read back False", error, "an ignored setter was not reported");
+            Assert.True(activation.ShouldUndo(false), "a failed undo was settled (a later retry would be skipped)");
+        }
+
+        public static void AStateTheHarnessNeverChangedIsPreservedWithoutASetCall()
+        {
+            var game = new FakeState { Value = true }; // paused by someone else
+            var pause = new HarnessChange<bool>();
+            bool undone = HarnessUndo.Begin(pause, game.Read, game.Set);
+            Assert.True(!undone && game.Sets == 0 && game.Value, "an external change was undone");
+            Assert.Null(HarnessUndo.Verify(pause, undone, game.Read, "pause"), "nothing to verify");
+
+            pause.Record(false, true); // the harness paused, then someone else unpaused
+            game.Value = false;
+            Assert.True(!HarnessUndo.Begin(pause, game.Read, game.Set) && game.Sets == 0, "a later external change was overwritten");
+        }
+
+        private static string HeaderName(string json)
+        {
+            Match m = Regex.Match(json ?? "", "\"Name\"\\s*:\\s*\"([^\"]*)\"");
+            if (!m.Success) throw new FormatException("no Name");
+            return m.Groups[1].Value;
+        }
+
+        /// <summary>A minimal zip: header.json deflated, the others stored, then the central directory and end record.</summary>
+        private static byte[] Archive(string headerName, params string[] skip)
+        {
+            var entries = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("header.json", "{\"Name\":\"" + headerName + "\",\"Type\":\"Manual\"}"),
+                new KeyValuePair<string, string>("player.json", "{\"m_EntityData\":[]}"),
+                new KeyValuePair<string, string>("party.json", "{\"m_EntityData\":[]}"),
+                new KeyValuePair<string, string>("header.png", "png"),
+            };
+            var body = new MemoryStream();
+            var central = new MemoryStream();
+            int count = 0;
+            foreach (KeyValuePair<string, string> entry in entries)
+            {
+                if (Array.IndexOf(skip, entry.Key) >= 0) continue;
+                byte[] data = Encoding.UTF8.GetBytes(entry.Value);
+                bool deflate = entry.Key == "header.json";
+                byte[] stored = data;
+                if (deflate)
+                {
+                    var packed = new MemoryStream();
+                    using (var d = new DeflateStream(packed, CompressionMode.Compress, true)) d.Write(data, 0, data.Length);
+                    stored = packed.ToArray();
+                }
+
+                byte[] name = Encoding.UTF8.GetBytes(entry.Key);
+                uint crc = ScenarioChecks.Crc32(data);
+                long local = body.Position;
+                Write(body, 0x04034b50u, 4); Write(body, 20, 2); Write(body, 0, 2); Write(body, deflate ? 8u : 0u, 2); Write(body, 0, 4);
+                Write(body, crc, 4); Write(body, (uint)stored.Length, 4); Write(body, (uint)data.Length, 4); Write(body, (uint)name.Length, 2); Write(body, 0, 2);
+                body.Write(name, 0, name.Length);
+                body.Write(stored, 0, stored.Length);
+                Write(central, 0x02014b50u, 4); Write(central, 20, 2); Write(central, 20, 2); Write(central, 0, 2); Write(central, deflate ? 8u : 0u, 2); Write(central, 0, 4);
+                Write(central, crc, 4); Write(central, (uint)stored.Length, 4); Write(central, (uint)data.Length, 4); Write(central, (uint)name.Length, 2);
+                Write(central, 0, 2); Write(central, 0, 2); Write(central, 0, 2); Write(central, 0, 2); Write(central, 0, 4); Write(central, (uint)local, 4);
+                central.Write(name, 0, name.Length);
+                count++;
+            }
+
+            long offset = body.Position;
+            byte[] directory = central.ToArray();
+            body.Write(directory, 0, directory.Length);
+            Write(body, 0x06054b50u, 4); Write(body, 0, 2); Write(body, 0, 2); Write(body, (uint)count, 2); Write(body, (uint)count, 2);
+            Write(body, (uint)directory.Length, 4); Write(body, (uint)offset, 4); Write(body, 0, 2);
+            return body.ToArray();
+        }
+
+        private static void Write(Stream stream, uint value, int bytes)
+        {
+            for (int i = 0; i < bytes; i++) stream.WriteByte((byte)(value >> (8 * i)));
+        }
+
+        public static void TheFixtureSaveMustBeACompleteArchiveNamedForTheFixture()
+        {
+            byte[] valid = Archive("FLIGHT_FIXTURE_DATA");
+            Assert.Null(ScenarioChecks.FixtureArchiveProblem(valid, HeaderName), "a valid minimal archive");
+
+            byte[] truncated = new byte[valid.Length - 30];
+            Array.Copy(valid, truncated, truncated.Length);
+            Assert.True(ScenarioChecks.FixtureArchiveProblem(truncated, HeaderName) != null, "a truncated archive passed");
+            byte[] cutData = new byte[valid.Length / 3];
+            Array.Copy(valid, cutData, cutData.Length);
+            Assert.True(ScenarioChecks.FixtureArchiveProblem(cutData, HeaderName) != null, "an archive cut inside its entries passed");
+            Assert.True(ScenarioChecks.FixtureArchiveProblem(new byte[0], HeaderName) != null, "an empty file passed");
+            Assert.Contains("missing entry party.json", ScenarioChecks.FixtureArchiveProblem(Archive("FLIGHT_FIXTURE_DATA", "party.json"), HeaderName), "a save without party.json");
+            Assert.Contains("not FLIGHT_FIXTURE_DATA", ScenarioChecks.FixtureArchiveProblem(Archive("OTHER"), HeaderName), "another save's header");
+
+            byte[] corrupt = (byte[])valid.Clone();
+            int at = Encoding.ASCII.GetString(corrupt).IndexOf("m_EntityData", StringComparison.Ordinal);
+            corrupt[at] = (byte)'M'; // a stored entry's bytes changed after its CRC was recorded
+            Assert.True(ScenarioChecks.FixtureArchiveProblem(corrupt, HeaderName) != null, "a corrupted entry passed");
+
+            // The existing output rule still applies: a duplicate output fails even when each file is complete.
+            const string prof = @"C:\Lab\runtime-profiles\r1";
+            string first = prof + @"\Saved Games\Manual_1_FLIGHT_FIXTURE_DATA.zks";
+            string second = prof + @"\Saved Games\Manual_2_FLIGHT_FIXTURE_DATA.zks";
+            Assert.True(!ScenarioChecks.FixtureSaveCertified(new List<string> { first, second }, first, prof), "a duplicate output count passed");
         }
     }
 }

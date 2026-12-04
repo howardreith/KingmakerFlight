@@ -26,7 +26,7 @@ namespace KingmakerFlight.RuntimeHarness
     /// copy. It starts a new vanilla campaign the way the game's own MainMenu.FastStartNewGame does, with a melee-armed
     /// pregenerated character, waits for ordinary play (letting cutscenes run and ending any dialogue), recruits a second
     /// melee-armed pregenerated character through the game's own recruitment (EntityCreator.RecruitNPC), and saves one
-    /// manual save into the run-owned profile. Only vanilla blueprints are used; no product or harness state is saved
+    /// manual save into the run-owned profile, certified only as a complete archive. Only vanilla blueprints are used; no product or harness state is saved
     /// (the product never takes off here). The launcher copies the save out only under supervision.
     /// </summary>
     internal sealed partial class ElevationScenario
@@ -137,62 +137,39 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Shot("f01-party");
             if (armed < 2) yield break;
 
-            // One manual save into the run-owned profile (profile isolation redirected SavePath before the menu).
-            // The game saves only in ordinary play (SaveManager.IsSaveAllowed); the prologue can start another dialogue or
-            // cutscene at any moment, so wait for permission (ending a dialogue without a choice) before the attempt; a
-            // permission wait that expires fails the attempt and ends the tool (no further attempt). The game writes the
-            // save on its own copy of the SaveInfo, so completion is observed on disk: a new manual save file in the run
-            // profile's save folder whose size has stopped changing. A retry starts only once a previous save can no longer
-            // be in progress (no loading process, the folder's new files unchanged) and none of its files appeared late.
-            // Success is certified only if, after completion, exactly one new save file exists in that folder.
+            // One manual save into the run-owned profile (profile isolation redirected SavePath before the menu). The game
+            // saves only in ordinary play (SaveManager.IsSaveAllowed); the prologue can start another dialogue or cutscene
+            // at any moment, so wait for permission (ending a dialogue without a choice) before the attempt; a permission
+            // wait that expires fails and ends the tool. The game writes the save on its own copy of the SaveInfo, so a
+            // candidate is observed on disk (a new manual save file whose size has stopped changing) and then validated
+            // affirmatively as a complete archive (ScenarioChecks.FixtureArchiveProblem). Exactly one save request is ever
+            // made: a request whose outcome is not observed within the wait is indeterminate (it may still complete), so
+            // the tool stops and fails rather than retrying into a possible second save.
             string saves = Path.Combine(request.ProfileDir, SaveManager.SaveFolderName);
             string[] existing = Directory.GetFiles(saves);
             string path = null;
-            bool stop = false;
-            var attempts = new JArray();
-            result["saveAttempts"] = attempts;
-            for (int attempt = 1; attempt <= 3 && path == null && !stop; attempt++)
+            var attempt = new JObject();
+            result["saveAttempt"] = attempt;
+            float waitedForPermission = 0f;
+            while (waitedForPermission < 120f && !SaveAllowedNow())
             {
-                var record = new JObject { ["attempt"] = attempt };
-                attempts.Add(record);
-                if (attempt > 1)
-                {
-                    bool settled = false;
-                    yield return SaveFolderSettled(saves, existing, 60f, ok => settled = ok);
-                    List<string> late = ScenarioChecks.NewFiles(existing, Directory.GetFiles(saves));
-                    record["beforeRetryNewFiles"] = new JArray(late);
-                    if (!settled || late.Count > 0)
-                    {
-                        // A previous save may still be in progress, or it wrote after its observation window: another
-                        // attempt could add a second save, so none is started.
-                        record["outcome"] = settled ? "not started: a previous attempt's save appeared late" : "not started: a previous save may still be in progress";
-                        stop = true;
-                        break;
-                    }
-                }
+                if (Game.Instance.CurrentMode == GameModeType.Dialog && waitedForPermission > 0f && waitedForPermission % 5f < 0.5f) Game.Instance.DialogController.StopDialog();
+                waitedForPermission += 0.5f;
+                yield return Seconds(0.5f);
+            }
 
-                float waitedForPermission = 0f;
-                while (waitedForPermission < 120f && !SaveAllowedNow())
-                {
-                    if (Game.Instance.CurrentMode == GameModeType.Dialog && waitedForPermission > 0f && waitedForPermission % 5f < 0.5f) Game.Instance.DialogController.StopDialog();
-                    waitedForPermission += 0.5f;
-                    yield return Seconds(0.5f);
-                }
-
-                record["mode"] = Game.Instance.CurrentMode.ToString();
-                record["saveAllowed"] = Game.Instance.SaveManager.IsSaveAllowed();
-                record["waitedForPermission"] = waitedForPermission;
-                if (!SaveAllowedNow())
-                {
-                    // The game never allowed the save within the wait: the attempt fails and the tool stops.
-                    record["outcome"] = "failed: no save permission within 120 s; no save started, no further attempt";
-                    stop = true;
-                    break;
-                }
-
-                SaveInfo save = Game.Instance.SaveManager.CreateNewSave("FLIGHT_FIXTURE_DATA");
+            attempt["mode"] = Game.Instance.CurrentMode.ToString();
+            attempt["saveAllowed"] = Game.Instance.SaveManager.IsSaveAllowed();
+            attempt["waitedForPermission"] = waitedForPermission;
+            if (!SaveAllowedNow())
+            {
+                attempt["outcome"] = "failed: no save permission within 120 s; no save requested";
+            }
+            else
+            {
+                SaveInfo save = Game.Instance.SaveManager.CreateNewSave(ScenarioChecks.FixtureSaveName);
                 Game.Instance.SaveGame(save);
-                record["saveStarted"] = true;
+                attempt["saveRequested"] = true;
                 long lastSize = -1;
                 int stable = 0;
                 for (float saving = 0f; saving < 60f && stable < 4; saving += 0.5f)
@@ -205,8 +182,8 @@ namespace KingmakerFlight.RuntimeHarness
                     if (stable >= 4) path = written;
                 }
 
-                record["written"] = path;
-                record["outcome"] = path != null ? "written" : "no completed save observed within 60 s";
+                attempt["candidate"] = path;
+                attempt["outcome"] = path != null ? "candidate observed; validated below" : "failed: the request's outcome is indeterminate (no settled save within 60 s); stopped without retrying";
             }
 
             // After completion: the folder no longer changing, then the complete set of new files is recorded.
@@ -214,14 +191,25 @@ namespace KingmakerFlight.RuntimeHarness
             yield return SaveFolderSettled(saves, existing, 60f, ok => folderSettled = ok);
             List<string> newFiles = ScenarioChecks.NewFiles(existing, Directory.GetFiles(saves));
             List<string> newSaves = newFiles.Where(f => f.EndsWith(".zks", StringComparison.OrdinalIgnoreCase)).ToList();
-            bool saved = folderSettled && ScenarioChecks.FixtureSaveCertified(newSaves, path, request.ProfileDir);
+            string archiveProblem = path == null ? "no candidate save" : ArchiveProblem(path);
+            bool saved = folderSettled && ScenarioChecks.FixtureSaveCertified(newSaves, path, request.ProfileDir) && archiveProblem == null;
             result["fixtureSave"] = new JObject
             {
+                ["archive"] = archiveProblem ?? "complete: header.json, player.json and party.json present and intact; header names " + ScenarioChecks.FixtureSaveName,
                 ["path"] = path, ["bytes"] = saved ? new FileInfo(path).Length : 0, ["sha256"] = saved ? Evidence.Sha256(path) : null, ["area"] = Game.Instance.CurrentlyLoadedArea?.name,
                 ["folderSettled"] = folderSettled, ["newFiles"] = new JArray(newFiles), ["newSaveFiles"] = new JArray(newSaves),
             };
             Check("fixture: one manual save written inside the run profile", saved, result["fixtureSave"]);
             result["productEvents"] = new JArray(product.RecentEvents());
+        }
+
+        /// <summary>The produced file validated as a complete fixture save archive; null when it is one.</summary>
+        private static string ArchiveProblem(string path)
+        {
+            byte[] bytes;
+            try { bytes = File.ReadAllBytes(path); }
+            catch (Exception exception) { return "unreadable: " + exception.Message; }
+            return ScenarioChecks.FixtureArchiveProblem(bytes, json => (string)JObject.Parse(json)["Name"]);
         }
 
         private static bool SaveAllowedNow() =>

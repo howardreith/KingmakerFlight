@@ -33,6 +33,10 @@ namespace KingmakerFlight.RuntimeHarness
 
         public static void Stage(string name) => stage = name;
 
+        /// <summary>A copy of one stage's writer counts (empty when nothing was traced in that stage).</summary>
+        public static Dictionary<string, int> Counts(string name) =>
+            stages.TryGetValue(name, out Dictionary<string, int> writers) ? new Dictionary<string, int>(writers) : new Dictionary<string, int>();
+
         public static JObject Snapshot()
         {
             var result = new JObject();

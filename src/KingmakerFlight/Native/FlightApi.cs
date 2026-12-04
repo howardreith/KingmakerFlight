@@ -29,6 +29,9 @@ namespace KingmakerFlight.Native
         /// <summary>Releases begun but not yet complete.</summary>
         public static int PendingReleaseCount => Controller?.PendingReleaseCount ?? 0;
 
+        /// <summary>Whether the per-frame host still runs: from the first enable until a shutdown that completed.</summary>
+        public static bool HostRunning => host != null;
+
         internal static void Enable(AltitudeLimits limits)
         {
             if (Controller == null)

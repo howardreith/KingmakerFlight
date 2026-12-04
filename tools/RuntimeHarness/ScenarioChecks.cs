@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Text;
 
 namespace KingmakerFlight.RuntimeHarness
 {
@@ -39,13 +41,70 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>
         /// An idle hold: enough samples; the unit idle throughout; entity and view each stayed within 1 cm of where the hold
         /// began (in all three axes, so drift the two share is caught too); no entity/view split; height above the
-        /// measured reference surface stayed at the altitude; carrier unchanged; still owned at that altitude.
+        /// measured reference surface stayed at the altitude; carrier unchanged; still owned at that altitude; and the writer
+        /// trace of the hold stage shows no position writer at all for the unit (an idle hold has nothing to place).
         /// </summary>
         public static bool Hold(int samples, bool movedDuringHold, float maxEntityDisplacement, float maxViewDisplacement, float maxEntityViewDelta,
-            float? minAboveSurface, float? maxAboveSurface, float maxCarrierError, float? ownedAltitude, float altitude, int minSamples = 30) =>
+            float? minAboveSurface, float? maxAboveSurface, float maxCarrierError, float? ownedAltitude, float altitude, IDictionary<string, int> holdWriters, int minSamples = 30) =>
             samples >= minSamples && !movedDuringHold && maxEntityDisplacement < 0.01f && maxViewDisplacement < 0.01f && maxEntityViewDelta < 0.01f
             && minAboveSurface.HasValue && maxAboveSurface.HasValue && Math.Abs(minAboveSurface.Value - altitude) <= HeightTolerance && Math.Abs(maxAboveSurface.Value - altitude) <= HeightTolerance
-            && maxCarrierError < 0.001f && ownedAltitude.HasValue && Math.Abs(ownedAltitude.Value - altitude) < 0.002f;
+            && maxCarrierError < 0.001f && ownedAltitude.HasValue && Math.Abs(ownedAltitude.Value - altitude) < 0.002f && NoWriters(holdWriters);
+
+        /// <summary>The writer-trace entry of the product's own placement (UnitFlightBody.Place calling the engine).</summary>
+        public const string ProductPlacement = "ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place";
+
+        /// <summary>How many calls the trace attributed to <paramref name="writer"/> in one stage (a stage never traced is 0).</summary>
+        public static int WriterCount(IDictionary<string, int> writers, string writer) =>
+            writers != null && writers.TryGetValue(writer, out int count) ? count : 0;
+
+        /// <summary>No position writer of any kind was traced for the unit in the stage (the trace records only calls).</summary>
+        public static bool NoWriters(IDictionary<string, int> writers) => writers == null || writers.Values.All(c => c <= 0);
+
+        /// <summary>
+        /// The sweep stage's writer trace: every traced call is the product's own placement, and there is at least one per
+        /// accepted altitude change; any other writer (an engine placement, a movement write, another mod) fails.
+        /// </summary>
+        public static bool SweepWritersOnlyProduct(IDictionary<string, int> sweepWriters, int acceptedChanges) =>
+            acceptedChanges > 0 && sweepWriters != null && sweepWriters.All(w => w.Value <= 0 || w.Key == ProductPlacement)
+            && WriterCount(sweepWriters, ProductPlacement) >= acceptedChanges;
+
+        /// <summary>
+        /// Same-value handoff: the unit was airborne and owned by the product; a supported native writer was acting on it
+        /// throughout the observation; afterwards the product holds no record, the carrier still holds exactly the value
+        /// the product had written (nothing restored it), and the stage's trace shows no product placement.
+        /// </summary>
+        public static bool HandoffYielded(bool airborneBefore, int ownedBefore, bool nativeWriterActive, int? ownedAfter, bool ownedAltitudeAfter,
+            float? carrierAfter, float handoffValue, IDictionary<string, int> handoffWriters) =>
+            airborneBefore && ownedBefore == 1 && nativeWriterActive && ownedAfter == 0 && !ownedAltitudeAfter
+            && carrierAfter.HasValue && carrierAfter.Value == handoffValue && WriterCount(handoffWriters, ProductPlacement) == 0;
+
+        /// <summary>
+        /// The harness's own cleanup of its temporary carrier value: it yielded (wrote nothing) while the native writer was
+        /// active, leaving the carrier exactly as it was, and once the writer was gone it undid exactly its own value
+        /// (carrier 0, entity on its surface).
+        /// </summary>
+        public static bool HarnessCleanupYielded(bool restoredWhileWriterActive, float? carrierWhileWriterActive, float heldValue, bool restoredAfterWriterGone,
+            float? carrierAfter, float? entityAboveSurfaceAfter) =>
+            !restoredWhileWriterActive && carrierWhileWriterActive.HasValue && carrierWhileWriterActive.Value == heldValue
+            && restoredAfterWriterGone && Grounded(carrierAfter, entityAboveSurfaceAfter);
+
+        /// <summary>
+        /// The first call of the loader's unload callback, made while a release could not complete: it returned false, a
+        /// release is pending and its record kept, the product no longer accepts flight, and its per-frame host still runs.
+        /// </summary>
+        public static bool UnloadRefusedWhilePending(bool? callbackReturned, int? pendingReleases, int? productRecords, bool? productActive, bool? hostRunning) =>
+            callbackReturned == false && pendingReleases >= 1 && productRecords >= 1 && productActive == false && hostRunning == true;
+
+        /// <summary>
+        /// After a refused unload: the product's own host finished the pending release (a refusal was observed first, the
+        /// host placed the unit at least once with nothing else calling the product and the product reported this unit's
+        /// completed release for the unload), the unit measured grounded and released exactly as a teardown requires, and
+        /// a second call of the callback returned true, left the product inert and stopped its host.
+        /// </summary>
+        public static bool PendingUnloadCompleted(bool refusalObserved, int hostPlacements, bool releaseEventSeen, float? carrier, float? entityAboveSurface,
+            float? entityViewDelta, int? productRecords, bool? secondCallbackReturned, bool? productActive, bool? hostRunningAfter) =>
+            refusalObserved && hostPlacements >= 1 && releaseEventSeen
+            && UnloadLanded(secondCallbackReturned, carrier, entityAboveSurface, entityViewDelta, productRecords, productActive) && hostRunningAfter == false;
 
         /// <summary>Each sweep point was accepted and measured at its labelled altitude.</summary>
         public static bool SweepMeasured(IList<SweepPoint> points, IEnumerable<float> expectedAltitudes) =>
@@ -117,6 +176,135 @@ namespace KingmakerFlight.RuntimeHarness
             newSaveFiles != null && newSaveFiles.Count == 1 && observedPath != null && string.Equals(newSaveFiles[0], observedPath, StringComparison.OrdinalIgnoreCase)
             && IsFixtureManualSave(observedPath) && PathInside(observedPath, runProfile);
 
+        /// <summary>The entries every complete game save holds; header.json names the save.</summary>
+        public static readonly string[] FixtureArchiveEntries = { "header.json", "player.json", "party.json" };
+
+        public const string FixtureSaveName = "FLIGHT_FIXTURE_DATA";
+
+        /// <summary>
+        /// Affirmative completion of the fixture save: the bytes are a complete zip archive (end-of-central-directory record,
+        /// a central directory inside the file, unique entry names), it holds header.json, player.json and party.json, each
+        /// of those entries is complete (its data inside the archive, inflating to its recorded size with its recorded
+        /// CRC-32) and header.json parses (<paramref name="readHeaderName"/>) to exactly the fixture's save name. Null when
+        /// all hold, otherwise the reason. Stable file size is not completion; this is.
+        /// </summary>
+        public static string FixtureArchiveProblem(byte[] zip, Func<string, string> readHeaderName)
+        {
+            if (zip == null || zip.Length < 22) return "not a zip archive: shorter than an end-of-central-directory record";
+            int eocd = -1;
+            for (int i = zip.Length - 22; i >= Math.Max(0, zip.Length - 22 - 0xFFFF); i--)
+            {
+                if (U32(zip, i) == 0x06054b50u && i + 22 + U16(zip, i + 20) == zip.Length)
+                {
+                    eocd = i;
+                    break;
+                }
+            }
+
+            if (eocd < 0) return "no end-of-central-directory record at the end of the file (truncated or not a zip)";
+            int count = U16(zip, eocd + 10);
+            long size = U32(zip, eocd + 12), offset = U32(zip, eocd + 16);
+            if (count == 0xFFFF || offset == 0xFFFFFFFFu) return "zip64 archives are not supported";
+            if (offset + size != eocd) return "the central directory does not end where the end record begins";
+            var entries = new Dictionary<string, ZipEntryRecord>(StringComparer.Ordinal);
+            long p = offset;
+            for (int n = 0; n < count; n++)
+            {
+                if (p + 46 > eocd || U32(zip, (int)p) != 0x02014b50u) return "central directory entry " + n + " is malformed";
+                int at = (int)p;
+                int nameLength = U16(zip, at + 28), extraLength = U16(zip, at + 30), commentLength = U16(zip, at + 32);
+                if (p + 46 + nameLength + extraLength + commentLength > eocd) return "central directory entry " + n + " runs past the directory";
+                var entry = new ZipEntryRecord
+                {
+                    Flags = U16(zip, at + 8), Method = U16(zip, at + 10), Crc = U32(zip, at + 16), Compressed = U32(zip, at + 20), Size = U32(zip, at + 24),
+                    LocalHeader = U32(zip, at + 42),
+                };
+                string name = Encoding.UTF8.GetString(zip, at + 46, nameLength);
+                if (entries.ContainsKey(name)) return "duplicate entry " + name;
+                entries[name] = entry;
+                p += 46 + nameLength + extraLength + commentLength;
+            }
+
+            string header = null;
+            foreach (string required in FixtureArchiveEntries)
+            {
+                if (!entries.TryGetValue(required, out ZipEntryRecord entry)) return "missing entry " + required;
+                string problem = ReadEntry(zip, entry, offset, out byte[] data);
+                if (problem != null) return required + ": " + problem;
+                if (required == "header.json") header = Encoding.UTF8.GetString(data).TrimStart('\uFEFF');
+            }
+
+            string saveName;
+            try { saveName = readHeaderName(header); }
+            catch (Exception exception) { return "header.json does not parse: " + exception.Message; }
+            return string.Equals(saveName, FixtureSaveName, StringComparison.Ordinal) ? null : "header.json names the save " + (saveName ?? "<null>") + ", not " + FixtureSaveName;
+        }
+
+        /// <summary>The standard zip CRC-32 (reflected polynomial 0xEDB88320).</summary>
+        public static uint Crc32(byte[] data)
+        {
+            uint crc = 0xFFFFFFFFu;
+            foreach (byte b in data)
+            {
+                crc ^= b;
+                for (int k = 0; k < 8; k++) crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+            }
+
+            return ~crc;
+        }
+
+        private static string ReadEntry(byte[] zip, ZipEntryRecord entry, long centralDirectory, out byte[] data)
+        {
+            data = null;
+            if ((entry.Flags & 1) != 0) return "encrypted";
+            if (entry.LocalHeader + 30 > centralDirectory || U32(zip, (int)entry.LocalHeader) != 0x04034b50u) return "no local header";
+            long start = entry.LocalHeader + 30 + U16(zip, (int)entry.LocalHeader + 26) + U16(zip, (int)entry.LocalHeader + 28);
+            if (start + entry.Compressed > centralDirectory) return "data runs past the end of the entries (truncated)";
+            var raw = new byte[entry.Compressed];
+            Array.Copy(zip, start, raw, 0, raw.Length);
+            if (entry.Method == 0)
+            {
+                data = raw;
+            }
+            else if (entry.Method == 8)
+            {
+                try
+                {
+                    using (var input = new DeflateStream(new MemoryStream(raw), CompressionMode.Decompress))
+                    using (var output = new MemoryStream())
+                    {
+                        input.CopyTo(output);
+                        data = output.ToArray();
+                    }
+                }
+                catch (Exception exception)
+                {
+                    return "does not inflate: " + exception.Message;
+                }
+            }
+            else
+            {
+                return "unsupported compression method " + entry.Method;
+            }
+
+            if (data.LongLength != entry.Size) return "inflates to " + data.LongLength + " bytes, recorded " + entry.Size;
+            return Crc32(data) == entry.Crc ? null : "CRC-32 mismatch";
+        }
+
+        private static int U16(byte[] b, int i) => b[i] | (b[i + 1] << 8);
+
+        private static uint U32(byte[] b, int i) => (uint)(b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24));
+
+        private sealed class ZipEntryRecord
+        {
+            public int Flags;
+            public int Method;
+            public uint Crc;
+            public long Compressed;
+            public long Size;
+            public long LocalHeader;
+        }
+
         /// <summary>
         /// The run profile must be exactly &lt;lab&gt;\runtime-profiles\&lt;runId&gt;, the lab being the one that holds the
         /// launched copy (&lt;lab&gt;\game-copy\&lt;copy&gt;\Kingmaker_Data is the game's data path). Null when it matches.
@@ -160,11 +348,12 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
-        /// Whether the carrier still holds exactly the harness's own temporary write, so the harness may undo it. Any other
-        /// value, however close, belongs to another writer and is left alone.
+        /// Whether the harness may undo its own temporary carrier value: no native writer (a pit, a flight ability) is acting
+        /// on the unit, and the carrier still holds exactly the harness's value. Any other value, however close, and any
+        /// value while a native writer acts (even exactly the harness's), belongs to another writer and is left alone.
         /// </summary>
-        public static bool HarnessCarrierIsOurs(float? harnessWrite, float? currentCarrier) =>
-            harnessWrite.HasValue && currentCarrier.HasValue && currentCarrier.Value == harnessWrite.Value;
+        public static bool HarnessCarrierIsOurs(float? harnessWrite, float? currentCarrier, bool nativeWriterActive) =>
+            !nativeWriterActive && harnessWrite.HasValue && currentCarrier.HasValue && currentCarrier.Value == harnessWrite.Value;
 
         /// <summary>
         /// The deadline proof: when the host's deadline stopped the run the product still held the participant (an active
@@ -211,5 +400,39 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>Whether teardown must restore <see cref="Before"/>: the harness changed it and it still holds that change.</summary>
         public bool ShouldUndo(T current) => Initiated && System.Collections.Generic.EqualityComparer<T>.Default.Equals(current, Set);
+    }
+
+    /// <summary>
+    /// The undo-and-readback of a <see cref="HarnessChange{T}"/>, shared by the window-input step and the teardown so the
+    /// tested decision is the running one. <see cref="Begin"/> restores the captured value only when the harness made the
+    /// change and it still stands; <see cref="Verify"/> reads the state back afterwards (callers may wait in between, as
+    /// the game applies a pause through its mode stack) and settles the change only when it returned to the captured value.
+    /// </summary>
+    internal static class HarnessUndo
+    {
+        /// <summary>Returns whether the setter was called (with the captured value).</summary>
+        public static bool Begin<T>(HarnessChange<T> change, Func<T> read, Action<T> set)
+        {
+            if (!change.ShouldUndo(read())) return false;
+            set(change.Before);
+            return true;
+        }
+
+        /// <summary>
+        /// Null when there was nothing to verify (no undo was made) or the state read back the captured value (the change
+        /// is then settled); otherwise the error, and the change stays standing for a later retry.
+        /// </summary>
+        public static string Verify<T>(HarnessChange<T> change, bool undone, Func<T> read, string what)
+        {
+            if (!undone) return null;
+            T now = read();
+            if (EqualityComparer<T>.Default.Equals(now, change.Before))
+            {
+                change.Settled();
+                return null;
+            }
+
+            return what + " read back " + now + " after the undo; captured " + change.Before;
+        }
     }
 }

@@ -43,6 +43,7 @@ $summary = $null
 $evidence = $null
 try {
     try {
+        if ((Get-OptionalValue $lab @('SelfTestOverrides')) -and $true) { throw 'Self-test overrides are active for this disposable lab; no game is launched from it.' }
         Assert-CopyIdentity $lab
         Assert-ParamsBaseline $lab  # restoration needs it: refuse before anything is declared staged
         $build = Get-Content -LiteralPath (Join-Path $root 'artifacts\qualification\build.json') -Raw | ConvertFrom-Json
@@ -111,7 +112,9 @@ try {
         $exe = Join-Path $lab.GameCopy 'Kingmaker.exe'
         $process = Start-Process -FilePath $exe -WorkingDirectory $lab.GameCopy -PassThru -ArgumentList (Get-GameLaunchArguments $evidence $requestPath)
         $exit.launched = $true
-        $journal.pid = $process.Id; Write-JournalAtomic $lab $journal
+        $journal.pid = $process.Id
+        $journal.gameStartUtc = $(try { $process.StartTime.ToUniversalTime().ToString('o') } catch { $null })
+        Write-JournalAtomic $lab $journal
         Write-Host "Launched game copy pid $($process.Id); run $runId"
         $resultPath = Join-Path $evidence 'runtime-result.json'
         $deadline = $launchUtc.AddMinutes($TimeoutMinutes)
@@ -146,7 +149,7 @@ try {
                 if (Test-Path -LiteralPath $resultFile) { $result = Get-Content -LiteralPath $resultFile -Raw | ConvertFrom-Json }
             }
             catch { Write-Warning "The runtime result could not be read: $($_.Exception.Message)" }
-            $verdict = Get-RunVerdict $Scenario $result ([pscustomobject]$exit) ([pscustomobject]$restoration)
+            $verdict = Get-RunVerdict $Scenario $result ([pscustomobject]$exit) ([pscustomobject]$restoration) $build.dll_sha256
             $summary.exit = $exit
             $summary.restoration = $restoration
             $summary.verdict = $verdict
@@ -176,6 +179,7 @@ finally {
             flight_lock_released = [bool] ($released -and $released.flight_lock_released)
             reservation = $(if ($releaseError) { "release failed: $releaseError" } elseif ($released) { $released.reservation } else { 'unknown' })
         }
+        if ($summary.verdict) { $summary.verdict = Add-ReleaseToVerdict ([pscustomobject] $summary.verdict) ([pscustomobject] $summary.release) }
         Write-JsonFile (Join-Path $evidence 'run-summary.json') $summary
     }
     if ($releaseError) { throw "Release after the run failed: $releaseError" }

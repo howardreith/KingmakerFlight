@@ -53,6 +53,12 @@ namespace KingmakerFlight.RuntimeHarness
             }
         }
 
+        /// <summary>Releases begun but not yet complete.</summary>
+        public int PendingReleaseCount => (int)api.GetProperty("PendingReleaseCount").GetValue(null, null);
+
+        /// <summary>Whether the product's per-frame host (which finishes pending releases) is still running.</summary>
+        public bool HostRunning => (bool)api.GetProperty("HostRunning").GetValue(null, null);
+
         public string TryTakeOff(UnitEntityData unit, float altitude) => (string)Call("TryTakeOff", unit, altitude);
 
         public string TrySetAltitude(UnitEntityData unit, float altitude) => (string)Call("TrySetAltitude", unit, altitude);
