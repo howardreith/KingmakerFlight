@@ -7,8 +7,9 @@
     <WarningLevel>4</WarningLevel>
     <GenerateSerializationAssemblies>Off</GenerateSerializationAssemblies>
   </PropertyGroup>
-  <!-- Optional local override (ignored by git); otherwise the lab's disposable game copy beside the checkout. -->
-  <Import Project="$(MSBuildThisFileDirectory)GamePath.props" Condition="Exists('$(MSBuildThisFileDirectory)GamePath.props')" />
+  <!-- The optional local GamePath.props (ignored by git) is read and validated by scripts\Common.ps1, never imported
+       here; scripts\Build.ps1 and scripts\Test.ps1 pass its single install directory (and the compiler baseline) as
+       global properties. Without it: the lab's disposable game copy beside the checkout. -->
   <PropertyGroup>
     <KingmakerInstallDir Condition="'$(KingmakerInstallDir)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\game-copy\PathfinderKingmaker'))</KingmakerInstallDir>
     <!-- Always derived from the install directory (the only supported override); the compiler inputs are verified

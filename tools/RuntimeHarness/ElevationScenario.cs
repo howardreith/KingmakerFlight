@@ -43,6 +43,8 @@ namespace KingmakerFlight.RuntimeHarness
         private float? harnessCarrierWrite;
         private bool? originalPaused;
         private bool? originalProductActive;
+        private readonly HarnessChange<bool> pauseChange = new HarnessChange<bool>();
+        private readonly HarnessChange<bool> activationChange = new HarnessChange<bool>();
         /// <summary>Set by the host: brings its deadline forward (the deadline proof).</summary>
         public Action<DateTime> ShortenDeadline;
         private bool recording;
@@ -267,24 +269,26 @@ namespace KingmakerFlight.RuntimeHarness
             Attempt(record, "removeHarnessPatches", () => harmony.UnpatchAll(harmony.Id));
             // The product's release of the participant is always attempted (a no-op when the product holds nothing).
             if (product != null && flyer != null) Attempt(record, "productLanding", () => record["productLanded"] = product.Land(flyer));
-            if (originalProductActive.HasValue && product != null)
+            if (product != null)
             {
                 Attempt(record, "restoreProductActivation", () =>
                 {
-                    if (product.Active != originalProductActive.Value) product.SetEnabled(originalProductActive.Value);
+                    // Only a change the harness made and that still stands is undone (to the value seen before it).
+                    bool undo = activationChange.ShouldUndo(product.Active);
+                    if (undo) product.SetEnabled(activationChange.Before);
+                    record["productActivationUndone"] = undo;
                     record["productActive"] = product.Active;
                 });
             }
 
             Attempt(record, "restoreHarnessCarrier", () => record["harnessCarrierRestored"] = RestoreHarnessCarrier());
-            if (originalPaused.HasValue)
+            Attempt(record, "restorePause", () =>
             {
-                Attempt(record, "restorePause", () =>
-                {
-                    if (Game.Instance.IsPaused != originalPaused.Value) Game.Instance.IsPaused = originalPaused.Value;
-                    record["paused"] = Game.Instance.IsPaused;
-                });
-            }
+                bool undo = pauseChange.ShouldUndo(Game.Instance.IsPaused);
+                if (undo) Game.Instance.IsPaused = pauseChange.Before;
+                record["pauseUndone"] = undo;
+                record["paused"] = Game.Instance.IsPaused;
+            });
 
             float waited = 0f;
             var countFailures = new JArray();
@@ -434,11 +438,13 @@ namespace KingmakerFlight.RuntimeHarness
             bool disableReady = false;
             yield return Airborne(unit, 4f, "disable", ok => disableReady = ok);
             if (!disableReady) yield break;
+            activationChange.Record(product.Active, false);
             product.SetEnabled(false);
             yield return Seconds(1f);
             JObject disabled = NativeProbe.Unit(unit, product);
             Check("interruption: disabling the mod while airborne lands the unit", !product.Active && ScenarioChecks.Grounded(F(disabled["flyHeight"]), F(disabled["entityAboveSurface"])) && product.OwnedCount == 0, disabled);
-            product.SetEnabled(originalProductActive ?? true);
+            product.SetEnabled(activationChange.Before);
+            if (product.Active == activationChange.Before) activationChange.Settled();
             yield return Seconds(0.5f);
             Check("interruption: re-enabled cleanly", product.Active && product.OwnedCount == 0, null);
 
@@ -552,28 +558,55 @@ namespace KingmakerFlight.RuntimeHarness
 
             bool before = Game.Instance.IsPaused;
             KeyPress first = NativeKeyboard.Press(NativeKeyboard.Space);
-            if (!first.Press())
+            pauseChange.Record(before, !before);
+            first.Press();
+            if (first.EventsPosted == 0)
             {
-                result["windowInput"] = new JObject { ["status"] = "not_run", ["reason"] = "the game window could not be addressed; nothing was sent", ["foreground"] = foreground };
+                // Nothing was dispatched: an environment condition (not run), and nothing for teardown to undo.
+                pauseChange.Settled();
+                result["windowInput"] = new JObject { ["status"] = "not_run", ["reason"] = "the game window could not be addressed; no event was sent", ["foreground"] = foreground };
                 evidence.Event("window-input", (JObject)result["windowInput"]);
                 yield break;
             }
 
             yield return Seconds(0.75f);
             bool afterFirst = Game.Instance.IsPaused;
-            KeyPress second = NativeKeyboard.Press(NativeKeyboard.Space);
-            bool secondSent = second.Press();
-            yield return Seconds(0.75f);
-            bool afterSecond = Game.Instance.IsPaused;
+            KeyPress second = null;
+            bool afterSecond = afterFirst;
+            if (first.Sent)
+            {
+                // The second press runs only after a complete first press; a partial first press ends the sequence.
+                second = NativeKeyboard.Press(NativeKeyboard.Space);
+                pauseChange.Record(afterFirst, !afterFirst);
+                second.Press();
+                yield return Seconds(0.75f);
+                afterSecond = Game.Instance.IsPaused;
+            }
+
+            if (afterSecond == before) pauseChange.Settled();
+            var presses = new JArray();
+            foreach (KeyPress p in new[] { first, second })
+            {
+                if (p == null) continue;
+                presses.Add(new JObject { ["status"] = p.Status, ["eventsPosted"] = p.EventsPosted, ["recipientProcess"] = p.RecipientProcess, ["recipientWindow"] = p.RecipientWindow?.ToInt64(), ["gameForegroundAtPress"] = p.ForegroundAtPress });
+            }
+
             var data = new JObject
             {
                 ["foregroundAtStart"] = foreground, ["gameProcess"] = NativeKeyboard.GameProcess, ["pausedBefore"] = before, ["afterFirstSpace"] = afterFirst, ["afterSecondSpace"] = afterSecond,
-                ["presses"] = new JArray(new[] { first, second }.Select(p => new JObject { ["sent"] = p.Sent, ["recipientProcess"] = p.RecipientProcess, ["recipientWindow"] = p.RecipientWindow?.ToInt64() })),
+                ["presses"] = presses,
             };
-            bool passed = secondSent && first.RecipientProcess == NativeKeyboard.GameProcess && second.RecipientProcess == NativeKeyboard.GameProcess && afterFirst != before && afterSecond == before;
+            // Any dispatched event makes this a pass or a fail, never not_run: a partial or unobserved sequence fails.
+            bool passed = first.Sent && second != null && second.Sent && first.RecipientProcess == NativeKeyboard.GameProcess && second.RecipientProcess == NativeKeyboard.GameProcess
+                && afterFirst != before && afterSecond == before;
             result["windowInput"] = new JObject { ["status"] = passed ? "pass" : "fail", ["kind"] = WindowInputKind, ["data"] = data };
             Check("window-message input: key messages posted to the game's own window, while it held the foreground, toggle its native pause binding and back", passed, data);
-            if (originalPaused.HasValue && Game.Instance.IsPaused != originalPaused.Value) Game.Instance.IsPaused = originalPaused.Value;
+            if (pauseChange.ShouldUndo(Game.Instance.IsPaused))
+            {
+                Game.Instance.IsPaused = pauseChange.Before;
+                pauseChange.Settled();
+            }
+
             yield return Seconds(0.5f);
         }
 

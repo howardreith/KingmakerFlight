@@ -44,6 +44,6 @@ try {
     }
     Get-ChildItem -LiteralPath (Join-Path $lab.GameCopy 'Mods') -Filter "$Name.*" | Remove-Item -Force
 }
-finally { Exit-RuntimeLock $lab $held }
+finally { [void] (Exit-RuntimeLock $lab $held) }
 Write-Signal 'released'
 exit 0

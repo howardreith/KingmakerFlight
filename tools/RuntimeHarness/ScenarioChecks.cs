@@ -87,6 +87,32 @@ namespace KingmakerFlight.RuntimeHarness
             return string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase) ? null : "Run profile " + root + " is not this lab's profile for run " + runId + " (" + expected + ")";
         }
 
+        /// <summary>Whether a path is the root itself or below it, on a directory-separator boundary (never a name prefix).</summary>
+        public static bool PathInside(string path, string root)
+        {
+            if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(root)) return false;
+            string p = Path.GetFullPath(path.Replace('/', '\\')).TrimEnd('\\') + "\\";
+            string r = Path.GetFullPath(root.Replace('/', '\\')).TrimEnd('\\') + "\\";
+            return p.StartsWith(r, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// The actual in-process destinations against their expected roots: Unity's persistent-data path must be exactly the
+        /// test company's profile (localLow\testCompany\product), its player log inside the run's evidence, and the game's
+        /// saves and area cache inside the run profile. Null when all hold, otherwise the reason.
+        /// </summary>
+        public static string IsolationMismatch(string unityPersistent, string consoleLog, string localLow, string testCompany, string product,
+            string evidenceDir, string runProfile, string savePath, string areaFolder)
+        {
+            string expectedUnity = Path.Combine(Path.Combine(localLow, testCompany), product);
+            string unity = string.IsNullOrEmpty(unityPersistent) ? "" : Path.GetFullPath(unityPersistent.Replace('/', '\\')).TrimEnd('\\');
+            if (!string.Equals(unity, Path.GetFullPath(expectedUnity).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return "Unity persistent data is not the test profile: " + unityPersistent + " (expected " + expectedUnity + ")";
+            if (!PathInside(consoleLog, evidenceDir)) return "Unity's player log is not inside the run evidence: " + consoleLog;
+            if (!PathInside(savePath, runProfile)) return "Saves are not inside the run profile: " + savePath;
+            if (!PathInside(areaFolder, runProfile)) return "The area cache is not inside the run profile: " + areaFolder;
+            return null;
+        }
+
         /// <summary>
         /// Whether the carrier still holds exactly the harness's own temporary write, so the harness may undo it. Any other
         /// value, however close, belongs to another writer and is left alone.
@@ -109,5 +135,35 @@ namespace KingmakerFlight.RuntimeHarness
             public bool? FlyerReaches;
             public bool? ReferenceReaches;
         }
+    }
+
+    /// <summary>
+    /// A game state the harness may change (pause, the product's loader activation). Only a change the harness initiated
+    /// is ever undone, back to the value it observed immediately before its first change, and only while the state
+    /// still holds the value the harness set: an external change, or a later one by someone else, survives teardown.
+    /// </summary>
+    internal sealed class HarnessChange<T>
+    {
+        public bool Initiated { get; private set; }
+        public T Before { get; private set; }
+        public T Set { get; private set; }
+
+        /// <summary>Records a change the harness is about to make (the first one keeps its observed starting value).</summary>
+        public void Record(T before, T set)
+        {
+            if (!Initiated)
+            {
+                Initiated = true;
+                Before = before;
+            }
+
+            Set = set;
+        }
+
+        /// <summary>The harness itself put the state back: nothing is left to undo.</summary>
+        public void Settled() => Initiated = false;
+
+        /// <summary>Whether teardown must restore <see cref="Before"/>: the harness changed it and it still holds that change.</summary>
+        public bool ShouldUndo(T current) => Initiated && System.Collections.Generic.EqualityComparer<T>.Default.Equals(current, Set);
     }
 }

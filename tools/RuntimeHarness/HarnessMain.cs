@@ -52,7 +52,7 @@ namespace KingmakerFlight.RuntimeHarness
             try
             {
                 // Isolation before any save-list work: the game must never resolve the owner's profile in a harness run.
-                result["isolation"] = ProfileIsolation.Apply(harmony, request.ProfileDir, request.RunId);
+                result["isolation"] = ProfileIsolation.Apply(harmony, request.ProfileDir, request.RunId, request.EvidenceDir);
                 evidence.WriteJson("runtime-stage-isolated.json", result);
             }
             catch (Exception exception)

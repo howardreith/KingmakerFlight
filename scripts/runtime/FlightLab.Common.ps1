@@ -80,6 +80,9 @@ function Get-LabPaths {
         Lock = Join-Path $labRoot 'runtime-state\flight-runtime.lock'
         Journal = Join-Path $labRoot 'runtime-state\active-run.json'
         ParamsBaseline = Join-Path $labRoot 'runtime-state\copy-params.baseline.xml'
+        # Written only after a copy was created completely (or an existing tree was validated against the source); kept
+        # outside the copy so an interrupted copy can never contain it.
+        CopyComplete = Join-Path $labRoot 'runtime-state\game-copy-complete.json'
         Evidence = Join-Path $labRoot 'evidence\native'
         Profiles = Join-Path $labRoot 'runtime-profiles'
         Backups = Join-Path $labRoot 'runtime-backups'
@@ -196,6 +199,46 @@ function New-GameCopy($lab) {
     & robocopy.exe $lab.OwnerInstall $lab.GameCopy /E /COPY:DAT /DCOPY:T /R:1 /W:1 /XD (Join-Path $lab.OwnerInstall 'Mods') (Join-Path $lab.OwnerInstall 'DigitalRewards') /NFL /NDL /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "robocopy failed (exit $LASTEXITCODE)." }
     Assert-NoLinksBelow $lab.GameCopy 'New game copy'
+    Write-CopyComplete $lab 'created' (Compare-CopyWithSource $lab)
+}
+
+# Relative path and size of every source file a copy must contain (the owner's installation without Mods and
+# DigitalRewards), compared with the copy. Files the lab itself rewrites are compared by presence only. Read-only.
+$script:CopyRewrittenFiles = @('Kingmaker_Data\app.info', 'Kingmaker_Data\globalgamemanagers', 'Kingmaker_Data\Managed\UnityModManager\Params.xml',
+    'Kingmaker_Data\Managed\UnityModManager\Log.txt', 'steam_appid.txt')
+function Compare-CopyWithSource($lab) {
+    $sourceRoot = [IO.Path]::GetFullPath($lab.OwnerInstall).TrimEnd('\') + '\'
+    $copyRoot = [IO.Path]::GetFullPath($lab.GameCopy).TrimEnd('\') + '\'
+    $excluded = @(((Join-Path $sourceRoot 'Mods') + '\'), ((Join-Path $sourceRoot 'DigitalRewards') + '\'))
+    $missing = @(); $mismatched = @(); $count = 0; $bytes = [long]0
+    foreach ($file in @(Get-ChildItem -LiteralPath $sourceRoot -File -Recurse -Force)) {
+        if (@($excluded | Where-Object { $file.FullName.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) { continue }
+        $relative = $file.FullName.Substring($sourceRoot.Length)
+        $target = Join-Path $copyRoot $relative
+        $count++; $bytes += $file.Length
+        if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { $missing += $relative; continue }
+        if ($script:CopyRewrittenFiles -notcontains $relative -and (Get-Item -LiteralPath $target).Length -ne $file.Length) { $mismatched += $relative }
+    }
+    return [ordered]@{ files = $count; bytes = $bytes; missing = @($missing); size_mismatches = @($mismatched) }
+}
+
+function Write-CopyComplete($lab, [string] $How, $comparison) {
+    if ($comparison.missing.Count -gt 0 -or $comparison.size_mismatches.Count -gt 0) {
+        throw "The game copy is incomplete ($($comparison.missing.Count) missing, $($comparison.size_mismatches.Count) size mismatches; first: $(@($comparison.missing + $comparison.size_mismatches)[0])); it is left for inspection."
+    }
+    Assert-WritableDestination $lab.State $lab.CopyComplete 'Copy completion record'
+    Write-JsonFile $lab.CopyComplete ([ordered]@{ how = $How; copy = [IO.Path]::GetFullPath($lab.GameCopy); source = $lab.OwnerInstall; files = $comparison.files; bytes = $comparison.bytes; utc = (Get-Date).ToUniversalTime().ToString('o') })
+}
+
+# Supervised: an existing copy without a completion record (for example one created before the record existed) is
+# validated file by file against the source; only a complete copy is recorded as complete. Nothing in the copy changes.
+function Approve-ExistingCopy($lab) {
+    Assert-CopyDestination $lab
+    if (Test-Path -LiteralPath $lab.CopyComplete) { return 'The copy already has a completion record.' }
+    Assert-NoLinksBelow $lab.GameCopy 'Existing game copy'
+    $comparison = Compare-CopyWithSource $lab
+    Write-CopyComplete $lab 'validated existing tree' $comparison
+    return "Existing copy validated: $($comparison.files) files, $($comparison.bytes) bytes."
 }
 
 # The copy must be the lab's own physical copy: a valid destination, a different directory object from the owner's
@@ -204,6 +247,9 @@ function Assert-GameCopy($lab) {
     Assert-CopyDestination $lab
     $copy = [IO.Path]::GetFullPath($lab.GameCopy).TrimEnd('\')
     Assert-FileExists (Join-Path $copy 'Kingmaker.exe') 'Game copy Kingmaker.exe'
+    if (-not (Test-Path -LiteralPath $lab.CopyComplete -PathType Leaf)) {
+        throw "The game copy at $copy has no completion record (an interrupted or unexplained copy); it is left for inspection. Validate an existing complete copy with Initialize-GameCopy.ps1 -AdoptExistingCopy."
+    }
     $links = [uint32]0
     if (Test-Path -LiteralPath $lab.OwnerInstall) {
         if ([KmfFileIdentity]::Of($copy, [ref] $links) -eq [KmfFileIdentity]::Of($lab.OwnerInstall, [ref] $links)) { throw 'The game copy is the same directory object as the owner installation.' }
@@ -212,6 +258,23 @@ function Assert-GameCopy($lab) {
         Assert-WritableDestination $copy (Join-Path $copy $relative) "Game copy $relative"
     }
     Assert-NoLinksBelow (Join-Path $copy 'Mods') 'Copy Mods'
+}
+
+# Unity resolves its startup profile (persistent data, PlayerPrefs, player log) from the copy's test company name before
+# any harness code runs. That directory must physically be the test company's own: no link or junction on its path or
+# below it, and never resolving into (or containing) the owner's Owlcat profile. Checked before launch.
+function Assert-TestProfileDestination($lab) {
+    $ownerCompany = Split-Path -Parent $lab.OwnerData
+    Assert-NoReparsePoints $lab.TestData 'Unity test profile'
+    $probe = [IO.Path]::GetFullPath($lab.TestData)
+    while (-not (Test-Path -LiteralPath $probe)) { $probe = [IO.Path]::GetDirectoryName($probe); if (-not $probe) { throw "Unity test profile has no existing ancestor: $($lab.TestData)" } }
+    $final = [KmfFileIdentity]::FinalPath($probe)
+    $ownerFinal = if (Test-Path -LiteralPath $ownerCompany) { [KmfFileIdentity]::FinalPath($ownerCompany) } else { [IO.Path]::GetFullPath($ownerCompany) }
+    if ((Test-PathInside $final $ownerFinal) -or ((Test-Path -LiteralPath $lab.TestData) -and (Test-PathInside $ownerFinal $final))) {
+        throw "The Unity test profile resolves into the owner's profile ($final); refusing to launch."
+    }
+    if (Test-Path -LiteralPath $lab.TestData) { Assert-NoLinksBelow $lab.TestData 'Unity test profile' }
+    return $final
 }
 
 # The copy must carry the test identity in both Unity sources before anything launches it.
@@ -300,15 +363,21 @@ function Add-EmptyMarker($Lines) {
     return ,$list
 }
 
-# relativePath|length|lastWriteTicks|sha256 (hash for files up to 1 MB) for every file below a directory, in order.
+# The content hash of an owner file; an unreadable file is an explicit '<unreadable>' that every comparison treats as a
+# difference (an unavailable observation is never a clean one).
+function Get-ContentHash([string] $Path) {
+    try { return (Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash } catch { return '<unreadable>' }
+}
+
+# relativePath|length|lastWriteTicks|sha256 for every file below a directory, in order (every file is hashed, whatever
+# its size, so a change that keeps size and timestamp is still a difference).
 function Get-TreeManifest([string] $Directory) {
     if (-not (Test-Path -LiteralPath $Directory)) { return ,([string[]] @('<absent>')) }
     $root = [IO.Path]::GetFullPath($Directory).TrimEnd('\') + '\'
     # An empty listing is the explicit '<empty>' line: an empty array does not survive a JSON round trip in PS 5.1.
     return Add-EmptyMarker @(Get-ChildItem -LiteralPath $Directory -File -Recurse -Force | Sort-Object FullName | ForEach-Object {
         $relative = $_.FullName.Substring($root.Length)
-        $hash = if ($_.Length -le 1MB) { (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash } else { '-' }
-        '{0}|{1}|{2}|{3}' -f $relative, $_.Length, $_.LastWriteTimeUtc.Ticks, $hash
+        '{0}|{1}|{2}|{3}' -f $relative, $_.Length, $_.LastWriteTimeUtc.Ticks, (Get-ContentHash $_.FullName)
     })
 }
 
@@ -332,7 +401,7 @@ function Get-OwnerStateInventory($lab) {
         owner_registry = Get-RegistryExport $lab.OwnerRegistry
         owner_install_mods = Get-TreeManifest (Join-Path $lab.OwnerInstall 'Mods')
         owner_install_loader = Get-TreeManifest (Join-Path $lab.OwnerInstall 'Kingmaker_Data\Managed\UnityModManager')
-        owner_install_root = Add-EmptyMarker @(Get-ChildItem -LiteralPath $lab.OwnerInstall -File -Force | Sort-Object Name | ForEach-Object { '{0}|{1}|{2}' -f $_.Name, $_.Length, $_.LastWriteTimeUtc.Ticks })
+        owner_install_root = Add-EmptyMarker @(Get-ChildItem -LiteralPath $lab.OwnerInstall -File -Force | Sort-Object Name | ForEach-Object { '{0}|{1}|{2}|{3}' -f $_.Name, $_.Length, $_.LastWriteTimeUtc.Ticks, (Get-ContentHash $_.FullName) })
     }
     if ($lab.SteamUserdata -and (Test-Path -LiteralPath $lab.SteamUserdata)) {
         foreach ($account in @(Get-ChildItem -LiteralPath $lab.SteamUserdata -Directory -Force | Sort-Object Name)) {
@@ -356,23 +425,31 @@ function ConvertTo-Inventory($json) {
     return $table
 }
 
-# Exact, ordered comparison: every key's line list must be identical (same lines, same order, same count). Returns one
-# description per differing key with its first differing line, so duplicates and reordering are differences too.
+# Exact, ordered comparison: every key's line list must be identical (same lines, same order, same count). Returns the
+# complete delta per differing key: every removed and every added line (path, size, timestamp, hash), or an ordering
+# note when only the order changed; an unreadable owner file is always a difference. Bounded per key, with the count.
 function Compare-Inventory($before, $after) {
     $differences = @()
+    $limit = 500
     $keys = @(@($before.Keys) + @($after.Keys | Where-Object { -not $before.Contains($_) }))
     foreach ($key in $keys) {
         $a = Get-InventoryLines $before $key
         $b = Get-InventoryLines $after $key
-        $n = [Math]::Max($a.Count, $b.Count)
-        for ($i = 0; $i -lt $n; $i++) {
-            $x = if ($i -lt $a.Count) { $a[$i] } else { '<none>' }
-            $y = if ($i -lt $b.Count) { $b[$i] } else { '<none>' }
-            if (-not (Test-OrdinalEqual $x $y)) {
-                $differences += "${key}: line $i before '$(($x -split '\|')[0])' after '$(($y -split '\|')[0])' (counts $($a.Count)/$($b.Count))"
-                break
-            }
-        }
+        $same = $a.Count -eq $b.Count
+        if ($same) { for ($i = 0; $i -lt $a.Count; $i++) { if (-not (Test-OrdinalEqual $a[$i] $b[$i])) { $same = $false; break } } }
+        $unreadable = @($b | Where-Object { $_.EndsWith('|<unreadable>') })
+        foreach ($line in $unreadable) { $differences += "${key}: unreadable after the run (inconclusive, counted as a difference) '$line'" }
+        if ($same) { continue }
+        $counts = New-Object 'System.Collections.Generic.Dictionary[string,int]' ([StringComparer]::Ordinal)
+        foreach ($line in $b) { $n = 0; [void] $counts.TryGetValue($line, [ref] $n); $counts[$line] = $n + 1 }
+        $removed = @()
+        foreach ($line in $a) { $n = 0; if ($counts.TryGetValue($line, [ref] $n) -and $n -gt 0) { $counts[$line] = $n - 1 } else { $removed += $line } }
+        $added = @()
+        foreach ($line in $b) { $n = $counts[$line]; if ($n -gt 0) { $counts[$line] = $n - 1; $added += $line } }
+        if ($removed.Count -eq 0 -and $added.Count -eq 0) { $differences += "${key}: same lines in a different order (counts $($a.Count)/$($b.Count))"; continue }
+        $entries = @(@($removed | ForEach-Object { "${key}: removed '$_'" }) + @($added | ForEach-Object { "${key}: added '$_'" }))
+        $differences += @($entries | Select-Object -First $limit)
+        if ($entries.Count -gt $limit) { $differences += "${key}: $($entries.Count - $limit) further changed lines not listed" }
     }
     return ,$differences
 }
@@ -576,6 +653,72 @@ function Exit-NativeReservation($lab, $reservation) {
 
 # --- transaction admission ----------------------------------------------------------------------------------------
 
+# Whether a process with this id and (when known) this start time still runs. Unknown start time: alive if the id exists.
+function Test-ProcessAlive([int] $ProcessId, [string] $StartUtc) {
+    if ($ProcessId -le 0) { return $false }
+    $process = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
+    if (-not $process) { return $false }
+    $recorded = [datetime]::MinValue
+    if (-not $StartUtc -or -not [datetime]::TryParseExact($StartUtc, 'o', [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind, [ref] $recorded)) { return $true }
+    try { return ($process.StartTime.ToUniversalTime() -eq $recorded.ToUniversalTime()) } catch { return $true }
+}
+
+# A run's journal must name only directories derived from the validated lab and its own run id; existing destinations
+# and the leaves restoration writes must be physically inside them and unshared. Refuses before anything is written.
+function Assert-RunRecordPaths($lab, $journal) {
+    $runId = [string] (Get-OptionalValue $journal @('runId'))
+    if ($runId -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$') { throw "The journal's run id is not a run id: '$runId'; the journal is left for inspection." }
+    foreach ($field in @(@{ name = 'evidence'; root = $lab.Evidence }, @{ name = 'backup'; root = $lab.Backups }, @{ name = 'profile'; root = $lab.Profiles })) {
+        $value = [string] (Get-OptionalValue $journal @($field.name))
+        if (-not $value) { continue }
+        $expected = [IO.Path]::GetFullPath((Join-Path $field.root $runId))
+        if (-not [string]::Equals([IO.Path]::GetFullPath($value).TrimEnd('\'), $expected.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)) {
+            throw "The journal's $($field.name) directory '$value' is not this lab's directory for run $runId ($expected); the journal is left for inspection."
+        }
+        Assert-RunDirectory $lab $value "Run $($field.name)"
+        if (Test-Path -LiteralPath $value) { Assert-NoLinksBelow $value "Run $($field.name)" }
+    }
+    $evidence = [string] (Get-OptionalValue $journal @('evidence'))
+    if ($evidence -and (Test-Path -LiteralPath $evidence)) {
+        foreach ($leaf in @(Get-ChildItem -LiteralPath $evidence -File -Recurse -Force)) { Assert-WritableDestination $evidence $leaf.FullName "Run evidence file" }
+    }
+}
+
+# Before recovery adopts anything: the abandoned resources must corroborate one another as a single Flight transaction
+# whose launcher is gone. An unrecognized lock, a lock, journal or reservation naming different runs, or a launcher
+# that still runs refuses, and every artifact is left exactly as found for inspection.
+function Assert-RecoveryAdmissible($lab) {
+    $journal = Read-Journal $lab
+    $lock = $null
+    if (Test-Path -LiteralPath $lab.Lock) {
+        if (Test-LockHeld $lab) { throw "A live Flight launcher holds $($lab.Lock); recovery refuses to interfere." }
+        try { $lock = [IO.File]::ReadAllText($lab.Lock) | ConvertFrom-Json } catch { $lock = $null }
+        $names = if ($lock -is [pscustomobject]) { @($lock.PSObject.Properties.Name) } else { @() }
+        if (@(@('runId', 'pid', 'reservation') | Where-Object { $names -notcontains $_ }).Count -gt 0) {
+            throw "The Flight lock $($lab.Lock) is not a recognizable Flight transaction lock; it is left for inspection."
+        }
+        if (Test-ProcessAlive ([int] $lock.pid) ([string] (Get-OptionalValue $lock @('pidStartUtc')))) { throw "The launcher named by $($lab.Lock) (process $($lock.pid)) still runs; recovery refuses." }
+    }
+    $record = Read-ReservationRecord $lab.Reservation
+    $ours = $record -and $record.lab -ceq $script:ReservationLab -and ($record.PSObject.Properties.Name -contains 'labRoot') -and ([string] $record.labRoot -eq [string] $lab.Root)
+    if ($journal) {
+        $launcher = [int] (Get-OptionalValue $journal @('launcherPid'))
+        if (Test-ProcessAlive $launcher ([string] (Get-OptionalValue $journal @('launcherStartUtc')))) { throw "The launcher of run $($journal.runId) (process $launcher) still runs; recovery refuses." }
+        if ($lock -and [string] $lock.runId -cne [string] $journal.runId) { throw "The Flight lock names run $($lock.runId) but the journal names run $($journal.runId); both are left for inspection." }
+        # The reservation must be the journal's own run's, one adopted from it, or an earlier recovery of this lab root.
+        $recordNames = if ($ours) { @($record.PSObject.Properties.Name) } else { @() }
+        $priorRecovery = ($recordNames -contains 'purpose') -and ([string] $record.purpose -ceq 'recovery')
+        $adoptedRun = ($recordNames -contains 'adopted') -and $record.adopted -and [string] $record.adopted.runId -ceq [string] $journal.runId
+        if ($ours -and [string] $record.runId -cne [string] $journal.runId -and -not $adoptedRun -and -not $priorRecovery) {
+            throw "The reservation names run $($record.runId) but the journal names run $($journal.runId); both are left for inspection."
+        }
+        Assert-RunRecordPaths $lab $journal
+    }
+    if ($lock -and $ours -and [string] $lock.reservation -cne [string] $record.token -and -not ($record.PSObject.Properties.Name -contains 'adopted' -and $record.adopted -and [string] $record.adopted.token -ceq [string] $lock.reservation)) {
+        throw "The Flight lock belongs to reservation $($lock.reservation), not the recorded one; both are left for inspection."
+    }
+}
+
 # One acquisition order for preparation, scenarios and recovery: the neutral reservation, then the Flight lock (kept
 # open, unshared, until Exit-RuntimeLock); then, under both, contention (game processes; sibling lock files when those
 # labs are present) and interrupted runs, refusing before any mutation. -Recovery adopts Flight's own stale reservation
@@ -589,11 +732,13 @@ function Enter-RuntimeTransaction($lab, [string] $Purpose, [switch] $Recovery, [
     try {
         if ((Test-Path -LiteralPath $lab.Lock) -and $Recovery) {
             if (Test-LockHeld $lab) { throw "A live Flight launcher holds $($lab.Lock); recovery refuses to interfere." }
+            # Corroborated by Assert-RecoveryAdmissible before the reservation was adopted; its bytes go into the record.
+            $held | Add-Member -NotePropertyName AdoptedLock -NotePropertyValue ([IO.File]::ReadAllText($lab.Lock))
             Remove-Item -LiteralPath $lab.Lock -Force
         }
         try { $held.Stream = [IO.File]::Open($lab.Lock, [IO.FileMode]::CreateNew, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
         catch [IO.IOException] { throw "Another Flight transaction holds or left $($lab.Lock) (recover with -RecoverOnly)." }
-        $bytes = [Text.Encoding]::UTF8.GetBytes((@{ purpose = $Purpose; runId = $RunId; pid = $PID; reservation = $reservation.token; createdUtc = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress))
+        $bytes = [Text.Encoding]::UTF8.GetBytes((@{ purpose = $Purpose; runId = $RunId; pid = $PID; pidStartUtc = (Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o'); reservation = $reservation.token; createdUtc = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress))
         $held.Stream.Write($bytes, 0, $bytes.Length)
         $held.Stream.Flush()
         Assert-NoContention $lab 0 'at entry' $reservation
@@ -615,19 +760,29 @@ function Enter-RuntimeTransaction($lab, [string] $Purpose, [switch] $Recovery, [
 
 # Releases in reverse order: the Flight lock, then the reservation, but only once the transaction is resolved. While a
 # journal remains (an interrupted, unrestored or leaked run) the reservation stays, so no participating lab starts over
-# unresolved shared state; Flight's recovery adopts it and releases it after confirmed restoration.
+# unresolved shared state; Flight's recovery adopts it and releases it after confirmed restoration. Returns what this
+# transaction released, decided at release time (a successor's lock or reservation is never removed or counted).
 function Exit-RuntimeLock($lab, $held) {
-    if ($held -and $held.Stream) { $held.Stream.Dispose(); $held.Stream = $null }
-    if (Test-Path -LiteralPath $lab.Lock) { Remove-Item -LiteralPath $lab.Lock -Force }
+    $released = [ordered]@{ flight_lock_released = $false; reservation = 'none held' }
+    if ($held -and $held.Stream) {
+        $held.Stream.Dispose(); $held.Stream = $null
+        $ours = $false
+        try { $ours = ([string] ([IO.File]::ReadAllText($lab.Lock) | ConvertFrom-Json).runId) -ceq [string] $held.RunId } catch { $ours = $false }
+        if ($ours) { Remove-Item -LiteralPath $lab.Lock -Force; $released.flight_lock_released = $true }
+        else { Write-Warning "The Flight lock no longer names run $($held.RunId); it is left alone: $($lab.Lock)" }
+    }
     if ($held -and $held.Reservation) {
         if (Test-JournalPresent $lab) {
             Write-Warning "The Kingmaker native-test reservation stays held for the unresolved run (recover with -RecoverOnly): $($lab.Reservation.RecordPath)"
+            $released.reservation = 'retained for the unresolved run'
         }
         else {
             Exit-NativeReservation $lab $held.Reservation
             $held.Reservation = $null
+            $released.reservation = 'released'
         }
     }
+    return [pscustomobject] $released
 }
 
 # --- restoration --------------------------------------------------------------------------------------------------
@@ -643,8 +798,16 @@ function Exit-RuntimeLock($lab, $held) {
 # owner's state currently equals the baseline. -FailAfterSnapshot is a test hook (interruption after the evidence).
 function Complete-Restoration($lab, $journal, [switch] $FailAfterSnapshot, $Reservation = $null) {
     # Still holding the reservation, with no game process and no sibling transaction, while the owner's state is compared.
+    # Contention seen while waiting is kept: it fails the run even if it clears before the comparison.
+    Assert-RunRecordPaths $lab $journal
+    $observed = @()
     $wait = (Get-Date).AddSeconds(30)
-    while ((Get-Contention $lab 0 $Reservation).Count -gt 0 -and (Get-Date) -lt $wait) { Start-Sleep -Milliseconds 500 }
+    while ((Get-Date) -lt $wait) {
+        $now = Get-Contention $lab 0 $Reservation
+        if ($now.Count -eq 0) { break }
+        $observed += @($now | Where-Object { $observed -notcontains $_ })
+        Start-Sleep -Milliseconds 500
+    }
     $running = Get-Contention $lab 0 $Reservation
     if ($running.Count -gt 0) { throw "Restoration waits for: $($running -join '; ') (the journal stays; recover later)." }
     $evidence = [string] $journal.evidence
@@ -690,7 +853,8 @@ function Complete-Restoration($lab, $journal, [switch] $FailAfterSnapshot, $Rese
         owner_snapshot = $snapshot
         copy_mods_empty = ($staged.Count -eq 0)
         copy_params_restored = $paramsRestored
-        clean = (-not $leak -and $staged.Count -eq 0 -and $paramsRestored)
+        contention_during_restoration = @($observed)
+        clean = (-not $leak -and $staged.Count -eq 0 -and $paramsRestored -and $observed.Count -eq 0)
         owner_matches_baseline = ($initial.Count -eq 0)
     }
 }
@@ -719,7 +883,9 @@ function Save-OwnerDifferenceSnapshot($lab, $journal, [string] $Directory) {
             before_bytes = $(if ($savedExists) { (Get-Item -LiteralPath $saved).Length } else { $null })
             after_bytes = $(if ($currentExists) { (Get-Item -LiteralPath $current).Length } else { $null }); snapshot = $null; changed_lines = @() }
         if ($currentExists) {
-            $copy = Join-Path $Directory $name
+            # Copied owner bytes live under files\, apart from the snapshot's own metadata (no name can collide).
+            $copy = Join-Path (Join-Path $Directory 'files') $name
+            [void] (New-Item -ItemType Directory -Force -Path (Split-Path -Parent $copy))
             Copy-Item -LiteralPath $current -Destination $copy
             $entry.snapshot = $copy
         }
@@ -740,6 +906,7 @@ function Save-OwnerDifferenceSnapshot($lab, $journal, [string] $Directory) {
 # journal is removed once the copy is restored and either the owner's state equals the baseline or a supervisor passes
 # -AcceptOwnerDifference after inspecting the preserved difference (recorded; the leak verdict and incident remain).
 function Invoke-Recovery($lab, [switch] $ReestablishParamsBaseline, [switch] $AcceptOwnerDifference) {
+    Assert-RecoveryAdmissible $lab
     $held = Enter-RuntimeTransaction $lab 'recovery' -Recovery
     try {
         # A run stranded by a missing loader baseline: supervised re-preparation of the copy's settings (only when absent).
@@ -749,9 +916,16 @@ function Invoke-Recovery($lab, [switch] $ReestablishParamsBaseline, [switch] $Ac
             if (Test-JournalPresent $lab) { throw 'A journal file exists but none is readable; inspect the runtime-state folder.' }
             return 'No interrupted run.'
         }
-        if ($journal.phase -eq 'inventory') {
+        $incidentPath = if ($journal.evidence) { Join-Path ([string] $journal.evidence) 'restoration-incident.json' } else { $null }
+        if ($journal.phase -eq 'inventory' -and -not ($incidentPath -and (Test-Path -LiteralPath $incidentPath))) {
             Remove-Journal $lab
             return "Recovered run $($journal.runId) (interrupted before staging; nothing to restore)."
+        }
+        if ($journal.phase -eq 'inventory') {
+            # A recorded incident outranks the phase: never a silent shortcut. Nothing was staged, so nothing is restored.
+            if (-not $AcceptOwnerDifference) { throw "Run $($journal.runId) has a recorded owner-state incident ($incidentPath); the journal stays until a supervised -RecoverOnly -AcceptOwnerDifference." }
+            Remove-Journal $lab
+            return "Recovered run $($journal.runId) (interrupted before staging); leak=True (recorded incident); owner_difference_accepted=True."
         }
         $restoration = Complete-Restoration $lab $journal -Reservation $held.Reservation
         $restoration.owner_difference_accepted = [bool] ($AcceptOwnerDifference -and -not $restoration.owner_matches_baseline)
@@ -765,7 +939,14 @@ function Invoke-Recovery($lab, [switch] $ReestablishParamsBaseline, [switch] $Ac
         Remove-Journal $lab
         return "Recovered run $($journal.runId); leak=$($restoration.leak); owner_difference_accepted=$($restoration.owner_difference_accepted)."
     }
-    finally { Exit-RuntimeLock $lab $held }
+    finally { [void] (Exit-RuntimeLock $lab $held) }
+}
+
+# The game copy's command line: windowed, the player log into the run's evidence, and the harness request path. Each
+# path argument is quoted as one Windows command-line argument (a lab path may contain spaces).
+function Get-GameLaunchArguments([string] $Evidence, [string] $RequestPath) {
+    return @('-screen-fullscreen', '0', '-screen-width', '1600', '-screen-height', '900',
+        '-logFile', ('"' + (Join-Path $Evidence 'player.log') + '"'), ('-kmfRequest="' + $RequestPath + '"'))
 }
 
 # --- identity -----------------------------------------------------------------------------------------------------
@@ -829,9 +1010,12 @@ $script:RequiredChecks = @{
         'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'baseline: flyer is grounded' = 1
         'baseline: ally is within native melee reach' = 1; 'raised: takeoff accepted' = 1; 'raised: rendered model lifted' = 1
         'hold: idle unit stayed put' = 1; 'sweep: every labelled altitude' = 1; 'attack query: native IsReach changes' = 1
-        'pre-landing: return to 3 m' = 1; 'landed: landing completed' = 1; 'landed: native melee reach restored' = 1; 'grounded move (' = 2
-        'interruption: disabling the mod' = 1; 'interruption: a fault during a product write' = 1; 'interruption: a foreign height writer' = 1
-        'interruption: area unload' = 1; 'repeat: five measured' = 1
+        'pre-landing: return to 3 m' = 1; 'landed: landing completed' = 1; 'landed: native melee reach restored' = 1
+        'grounded move (before-flight)' = 1; 'grounded move (after-landing)' = 1
+        'interruption precondition (disable)' = 1; 'interruption: disabling the mod' = 1; 'interruption: re-enabled cleanly' = 1
+        'interruption precondition (fault)' = 1; 'interruption: a fault during a product write' = 1
+        'interruption precondition (foreign)' = 1; 'interruption: a foreign height writer' = 1; 'interruption: the harness''s own foreign write was undone' = 1
+        'interruption precondition (area-unload)' = 1; 'interruption: area unload' = 1; 'repeat: five measured' = 1
     }
     's01a-teardown' = [ordered]@{ 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'teardown setup: takeoff confirmed' = 1 }
     's01a-deadline' = [ordered]@{ 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'deadline setup: takeoff confirmed' = 1 }
@@ -878,6 +1062,12 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration) {
         }
         else {
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
+            # The writer evidence for the claim that the product's own placement raised and landed the unit.
+            foreach ($stage in @('takeoff', 'landing')) {
+                $writers = Get-OptionalValue $Result @('writerTrace', $stage)
+                $names = if ($writers -is [pscustomobject]) { @($writers.PSObject.Properties.Name) } else { @() }
+                if (@($names | Where-Object { $_ -like 'ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place*' }).Count -eq 0) { $problems += "writer evidence missing: $stage placement by UnitFlightBody.Place" }
+            }
             $stills = @(Get-OptionalValue $Result @('stills') | Where-Object { $null -ne $_ })
             foreach ($name in $script:RequiredElevationStills) {
                 if (@($stills | Where-Object { (Get-OptionalValue $_ @('name')) -eq $name -and [long](Get-OptionalValue $_ @('bytes')) -gt 0 }).Count -ne 1) { $problems += "required still missing or empty: $name" }

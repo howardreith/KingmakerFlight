@@ -1,7 +1,10 @@
 [CmdletBinding()]
 param(
     # Create the copy with robocopy when it is absent (read-only from the owner's install; about 38 GB).
-    [switch] $CreateIfMissing
+    [switch] $CreateIfMissing,
+    # Supervised: validate an existing copy that has no completion record (file-by-file against the source) and record
+    # it as complete; an incomplete copy is refused and left for inspection.
+    [switch] $AdoptExistingCopy
 )
 
 # Prepares and verifies the disposable game copy. Idempotent. Never writes to the owner's installation.
@@ -16,7 +19,8 @@ $lab = Get-LabPaths
 $held = Enter-RuntimeTransaction $lab 'initialize-copy'
 try {
 
-if (-not (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker.exe'))) {
+if ($AdoptExistingCopy -and (Test-Path -LiteralPath $lab.GameCopy)) { Write-Host (Approve-ExistingCopy $lab) }
+if (-not (Test-Path -LiteralPath $lab.GameCopy)) {
     if (-not $CreateIfMissing) { throw "No game copy at $($lab.GameCopy); rerun with -CreateIfMissing." }
     New-GameCopy $lab
 }
@@ -85,4 +89,4 @@ $identity = [ordered]@{
 Write-JsonFile (Join-Path $lab.State 'game-copy-identity.json') $identity
 $identity | ConvertTo-Json -Depth 4
 }
-finally { Exit-RuntimeLock $lab $held }
+finally { [void] (Exit-RuntimeLock $lab $held) }

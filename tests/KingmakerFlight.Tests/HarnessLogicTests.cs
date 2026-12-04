@@ -21,15 +21,86 @@ namespace KingmakerFlight.Tests
 
             public int Owner(IntPtr window) => window == GameWindow ? Game : window == OtherWindow ? Other : 0;
 
-            public bool PostPair(IntPtr window)
+            /// <summary>When set, the key-up of the next press is refused after its key-down was queued.</summary>
+            public bool RefuseNextUp;
+
+            public int PostEvents(IntPtr window)
             {
                 BeforePost?.Invoke(); // focus may move between the check and the dispatch
                 Delivered.Add(Owner(window) + ":down");
+                if (RefuseNextUp)
+                {
+                    RefuseNextUp = false;
+                    return 1;
+                }
+
                 Delivered.Add(Owner(window) + ":up");
-                return true;
+                return 2;
             }
 
-            public KeyPress Press() => new KeyPress(() => GameMainWindow, Owner, Game, PostPair);
+            public KeyPress Press() => new KeyPress(() => GameMainWindow, Owner, Game, PostEvents, () => Foreground == GameWindow);
+        }
+
+        public static void IsolationChecksActualDestinationsOnPathBoundaries()
+        {
+            const string low = @"C:\Users\u\AppData\LocalLow";
+            const string ev = @"C:\Lab\evidence\native\r1";
+            const string prof = @"C:\Lab\runtime-profiles\r1";
+            Assert.Null(ScenarioChecks.IsolationMismatch(low + @"\KMFlightTest\Pathfinder Kingmaker", ev + @"\player.log", low, "KMFlightTest", "Pathfinder Kingmaker", ev, prof, prof + @"\Saved Games", prof + @"\Areas"), "a correct layout");
+            Assert.True(ScenarioChecks.IsolationMismatch(low + @"\Owlcat Games\Pathfinder Kingmaker", ev + @"\player.log", low, "KMFlightTest", "Pathfinder Kingmaker", ev, prof, prof + @"\Saved Games", prof + @"\Areas") != null, "the owner's profile accepted");
+            Assert.True(ScenarioChecks.IsolationMismatch(low + @"\KMFlightTest\Pathfinder Kingmaker2", ev + @"\player.log", low, "KMFlightTest", "Pathfinder Kingmaker", ev, prof, prof + @"\Saved Games", prof + @"\Areas") != null, "a name-prefixed profile accepted");
+            Assert.True(ScenarioChecks.IsolationMismatch(low + @"\KMFlightTest\Pathfinder Kingmaker", ev + @"-other\player.log", low, "KMFlightTest", "Pathfinder Kingmaker", ev, prof, prof + @"\Saved Games", prof + @"\Areas") != null, "a log outside the evidence accepted");
+            Assert.True(ScenarioChecks.IsolationMismatch(low + @"\KMFlightTest\Pathfinder Kingmaker", ev + @"\player.log", low, "KMFlightTest", "Pathfinder Kingmaker", ev, prof, prof + @"x\Saved Games", prof + @"\Areas") != null, "saves in a sibling-prefixed directory accepted");
+        }
+
+        public static void APartiallyPostedPressFailsAndIsNeverNotRun()
+        {
+            var desktop = new FakeDesktop { RefuseNextUp = true };
+            KeyPress press = desktop.Press();
+            Assert.True(!press.Press(), "a partial press reported as sent");
+            Assert.True(press.Partial && press.EventsPosted == 1, "partial dispatch not recorded");
+            Assert.Equal("fail", press.Status, "partial status");
+            Assert.Equal(FakeDesktop.Game, press.RecipientProcess.Value, "recipient of the posted event");
+            Assert.True(!press.Press(), "a partial press was retried");
+            Assert.Equal(1, desktop.Delivered.Count, "events");
+        }
+
+        public static void ZeroDispatchIsNotRunAndFocusIsObservedPerPress()
+        {
+            var none = new FakeDesktop { GameMainWindow = IntPtr.Zero };
+            KeyPress skipped = none.Press();
+            skipped.Press();
+            Assert.Equal("not_run", skipped.Status, "zero events");
+            Assert.Equal(0, none.Delivered.Count, "nothing delivered");
+
+            var desktop = new FakeDesktop();
+            KeyPress first = desktop.Press();
+            first.Press();
+            desktop.Foreground = FakeDesktop.OtherWindow; // focus changes between presses
+            KeyPress second = desktop.Press();
+            second.Press();
+            Assert.True(first.ForegroundAtPress == true && second.ForegroundAtPress == false, "foreground not observed per press");
+            Assert.True(first.Status == "pass" && second.Status == "pass", "both presses dispatched to the game window");
+            Assert.True(desktop.Delivered.TrueForAll(e => e.StartsWith(FakeDesktop.Game + ":")), "an event left the game window");
+        }
+
+        public static void TheHarnessUndoesOnlyChangesItInitiatedAndThatStillStand()
+        {
+            var pause = new HarnessChange<bool>();
+            Assert.True(!pause.ShouldUndo(true) && !pause.ShouldUndo(false), "an external change (harness never changed it) would be undone");
+
+            pause.Record(false, true); // the harness paused; interrupted right after
+            Assert.True(pause.ShouldUndo(true) && !pause.Before, "a standing harness change is not undone to its observed value");
+            Assert.True(!pause.ShouldUndo(false), "a value someone else set afterwards would be overwritten");
+
+            pause.Record(true, false); // second toggle back by the harness
+            Assert.True(!pause.Before, "the first observed starting value was replaced");
+            pause.Settled();
+            Assert.True(!pause.ShouldUndo(false) && !pause.ShouldUndo(true), "a settled change is undone");
+
+            var activation = new HarnessChange<bool>();
+            activation.Record(true, false); // the harness disabled the product
+            Assert.True(activation.ShouldUndo(false) && activation.Before, "interrupted disable not restored to enabled");
         }
 
         public static void APressIsPostedToTheGameWindowWhateverTheFocusDoes()

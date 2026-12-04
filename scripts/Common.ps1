@@ -31,12 +31,17 @@ function Get-KingmakerConfiguration([string] $PropsPath = (Join-Path $script:Rep
     $install = $null
     $props = $PropsPath
     if (Test-Path -LiteralPath $props) {
+        # The override is data, never imported into MSBuild: exactly one PropertyGroup holding exactly one
+        # KingmakerInstallDir element (no other property, import, item, target or condition), so it cannot change the
+        # compiler baseline or the derived managed directory.
         [xml] $xml = Get-Content -LiteralPath $props -Raw
-        if (@($xml.Project.PropertyGroup | Where-Object { $_.PSObject.Properties['KingmakerManagedDir'] }).Count -gt 0) {
-            throw 'GamePath.props may set only KingmakerInstallDir; the managed directory is always derived from it.'
+        $elements = @($xml.DocumentElement.ChildNodes | Where-Object { $_.NodeType -eq 'Element' })
+        $children = if ($elements.Count -eq 1 -and $elements[0].LocalName -eq 'PropertyGroup') { @($elements[0].ChildNodes | Where-Object { $_.NodeType -eq 'Element' }) } else { @() }
+        $conditioned = @(@($elements) + @($children) | Where-Object { $_.Attributes -and $_.Attributes['Condition'] }).Count -gt 0
+        if ($xml.DocumentElement.LocalName -ne 'Project' -or $elements.Count -ne 1 -or $children.Count -ne 1 -or $children[0].LocalName -ne 'KingmakerInstallDir' -or $conditioned) {
+            throw 'GamePath.props may set only KingmakerInstallDir (one PropertyGroup, one property, no conditions); the managed directory and compiler settings are fixed by the build.'
         }
-        $group = @($xml.Project.PropertyGroup) | Where-Object { $_.KingmakerInstallDir } | Select-Object -First 1
-        if ($group) { $install = [Environment]::ExpandEnvironmentVariables([string] $group.KingmakerInstallDir) }
+        $install = [Environment]::ExpandEnvironmentVariables([string] $children[0].InnerText)
     }
     if (-not $install) { $install = Join-Path $script:RepositoryRoot '..\..\game-copy\PathfinderKingmaker' }
     $install = [IO.Path]::GetFullPath($install)
@@ -147,8 +152,12 @@ function Get-BuildReferenceIdentities($Game) {
     return $identities
 }
 
+# Builds with the validated game install and the fixed compiler baseline as global properties, which no project or
+# imported file can override: C# 7.3, deterministic output, warnings as errors.
 function Invoke-MSBuildChecked([string] $Project, [string] $Configuration) {
-    $arguments = @($Project, '/nologo', '/m', '/t:Rebuild', "/p:Configuration=$Configuration", '/p:Platform=AnyCPU')
+    $game = Get-KingmakerConfiguration
+    $arguments = @($Project, '/nologo', '/m', '/t:Rebuild', "/p:Configuration=$Configuration", '/p:Platform=AnyCPU',
+        "/p:KingmakerInstallDir=$($game.InstallDir)", '/p:LangVersion=7.3', '/p:Deterministic=true', '/p:TreatWarningsAsErrors=true')
     $output = & dotnet msbuild @arguments 2>&1
     $exitCode = $LASTEXITCODE
     $output | ForEach-Object { Write-Host $_ }

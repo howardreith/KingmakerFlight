@@ -18,7 +18,9 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal static class ProfileIsolation
     {
-        public static JObject Apply(HarmonyInstance harmony, string profileDir, string runId)
+        public const string TestCompany = "KMFlightTest";
+
+        public static JObject Apply(HarmonyInstance harmony, string profileDir, string runId, string evidenceDir)
         {
             string root = Path.GetFullPath(profileDir);
             ValidateRunProfile(root, runId, Application.dataPath);
@@ -50,13 +52,22 @@ namespace KingmakerFlight.RuntimeHarness
 
             string savePath = Path.GetFullPath(Game.Instance.SaveManager.SavePath);
             string areaFolder = Path.GetFullPath((string)stash.GetProperty("Folder", BindingFlags.Static | BindingFlags.Public).GetValue(null, null));
-            string ownerRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Owlcat Games");
+            string localLow = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow");
             string consoleLog = Application.consoleLogPath ?? "";
-            bool unityIsolated = !unityPersistent.Replace('/', Path.DirectorySeparatorChar).StartsWith(ownerRoot, StringComparison.OrdinalIgnoreCase)
-                && !consoleLog.Replace('/', Path.DirectorySeparatorChar).StartsWith(ownerRoot, StringComparison.OrdinalIgnoreCase);
-            if (!savePath.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !areaFolder.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !unityIsolated)
+            string mismatch = ScenarioChecks.IsolationMismatch(unityPersistent, consoleLog, localLow, TestCompany, Application.productName, evidenceDir, root, savePath, areaFolder);
+            if (mismatch == null)
             {
-                throw new InvalidOperationException("Profile isolation failed: unity=" + unityPersistent + " log=" + consoleLog + " saves=" + savePath + " areas=" + areaFolder);
+                // Unity's profile directory itself: no link or junction anywhere on its path.
+                for (string current = Path.GetFullPath(unityPersistent.Replace('/', '\\')); !string.IsNullOrEmpty(current); current = Path.GetDirectoryName(current))
+                {
+                    if ((Directory.Exists(current) || File.Exists(current)) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) { mismatch = "Unity's profile path contains a link or junction: " + current; break; }
+                    if (Path.GetDirectoryName(current) == null) break;
+                }
+            }
+
+            if (mismatch != null)
+            {
+                throw new InvalidOperationException("Profile isolation failed: " + mismatch + " (unity=" + unityPersistent + " log=" + consoleLog + " saves=" + savePath + " areas=" + areaFolder + ")");
             }
 
             return new JObject

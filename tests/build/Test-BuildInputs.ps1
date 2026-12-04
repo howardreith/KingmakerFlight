@@ -22,6 +22,28 @@ try {
         else { $results.Add("FAIL a GamePath.props managed-directory override is refused: $($_.Exception.Message)") }
     }
 
+    # 1b. An override with an extra compiler setting, an import or a condition is refused before any compilation.
+    foreach ($case in @(
+            @{ name = 'an extra compiler-setting property'; xml = '<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003"><PropertyGroup><KingmakerInstallDir>C:\Games\Kingmaker</KingmakerInstallDir><LangVersion>latest</LangVersion></PropertyGroup></Project>' }
+            @{ name = 'an import'; xml = '<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003"><PropertyGroup><KingmakerInstallDir>C:\Games\Kingmaker</KingmakerInstallDir></PropertyGroup><Import Project="x.props" /></Project>' }
+            @{ name = 'a condition'; xml = '<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003"><PropertyGroup Condition="true"><KingmakerInstallDir>C:\Games\Kingmaker</KingmakerInstallDir></PropertyGroup></Project>' })) {
+        Set-Content -LiteralPath $props -Value $case.xml
+        try {
+            Get-KingmakerConfiguration $props | Out-Null
+            $results.Add("FAIL a GamePath.props with $($case.name) is refused: accepted")
+        }
+        catch {
+            if ($_.Exception.Message -like '*only KingmakerInstallDir*') { $results.Add("PASS a GamePath.props with $($case.name) is refused before compilation") }
+            else { $results.Add("FAIL a GamePath.props with $($case.name) is refused: $($_.Exception.Message)") }
+        }
+    }
+    # The supported install-directory-only override still resolves (it is what the build receives).
+    $supported = Join-Path $temp 'Supported.props'
+    $install = (Get-KingmakerConfiguration).InstallDir
+    Set-Content -LiteralPath $supported -Value ('<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003"><PropertyGroup><KingmakerInstallDir>' + [Security.SecurityElement]::Escape($install) + '</KingmakerInstallDir></PropertyGroup></Project>')
+    if ((Get-KingmakerConfiguration $supported).InstallDir -eq $install) { $results.Add('PASS the supported install-directory override resolves to that install') }
+    else { $results.Add('FAIL the supported install-directory override resolves to that install') }
+
     # 2. A compile whose game references are not the qualified bytes.
     $game = Get-KingmakerConfiguration
     $managed = Join-Path $temp 'Managed'

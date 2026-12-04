@@ -106,7 +106,8 @@ namespace KingmakerFlight.RuntimeHarness
             long scan = MapVirtualKey(virtualKey, 0);
             var down = new IntPtr(1L | (scan << 16));
             var up = new IntPtr(1L | (scan << 16) | (1L << 30) | (1L << 31));
-            return PostMessage(window, WmKeyDown, new IntPtr(virtualKey), down) && PostMessage(window, WmKeyUp, new IntPtr(virtualKey), up);
-        });
+            if (!PostMessage(window, WmKeyDown, new IntPtr(virtualKey), down)) return 0;
+            return PostMessage(window, WmKeyUp, new IntPtr(virtualKey), up) ? 2 : 1;
+        }, IsGameForeground);
     }
 }

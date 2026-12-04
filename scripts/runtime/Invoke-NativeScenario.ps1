@@ -57,7 +57,8 @@ try {
         New-RunDirectory $lab $profile 'Run profile' @('Saved Games')
         New-RunDirectory $lab $backup 'Run backup'
         Assert-RunDirectory $lab $profile 'Run profile' @('Saved Games', 'Areas')
-        $journal = [ordered]@{ runId = $runId; evidence = $evidence; profile = $profile; backup = $backup; phase = 'inventory'; launcherPid = $PID; startedUtc = (Get-Date).ToUniversalTime().ToString('o') }
+        $journal = [ordered]@{ runId = $runId; evidence = $evidence; profile = $profile; backup = $backup; phase = 'inventory'; launcherPid = $PID
+            launcherStartUtc = (Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o'); startedUtc = (Get-Date).ToUniversalTime().ToString('o') }
         Write-JournalAtomic $lab $journal
         $summary = [ordered]@{ runId = $runId; scenario = $Scenario; commit = $git.Commit; dirty = $git.Dirty; build_commit = $build.commit
             dll_sha256 = $build.dll_sha256; dll_mvid = $build.dll_mvid; harness_sha256 = $build.harness_sha256
@@ -90,7 +91,9 @@ try {
             info_json_sha256 = (Join-Path $mods 'KingmakerFlight\Info.json') }
         $summary.runtime_identity = $runtime
 
-        # Contention again immediately before launch (a sibling may have started since entry).
+        # Unity's own startup profile must physically be the test company's, then contention again immediately before
+        # launch (a sibling may have started since entry).
+        $summary.unity_test_profile = Assert-TestProfileDestination $lab
         Assert-NoContention $lab 0 'immediately before launch' $held.Reservation
         $launchUtc = (Get-Date).ToUniversalTime()
         $requestPath = Join-Path $evidence 'request.json'
@@ -99,7 +102,7 @@ try {
 
         $journal.phase = 'running'; Write-JournalAtomic $lab $journal
         $exe = Join-Path $lab.GameCopy 'Kingmaker.exe'
-        $process = Start-Process -FilePath $exe -WorkingDirectory $lab.GameCopy -PassThru -ArgumentList @('-screen-fullscreen', '0', '-screen-width', '1600', '-screen-height', '900', '-logFile', ('"' + (Join-Path $evidence 'player.log') + '"'), "-kmfRequest=$requestPath")
+        $process = Start-Process -FilePath $exe -WorkingDirectory $lab.GameCopy -PassThru -ArgumentList (Get-GameLaunchArguments $evidence $requestPath)
         $exit.launched = $true
         $journal.pid = $process.Id; Write-JournalAtomic $lab $journal
         Write-Host "Launched game copy pid $($process.Id); run $runId"
@@ -158,11 +161,13 @@ finally {
     # Whether this transaction released everything it owned is part of its record (a retained reservation marks an
     # unresolved run; a failed release is reported and fails the gate).
     $releaseError = $null
-    try { Exit-RuntimeLock $lab $held } catch { $releaseError = $_.Exception.Message }
+    $released = $null
+    try { $released = Exit-RuntimeLock $lab $held } catch { $releaseError = $_.Exception.Message }
     if ($summary -and $evidence -and (Test-Path -LiteralPath (Join-Path $evidence 'run-summary.json'))) {
+        # Decided at release time by this transaction itself (a successor's lock or reservation is never counted).
         $summary.release = [ordered]@{
-            flight_lock_released = -not (Test-Path -LiteralPath $lab.Lock)
-            reservation = $(if ($releaseError) { "release failed: $releaseError" } elseif ($held.Reservation) { 'retained for the unresolved run' } else { 'released' })
+            flight_lock_released = [bool] ($released -and $released.flight_lock_released)
+            reservation = $(if ($releaseError) { "release failed: $releaseError" } elseif ($released) { $released.reservation } else { 'unknown' })
         }
         Write-JsonFile (Join-Path $evidence 'run-summary.json') $summary
     }

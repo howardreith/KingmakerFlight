@@ -76,10 +76,19 @@ namespace KingmakerFlight.Core
         public float Altitude { get; internal set; }
 
         /// <summary>
-        /// A carrier write whose outcome is unknown because it threw: the carrier may hold this value or
-        /// <see cref="Altitude"/>. Null whenever the last write completed.
+        /// A carrier write whose outcome is unknown because it threw: the carrier may hold this value or the value it held
+        /// before the write (<see cref="Altitude"/>, or the value observed just before a restore attempt). Null whenever
+        /// the last write completed.
         /// </summary>
         public float? UnknownWrite { get; internal set; }
+
+        /// <summary>
+        /// The carrier value of ours observed immediately before the restore write now in flight or last failed; null
+        /// until a restore is attempted and again once one completes. While set it replaces <see cref="Altitude"/> as the
+        /// value the carrier held before the uncertain write, so a value of ours that an earlier uncertain write left in
+        /// the carrier stays recognised as ours across a restore write that threw.
+        /// </summary>
+        internal float? ObservedBeforeRestore { get; set; }
 
         /// <summary>A write or placement of this controller failed; the unit is released as a fault.</summary>
         public bool Faulted { get; internal set; }
@@ -91,11 +100,16 @@ namespace KingmakerFlight.Core
         public bool PlacementPending { get; internal set; }
 
         /// <summary>
-        /// Whether the carrier holds exactly the value this controller's last completed write set, or (only while a write's
-        /// outcome is unknown) the value of that write. The carrier is a float field that reads back the exact value
-        /// written, so any other value, however close, and any earlier value of ours, belongs to another writer.
+        /// Whether the carrier holds exactly the value it last verifiably held from this controller (the last completed
+        /// write, or the value of ours observed just before a restore attempt), or (only while a write's outcome is
+        /// unknown) the value of that write. The carrier is a float field that reads back the exact value written, so any
+        /// other value, however close, and any earlier value of ours, belongs to another writer.
         /// </summary>
-        internal bool HoldsOurValue(float native) => native == Altitude || (UnknownWrite.HasValue && native == UnknownWrite.Value);
+        internal bool HoldsOurValue(float native)
+        {
+            float before = ObservedBeforeRestore ?? Altitude;
+            return native == before || (UnknownWrite.HasValue && native == UnknownWrite.Value);
+        }
     }
 
     public sealed class FlightEvent
@@ -125,6 +139,7 @@ namespace KingmakerFlight.Core
     /// </summary>
     public sealed class FlightController
     {
+        /// <summary>Geometric tolerance for position measurements only; carrier values are always compared exactly.</summary>
         public const float Tolerance = 0.001f;
 
         private readonly Dictionary<string, FlightRecord> owned = new Dictionary<string, FlightRecord>(StringComparer.Ordinal);
@@ -167,7 +182,9 @@ namespace KingmakerFlight.Core
             if (owned.TryGetValue(body.Id, out FlightRecord existing)) return existing.Releasing.HasValue ? "the unit's previous landing has not finished" : "the unit is already airborne";
             if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
             float baseline = body.NativeHeight;
-            if (Math.Abs(baseline) > Tolerance) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
+            // The carrier reads back exactly what was written: any value but an exact zero, however small, is another
+            // writer's height (and NaN is never ground).
+            if (!(baseline == 0f)) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
             var record = new FlightRecord(body, baseline);
             owned[body.Id] = record;
             Apply(record, altitude);
@@ -187,13 +204,15 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>
-        /// Returns an owned unit to the ground. True when the landing completed; false when the unit was not airborne or
-        /// a step failed, in which case the record stays and later frames finish it.
+        /// Returns an owned unit to the ground. True only when this controller restored the unit's carrier and placement
+        /// now. False when the unit was not airborne; when a step failed (the record stays and later frames finish it);
+        /// or when another writer had taken the carrier (its height and placement are left as they are and ownership is
+        /// relinquished) or the entity was gone.
         /// </summary>
         public bool Land(IFlightBody body)
         {
             if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return false;
-            return Release(record, ReleaseReason.Landed);
+            return Release(record, ReleaseReason.Landed) == ReleaseOutcome.Restored;
         }
 
         /// <summary>Per-frame upkeep: finishes pending releases, drops vanished units and yields to foreign writers.</summary>
@@ -202,8 +221,31 @@ namespace KingmakerFlight.Core
             if (owned.Count == 0) return;
             foreach (FlightRecord record in Snapshot())
             {
-                if (record.Releasing.HasValue) Release(record, record.Releasing.Value);
-                else Verify(record);
+                if (record.Releasing.HasValue)
+                {
+                    TryRelease(record, record.Releasing.Value);
+                    continue;
+                }
+
+                try
+                {
+                    Verify(record);
+                }
+                catch (Exception exception)
+                {
+                    // Other units carry on. A release that began here stays pending with its reason set; otherwise the
+                    // unit's state could not be read, so ownership can no longer be confirmed and it is released as a
+                    // fault on the following frames (each attempt still yields to a foreign writer).
+                    if (record.Releasing.HasValue)
+                    {
+                        RaiseSafely(record.Body.Id, "release-pending", record.Altitude, record.Releasing.Value + "; release step failed: " + exception.Message);
+                    }
+                    else if (!record.Faulted)
+                    {
+                        record.Faulted = true;
+                        RaiseSafely(record.Body.Id, "fault", record.Altitude, "upkeep failed: " + exception.Message);
+                    }
+                }
             }
         }
 
@@ -216,10 +258,29 @@ namespace KingmakerFlight.Core
             int unresolved = 0;
             foreach (FlightRecord record in Snapshot())
             {
-                if (!Release(record, record.Releasing ?? reason)) unresolved++;
+                if (TryRelease(record, record.Releasing ?? reason) == ReleaseOutcome.Pending) unresolved++;
             }
 
             return unresolved;
+        }
+
+        /// <summary>
+        /// One record's release, isolated from the others: a fault (for example a carrier read that throws) leaves the
+        /// record pending with its release reason set, so later ticks finish it.
+        /// </summary>
+        private ReleaseOutcome TryRelease(FlightRecord record, ReleaseReason reason)
+        {
+            bool first = !record.Releasing.HasValue;
+            try
+            {
+                return Release(record, reason);
+            }
+            catch (Exception exception)
+            {
+                if (!record.Releasing.HasValue) record.Releasing = reason;
+                if (first) RaiseSafely(record.Body.Id, "release-pending", record.Altitude, reason + "; release step failed: " + exception.Message);
+                return ReleaseOutcome.Pending;
+            }
         }
 
         private bool Verify(FlightRecord record)
@@ -257,8 +318,12 @@ namespace KingmakerFlight.Core
             return true;
         }
 
-        /// <summary>Restores the carrier and placement; true when the record is finished and removed.</summary>
-        private bool Release(FlightRecord record, ReleaseReason reason)
+        /// <summary>
+        /// Restores the carrier and placement. <see cref="ReleaseOutcome.Pending"/> leaves the record for later frames;
+        /// every other outcome finishes and removes it, and only <see cref="ReleaseOutcome.Restored"/> means this
+        /// controller put the unit back on the ground.
+        /// </summary>
+        private ReleaseOutcome Release(FlightRecord record, ReleaseReason reason)
         {
             bool first = !record.Releasing.HasValue;
             record.Releasing = reason;
@@ -267,7 +332,7 @@ namespace KingmakerFlight.Core
             {
                 owned.Remove(body.Id);
                 Raise(body.Id, "released", record.Altitude, reason + "; entity gone, nothing written");
-                return true;
+                return ReleaseOutcome.Dropped;
             }
 
             if (!record.PlacementPending)
@@ -277,37 +342,42 @@ namespace KingmakerFlight.Core
                 {
                     owned.Remove(body.Id);
                     Raise(body.Id, "released", record.Altitude, reason + "; carrier held by another writer (" + native.ToString("0.###") + "), left unchanged");
-                    return true;
+                    return ReleaseOutcome.Yielded;
                 }
 
+                // The carrier verifiably holds a value of ours now: if the restore write throws, the carrier holds either
+                // this value or the baseline, and both stay recognised as ours.
+                record.ObservedBeforeRestore = native;
+                record.UnknownWrite = record.Baseline;
                 try
                 {
-                    record.UnknownWrite = record.Baseline;
                     body.WriteCarrier(record.Baseline);
                 }
                 catch (Exception exception)
                 {
                     if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier restore failed: " + exception.Message);
-                    return false;
+                    return ReleaseOutcome.Pending;
                 }
 
                 record.Altitude = record.Baseline;
                 record.UnknownWrite = null;
+                record.ObservedBeforeRestore = null;
                 record.PlacementPending = true;
             }
 
             if (!body.CanPlace)
             {
                 if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier restored, placement waits for the unit to return to the scene");
-                return false;
+                return ReleaseOutcome.Pending;
             }
 
-            if (body.NativeHeight != record.Altitude)
+            float current = body.NativeHeight;
+            if (current != record.Altitude)
             {
                 // Another writer took the carrier while placement was pending: its value and placement are its own.
                 owned.Remove(body.Id);
-                Raise(body.Id, "released", record.Altitude, reason + "; carrier taken by another writer (" + body.NativeHeight.ToString("0.###") + ") before placement, left unchanged");
-                return true;
+                Raise(body.Id, "released", record.Altitude, reason + "; carrier taken by another writer (" + current.ToString("0.###") + ") before placement, left unchanged");
+                return ReleaseOutcome.Yielded;
             }
 
             try
@@ -317,12 +387,12 @@ namespace KingmakerFlight.Core
             catch (Exception exception)
             {
                 if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; placement failed: " + exception.Message);
-                return false;
+                return ReleaseOutcome.Pending;
             }
 
             owned.Remove(body.Id);
             Raise(body.Id, "released", record.Altitude, reason.ToString());
-            return true;
+            return ReleaseOutcome.Restored;
         }
 
         private static void Apply(FlightRecord record, float altitude)
@@ -357,5 +427,34 @@ namespace KingmakerFlight.Core
         private List<FlightRecord> Snapshot() => new List<FlightRecord>(owned.Values);
 
         private void Raise(string unitId, string kind, float altitude, string detail) => Changed?.Invoke(new FlightEvent(unitId, kind, altitude, detail));
+
+        /// <summary>Reports a fault already being handled; a failing subscriber must not abort the other records.</summary>
+        private void RaiseSafely(string unitId, string kind, float altitude, string detail)
+        {
+            try
+            {
+                Raise(unitId, kind, altitude, detail);
+            }
+            catch (Exception)
+            {
+                // The fault is still reflected in the record's state, which later frames act on.
+            }
+        }
+
+        /// <summary>How one release attempt ended.</summary>
+        private enum ReleaseOutcome
+        {
+            /// <summary>Not finished: the record stays and later frames retry it.</summary>
+            Pending,
+
+            /// <summary>This controller restored the carrier and placement; the record is removed.</summary>
+            Restored,
+
+            /// <summary>Another writer holds the carrier; its value and placement were left alone and ownership relinquished.</summary>
+            Yielded,
+
+            /// <summary>The entity is gone; nothing was written and the record is removed.</summary>
+            Dropped,
+        }
     }
 }
