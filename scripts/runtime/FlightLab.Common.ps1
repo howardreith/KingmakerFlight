@@ -1267,6 +1267,7 @@ $script:RequiredChecks = @{
     's00-make-fixture' = [ordered]@{
         'product loaded and enabled' = 1; 'fixture: two melee-armed pregenerated characters' = 1; 'fixture: new game entered ordinary play' = 1
         'fixture: two melee-armed humanoids in the party' = 1; 'fixture: one manual save written inside the run profile' = 1
+    }
     's01b-controls' = [ordered]@{
         'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'controls setup: only the flyer is selected' = 1
         'controls baseline: flyer is grounded' = 1; 'controls: ascend #1' = 1; 'controls: ascend #2' = 1; 'controls: descend #3' = 1
