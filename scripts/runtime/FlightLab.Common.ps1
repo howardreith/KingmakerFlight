@@ -871,11 +871,15 @@ function Complete-Restoration($lab, $journal, [switch] $FailAfterSnapshot, $Rese
     # Still holding the reservation, with no game process and no sibling transaction, while the owner's state is compared.
     # Contention seen while waiting is kept: it fails the run even if it clears before the comparison.
     Assert-RunRecordPaths $lab $journal
+    # Flight's own launched game (the journal's pid) is not contention while it finishes exiting, but it must be gone
+    # before the owner's state is compared; any other game or loader process is contention and is kept.
+    $own = [int] (Get-OptionalValue $journal @('pid'))
     $observed = @()
     $wait = (Get-Date).AddSeconds(30)
     while ((Get-Date) -lt $wait) {
-        $now = Get-Contention $lab 0 $Reservation
-        if ($now.Count -eq 0) { break }
+        $now = Get-Contention $lab $own $Reservation
+        $ownAlive = $own -gt 0 -and $null -ne (Get-Process -Id $own -ErrorAction SilentlyContinue)
+        if ($now.Count -eq 0 -and -not $ownAlive) { break }
         $observed += @($now | Where-Object { $observed -notcontains $_ })
         Start-Sleep -Milliseconds 500
     }

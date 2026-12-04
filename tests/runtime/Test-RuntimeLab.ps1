@@ -984,6 +984,14 @@ try {
         $verdict = Get-RunVerdict 's01a-teardown' $null ([pscustomobject]@{ exit_code = 0 }) ([pscustomobject]$record)
         Assert-That (-not $verdict.passed) 'a run with contention during restoration passed'
         Remove-Journal $lab
+        # Flight's own launched game still exiting is waited for, not counted as contention.
+        $journal = New-StagedRun $lab 'own-game-exiting'
+        $ownGame = Start-Process -FilePath $standIn -ArgumentList @('-n', '3', '127.0.0.1') -WindowStyle Hidden -PassThru
+        $contenders.Add($ownGame)
+        $journal.pid = $ownGame.Id; Write-JournalAtomic $lab $journal
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($ownGame.HasExited -and @($record.contention_during_restoration).Count -eq 0 -and $record.clean) "the run's own exiting game counted as contention: $($record.contention_during_restoration -join '; ')"
+        Remove-Journal $lab
         $first = Enter-RuntimeTransaction $lab 'scenario' -RunId 'first'
         $released = Exit-RuntimeLock $lab $first
         $second = Enter-RuntimeTransaction $lab 'scenario' -RunId 'second'
