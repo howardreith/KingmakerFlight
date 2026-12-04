@@ -27,6 +27,15 @@ namespace KingmakerFlight.RuntimeHarness
 
         private IEnumerator Controls(UnitEntityData unit, UnitEntityData ally)
         {
+            // Keys are window messages to the game's own window, sent only while it holds the foreground; the foreground is
+            // requested first, right after the fixture loads (as the elevation scenario does), and checked again per key.
+            bool foreground = false;
+            for (int attempt = 0; attempt < 20 && !foreground; attempt++)
+            {
+                foreground = NativeKeyboard.EnsureForeground();
+                yield return Seconds(0.5f);
+            }
+
             // Select only the flyer, as a player would before using the keys.
             Game.Instance.UI.SelectionManager.SelectUnit(unit.View, true, true, false);
             yield return Seconds(1f);
@@ -37,14 +46,6 @@ namespace KingmakerFlight.RuntimeHarness
             stages.Add(new JObject { ["label"] = "controls-before", ["flyer"] = before });
             Check("controls baseline: flyer is grounded", ScenarioChecks.Grounded(F(before["flyHeight"]), F(before["entityAboveSurface"])), before);
             yield return Shot("b01-before");
-
-            // Keys: window messages to the game's own window, only while it holds the foreground.
-            bool foreground = false;
-            for (int attempt = 0; attempt < 20 && !foreground; attempt++)
-            {
-                foreground = NativeKeyboard.EnsureForeground();
-                yield return Seconds(0.5f);
-            }
 
             var keySteps = new JArray();
             bool keysUsable = foreground;
