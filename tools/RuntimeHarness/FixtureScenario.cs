@@ -10,6 +10,7 @@ using Kingmaker.Controllers.Combat;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.GameModes;
+using Kingmaker.Items;
 using Kingmaker.PubSubSystem;
 using Kingmaker.UI.LevelUp;
 using Kingmaker.Utility;
@@ -105,6 +106,17 @@ namespace KingmakerFlight.RuntimeHarness
                 UnitEntityData ally = Game.Instance.EntityCreator.RecruitNPC(npc, melee[i]);
                 ally.GroupId = "<directly-controllable-unit>";
                 ally.UpdateGroup();
+                yield return Seconds(2f);
+                // A pregen's starting gear comes from the chargen pipeline, not from spawning: a recruited pregen arrives
+                // empty-handed. Give it a new item of the main character's own melee weapon blueprint (a vanilla item).
+                string equipped = null;
+                var weapon = flyer.Body?.PrimaryHand?.MaybeItem?.Blueprint;
+                if (ally.GetThreatHand() == null && weapon != null)
+                {
+                    ally.Body.PrimaryHand.InsertItem(weapon.CreateEntity());
+                    equipped = weapon.name;
+                }
+
                 float waited = 0f;
                 while (waited < 10f && (ally.View == null || ally.GetThreatHand() == null))
                 {
@@ -112,7 +124,9 @@ namespace KingmakerFlight.RuntimeHarness
                     yield return Seconds(0.5f);
                 }
 
-                recruits.Add(Hands(ally, melee[i].name, waited));
+                JObject hands = Hands(ally, melee[i].name, waited);
+                hands["equippedCopyOf"] = equipped;
+                recruits.Add(hands);
             }
 
             yield return Seconds(1f);
