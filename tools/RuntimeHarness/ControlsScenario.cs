@@ -60,7 +60,8 @@ namespace KingmakerFlight.RuntimeHarness
             bool keysPassed = keysUsable;
             for (int i = 0; i < commands.Length; i++)
             {
-                WriterTrace.Stage("controls-" + commands[i] + "-" + i);
+                // The first step is the takeoff: its writer evidence is the verdict's "takeoff" stage.
+                WriterTrace.Stage(i == 0 ? "takeoff" : "controls-" + commands[i] + "-" + i);
                 JObject step = new JObject { ["command"] = commands[i], ["expected"] = expected[i] };
                 string refusal = null;
                 if (keysUsable)
@@ -147,7 +148,7 @@ namespace KingmakerFlight.RuntimeHarness
                 new JObject { ["descents"] = descents, ["atMinimum"] = atMinimum, ["flyer"] = minimum });
 
             // Land: by key when keys were delivered, otherwise through the control path.
-            WriterTrace.Stage("controls-land");
+            WriterTrace.Stage("landing");
             StartRecording("landing");
             JObject landStep = new JObject();
             if (keysPassed)
