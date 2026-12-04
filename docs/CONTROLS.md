@@ -1,0 +1,35 @@
+# Flight controls (Sprint 1, experimental)
+
+Kingmaker Flight 0.0.x is an experimental prototype. It raises a selected party character to a chosen height, keeps it
+there while it moves along its ordinary ground route, and lands it again. It is not a flight spell and has no rules
+cost yet.
+
+## Use
+
+Select one or more party characters, then:
+
+| Key | Effect |
+|---|---|
+| **PageUp** | Grounded: take off to 3 m. Flying: climb 1 m (up to 9 m). |
+| **PageDown** | Descend 1 m (down to 0.5 m; landing is separate). |
+| **End** | Land. |
+
+While a selected character flies, a readout at the upper left shows its height; refused commands explain why there.
+Move orders work as usual: a flying character follows its normal ground path at its current height.
+
+Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod manager window has the keyboard.
+
+## Support boundary of this build
+
+- Controllable party members only. Tested natively with one humanoid (the fixture's main character) in one open area.
+- **Out of combat only.** Take off and altitude changes are refused in combat, and every flying character lands when
+  the party enters combat. Combat with altitude (reach, ranged attacks, costs) is later work.
+- No movement cost, airspace ceiling or obstacle rules yet: movement keeps the ground route's constraints.
+- Not saved: area changes land every flying character first; flight is not persisted in saves.
+- No hover pose; the character keeps its ordinary animation at height.
+
+## Recovery and disabling
+
+Pressing End lands the selected characters. Disabling the mod in Unity Mod Manager lands every flying character
+first; an area transition does the same. If a landing cannot finish immediately (for example while a character is
+out of the scene), the mod retries every frame until it completes.

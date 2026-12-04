@@ -117,6 +117,15 @@ identity, restoration) into the gate log.
   only when both exact injected failures were observed, the product landing still ran and the teardown left the unit
   grounded and released. `s01a-deadline` passes only with the host's deadline stop, an airborne product record at
   expiry and a grounded teardown.
+- **`s01b-controls` (PR B):** the player's controls on the selected flyer. PageUp (takeoff to 3 m, climb to 4 m) and
+  PageDown (back to 3 m) are posted as window messages with the extended-key flag to the game's own window while it holds
+  the foreground and must each be handled exactly once by the product's controls (otherwise window input fails; without the
+  foreground it is not_run and the same steps run through the API-driven control path, `FlightApi.Command`). Each step is
+  measured (carrier, entity above its surface, owned altitude, view on entity). Then the API path alone (ascend, descend),
+  the altitude readout's drawn line, a short native move order while airborne sampled on every frame (height above the
+  ground under the entity within 0.15 m of the carrier height, carrier unchanged, owned throughout, stopped near its target),
+  descent to the 0.5 m minimum and the refusal below it, landing by End (or API) and a grounded move afterwards; stills
+  `b01-before` ... `b05-landed` are required. Combat restriction and non-party refusal are offline-tested only.
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.
