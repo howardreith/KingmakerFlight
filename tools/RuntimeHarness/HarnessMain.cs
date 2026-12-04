@@ -67,6 +67,7 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         private static readonly string[] RequiredElevationStills = { "01-before.png", "02-elevated.png", "03-elevated-6m.png", "04-restored.png" };
+        private static readonly string[] RequiredControlsStills = { "b01-before.png", "b02-takeoff.png", "b03-readout.png", "b04-after-airborne-move.png", "b05-landed.png" };
 
         /// <summary>
         /// The single end of every run (success, scenario error, timeout), called after the scenario's teardown ran. A run
@@ -91,10 +92,11 @@ namespace KingmakerFlight.RuntimeHarness
                 if (teardown["error"] != null) problems.Add("teardown error: " + teardown["error"]);
             }
 
-            if (request?.Scenario == "s01a-elevation")
+            string[] requiredStills = request?.Scenario == "s01a-elevation" ? RequiredElevationStills : request?.Scenario == "s01b-controls" ? RequiredControlsStills : null;
+            if (requiredStills != null)
             {
                 var stills = (result["stills"] as JArray) ?? new JArray();
-                foreach (string name in RequiredElevationStills)
+                foreach (string name in requiredStills)
                 {
                     if (!stills.Any(s => (string)s["name"] == name && (long)s["bytes"] > 0)) problems.Add("required still missing or empty: " + name);
                 }

@@ -153,6 +153,17 @@ namespace KingmakerFlight.Tests
             Assert.True(!ScenarioChecks.Grounded(3f, 0f), "carrier still raised fails");
         }
 
+        public static void AirborneMoveNeedsTheCarrierHeightOnEverySampledFrameAndOwnership()
+        {
+            Assert.True(ScenarioChecks.AirborneMove(true, true, 40, 0, 0.03f, 2.8f, 0.2f, 0f, true), "a good airborne move failed");
+            Assert.True(!ScenarioChecks.AirborneMove(true, true, 40, 0, 0.4f, 2.8f, 0.2f, 0f, true), "a move that sank or rose passed");
+            Assert.True(!ScenarioChecks.AirborneMove(true, true, 40, 2, 0.03f, 2.8f, 0.2f, 0f, true), "frames without ground passed");
+            Assert.True(!ScenarioChecks.AirborneMove(true, true, 40, 0, 0.03f, 2.8f, 0.2f, 0.5f, true), "a changed carrier passed");
+            Assert.True(!ScenarioChecks.AirborneMove(true, true, 40, 0, 0.03f, 2.8f, 0.2f, 0f, false), "lost ownership passed");
+            Assert.True(!ScenarioChecks.AirborneMove(false, false, 40, 0, 0f, 0f, 3f, 0f, true), "no movement passed");
+            Assert.True(!ScenarioChecks.AirborneMove(true, true, 3, 0, 0.03f, 2.8f, 0.2f, 0f, true), "too few samples passed");
+        }
+
         public static void GroundedMoveNeedsGroundHitsAMoveAndAStop()
         {
             Assert.True(ScenarioChecks.GroundedMove(true, true, 40, 0, 0.02f, 2.4f, 0.2f, 0f), "good move");

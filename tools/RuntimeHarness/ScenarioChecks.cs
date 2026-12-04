@@ -32,6 +32,17 @@ namespace KingmakerFlight.RuntimeHarness
             moved && stopped && samples >= minSamples && framesWithoutGround == 0 && maxDistanceFromSurface <= 0.15f && travelled > 1f && remaining < 0.6f && Math.Abs(carrier) <= 0.002f;
 
         /// <summary>
+        /// A native move order while airborne: the unit moved and stopped near its target; at least
+        /// <paramref name="minSamples"/> frames were sampled with the ground found under every one; the entity stayed at
+        /// the flight altitude above the sampled surface throughout (within 0.15 m, the same tolerance as a grounded move);
+        /// the carrier never changed and the product owned the unit at that altitude on every sampled frame.
+        /// </summary>
+        public static bool AirborneMove(bool moved, bool stopped, int samples, int framesWithoutGround, float maxDeviationFromAltitude, float travelled, float remaining,
+            float maxCarrierError, bool ownedThroughout, int minSamples = 10) =>
+            moved && stopped && samples >= minSamples && framesWithoutGround == 0 && maxDeviationFromAltitude <= 0.15f && travelled > 1f && remaining < 0.6f
+            && maxCarrierError <= 0.002f && ownedThroughout;
+
+        /// <summary>
         /// An idle hold: enough samples; the unit idle throughout; entity and view each stayed within 1 cm of where the hold
         /// began (in all three axes, so drift the two share is caught too); no entity/view split; height above the
         /// measured reference surface stayed at the altitude; carrier unchanged; still owned at that altitude.

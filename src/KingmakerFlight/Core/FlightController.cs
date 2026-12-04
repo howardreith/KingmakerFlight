@@ -39,6 +39,7 @@ namespace KingmakerFlight.Core
         BodyInvalid,
         ViewLost,
         ForeignWriter,
+        CombatStarted,
         Fault,
     }
 

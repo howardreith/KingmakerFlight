@@ -1003,6 +1003,7 @@ function Get-OptionalValue($object, [string[]] $Path) {
 }
 
 $script:RequiredElevationStills = @('01-before.png', '02-elevated.png', '03-elevated-6m.png', '04-restored.png')
+$script:RequiredControlsStills = @('b01-before.png', 'b02-takeoff.png', 'b03-readout.png', 'b04-after-airborne-move.png', 'b05-landed.png')
 
 # Checks each scenario must record as passed (name prefix -> how many entries at least). Absence fails like failure.
 $script:RequiredChecks = @{
@@ -1022,6 +1023,11 @@ $script:RequiredChecks = @{
     's00-make-fixture' = [ordered]@{
         'product loaded and enabled' = 1; 'fixture: two melee-armed pregenerated characters' = 1; 'fixture: new game entered ordinary play' = 1
         'fixture: two melee-armed humanoids in the party' = 1; 'fixture: one manual save written inside the run profile' = 1
+    's01b-controls' = [ordered]@{
+        'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'controls setup: only the flyer is selected' = 1
+        'controls baseline: flyer is grounded' = 1; 'controls: ascend #1' = 1; 'controls: ascend #2' = 1; 'controls: descend #3' = 1
+        'api controls: ascend then descend' = 1; 'readout: the selected flyer' = 1; 'airborne move:' = 1; 'controls: descent stops at the 0.5 m minimum' = 1
+        'controls: land restored the ground' = 1; 'grounded move (after-landing)' = 1
     }
 }
 $script:InjectedReadFailure = 'failed: harness injected diagnostic read failure'
@@ -1077,7 +1083,8 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration) {
                 if (@($names | Where-Object { $_ -like 'ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place*' }).Count -eq 0) { $problems += "writer evidence missing: $stage placement by UnitFlightBody.Place" }
             }
             $stills = @(Get-OptionalValue $Result @('stills') | Where-Object { $null -ne $_ })
-            foreach ($name in $script:RequiredElevationStills) {
+            $requiredStills = if ($Scenario -eq 's01b-controls') { $script:RequiredControlsStills } else { $script:RequiredElevationStills }
+            foreach ($name in $requiredStills) {
                 if (@($stills | Where-Object { (Get-OptionalValue $_ @('name')) -eq $name -and [long](Get-OptionalValue $_ @('bytes')) -gt 0 }).Count -ne 1) { $problems += "required still missing or empty: $name" }
             }
         }

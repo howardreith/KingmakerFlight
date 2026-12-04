@@ -20,6 +20,9 @@ namespace KingmakerFlight.Native
 
         internal static FlightController Controller { get; private set; }
 
+        /// <summary>The player's controls over the same controller (take off, altitude steps, land).</summary>
+        internal static FlightControls Controls { get; private set; }
+
         /// <summary>Whether new flight is accepted (the mod is enabled).</summary>
         public static bool Active { get; private set; }
 
@@ -29,12 +32,13 @@ namespace KingmakerFlight.Native
         /// <summary>Releases begun but not yet complete.</summary>
         public static int PendingReleaseCount => Controller?.PendingReleaseCount ?? 0;
 
-        internal static void Enable(AltitudeLimits limits)
+        internal static void Enable(AltitudeLimits limits, float takeoffAltitude, float step)
         {
             if (Controller == null)
             {
                 Controller = new FlightController(limits);
                 Controller.Changed += Record;
+                Controls = new FlightControls(Controller, takeoffAltitude, step);
             }
 
             if (host == null)
@@ -62,6 +66,7 @@ namespace KingmakerFlight.Native
             host = null;
             if (Controller != null) Controller.Changed -= Record;
             Controller = null;
+            Controls = null;
             Active = false;
             return true;
         }
@@ -75,6 +80,44 @@ namespace KingmakerFlight.Native
 
         /// <summary>True when the landing completed now; false if the unit was not airborne or the landing is pending.</summary>
         public static bool Land(UnitEntityData unit) => Guarded(() => Controller != null && unit != null && Controller.Land(Find(unit)));
+
+        /// <summary>
+        /// One player control command for a unit, as the keys issue it (the harness calls <see cref="Command"/> to exercise
+        /// the same path without key delivery). Refused while the mod is disabled.
+        /// </summary>
+        internal static ControlResult Execute(UnitEntityData unit, FlightCommand command) =>
+            Guarded(() => !Active || Controls == null
+                ? new ControlResult(command.ToString().ToLowerInvariant(), "flight is disabled", null)
+                : Controls.Execute(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), command,
+                    new ControlContext { PartyControllable = FlightInput.PartyControllable(unit), InCombat = FlightInput.InCombat() }));
+
+        /// <summary>Text form of <see cref="Execute"/> for reflection callers: "ascend", "descend" or "land".</summary>
+        public static string Command(UnitEntityData unit, string command)
+        {
+            FlightCommand parsed;
+            switch (command)
+            {
+                case "ascend": parsed = FlightCommand.Ascend; break;
+                case "descend": parsed = FlightCommand.Descend; break;
+                case "land": parsed = FlightCommand.Land; break;
+                default: return "unknown command " + command;
+            }
+
+            return Execute(unit, parsed).ToString();
+        }
+
+        /// <summary>Key commands handled since load, and the readout's latest lines (diagnostics for native tests).</summary>
+        public static int HandledKeys => FlightInput.HandledKeys;
+
+        public static string[] ReadoutLines() => FlightInput.LastDrawnLines;
+
+        /// <summary>The build's combat outcome: every airborne unit lands when the party enters combat.</summary>
+        internal static void OnCombatStarted() => Guarded(() =>
+        {
+            int pending = Controls?.OnCombatStarted() ?? 0;
+            if (pending > 0) Main.Log(pending + " landing(s) at combat start could not complete yet; retrying every frame.");
+            return true;
+        });
 
         public static float? OwnedAltitude(UnitEntityData unit) => unit == null ? null : Controller?.OwnedAltitude(unit.UniqueId);
 
@@ -137,6 +180,17 @@ namespace KingmakerFlight.Native
             {
                 try { Tick(); }
                 catch (Exception) { /* Guarded logged it and released every owned unit. */ }
+
+                if (!Active) return;
+                try { FlightInput.Poll(); }
+                catch (Exception exception) { Main.Log("Flight controls failed: " + exception); }
+            }
+
+            private void OnGUI()
+            {
+                if (!Active) return;
+                try { FlightInput.Draw(); }
+                catch (Exception exception) { Main.Log("Flight readout failed: " + exception.Message); }
             }
         }
     }
