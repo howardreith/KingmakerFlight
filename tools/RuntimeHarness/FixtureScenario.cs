@@ -94,13 +94,28 @@ namespace KingmakerFlight.RuntimeHarness
             if (!playing) yield break;
             yield return Seconds(2f);
 
-            // Recruit a second melee-armed pregen beside the main character through the game's own recruitment.
-            Vector3 beside = ObstacleAnalyzer.GetNearestNode(flyer.Position + flyer.View.transform.right * 2f).clampedPosition;
-            UnitEntityData npc = Game.Instance.EntityCreator.SpawnUnit(melee[1], beside, flyer.View.transform.rotation, Game.Instance.State.LoadedAreaState.MainState);
-            UnitEntityData ally = Game.Instance.EntityCreator.RecruitNPC(npc, melee[1]);
-            ally.GroupId = "<directly-controllable-unit>";
-            ally.UpdateGroup();
-            yield return Seconds(3f);
+            // Recruit melee-armed pregens beside the main character through the game's own recruitment until a second party
+            // member has a melee threat hand (each recruit's hand state is recorded).
+            var recruits = new JArray();
+            result["recruits"] = recruits;
+            for (int i = 1; i < melee.Count && Game.Instance.Player.Party.Count(u => u.View != null && u.GetThreatHand() != null) < 2; i++)
+            {
+                Vector3 beside = ObstacleAnalyzer.GetNearestNode(flyer.Position + flyer.View.transform.right * (2f * i)).clampedPosition;
+                UnitEntityData npc = Game.Instance.EntityCreator.SpawnUnit(melee[i], beside, flyer.View.transform.rotation, Game.Instance.State.LoadedAreaState.MainState);
+                UnitEntityData ally = Game.Instance.EntityCreator.RecruitNPC(npc, melee[i]);
+                ally.GroupId = "<directly-controllable-unit>";
+                ally.UpdateGroup();
+                float waited = 0f;
+                while (waited < 10f && (ally.View == null || ally.GetThreatHand() == null))
+                {
+                    waited += 0.5f;
+                    yield return Seconds(0.5f);
+                }
+
+                recruits.Add(Hands(ally, melee[i].name, waited));
+            }
+
+            yield return Seconds(1f);
             var party = Game.Instance.Player.Party.Select(u => new JObject { ["name"] = u.CharacterName, ["blueprint"] = u.Blueprint.name, ["melee"] = u.GetThreatHand() != null, ["view"] = u.View != null }).ToList();
             int armed = Game.Instance.Player.Party.Count(u => u.View != null && u.GetThreatHand() != null);
             Check("fixture: two melee-armed humanoids in the party, out of combat", armed >= 2 && !Game.Instance.Player.IsInCombat, new JArray(party));
@@ -121,6 +136,18 @@ namespace KingmakerFlight.RuntimeHarness
             result["fixtureSave"] = new JObject { ["path"] = path, ["bytes"] = saved ? new FileInfo(path).Length : 0, ["sha256"] = saved ? Evidence.Sha256(path) : null, ["area"] = Game.Instance.CurrentlyLoadedArea?.name };
             Check("fixture: one manual save written inside the run profile", saved, result["fixtureSave"]);
             result["productEvents"] = new JArray(product.RecentEvents());
+        }
+
+        private static JObject Hands(UnitEntityData unit, string blueprint, float waited)
+        {
+            var hand = unit.Body?.PrimaryHand;
+            return new JObject
+            {
+                ["blueprint"] = blueprint, ["name"] = unit.CharacterName, ["waited"] = waited, ["view"] = unit.View != null,
+                ["threatHand"] = unit.GetThreatHand() != null, ["handsEnabled"] = unit.Body?.HandsAreEnabled,
+                ["primaryItem"] = hand?.MaybeItem?.Blueprint?.name, ["primaryWeaponMelee"] = hand?.MaybeWeapon?.Blueprint?.IsMelee,
+                ["activeSet"] = unit.Body?.CurrentHandEquipmentSetIndex,
+            };
         }
 
         private static bool IsMeleePregen(BlueprintUnit pregen)
