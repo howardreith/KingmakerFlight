@@ -46,7 +46,19 @@ namespace KingmakerFlight.RuntimeHarness
             Game.Instance.UI.LevelUpController.SelectName("Flight Tester");
             Game.Instance.UI.LevelUpController.SelectVoice(root.CharGen.MaleVoices.First());
             Game.Instance.UI.LevelUpController.Commit();
-            evidence.Event("new-game", new JObject { ["preset"] = root.NewGamePreset?.name, ["pregen"] = melee[0].name });
+            evidence.Event("new-game", new JObject { ["preset"] = root.NewGamePreset?.name, ["pregen"] = melee[0].name, ["newGameUnit"] = Game.NewGameUnit?.Blueprint?.name });
+
+            // MainMenu enters the game from the chargen UI's completion callback; without the chargen window that callback
+            // does not arrive, so the game is entered the way MainMenu itself does (EnterGame(Game.LoadNewGame)) once the
+            // new-game unit is set and nothing has started loading.
+            yield return Seconds(3f);
+            if (!LoadingProcess.Instance.IsLoadingInProcess && Game.Instance.CurrentlyLoadedArea == null)
+            {
+                MainMenu menu = UnityEngine.Object.FindObjectOfType<MainMenu>();
+                bool ready = menu != null && Game.NewGameUnit != null && Game.NewGameUnit.Blueprint == melee[0];
+                evidence.Event("enter-game", new JObject { ["menu"] = menu != null, ["newGameUnit"] = Game.NewGameUnit?.Blueprint?.name, ["entered"] = ready });
+                if (ready) menu.EnterGame(Game.Instance.LoadNewGame);
+            }
 
             // Ordinary play: area loaded, default mode. Cutscenes are waited for; a dialogue is ended (no choice is made).
             var modes = new JArray();
