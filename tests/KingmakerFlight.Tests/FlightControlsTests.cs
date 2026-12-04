@@ -134,6 +134,19 @@ namespace KingmakerFlight.Tests
             Assert.Near(6f, other.NativeHeight, "foreign carrier overwritten by a landing");
         }
 
+        public static void LandingAfterAForeignTakeoverIsReportedAsEndedNotLanded()
+        {
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            controls.Execute(body, FlightCommand.Ascend, Party);
+            body.ForeignWrite(5f);
+            ControlResult land = controls.Execute(body, FlightCommand.Land, Party);
+            Assert.True(!land.Accepted, "a landing Flight did not perform was reported as landed: " + land);
+            Assert.Contains("flight control has ended", land.Refusal, "refusal");
+            Assert.Near(5f, body.NativeHeight, "the foreign height was overwritten");
+            Assert.Equal(0, controls.Controller.OwnedCount, "ownership kept after a foreign takeover");
+        }
+
         public static void ConstructionRejectsATakeoffAltitudeOutsideTheLimitsOrANonPositiveStep()
         {
             var controller = new FlightController(new AltitudeLimits(0.5f, 9f));

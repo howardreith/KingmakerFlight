@@ -83,7 +83,11 @@ namespace KingmakerFlight.Core
                 // Landing is always allowed for an owned unit, whatever the context: it only restores.
                 if (!airborne) return new ControlResult(action, Controller.Find(body.Id) != null ? "the unit's landing is still finishing" : "the unit is not flying", null);
                 bool done = Controller.Land(body);
-                return new ControlResult(action, null, done ? (float?)null : Controller.OwnedAltitude(body.Id));
+                if (done) return new ControlResult(action, null, null);
+                // Not restored by Flight: either the landing is still finishing (the record stays and later frames finish
+                // it) or another writer had taken the unit's height, which is left as it is and ends Flight's control.
+                if (Controller.Find(body.Id) != null) return new ControlResult(action, null, Controller.Find(body.Id).Altitude);
+                return new ControlResult(action, "another effect holds the unit's height; flight control has ended", null);
             }
 
             if (!context.PartyControllable) return new ControlResult(action, "only controllable party members can fly in this build", current);
