@@ -139,10 +139,14 @@ namespace KingmakerFlight.RuntimeHarness
             // One manual save into the run-owned profile (profile isolation redirected SavePath before the menu).
             // The game saves only in ordinary play (SaveManager.IsSaveAllowed); the prologue can start another dialogue or
             // cutscene at any moment, so wait for permission (ending a dialogue without a choice) before each attempt.
-            SaveInfo save = null;
+            // The game writes the save on its own copy of the SaveInfo, so completion is observed on disk: a new manual save
+            // file in the run profile's save folder whose size has stopped changing.
+            string saves = Path.Combine(request.ProfileDir, SaveManager.SaveFolderName);
+            var existing = new System.Collections.Generic.HashSet<string>(Directory.GetFiles(saves, "*.zks"), StringComparer.OrdinalIgnoreCase);
+            string path = null;
             var attempts = new JArray();
             result["saveAttempts"] = attempts;
-            for (int attempt = 1; attempt <= 3 && !(save != null && save.IsActuallySaved); attempt++)
+            for (int attempt = 1; attempt <= 3 && path == null; attempt++)
             {
                 float waitedForPermission = 0f;
                 while (waitedForPermission < 120f && !(Game.Instance.CurrentMode == GameModeType.Default && Game.Instance.SaveManager.IsSaveAllowed() && !LoadingProcess.Instance.IsLoadingInProcess))
@@ -152,24 +156,26 @@ namespace KingmakerFlight.RuntimeHarness
                     yield return Seconds(0.5f);
                 }
 
-                save = Game.Instance.SaveManager.CreateNewSave("FLIGHT_FIXTURE_DATA");
+                SaveInfo save = Game.Instance.SaveManager.CreateNewSave("FLIGHT_FIXTURE_DATA");
                 var record = new JObject { ["attempt"] = attempt, ["mode"] = Game.Instance.CurrentMode.ToString(), ["saveAllowed"] = Game.Instance.SaveManager.IsSaveAllowed(), ["waitedForPermission"] = waitedForPermission };
                 Game.Instance.SaveGame(save);
-                float saving = 0f;
-                while (saving < 60f && !(save.IsActuallySaved && save.OperationState == SaveInfo.StateType.None && File.Exists(save.FolderName)))
+                long lastSize = -1;
+                int stable = 0;
+                for (float saving = 0f; saving < 60f && stable < 4; saving += 0.5f)
                 {
-                    saving += 0.5f;
                     yield return Seconds(0.5f);
+                    string written = Directory.GetFiles(saves, "Manual_*FLIGHT_FIXTURE_DATA*.zks").FirstOrDefault(f => !existing.Contains(f));
+                    long size = written == null ? -1 : new FileInfo(written).Length;
+                    stable = written != null && size > 0 && size == lastSize && !LoadingProcess.Instance.IsLoadingInProcess ? stable + 1 : 0;
+                    lastSize = size;
+                    if (stable >= 4) path = written;
                 }
 
-                record["saved"] = save.IsActuallySaved;
-                record["folder"] = save.FolderName;
-                record["state"] = save.OperationState.ToString();
+                record["written"] = path;
                 attempts.Add(record);
             }
 
-            string path = save.FolderName;
-            bool saved = !string.IsNullOrEmpty(path) && File.Exists(path) && path.StartsWith(request.ProfileDir, StringComparison.OrdinalIgnoreCase);
+            bool saved = path != null && ScenarioChecks.PathInside(path, request.ProfileDir);
             result["fixtureSave"] = new JObject { ["path"] = path, ["bytes"] = saved ? new FileInfo(path).Length : 0, ["sha256"] = saved ? Evidence.Sha256(path) : null, ["area"] = Game.Instance.CurrentlyLoadedArea?.name };
             Check("fixture: one manual save written inside the run profile", saved, result["fixtureSave"]);
             result["productEvents"] = new JArray(product.RecentEvents());
