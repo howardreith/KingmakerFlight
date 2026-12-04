@@ -7,7 +7,10 @@ param(
     # Only restore an interrupted run (no launch).
     [switch] $RecoverOnly,
     # With -RecoverOnly: re-prepare a missing loader-settings baseline from the copy before restoring (supervised).
-    [switch] $ReestablishParamsBaseline
+    [switch] $ReestablishParamsBaseline,
+    # With -RecoverOnly: after a supervisor has inspected a preserved owner difference, let recovery remove the journal
+    # anyway (recorded; the owner's files are still never written and the leak verdict remains).
+    [switch] $AcceptOwnerDifference
 )
 
 # One native scenario in the disposable, profile-isolated game copy, as an owned transaction:
@@ -24,7 +27,7 @@ $lab = Get-LabPaths
 $root = Get-RepositoryRoot
 
 if ($RecoverOnly) {
-    Write-Host (Invoke-Recovery $lab -ReestablishParamsBaseline:$ReestablishParamsBaseline)
+    Write-Host (Invoke-Recovery $lab -ReestablishParamsBaseline:$ReestablishParamsBaseline -AcceptOwnerDifference:$AcceptOwnerDifference)
     return
 }
 
@@ -142,8 +145,8 @@ try {
             $summary.profile_saves_after = @(Get-ChildItem -LiteralPath (Join-Path $journal.profile 'Saved Games') -File | ForEach-Object { [string] $_.Name })
             $summary.finishedUtc = (Get-Date).ToUniversalTime().ToString('o')
             Write-JsonFile (Join-Path $evidence 'run-summary.json') $summary
-            if ($restoration.leak) { Write-Warning "Owner state differed during this run (leak); the journal stays for supervised -RecoverOnly: $($restoration.initial_differences -join '; ')" }
-            elseif ($restoration.owner_restored -and $restoration.copy_mods_empty -and $restoration.copy_params_restored) { Remove-Journal $lab }
+            if ($restoration.leak) { Write-Warning "Owner state differed during this run (leak; the changed owner bytes were preserved, not overwritten; snapshot: $($restoration.owner_snapshot)); the journal stays for supervised -RecoverOnly: $($restoration.initial_differences -join '; ')" }
+            elseif ($restoration.owner_matches_baseline -and $restoration.copy_mods_empty -and $restoration.copy_params_restored) { Remove-Journal $lab }
             else { Write-Warning "Restoration NOT confirmed; the journal stays for -RecoverOnly. Differences: $($restoration.remaining_differences -join '; ')" }
         }
         elseif ($journal) {

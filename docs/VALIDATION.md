@@ -27,7 +27,8 @@ Kingmaker Flight distinguishes seven kinds of evidence and never relabels one as
   (`tests/runtime`: the neutral reservation with separate-process contenders in both arrival orders and simultaneous
   arrivals, recovery admission and a lab alone; lock contention, live-launcher recovery refusal, interrupted-inventory
   recovery, linked or
-  hard-linked paths, misdirected profiles, exact registry/file inventory comparison, leak verdicts after repair, stale
+  hard-linked paths, misdirected profiles, exact registry/file inventory comparison, owner changes preserved under a
+  valid reservation (changed bytes survive, incident persists, run fails, clean control), stale
   runtime identity, and verdicts for early errors and forced termination).
 
 ## Native scenarios
@@ -77,11 +78,17 @@ identity, restoration) into the gate log.
   remote-storage mirror for app 640820 and the live installation's Mods/loader/root files are inventoried before and
   after and compared exactly (same lines, same order); Steam accounts and their app 640820 mirrors are enumerated at
   each inventory, so a mirror created during a run is a difference. Small owner profile files are byte-copied first.
-  An app mirror that is absent and a Steam account that is absent are the same state. Any difference is a leak: the
-  first incident record (written once, never replaced, consulted by every recovery) and the journal's leak entry are
-  written before byte-copied files are put back, so the leak verdict survives the repair, any interruption and any
-  journal generation; later comparisons are recorded separately; after a leak the journal stays (no new run
-  starts until a supervised `-RecoverOnly`) and the native gate starts no further scenario. The copy's Mods folder is
+  An app mirror that is absent and a Steam account that is absent are the same state. Any difference is a leak and
+  fails the run. **Flight never writes the owner's files**, not even while it still holds a valid reservation: an
+  unexpected difference may be the owner's or another program's legitimate change, so it is preserved, not repaired.
+  The first incident record (written once, never replaced, consulted by every recovery) and the journal's leak entry
+  are persisted, then the current bytes of each changed small profile file are snapshotted into the run's evidence
+  (`owner-snapshot-<stamp>/`, with sizes, hashes and changed lines in `owner-difference.json`) beside the pre-run
+  byte copies; the leak verdict survives any interruption and any journal generation; later comparisons are recorded
+  separately. Cleanup continues only for Flight-owned resources (the copy's Mods and loader settings). After a leak
+  the journal and reservation stay (no new run starts) and the native gate starts no further scenario; recovery
+  removes the journal only when the owner's state again equals the baseline or a supervisor, having inspected the
+  preserved difference, runs `-RecoverOnly -AcceptOwnerDifference` (recorded; the leak verdict and incident remain). The copy's Mods folder is
   emptied and its loader settings (`Params.xml`) are restored to the baseline recorded at preparation; a run refuses
   to start without that baseline before it writes a journal or stages anything.
 - **Destinations:** every directory and file the preparation, staging and restoration write (the copy's data, loader,

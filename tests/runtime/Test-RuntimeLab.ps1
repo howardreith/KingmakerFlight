@@ -414,16 +414,16 @@ try {
         Assert-That (-not (Test-Path -LiteralPath $lab.Lock)) 'the Flight lock was kept'
     }
 
-    Test-Case 'a reservation lost before the owner-file repair restores nothing over the new writer' {
+    Test-Case 'a reservation lost before restoration leaves the new writer''s owner bytes alone' {
         param($lab)
         $held = Enter-RuntimeTransaction $lab 'scenario' -RunId 'lost-before-repair'
         $journal = New-StagedRun $lab 'lost-before-repair' -WithBackup
         Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'written by another writer'
         $original = Get-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Raw
         Set-ReservationRecord $lab 'KingmakerMountedCombat' 4 '2020-01-01T00:00:00.0000000Z' 'kmc-run'
-        # The contention wait refuses first (the lost reservation is contention); called past it, the repair still refuses.
+        # The contention wait refuses first (the lost reservation is contention); owner files are never written in any case.
         Assert-Throws { Complete-Restoration $lab $journal -Reservation $held.Reservation } 'lost the Kingmaker native-test reservation' 'restoration with a lost reservation'
-        Assert-That ((Get-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Raw) -eq $original) 'an owner file was restored over the new writer'
+        Assert-That ((Get-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Raw) -eq $original) 'an owner file was written over the new writer'
         Assert-That (Test-JournalPresent $lab) 'the journal was removed'
         try { Exit-RuntimeLock $lab $held } catch { }
         Assert-That ((Read-ReservationRecord $lab.Reservation).lab -eq 'KingmakerMountedCombat') 'the new holder''s record was touched'
@@ -662,69 +662,138 @@ try {
         Assert-That ($record.leak -and @($record.initial_differences | Where-Object { $_ -like 'steam_remote_444*' }).Count -eq 1) 'a new empty app mirror was not a leak'
     }
 
-    Test-Case 'an interrupted journal removal after a repaired leak still recovers the leak and its first incident' {
+    Test-Case 'an owner file changed while Flight holds a valid reservation is preserved, snapshotted and fails the run' {
+        param($lab)
+        $held = Enter-RuntimeTransaction $lab 'scenario' -RunId 'owner-change'
+        try {
+            $journal = New-StagedRun $lab 'owner-change' -WithBackup
+            New-Item -ItemType Directory -Force -Path (Join-Path $lab.GameCopy 'Mods\KingmakerFlight') | Out-Null
+            Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml') -Value '<Param><ModParams><Mod Id="KingmakerFlight" Enabled="true" /></ModParams></Param>'
+            $ownerLog = Join-Path $lab.OwnerData 'output_log.txt'
+            Set-Content -LiteralPath $ownerLog -Value "owner player log`nline written by the owner during the run"
+            $changed = Get-Sha256 $ownerLog
+            Assert-That (Test-NativeReservationHeld $lab $held.Reservation) 'the reservation is not valid during the test'
+            $record = Complete-Restoration $lab $journal -Reservation $held.Reservation
+            # The owner's changed bytes survive: Flight wrote nothing over them despite holding the reservation.
+            Assert-That ((Get-Sha256 $ownerLog) -eq $changed) 'the changed owner bytes were overwritten'
+            Assert-That ($record.leak -and -not $record.clean -and -not $record.owner_matches_baseline -and $record.owner_files_written -eq $false) 'leak or preservation not reported'
+            Assert-That (@($record.initial_differences | Where-Object { $_ -like '*output_log.txt*' }).Count -ge 1) "difference not recorded: $($record.initial_differences -join '; ')"
+            # The incident and the journal's leak persist.
+            $incidentPath = Join-Path $journal.evidence 'restoration-incident.json'
+            Assert-That (Test-Path -LiteralPath $incidentPath) 'no incident record'
+            Assert-That ((Get-Content -LiteralPath $incidentPath -Raw | ConvertFrom-Json).owner_files_written_by_flight -eq $false) 'incident does not record preservation'
+            Assert-That ((Read-Journal $lab).phase -eq 'leak') 'the journal does not record the leak'
+            # Snapshot of the changed bytes, the pre-run backup and the difference record are all evidence.
+            $difference = Get-Content -LiteralPath (Join-Path $record.owner_snapshot 'owner-difference.json') -Raw | ConvertFrom-Json
+            $entry = @($difference.files | Where-Object { $_.file -eq 'output_log.txt' })
+            Assert-That ($entry.Count -eq 1 -and $entry[0].after_sha256 -eq $changed -and (Get-Sha256 $entry[0].snapshot) -eq $changed) 'snapshot of the changed bytes missing'
+            Assert-That ((@($entry[0].changed_lines) -join "`n") -like '*line written by the owner during the run*') 'changed lines not recorded'
+            Assert-That ((Get-Content -LiteralPath (Join-Path $journal.backup 'output_log.txt') -Raw).Trim() -eq 'owner player log') 'the pre-run backup was not kept'
+            # Flight-owned cleanup still ran.
+            Assert-That ($record.copy_mods_empty -and $record.copy_params_restored) 'Flight-owned cleanup did not complete'
+            # The run fails on the owner difference even with otherwise passing scenario results.
+            $verdict = Get-RunVerdict 's01a-elevation' $null ([pscustomobject]@{ exit_code = 0 }) ([pscustomobject]$record)
+            Assert-That (-not $verdict.passed -and @($verdict.problems) -contains 'restoration was not clean') 'the verdict did not fail on the owner difference'
+        }
+        finally { try { Exit-RuntimeLock $lab $held } catch { } }
+        # The unresolved run keeps its reservation; recovery adopts it only once the launcher is gone.
+        Assert-That ((Read-ReservationRecord $lab.Reservation).runId -eq 'owner-change') 'the unresolved run released its reservation'
+        Set-ReservationRecord $lab 'KingmakerFlight' (Get-DeadProcessId) '2020-01-01T00:00:00.0000000Z' 'owner-change'
+        # Unattended recovery preserves the bytes too and keeps the journal; only supervised acceptance removes it.
+        Assert-Throws { Invoke-Recovery $lab } 'preserved (not overwritten)' 'unattended recovery of a preserved difference'
+        Assert-That ((Get-Sha256 $ownerLog) -eq $changed) 'recovery overwrote the changed owner bytes'
+        Assert-That (Test-JournalPresent $lab) 'the journal was removed without acceptance'
+        Set-ReservationRecord $lab 'KingmakerFlight' (Get-DeadProcessId) '2020-01-01T00:00:00.0000000Z' 'owner-change'
+        $message = Invoke-Recovery $lab -AcceptOwnerDifference
+        Assert-That ($message -like '*leak=True*' -and $message -like '*owner_difference_accepted=True*') "accepted recovery: $message"
+        Assert-That ((Get-Sha256 $ownerLog) -eq $changed) 'accepted recovery overwrote the changed owner bytes'
+        Assert-That (-not (Test-JournalPresent $lab) -and (Test-Path -LiteralPath $incidentPath)) 'journal or incident wrong after acceptance'
+    }
+
+    Test-Case 'clean control: an unchanged owner profile under a valid reservation passes restoration' {
+        param($lab)
+        $held = Enter-RuntimeTransaction $lab 'scenario' -RunId 'owner-clean'
+        try {
+            $journal = New-StagedRun $lab 'owner-clean' -WithBackup
+            $ownerLog = Join-Path $lab.OwnerData 'output_log.txt'
+            $original = Get-Sha256 $ownerLog
+            $record = Complete-Restoration $lab $journal -Reservation $held.Reservation
+            Assert-That ($record.clean -and -not $record.leak -and $record.owner_matches_baseline -and $null -eq $record.owner_snapshot) "clean control not clean: $($record.initial_differences -join '; ')"
+            Assert-That ((Get-Sha256 $ownerLog) -eq $original) 'the owner file changed'
+            Assert-That (-not (Test-Path -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json'))) 'an incident was recorded for a clean run'
+            $verdict = Get-RunVerdict 's01a-elevation' $null ([pscustomobject]@{ exit_code = 0 }) ([pscustomobject]$record)
+            Assert-That (@($verdict.problems) -notcontains 'restoration was not clean') 'the clean control failed restoration'
+        }
+        finally { try { Exit-RuntimeLock $lab $held } catch { } }
+    }
+
+    Test-Case 'an interrupted journal removal after a leak still recovers the leak and its first incident' {
         param($lab)
         $journal = New-StagedRun $lab 'removal' -WithBackup
         $journal.phase = 'restoring'; Write-JournalAtomic $lab $journal  # the pre-leak generation becomes .bak below
-        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'overwritten by a test process'
+        $ownerLog = Join-Path $lab.OwnerData 'output_log.txt'
+        Set-Content -LiteralPath $ownerLog -Value 'written by a test process'
+        $changed = Get-Sha256 $ownerLog
         $first = Complete-Restoration $lab $journal
-        Assert-That ($first.leak -and $first.owner_restored) 'leak not repaired'
+        Assert-That ($first.leak -and -not $first.owner_matches_baseline) 'leak not recorded'
         $incident = Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json') -Raw
         # Interrupted removal: only the stale pre-leak generation survives.
         Remove-Item -LiteralPath $lab.Journal -Force
         Assert-That ((Read-Journal $lab).phase -eq 'restoring') 'the surviving generation is not the pre-leak one'
-        $message = Invoke-Recovery $lab
+        $message = Invoke-Recovery $lab -AcceptOwnerDifference
         Assert-That ($message -like '*leak=True*') "recovery from the stale generation lost the leak: $message"
         $recovered = Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-recovered.json') -Raw | ConvertFrom-Json
         Assert-That ($recovered.leak -and (@($recovered.initial_differences) -join ';') -like '*output_log.txt*') 'the recovered record dropped the original difference'
         Assert-That ((Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json') -Raw) -eq $incident) 'the first incident was replaced'
+        Assert-That ((Get-Sha256 $ownerLog) -eq $changed) 'the changed owner bytes were overwritten'
     }
 
-    Test-Case 'a partial repair keeps both initial differences in the first incident and records the remainder separately' {
+    Test-Case 'two differences stay in the first incident; later comparisons are recorded separately' {
         param($lab)
         $journal = New-StagedRun $lab 'partial' -WithBackup
-        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'overwritten by a test process'
+        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'written by a test process'
         Set-ItemProperty -Path ('HKCU:\Software\' + $registryName) -Name 'Screenmanager Resolution Width' -Value 1600
         $first = Complete-Restoration $lab $journal
-        Assert-That ($first.leak -and -not $first.owner_restored -and @($first.initial_differences).Count -eq 2) "unexpected first record: $($first.initial_differences -join '; ')"
-        Assert-Throws { Invoke-Recovery $lab } 'could not confirm restoration' 'recovery with a remaining difference'
+        Assert-That ($first.leak -and -not $first.owner_matches_baseline -and @($first.initial_differences).Count -eq 2) "unexpected first record: $($first.initial_differences -join '; ')"
+        # The owner (not Flight) puts one value back; the other difference remains.
+        Set-ItemProperty -Path ('HKCU:\Software\' + $registryName) -Name 'Screenmanager Resolution Width' -Value 1920
+        Assert-Throws { Invoke-Recovery $lab } 'preserved (not overwritten)' 'recovery with a remaining difference'
         $incident = Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json') -Raw | ConvertFrom-Json
         Assert-That (@($incident.initial_differences).Count -eq 2) 'the first incident lost a difference'
         $remainders = @(Get-ChildItem -LiteralPath $journal.evidence -Filter 'restoration-differences-*.json')
         Assert-That ($remainders.Count -ge 2) 'later comparisons were not recorded separately'
+        $recovered = Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-recovered.json') -Raw | ConvertFrom-Json
+        Assert-That (@($recovered.remaining_differences).Count -eq 1 -and @($recovered.initial_differences).Count -eq 2) 'the remainder was not recorded separately from the first incident'
         Assert-That ((Read-Journal $lab).leak.initial_differences.Count -eq 2) 'the journal replaced the first incident'
     }
 
-    Test-Case 'a repaired owner file keeps its leak verdict, incident and journal' {
-        param($lab)
-        $journal = New-StagedRun $lab 'leak' -WithBackup
-        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'overwritten by a test process'
-        $record = Complete-Restoration $lab $journal
-        Assert-That ($record.leak -and -not $record.clean -and $record.owner_restored) 'leak not reported or not repaired'
-        Assert-That (@($record.restored_from_backup) -contains 'output_log.txt') 'repair not recorded'
-        Assert-That (Test-Path -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json')) 'no incident record'
-        Assert-That ((Read-Journal $lab).phase -eq 'leak') 'the journal does not record the leak'
-        Assert-That ((Get-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Raw).Trim() -eq 'owner player log') 'content not restored'
-    }
-
-    Test-Case 'an interruption after the repair keeps the leak for recovery' {
+    Test-Case 'an interruption after the snapshot keeps the leak and the owner bytes for recovery' {
         param($lab)
         $journal = New-StagedRun $lab 'interrupted' -WithBackup
-        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'overwritten by a test process'
-        Assert-Throws { Complete-Restoration $lab $journal -FailAfterRepair } 'interrupted after repair' 'the interrupted repair'
-        # The bytes are back, so a fresh comparison alone would look clean.
+        $ownerLog = Join-Path $lab.OwnerData 'output_log.txt'
+        Set-Content -LiteralPath $ownerLog -Value 'written by a test process'
+        $changed = Get-Sha256 $ownerLog
+        Assert-Throws { Complete-Restoration $lab $journal -FailAfterSnapshot } 'interrupted after the owner snapshot' 'the interrupted restoration'
+        Assert-That ((Read-Journal $lab).phase -eq 'leak') 'the leak was not persisted before the interruption'
+        # The owner later puts the exact file back themselves: a fresh comparison is clean, the first incident still counts.
+        $saved = Get-Item -LiteralPath (Join-Path $journal.backup 'output_log.txt')
+        Copy-Item -LiteralPath $saved.FullName -Destination $ownerLog -Force
+        (Get-Item -LiteralPath $ownerLog).LastWriteTimeUtc = $saved.LastWriteTimeUtc
         $message = Invoke-Recovery $lab
         Assert-That ($message -like '*leak=True*') "recovery lost the leak: $message"
         $recovered = Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-recovered.json') -Raw | ConvertFrom-Json
-        Assert-That ($recovered.leak -and @($recovered.initial_differences).Count -gt 0) 'the recovered record dropped the original difference'
+        Assert-That ($recovered.leak -and @($recovered.initial_differences).Count -gt 0 -and $recovered.owner_matches_baseline) 'the recovered record dropped the original difference'
+        Assert-That (@(Get-ChildItem -LiteralPath $journal.evidence -Directory -Filter 'owner-snapshot-*').Count -ge 1) 'the snapshot was lost'
     }
 
-    Test-Case 'an unrepairable difference keeps the run unrestored' {
+    Test-Case 'a new owner save is preserved and keeps the run unresolved' {
         param($lab)
         $journal = New-StagedRun $lab 'unrepaired'
-        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'Saved Games\Manual_2.zks') -Value 'a new save'
+        $save = Join-Path $lab.OwnerData 'Saved Games\Manual_2.zks'
+        Set-Content -LiteralPath $save -Value 'a new save'
         $record = Complete-Restoration $lab $journal
-        Assert-That ($record.leak -and -not $record.owner_restored -and @($record.remaining_differences).Count -gt 0) 'difference not retained'
+        Assert-That ($record.leak -and -not $record.owner_matches_baseline -and @($record.remaining_differences).Count -gt 0) 'difference not retained'
+        Assert-That ((Get-Content -LiteralPath $save -Raw).Trim() -eq 'a new save') 'the new owner save was touched'
     }
 
     Test-Case 'a clean run empties Mods and restores the loader settings' {
@@ -733,7 +802,7 @@ try {
         New-Item -ItemType Directory -Force -Path (Join-Path $lab.GameCopy 'Mods\KingmakerFlight') | Out-Null
         Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml') -Value '<Param><ModParams><Mod Id="KingmakerFlight" Enabled="false" /></ModParams></Param>'
         $record = Complete-Restoration $lab $journal
-        Assert-That ($record.clean -and $record.owner_restored -and $record.copy_mods_empty -and $record.copy_params_restored -and -not $record.leak) "clean run not clean: $($record.initial_differences -join '; ')"
+        Assert-That ($record.clean -and $record.owner_matches_baseline -and $record.copy_mods_empty -and $record.copy_params_restored -and -not $record.leak) "clean run not clean: $($record.initial_differences -join '; ')"
         Assert-That ((Get-Sha256 (Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml')) -eq (Get-Sha256 $lab.ParamsBaseline)) 'loader settings not restored'
     }
 

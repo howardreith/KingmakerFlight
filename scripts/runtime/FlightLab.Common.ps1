@@ -632,12 +632,16 @@ function Exit-RuntimeLock($lab, $held) {
 
 # --- restoration --------------------------------------------------------------------------------------------------
 
-# Compares the owner's state with the run's baseline. A difference is a leak: it is persisted first (incident record and
-# the journal's 'leak' entry) and only then are byte-copied owner files put back (with their timestamps) and the state
-# compared again; the leak verdict survives the repair and any interruption. The copy's Mods folder is emptied and its
-# loader settings restored to the prepared baseline. Returns the restoration record; 'clean' requires no difference at
-# all, an empty Mods folder and restored loader settings. -FailAfterRepair is a test hook (interruption after repair).
-function Complete-Restoration($lab, $journal, [switch] $FailAfterRepair, $Reservation = $null) {
+# Compares the owner's state with the run's baseline. Cleanup touches only demonstrably Flight-owned resources: the
+# copy's Mods folder is emptied and its loader settings restored to the prepared baseline. The owner's files are NEVER
+# written, not even while Flight still holds a valid reservation: an unexpected owner difference may be the owner's or
+# another program's legitimate change, so it is preserved, not "repaired". A difference is a leak (the run fails): the
+# first incident record (written once, never replaced) and the journal's 'leak' entry are persisted, then the current
+# bytes of every changed small profile file are snapshotted next to the pre-run backup copies, with a per-file
+# difference record. Later comparisons are recorded separately. Returns the restoration record; 'clean' requires no
+# difference at all, an empty Mods folder and restored loader settings; 'owner_matches_baseline' reports whether the
+# owner's state currently equals the baseline. -FailAfterSnapshot is a test hook (interruption after the evidence).
+function Complete-Restoration($lab, $journal, [switch] $FailAfterSnapshot, $Reservation = $null) {
     # Still holding the reservation, with no game process and no sibling transaction, while the owner's state is compared.
     $wait = (Get-Date).AddSeconds(30)
     while ((Get-Contention $lab 0 $Reservation).Count -gt 0 -and (Get-Date) -lt $wait) { Start-Sleep -Milliseconds 500 }
@@ -656,37 +660,22 @@ function Complete-Restoration($lab, $journal, [switch] $FailAfterRepair, $Reserv
     $priorLeak = $null
     if (Test-Path -LiteralPath $incidentPath) { $priorLeak = Get-Content -LiteralPath $incidentPath -Raw | ConvertFrom-Json }
     elseif (Get-OptionalValue $journal @('leak')) { $priorLeak = Get-OptionalValue $journal @('leak') }
-    $repaired = @()
+    $snapshot = $null
     if ($initial.Count -gt 0) {
+        $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssfffZ')
         if ($priorLeak) { $incident = $priorLeak }
         else {
-            $incident = [pscustomobject]([ordered]@{ kind = 'owner state differed after the run'; initial_differences = @($initial); recordedUtc = (Get-Date).ToUniversalTime().ToString('o') })
+            $incident = [pscustomobject]([ordered]@{ kind = 'owner state differed after the run'; initial_differences = @($initial); recordedUtc = (Get-Date).ToUniversalTime().ToString('o')
+                    owner_files_written_by_flight = $false; policy = 'owner changes are preserved; Flight never writes the owner profile' })
             Write-JsonFile $incidentPath $incident
         }
-        Write-JsonFile (Join-Path $evidence ('restoration-differences-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssfffZ') + '.json')) ([ordered]@{ differences = @($initial) })
+        Write-JsonFile (Join-Path $evidence ('restoration-differences-' + $stamp + '.json')) ([ordered]@{ differences = @($initial) })
         Set-JournalValue $journal 'leak' $incident
         Set-JournalValue $journal 'phase' 'leak'
         Write-JournalAtomic $lab $journal
-        $backup = [string] (Get-OptionalValue $journal @('backup'))
-        # The repair writes the owner's files: only while this transaction still holds the reservation (a lost one means
-        # another writer may own those changes; the leak and journal stay for supervised recovery).
-        if ($Reservation -and -not (Test-NativeReservationHeld $lab $Reservation)) {
-            throw "Lost the Kingmaker native-test reservation before repairing owner files; nothing was restored over them (the leak and journal stay)."
-        }
-        if ($backup -and (Test-Path -LiteralPath $backup)) {
-            foreach ($copy in @(Get-ChildItem -LiteralPath $backup -File)) {
-                $target = Join-Path $lab.OwnerData $copy.Name
-                if (-not (Test-Path -LiteralPath $target) -or (Get-Sha256 $target) -ne (Get-Sha256 $copy.FullName)) {
-                    Copy-Item -LiteralPath $copy.FullName -Destination $target -Force
-                    (Get-Item -LiteralPath $target).LastWriteTimeUtc = $copy.LastWriteTimeUtc
-                    $repaired += $copy.Name
-                }
-            }
-        }
-        if ($FailAfterRepair) { throw 'test hook: interrupted after repair' }
-        if ($repaired.Count -gt 0) { $after = Get-OwnerStateInventory $lab }
+        $snapshot = Save-OwnerDifferenceSnapshot $lab $journal (Join-Path $evidence ('owner-snapshot-' + $stamp))
+        if ($FailAfterSnapshot) { throw 'test hook: interrupted after the owner snapshot' }
     }
-    if ($repaired.Count -gt 0) { $final = Compare-Inventory $before $after } else { $final = $initial }
     Write-JsonFile (Join-Path $evidence 'owner-inventory-after.json') $after
     $staged = @(Get-ChildItem -LiteralPath (Join-Path $lab.GameCopy 'Mods') -Force)
     $leak = ($initial.Count -gt 0) -or ($null -ne $priorLeak)
@@ -696,20 +685,61 @@ function Complete-Restoration($lab, $journal, [switch] $FailAfterRepair, $Reserv
         owner_digest_after = Get-InventoryDigest $after
         leak = $leak
         initial_differences = $initialDifferences
-        restored_from_backup = @($repaired)
-        remaining_differences = @($final)
+        remaining_differences = @($initial)
+        owner_files_written = $false
+        owner_snapshot = $snapshot
         copy_mods_empty = ($staged.Count -eq 0)
         copy_params_restored = $paramsRestored
         clean = (-not $leak -and $staged.Count -eq 0 -and $paramsRestored)
-        owner_restored = ($final.Count -eq 0)
+        owner_matches_baseline = ($initial.Count -eq 0)
     }
 }
 
+# Evidence for an unexpected owner difference, written only inside the run's evidence folder: the current bytes of each
+# small top-level profile file that differs from (or is absent from) its pre-run backup copy, plus a record of sizes,
+# hashes and, for text files, the changed lines. The owner's files are only read.
+function Save-OwnerDifferenceSnapshot($lab, $journal, [string] $Directory) {
+    New-Item -ItemType Directory -Force -Path $Directory | Out-Null
+    $backup = [string] (Get-OptionalValue $journal @('backup'))
+    $files = @()
+    $names = New-Object System.Collections.Generic.SortedSet[string]
+    if ($backup -and (Test-Path -LiteralPath $backup)) { foreach ($f in @(Get-ChildItem -LiteralPath $backup -File)) { [void] $names.Add($f.Name) } }
+    if (Test-Path -LiteralPath $lab.OwnerData) {
+        foreach ($f in @(Get-ChildItem -LiteralPath $lab.OwnerData -File -Force | Where-Object { $_.Length -le 16MB -and $_.Extension -in @('.txt', '.json', '.log') })) { [void] $names.Add($f.Name) }
+    }
+    foreach ($name in $names) {
+        $current = Join-Path $lab.OwnerData $name
+        $saved = if ($backup) { Join-Path $backup $name } else { $null }
+        $currentExists = Test-Path -LiteralPath $current
+        $savedExists = $saved -and (Test-Path -LiteralPath $saved)
+        $currentHash = if ($currentExists) { Get-Sha256 $current } else { $null }
+        $savedHash = if ($savedExists) { Get-Sha256 $saved } else { $null }
+        if ($currentHash -eq $savedHash) { continue }
+        $entry = [ordered]@{ file = $name; before_sha256 = $savedHash; after_sha256 = $currentHash
+            before_bytes = $(if ($savedExists) { (Get-Item -LiteralPath $saved).Length } else { $null })
+            after_bytes = $(if ($currentExists) { (Get-Item -LiteralPath $current).Length } else { $null }); snapshot = $null; changed_lines = @() }
+        if ($currentExists) {
+            $copy = Join-Path $Directory $name
+            Copy-Item -LiteralPath $current -Destination $copy
+            $entry.snapshot = $copy
+        }
+        if ($currentExists -and $savedExists) {
+            $diff = @(Compare-Object -ReferenceObject @(Get-Content -LiteralPath $saved) -DifferenceObject @(Get-Content -LiteralPath $current) -CaseSensitive)
+            $entry.changed_lines = @($diff | Select-Object -First 200 | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
+        }
+        $files += [pscustomobject]$entry
+    }
+    $record = [ordered]@{ directory = $Directory; pre_run_backup = $backup; files = @($files); owner_files_written = $false }
+    Write-JsonFile (Join-Path $Directory 'owner-difference.json') $record
+    return $Directory
+}
+
 # Recovers an interrupted run under the reservation and the same exclusive lock (never while a live launcher holds
-# either). A run interrupted
-# in its inventory step changed nothing; later phases are restored and re-inventoried. A leak (recorded now or before
-# the interruption) is reported; the journal is removed only once the owner's state and the copy are confirmed restored.
-function Invoke-Recovery($lab, [switch] $ReestablishParamsBaseline) {
+# either). A run interrupted in its inventory step changed nothing; later phases get Flight-owned cleanup and a fresh
+# comparison. The owner's files are never written. A leak (recorded now or before the interruption) is reported; the
+# journal is removed once the copy is restored and either the owner's state equals the baseline or a supervisor passes
+# -AcceptOwnerDifference after inspecting the preserved difference (recorded; the leak verdict and incident remain).
+function Invoke-Recovery($lab, [switch] $ReestablishParamsBaseline, [switch] $AcceptOwnerDifference) {
     $held = Enter-RuntimeTransaction $lab 'recovery' -Recovery
     try {
         # A run stranded by a missing loader baseline: supervised re-preparation of the copy's settings (only when absent).
@@ -724,12 +754,16 @@ function Invoke-Recovery($lab, [switch] $ReestablishParamsBaseline) {
             return "Recovered run $($journal.runId) (interrupted before staging; nothing to restore)."
         }
         $restoration = Complete-Restoration $lab $journal -Reservation $held.Reservation
+        $restoration.owner_difference_accepted = [bool] ($AcceptOwnerDifference -and -not $restoration.owner_matches_baseline)
         Write-JsonFile (Join-Path $journal.evidence 'restoration-recovered.json') $restoration
-        if (-not $restoration.owner_restored -or -not $restoration.copy_mods_empty -or -not $restoration.copy_params_restored) {
-            throw "Recovery could not confirm restoration; the journal stays: $($restoration.remaining_differences -join '; ')"
+        if (-not $restoration.copy_mods_empty -or -not $restoration.copy_params_restored) {
+            throw "Recovery could not restore the game copy; the journal stays."
+        }
+        if (-not $restoration.owner_matches_baseline -and -not $AcceptOwnerDifference) {
+            throw "Owner state differs from the run baseline and was preserved (not overwritten); the journal stays until a supervised -RecoverOnly -AcceptOwnerDifference: $($restoration.remaining_differences -join '; ')"
         }
         Remove-Journal $lab
-        return "Recovered run $($journal.runId); leak=$($restoration.leak)."
+        return "Recovered run $($journal.runId); leak=$($restoration.leak); owner_difference_accepted=$($restoration.owner_difference_accepted)."
     }
     finally { Exit-RuntimeLock $lab $held }
 }
