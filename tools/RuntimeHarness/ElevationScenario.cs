@@ -125,6 +125,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (request.Scenario == "s01b-controls")
+            {
+                yield return Controls(flyer, ally);
+                yield break;
+            }
+
             yield return WindowInput();
             WriterTrace.Stage("grounded-move-before");
             yield return GroundedMove(flyer, "before-flight", 2.5f);

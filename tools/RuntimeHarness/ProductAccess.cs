@@ -69,6 +69,15 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string[] RecentEvents() => (string[])Call("RecentEvents");
 
+        /// <summary>A player control command ("ascend", "descend", "land") through the same path as the product's keys.</summary>
+        public string Command(UnitEntityData unit, string command) => (string)Call("Command", unit, command);
+
+        /// <summary>Key commands the product handled since load.</summary>
+        public int HandledKeys => (int)api.GetProperty("HandledKeys").GetValue(null, null);
+
+        /// <summary>The lines the product's altitude readout drew most recently.</summary>
+        public string[] ReadoutLines() => (string[])Call("ReadoutLines");
+
         /// <summary>Toggles the product through the loader, as the UMM window does (OnToggle).</summary>
         public void SetEnabled(bool enabled) => Entry.Active = enabled;
 
