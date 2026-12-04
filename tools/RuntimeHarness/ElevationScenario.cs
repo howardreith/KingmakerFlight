@@ -26,7 +26,7 @@ namespace KingmakerFlight.RuntimeHarness
     /// for review. The "s01a-teardown" variant aborts right after a confirmed takeoff to prove the harness teardown; the
     /// "s01a-deadline" variant stays airborne until the host's deadline stops it, proving release at expiry.
     /// </summary>
-    internal sealed class ElevationScenario
+    internal sealed partial class ElevationScenario
     {
         private const float HoldAltitude = 3f;
         private static readonly float[] Sweep = { 0.5f, 1f, 1.5f, 2f, 3f, 4f, 5f, 6f, 8f };
@@ -75,6 +75,14 @@ namespace KingmakerFlight.RuntimeHarness
             WriterTrace.Install(harmony);
             result["product"] = new JObject { ["version"] = product.Version, ["assemblySha256"] = Evidence.Sha256(product.Assembly.Location), ["active"] = product.Active };
             Check("product loaded and enabled", product.Active, null);
+            if (request.Scenario == "s00-make-fixture")
+            {
+                // Fixture tool: no fixture is loaded; a new vanilla game is started and saved inside the run profile.
+                originalPaused = Game.Instance.IsPaused;
+                originalProductActive = product.Active;
+                yield return MakeFixture();
+                yield break;
+            }
 
             string savePath = Path.Combine(Game.Instance.SaveManager.SavePath, request.Save);
             Check("fixture is inside the isolated profile", File.Exists(savePath) && savePath.StartsWith(request.ProfileDir, StringComparison.OrdinalIgnoreCase), new JObject { ["path"] = savePath });

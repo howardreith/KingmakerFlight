@@ -120,7 +120,13 @@ identity, restoration) into the gate log.
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.
-- **Fixture:** a fresh copy of an owner-created, mod-free development save; the master is never given to the game.
+- **Fixture:** a fresh copy of a mod-free development save; the master is never given to the game. On DATA the master is
+  made by the supervised fixture tool `Invoke-NativeScenario.ps1 -Scenario s00-make-fixture` in the same isolated,
+  reserved and restored copy: a new vanilla campaign started as the game's own `MainMenu.FastStartNewGame` does with a
+  melee-armed pregenerated character, ordinary play reached (cutscenes awaited, dialogue ended without a choice), a second
+  melee-armed pregenerated character recruited through the game's own `EntityCreator.RecruitNPC`, and one manual save
+  written into the run profile; the save is copied into `<lab>ixtures` by hand. This is the only run that saves, and only
+  into its own run profile. (The DESKTOP Sprint 1 runs used an owner-created SpiderCave save that is not on DATA.)
 - **Evidence:** `<lab>\evidence\native\<runId>\` (local; not committed): run summary bound to commit, DLL hash/MVID and
   harness hash; timeline; per-check results with engine observations; per-stage writer trace; screenshots; transition
   videos; loader and player logs; owner inventories. Sanitized results and reduced stills are committed under

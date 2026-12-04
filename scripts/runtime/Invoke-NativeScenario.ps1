@@ -1,6 +1,8 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('s01a-elevation', 's01a-teardown', 's01a-deadline')][string] $Scenario = 's01a-elevation',
+    # s00-make-fixture is the supervised fixture tool: it starts a new vanilla game in the isolated copy and saves it into
+    # the run profile (no fixture is needed or loaded); the save is copied to the lab's fixtures only by hand.
+    [ValidateSet('s01a-elevation', 's01a-teardown', 's01a-deadline', 's00-make-fixture')][string] $Scenario = 's01a-elevation',
     [string] $Fixture = 'FLIGHT_FIXTURE_NO_MODS_SEED.master.zks',
     [int] $TimeoutMinutes = 25,
     [ValidateSet('Release', 'Debug')][string] $Configuration = 'Release',
@@ -48,8 +50,9 @@ try {
         if ($build.commit -ne $git.Commit -or $git.Dirty) { throw "The build receipt ($($build.commit)) is not the clean current commit ($($git.Commit), dirty=$($git.Dirty)); rebuild." }
         $dll = Join-Path $root "artifacts\bin\$Configuration\KingmakerFlight\KingmakerFlight.dll"
         $harnessDll = Join-Path $root "artifacts\bin\$Configuration\RuntimeHarness\KingmakerFlightHarness.dll"
+        $makingFixture = $Scenario -eq 's00-make-fixture'
         $fixturePath = Join-Path $lab.Fixtures $Fixture
-        Assert-FileExists $fixturePath 'Fixture master'
+        if (-not $makingFixture) { Assert-FileExists $fixturePath 'Fixture master' }
         $evidence = Join-Path $lab.Evidence $runId
         $profile = Join-Path $lab.Profiles $runId
         $backup = Join-Path $lab.Backups $runId
@@ -62,7 +65,7 @@ try {
         Write-JournalAtomic $lab $journal
         $summary = [ordered]@{ runId = $runId; scenario = $Scenario; commit = $git.Commit; dirty = $git.Dirty; build_commit = $build.commit
             dll_sha256 = $build.dll_sha256; dll_mvid = $build.dll_mvid; harness_sha256 = $build.harness_sha256
-            fixture = $Fixture; fixture_sha256 = Get-Sha256 $fixturePath }
+            fixture = $(if ($makingFixture) { $null } else { $Fixture }); fixture_sha256 = $(if ($makingFixture) { $null } else { Get-Sha256 $fixturePath }) }
 
         $before = Get-OwnerStateInventory $lab
         Write-JsonFile (Join-Path $evidence 'owner-inventory-before.json') $before
@@ -79,9 +82,11 @@ try {
         Copy-Item -LiteralPath (Join-Path $root 'Info.json') -Destination (Join-Path $mods 'KingmakerFlight')
         Copy-Item -LiteralPath $harnessDll -Destination (Join-Path $mods 'KingmakerFlightHarness')
         Copy-Item -LiteralPath (Join-Path $root 'tools\RuntimeHarness\Info.json') -Destination (Join-Path $mods 'KingmakerFlightHarness')
-        $saveName = 'Manual_1_FLIGHT_FIXTURE.zks'
-        Copy-Item -LiteralPath $fixturePath -Destination (Join-Path $profile "Saved Games\$saveName")
-        Set-ItemProperty -LiteralPath (Join-Path $profile "Saved Games\$saveName") -Name IsReadOnly -Value $false
+        $saveName = if ($makingFixture) { $null } else { 'Manual_1_FLIGHT_FIXTURE.zks' }
+        if (-not $makingFixture) {
+            Copy-Item -LiteralPath $fixturePath -Destination (Join-Path $profile "Saved Games\$saveName")
+            Set-ItemProperty -LiteralPath (Join-Path $profile "Saved Games\$saveName") -Name IsReadOnly -Value $false
+        }
 
         # Identity measured now, from the files this launch uses.
         $runtime = Measure-RuntimeIdentity $lab

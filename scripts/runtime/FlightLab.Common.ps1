@@ -1019,6 +1019,10 @@ $script:RequiredChecks = @{
     }
     's01a-teardown' = [ordered]@{ 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'teardown setup: takeoff confirmed' = 1 }
     's01a-deadline' = [ordered]@{ 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'deadline setup: takeoff confirmed' = 1 }
+    's00-make-fixture' = [ordered]@{
+        'product loaded and enabled' = 1; 'fixture: two melee-armed pregenerated characters' = 1; 'fixture: new game entered ordinary play' = 1
+        'fixture: two melee-armed humanoids in the party' = 1; 'fixture: one manual save written inside the run profile' = 1
+    }
 }
 $script:InjectedReadFailure = 'failed: harness injected diagnostic read failure'
 $script:InjectedCountFailure = 'harness injected ownership-count read failure'
@@ -1053,6 +1057,10 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration) {
             if ([string](Get-OptionalValue $Result @('teardown', 'preObservation')) -ne $script:InjectedReadFailure) { $problems += 'the injected diagnostic read failure was not observed' }
             if (@(Get-OptionalValue $Result @('teardown', 'countReadFailures') | Where-Object { [string]$_ -eq $script:InjectedCountFailure }).Count -ne 1) { $problems += 'the injected ownership-count failure was not observed' }
             if ((Get-OptionalValue $Result @('teardown', 'productLanded')) -ne $true) { $problems += 'the product landing was not attempted and completed' }
+        }
+        elseif ($Scenario -eq 's00-make-fixture') {
+            # A tool run: it needs its own checks and a grounded teardown, not the elevation evidence.
+            if ($status -ne 'passed') { $problems += "scenario status '$status'" }
         }
         elseif ($Scenario -eq 's01a-deadline') {
             if ($status -ne 'error' -or -not ([string](Get-OptionalValue $Result @('failure'))).Contains('scenario reached its deadline')) { $problems += "expected the deadline stop, got '$status'" }

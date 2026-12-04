@@ -1,0 +1,120 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Items.Weapons;
+using Kingmaker.Blueprints.Root;
+using Kingmaker.Controllers.Combat;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.EntitySystem.Persistence;
+using Kingmaker.GameModes;
+using Kingmaker.PubSubSystem;
+using Kingmaker.UI.LevelUp;
+using Kingmaker.Utility;
+using Kingmaker.View;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// Fixture tool ("s00-make-fixture"): creates the mod-free development fixture inside the disposable, profile-isolated
+    /// copy. It starts a new vanilla campaign the way the game's own MainMenu.FastStartNewGame does, with a melee-armed
+    /// pregenerated character, waits for ordinary play (letting cutscenes run and ending any dialogue), recruits a second
+    /// melee-armed pregenerated character through the game's own recruitment (EntityCreator.RecruitNPC), and saves one
+    /// manual save into the run-owned profile. Only vanilla blueprints are used; no product or harness state is saved
+    /// (the product never takes off here). The launcher copies the save out only under supervision.
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private IEnumerator MakeFixture()
+        {
+            BlueprintRoot root = BlueprintRoot.Instance;
+            BlueprintUnit[] pregens = root.CharGen.GetPregens(DlcType.None);
+            var melee = pregens.Where(IsMeleePregen).ToList();
+            result["pregens"] = new JArray(pregens.Select(p => new JObject { ["name"] = p.name, ["melee"] = IsMeleePregen(p) }));
+            Check("fixture: two melee-armed pregenerated characters are available", melee.Count >= 2, result["pregens"]);
+            if (melee.Count < 2) yield break;
+
+            // MainMenu.FastStartNewGame with a chosen pregen: the default new-game preset, chargen committed at once.
+            Game.NewGamePreset = root.NewGamePreset;
+            var unit = new ChargenUnit(melee[0]);
+            EventBus.RaiseEvent(delegate(IUIStartChargen h) { h.HandleStartChargen(unit); });
+            Game.Instance.UI.LevelUpController.SelectAlignment(Kingmaker.Enums.Alignment.NeutralGood);
+            Game.Instance.UI.LevelUpController.SelectName("Flight Tester");
+            Game.Instance.UI.LevelUpController.SelectVoice(root.CharGen.MaleVoices.First());
+            Game.Instance.UI.LevelUpController.Commit();
+            evidence.Event("new-game", new JObject { ["preset"] = root.NewGamePreset?.name, ["pregen"] = melee[0].name });
+
+            // Ordinary play: area loaded, default mode. Cutscenes are waited for; a dialogue is ended (no choice is made).
+            var modes = new JArray();
+            float began = Time.realtimeSinceStartup;
+            GameModeType? last = null;
+            float dialogSince = -1f;
+            while (Time.realtimeSinceStartup - began < 600f)
+            {
+                GameModeType? mode = Game.Instance?.CurrentMode;
+                if (mode != last)
+                {
+                    modes.Add(new JObject { ["t"] = Math.Round(Time.realtimeSinceStartup - began, 1), ["mode"] = mode?.ToString() });
+                    last = mode;
+                    dialogSince = mode == GameModeType.Dialog ? Time.realtimeSinceStartup : -1f;
+                }
+
+                bool loaded = !LoadingProcess.Instance.IsLoadingInProcess && Game.Instance.CurrentlyLoadedArea != null && Game.Instance.Player?.MainCharacter.Value?.View != null;
+                if (loaded && mode == GameModeType.Dialog && dialogSince > 0f && Time.realtimeSinceStartup - dialogSince > 5f)
+                {
+                    Game.Instance.DialogController.StopDialog();
+                    modes.Add(new JObject { ["t"] = Math.Round(Time.realtimeSinceStartup - began, 1), ["action"] = "dialogue ended without a choice" });
+                    dialogSince = Time.realtimeSinceStartup;
+                }
+
+                if (loaded && mode == GameModeType.Default && Time.realtimeSinceStartup - began > 20f && Game.Instance.SaveManager.IsSaveAllowed()) break;
+                yield return null;
+            }
+
+            result["newGameModes"] = modes;
+            flyer = Game.Instance.Player.MainCharacter.Value;
+            bool playing = Game.Instance.CurrentMode == GameModeType.Default && flyer?.View != null;
+            Check("fixture: new game entered ordinary play", playing, new JObject { ["area"] = Game.Instance.CurrentlyLoadedArea?.name, ["modes"] = modes });
+            if (!playing) yield break;
+            yield return Seconds(2f);
+
+            // Recruit a second melee-armed pregen beside the main character through the game's own recruitment.
+            Vector3 beside = ObstacleAnalyzer.GetNearestNode(flyer.Position + flyer.View.transform.right * 2f).clampedPosition;
+            UnitEntityData npc = Game.Instance.EntityCreator.SpawnUnit(melee[1], beside, flyer.View.transform.rotation, Game.Instance.State.LoadedAreaState.MainState);
+            UnitEntityData ally = Game.Instance.EntityCreator.RecruitNPC(npc, melee[1]);
+            ally.GroupId = "<directly-controllable-unit>";
+            ally.UpdateGroup();
+            yield return Seconds(3f);
+            var party = Game.Instance.Player.Party.Select(u => new JObject { ["name"] = u.CharacterName, ["blueprint"] = u.Blueprint.name, ["melee"] = u.GetThreatHand() != null, ["view"] = u.View != null }).ToList();
+            int armed = Game.Instance.Player.Party.Count(u => u.View != null && u.GetThreatHand() != null);
+            Check("fixture: two melee-armed humanoids in the party, out of combat", armed >= 2 && !Game.Instance.Player.IsInCombat, new JArray(party));
+            yield return Shot("f01-party");
+            if (armed < 2) yield break;
+
+            // One manual save into the run-owned profile (profile isolation redirected SavePath before the menu).
+            SaveInfo save = Game.Instance.SaveManager.CreateNewSave("FLIGHT_FIXTURE_DATA");
+            Game.Instance.SaveGame(save);
+            float saving = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - saving < 120f && !(save.IsActuallySaved && save.OperationState == SaveInfo.StateType.None && File.Exists(save.FolderName)))
+            {
+                yield return Seconds(0.5f);
+            }
+
+            string path = save.FolderName;
+            bool saved = !string.IsNullOrEmpty(path) && File.Exists(path) && path.StartsWith(request.ProfileDir, StringComparison.OrdinalIgnoreCase);
+            result["fixtureSave"] = new JObject { ["path"] = path, ["bytes"] = saved ? new FileInfo(path).Length : 0, ["sha256"] = saved ? Evidence.Sha256(path) : null, ["area"] = Game.Instance.CurrentlyLoadedArea?.name };
+            Check("fixture: one manual save written inside the run profile", saved, result["fixtureSave"]);
+            result["productEvents"] = new JArray(product.RecentEvents());
+        }
+
+        private static bool IsMeleePregen(BlueprintUnit pregen)
+        {
+            var weapon = pregen?.Body?.PrimaryHand as BlueprintItemWeapon;
+            return weapon != null && weapon.IsMelee;
+        }
+    }
+}
