@@ -12,7 +12,9 @@ namespace KingmakerFlight.Core
     {
         private static readonly HashSet<string> guids = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            // Filled from the s02-survey record of the installed game (blueprint name and AssetGuid).
+            // GreaseArea: the Grease spell's area effect (cylinder, 10 ft), as the installed game names it
+            // (s02-survey run 20261205T211640Z on Assembly-CSharp 3b6450ff).
+            "d46313be45054b248a1f1656ddb38614",
         };
 
         public static IEnumerable<string> Guids => guids;
