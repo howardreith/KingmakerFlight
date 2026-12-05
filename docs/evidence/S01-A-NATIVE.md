@@ -225,3 +225,38 @@ present), the harness cleanup yielding to the native writer, the refused-then-co
 the unload only after the second callback confirmed it), and the persisted writer trace the verdict now certifies:
 sweep 9 and return-to-3 m 1 placements, all by `UnitFlightBody.Place`, and no writer during the idle hold. Every run
 released its Flight lock and reservation; owner profile, registry, Steam mirror and live install were unchanged.
+
+## Round 5 on DATA (2026-12-05): corrections for the Pro review of `deebfc1`
+
+**R3-F3 investigation: an unmarked writer assigning exactly Flight's 3 m.** The scenario stage (`SameValueHandoff`)
+first lands from 3 m with no foreign write (the control), then takes off to 3 m again. While Flight owns the unit with
+no native-writer marker (no pit part, no running flight ability), the harness assigns `UnitEntityData.FlyHeight = 3f`
+directly, as a distinct writer that makes no product call. It then asks Flight to land.
+
+| Run | Product | Flight's carrier | Foreign assignment | Owned after assignment | Landing request | Final carrier | Flight placements after the assignment |
+|---|---|---|---|---|---|---|---|
+| `20261205T060255Z` (before the fix, harness stage only) | unmarked carrier | `0x40400000` (3 m) | `0x40400000` (3 m) | 1 | `true` | `0x00000000` (restored over the foreign value) | 1 |
+| `20261205T064558Z` (`c15b663`) | marked carrier | `0x40400001` | `0x40400000` (3 m) | 0 (event "ForeignWriter wrote 3") | `false` | `0x40400000` (the foreign 3 m) | 0 |
+
+The ordinary-landing control passed in both runs: landing returned true, carrier 0, nothing owned, one product
+placement. The fix: Flight writes the requested altitude with its lowest IEEE-754 bit flipped (one unit in the last
+place, about 2.4e-7 m at 3 m) and recognises ownership only by that exact pattern; `docs/NATIVE-CONTRACT.md` states the
+remaining limit (a writer that copies Flight's current value back unchanged).
+
+**Final runs** (A `c15b663`, product DLL `cd0344b1…`; B `291936b`, product DLL `705650db…`). Each run's summary is
+`final`, with the verdict passed, restoration clean (no leak, owner profile, registry, Steam mirror and live install
+unchanged) and both Flight lock and reservation released:
+
+| Run | Scenario | Result |
+|---|---|---|
+| `20261205T064558Z` | s01a-elevation | 41 of 41 checks: the same-value handoff and control above; handoff-acquisition precondition passed; sweep trace 9 product placements for 9 accepted changes; window-message input pass; two-callback unload control (first refused, second true, product inactive with host stopped) |
+| `20261205T064729Z` | s01a-teardown | controlled abort, both injected failures observed, product landing completed |
+| `20261205T064805Z` | s01a-deadline | deadline stop with the participant airborne, grounded teardown |
+| `20261205T064844Z` | s01a-unload-interrupt | abort immediately after the refused unload; teardown recorded the first callback `refused`, the state `refused-pending: inactive with the host still running`, did not re-enable the product, the host finished the pending landing (release event `(Unloaded)`), the second callback returned true, and the product ended inactive with its host stopped; unit grounded, nothing owned |
+| `20261205T064918Z` | s01b-controls (PR B) | 14 of 14 checks; PageUp, PageUp, PageDown, End each passed the per-press rule (2 events to the game's window and process, foreground at dispatch, handled once, expected state); aggregate `pass` decided after End |
+
+Input in these runs is window messages (`WM_KEYDOWN`/`WM_KEYUP` posted to the game's own `UnityWndClass` window), not
+operating-system input (`SendInput`). An intermediate run at `c469f62` failed one check because the harness compared the
+pit-marker handoff carrier with the unmarked 3 m. The product's behaviour there was correct: owned 0, carrier unchanged,
+no placement. The harness was corrected at `87ccc9e`, and timeline events stopped overwriting the recorded input kind at
+`c15b663`. Earlier passing runs and the historical output-log incident above are kept as recorded.
