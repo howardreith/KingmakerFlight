@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
@@ -25,6 +26,63 @@ namespace KingmakerFlight.RuntimeHarness
 
         private static bool Near(float? a, float b, float tolerance) => a.HasValue && Math.Abs(a.Value - b) <= tolerance;
 
+        /// <summary>The outcome of one control key press under the shared rule.</summary>
+        private sealed class KeyStepResult
+        {
+            public string Status = "not_run";
+            public int? Handled;
+            public bool Reached;
+        }
+
+        /// <summary>
+        /// One control key press: the foreground is checked (and requested from the game's own window) immediately
+        /// before; without it the press is withheld (not_run). Otherwise the pair is posted, the product's handled-key
+        /// counter and the expected state are measured after the wait, and the press is classified by ControlKeyVerdict.
+        /// Every observation is recorded on the step before the wait that follows the dispatch.
+        /// </summary>
+        private IEnumerator KeyStep(byte key, string name, float wait, Func<bool> expectedState, JObject step, KeyStepResult outcome)
+        {
+            bool foregroundBefore = NativeKeyboard.IsGameForeground() || NativeKeyboard.EnsureForeground();
+            step["foregroundBeforeDispatch"] = foregroundBefore;
+            if (!foregroundBefore)
+            {
+                step["route"] = "window-message withheld (the game did not hold the foreground)";
+                step["status"] = outcome.Status = "not_run";
+                yield break;
+            }
+
+            int handledBefore = product.HandledKeys;
+            IntPtr window = NativeKeyboard.GameWindow;
+            KeyPress press = NativeKeyboard.Press(key);
+            press.Press();
+            step["route"] = "window-message";
+            step["eventsPosted"] = press.EventsPosted;
+            step["sent"] = press.Sent;
+            step["recipientWindowIsGameWindow"] = press.RecipientWindow.HasValue && press.RecipientWindow.Value == window && window != IntPtr.Zero;
+            step["recipientProcess"] = press.RecipientProcess;
+            step["gameProcess"] = NativeKeyboard.GameProcess;
+            step["foregroundAtDispatch"] = press.ForegroundAtPress;
+            step["status"] = outcome.Status = press.EventsPosted == 0 ? "not_run" : "fail"; // until the reaction is measured
+            yield return Seconds(wait);
+            outcome.Handled = product.HandledKeys - handledBefore;
+            outcome.Reached = expectedState();
+            step["keysHandled"] = outcome.Handled;
+            step["expectedStateReached"] = outcome.Reached;
+            step["status"] = outcome.Status = ControlKeyVerdict.ClassifyPress(press, window, NativeKeyboard.GameProcess, outcome.Handled, outcome.Reached);
+            evidence.Event("key-" + name, step);
+        }
+
+        private bool ReachedStep(UnitEntityData unit, float expected) => ReachedStep(unit, expected, NativeProbe.Unit(unit, product));
+
+        private static bool ReachedStep(UnitEntityData unit, float expected, JObject o) =>
+            Near(F(o["entityAboveSurface"]), expected, 0.05f) && Near(F(o["flyHeight"]), expected) && Near(F(o["productOwnedAltitude"]), expected) && F(o["entityViewDelta"]) < 0.01f;
+
+        private bool LandedState(UnitEntityData unit)
+        {
+            JObject o = NativeProbe.Unit(unit, product);
+            return ScenarioChecks.Grounded(F(o["flyHeight"]), F(o["entityAboveSurface"])) && product.OwnedCount == 0;
+        }
+
         private IEnumerator Controls(UnitEntityData unit, UnitEntityData ally)
         {
             // Keys are window messages to the game's own window, sent only while it holds the foreground; the foreground is
@@ -47,72 +105,60 @@ namespace KingmakerFlight.RuntimeHarness
             Check("controls baseline: flyer is grounded", ScenarioChecks.Grounded(F(before["flyHeight"]), F(before["entityAboveSurface"])), before);
             yield return Shot("b01-before");
 
+            // Every key press follows one evidence rule (ControlKeyVerdict): a complete key-down/key-up pair queued to the
+            // game's window and process, the foreground observed at dispatch, exactly one handling by the product, and the
+            // expected state measured afterwards. The foreground is checked (and requested from the game's own window only)
+            // before each press; a press is withheld without it. Once a press does not pass, no further key is sent and the
+            // sequence finishes through the same control path called directly, labelled "api". The aggregate is decided
+            // after End, never before.
             var keySteps = new JArray();
+            var pressKeys = new List<string>();
+            var pressStatuses = new List<string>();
             bool keysUsable = foreground;
-            if (!foreground)
-            {
-                result["windowInput"] = new JObject { ["status"] = "not_run", ["reason"] = "Windows did not give the game window the foreground; no key was sent; the API-driven path covers the steps" };
-            }
 
             // Takeoff, climb, descend: by key when possible, otherwise through the same control path directly.
             float[] expected = { 3f, 4f, 3f };
             string[] commands = { "ascend", "ascend", "descend" };
             byte[] keys = { NativeKeyboard.PageUp, NativeKeyboard.PageUp, NativeKeyboard.PageDown };
-            bool keysPassed = keysUsable;
             for (int i = 0; i < commands.Length; i++)
             {
                 // The first step is the takeoff: its writer evidence is the verdict's "takeoff" stage.
                 WriterTrace.Stage(i == 0 ? "takeoff" : "controls-" + commands[i] + "-" + i);
-                JObject step = new JObject { ["command"] = commands[i], ["expected"] = expected[i] };
-                string refusal = null;
+                JObject step = new JObject { ["key"] = ControlKeyVerdict.Sequence[i], ["command"] = commands[i], ["expected"] = expected[i] };
+                float target = expected[i];
+                bool byKey = false;
                 if (keysUsable)
                 {
-                    int handledBefore = product.HandledKeys;
-                    KeyPress press = NativeKeyboard.Press(keys[i]);
-                    bool sent = press.Press();
-                    yield return Seconds(KeyWait);
-                    int handled = product.HandledKeys - handledBefore;
-                    step["route"] = "window-message";
-                    step["sent"] = sent;
-                    step["recipientProcess"] = press.RecipientProcess;
-                    step["keysHandled"] = handled;
-                    bool delivered = sent && press.RecipientProcess == NativeKeyboard.GameProcess && handled == 1;
-                    step["delivered"] = delivered;
-                    if (!delivered)
+                    var keyStep = new KeyStepResult();
+                    yield return KeyStep(keys[i], ControlKeyVerdict.Sequence[i], KeyWait, () => ReachedStep(unit, target), step, keyStep);
+                    pressKeys.Add(ControlKeyVerdict.Sequence[i]);
+                    pressStatuses.Add(keyStep.Status);
+                    byKey = keyStep.Status == "pass";
+                    if (!byKey)
                     {
-                        keysPassed = false;
-                        keysUsable = false; // stop sending keys; finish the sequence through the control path
-                        refusal = product.Command(unit, commands[i]);
-                        step["route"] = "window-message (not handled), then api";
-                        step["api"] = refusal;
+                        keysUsable = false; // no further key is sent
+                        if (keyStep.Handled == 0 && !keyStep.Reached)
+                        {
+                            step["api"] = product.Command(unit, commands[i]);
+                            step["route"] = (string)step["route"] + ", then api";
+                            yield return Seconds(KeyWait);
+                        }
                     }
                 }
                 else
                 {
-                    refusal = product.Command(unit, commands[i]);
                     step["route"] = "api";
-                    step["api"] = refusal;
+                    step["api"] = product.Command(unit, commands[i]);
                     yield return Seconds(KeyWait);
                 }
 
                 JObject o = NativeProbe.Unit(unit, product);
                 step["flyer"] = o;
-                bool reached = Near(F(o["entityAboveSurface"]), expected[i], 0.05f) && Near(F(o["flyHeight"]), expected[i]) && Near(F(o["productOwnedAltitude"]), expected[i]) && F(o["entityViewDelta"]) < 0.01f;
+                bool reached = ReachedStep(unit, target, o);
                 step["reached"] = reached;
                 keySteps.Add(step);
                 Check("controls: " + commands[i] + " #" + (i + 1) + " reached " + expected[i].ToString("0.0") + " m (carrier, entity above its surface, owned altitude, view on entity)", reached, step);
                 if (i == 0) yield return Shot("b02-takeoff");
-            }
-
-            if (foreground)
-            {
-                result["windowInput"] = new JObject
-                {
-                    ["status"] = keysPassed ? "pass" : "fail",
-                    ["kind"] = "window-message: WM_KEYDOWN/WM_KEYUP (extended-key flag) posted to the game's own UnityWndClass window while it held the foreground (not SendInput)",
-                    ["steps"] = keySteps,
-                };
-                Check("window-message input: PageUp, PageUp, PageDown posted to the game's window were each handled once by the product's controls", keysPassed, keySteps);
             }
 
             // The same control path called directly (API-driven), independently of key delivery.
@@ -148,18 +194,24 @@ namespace KingmakerFlight.RuntimeHarness
                 Near(F(minimum["entityAboveSurface"]), 0.5f, 0.05f) && Near(F(minimum["productOwnedAltitude"]), 0.5f) && atMinimum.Contains("land instead"),
                 new JObject { ["descents"] = descents, ["atMinimum"] = atMinimum, ["flyer"] = minimum });
 
-            // Land: by key when keys were delivered, otherwise through the control path.
+            // Land: by the End key while every earlier press passed, otherwise through the control path ("api").
             WriterTrace.Stage("landing");
             StartRecording("landing");
-            JObject landStep = new JObject();
-            if (keysPassed)
+            JObject landStep = new JObject { ["key"] = "End", ["command"] = "land" };
+            bool landedByKey = false;
+            if (keysUsable)
             {
-                int handledBefore = product.HandledKeys;
-                KeyPress press = NativeKeyboard.Press(NativeKeyboard.End);
-                landStep["route"] = "window-message";
-                landStep["sent"] = press.Press();
-                yield return Seconds(2.5f);
-                landStep["keysHandled"] = product.HandledKeys - handledBefore;
+                var keyStep = new KeyStepResult();
+                yield return KeyStep(NativeKeyboard.End, "End", 2.5f, () => LandedState(unit), landStep, keyStep);
+                pressKeys.Add("End");
+                pressStatuses.Add(keyStep.Status);
+                landedByKey = keyStep.Status == "pass";
+                if (!landedByKey && keyStep.Handled == 0 && !keyStep.Reached)
+                {
+                    landStep["api"] = product.Command(unit, "land");
+                    landStep["route"] = (string)landStep["route"] + ", then api";
+                    yield return Seconds(2.5f);
+                }
             }
             else
             {
@@ -172,8 +224,37 @@ namespace KingmakerFlight.RuntimeHarness
             JObject landed = NativeProbe.Unit(unit, product);
             landStep["flyer"] = landed;
             int records = product.OwnedCount;
-            Check("controls: land restored the ground (carrier 0, entity on its surface, nothing owned)" + (keysPassed ? " by the End key" : ""),
-                ScenarioChecks.Grounded(F(landed["flyHeight"]), F(landed["entityAboveSurface"])) && records == 0 && (!keysPassed || (int)landStep["keysHandled"] == 1), landStep);
+            keySteps.Add(landStep);
+
+            // The aggregate window-message result, decided only now that End has been handled (or withheld).
+            string inputStatus = ControlKeyVerdict.ClassifySequence(pressKeys, pressStatuses);
+            var windowInput = new JObject
+            {
+                ["status"] = inputStatus,
+                ["kind"] = WindowInputKind + "; navigation keys carry the extended-key flag",
+                ["rule"] = "per press: complete key-down/key-up pair to the game's window and process, foreground observed at dispatch, handled exactly once, expected state measured",
+                ["keys"] = new JArray(pressKeys),
+                ["pressStatuses"] = new JArray(pressStatuses),
+                ["steps"] = keySteps,
+            };
+            if (inputStatus == "not_run")
+            {
+                windowInput["reason"] = foreground
+                    ? "no key event was dispatched (the foreground was not observed at the first press); the API-driven control path covered every step"
+                    : "Windows did not give the game window the foreground; no key was sent; the API-driven control path covered every step";
+                windowInput["route"] = "api";
+            }
+
+            result["windowInput"] = windowInput;
+            evidence.Event("window-input", windowInput);
+            if (inputStatus != "not_run")
+            {
+                Check("window-message input: PageUp, PageUp, PageDown, End each passed the per-press rule (complete pair to the game's window, foreground at dispatch, handled once, expected state)",
+                    inputStatus == "pass", windowInput);
+            }
+
+            Check("controls: land restored the ground (carrier 0, entity on its surface, nothing owned)" + (landedByKey ? " by the End key" : ""),
+                ScenarioChecks.Grounded(F(landed["flyHeight"]), F(landed["entityAboveSurface"])) && records == 0, landStep);
             yield return Shot("b05-landed");
             WriterTrace.Stage("grounded-move-after");
             yield return GroundedMove(unit, "after-landing", 2.5f);

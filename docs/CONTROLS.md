@@ -25,7 +25,11 @@ Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod
 - **Out of combat only.** Take off and altitude changes are refused in combat, and every flying character lands when
   the party enters combat. Combat with altitude (reach, ranged attacks, costs) is later work.
 - No movement cost, airspace ceiling or obstacle rules yet: movement keeps the ground route's constraints.
-- Not saved: area changes land every flying character first; flight is not persisted in saves.
+- **Land before saving.** The game saves each character's height with the character, but Flight does not save that
+  it owns that height. A save made while a character flies reloads with the character still raised, at a height
+  Flight does not own: PageUp refuses to take off over it, PageDown and End have nothing of Flight's to change, and
+  Flight does not clear it. Airborne save and reload is unsupported in this build: land every character before
+  saving, and test with disposable saves. Area changes land every flying character first.
 - No hover pose; the character keeps its ordinary animation at height.
 
 ## Recovery and disabling

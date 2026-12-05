@@ -664,5 +664,70 @@ namespace KingmakerFlight.Tests
             string second = prof + @"\Saved Games\Manual_2_FLIGHT_FIXTURE_DATA.zks";
             Assert.True(!ScenarioChecks.FixtureSaveCertified(new List<string> { first, second }, first, prof), "a duplicate output count passed");
         }
+        public static void EveryControlKeyFollowsOneRuleAndTheAggregateIsDecidedAfterEnd()
+        {
+            string[] keys = ControlKeyVerdict.Sequence;
+            var desktop = new FakeDesktop();
+            var statuses = new List<string>();
+            foreach (string key in keys)
+            {
+                KeyPress press = desktop.Press();
+                press.Press();
+                statuses.Add(ControlKeyVerdict.ClassifyPress(press, FakeDesktop.GameWindow, FakeDesktop.Game, 1, true));
+            }
+
+            Assert.Equal("pass", ControlKeyVerdict.ClassifySequence(keys, statuses), "four complete, focused, handled presses that reached their states");
+            Assert.Equal("fail", ControlKeyVerdict.ClassifySequence(new[] { "PageUp", "PageUp", "PageDown" }, statuses.GetRange(0, 3)), "the aggregate before End is not a pass");
+
+            // Partial End delivery: key-down queued, key-up refused; the product handled it once and the unit landed anyway.
+            var partial = new FakeDesktop();
+            var partialStatuses = new List<string>();
+            for (int i = 0; i < keys.Length; i++)
+            {
+                if (i == 3) partial.RefuseNextUp = true;
+                KeyPress press = partial.Press();
+                press.Press();
+                partialStatuses.Add(ControlKeyVerdict.ClassifyPress(press, FakeDesktop.GameWindow, FakeDesktop.Game, 1, true));
+            }
+
+            Assert.Equal("fail", partialStatuses[3], "a partial End fails although the unit landed");
+            Assert.Equal("fail", ControlKeyVerdict.ClassifySequence(keys, partialStatuses), "the aggregate after a partial End");
+
+            // Focus lost after the first press: the second press is dispatched without the foreground.
+            var focus = new FakeDesktop();
+            KeyPress first = focus.Press();
+            first.Press();
+            focus.Foreground = FakeDesktop.OtherWindow;
+            KeyPress second = focus.Press();
+            second.Press();
+            var focusStatuses = new List<string>
+            {
+                ControlKeyVerdict.ClassifyPress(first, FakeDesktop.GameWindow, FakeDesktop.Game, 1, true),
+                ControlKeyVerdict.ClassifyPress(second, FakeDesktop.GameWindow, FakeDesktop.Game, 1, true),
+            };
+            Assert.Equal("pass", focusStatuses[0], "the focused first press");
+            Assert.Equal("fail", focusStatuses[1], "a press without the foreground at dispatch");
+            Assert.Equal("fail", ControlKeyVerdict.ClassifySequence(new[] { "PageUp", "PageUp" }, focusStatuses), "a sequence stopped after focus loss");
+            // Focus lost and the next press withheld (nothing dispatched): still a fail, since earlier keys were sent.
+            Assert.Equal("fail", ControlKeyVerdict.ClassifySequence(new[] { "PageUp", "PageUp" }, new List<string> { "pass", "not_run" }), "a withheld press after a sent one");
+
+            // Each condition of the rule on its own.
+            var single = new FakeDesktop();
+            KeyPress ok = single.Press();
+            ok.Press();
+            Assert.Equal("fail", ControlKeyVerdict.ClassifyPress(ok, FakeDesktop.GameWindow, FakeDesktop.Game, 0, true), "not handled");
+            Assert.Equal("fail", ControlKeyVerdict.ClassifyPress(ok, FakeDesktop.GameWindow, FakeDesktop.Game, 2, true), "handled twice");
+            Assert.Equal("fail", ControlKeyVerdict.ClassifyPress(ok, FakeDesktop.GameWindow, FakeDesktop.Game, 1, false), "expected state missing");
+            Assert.Equal("fail", ControlKeyVerdict.ClassifyPress(ok, FakeDesktop.OtherWindow, FakeDesktop.Game, 1, true), "another window");
+            Assert.Equal("fail", ControlKeyVerdict.ClassifyPress(ok, FakeDesktop.GameWindow, FakeDesktop.Other, 1, true), "another process");
+
+            // Nothing dispatched at all: the API-only run is not_run, never pass.
+            var none = new FakeDesktop { GameMainWindow = IntPtr.Zero };
+            KeyPress skipped = none.Press();
+            skipped.Press();
+            Assert.Equal("not_run", ControlKeyVerdict.ClassifyPress(skipped, FakeDesktop.GameWindow, FakeDesktop.Game, 0, true), "zero events dispatched");
+            Assert.Equal("not_run", ControlKeyVerdict.ClassifySequence(new string[0], new List<string>()), "no press made");
+            Assert.Equal("not_run", ControlKeyVerdict.ClassifyPress(null, FakeDesktop.GameWindow, FakeDesktop.Game, null, true), "a withheld press");
+        }
     }
 }

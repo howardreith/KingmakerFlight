@@ -1479,6 +1479,40 @@ function Get-WindowInputProblem($Result) {
     return "window-message input status '$status' is not a recognized outcome"
 }
 
+# s01b-controls: the persisted key evidence re-checked against the one per-press rule. A "pass" needs the four presses
+# PageUp, PageUp, PageDown, End in order, each with a complete pair (2 events) to the game's window owned by the game
+# process, the foreground observed at dispatch, exactly one handling and the expected state measured; a "not_run" needs
+# no event dispatched by any step and the API route recorded. Returns the problems (none for a consistent record).
+$script:ControlKeySequence = @('PageUp', 'PageUp', 'PageDown', 'End')
+function Get-ControlKeyProblems($Result) {
+    $record = Get-OptionalValue $Result @('windowInput')
+    if (-not $record) { return @() }
+    $status = [string] (Get-OptionalValue $record @('status'))
+    $steps = @(Get-OptionalValue $record @('steps') | Where-Object { $null -ne $_ })
+    $problems = @()
+    if ($status -eq 'pass') {
+        $keyed = @($steps | Where-Object { [string] (Get-OptionalValue $_ @('route')) -eq 'window-message' })
+        $keys = @($keyed | ForEach-Object { [string] (Get-OptionalValue $_ @('key')) })
+        if (($keys -join ',') -cne ($script:ControlKeySequence -join ',')) { $problems += "control keys: a pass needs PageUp, PageUp, PageDown, End by window message, recorded $($keys -join ', ')" }
+        foreach ($step in $keyed) {
+            $key = [string] (Get-OptionalValue $step @('key'))
+            if ((Get-OptionalValue $step @('eventsPosted')) -ne 2) { $problems += "control keys: $key was not a complete key-down/key-up pair" }
+            if ((Get-OptionalValue $step @('recipientWindowIsGameWindow')) -ne $true) { $problems += "control keys: $key was not posted to the game's window" }
+            $recipient = Get-OptionalValue $step @('recipientProcess'); $game = Get-OptionalValue $step @('gameProcess')
+            if ($null -eq $recipient -or $null -eq $game -or [string] $recipient -ne [string] $game) { $problems += "control keys: $key was not posted to the game process" }
+            if ((Get-OptionalValue $step @('foregroundAtDispatch')) -ne $true) { $problems += "control keys: $key was dispatched without the foreground observed" }
+            if ((Get-OptionalValue $step @('keysHandled')) -ne 1) { $problems += "control keys: $key was not handled exactly once" }
+            if ((Get-OptionalValue $step @('expectedStateReached')) -ne $true) { $problems += "control keys: $key did not reach its expected state" }
+            if ([string] (Get-OptionalValue $step @('status')) -ne 'pass') { $problems += "control keys: $key is recorded as $([string] (Get-OptionalValue $step @('status')))" }
+        }
+    }
+    elseif ($status -eq 'not_run') {
+        if (@($steps | Where-Object { [int] (Get-OptionalValue $_ @('eventsPosted')) -gt 0 }).Count -gt 0) { $problems += 'control keys: not_run recorded although a key event was dispatched' }
+        if ([string] (Get-OptionalValue $record @('route')) -ne 'api') { $problems += 'control keys: an API-only run is not labelled as the api route' }
+    }
+    return $problems
+}
+
 function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [string] $ExpectedDllSha256 = '', $ExpectedPaths = $null) {
     $problems = @()
     # The loaded product must be the built candidate, and the in-process isolation record must be complete.
@@ -1528,6 +1562,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             $inputProblem = Get-WindowInputProblem $Result
             if ($inputProblem) { $problems += $inputProblem }
+            if ($Scenario -eq 's01b-controls') { $problems += @(Get-ControlKeyProblems $Result) }
             # The writer evidence for the claim that the product's own placement raised and landed the unit.
             # s01a-elevation also certifies its sweep and the return to 3 m from the persisted trace (only the product's
             # placement), and its idle hold (no writer of the unit at all), whatever its check list says.

@@ -1556,6 +1556,25 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That ((Get-WindowInputProblem ([pscustomobject]@{ windowInput = [pscustomobject]@{ status = 'not_run' } })) -like '*without the recorded zero-event reason') 'a reasonless not_run passed'
         Assert-That ($null -eq (Get-WindowInputProblem ([pscustomobject]@{ windowInput = [pscustomobject]@{ status = 'not_run'; reason = 'no key was sent' } }))) 'the documented zero-event skip failed'
         Assert-That ($null -eq (Get-WindowInputProblem ([pscustomobject]@{ windowInput = [pscustomobject]@{ status = 'pass' } }))) 'a passing input record failed'
+        # S01-B round 5: the persisted control-key record is re-checked against the one per-press rule.
+        function New-KeyStep([string] $Key) { [pscustomobject]@{ key = $Key; route = 'window-message'; eventsPosted = 2; sent = $true; recipientWindowIsGameWindow = $true; recipientProcess = 42; gameProcess = 42; foregroundAtDispatch = $true; keysHandled = 1; expectedStateReached = $true; status = 'pass' } }
+        function New-KeyRecord { [pscustomobject]@{ windowInput = [pscustomobject]@{ status = 'pass'; keys = @('PageUp', 'PageUp', 'PageDown', 'End'); steps = @((New-KeyStep 'PageUp'), (New-KeyStep 'PageUp'), (New-KeyStep 'PageDown'), (New-KeyStep 'End')) } } }
+        $keys = New-KeyRecord
+        Assert-That (@(Get-ControlKeyProblems $keys).Count -eq 0) "a consistent four-key pass was refused: $((Get-ControlKeyProblems $keys) -join '; ')"
+        $keys = New-KeyRecord; $keys.windowInput.steps[3].eventsPosted = 1; $keys.windowInput.steps[3].sent = $false   # End key-down only, the unit landed anyway
+        Assert-That (@(Get-ControlKeyProblems $keys) -contains 'control keys: End was not a complete key-down/key-up pair') 'a partial End pass was accepted'
+        $keys = New-KeyRecord; $keys.windowInput.steps[1].foregroundAtDispatch = $false
+        Assert-That (@(Get-ControlKeyProblems $keys) -contains 'control keys: PageUp was dispatched without the foreground observed') 'a press after focus loss was accepted'
+        $keys = New-KeyRecord; $keys.windowInput.steps = @($keys.windowInput.steps[0..2])
+        Assert-That (@(Get-ControlKeyProblems $keys | Where-Object { $_ -like 'control keys: a pass needs PageUp, PageUp, PageDown, End*' }).Count -eq 1) 'a pass without End by key was accepted'
+        $keys = New-KeyRecord; $keys.windowInput.steps[2].keysHandled = 2
+        Assert-That (@(Get-ControlKeyProblems $keys) -contains 'control keys: PageDown was not handled exactly once') 'a double handling was accepted'
+        $apiOnly = [pscustomobject]@{ windowInput = [pscustomobject]@{ status = 'not_run'; reason = 'no key was sent'; route = 'api'; steps = @([pscustomobject]@{ key = 'PageUp'; route = 'api' }) } }
+        Assert-That (@(Get-ControlKeyProblems $apiOnly).Count -eq 0) 'an accurately labelled API-only run was refused'
+        $apiOnly.windowInput.route = $null
+        Assert-That (@(Get-ControlKeyProblems $apiOnly) -contains 'control keys: an API-only run is not labelled as the api route') 'an unlabelled API-only run was accepted'
+        $mislabelled = [pscustomobject]@{ windowInput = [pscustomobject]@{ status = 'not_run'; reason = 'x'; route = 'api'; steps = @((New-KeyStep 'PageUp')) } }
+        Assert-That (@(Get-ControlKeyProblems $mislabelled) -contains 'control keys: not_run recorded although a key event was dispatched') 'not_run after a dispatched key was accepted'
         Assert-That (Test-ReleaseConfirmed ([pscustomobject]@{ flight_lock_released = $true; reservation = 'released' })) 'a confirmed release was not recognized'
         Assert-That (-not (Test-ReleaseConfirmed ([pscustomobject]@{ flight_lock_released = $false; reservation = 'released' }))) 'an unreleased lock was confirmed'
         Assert-That (-not (Test-ReleaseConfirmed ([pscustomobject]@{ flight_lock_released = $true; reservation = 'unknown' }))) 'an unknown reservation release was confirmed'
