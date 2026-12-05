@@ -189,7 +189,17 @@ identity, restoration) into the gate log.
   - **Expected outcomes:** at 3 m all three attacks are made; at 5 m both melee attacks are refused and the ranged
     attack is still made. The party flyer's refusal must appear on the player's display; the enemy's must not.
 
-  The encounter (enemies, raised hit points, the turn-based setting) is removed at teardown.
+  `s02-movement` judges every altitude command by the product's structured outcome (accepted, altitudes before and
+  after, movement charged) and by the engine's own debit of the turn's remaining movement.
+  - On the flyer's first turn: takeoff 0 to 3 m, climb 3 to 4 m and descend 4 to 3 m, each measured and charged its
+    metres. Then an unaffordable climb at 3 m is refused with nothing charged or changed.
+  - On another unit's turn, with the flyer airborne: a climb is refused with altitude and budget unchanged. Grease,
+    the pinned area blueprint, is spawned between the airborne flyer and the grounded ally: the ally must be inside and
+    the flyer excluded. Saving throws caused by the hazard are recorded but not required (membership is the claim).
+  - On the flyer's next turn: an ordinary landing is charged 3 m and leaves it grounded and released, and inside the
+    hazard.
+
+  The encounter (enemies, raised hit points, the turn-based setting, the hazard) is removed at teardown.
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.

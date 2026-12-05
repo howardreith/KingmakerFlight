@@ -102,6 +102,69 @@ namespace KingmakerFlight.Tests
             Assert.Equal(0, budget.Spent.Count, "no movement budget outside combat");
         }
 
+        public static void TheResultReportsTheMovementChargedAndTheAltitudesBeforeAndAfter()
+        {
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget();
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget));
+            Assert.True(takeoff.Accepted && takeoff.AltitudeBefore == null && takeoff.Altitude == 3f, "takeoff 0 -> 3: " + takeoff);
+            Assert.Near(1f, takeoff.SpentSeconds, "the takeoff's charge is reported");
+            Assert.Equal(CombatMode.TurnBased, takeoff.Mode, "decided in turn-based combat");
+            ControlResult climb = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget));
+            Assert.True(climb.AltitudeBefore == 3f && climb.Altitude == 4f, "climb 3 -> 4: " + climb);
+            ControlResult refused = controls.Execute(body, FlightCommand.Ascend, TurnBased(new FakeBudget { ActingId = "kobold" }));
+            Assert.True(!refused.Accepted && refused.SpentSeconds == 0f && refused.AltitudeBefore == 4f && refused.Altitude == 4f, "a refusal charges nothing: " + refused);
+            Assert.True(climb.ToString().Contains("altitude ok"), "the player still sees the text: " + climb);
+        }
+
+        public static void TurnBasedCombatWithoutALiveTurnIsRefusedNotFree()
+        {
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var noBudget = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = null };
+            ControlResult result = controls.Execute(body, FlightCommand.Ascend, noBudget);
+            Assert.True(!result.Accepted && result.Refusal.Contains("own turn"), "a missing budget is no licence for free altitude: " + result);
+            Assert.True(body.Grounded, "nothing changed");
+            Assert.True(CombatMovement.Refusal(CombatMode.RealTime, new FakeBudget(), "valerie", 1f) != null, "real-time combat refuses even with a budget");
+            Assert.Null(CombatMovement.Refusal(CombatMode.OutOfCombat, null, "valerie", 1f), "out of combat is free");
+        }
+
+        public static void AFailedLandingWriteThenATakeoverChargesNothing()
+        {
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            body.SetterHook = controls.Controller.ObserveCarrierWrite;
+            body.StoreGate = controls.Controller.AllowCarrierStore;
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget));
+            body.FailWrites = 1; // the restore write fails before it takes effect
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget));
+            Assert.Equal(0f, land.SpentSeconds, "no descent happened, nothing charged");
+            Assert.Equal(1, budget.Spent.Count, "only the takeoff was ever charged");
+            body.HookedAssignment(body.NativeHeight); // another writer takes over before the retry
+            controls.Controller.Tick();
+            Assert.Equal(0, controls.Controller.OwnedCount, "relinquished to the other writer");
+            Assert.Equal(1, budget.Spent.Count, "still nothing charged for the landing");
+        }
+
+        public static void AnActualDescentWithItsPlacementPendingIsChargedOnce()
+        {
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget));
+            body.HasView = false; // the carrier is restored, the placement waits for the view
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget));
+            Assert.True(land.Accepted, "the landing was started: " + land);
+            Assert.Near(1f, land.SpentSeconds, "the 3 m descent happened and is charged");
+            Assert.Equal(2, budget.Spent.Count, "takeoff and one landing charge");
+            body.HasView = true;
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the placement finished on the tick");
+            Assert.Equal(2, budget.Spent.Count, "finishing the placement charges nothing more");
+        }
+
         public static void TheAutomaticReleasePathsAreNeverBudgeted()
         {
             FlightControls controls = NewControls();

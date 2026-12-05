@@ -94,6 +94,30 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
 - **Not changed.** Engagement and attacks of opportunity use the same distance (`IsReach`), so rising out of an
   enemy's reach may provoke as leaving a threatened area does. That is native behaviour and is not altered.
 
+## Combat (Sprint 2): movement cost and ground hazards
+
+- **One combat signal.** The keys and the public `TryTakeOff` / `TrySetAltitude` use the same classification
+  (`FlightInput.CurrentCombatMode`).
+  - Out of combat (`Player.IsInCombat` false): changes are free.
+  - Native turn-based combat (`CombatController.IsInTurnBasedCombat()`): each change needs the unit's own live turn,
+    in status preparing or acting, and remaining movement that covers it. A missing budget is a refusal, never free
+    altitude.
+  - Real-time combat: discretionary flight is refused.
+- **Cost (experimental rule).** The engine budgets turn-based movement in seconds. A move action is 3 s and a
+  standard action spent moving another 3 s (`TurnController.GetRemainingTime()`). A change of `m` metres spends
+  `m / CurrentSpeedMps` seconds, added to `CombatState.Cooldown.MoveAction` as `TurnController.TickMovement` does,
+  and the displayed distance is refreshed (`ActionsState.UpdateMoveDistance`).
+- **What is charged.** A command landing is charged once, only for a descent that happened: landed, or the carrier
+  restored with its placement still pending. A failed write or a takeover charges nothing. Emergency release (the
+  switch to real time, disable, unload, the API's `Land`) is free.
+- **Ground hazards.** Area-effect membership (`AreaEffectEntityData.ShouldUnitBeInside`) uses a cylinder 100 m tall,
+  so a raised unit is "inside" every floor effect below it. `GroundHazardGuard` (a postfix) answers "outside" for a
+  unit Flight holds airborne, but only for the area blueprints named in `GroundHazards` (pinned by GUID from the
+  installed game). The unit then never enters, or leaves on the next membership update, so the area's enter, round
+  and buff components skip it. Other area effects and grounded units are unchanged. The Sprint 02 claim is
+  membership; immunity from the hazard's gameplay effect is claimed only where a run recorded the effect evaluated
+  for the grounded control and not for the flyer.
+
 ## Rejected or deferred alternatives
 
 - **View-only offset** (moving the model without the entity): rejected; gameplay position would disagree with the

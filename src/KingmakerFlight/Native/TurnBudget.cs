@@ -14,9 +14,6 @@ namespace KingmakerFlight.Native
     /// </summary>
     internal sealed class TurnBudget : IMovementBudget
     {
-        /// <summary>The budget when native turn-based combat is running, otherwise null (no budget applies).</summary>
-        public static IMovementBudget Current() => CombatController.IsInTurnBasedCombat() ? new TurnBudget() : null;
-
         public bool IsActing(string unitId) => Acting(unitId) != null;
 
         public float RemainingSeconds(string unitId) => Acting(unitId)?.GetRemainingTime() ?? 0f;

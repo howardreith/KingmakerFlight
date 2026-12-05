@@ -1454,10 +1454,11 @@ $script:RequiredChecks = @{
         'product ground-hazard guard ready' = 1; 'movement setup: kobold enemies spawned' = 1
         'movement setup: native turn-based combat started with the flyer grounded' = 1
         'movement: takeoff to 3 m in combat spends 3 m of movement' = 1; 'movement: climbing 1 m spends 1 m of movement' = 1
-        'movement: descending 1 m spends 1 m of movement' = 1; 'movement: a climb the remaining movement does not cover is refused' = 1
-        'movement: a climb on another unit''s turn is refused' = 1
-        'hazard: the grounded ally is inside the ground hazard and the airborne flyer is not' = 1
-        'hazard: after landing the flyer is inside the hazard like the grounded ally' = 1
+        'movement: descending 1 m spends 1 m of movement' = 1; 'movement: a climb the remaining movement does not cover is refused while airborne' = 1
+        'movement: a climb on another unit''s turn is refused while airborne' = 1
+        'movement: an ordinary landing on a fresh own turn spends 3 m of movement' = 1
+        'hazard: the pinned Grease area holds the grounded ally and excludes the airborne flyer' = 1
+        'hazard: after the ordinary landing the flyer is inside the hazard' = 1
     }
     's01b-controls' = [ordered]@{
         'product carrier write hook ready' = 1

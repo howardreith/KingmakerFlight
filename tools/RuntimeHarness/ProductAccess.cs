@@ -87,6 +87,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string[] GroundHazardGuids => (string[])api.GetProperty("GroundHazardGuids").GetValue(null, null);
 
+        /// <summary>The product's structured outcome of one control command (a boxed ControlResult).</summary>
+        public object CommandOutcome(UnitEntityData unit, string command) => Call("CommandOutcome", unit, command);
+
         /// <summary>The product's refused attacks: "attackerId|targetId|commandId|player|reason".</summary>
         public string[] AttackRefusalLog => (string[])api.GetProperty("AttackRefusalLog").GetValue(null, null);
 

@@ -280,6 +280,7 @@ namespace KingmakerFlight.RuntimeHarness
         private JObject RemoveEncounter()
         {
             var record = new JObject();
+            if (saveLog != null) EventBus.Unsubscribe(saveLog);
             if (attackLog != null)
             {
                 EventBus.Unsubscribe(attackLog);

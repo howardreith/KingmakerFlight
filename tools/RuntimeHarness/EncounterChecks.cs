@@ -105,6 +105,66 @@ namespace KingmakerFlight.RuntimeHarness
         }
     }
 
+    /// <summary>The product's structured outcome of one control command (its ControlResult), as the harness reads it.</summary>
+    public sealed class CommandOutcome
+    {
+        public string Action;
+        public bool Accepted;
+        public string Refusal;
+        public float? AltitudeBefore;
+        public float? AltitudeAfter;
+        public float SpentSeconds;
+        public string Mode;
+
+        /// <summary>The text the player sees.</summary>
+        public string Text;
+    }
+
+    /// <summary>Verdicts for s02-movement (vertical movement cost and the floor hazard).</summary>
+    public static class MovementChecks
+    {
+        private static bool Near(float? a, float? b, float tolerance) => a.HasValue && b.HasValue && Math.Abs(a.Value - b.Value) <= tolerance;
+
+        /// <summary>
+        /// A paid altitude step: accepted in turn-based combat; owned altitude from the expected value to the expected
+        /// value (null means grounded) and the measured height there; the product's reported charge and the engine's own
+        /// debit of the turn's remaining movement both equal the expected seconds.
+        /// </summary>
+        public static bool PaidStep(CommandOutcome outcome, float? expectedBefore, float? expectedAfter, float? measuredAfter, float? engineDebit, float expectedSeconds)
+        {
+            if (outcome == null || !outcome.Accepted || outcome.Mode != "TurnBased") return false;
+            if (expectedBefore.HasValue ? !Near(outcome.AltitudeBefore, expectedBefore, 0.001f) : outcome.AltitudeBefore.HasValue) return false;
+            if (expectedAfter.HasValue ? !Near(outcome.AltitudeAfter, expectedAfter, 0.001f) : outcome.AltitudeAfter.HasValue) return false;
+            if (!Near(measuredAfter, expectedAfter ?? 0f, 0.05f)) return false;
+            return Near(outcome.SpentSeconds, expectedSeconds, 0.02f) && Near(engineDebit, expectedSeconds, 0.02f);
+        }
+
+        /// <summary>
+        /// A refusal while airborne: refused with the expected reason, the unit airborne before and still at the same
+        /// altitude, nothing charged and the unit's movement budget unchanged.
+        /// </summary>
+        public static bool RefusedWhileAirborne(CommandOutcome outcome, string reasonPart, float? budgetBefore, float? budgetAfter)
+        {
+            if (outcome == null || outcome.Accepted || outcome.Refusal == null || !outcome.Refusal.Contains(reasonPart)) return false;
+            if (!outcome.AltitudeBefore.HasValue || !Near(outcome.AltitudeAfter, outcome.AltitudeBefore, 0.0001f)) return false;
+            return outcome.SpentSeconds == 0f && Near(budgetBefore, budgetAfter, 0.001f);
+        }
+
+        /// <summary>
+        /// Membership in the named ground hazard: the area is the pinned blueprint; the grounded ally inside; the flyer,
+        /// airborne and horizontally within the same footprint, outside with the product's exclusion counted.
+        /// </summary>
+        public static bool AirborneExcluded(bool pinnedBlueprint, bool? allyInside, bool? flyerInside, bool flyerAirborne, int exclusions, float? flyerHorizontal, float? allyHorizontal, float radius) =>
+            pinnedBlueprint && allyInside == true && flyerInside == false && flyerAirborne && exclusions > 0
+            && flyerHorizontal.HasValue && allyHorizontal.HasValue && flyerHorizontal.Value <= radius && allyHorizontal.Value <= radius;
+
+        /// <summary>
+        /// The hazard's gameplay effect: at least one saving throw caused by the hazard for the grounded ally, none for
+        /// the airborne flyer. Without an observed save the effect stays unproven, whatever the membership shows.
+        /// </summary>
+        public static bool EffectExcluded(int allyHazardSaves, int flyerHazardSavesWhileAirborne) => allyHazardSaves >= 1 && flyerHazardSavesWhileAirborne == 0;
+    }
+
     /// <summary>The six named reach cases of s02-reach.</summary>
     public enum ReachCase
     {
