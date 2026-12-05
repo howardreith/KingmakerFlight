@@ -1507,6 +1507,31 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That ((Test-JournalPresent $lab) -and -not (Test-Path -LiteralPath (Join-Path $evidence 'restoration-recovered.json'))) 'the fallback transaction was not preserved'
     }
 
+    Test-Case 'round 4: the own-game exemption ends with its identity; the genuine exiting game stays exempt' {
+        param($lab)
+        # Control: Flight's own game (pid and start time recorded) exits during the wait; it is never contention.
+        $game = Start-Process -FilePath $standIn -ArgumentList @('-n', '3', '127.0.0.1') -WindowStyle Hidden -PassThru
+        $contenders.Add($game)
+        $journal = New-StagedRun $lab 'own-exiting'
+        $journal.pid = $game.Id; $journal.gameStartUtc = $game.StartTime.ToUniversalTime().ToString('o'); Write-JournalAtomic $lab $journal
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($record.clean -and @($record.contention_during_restoration).Count -eq 0) "the genuine exiting game was counted: $($record.contention_during_restoration -join '; ')"
+        Remove-Journal $lab
+        # Controlled observations: the recorded pid is absent at the first poll (identity unverifiable), then a process
+        # with that pid is present: the exemption must not come back, and the conflict survives.
+        $other = Start-Process -FilePath $standIn -ArgumentList @('-n', '4', '127.0.0.1') -WindowStyle Hidden -PassThru
+        $contenders.Add($other)
+        $journal = New-StagedRun $lab 'stale-pid'
+        $journal.pid = $other.Id; $journal.gameStartUtc = $other.StartTime.ToUniversalTime().ToString('o'); Write-JournalAtomic $lab $journal
+        $saved = $script:OwnGameIdentityProbe
+        $script:ProbeCalls = 0
+        $script:OwnGameIdentityProbe = { param([int] $ProcessId, [string] $StartUtc) $script:ProbeCalls++; if ($script:ProbeCalls -eq 1) { $false } else { Test-ProcessStartMatches $ProcessId $StartUtc } }
+        try { $record = Complete-Restoration $lab $journal }
+        finally { $script:OwnGameIdentityProbe = $saved }
+        Assert-That (-not $record.clean -and @($record.contention_during_restoration | Where-Object { $_ -like "*process $standInName ($($other.Id))*" }).Count -ge 1) "a pid whose identity once failed was exempted again: $($record.contention_during_restoration -join '; ')"
+        Remove-Journal $lab
+    }
+
     Test-Case 'round 4: isolation values are compared with the run destinations; elevation input evidence must be a recognized outcome' {
         param($lab)
         $isolation = [ordered]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
