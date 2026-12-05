@@ -47,7 +47,9 @@ namespace KingmakerFlight.RuntimeHarness
             setup["takeoffRefusal"] = takeoff;
             yield return Seconds(1f);
             Vector3 forward = flyer.View.transform.forward;
-            UnitEntityData melee = SpawnEnemy(MeleeEnemyName, ally.Position + forward * 3f);
+            // The warrior stands within the flyer's horizontal reach (as in s02-reach), so the flyer's 3 m attack needs no
+            // approach; it is also near the grounded ally (run 20261205T213411Z had it out of reach).
+            UnitEntityData melee = SpawnEnemy(MeleeEnemyName, flyer.Position + flyer.View.transform.right * 1.2f);
             UnitEntityData ranged = SpawnEnemy(RangedEnemyName, flyer.Position + forward * 10f);
             bool spawned = melee != null && ranged != null;
             setup["melee"] = melee == null ? null : EncounterUnit(melee);
@@ -118,28 +120,44 @@ namespace KingmakerFlight.RuntimeHarness
                         landing = Outcome(flyer, "land", flyer3, "landing");
                         yield return Seconds(1f);
                         flyer3["afterLanding"] = NativeProbe.Unit(flyer, product);
-                        // Ordinary control: a native move order on the same turn, from the ground.
-                        Vector3 start = flyer.Position;
-                        Vector3 destination = ObstacleAnalyzer.GetNearestNode(start + flyer.View.transform.right * 2f).clampedPosition;
-                        var order = new UnitMoveTo(destination, MoveApproach);
-                        flyer.Commands.Run(order);
-                        for (float w = 0f; w < 8f && !order.IsFinished; w += Time.unscaledDeltaTime) yield return null;
-                        yield return Seconds(0.5f);
-                        JObject after = NativeProbe.Unit(flyer, product);
-                        moveFinished = order.IsFinished;
-                        moveResult = order.Result.ToString();
-                        moveDistance = HorizontalDistance(flyer.Position, destination);
-                        moveGrounded = ScenarioChecks.Grounded(F(after["flyHeight"]), F(after["entityAboveSurface"]));
-                        flyer3["move"] = new JObject
-                        {
-                            ["finished"] = moveFinished, ["result"] = moveResult, ["distanceToDestination"] = moveDistance,
-                            ["arrivalTolerance"] = MoveArrivalTolerance, ["travelled"] = HorizontalDistance(start, flyer.Position), ["after"] = after,
-                        };
+                        // A native move order on the same turn, from the ground (recorded: in turn-based combat the engine
+                        // follows the on-screen path preview, not the order's own destination, run 20261205T213411Z).
+                        Vector3 tbStart = flyer.Position;
+                        var tbOrder = new UnitMoveTo(ObstacleAnalyzer.GetNearestNode(tbStart + flyer.View.transform.right * 2f).clampedPosition, MoveApproach);
+                        flyer.Commands.Run(tbOrder);
+                        for (float w = 0f; w < 8f && !tbOrder.IsFinished; w += Time.unscaledDeltaTime) yield return null;
+                        JObject tbAfter = NativeProbe.Unit(flyer, product);
+                        flyer3["turnBasedMove"] = new JObject { ["finished"] = tbOrder.IsFinished, ["result"] = tbOrder.Result.ToString(), ["travelled"] = HorizontalDistance(tbStart, flyer.Position), ["after"] = tbAfter };
                         done = true;
                     }
                 }
 
                 yield return EndTurn(turn);
+            }
+
+            // Ordinary control after the encounter: the enemies are removed, combat ends, and a native move order must
+            // arrive at its destination on the ground.
+            if (done)
+            {
+                foreach (UnitEntityData enemy in encounterUnits.Where(u => u != null && !u.Destroyed)) enemy.Destroy();
+                for (float w = 0f; w < 10f && Game.Instance.Player.IsInCombat; w += 0.1f) yield return new WaitForSecondsRealtime(0.1f);
+                flyer3["combatEndedBeforeMove"] = !Game.Instance.Player.IsInCombat;
+                Vector3 start = flyer.Position;
+                Vector3 destination = ObstacleAnalyzer.GetNearestNode(start + flyer.View.transform.right * 2f).clampedPosition;
+                var order = new UnitMoveTo(destination, MoveApproach);
+                flyer.Commands.Run(order);
+                for (float w = 0f; w < 8f && !order.IsFinished; w += Time.unscaledDeltaTime) yield return null;
+                yield return Seconds(0.5f);
+                JObject after = NativeProbe.Unit(flyer, product);
+                moveFinished = order.IsFinished;
+                moveResult = order.Result.ToString();
+                moveDistance = HorizontalDistance(flyer.Position, destination);
+                moveGrounded = ScenarioChecks.Grounded(F(after["flyHeight"]), F(after["entityAboveSurface"]));
+                flyer3["move"] = new JObject
+                {
+                    ["finished"] = moveFinished, ["result"] = moveResult, ["distanceToDestination"] = moveDistance, ["commanded"] = HorizontalDistance(start, destination),
+                    ["arrivalTolerance"] = MoveArrivalTolerance, ["travelled"] = HorizontalDistance(start, flyer.Position), ["after"] = after,
+                };
             }
 
             stages.Add(new JObject { ["label"] = "encounter-enemy-turns", ["turns"] = enemyJson });
@@ -162,7 +180,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("encounter: landing by the controls command restored the ground and released the flyer",
                 landing != null && landing.Accepted && ScenarioChecks.Grounded(F(flyer3["afterLanding"]?["flyHeight"]), F(flyer3["afterLanding"]?["entityAboveSurface"]))
                 && (int?)product.OwnedCount == 0, flyer3);
-            Check("encounter: after landing an ordinary move order arrives on the ground",
+            Check("encounter: after landing, once combat ended, an ordinary move order arrives on the ground",
                 EncounterCompletionChecks.OrdinaryMoveArrived(moveFinished, moveResult, moveDistance, MoveArrivalTolerance, moveGrounded, product.OwnedCount), flyer3["move"]);
         }
 

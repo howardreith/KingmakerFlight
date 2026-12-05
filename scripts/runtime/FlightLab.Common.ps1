@@ -1467,7 +1467,7 @@ $script:RequiredChecks = @{
         'encounter: the flyer''s melee attack at 3 m is made and its displayed and mechanical heights agree' = 1
         'encounter: the flyer climbs to 5 m on its turn' = 1; 'encounter: each enemy completed its own turns after the climb' = 1
         'encounter: each enemy acted after the climb' = 1; 'encounter: an enemy attack was observed after the climb' = 1
-        'encounter: landing by the controls command restored the ground' = 1; 'encounter: after landing an ordinary move order arrives' = 1
+        'encounter: landing by the controls command restored the ground' = 1; 'encounter: after landing, once combat ended, an ordinary move order arrives' = 1
     }
     's01b-controls' = [ordered]@{
         'product carrier write hook ready' = 1
