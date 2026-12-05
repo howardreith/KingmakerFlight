@@ -33,7 +33,9 @@ Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod
 - No hover pose; the character keeps its ordinary animation at height.
 - **Other effects on a character's height win.** If anything else sets a flying character's height (a pit, a flight
   ability, another mod), Flight stops controlling that character and leaves the height as it is, even when the value
-  is the same. Flight needs its carrier-write hook for this. If the hook cannot be installed (Unity Mod Manager's log
+  is the same. End then reports "another effect holds the unit's height; flight control has ended" and changes
+  nothing; "the unit's landing is still finishing" means only that Flight's own landing is still being completed.
+  Flight needs its carrier-write hook for this. If the hook cannot be installed (Unity Mod Manager's log
   then shows "Carrier write hook: ..." without "inlining disabled"), takeoff and altitude keys are refused; End
   still lands a character that is already flying.
 

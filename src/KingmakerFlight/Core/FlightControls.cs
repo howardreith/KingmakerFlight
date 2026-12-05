@@ -71,6 +71,8 @@ namespace KingmakerFlight.Core
 
         public float Step { get; }
 
+        private const string EndedByAnotherEffect = "another effect holds the unit's height; flight control has ended";
+
         public ControlResult Execute(IFlightBody body, FlightCommand command, ControlContext context)
         {
             if (body == null) return new ControlResult(Name(command, false), "no unit selected", null);
@@ -81,13 +83,22 @@ namespace KingmakerFlight.Core
             if (command == FlightCommand.Land)
             {
                 // Landing is always allowed for an owned unit, whatever the context: it only restores.
-                if (!airborne) return new ControlResult(action, Controller.Find(body.Id) != null ? "the unit's landing is still finishing" : "the unit is not flying", null);
+                if (!airborne)
+                {
+                    // A remaining record is either a landing Flight is still finishing, or a unit another writer took over
+                    // (observed by the setter hook, relinquished on the next tick): nothing is written in either case.
+                    FlightRecord remaining = Controller.Find(body.Id);
+                    if (remaining == null) return new ControlResult(action, "the unit is not flying", null);
+                    if (remaining.ForeignWriteSeen.HasValue) return new ControlResult(action, EndedByAnotherEffect, null);
+                    return new ControlResult(action, "the unit's landing is still finishing", null);
+                }
+
                 bool done = Controller.Land(body);
                 if (done) return new ControlResult(action, null, null);
                 // Not restored by Flight: either the landing is still finishing (the record stays and later frames finish
                 // it) or another writer had taken the unit's height, which is left as it is and ends Flight's control.
                 if (Controller.Find(body.Id) != null) return new ControlResult(action, null, Controller.Find(body.Id).Altitude);
-                return new ControlResult(action, "another effect holds the unit's height; flight control has ended", null);
+                return new ControlResult(action, EndedByAnotherEffect, null);
             }
 
             if (!context.PartyControllable) return new ControlResult(action, "only controllable party members can fly in this build", current);

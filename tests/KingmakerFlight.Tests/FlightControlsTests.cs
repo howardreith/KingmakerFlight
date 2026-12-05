@@ -147,6 +147,51 @@ namespace KingmakerFlight.Tests
             Assert.Equal(0, controls.Controller.OwnedCount, "ownership kept after a foreign takeover");
         }
 
+        public static void EndRightAfterAHookObservedCopyBackReportsEndedControlWithoutWriting()
+        {
+            // Without a tick: the setter hook observed an exact-bit copy-back, so the record remains but is no longer owned.
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            body.SetterHook = controls.Controller.ObserveCarrierWrite;
+            body.StoreGate = controls.Controller.AllowCarrierStore;
+            Assert.True(controls.Execute(body, FlightCommand.Ascend, Party).Accepted, "takeoff");
+            int bits = FlightController.FloatBits(body.NativeHeight), writes = body.Writes, placements = body.Placements;
+            body.HookedAssignment(body.NativeHeight);
+
+            ControlResult end = controls.Execute(body, FlightCommand.Land, Party);
+
+            Assert.True(!end.Accepted, "not reported as landed: " + end);
+            Assert.Equal("another effect holds the unit's height; flight control has ended", end.Refusal, "ended control, not a pending landing");
+            Assert.Equal(bits, FlightController.FloatBits(body.NativeHeight), "the carrier is unchanged");
+            Assert.Equal(writes, body.Writes, "no Flight write");
+            Assert.Equal(placements, body.Placements, "no Flight placement");
+            controls.Controller.Tick();
+            Assert.Equal(0, controls.Controller.OwnedCount, "relinquished on the next tick");
+            Assert.Equal(bits, FlightController.FloatBits(body.NativeHeight), "still unchanged after the tick");
+        }
+
+        public static void EndDuringAGenuinelyPendingLandingSaysTheLandingIsStillFinishing()
+        {
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            body.SetterHook = controls.Controller.ObserveCarrierWrite;
+            body.StoreGate = controls.Controller.AllowCarrierStore;
+            Assert.True(controls.Execute(body, FlightCommand.Ascend, Party).Accepted, "takeoff");
+            body.HasView = false; // the restore is written, its placement waits for the unit's view
+            ControlResult first = controls.Execute(body, FlightCommand.Land, Party);
+            Assert.True(first.Accepted, "the landing was started: " + first);
+            int writes = body.Writes, placements = body.Placements;
+
+            ControlResult again = controls.Execute(body, FlightCommand.Land, Party);
+
+            Assert.Equal("the unit's landing is still finishing", again.Refusal, "a real pending landing");
+            Assert.Equal(writes, body.Writes, "no second write");
+            Assert.Equal(placements, body.Placements, "no placement yet");
+            body.HasView = true;
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the pending landing finishes on the tick");
+        }
+
         public static void ConstructionRejectsATakeoffAltitudeOutsideTheLimitsOrANonPositiveStep()
         {
             var controller = new FlightController(new AltitudeLimits(0.5f, 9f));
