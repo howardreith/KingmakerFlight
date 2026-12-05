@@ -1391,6 +1391,7 @@ function Get-OptionalValue($object, [string[]] $Path) {
 }
 
 $script:RequiredElevationStills = @('01-before.png', '02-elevated.png', '03-elevated-6m.png', '04-restored.png')
+$script:RequiredControlsStills = @('b01-before.png', 'b02-takeoff.png', 'b03-readout.png', 'b04-after-airborne-move.png', 'b05-landed.png')
 
 # Checks each scenario must record as passed (name prefix -> how many entries at least). Absence fails like failure.
 $script:RequiredChecks = @{
@@ -1432,6 +1433,13 @@ $script:RequiredChecks = @{
     's00-make-fixture' = [ordered]@{
         'product loaded and enabled' = 1; 'fixture: two melee-armed pregenerated characters' = 1; 'fixture: new game entered ordinary play' = 1
         'fixture: two melee-armed humanoids in the party' = 1; 'fixture: one manual save written inside the run profile' = 1
+    }
+    's01b-controls' = [ordered]@{
+        'product carrier write hook ready' = 1
+        'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'controls setup: only the flyer is selected' = 1
+        'controls baseline: flyer is grounded' = 1; 'controls: ascend #1' = 1; 'controls: ascend #2' = 1; 'controls: descend #3' = 1
+        'api controls: ascend then descend' = 1; 'readout: the selected flyer' = 1; 'airborne move:' = 1; 'controls: descent stops at the 0.5 m minimum' = 1
+        'controls: land restored the ground' = 1; 'grounded move (after-landing)' = 1
     }
 }
 $script:InjectedReadFailure = 'failed: harness injected diagnostic read failure'
@@ -1513,6 +1521,44 @@ function Get-WindowInputProblem($Result) {
     return "window-message input status '$status' is not a recognized outcome"
 }
 
+# s01b-controls: the persisted key evidence re-checked against the one per-press rule. A "pass" needs the four presses
+# PageUp, PageUp, PageDown, End in order, each with a complete pair (2 events) to the game's window owned by the game
+# process, the foreground observed at dispatch, exactly one handling and the expected state measured; a "not_run" needs
+# no event dispatched by any step and the API route recorded. Returns the problems (none for a consistent record).
+$script:ControlKeySequence = @('PageUp', 'PageUp', 'PageDown', 'End')
+function Get-ControlKeyProblems($Result) {
+    $record = Get-OptionalValue $Result @('windowInput')
+    if (-not $record) { return @() }
+    $status = [string] (Get-OptionalValue $record @('status'))
+    $steps = @(Get-OptionalValue $record @('steps') | Where-Object { $null -ne $_ })
+    $problems = @()
+    if ($status -eq 'pass') {
+        $keyed = @($steps | Where-Object { [string] (Get-OptionalValue $_ @('route')) -eq 'window-message' })
+        $keys = @($keyed | ForEach-Object { [string] (Get-OptionalValue $_ @('key')) })
+        if (($keys -join ',') -cne ($script:ControlKeySequence -join ',')) { $problems += "control keys: a pass needs PageUp, PageUp, PageDown, End by window message, recorded $($keys -join ', ')" }
+        foreach ($step in $keyed) {
+            $key = [string] (Get-OptionalValue $step @('key'))
+            if ((Get-OptionalValue $step @('eventsPosted')) -ne 2) { $problems += "control keys: $key was not a complete key-down/key-up pair" }
+            if ((Get-OptionalValue $step @('recipientWindowIsGameWindow')) -ne $true) { $problems += "control keys: $key was not posted to the game's window" }
+            $recipient = Get-OptionalValue $step @('recipientProcess'); $game = Get-OptionalValue $step @('gameProcess')
+            if ($null -eq $recipient -or $null -eq $game -or [string] $recipient -ne [string] $game) { $problems += "control keys: $key was not posted to the game process" }
+            if ((Get-OptionalValue $step @('foregroundAtDispatch')) -ne $true) { $problems += "control keys: $key was dispatched without the foreground observed" }
+            if ((Get-OptionalValue $step @('keysHandled')) -ne 1) { $problems += "control keys: $key was not handled exactly once" }
+            if ((Get-OptionalValue $step @('expectedStateReached')) -ne $true) { $problems += "control keys: $key did not reach its expected state" }
+            if ([string] (Get-OptionalValue $step @('status')) -ne 'pass') { $problems += "control keys: $key is recorded as $([string] (Get-OptionalValue $step @('status')))" }
+        }
+    }
+    elseif ($status -eq 'not_run') {
+        if (@($steps | Where-Object { [int] (Get-OptionalValue $_ @('eventsPosted')) -gt 0 }).Count -gt 0) { $problems += 'control keys: not_run recorded although a key event was dispatched' }
+        if ([string] (Get-OptionalValue $record @('route')) -ne 'api') { $problems += 'control keys: an API-only run is not labelled as the api route' }
+        # API coverage is claimed only for commands the API actually ran: with no key dispatched, every step must have run.
+        foreach ($step in $steps) {
+            if ($null -eq (Get-OptionalValue $step @('api'))) { $problems += "control keys: not_run claims API coverage but $([string] (Get-OptionalValue $step @('key'))) did not run through the API" }
+        }
+    }
+    return $problems
+}
+
 function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [string] $ExpectedDllSha256 = '', $ExpectedPaths = $null) {
     $problems = @()
     # The loaded product must be the built candidate, and the in-process isolation record must be complete.
@@ -1576,6 +1622,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             $inputProblem = Get-WindowInputProblem $Result
             if ($inputProblem) { $problems += $inputProblem }
+            if ($Scenario -eq 's01b-controls') { $problems += @(Get-ControlKeyProblems $Result) }
             # The writer evidence for the claim that the product's own placement raised and landed the unit.
             # s01a-elevation also certifies its sweep and the return to 3 m from the persisted trace (only the product's
             # placement), and its idle hold (no writer of the unit at all), whatever its check list says.
@@ -1593,7 +1640,8 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
                 if ($holdWriters.Count -gt 0) { $problems += "writer evidence contradicts the claim: hold ($($holdWriters -join ', '))" }
             }
             $stills = @(Get-OptionalValue $Result @('stills') | Where-Object { $null -ne $_ })
-            foreach ($name in $script:RequiredElevationStills) {
+            $requiredStills = if ($Scenario -eq 's01b-controls') { $script:RequiredControlsStills } else { $script:RequiredElevationStills }
+            foreach ($name in $requiredStills) {
                 if (@($stills | Where-Object { (Get-OptionalValue $_ @('name')) -eq $name -and [long](Get-OptionalValue $_ @('bytes')) -gt 0 }).Count -ne 1) { $problems += "required still missing or empty: $name" }
             }
         }

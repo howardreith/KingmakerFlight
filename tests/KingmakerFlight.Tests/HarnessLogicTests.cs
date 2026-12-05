@@ -161,6 +161,17 @@ namespace KingmakerFlight.Tests
             Assert.True(ScenarioChecks.Grounded(0f, 0.09f), "the position keeps its geometric tolerance");
         }
 
+        public static void AirborneMoveNeedsTheCarrierHeightOnEverySampledFrameAndOwnership()
+        {
+            Assert.True(ScenarioChecks.AirborneMove(true, true, 40, 0, 0.03f, 2.8f, 0.2f, 0f, true), "a good airborne move failed");
+            Assert.True(!ScenarioChecks.AirborneMove(true, true, 40, 0, 0.4f, 2.8f, 0.2f, 0f, true), "a move that sank or rose passed");
+            Assert.True(!ScenarioChecks.AirborneMove(true, true, 40, 2, 0.03f, 2.8f, 0.2f, 0f, true), "frames without ground passed");
+            Assert.True(!ScenarioChecks.AirborneMove(true, true, 40, 0, 0.03f, 2.8f, 0.2f, 0.5f, true), "a changed carrier passed");
+            Assert.True(!ScenarioChecks.AirborneMove(true, true, 40, 0, 0.03f, 2.8f, 0.2f, 0f, false), "lost ownership passed");
+            Assert.True(!ScenarioChecks.AirborneMove(false, false, 40, 0, 0f, 0f, 3f, 0f, true), "no movement passed");
+            Assert.True(!ScenarioChecks.AirborneMove(true, true, 3, 0, 0.03f, 2.8f, 0.2f, 0f, true), "too few samples passed");
+        }
+
         public static void GroundedMoveNeedsGroundHitsAMoveAndAStop()
         {
             Assert.True(ScenarioChecks.GroundedMove(true, true, 40, 0, 0.02f, 2.4f, 0.2f, 0f), "good move");
@@ -653,6 +664,73 @@ namespace KingmakerFlight.Tests
             string second = prof + @"\Saved Games\Manual_2_FLIGHT_FIXTURE_DATA.zks";
             Assert.True(!ScenarioChecks.FixtureSaveCertified(new List<string> { first, second }, first, prof), "a duplicate output count passed");
         }
+
+        public static void EveryControlKeyFollowsOneRuleAndTheAggregateIsDecidedAfterEnd()
+        {
+            string[] keys = ControlKeyVerdict.Sequence;
+            var desktop = new FakeDesktop();
+            var statuses = new List<string>();
+            foreach (string key in keys)
+            {
+                KeyPress press = desktop.Press();
+                press.Press();
+                statuses.Add(ControlKeyVerdict.ClassifyPress(press, FakeDesktop.GameWindow, FakeDesktop.Game, 1, true));
+            }
+
+            Assert.Equal("pass", ControlKeyVerdict.ClassifySequence(keys, statuses), "four complete, focused, handled presses that reached their states");
+            Assert.Equal("fail", ControlKeyVerdict.ClassifySequence(new[] { "PageUp", "PageUp", "PageDown" }, statuses.GetRange(0, 3)), "the aggregate before End is not a pass");
+
+            // Partial End delivery: key-down queued, key-up refused; the product handled it once and the unit landed anyway.
+            var partial = new FakeDesktop();
+            var partialStatuses = new List<string>();
+            for (int i = 0; i < keys.Length; i++)
+            {
+                if (i == 3) partial.RefuseNextUp = true;
+                KeyPress press = partial.Press();
+                press.Press();
+                partialStatuses.Add(ControlKeyVerdict.ClassifyPress(press, FakeDesktop.GameWindow, FakeDesktop.Game, 1, true));
+            }
+
+            Assert.Equal("fail", partialStatuses[3], "a partial End fails although the unit landed");
+            Assert.Equal("fail", ControlKeyVerdict.ClassifySequence(keys, partialStatuses), "the aggregate after a partial End");
+
+            // Focus lost after the first press: the second press is dispatched without the foreground.
+            var focus = new FakeDesktop();
+            KeyPress first = focus.Press();
+            first.Press();
+            focus.Foreground = FakeDesktop.OtherWindow;
+            KeyPress second = focus.Press();
+            second.Press();
+            var focusStatuses = new List<string>
+            {
+                ControlKeyVerdict.ClassifyPress(first, FakeDesktop.GameWindow, FakeDesktop.Game, 1, true),
+                ControlKeyVerdict.ClassifyPress(second, FakeDesktop.GameWindow, FakeDesktop.Game, 1, true),
+            };
+            Assert.Equal("pass", focusStatuses[0], "the focused first press");
+            Assert.Equal("fail", focusStatuses[1], "a press without the foreground at dispatch");
+            Assert.Equal("fail", ControlKeyVerdict.ClassifySequence(new[] { "PageUp", "PageUp" }, focusStatuses), "a sequence stopped after focus loss");
+            // Focus lost and the next press withheld (nothing dispatched): still a fail, since earlier keys were sent.
+            Assert.Equal("fail", ControlKeyVerdict.ClassifySequence(new[] { "PageUp", "PageUp" }, new List<string> { "pass", "not_run" }), "a withheld press after a sent one");
+
+            // Each condition of the rule on its own.
+            var single = new FakeDesktop();
+            KeyPress ok = single.Press();
+            ok.Press();
+            Assert.Equal("fail", ControlKeyVerdict.ClassifyPress(ok, FakeDesktop.GameWindow, FakeDesktop.Game, 0, true), "not handled");
+            Assert.Equal("fail", ControlKeyVerdict.ClassifyPress(ok, FakeDesktop.GameWindow, FakeDesktop.Game, 2, true), "handled twice");
+            Assert.Equal("fail", ControlKeyVerdict.ClassifyPress(ok, FakeDesktop.GameWindow, FakeDesktop.Game, 1, false), "expected state missing");
+            Assert.Equal("fail", ControlKeyVerdict.ClassifyPress(ok, FakeDesktop.OtherWindow, FakeDesktop.Game, 1, true), "another window");
+            Assert.Equal("fail", ControlKeyVerdict.ClassifyPress(ok, FakeDesktop.GameWindow, FakeDesktop.Other, 1, true), "another process");
+
+            // Nothing dispatched at all: the API-only run is not_run, never pass.
+            var none = new FakeDesktop { GameMainWindow = IntPtr.Zero };
+            KeyPress skipped = none.Press();
+            skipped.Press();
+            Assert.Equal("not_run", ControlKeyVerdict.ClassifyPress(skipped, FakeDesktop.GameWindow, FakeDesktop.Game, 0, true), "zero events dispatched");
+            Assert.Equal("not_run", ControlKeyVerdict.ClassifySequence(new string[0], new List<string>()), "no press made");
+            Assert.Equal("not_run", ControlKeyVerdict.ClassifyPress(null, FakeDesktop.GameWindow, FakeDesktop.Game, null, true), "a withheld press");
+        }
+
         public static void AnUnconfirmedUnloadIsClassifiedFromActivationAndHostAndSettledOnlyToInactiveWithTheHostStopped()
         {
             Assert.Equal(ScenarioChecks.UnloadPending, ScenarioChecks.UnloadAttemptState(false, true), "inactive with a live host is a pending unload");
@@ -680,6 +758,119 @@ namespace KingmakerFlight.Tests
             Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, true, marked, 3f, 1, 0, false, 3f, 0, 0), "the read-back is not the assigned bits");
             Assert.True(ScenarioChecks.OrdinaryLandingControl(true, 0f, 0.001f, 0, 1), "control landed");
             Assert.True(!ScenarioChecks.OrdinaryLandingControl(true, 0f, 0.001f, 0, 0), "control without the product's placement");
+        }
+
+        /// <summary>A flyer for the route tests: keys and API commands change the altitude the same way.</summary>
+        private sealed class FakeFlyer
+        {
+            public float Altitude;
+            public int Landings;
+            public readonly List<string> ApiCalls = new List<string>();
+
+            public void Apply(string command)
+            {
+                if (command == "ascend") Altitude = Altitude == 0f ? 3f : Altitude + 1f;
+                else if (command == "descend") Altitude -= 1f;
+                else if (command == "land" && Altitude > 0f) { Altitude = 0f; Landings++; }
+            }
+
+            public void Api(string command)
+            {
+                ApiCalls.Add(command);
+                Apply(command);
+            }
+        }
+
+        /// <summary>
+        /// Drives ControlSequence as ControlsScenario.Controls does: a key is attempted only while keys are usable; the
+        /// press is withheld (no event, keysHandled unmeasured) when the game lacks the foreground; otherwise it is posted,
+        /// the fake game handles a delivered key-down once, and the press is classified by the shared rule; the command
+        /// then runs through the API exactly when the sequence says so.
+        /// </summary>
+        private static ControlSequence DriveControls(bool setupFocus, FakeDesktop desktop, FakeFlyer flyer, Func<int, bool> focusAtPress, int refuseKeyUpAt = -1)
+        {
+            string[] commands = { "ascend", "ascend", "descend", "land" };
+            float[] expected = { 3f, 4f, 3f, 0f };
+            var sequence = new ControlSequence(setupFocus);
+            for (int i = 0; i < commands.Length; i++)
+            {
+                bool attempted = false;
+                string status = null;
+                int events = 0;
+                int? handled = null;
+                bool reached = false;
+                if (sequence.KeysUsable)
+                {
+                    attempted = true;
+                    desktop.Foreground = focusAtPress(i) ? FakeDesktop.GameWindow : FakeDesktop.OtherWindow;
+                    if (desktop.Foreground != FakeDesktop.GameWindow)
+                    {
+                        status = "not_run"; // KeyStep withholds the press
+                    }
+                    else
+                    {
+                        desktop.RefuseNextUp = i == refuseKeyUpAt;
+                        KeyPress press = desktop.Press();
+                        press.Press();
+                        events = press.EventsPosted;
+                        handled = events > 0 ? 1 : 0;
+                        if (handled == 1) flyer.Apply(commands[i]);
+                        reached = flyer.Altitude == expected[i];
+                        status = ControlKeyVerdict.ClassifyPress(press, FakeDesktop.GameWindow, FakeDesktop.Game, handled, reached);
+                    }
+                }
+
+                if (sequence.Record(ControlKeyVerdict.Sequence[i], commands[i], attempted, status, events, handled, reached)) flyer.Api(commands[i]);
+            }
+
+            return sequence;
+        }
+
+        public static void AWithheldKeyRunsItsCommandOnceThroughTheApiAndApiCoverageNamesOnlyWhatRan()
+        {
+            // (1) Setup obtained the foreground, then the game lost it before the first PageUp: that press is withheld
+            // (known zero dispatch), so the takeoff and every later command run once through the API; window input not_run.
+            var flyer = new FakeFlyer();
+            ControlSequence first = DriveControls(true, new FakeDesktop(), flyer, i => false);
+            Assert.Equal("not_run", first.Aggregate(), "a withheld first press with nothing dispatched");
+            Assert.Equal("ascend,ascend,descend,land", string.Join(",", flyer.ApiCalls), "every command, the takeoff included, ran through the API");
+            Assert.Equal("ascend,ascend,descend,land", string.Join(",", first.ApiCommands), "the recorded API coverage is what ran");
+            Assert.Equal("window-message withheld (no event dispatched), then api", first.Routes[0], "the withheld takeoff's route");
+            Assert.Equal("api", first.Routes[3], "End after the withheld press");
+            Assert.True(flyer.Altitude == 0f && flyer.Landings == 1, "the API landing grounded the unit once");
+            Assert.True(first.NotRunReason().StartsWith("no key event was dispatched", StringComparison.Ordinal) && first.NotRunReason().EndsWith("ran ascend, ascend, descend, land", StringComparison.Ordinal), first.NotRunReason());
+
+            // (2) The first three presses pass, then End is withheld: the API landing grounds the unit once; window input fail.
+            flyer = new FakeFlyer();
+            ControlSequence second = DriveControls(true, new FakeDesktop(), flyer, i => i < 3);
+            Assert.Equal("pass,pass,pass,not_run", string.Join(",", second.Statuses), "three passes then a withheld End");
+            Assert.Equal("fail", second.Aggregate(), "a mixed sequence never passes as window input");
+            Assert.Equal("land", string.Join(",", flyer.ApiCalls), "only the landing ran through the API");
+            Assert.Equal("land", string.Join(",", second.ApiCommands), "API coverage names only the landing");
+            Assert.Equal("window-message withheld (no event dispatched), then api", second.Routes[3], "the withheld End's route");
+            Assert.True(flyer.Altitude == 0f && flyer.Landings == 1, "the API landing grounded the unit exactly once");
+
+            // Retained: a partial End (key-down queued, key-up refused) that the game handled and landed on is not run again.
+            flyer = new FakeFlyer();
+            ControlSequence partial = DriveControls(true, new FakeDesktop(), flyer, i => true, 3);
+            Assert.Equal("pass,pass,pass,fail", string.Join(",", partial.Statuses), "a partial End fails");
+            Assert.Equal("fail", partial.Aggregate(), "the aggregate after a partial End");
+            Assert.True(flyer.ApiCalls.Count == 0 && flyer.Landings == 1 && flyer.Altitude == 0f, "the partly delivered End landed once and no API landing followed");
+            Assert.True(partial.Routes[3].StartsWith("window-message (fail, 1 event(s)", StringComparison.Ordinal), partial.Routes[3]);
+
+            // No foreground at setup: no key is attempted, every command runs through the API, and the reason says so.
+            flyer = new FakeFlyer();
+            ControlSequence none = DriveControls(false, new FakeDesktop(), flyer, i => true);
+            Assert.True(none.Keys.Count == 0 && none.Aggregate() == "not_run", "no key attempted");
+            Assert.Equal("ascend,ascend,descend,land", string.Join(",", flyer.ApiCalls), "API-only run");
+            Assert.True(none.NotRunReason().StartsWith("Windows did not give the game window the foreground", StringComparison.Ordinal), none.NotRunReason());
+
+            // The fallback decision on its own.
+            Assert.True(ControlSequence.ApiNeeded(0, null, false), "known zero dispatch (withheld, unmeasured)");
+            Assert.True(ControlSequence.ApiNeeded(2, 0, false), "dispatched, never handled, no effect");
+            Assert.True(!ControlSequence.ApiNeeded(1, 1, true), "partly delivered and acted on: never executed twice");
+            Assert.True(!ControlSequence.ApiNeeded(2, 0, true), "the state was reached anyway");
+            Assert.True(!ControlSequence.ApiNeeded(2, 2, false), "handled (twice): not executed again");
         }
 
         public static void AHandoffStageRefusesAUnitTheProductAlreadyObservedAsTakenOverBeforeItsNextTick()

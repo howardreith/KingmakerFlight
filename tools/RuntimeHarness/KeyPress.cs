@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace KingmakerFlight.RuntimeHarness
 {
@@ -96,5 +98,122 @@ namespace KingmakerFlight.RuntimeHarness
             bool toggledAndBack = afterFirst.HasValue && afterSecond.HasValue && afterFirst.Value != pausedBefore && afterSecond.Value == pausedBefore;
             return pressesOk && toggledAndBack ? "pass" : "fail";
         }
+    }
+    /// <summary>
+    /// The S01-B control-key evidence rule, one rule for each of the four presses (PageUp, PageUp, PageDown, End). Pure
+    /// logic, covered offline.
+    /// </summary>
+    internal static class ControlKeyVerdict
+    {
+        /// <summary>The control keys of the sequence, in order.</summary>
+        public static readonly string[] Sequence = { "PageUp", "PageUp", "PageDown", "End" };
+
+        /// <summary>
+        /// One press: "not_run" when no event was dispatched (no press, no game window, or the press was withheld);
+        /// "pass" only when the complete key-down/key-up pair was queued to the game's window owned by the game process,
+        /// the game held the foreground when the press was dispatched (observed true), the product handled exactly one
+        /// key, and the expected state was measured afterwards; anything else that dispatched an event is "fail" (a
+        /// partial pair, another window or process, no foreground or none observed, not handled or handled twice, or the
+        /// expected state missing), even when the unit reached the expected state anyway.
+        /// </summary>
+        public static string ClassifyPress(KeyPress press, IntPtr gameWindow, int gameProcess, int? keysHandled, bool expectedStateReached)
+        {
+            if (press == null || press.EventsPosted == 0) return "not_run";
+            bool pass = press.Sent && press.EventsPosted == 2 && gameWindow != IntPtr.Zero && press.RecipientWindow == gameWindow
+                && press.RecipientProcess == gameProcess && press.ForegroundAtPress == true && keysHandled == 1 && expectedStateReached;
+            return pass ? "pass" : "fail";
+        }
+
+        /// <summary>
+        /// The aggregate over the sequence, decided after the last press (End): "not_run" only when no press dispatched
+        /// any event; "pass" only when all four presses were classified, in order, and each passed; anything else is "fail"
+        /// (including a sequence that stopped early after some event was dispatched).
+        /// </summary>
+        public static string ClassifySequence(IList<string> keys, IList<string> pressStatuses)
+        {
+            if (pressStatuses == null || pressStatuses.All(s => s == "not_run")) return "not_run";
+            bool complete = keys != null && keys.Count == Sequence.Length && pressStatuses.Count == Sequence.Length && keys.SequenceEqual(Sequence);
+            return complete && pressStatuses.All(s => s == "pass") ? "pass" : "fail";
+        }
+    }
+
+    /// <summary>
+    /// The controls scenario's route decision for each command, shared with the offline tests: after a key press (or
+    /// when no key may be sent any more) it decides whether the command must run once through the product's control
+    /// path called directly ("api"), records the route actually taken, and keeps the window-message aggregate separate
+    /// from API coverage. A key that passed needs nothing more. A press with known zero dispatch (withheld for lack of
+    /// the foreground, or nothing posted) delivered nothing, so its command runs through the API. A press that dispatched
+    /// any event runs the API only when the product handled no key and the expected state was not reached, so a partly
+    /// delivered key the game acted on is never executed twice. After any press that did not pass, no further key is
+    /// sent and the remaining commands run through the API.
+    /// </summary>
+    internal sealed class ControlSequence
+    {
+        public readonly List<string> Keys = new List<string>();
+        public readonly List<string> Statuses = new List<string>();
+        public readonly List<string> Routes = new List<string>();
+        public readonly List<string> ApiCommands = new List<string>();
+        private readonly bool foregroundAtSetup;
+
+        public ControlSequence(bool foregroundAtSetup)
+        {
+            this.foregroundAtSetup = foregroundAtSetup;
+            KeysUsable = foregroundAtSetup;
+        }
+
+        /// <summary>Whether the next command may still be sent as a key.</summary>
+        public bool KeysUsable { get; private set; }
+
+        /// <summary>After a press that did not pass: known zero dispatch, or dispatched but neither handled nor effective.</summary>
+        public static bool ApiNeeded(int eventsPosted, int? keysHandled, bool expectedStateReached) =>
+            eventsPosted == 0 || (keysHandled == 0 && !expectedStateReached);
+
+        /// <summary>
+        /// Records one command. attempted: a key press was made for it (status, eventsPosted, keysHandled and
+        /// expectedStateReached describe that press); otherwise keys were no longer usable. Returns whether the command
+        /// must now run once through the API.
+        /// </summary>
+        public bool Record(string key, string command, bool attempted, string status, int eventsPosted, int? keysHandled, bool expectedStateReached)
+        {
+            bool api;
+            string route;
+            if (!attempted)
+            {
+                api = true;
+                route = "api";
+            }
+            else
+            {
+                status = status ?? "not_run";
+                Keys.Add(key);
+                Statuses.Add(status);
+                if (status == "pass")
+                {
+                    api = false;
+                    route = "window-message";
+                }
+                else
+                {
+                    KeysUsable = false;
+                    api = ApiNeeded(eventsPosted, keysHandled, expectedStateReached);
+                    string keyRoute = eventsPosted == 0 ? "window-message withheld (no event dispatched)" : "window-message (" + status + ", " + eventsPosted + " event(s) dispatched)";
+                    route = api ? keyRoute + ", then api" : keyRoute;
+                }
+            }
+
+            if (api) ApiCommands.Add(command);
+            Routes.Add(route);
+            return api;
+        }
+
+        /// <summary>The window-message aggregate (ControlKeyVerdict.ClassifySequence), decided after End.</summary>
+        public string Aggregate() => ControlKeyVerdict.ClassifySequence(Keys, Statuses);
+
+        /// <summary>Why the window-message result is not_run, naming only the commands the API actually ran.</summary>
+        public string NotRunReason() =>
+            (foregroundAtSetup
+                ? "no key event was dispatched (the game did not hold the foreground at the first press)"
+                : "Windows did not give the game window the foreground; no key was sent")
+            + "; the API-driven control path ran " + (ApiCommands.Count == 0 ? "no command" : string.Join(", ", ApiCommands));
     }
 }

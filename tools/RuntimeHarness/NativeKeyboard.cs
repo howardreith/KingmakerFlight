@@ -32,6 +32,9 @@ namespace KingmakerFlight.RuntimeHarness
         private delegate bool EnumWindowsProc(IntPtr window, IntPtr lParam);
 
         public const byte Space = 0x20;
+        public const byte PageUp = 0x21;
+        public const byte PageDown = 0x22;
+        public const byte End = 0x23;
 
         public static int GameProcess => Process.GetCurrentProcess().Id;
 
@@ -100,12 +103,16 @@ namespace KingmakerFlight.RuntimeHarness
             return IsGameForeground();
         }
 
-        /// <summary>One press of a key, posted to the game's window as a down/up pair.</summary>
+        /// <summary>
+        /// One press of a key, posted to the game's window as a down/up pair. Navigation-cluster keys (PageUp, PageDown,
+        /// End) carry the extended-key flag, as the keyboard driver reports them, so they are not read as numpad keys.
+        /// </summary>
         public static KeyPress Press(byte virtualKey) => new KeyPress(() => GameWindow, WindowProcess, GameProcess, window =>
         {
             long scan = MapVirtualKey(virtualKey, 0);
-            var down = new IntPtr(1L | (scan << 16));
-            var up = new IntPtr(1L | (scan << 16) | (1L << 30) | (1L << 31));
+            long extended = virtualKey >= PageUp && virtualKey <= 0x2E ? 1L << 24 : 0L;
+            var down = new IntPtr(1L | (scan << 16) | extended);
+            var up = new IntPtr(1L | (scan << 16) | extended | (1L << 30) | (1L << 31));
             if (!PostMessage(window, WmKeyDown, new IntPtr(virtualKey), down)) return 0;
             return PostMessage(window, WmKeyUp, new IntPtr(virtualKey), up) ? 2 : 1;
         }, IsGameForeground);
