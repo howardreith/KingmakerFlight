@@ -28,8 +28,9 @@ Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod
   combat; altitude changes in combat, with their movement cost, are the next piece of work.
 - **Reach.** Height counts toward reach as the game already measures it: a height difference up to 1.5 m counts as
   nothing, and above that as half its size. A melee attack that height alone keeps out of reach is refused at once,
-  before the attacker moves, whether the flying character attacks or is attacked. Ranged attacks work as usual when
-  range and sight permit.
+  before the attacker moves, whether the flying character attacks or is attacked. When you order such an attack,
+  Flight's display says why ("attack refused, target is beyond vertical reach"). Ranged attacks work as usual when range
+  and sight permit. This is tested on level ground only.
 - No movement cost, airspace ceiling or obstacle rules yet: movement keeps the ground route's constraints.
 - **Land before saving.** The game saves each character's height with the character, but Flight does not save that
   it owns that height. A save made while a character flies reloads with the character still raised, at a height

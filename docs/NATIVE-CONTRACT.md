@@ -79,7 +79,13 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   holds the attacker or the target airborne. The command is interrupted, and in combat the target is added to the
   attacker's `CombatAiData.UnreachableUnits` (the engine's own record of a failed approach, cleared each round), so the
   AI picks another target. Attacks the engine would allow are never refused; attacks between grounded units are never
-  examined. Takeoff is refused unless the guard is installed, and unload removes it (confirmed, retryable).
+  examined. For a player's own order the reason is shown on Flight's display ("attack refused, target is beyond vertical
+  reach ..."); AI refusals go only to the log. Takeoff is refused unless the guard is installed, and unload removes it
+  (confirmed, retryable).
+  **Terrain scope.** The refusal uses the current height difference. On the qualified level ground that is what walking
+  keeps: the attacker's own height cannot change, so no approach can bring the target into reach. On slopes, stairs or
+  stacked floors walking can change the attacker's height, so a refused attack might have become possible from higher
+  ground. That case is not qualified, and the refusal is claimed only on level terrain.
 - **Ranged.** Range uses the same distance. Line of sight is 2D (`LineOfSightGeometry.HasObstacle`): only the
   attacker's eye height is compared with blocker heights, and the target's height is ignored. A ranged attack on a
   flyer therefore works wherever one on a grounded unit at the same map position would. The engine caches line of

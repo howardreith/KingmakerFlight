@@ -1444,9 +1444,10 @@ $script:RequiredChecks = @{
         'product attack reach guard ready' = 1; 'reach setup: kobold melee warrior and ranged fighter spawned' = 1
         'reach setup: native turn-based combat started with the flyer still airborne at 3 m' = 1
         'reach: the flyer at 3 m makes its melee attack' = 1; 'reach: the grounded warrior makes its melee attack on the flyer at 3 m' = 1
-        'reach: the ranged fighter makes its attack on the flyer at 3 m' = 1; 'reach: the climb to 5 m is accepted' = 1
+        'reach: the ranged fighter makes its ranged attack on the flyer at 3 m' = 1; 'reach: the climb to 5 m on the flyer''s own turn' = 1
         'reach: the flyer''s melee attack from 5 m is refused' = 1; 'reach: the grounded warrior''s melee attack on the flyer at 5 m is refused' = 1
-        'reach: the ranged fighter''s attack on the flyer at 5 m is made' = 1; 'reach: the flyer stayed airborne' = 1
+        'reach: the ranged fighter''s ranged attack on the flyer at 5 m is made' = 1; 'reach: the flyer stayed airborne' = 1
+        'reach: the player''s display tells why the party flyer''s melee attack stopped' = 1; 'reach: the enemy''s refused attack is not shown to the player' = 1
     }
     's02-movement' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

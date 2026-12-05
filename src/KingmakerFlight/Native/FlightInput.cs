@@ -124,6 +124,12 @@ namespace KingmakerFlight.Native
             return "flying at " + result.Altitude.GetValueOrDefault().ToString("0.0") + " m.";
         }
 
+        /// <summary>The message the display shows now, or null once it has expired.</summary>
+        internal static string CurrentMessage => message != null && Time.realtimeSinceStartup < messageUntil ? message : null;
+
+        /// <summary>Shows a message to the player on the flight display (for example why an attack was refused).</summary>
+        internal static void ShowMessage(string text) => Show(text);
+
         private static void Show(string text)
         {
             message = text;
