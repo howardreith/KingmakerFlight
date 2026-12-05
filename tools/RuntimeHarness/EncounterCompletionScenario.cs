@@ -40,6 +40,12 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var setup = new JObject();
             Check("product attack reach guard ready", product.ReachGuardReady, new JObject { ["status"] = product.ReachGuardStatus });
+            // Turn-based on and the flyer airborne before any enemy exists: enemies spawned near the party may notice it
+            // at once and start combat, and the takeoff must not happen in combat (run 20261205T213308Z).
+            EnableTurnBased();
+            string takeoff = product.TryTakeOff(flyer, ReachAltitudeIn);
+            setup["takeoffRefusal"] = takeoff;
+            yield return Seconds(1f);
             Vector3 forward = flyer.View.transform.forward;
             UnitEntityData melee = SpawnEnemy(MeleeEnemyName, ally.Position + forward * 3f);
             UnitEntityData ranged = SpawnEnemy(RangedEnemyName, flyer.Position + forward * 10f);
@@ -52,9 +58,6 @@ namespace KingmakerFlight.RuntimeHarness
             foreach (UnitEntityData unit in new[] { flyer, ally, melee, ranged }) RaiseHitPoints(unit);
             attackLog = new AttackLog();
             EventBus.Subscribe(attackLog);
-            string takeoff = product.TryTakeOff(flyer, ReachAltitudeIn);
-            yield return Seconds(1f);
-            EnableTurnBased();
             StartCombat(melee, flyer);
             StartCombat(ranged, flyer);
             var wait = new JArray();
