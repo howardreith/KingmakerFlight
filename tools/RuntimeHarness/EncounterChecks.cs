@@ -1,0 +1,239 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>One attack rule (RuleAttackWithWeapon) as it fired, with the geometry the engine used at that moment.</summary>
+    public sealed class AttackRuleRecord
+    {
+        public string InitiatorId;
+        public string TargetId;
+
+        /// <summary>The weapon's kind; null when the event carried no weapon (an incomplete record).</summary>
+        public bool? Ranged;
+
+        /// <summary>The attack roll's outcome; a miss on the dice is still an attack.</summary>
+        public bool? Hit;
+
+        /// <summary>GeometryUtils.MechanicsDistance between the two units when the rule fired.</summary>
+        public float? MechanicsDistance;
+
+        /// <summary>The command's approach radius for this weapon (both corpulences plus the weapon's attack range).</summary>
+        public float? ReachRadius;
+
+        /// <summary>The engine's own sight test from the attacker's eye to the target (no blocker).</summary>
+        public bool? SightClear;
+
+        public float? InitiatorY;
+        public float? TargetY;
+        public int Frame;
+
+        /// <summary>A record with everything a legality verdict needs.</summary>
+        public bool Complete => InitiatorId != null && TargetId != null && Ranged.HasValue && MechanicsDistance.HasValue && ReachRadius.HasValue;
+    }
+
+    /// <summary>One attack the product refused for vertical reach, identified by both units and the command.</summary>
+    public sealed class RefusalRecord
+    {
+        public string AttackerId;
+        public string TargetId;
+        public int CommandId;
+        public bool PlayerIssued;
+        public string Reason;
+    }
+
+    /// <summary>One attack command the harness issued, with everything observed while it ran.</summary>
+    public sealed class AttackAttempt
+    {
+        public string AttackerId;
+        public string TargetId;
+        public int CommandId;
+
+        /// <summary>Whether the attempt is meant to use a ranged weapon (true) or a melee weapon (false).</summary>
+        public bool ExpectRanged;
+
+        public bool Finished;
+        public string Result;
+
+        /// <summary>Attack rules that fired while the command ran.</summary>
+        public List<AttackRuleRecord> Rules = new List<AttackRuleRecord>();
+
+        /// <summary>Reach refusals recorded while the command ran (any attacker).</summary>
+        public List<RefusalRecord> Refusals = new List<RefusalRecord>();
+
+        /// <summary>The attacker's largest horizontal distance from its start position, sampled every frame of the command.</summary>
+        public float? MaxHorizontalDisplacement;
+    }
+
+    /// <summary>
+    /// Verdicts for the S02 encounter scenarios, kept free of game types so the offline suite can show that incomplete
+    /// or unrelated evidence is rejected. Every verdict requires a measurement; a missing one is unproven, never a pass.
+    /// </summary>
+    public static class EncounterChecks
+    {
+        /// <summary>The rules that belong to this attempt: the same attacker and target.</summary>
+        public static IEnumerable<AttackRuleRecord> Matching(AttackAttempt attempt) =>
+            attempt?.Rules?.Where(r => r != null && r.InitiatorId == attempt.AttackerId && r.TargetId == attempt.TargetId) ?? Enumerable.Empty<AttackRuleRecord>();
+
+        /// <summary>The product's refusals that belong to this attempt: the same attacker, target and command.</summary>
+        public static IEnumerable<RefusalRecord> MatchingRefusals(AttackAttempt attempt) =>
+            attempt?.Refusals?.Where(r => r != null && r.AttackerId == attempt.AttackerId && r.TargetId == attempt.TargetId && r.CommandId == attempt.CommandId)
+            ?? Enumerable.Empty<RefusalRecord>();
+
+        /// <summary>
+        /// A legal attack was made: the command finished, at least one complete attack rule of this attacker on this
+        /// target fired with the expected weapon kind and within the weapon's reach by the engine's distance, and the
+        /// product refused nothing for this command. Hit or miss does not matter.
+        /// </summary>
+        public static bool AttackMade(AttackAttempt attempt)
+        {
+            if (attempt == null || !attempt.Finished || MatchingRefusals(attempt).Any()) return false;
+            return Matching(attempt).Any(r => r.Complete && r.Ranged == attempt.ExpectRanged && r.MechanicsDistance.Value <= r.ReachRadius.Value + 1e-3f);
+        }
+
+        /// <summary>
+        /// A melee attack the product refused: one refusal for this attacker, target and command, no attack rule of
+        /// this pair, the command ended interrupted, and the attacker never moved further than the tolerance (sampled
+        /// every frame of the command). A missing displacement measurement is not a pass.
+        /// </summary>
+        public static bool MeleeRefused(AttackAttempt attempt, float tolerance)
+        {
+            if (attempt == null || attempt.ExpectRanged || !attempt.Finished || attempt.Result != "Interrupt") return false;
+            if (MatchingRefusals(attempt).Count() != 1 || Matching(attempt).Any()) return false;
+            return attempt.MaxHorizontalDisplacement.HasValue && attempt.MaxHorizontalDisplacement.Value < tolerance;
+        }
+    }
+
+    /// <summary>The product's structured outcome of one control command (its ControlResult), as the harness reads it.</summary>
+    public sealed class CommandOutcome
+    {
+        public string Action;
+        public bool Accepted;
+        public string Refusal;
+        public float? AltitudeBefore;
+        public float? AltitudeAfter;
+        public float SpentSeconds;
+        public string Mode;
+
+        /// <summary>The text the player sees.</summary>
+        public string Text;
+    }
+
+    /// <summary>Verdicts for s02-movement (vertical movement cost and the floor hazard).</summary>
+    public static class MovementChecks
+    {
+        private static bool Near(float? a, float? b, float tolerance) => a.HasValue && b.HasValue && Math.Abs(a.Value - b.Value) <= tolerance;
+
+        /// <summary>
+        /// A paid altitude step: accepted in turn-based combat; owned altitude from the expected value to the expected
+        /// value (null means grounded) and the measured height there; the product's reported charge and the engine's own
+        /// debit of the turn's remaining movement both equal the expected seconds.
+        /// </summary>
+        public static bool PaidStep(CommandOutcome outcome, float? expectedBefore, float? expectedAfter, float? measuredAfter, float? engineDebit, float expectedSeconds)
+        {
+            if (outcome == null || !outcome.Accepted || outcome.Mode != "TurnBased") return false;
+            if (expectedBefore.HasValue ? !Near(outcome.AltitudeBefore, expectedBefore, 0.001f) : outcome.AltitudeBefore.HasValue) return false;
+            if (expectedAfter.HasValue ? !Near(outcome.AltitudeAfter, expectedAfter, 0.001f) : outcome.AltitudeAfter.HasValue) return false;
+            if (!Near(measuredAfter, expectedAfter ?? 0f, 0.05f)) return false;
+            return Near(outcome.SpentSeconds, expectedSeconds, 0.02f) && Near(engineDebit, expectedSeconds, 0.02f);
+        }
+
+        /// <summary>
+        /// A refusal while airborne: refused with the expected reason, the unit airborne before and still at the same
+        /// altitude, nothing charged and the unit's movement budget unchanged.
+        /// </summary>
+        public static bool RefusedWhileAirborne(CommandOutcome outcome, string reasonPart, float? budgetBefore, float? budgetAfter)
+        {
+            if (outcome == null || outcome.Accepted || outcome.Refusal == null || !outcome.Refusal.Contains(reasonPart)) return false;
+            if (!outcome.AltitudeBefore.HasValue || !Near(outcome.AltitudeAfter, outcome.AltitudeBefore, 0.0001f)) return false;
+            return outcome.SpentSeconds == 0f && Near(budgetBefore, budgetAfter, 0.001f);
+        }
+
+        /// <summary>
+        /// Membership in the named ground hazard: the area is the pinned blueprint; the grounded ally inside; the flyer,
+        /// airborne and horizontally within the same footprint, outside with the product's exclusion counted.
+        /// </summary>
+        public static bool AirborneExcluded(bool pinnedBlueprint, bool? allyInside, bool? flyerInside, bool flyerAirborne, int exclusions, float? flyerHorizontal, float? allyHorizontal, float radius) =>
+            pinnedBlueprint && allyInside == true && flyerInside == false && flyerAirborne && exclusions > 0
+            && flyerHorizontal.HasValue && allyHorizontal.HasValue && flyerHorizontal.Value <= radius && allyHorizontal.Value <= radius;
+
+        /// <summary>
+        /// The hazard's gameplay effect: at least one saving throw caused by the hazard for the grounded ally, none for
+        /// the airborne flyer. Without an observed save the effect stays unproven, whatever the membership shows.
+        /// </summary>
+        public static bool EffectExcluded(int allyHazardSaves, int flyerHazardSavesWhileAirborne) => allyHazardSaves >= 1 && flyerHazardSavesWhileAirborne == 0;
+    }
+
+    /// <summary>The six named reach cases of s02-reach.</summary>
+    public enum ReachCase
+    {
+        FlyerMeleeLow,
+        WarriorMeleeLow,
+        RangedLow,
+        FlyerMeleeHigh,
+        WarriorMeleeHigh,
+        RangedHigh,
+    }
+
+    public enum ReachRole
+    {
+        Flyer,
+        Warrior,
+        Ranged,
+        Other,
+    }
+
+    /// <summary>
+    /// The progression of s02-reach whatever the initiative order. At the low altitude each attacker makes its case on
+    /// its own turn. The flyer climbs only on its own turn after all three low cases are recorded, and the high cases
+    /// count only once that climb was accepted and measured. The scenario is complete only when all six named cases are
+    /// recorded; other recorded data never stands in for a case.
+    /// </summary>
+    public sealed class ReachProgress
+    {
+        private readonly HashSet<ReachCase> recorded = new HashSet<ReachCase>();
+
+        /// <summary>The climb to the high altitude was accepted and measured.</summary>
+        public bool Raised { get; private set; }
+
+        public bool LowComplete => recorded.Contains(ReachCase.FlyerMeleeLow) && recorded.Contains(ReachCase.WarriorMeleeLow) && recorded.Contains(ReachCase.RangedLow);
+
+        public bool Complete => Enum.GetValues(typeof(ReachCase)).Cast<ReachCase>().All(recorded.Contains);
+
+        public bool Has(ReachCase reachCase) => recorded.Contains(reachCase);
+
+        /// <summary>Whether the flyer must climb now, on its own turn, before its high case.</summary>
+        public bool ClimbDue(ReachRole role) => role == ReachRole.Flyer && LowComplete && !Raised;
+
+        /// <summary>The case this unit makes on its turn now, or null when it has nothing to do yet.</summary>
+        public ReachCase? Next(ReachRole role)
+        {
+            if (!LowComplete)
+            {
+                ReachCase low = role == ReachRole.Flyer ? ReachCase.FlyerMeleeLow : role == ReachRole.Warrior ? ReachCase.WarriorMeleeLow : ReachCase.RangedLow;
+                return role != ReachRole.Other && !recorded.Contains(low) ? low : (ReachCase?)null;
+            }
+
+            if (!Raised) return role == ReachRole.Flyer ? ReachCase.FlyerMeleeHigh : (ReachCase?)null; // the flyer climbs first
+            ReachCase high = role == ReachRole.Flyer ? ReachCase.FlyerMeleeHigh : role == ReachRole.Warrior ? ReachCase.WarriorMeleeHigh : ReachCase.RangedHigh;
+            return role != ReachRole.Other && !recorded.Contains(high) ? high : (ReachCase?)null;
+        }
+
+        /// <summary>Records the accepted, measured climb (only after the low cases).</summary>
+        public void MarkRaised()
+        {
+            if (!LowComplete) throw new InvalidOperationException("the climb comes after the three low cases");
+            Raised = true;
+        }
+
+        /// <summary>Records a case that was attempted (its verdict is decided separately). High cases need the climb.</summary>
+        public void Record(ReachCase reachCase)
+        {
+            bool high = reachCase >= ReachCase.FlyerMeleeHigh;
+            if (high && !Raised) throw new InvalidOperationException("a high case before the accepted climb");
+            if (!high && Raised) throw new InvalidOperationException("a low case after the climb");
+            recorded.Add(reachCase);
+        }
+    }
+}

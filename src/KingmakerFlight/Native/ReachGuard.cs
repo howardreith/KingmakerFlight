@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Harmony12;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic.Commands;
@@ -79,7 +80,10 @@ namespace KingmakerFlight.Native
                 if (refusal == null) return true;
                 Refusals++;
                 if (executor.IsInCombat) executor.CombatState.AIData.UnreachableUnits.Add(target);
-                FlightApi.ReportAttackRefused(executor, target, refusal);
+                // A player's own order (a party member under direct control, not an AI decision) is answered on the
+                // player's display; AI refusals only reach the diagnostics.
+                bool playerIssued = executor.IsDirectlyControllable && attack.AiAction == null;
+                FlightApi.ReportAttackRefused(executor, target, RuntimeHelpers.GetHashCode(attack), playerIssued, refusal);
                 attack.Interrupt();
                 return false;
             }

@@ -13,6 +13,8 @@ namespace KingmakerFlight.Core
     /// alone keeps the target beyond the approach radius from every horizontal position, the attack can never start. The
     /// engine would still walk the attacker underneath: in turn-based combat the command then ends as a success without
     /// an attack, and in real time a player's command waits forever. Flight refuses such an attack before it moves.
+    /// The reasoning holds on level ground, where walking cannot change the attacker's own height. On slopes or stairs
+    /// it can, which is outside the qualified terrain.
     /// </para>
     /// </summary>
     public static class AttackReach

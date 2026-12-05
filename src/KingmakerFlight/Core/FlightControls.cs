@@ -29,17 +29,32 @@ namespace KingmakerFlight.Core
 
         /// <summary>The acting unit's movement budget in turn-based combat; null outside it (no cost applies).</summary>
         public IMovementBudget Budget;
+
+        /// <summary>The combat situation these fields describe.</summary>
+        public CombatMode Mode => !InCombat ? CombatMode.OutOfCombat : TurnBased ? CombatMode.TurnBased : CombatMode.RealTime;
     }
 
     /// <summary>The outcome of one command: null <see cref="Refusal"/> means it was carried out.</summary>
     public struct ControlResult
     {
-        public ControlResult(string action, string refusal, float? altitude)
+        public ControlResult(string action, string refusal, float? altitude, float? altitudeBefore = null, float spentSeconds = 0f, CombatMode mode = CombatMode.OutOfCombat)
         {
             Action = action;
             Refusal = refusal;
             Altitude = altitude;
+            AltitudeBefore = altitudeBefore;
+            SpentSeconds = spentSeconds;
+            Mode = mode;
         }
+
+        /// <summary>The owned altitude before the command (null when grounded).</summary>
+        public float? AltitudeBefore { get; }
+
+        /// <summary>The movement this command charged, in seconds (turn-based combat only).</summary>
+        public float SpentSeconds { get; }
+
+        /// <summary>The combat situation the command was decided in.</summary>
+        public CombatMode Mode { get; }
 
         /// <summary>What was attempted: takeoff, altitude or land.</summary>
         public string Action { get; }
@@ -51,7 +66,8 @@ namespace KingmakerFlight.Core
 
         public bool Accepted => Refusal == null;
 
-        public override string ToString() => Action + (Accepted ? " ok" : " refused: " + Refusal) + (Altitude.HasValue ? " at " + Altitude.Value.ToString("0.##") + " m" : "");
+        public override string ToString() => Action + (Accepted ? " ok" : " refused: " + Refusal) + (Altitude.HasValue ? " at " + Altitude.Value.ToString("0.##") + " m" : "")
+            + (SpentSeconds > 0f ? " (" + SpentSeconds.ToString("0.##") + " s of movement)" : "");
     }
 
     /// <summary>
@@ -87,42 +103,54 @@ namespace KingmakerFlight.Core
             bool airborne = Controller.IsAirborne(body.Id);
             string action = Name(command, airborne);
             float? current = Controller.OwnedAltitude(body.Id);
+            CombatMode mode = context.Mode;
+            ControlResult Result(string refusal, float spent = 0f) => new ControlResult(action, refusal, Controller.OwnedAltitude(body.Id), current, spent, mode);
 
             if (command == FlightCommand.Land)
             {
-                // Landing is always allowed for an owned unit, whatever the context: it only restores.
                 if (!airborne)
                 {
                     // A remaining record is either a landing Flight is still finishing, or a unit another writer took over
                     // (observed by the setter hook, relinquished on the next tick): nothing is written in either case.
                     FlightRecord remaining = Controller.Find(body.Id);
-                    if (remaining == null) return new ControlResult(action, "the unit is not flying", null);
-                    if (remaining.ForeignWriteSeen.HasValue) return new ControlResult(action, EndedByAnotherEffect, null);
-                    return new ControlResult(action, "the unit's landing is still finishing", null);
+                    if (remaining == null) return Result("the unit is not flying");
+                    if (remaining.ForeignWriteSeen.HasValue) return Result(EndedByAnotherEffect);
+                    return Result("the unit's landing is still finishing");
                 }
 
-                // In turn-based combat landing is a descent: on the unit's own turn, paid from its movement.
-                IMovementBudget landingBudget = context.InCombat ? context.Budget : null;
-                string unaffordable = CombatMovement.Refusal(landingBudget, body.Id, current ?? 0f);
-                if (unaffordable != null) return new ControlResult(action, unaffordable, current);
+                // Out of combat and in real-time combat landing only restores, and is free. In turn-based combat it is a
+                // descent on the unit's own turn, paid from its movement, and charged once, only if the descent happened:
+                // the carrier now holds the ground value (landed, or restored with its placement still pending).
+                if (mode == CombatMode.TurnBased)
+                {
+                    string unaffordable = CombatMovement.Refusal(mode, context.Budget, body.Id, current.Value);
+                    if (unaffordable != null) return Result(unaffordable);
+                }
+
                 bool done = Controller.Land(body);
-                if (landingBudget != null && (done || Controller.Find(body.Id) != null)) landingBudget.Spend(body.Id, CombatMovement.CostSeconds(current ?? 0f, landingBudget.SpeedMetresPerSecond(body.Id)));
-                if (done) return new ControlResult(action, null, null);
+                FlightRecord pending = Controller.Find(body.Id);
+                bool descended = done || (pending != null && pending.PlacementPending && pending.Altitude == pending.Baseline);
+                float spent = 0f;
+                if (mode == CombatMode.TurnBased && descended)
+                {
+                    spent = CombatMovement.CostSeconds(current.Value, context.Budget.SpeedMetresPerSecond(body.Id));
+                    context.Budget.Spend(body.Id, spent);
+                }
+
+                if (done) return Result(null, spent);
                 // Not restored by Flight: either the landing is still finishing (the record stays and later frames finish
                 // it) or another writer had taken the unit's height, which is left as it is and ends Flight's control.
-                if (Controller.Find(body.Id) != null) return new ControlResult(action, null, Controller.Find(body.Id).Altitude);
-                return new ControlResult(action, EndedByAnotherEffect, null);
+                if (pending != null) return new ControlResult(action, null, pending.Altitude, current, spent, mode);
+                return Result(EndedByAnotherEffect, spent);
             }
 
-            if (!context.PartyControllable) return new ControlResult(action, "only controllable party members can fly in this build", current);
-            if (context.InCombat && !context.TurnBased) return new ControlResult(action, "flight in combat needs the game's turn-based mode in this build", current);
-            IMovementBudget budget = context.InCombat ? context.Budget : null;
+            if (!context.PartyControllable) return Result("only controllable party members can fly in this build");
 
             if (!airborne)
             {
-                if (command == FlightCommand.Descend) return new ControlResult(action, "the unit is not flying", null);
-                string refusal = CombatMovement.Apply(budget, body.Id, TakeoffAltitude, () => Controller.TryTakeOff(body, TakeoffAltitude));
-                return new ControlResult(action, refusal, Controller.OwnedAltitude(body.Id));
+                if (command == FlightCommand.Descend) return Result("the unit is not flying");
+                string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, TakeoffAltitude, () => Controller.TryTakeOff(body, TakeoffAltitude), out float takeoffSpent);
+                return Result(refusal, takeoffSpent);
             }
 
             float target = command == FlightCommand.Ascend
@@ -131,11 +159,11 @@ namespace KingmakerFlight.Core
             if (target == current.Value)
             {
                 string limit = command == FlightCommand.Ascend ? "already at the maximum altitude" : "already at the minimum altitude; land instead";
-                return new ControlResult(action, limit, current);
+                return Result(limit);
             }
 
-            string change = CombatMovement.Apply(budget, body.Id, target - current.Value, () => Controller.TrySetAltitude(body, target));
-            return new ControlResult(action, change, Controller.OwnedAltitude(body.Id));
+            string change = CombatMovement.Apply(mode, context.Budget, body.Id, target - current.Value, () => Controller.TrySetAltitude(body, target), out float stepSpent);
+            return Result(change, stepSpent);
         }
 
         /// <summary>The defined combat outcome of this build: every airborne unit is landed. Returns pending landings.</summary>

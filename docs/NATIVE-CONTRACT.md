@@ -79,7 +79,13 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   holds the attacker or the target airborne. The command is interrupted, and in combat the target is added to the
   attacker's `CombatAiData.UnreachableUnits` (the engine's own record of a failed approach, cleared each round), so the
   AI picks another target. Attacks the engine would allow are never refused; attacks between grounded units are never
-  examined. Takeoff is refused unless the guard is installed, and unload removes it (confirmed, retryable).
+  examined. For a player's own order the reason is shown on Flight's display ("attack refused, target is beyond vertical
+  reach ..."); AI refusals go only to the log. Takeoff is refused unless the guard is installed, and unload removes it
+  (confirmed, retryable).
+  **Terrain scope.** The refusal uses the current height difference. On the qualified level ground that is what walking
+  keeps: the attacker's own height cannot change, so no approach can bring the target into reach. On slopes, stairs or
+  stacked floors walking can change the attacker's height, so a refused attack might have become possible from higher
+  ground. That case is not qualified, and the refusal is claimed only on level terrain.
 - **Ranged.** Range uses the same distance. Line of sight is 2D (`LineOfSightGeometry.HasObstacle`): only the
   attacker's eye height is compared with blocker heights, and the target's height is ignored. A ranged attack on a
   flyer therefore works wherever one on a grounded unit at the same map position would. The engine caches line of
@@ -87,6 +93,30 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   near blockers; the qualified open area has none in play.
 - **Not changed.** Engagement and attacks of opportunity use the same distance (`IsReach`), so rising out of an
   enemy's reach may provoke as leaving a threatened area does. That is native behaviour and is not altered.
+
+## Combat (Sprint 2): movement cost and ground hazards
+
+- **One combat signal.** The keys and the public `TryTakeOff` / `TrySetAltitude` use the same classification
+  (`FlightInput.CurrentCombatMode`).
+  - Out of combat (`Player.IsInCombat` false): changes are free.
+  - Native turn-based combat (`CombatController.IsInTurnBasedCombat()`): each change needs the unit's own live turn,
+    in status preparing or acting, and remaining movement that covers it. A missing budget is a refusal, never free
+    altitude.
+  - Real-time combat: discretionary flight is refused.
+- **Cost (experimental rule).** The engine budgets turn-based movement in seconds. A move action is 3 s and a
+  standard action spent moving another 3 s (`TurnController.GetRemainingTime()`). A change of `m` metres spends
+  `m / CurrentSpeedMps` seconds, added to `CombatState.Cooldown.MoveAction` as `TurnController.TickMovement` does,
+  and the displayed distance is refreshed (`ActionsState.UpdateMoveDistance`).
+- **What is charged.** A command landing is charged once, only for a descent that happened: landed, or the carrier
+  restored with its placement still pending. A failed write or a takeover charges nothing. Emergency release (the
+  switch to real time, disable, unload, the API's `Land`) is free.
+- **Ground hazards.** Area-effect membership (`AreaEffectEntityData.ShouldUnitBeInside`) uses a cylinder 100 m tall,
+  so a raised unit is "inside" every floor effect below it. `GroundHazardGuard` (a postfix) answers "outside" for a
+  unit Flight holds airborne, but only for the area blueprints named in `GroundHazards` (pinned by GUID from the
+  installed game). The unit then never enters, or leaves on the next membership update, so the area's enter, round
+  and buff components skip it. Other area effects and grounded units are unchanged. The Sprint 02 claim is
+  membership; immunity from the hazard's gameplay effect is claimed only where a run recorded the effect evaluated
+  for the grounded control and not for the flyer.
 
 ## Rejected or deferred alternatives
 

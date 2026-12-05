@@ -13,6 +13,7 @@ using Kingmaker.UI.SettingsUI;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.Utility;
+using Kingmaker.Visual.FogOfWar;
 using Newtonsoft.Json.Linq;
 using TurnBased.Controllers;
 using UnityEngine;
@@ -38,11 +39,14 @@ namespace KingmakerFlight.RuntimeHarness
         private AttackLog attackLog;
         private AreaEffectEntityData hazardArea;
 
-        /// <summary>Every RuleAttackWithWeapon that fires (any initiator), with both units' heights at that moment.</summary>
+        /// <summary>
+        /// Every RuleAttackWithWeapon that fires (any initiator). A record is added only once it is complete, with the
+        /// weapon's kind, the engine's distance, the weapon's reach and the engine's sight test at that moment.
+        /// </summary>
         private sealed class AttackLog : IGlobalRulebookHandler<RuleAttackWithWeapon>
         {
             public readonly List<JObject> Attacks = new List<JObject>();
-            public readonly List<KeyValuePair<UnitEntityData, UnitEntityData>> Pairs = new List<KeyValuePair<UnitEntityData, UnitEntityData>>();
+            public readonly List<AttackRuleRecord> Records = new List<AttackRuleRecord>();
 
             public void OnEventAboutToTrigger(RuleAttackWithWeapon evt)
             {
@@ -52,31 +56,47 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 try
                 {
-                    Pairs.Add(new KeyValuePair<UnitEntityData, UnitEntityData>(evt.Initiator, evt.Target));
-                    Attacks.Add(new JObject
+                    UnitEntityData initiator = evt.Initiator, target = evt.Target;
+                    var record = new AttackRuleRecord
                     {
-                        ["initiator"] = evt.Initiator?.CharacterName,
-                        ["initiatorId"] = evt.Initiator?.UniqueId,
-                        ["target"] = evt.Target?.CharacterName,
-                        ["targetId"] = evt.Target?.UniqueId,
+                        InitiatorId = initiator?.UniqueId,
+                        TargetId = target?.UniqueId,
+                        Ranged = evt.Weapon?.Blueprint.IsRanged,
+                        Hit = evt.AttackRoll?.IsHit,
+                        MechanicsDistance = initiator != null && target != null ? GeometryUtils.MechanicsDistance(initiator.Position, target.Position) : (float?)null,
+                        ReachRadius = ReachRadius(evt),
+                        SightClear = initiator != null && target != null ? !LineOfSightGeometry.Instance.HasObstacle(initiator.EyePosition, target.Position) : (bool?)null,
+                        InitiatorY = initiator?.Position.y,
+                        TargetY = target?.Position.y,
+                        Frame = Time.frameCount,
+                    };
+                    var json = new JObject
+                    {
+                        ["initiator"] = initiator?.CharacterName,
+                        ["initiatorId"] = record.InitiatorId,
+                        ["target"] = target?.CharacterName,
+                        ["targetId"] = record.TargetId,
                         ["weapon"] = evt.Weapon?.Blueprint.name,
-                        ["ranged"] = evt.Weapon?.Blueprint.IsRanged,
-                        ["hit"] = evt.AttackRoll?.IsHit,
-                        ["initiatorY"] = evt.Initiator?.Position.y,
-                        ["targetY"] = evt.Target?.Position.y,
-                        ["initiatorFlyHeight"] = evt.Initiator?.FlyHeight,
-                        ["targetFlyHeight"] = evt.Target?.FlyHeight,
-                        ["mechanicsDistance"] = evt.Initiator != null && evt.Target != null ? GeometryUtils.MechanicsDistance(evt.Initiator.Position, evt.Target.Position) : (float?)null,
-                        ["reachRadius"] = ReachRadius(evt),
-                        ["frame"] = Time.frameCount,
-                    });
+                        ["ranged"] = record.Ranged,
+                        ["hit"] = record.Hit,
+                        ["mechanicsDistance"] = record.MechanicsDistance,
+                        ["reachRadius"] = record.ReachRadius,
+                        ["sightClear"] = record.SightClear,
+                        ["initiatorY"] = record.InitiatorY,
+                        ["targetY"] = record.TargetY,
+                        ["initiatorFlyHeight"] = initiator?.FlyHeight,
+                        ["targetFlyHeight"] = target?.FlyHeight,
+                        ["initiatorViewY"] = initiator?.View != null ? initiator.View.transform.position.y : (float?)null,
+                        ["initiatorGround"] = initiator != null ? NativeProbe.GroundBelow(initiator.Position) : null,
+                        ["frame"] = record.Frame,
+                    };
+                    Records.Add(record);
+                    Attacks.Add(json);
                 }
                 catch (Exception)
                 {
                 }
             }
-
-            public int Count(UnitEntityData initiator, UnitEntityData target) => Pairs.Count(p => p.Key == initiator && p.Value == target);
 
             /// <summary>
             /// The approach radius UnitAttack uses for this weapon (UnitAttack.GetApproachRadius): both corpulences plus the
@@ -87,6 +107,20 @@ namespace KingmakerFlight.RuntimeHarness
                 if (evt.Initiator?.View == null || evt.Target?.View == null || evt.Weapon == null) return null;
                 return evt.Initiator.View.Corpulence + evt.Target.View.Corpulence + evt.Weapon.AttackRange.Meters;
             }
+        }
+
+        /// <summary>The product's refusal log entries ("attackerId|targetId|commandId|player|reason") as records.</summary>
+        private static List<RefusalRecord> Refusals(IEnumerable<string> entries)
+        {
+            var list = new List<RefusalRecord>();
+            foreach (string entry in entries ?? new string[0])
+            {
+                string[] parts = entry.Split(new[] { '|' }, 5);
+                if (parts.Length < 5 || !int.TryParse(parts[2], out int id)) continue;
+                list.Add(new RefusalRecord { AttackerId = parts[0], TargetId = parts[1], CommandId = id, PlayerIssued = parts[3] == "1", Reason = parts[4] });
+            }
+
+            return list;
         }
 
         private UnitEntityData SpawnEnemy(string blueprintName, Vector3 near)
@@ -178,42 +212,65 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
-        /// One attack command issued by the harness and observed to its end. The record covers the command's result,
-        /// the attack rules it caused, the product's reach refusals, and how far the attacker moved horizontally.
+        /// One attack command issued by the harness and observed to its end. The record keeps the attack rules and the
+        /// product's refusals seen while it ran, and the attacker's horizontal displacement sampled every frame.
         /// </summary>
-        private IEnumerator Attack(UnitEntityData attacker, UnitEntityData target, string label, JObject into)
+        private IEnumerator Attack(UnitEntityData attacker, UnitEntityData target, bool expectRanged, string label, JObject into, Action<AttackAttempt> observed = null)
         {
-            int rulesBefore = attackLog.Count(attacker, target);
-            int refusalsBefore = product.AttackRefusals;
+            int ruleIndex = attackLog.Records.Count;
+            int refusalCount = product.AttackRefusalLog.Length;
             Vector3 start = attacker.Position;
             var command = new UnitAttack(target);
+            int commandId = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(command);
             attacker.Commands.Run(command);
-            float waited = 0f;
+            float waited = 0f, maxMove = 0f;
             while (!command.IsFinished && waited < 10f)
             {
+                maxMove = Math.Max(maxMove, HorizontalDistance(start, attacker.Position));
                 waited += Time.unscaledDeltaTime;
                 yield return null;
             }
 
-            yield return Seconds(0.5f); // projectiles and the rule's follow-up resolve
-            var record = new JObject
+            for (int frame = 0; frame < 30; frame++) // projectiles and the rule's follow-up resolve
+            {
+                maxMove = Math.Max(maxMove, HorizontalDistance(start, attacker.Position));
+                yield return null;
+            }
+
+            string[] log = product.AttackRefusalLog;
+            var attempt = new AttackAttempt
+            {
+                AttackerId = attacker.UniqueId,
+                TargetId = target.UniqueId,
+                CommandId = commandId,
+                ExpectRanged = expectRanged,
+                Finished = command.IsFinished,
+                Result = command.Result.ToString(),
+                Rules = attackLog.Records.Skip(ruleIndex).ToList(),
+                Refusals = Refusals(log.Skip(Math.Min(refusalCount, log.Length))),
+                MaxHorizontalDisplacement = maxMove,
+            };
+            into[label] = new JObject
             {
                 ["attacker"] = attacker.CharacterName,
+                ["attackerId"] = attempt.AttackerId,
                 ["target"] = target.CharacterName,
+                ["targetId"] = attempt.TargetId,
+                ["commandId"] = commandId,
+                ["expectRanged"] = expectRanged,
                 ["attackerFlyHeight"] = attacker.FlyHeight,
                 ["targetFlyHeight"] = target.FlyHeight,
                 ["heightDifference"] = target.Position.y - attacker.Position.y,
-                ["horizontalDistanceBefore"] = HorizontalDistance(start, target.Position),
                 ["approachRadius"] = command.ApproachRadius,
-                ["finished"] = command.IsFinished,
-                ["result"] = command.Result.ToString(),
-                ["attackRules"] = attackLog.Count(attacker, target) - rulesBefore,
-                ["reachRefusals"] = product.AttackRefusals - refusalsBefore,
-                ["lastRefusal"] = product.LastAttackRefusal,
-                ["attackerHorizontalMove"] = HorizontalDistance(start, attacker.Position),
+                ["finished"] = attempt.Finished,
+                ["result"] = attempt.Result,
+                ["rules"] = new JArray(attackLog.Attacks.Skip(ruleIndex)),
+                ["refusals"] = new JArray(attempt.Refusals.Select(r => new JObject { ["attackerId"] = r.AttackerId, ["targetId"] = r.TargetId, ["commandId"] = r.CommandId, ["player"] = r.PlayerIssued, ["reason"] = r.Reason })),
+                ["maxHorizontalDisplacement"] = maxMove,
                 ["waitedSeconds"] = waited,
+                ["playerMessage"] = product.PlayerMessage,
             };
-            into[label] = record;
+            observed?.Invoke(attempt);
             Heal(encounterUnits.Concat(Game.Instance.Player.Party));
         }
 
@@ -223,6 +280,7 @@ namespace KingmakerFlight.RuntimeHarness
         private JObject RemoveEncounter()
         {
             var record = new JObject();
+            if (saveLog != null) EventBus.Unsubscribe(saveLog);
             if (attackLog != null)
             {
                 EventBus.Unsubscribe(attackLog);

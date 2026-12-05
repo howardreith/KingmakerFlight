@@ -180,10 +180,26 @@ identity, restoration) into the gate log.
   identities of the candidate enemy and ground-hazard blueprints. `s02-reach` spawns a kobold melee warrior 1.2 m from
   the flyer and a kobold ranged fighter about 9 m away, with their AI paused so the harness issues each attack on the
   attacker's own turn. The flyer takes off to 3 m before combat; turn-based combat must start with it still airborne.
-  At 3 m the flyer's melee attack, the warrior's melee attack on it, and the ranged attack on it are each made (an
-  attack rule fires). At 5 m both melee attacks are refused by the product before the attacker moves (no attack rule,
-  the command interrupted, under 0.1 m of horizontal movement), and the ranged attack is still made. The encounter
-  (enemies, raised hit points, the turn-based setting) is removed at teardown.
+  Six named cases run in any initiative order (`ReachProgress`): the three low cases at 3 m, then the flyer's climb to
+  5 m on its own turn (accepted and measured), then the three high cases.
+  - **Made:** the command finished and a complete attack rule of that attacker on that target fired, with the expected
+    weapon kind and within the weapon's reach by the engine's distance. A miss on the dice is still an attack.
+  - **Refused:** exactly one product refusal for that attacker, target and command object, no attack rule of the pair,
+    the command interrupted, and under 0.1 m of horizontal movement sampled every frame of the command.
+  - **Expected outcomes:** at 3 m all three attacks are made; at 5 m both melee attacks are refused and the ranged
+    attack is still made. The party flyer's refusal must appear on the player's display; the enemy's must not.
+
+  `s02-movement` judges every altitude command by the product's structured outcome (accepted, altitudes before and
+  after, movement charged) and by the engine's own debit of the turn's remaining movement.
+  - On the flyer's first turn: takeoff 0 to 3 m, climb 3 to 4 m and descend 4 to 3 m, each measured and charged its
+    metres. Then an unaffordable climb at 3 m is refused with nothing charged or changed.
+  - On another unit's turn, with the flyer airborne: a climb is refused with altitude and budget unchanged. Grease,
+    the pinned area blueprint, is spawned between the airborne flyer and the grounded ally: the ally must be inside and
+    the flyer excluded. Saving throws caused by the hazard are recorded but not required (membership is the claim).
+  - On the flyer's next turn: an ordinary landing is charged 3 m and leaves it grounded and released, and inside the
+    hazard.
+
+  The encounter (enemies, raised hit points, the turn-based setting, the hazard) is removed at teardown.
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.
