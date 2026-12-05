@@ -165,6 +165,114 @@ namespace KingmakerFlight.RuntimeHarness
         public static bool EffectExcluded(int allyHazardSaves, int flyerHazardSavesWhileAirborne) => allyHazardSaves >= 1 && flyerHazardSavesWhileAirborne == 0;
     }
 
+    /// <summary>One observation of the flyer's heights around its attack.</summary>
+    public sealed class HeightSample
+    {
+        /// <summary>"before" (ahead of the command), "during" (while it runs) or "after".</summary>
+        public string Phase;
+        public float? Ground;
+        public float? EntityY;
+        public float? ViewY;
+
+        /// <summary>The altitude the product reports owning (null when it owns none).</summary>
+        public float? OwnedAltitude;
+    }
+
+    /// <summary>One enemy turn under the enemy's own AI.</summary>
+    public sealed class EnemyTurnRecord
+    {
+        public string UnitId;
+        public string Role;
+
+        /// <summary>The turn came after the flyer's climb beyond melee reach.</summary>
+        public bool AfterClimb;
+
+        /// <summary>The engine ended the turn by itself within the limit.</summary>
+        public bool EndedByItself;
+
+        /// <summary>The harness had to end the turn (a stall): always a failure.</summary>
+        public bool WatchdogIntervened;
+
+        public float? Moved;
+        public List<AttackRuleRecord> Attacks = new List<AttackRuleRecord>();
+    }
+
+    /// <summary>Verdicts for s02-encounter.</summary>
+    public static class EncounterCompletionChecks
+    {
+        private const float HeightTolerance = 0.05f;
+
+        private static bool Valid(HeightSample s) => s != null && s.Ground.HasValue && s.EntityY.HasValue && s.ViewY.HasValue;
+
+        private static bool AtAltitude(HeightSample s, float intended) =>
+            Valid(s) && Math.Abs(s.EntityY.Value - s.Ground.Value - intended) <= HeightTolerance && Math.Abs(s.ViewY.Value - s.EntityY.Value) <= HeightTolerance
+            && s.OwnedAltitude.HasValue && Math.Abs(s.OwnedAltitude.Value - intended) <= 0.001f;
+
+        /// <summary>
+        /// The flyer's displayed and mechanical heights agree at the intended altitude through its actual attack: a
+        /// matched, complete attack rule of this flyer on this target with the expected weapon kind, whose own moment
+        /// shows the flyer at the intended height above its ground, and at least <paramref name="minPerPhase"/> valid
+        /// samples before, during and after the command, every sample valid and at the intended altitude (entity above
+        /// ground, view equal to entity, and the product owning that altitude). A missing measurement is a failure.
+        /// </summary>
+        public static bool HeightsThroughAttack(IList<HeightSample> samples, AttackRuleRecord rule, string flyerId, string targetId, bool expectRanged,
+            float? groundAtRule, float? viewYAtRule, float intended, int minPerPhase)
+        {
+            if (rule == null || !rule.Complete || rule.InitiatorId != flyerId || rule.TargetId != targetId || rule.Ranged != expectRanged) return false;
+            if (!rule.InitiatorY.HasValue || !groundAtRule.HasValue || !viewYAtRule.HasValue) return false;
+            if (Math.Abs(rule.InitiatorY.Value - groundAtRule.Value - intended) > HeightTolerance || Math.Abs(viewYAtRule.Value - rule.InitiatorY.Value) > HeightTolerance) return false;
+            if (samples == null) return false;
+            foreach (string phase in new[] { "before", "during", "after" })
+            {
+                List<HeightSample> inPhase = samples.Where(s => s != null && s.Phase == phase).ToList();
+                if (inPhase.Count < minPerPhase || !inPhase.All(s => AtAltitude(s, intended))) return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// The legality of one enemy attack when made: a complete record; for a ranged weapon the engine's distance within
+        /// the weapon's range radius and the engine's sight clear; for a melee weapon the distance within reach.
+        /// </summary>
+        public static bool AttackLegal(AttackRuleRecord r) =>
+            r != null && r.Complete && r.MechanicsDistance.Value <= r.ReachRadius.Value + 1e-3f && (r.Ranged == false || r.SightClear == true);
+
+        /// <summary>
+        /// Every listed enemy completed at least one turn after the climb, and every turn of every enemy ended by itself
+        /// (no watchdog intervention).
+        /// </summary>
+        public static bool EachEnemyCompletedTurnsAfterClimb(IList<EnemyTurnRecord> turns, IEnumerable<string> enemyIds)
+        {
+            if (turns == null || enemyIds == null) return false;
+            List<string> ids = enemyIds.ToList();
+            if (ids.Count == 0 || turns.Any(t => t.WatchdogIntervened || !t.EndedByItself)) return false;
+            return ids.All(id => turns.Any(t => t.UnitId == id && t.AfterClimb));
+        }
+
+        /// <summary>What an enemy turn did: "attacked", "repositioned" (moved at least 0.3 m without attacking) or "no action".</summary>
+        public static string Action(EnemyTurnRecord t) =>
+            t == null ? "no action" : t.Attacks.Count > 0 ? "attacked" : t.Moved.HasValue && t.Moved.Value >= 0.3f ? "repositioned" : "no action";
+
+        /// <summary>Every listed enemy took an action (attacked or repositioned) in some turn after the climb.</summary>
+        public static bool EachEnemyActedAfterClimb(IList<EnemyTurnRecord> turns, IEnumerable<string> enemyIds) =>
+            turns != null && enemyIds != null && enemyIds.Any() && enemyIds.All(id => turns.Any(t => t.UnitId == id && t.AfterClimb && Action(t) != "no action"));
+
+        /// <summary>
+        /// At least one enemy attack was observed after the climb, and every enemy attack in the scenario was legal when
+        /// made. An empty collection is not evidence of an attack.
+        /// </summary>
+        public static bool ObservedAttacksLegal(IList<EnemyTurnRecord> turns) =>
+            turns != null && turns.Any(t => t.AfterClimb && t.Attacks.Count > 0) && turns.SelectMany(t => t.Attacks).All(AttackLegal);
+
+        /// <summary>
+        /// An ordinary move after landing: the order finished successfully, the unit ended within the commanded arrival
+        /// tolerance of the destination, grounded, and Flight owns nothing.
+        /// </summary>
+        public static bool OrdinaryMoveArrived(bool finished, string result, float? distanceToDestination, float arrivalTolerance, bool grounded, int? ownedRecords) =>
+            finished && result == "Success" && distanceToDestination.HasValue && distanceToDestination.Value <= arrivalTolerance && grounded && ownedRecords == 0;
+    }
+
     /// <summary>The six named reach cases of s02-reach.</summary>
     public enum ReachCase
     {
