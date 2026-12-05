@@ -1430,6 +1430,7 @@ $script:RequiredChecks = @{
         'fixture: two melee-armed humanoids in the party' = 1; 'fixture: one manual save written inside the run profile' = 1
     }
     's01b-controls' = [ordered]@{
+        'product carrier write hook ready' = 1
         'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'controls setup: only the flyer is selected' = 1
         'controls baseline: flyer is grounded' = 1; 'controls: ascend #1' = 1; 'controls: ascend #2' = 1; 'controls: descend #3' = 1
         'api controls: ascend then descend' = 1; 'readout: the selected flyer' = 1; 'airborne move:' = 1; 'controls: descent stops at the 0.5 m minimum' = 1

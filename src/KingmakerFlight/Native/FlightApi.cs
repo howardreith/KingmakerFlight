@@ -111,11 +111,14 @@ namespace KingmakerFlight.Native
 
         /// <summary>
         /// One player control command for a unit, as the keys issue it (the harness calls <see cref="Command"/> to exercise
-        /// the same path without key delivery). Refused while the mod is disabled.
+        /// the same path without key delivery). Refused while the mod is disabled, and (except landing, which only
+        /// restores) while the carrier's setter hook is not ready, as <see cref="TryTakeOff"/> is.
         /// </summary>
         internal static ControlResult Execute(UnitEntityData unit, FlightCommand command) =>
             Guarded(() => !Active || Controls == null
                 ? new ControlResult(command.ToString().ToLowerInvariant(), "flight is disabled", null)
+                : !CarrierWriteHook.Ready && command != FlightCommand.Land
+                ? new ControlResult(command.ToString().ToLowerInvariant(), "flight is unavailable: carrier writes cannot be attributed (" + CarrierWriteHook.Status + ")", null)
                 : Controls.Execute(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), command,
                     new ControlContext { PartyControllable = FlightInput.PartyControllable(unit), InCombat = FlightInput.InCombat() }));
 
