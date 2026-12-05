@@ -804,7 +804,7 @@ namespace KingmakerFlight.RuntimeHarness
             handoff["writers"] = Writers(handoffWriters);
             handoff["after"] = NativeProbe.Unit(reloaded, product);
             Check("interruption: a native writer taking over at the same height is never overridden; ownership is relinquished without a write",
-                ScenarioChecks.HandoffYielded(handoffReady, ownedBefore, writerActive, ownedAfter, ownedAltitudeAfter, carrierAfter, HoldAltitude, handoffWriters), handoff);
+                ScenarioChecks.HandoffYielded(handoffReady, ownedBefore, writerActive, ownedAfter, ownedAltitudeAfter, carrierAfter, handoffValue, handoffWriters), handoff);
 
             // The harness's own cleanup of that value yields while the native writer is active, then (writer removed)
             // undoes exactly its own value.
