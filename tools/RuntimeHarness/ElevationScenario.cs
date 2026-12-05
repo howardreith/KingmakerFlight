@@ -95,7 +95,7 @@ namespace KingmakerFlight.RuntimeHarness
             result["product"] = new JObject { ["version"] = product.Version, ["assemblySha256"] = Evidence.Sha256(product.Assembly.Location), ["active"] = product.Active };
             Check("product loaded and enabled", product.Active, null);
             result["product"]["carrierHook"] = new JObject { ["ready"] = product.CarrierHookReady, ["status"] = product.CarrierHookStatus };
-            Check("product carrier write hook ready: setter prefix installed with inlining disabled", product.CarrierHookReady, result["product"]["carrierHook"]);
+            Check("product carrier write hook ready: setter prefix and store gate installed with inlining disabled", product.CarrierHookReady, result["product"]["carrierHook"]);
             if (request.Scenario == "s00-make-fixture")
             {
                 // Fixture tool: no fixture is loaded; a new vanilla game is started and saved inside the run profile.
@@ -981,6 +981,121 @@ namespace KingmakerFlight.RuntimeHarness
                 "copy-back: the carrier's own current value read and written back unchanged", u => u.FlyHeight);
             yield return ForeignAssignment(unit, "marked-bits", "interruption: an independent write of exactly the product's marked carrier bits is never overridden; ownership is relinquished without a write or placement",
                 "independent: the product's marked bits for 3 m, computed by the harness", u => ScenarioChecks.ProductMarkedCarrier(HoldAltitude));
+
+            // A second setter callback inside the product's own write, ahead of its store (R3-F3, before-store ordering).
+            yield return NestedBeforeStore(unit, "nested-climb", false);
+            yield return NestedBeforeStore(unit, "nested-landing", true);
+        }
+
+        /// <summary>
+        /// The harness's own prefix on UnitEntityData.set_FlyHeight, ordered after the product's prefix (Priority.Last): when
+        /// armed for one unit and the exact bits of the product's outer write, it reads the still-current carrier and assigns
+        /// exactly that value back through the setter once, from inside the outer call and before the outer call stores.
+        /// </summary>
+        private static class NestedCopyBack
+        {
+            internal static UnitEntityData Target;
+            internal static string OuterBits;
+            internal static bool Armed;
+            internal static int Fired;
+            internal static float Copied;
+
+            internal static void Prefix(UnitEntityData __instance, float value)
+            {
+                if (!Armed || __instance != Target || ScenarioChecks.BitsHex(value) != OuterBits) return;
+                Armed = false;
+                Fired++;
+                Copied = __instance.FlyHeight;
+                __instance.FlyHeight = Copied;
+            }
+        }
+
+        /// <summary>
+        /// Pro's before-store reproducer, native (stages "{label}-takeoff", "{label}-handoff", "{label}-cleanup"): at the
+        /// product's marked 3 m, the product is asked to climb to 5 m (or to land, the outer value then being zero); the
+        /// harness's callback ahead of the outer store copies the marked 3 m back. Recorded: the setter's patch order, the
+        /// callback's firing and copied bits, the product's result, its withheld stores, the carrier bits right after and
+        /// after a later landing request, a tick and frames, ownership and every placement from the request on.
+        /// </summary>
+        private IEnumerator NestedBeforeStore(UnitEntityData unit, string label, bool landing)
+        {
+            WriterTrace.Stage(label + "-takeoff");
+            bool ready = false;
+            yield return Airborne(unit, HoldAltitude, label, ok => ready = ok);
+            if (!ready) yield break;
+            string marked = Bits(ScenarioChecks.ProductMarkedCarrier(HoldAltitude));
+            var handoff = new JObject { ["variant"] = landing ? "landing (outer value 0)" : "climb to 5 m (outer value the marked 5 m)" };
+            bool precondition = product.OwnedCount == 1 && product.OwnedAltitude(unit) == HoldAltitude && Bits(unit.FlyHeight) == marked;
+            handoff["carrierBeforeBits"] = Bits(unit.FlyHeight);
+            Check("interruption precondition (" + label + " request): owned by the product at 3 m with exactly its marked carrier bits", precondition, handoff);
+            if (!precondition) yield break;
+
+            MethodInfo setter = typeof(UnitEntityData).GetProperty(nameof(UnitEntityData.FlyHeight)).GetSetMethod(true);
+            var callback = new HarmonyMethod(typeof(NestedCopyBack).GetMethod(nameof(NestedCopyBack.Prefix), BindingFlags.Static | BindingFlags.NonPublic)) { prioritiy = Priority.Last };
+            WriterTrace.Stage(label + "-handoff");
+            int withheldBefore = product.CarrierStoresWithheld, gatedBefore = product.CarrierStoresGated;
+            string refusal = null;
+            bool landReturned = false;
+            NestedCopyBack.Target = unit;
+            NestedCopyBack.OuterBits = Bits(landing ? 0f : ScenarioChecks.ProductMarkedCarrier(5f));
+            NestedCopyBack.Fired = 0;
+            harnessCarrierWrite = ScenarioChecks.ProductMarkedCarrier(HoldAltitude); // the copied-back value is the harness's writer's
+            harmony.Patch(setter, callback, null);
+            try
+            {
+                Patches info = harmony.GetPatchInfo(setter);
+                handoff["setterPrefixOrder"] = info == null ? null : new JArray(info.Prefixes.OrderByDescending(p => p.priority).ThenBy(p => p.index).Select(p => p.owner + " (priority " + p.priority + ")"));
+                handoff["setterTranspilers"] = info == null ? null : new JArray(info.Transpilers.Select(p => p.owner));
+                NestedCopyBack.Armed = true;
+                if (landing) landReturned = product.Land(unit);
+                else refusal = product.TrySetAltitude(unit, 5f);
+            }
+            finally
+            {
+                NestedCopyBack.Armed = false;
+                harmony.Unpatch(setter, HarmonyPatchType.Prefix, harmony.Id);
+            }
+
+            string carrierAfter = Bits(unit.FlyHeight);
+            int withheld = product.CarrierStoresWithheld - withheldBefore, gated = product.CarrierStoresGated - gatedBefore;
+            int ownedAfter = product.OwnedCount;
+            bool reportedSuccess = landing ? landReturned : refusal == null;
+            handoff["callbackFired"] = NestedCopyBack.Fired;
+            handoff["copiedBits"] = Bits(NestedCopyBack.Copied);
+            handoff["productResult"] = landing ? (JToken)landReturned : refusal;
+            handoff["productStoresWithheld"] = withheld;
+            handoff["setterStoresGated"] = gated;
+            handoff["carrierAfterBits"] = carrierAfter;
+            handoff["ownedAfter"] = ownedAfter;
+            handoff["ownedAltitudeAfter"] = product.OwnedAltitude(unit);
+            for (int frame = 0; frame < 5; frame++) yield return null;
+            yield return Seconds(0.5f);
+            bool laterLand = product.Land(unit);
+            yield return Seconds(0.5f);
+            string carrierLater = Bits(unit.FlyHeight);
+            Dictionary<string, int> writers = WriterTrace.Counts(label + "-handoff");
+            int placements = ScenarioChecks.WriterCount(writers, ScenarioChecks.ProductPlacement);
+            handoff["laterLandReturned"] = laterLand;
+            handoff["carrierLaterBits"] = carrierLater;
+            handoff["productPlacements"] = placements;
+            handoff["writers"] = Writers(writers);
+            handoff["after"] = NativeProbe.Unit(unit, product);
+            stages.Add(new JObject { ["label"] = label + "-handoff", ["handoff"] = handoff });
+            Check("interruption: a nested copy-back before the store of the product's " + (landing ? "landing" : "climb") + " keeps the foreign bits; no success, placement or later restoration",
+                ScenarioChecks.NestedBeforeStoreKept(NestedCopyBack.Fired, Bits(NestedCopyBack.Copied), marked, carrierAfter, reportedSuccess, withheld, ownedAfter, laterLand, carrierLater, placements), handoff);
+
+            WriterTrace.Stage(label + "-cleanup");
+            bool cleaned = product.OwnedCount == 0 && RestoreHarnessCarrier();
+            if (!cleaned)
+            {
+                harnessCarrierWrite = null;
+                if (product.OwnedCount > 0) product.Land(unit);
+            }
+
+            yield return Seconds(0.5f);
+            JObject after = NativeProbe.Unit(unit, product);
+            stages.Add(new JObject { ["label"] = label + "-cleanup", ["harnessRestored"] = cleaned, ["after"] = after });
+            Check(label + " cleanup: the unit is grounded and unowned afterwards", ScenarioChecks.Grounded(F(after["flyHeight"]), F(after["entityAboveSurface"])) && product.OwnedCount == 0, after);
         }
 
         /// <summary>

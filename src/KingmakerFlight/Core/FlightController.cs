@@ -252,10 +252,34 @@ namespace KingmakerFlight.Core
                 return;
             }
 
+            // Another writer's call on the unit Flight is writing now: its bits decide whether Flight's own store, still to
+            // come in this invocation, may proceed (AllowCarrierStore).
+            if (selfWrite != null && string.Equals(selfWrite.UnitId, unitId, StringComparison.Ordinal)) selfWrite.ForeignBits = Bits(value);
             if (!owned.TryGetValue(unitId, out FlightRecord record)) return;
             ForeignWritesObserved++;
             if (!record.ForeignWriteSeen.HasValue) record.ForeignWriteSeen = value;
         }
+
+        /// <summary>
+        /// The setter's store gate, asked inside every setter invocation immediately before it stores the value, after every
+        /// callback that runs ahead of the store (any prefix, whatever its order). False only for this controller's own
+        /// store, while its write is in progress, when the most recent call by another writer observed on that unit during
+        /// the write carried different bits: that value was stored first, and storing Flight's would overwrite it. The
+        /// other writer's bits then stay in the carrier, nothing is written back and the write reports a takeover
+        /// (<see cref="ObserveCarrierWrite"/> marked the record). Every other store proceeds: another writer's, and Flight's
+        /// own when no other writer called or the other writer stored exactly Flight's bits (the carrier then holds them).
+        /// </summary>
+        public bool AllowCarrierStore(string unitId, float value)
+        {
+            SelfWrite self = selfWrite;
+            if (self == null || unitId == null || !string.Equals(self.UnitId, unitId, StringComparison.Ordinal) || Bits(value) != self.Bits) return true;
+            if (!self.ForeignBits.HasValue || self.ForeignBits.Value == self.Bits) return true;
+            CarrierStoresWithheld++;
+            return false;
+        }
+
+        /// <summary>Stores of Flight's own value withheld by <see cref="AllowCarrierStore"/> to keep another writer's value.</summary>
+        public int CarrierStoresWithheld { get; private set; }
 
         /// <summary>This controller's own carrier write: one setter invocation, recognised by <see cref="ObserveCarrierWrite"/>.</summary>
         private void WriteOwn(IFlightBody body, float value)
@@ -274,6 +298,9 @@ namespace KingmakerFlight.Core
 
         private static int Bits(float value) => BitConverter.ToInt32(BitConverter.GetBytes(value), 0);
 
+        /// <summary>The exact IEEE-754 bits of a carrier value.</summary>
+        public static int FloatBits(float value) => Bits(value);
+
         private sealed class SelfWrite
         {
             public SelfWrite(string unitId, int bits)
@@ -285,6 +312,9 @@ namespace KingmakerFlight.Core
             public string UnitId { get; }
             public int Bits { get; }
             public bool Reported { get; set; }
+
+            /// <summary>The bits of the most recent other-writer call on this unit during the write.</summary>
+            public int? ForeignBits { get; set; }
         }
 
         /// <summary>

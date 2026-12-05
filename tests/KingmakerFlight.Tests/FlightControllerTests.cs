@@ -64,9 +64,30 @@ namespace KingmakerFlight.Tests
         /// <summary>The native setter hook: sees every carrier write, the controller's own and any other writer's.</summary>
         public System.Action<string, float> SetterHook { get; set; }
 
+        /// <summary>The setter's store gate (the transpiled check immediately before the store); null stores always.</summary>
+        public System.Func<string, float, bool> StoreGate { get; set; }
+
+        /// <summary>Stores the gate withheld.</summary>
+        public int StoresWithheld { get; private set; }
+
+        /// <summary>
+        /// Runs once inside the next controller write, after the hook observed it and before the value is stored (another
+        /// component's setter callback ordered after Flight's prefix, which reaches the store gate only afterwards).
+        /// </summary>
+        public System.Action BeforeSetterStore { get; set; }
+
         public void WriteCarrier(float metres)
         {
             SetterHook?.Invoke(Id, metres);
+            System.Action prefix = BeforeSetterStore;
+            BeforeSetterStore = null;
+            prefix?.Invoke();
+            if (StoreGate != null && !StoreGate(Id, metres))
+            {
+                StoresWithheld++;
+                return;
+            }
+
             if (FailWritesAfterEffect > 0)
             {
                 FailWritesAfterEffect--;
@@ -117,6 +138,12 @@ namespace KingmakerFlight.Tests
         public void HookedAssignment(float metres)
         {
             SetterHook?.Invoke(Id, metres);
+            if (StoreGate != null && !StoreGate(Id, metres))
+            {
+                StoresWithheld++;
+                return;
+            }
+
             nativeHeight = metres;
         }
 
@@ -724,6 +751,7 @@ namespace KingmakerFlight.Tests
         {
             var body = new FakeBody(id, surface);
             body.SetterHook = controller.ObserveCarrierWrite;
+            body.StoreGate = controller.AllowCarrierStore;
             return body;
         }
 
@@ -856,6 +884,86 @@ namespace KingmakerFlight.Tests
             Assert.True(!controller.Land(body), "the landing is not reported as restored");
             Assert.Equal(placements, body.Placements, "no placement after the restore write was copied back");
             Assert.Equal(0, controller.OwnedCount, "relinquished");
+        }
+
+        public static void ANestedCopyBackBeforeTheStoreOfAClimbKeepsTheForeignBits()
+        {
+            // Pro's reproducer: at Flight's marked 3 m, request 5 m; a second setter callback, running before the outer
+            // setter stores 5, reads the still-current marked 3 and writes exactly that back once.
+            var events = new List<FlightEvent>();
+            var controller = NewController(events);
+            var body = Hooked(controller, "ranger", 2f);
+            Assert.Null(controller.TryTakeOff(body, 3f), "the ordinary takeoff");
+            int marked3 = FlightController.FloatBits(FlightController.CarrierValue(3f));
+            int placements = body.Placements, writes = body.Writes;
+            body.BeforeSetterStore = () => body.HookedAssignment(body.NativeHeight);
+
+            string refusal = controller.TrySetAltitude(body, 5f);
+
+            Assert.Equal(marked3, FlightController.FloatBits(body.NativeHeight), "the final carrier holds the foreign copy-back bits, not Flight's 5 m");
+            Assert.True(refusal != null && refusal.Contains("another writer"), "the climb is not reported as successful: " + refusal);
+            Assert.Equal(1, body.StoresWithheld, "Flight's own store was withheld");
+            Assert.Equal(writes, body.Writes, "Flight stored nothing");
+            Assert.Equal(placements, body.Placements, "no placement after the takeover");
+            Assert.Equal(0, controller.OwnedCount, "relinquished");
+            Assert.True(!controller.Land(body), "no later landing");
+            controller.Tick();
+            controller.ReleaseAll(ReleaseReason.Unloaded);
+            Assert.Equal(marked3, FlightController.FloatBits(body.NativeHeight), "no later Flight restoration over the foreign bits");
+            Assert.Equal(placements, body.Placements, "still no placement");
+            Assert.Contains("during Flight's altitude change", events[events.Count - 1].Detail, "recorded as a takeover during the write");
+        }
+
+        public static void ANestedCopyBackBeforeTheStoreOfALandingKeepsTheForeignBits()
+        {
+            // The landing analogue: the outer value is the zero baseline, the copy-back is the marked 3 m.
+            var controller = NewController();
+            var body = Hooked(controller, "ranger", 2f);
+            Assert.Null(controller.TryTakeOff(body, 3f), "the ordinary takeoff");
+            int marked3 = FlightController.FloatBits(FlightController.CarrierValue(3f));
+            int placements = body.Placements, writes = body.Writes;
+            body.BeforeSetterStore = () => body.HookedAssignment(body.NativeHeight);
+
+            Assert.True(!controller.Land(body), "the landing is not reported as restored");
+
+            Assert.Equal(marked3, FlightController.FloatBits(body.NativeHeight), "the final carrier holds the foreign bits, not Flight's zero");
+            Assert.Equal(1, body.StoresWithheld, "Flight's restore store was withheld");
+            Assert.Equal(writes, body.Writes, "Flight stored nothing");
+            Assert.Equal(placements, body.Placements, "no placement");
+            Assert.Equal(0, controller.OwnedCount, "relinquished");
+            controller.Tick();
+            Assert.True(!controller.Land(body), "nothing left to land");
+            controller.ReleaseAll(ReleaseReason.Unloaded);
+            Assert.Equal(marked3, FlightController.FloatBits(body.NativeHeight), "no later restoration over the foreign bits");
+            Assert.Equal(placements, body.Placements, "still no placement");
+        }
+
+        public static void ANestedWriteOfFlightsOwnBitsBeforeTheStoreLetsThatStoreProceed()
+        {
+            // The other writer stored exactly Flight's bits: Flight's store changes nothing, so it is not withheld, and the
+            // write is still another writer's (no placement, no success).
+            var controller = NewController();
+            var body = Hooked(controller, "ranger", 2f);
+            controller.TryTakeOff(body, 3f);
+            int placements = body.Placements;
+            body.BeforeSetterStore = () => body.HookedAssignment(FlightController.CarrierValue(5f));
+            Assert.True(controller.TrySetAltitude(body, 5f) != null, "not reported as successful");
+            Assert.Equal(0, body.StoresWithheld, "nothing withheld");
+            Assert.Equal(FlightController.FloatBits(FlightController.CarrierValue(5f)), FlightController.FloatBits(body.NativeHeight), "the carrier holds those bits");
+            Assert.Equal(placements, body.Placements, "no placement");
+            Assert.Equal(0, controller.OwnedCount, "relinquished");
+        }
+
+        public static void TheStoreGateNeverWithholdsAnotherWritersStoreOrAnOrdinaryWrite()
+        {
+            var controller = NewController();
+            var body = Hooked(controller, "ranger", 2f);
+            Assert.Null(controller.TryTakeOff(body, 3f), "an ordinary takeoff stores");
+            Assert.Null(controller.TrySetAltitude(body, 4f), "an ordinary change stores");
+            Assert.True(controller.Land(body) && body.Grounded, "an ordinary landing stores");
+            Assert.True(controller.AllowCarrierStore("ranger", 7f), "another writer's store outside Flight's write proceeds");
+            Assert.Equal(0, body.StoresWithheld, "nothing withheld");
+            Assert.Equal(0, controller.CarrierStoresWithheld, "nothing withheld by the controller");
         }
 
         public static void AWriteToASecondOwnedUnitDuringFlightsWriteIsForeignForThatUnit()

@@ -104,13 +104,25 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
     saw such a call places nothing and reports a refusal, not success. Flight then yields on its next tick, landing,
     altitude change or release: it writes and places nothing, and the foreign value stays (also while a landing's
     placement is pending). Takeoff and every control command except landing are refused while the hook is not ready
-    (installed with inlining verifiably disabled), so flight never runs on attribution by value alone.
+    (prefix and store gate installed, inlining verifiably disabled), so flight never runs on attribution by value alone.
+  - *Store gate (before-store ordering).* Another writer can call the setter from inside Flight's own setter call
+    before the outer call stores: a callback running ahead of the store (another prefix, in any order relative to
+    Flight's) reads the still-current carrier and writes it back. That nested value is stored first, so the outer
+    store of Flight's value would overwrite it. A Harmony transpiler therefore places a gate in the setter's body,
+    immediately before its single store of the backing field: `FlightController.AllowCarrierStore`. The body runs
+    after every prefix, so the gate sees every such nested call. It withholds only Flight's own store, while Flight's
+    write is in progress, when the most recent other-writer call on that unit during the write carried different bits.
+    The foreign bits stay in the carrier, nothing is written back, and the write reports the takeover as above (no
+    placement, no success, no later restoration). Every other store proceeds: another writer's, and Flight's own when
+    no other writer called or the other writer stored exactly Flight's bits. A callback running after the store (a
+    postfix) writes after Flight, and its value stays without a gate. The hook is ready only when the gate was placed
+    ahead of exactly one store and Harmony lists both patches.
   - *Hook removal.* Removal is part of unload success (`CarrierHookLifecycle`, `UnloadSequence`). The loader's unload
     is refused while any release is pending, since the hook stays to attribute writes until releases finish. After
-    that it is refused until Flight's own prefix (this owner, this method) is confirmed absent from the setter's
-    Harmony patch record. A removal that threw, or whose presence cannot be read, leaves the hook "removal not
+    that it is refused until Flight's own patches (prefix and store-gate transpiler, this owner) are confirmed absent
+    from the setter's Harmony patch record. A removal that threw, or whose presence cannot be read, leaves the hook "removal not
     confirmed": new flight stays unavailable, the refusal can be retried, and a later attempt succeeds only once the
-    prefix is confirmed absent. A hook that was never installed is reported as absent, distinct from an uncertain
+    patches are confirmed absent. A hook that was never installed is reported as absent, distinct from an uncertain
     removal.
 
   Native evidence on DATA: before the marker (run `20261205T060255Z`), a direct assignment of exactly 3 m over
@@ -121,5 +133,7 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   control. **Remaining limits:** a write that bypasses the property setter (reflection or IL storing directly into
   the private compiler-generated backing field) is seen only if it changes the bits; a caller compiled before Flight
   loaded (none in the game's own code: its three callers run only in gameplay) would keep an inlined copy of the
-  setter; a runtime other than Mono, or an unrecognised method layout, leaves the hook not ready and flight refused.
+  setter; a runtime other than Mono, or an unrecognised method layout or setter body, leaves the hook not ready and
+  flight refused. With several other writers nested inside one Flight write, the gate keeps the most recent one's bits
+  only when they differ from Flight's (the carrier always ends on another writer's value, never Flight's over it).
   A save holds the marked value (see `docs/CONTROLS.md` on B: land before saving).

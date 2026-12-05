@@ -70,6 +70,12 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Carrier writes by other writers the product observed on units it owns.</summary>
         public int ForeignWritesObserved => (int)api.GetProperty("ForeignWritesObserved").GetValue(null, null);
 
+        /// <summary>Stores the product's transpiled setter gate saw (any unit, any writer).</summary>
+        public int CarrierStoresGated => (int)api.GetProperty("CarrierStoresGated").GetValue(null, null);
+
+        /// <summary>The product's own stores its gate withheld to keep another writer's value.</summary>
+        public int CarrierStoresWithheld => (int)api.GetProperty("CarrierStoresWithheld").GetValue(null, null);
+
         public string TryTakeOff(UnitEntityData unit, float altitude) => (string)Call("TryTakeOff", unit, altitude);
 
         public string TrySetAltitude(UnitEntityData unit, float altitude) => (string)Call("TrySetAltitude", unit, altitude);
