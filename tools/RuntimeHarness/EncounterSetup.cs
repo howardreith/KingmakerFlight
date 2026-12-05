@@ -36,6 +36,7 @@ namespace KingmakerFlight.RuntimeHarness
         private readonly List<UnitEntityData> encounterUnits = new List<UnitEntityData>();
         private readonly Dictionary<UnitEntityData, int> raisedHitPoints = new Dictionary<UnitEntityData, int>();
         private bool? turnBasedBefore;
+        private TutorialState? tutorialsBefore;
         private AttackLog attackLog;
 
         /// <summary>
@@ -147,12 +148,22 @@ namespace KingmakerFlight.RuntimeHarness
             foreach (UnitEntityData unit in units.Where(u => u != null && !u.Destroyed)) unit.Descriptor.Damage = 0;
         }
 
-        /// <summary>Turns on the native turn-based setting (captured first, restored at teardown).</summary>
+        /// <summary>
+        /// Turns on the native turn-based setting and turns tutorials off, both captured first and restored at teardown.
+        /// The game's first turn-based combat otherwise opens a full-screen tutorial, which holds the game in its escape-menu
+        /// mode, and turn-based combat does not tick there (run 20261205T212512Z).
+        /// </summary>
         private void EnableTurnBased()
         {
             SettingsEntityBool setting = SettingsRoot.Instance.EnableTurnBasedMode;
             if (!turnBasedBefore.HasValue) turnBasedBefore = setting.CurrentValue;
             if (!setting.CurrentValue) setting.CurrentValue = true;
+            SettingsEntityDropdownEnumTutorial tutorials = SettingsRoot.Instance.TutorialMessages;
+            if (tutorials != null)
+            {
+                if (!tutorialsBefore.HasValue) tutorialsBefore = tutorials.CurrentValue;
+                if (tutorials.CurrentValue != TutorialState.Off) tutorials.CurrentValue = TutorialState.Off;
+            }
         }
 
         /// <summary>The game's StartCombat action between one enemy and the party (memory both ways, awake, no ambush).</summary>
@@ -335,6 +346,12 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             record["partyHitPointsRestored"] = restored;
+            if (tutorialsBefore.HasValue && SettingsRoot.Instance.TutorialMessages != null)
+            {
+                SettingsRoot.Instance.TutorialMessages.CurrentValue = tutorialsBefore.Value;
+                record["tutorialsRestoredTo"] = tutorialsBefore.Value.ToString();
+            }
+
             if (turnBasedBefore.HasValue)
             {
                 SettingsRoot.Instance.EnableTurnBasedMode.CurrentValue = turnBasedBefore.Value;
