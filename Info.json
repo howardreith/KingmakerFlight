@@ -1,0 +1,11 @@
+{
+  "Id": "KingmakerFlight",
+  "DisplayName": "Kingmaker Flight (experimental)",
+  "Author": "Howie Reith",
+  "Version": "0.0.1",
+  "ManagerVersion": "0.31.1",
+  "GameVersion": "2.1.7",
+  "AssemblyName": "KingmakerFlight.dll",
+  "EntryMethod": "KingmakerFlight.Main.Load",
+  "Requirements": []
+}

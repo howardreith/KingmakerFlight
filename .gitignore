@@ -1,0 +1,16 @@
+# build output
+bin/
+obj/
+artifacts/
+*.user
+.vs/
+# local machine configuration (game paths) and private native evidence
+local.props
+*.local.json
+evidence-private/
+# never commit game/reference binaries, saves or raw logs
+references/*.dll
+*.zks
+Player.log
+output_log.txt
+GamePath.props

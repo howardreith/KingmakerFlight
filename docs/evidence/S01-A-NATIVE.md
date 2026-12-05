@@ -1,0 +1,227 @@
+# S01-A native evidence
+
+Sanitized record of the Sprint 1 PR A native runs on DESKTOP. Full evidence (full-resolution screenshots, transition
+videos, timelines, logs, owner inventories) stays in the lab's local `evidence\native\<runId>` folders; nothing here
+contains raw logs, save data or personal paths. Reduced stills from run `20261128T055509Z` (commit `ff0a553`) are in `s01a/` (each captioned
+with its run ID and product DLL hash). Every run used the disposable, profile-isolated game copy and the owner-supplied,
+mod-free development fixture (Human Ranger, Valerie, Linzi, Amiri; `SpiderCave` area). Combat mode: none (the party
+was out of combat; real time). Turn-based combat is not exercised in PR A.
+
+The controller's `native` gate (`-Scenario s01a-elevation`, which also runs the `s01a-teardown` abort scenario) prints
+the same record (checks, problems, stage observations, writer trace, hold, sweep, stills, input, teardown, runtime
+identity, restoration) for the candidate it ran on; its log is the authoritative record for that candidate. The runs
+below are developer runs, each labelled with the commit and builds it actually used; none of them stands in for a
+later candidate's gate receipt.
+
+## Run history (PR A native runs, in order)
+
+| Run | Commit | Product DLL | Outcome | Owner state |
+|---|---|---|---|---|
+| `20261128T041754Z` | `b9efaff` | `b36af6ba…` | Launcher stopped in its inventory step (PowerShell serialization defect); nothing staged or launched | unchanged |
+| `20261128T041956Z` | `b9efaff` | `b36af6ba…` | **Isolation incident, stopped by the supervisor.** The copy's `app.info` still named `Owlcat Games`, so Unity wrote its player log to the owner's `output_log.txt` (a log the game rewrites on every launch). Saves, settings registry, Steam remote mirror and the live installation were unchanged. The previous log content (70,006 bytes) was not backed up and could not be restored. Fixed in `bd634b2`. | `output_log.txt` overwritten |
+| `20261128T042409Z` | `bd634b2` | `b36af6ba…` | Fixture load failed (`Game.LoadGameFromMainMenu` skips base mechanics); fixed in `f6a5e0b` | unchanged |
+| `20261128T043242Z` | `f6a5e0b` | `b36af6ba…` | **Real OS input passed** (record `s01a/real-input-20261128T043242Z.json`); reach checks failed only because neither unit held a melee weapon | unchanged |
+| `20261128T043446Z` – `20261128T044418Z` | `84b6979` – `b4f1ac7` | `b36af6ba…` | All product checks of the round-1 candidate passed; real input not run (foreground refused) | unchanged |
+| `20261128T051743Z` | `be1e694` | `48ebfd13…` | All checks of the round-1 corrections passed **including real input** (record `s01a/real-input-20261128T051743Z.json`) | unchanged |
+| `20261128T051934Z` – `20261128T052624Z` | `f598496` – `81ef85b` | `48ebfd13…` | All checks passed (elevation and teardown scenarios); real input not run | unchanged |
+| `20261128T055441Z` | `ff0a553` | `4fb7a219…` | Stopped at staging: the new loader-settings baseline had not been recorded yet; recovered (`leak=False`) after re-preparing the copy | unchanged |
+| `20261128T055509Z`, `20261128T055631Z` | `ff0a553` | `4fb7a219…` | Round-2 corrections (harness `d0b5e012…`): all elevation checks passed **including real input** (atomic `SendInput` pairs, record `s01a/real-input-20261128T055509Z.json`); teardown proof passed (below) | unchanged |
+| `20261128T055831Z`, `20261128T055957Z` | `038f771` | `4fb7a219…` | Gate receipt of the round-3 candidate (harness `038eff8e…`): every check passed; real input **not_run** (foreground refused); teardown proof passed | unchanged |
+
+Real input: the harness sends OS key events only while the game window holds the Windows foreground and never sends
+input to another application. On the unattended desktop another application often held the foreground and Windows
+refused the request, so those runs record real input as `not_run`.
+
+## Developer run `20261128T055509Z-s01a-elevation` (commit `ff0a553`, harness `d0b5e012…`)
+
+Scenario `s01a-elevation` · verdict **pass** (status passed, real input pass) · candidate `ff0a55343f1635e04193278397bc1e646856c4cb` (clean: True) · product DLL SHA-256 `4fb7a219a0e76ac558b44ca859b2a876116e8ac89bc492ce7543f1a362ab40c2` (MVID `421afb37-40da-4dfe-80ea-fb2e80951c61`) · harness SHA-256 `d0b5e012c3e4b7a78be74c1d40fb82dc27af9ee1c740866a445dd3779f04f67d` · fixture SHA-256 `3405d7c813668ad6…` · game exit code 0, terminated by launcher: False
+
+### Environment and runtime identity (measured at launch)
+
+- Disposable copy: Kingmaker.exe `94a779c5423199fc…`, Assembly-CSharp `3b6450ffec440e29…`, UMM runtime 0.33.2.0, Harmony12 1.2.0.1, app ID 640820, app.info company KMFlightTest; windowed 1600x900.
+- Area `SpiderCave` (`b10e86516b6437d45a629931c30936fe`), mode Default, in combat: False, turn-based combat: False.
+- Flyer **Valerie** (Valerie_Companion, HumanRace, corpulence 0.5); reference unit **Amiri**.
+
+### Isolation (resolved in-process) and restoration
+
+- `unityPersistentDataPath` → test identity (KMFlightTest)
+- `unityConsoleLogPath` → run evidence folder
+- `gamePersistentDataPath` → run-owned profile
+- `savePath` → run-owned profile
+- `areaCache` → run-owned profile
+- Steam remote-storage replication blocked: Initialize, PullUpdates, RegisterSave, DeleteSave; save upload enabled: False.
+- Owner inventory (profile tree, registry key, Steam remote mirror, live install Mods/loader/root), exact comparison: digest before `1bd900c0cf8beb2b…`, after `1bd900c0cf8beb2b…`; leak False; differences 0; repaired 0; copy Mods emptied True; clean True.
+
+### Checks
+
+| Result | Check |
+|---|---|
+| PASS | product loaded and enabled |
+| PASS | fixture is inside the isolated profile |
+| PASS | real input: atomic OS Space presses delivered to the game reach its native pause binding |
+| PASS | grounded move (before-flight): native move order moved, stopped near its target and stayed on sampled ground |
+| PASS | baseline: flyer is grounded (carrier 0, entity on its surface) |
+| PASS | baseline: ally is within native melee reach of the flyer |
+| PASS | raised: takeoff accepted and carrier, entity and view measured at the requested altitude |
+| PASS | raised: rendered model lifted with the entity (not a view-only offset) |
+| PASS | raised: grounded ally unaffected |
+| PASS | hold: idle unit stayed put at the measured owned altitude for 6 s (no drift, snap or competing writer) |
+| PASS | sweep: every labelled altitude was accepted and measured at that height |
+| PASS | attack query: native IsReach changes with mechanical altitude; reciprocal at every point; in reach at 0.5 m, not at 8 m |
+| PASS | pre-landing: return to 3 m accepted and measured |
+| PASS | landed: landing completed; carrier 0, entity on its surface, nothing owned |
+| PASS | landed: native melee reach restored |
+| PASS | grounded move (after-landing): native move order moved, stopped near its target and stayed on sampled ground |
+| PASS | interruption precondition (disable): takeoff accepted and measured at 4 m |
+| PASS | interruption: disabling the mod while airborne lands the unit |
+| PASS | interruption: re-enabled cleanly |
+| PASS | interruption precondition (fault): takeoff accepted and measured at 4 m |
+| PASS | interruption: a fault during a product write releases the unit to the ground |
+| PASS | interruption precondition (foreign): takeoff accepted and measured at 3 m |
+| PASS | interruption: a foreign height writer is never overridden; ownership is relinquished |
+| PASS | interruption precondition (area-unload): takeoff accepted and measured at 3 m |
+| PASS | interruption: area unload while airborne released this unit; reloaded unit grounded and unowned |
+| PASS | repeat: five measured takeoff/land cycles end grounded with nothing owned |
+
+Real input: **pass**.
+
+### Flyer observations at the visual stages (metres)
+
+| Stage | Carrier (FlyHeight) | Entity Y | View Y | Entity−view | Surface Y | Entity above surface | Model lowest above surface | Overhead clearance (ground / any layer) | Nav anchor Y | Owned altitude |
+|---|---|---|---|---|---|---|---|---|---|---|
+| before | 0.000 | 0.276 | 0.276 | 0.0000 | 0.275 | 0.001 | -0.120 | - / - | 0.276 | - |
+| raised | 3.000 | 3.275 | 3.275 | 0.0000 | 0.275 | 3.000 | 2.892 | - / - | 3.275 | 3.000 |
+| restored | 0.000 | 0.275 | 0.275 | 0.0000 | 0.275 | -0.000 | -0.112 | - / - | 0.275 | - |
+
+Grounded control (Amiri): carrier 0.000, entity above surface 0.000 before; 0.000 while the flyer was raised.
+
+Hold: 171 frames over 6.0 s, unit moving: False, max entity displacement 0.00000 m, max view displacement 0.00000 m, max entity−view 0.00000 m, height above the measured surface 3.000–3.000 m (0 frames without ground), max carrier error 0.00000, owned altitude 3.0.
+
+Pre-landing return to 3 m: measured 3.000 m above the surface, carrier 3.000.
+
+Grounded move (before-flight): travelled 2.53 m, 0.06 m from target, 26 sampled frames, 0 without ground, max distance from surface 0.002 m, carrier 0.0.
+
+Grounded move (after-landing): travelled 2.50 m, 0.02 m from target, 27 sampled frames, 0 without ground, max distance from surface 0.001 m, carrier 0.0.
+
+### Writer trace (engine position writers that apply the carrier, by caller, per stage)
+
+| Stage | Writer ← caller | Calls |
+|---|---|---|
+| grounded-move-before | `UnitMovementAgentBase.Move <- Kingmaker.View.UnitMovementAgent.TickMovement` | 24 |
+| takeoff | `ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place` | 1 |
+| sweep | `ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place` | 10 |
+| landing | `ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place` | 1 |
+| grounded-move-after | `UnitMovementAgentBase.Move <- Kingmaker.View.UnitMovementAgent.TickMovement` | 25 |
+| interrupt-disable | `ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place` | 2 |
+| interrupt-fault | `ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place` | 2 |
+| interrupt-foreign | `ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place` | 1 |
+| interrupt-foreign | `ForcePlaceAboveGround <- KingmakerFlight.RuntimeHarness.ElevationScenario+<Interruptions>d__24.MoveNext` | 1 |
+| interrupt-area-unload | `ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place` | 2 |
+| cycles | `ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place` | 10 |
+
+No stage listed means no writer call in it (the 6 s hold made none).
+
+### Native melee query against altitude
+
+`IsReach` via `DistanceTo` → `GeometryUtils.MechanicsDistance`; both directions.
+
+| Altitude (m) | Measured above surface | Vertical (m) | Horizontal (m) | Mechanics distance (m) | Reach limit (m) | Flyer→ref | Ref→flyer |
+|---|---|---|---|---|---|---|---|
+| 0.5 | 0.500 | 0.51 | 1.30 | 1.30 | 1.61 | True | True |
+| 1.0 | 1.000 | 1.01 | 1.30 | 1.30 | 1.61 | True | True |
+| 1.5 | 1.500 | 1.51 | 1.30 | 1.30 | 1.61 | True | True |
+| 2.0 | 2.000 | 2.01 | 1.30 | 1.30 | 1.61 | True | True |
+| 3.0 | 3.000 | 3.01 | 1.30 | 1.51 | 1.61 | True | True |
+| 4.0 | 4.000 | 4.01 | 1.30 | 2.01 | 1.61 | False | False |
+| 5.0 | 5.000 | 5.01 | 1.30 | 2.51 | 1.61 | False | False |
+| 6.0 | 6.000 | 6.01 | 1.30 | 3.01 | 1.61 | False | False |
+| 8.0 | 8.000 | 8.01 | 1.30 | 4.01 | 1.61 | False | False |
+
+### Stills (full-resolution originals in the lab evidence folder)
+
+| Still | Bytes | SHA-256 | Committed reduction |
+|---|---|---|---|
+| 01-before.png | 2337804 | `0997f4b49edfda960cdc80c8ac00ae867d8e3928a63cf7feb033f6c9f1267b2b` | `s01a/20261128T055509Z-s01a-elevation-01-before.jpg` |
+| 02-elevated.png | 2336753 | `4118c50d80072c04bd5e81933fb46f4a7257a88e2a4fe6b16f624e3a5b86a0a5` | `s01a/20261128T055509Z-s01a-elevation-02-elevated.jpg` |
+| 03-elevated-6m.png | 2335022 | `c63461b5ab76129dd3093aca56d60b2191c3149db35dbd196b9475b7179dd5eb` | `s01a/20261128T055509Z-s01a-elevation-03-elevated-6m.jpg` |
+| 04-restored.png | 2337289 | `39608fdb8494949e4ec9c67d891d4064020f519852da6050a6700e89deb73ea6` | `s01a/20261128T055509Z-s01a-elevation-04-restored.jpg` |
+| 05-final.png | 2132710 | `f00c71d9119667a5625d598c2b4c0687e6b2553926f7b971159e09aabbdbec82` | - |
+
+Teardown: harness patches removed None; unit grounded and unowned: True.
+
+## Teardown proof: native run `20261128T055631Z-s01a-teardown`
+
+Scenario `s01a-teardown` on the same candidate: after the takeoff was measured at 3 m the
+scenario threw outside any product call with the next diagnostic read armed to fail. Verdict **pass**
+(status error, expected controlled abort). Teardown record: pre-cleanup observation `failed: harness injected diagnostic read failure`;
+plan: land through the product (the product held the flyer); product landing `done` (landed: True);
+after cleanup carrier 0.0, entity -0.0000 m above its surface,
+entity−view 0.0000 m, product records 0; grounded and released: **True**.
+Owner inventory: leak False, clean True; game exit code 0, terminated: False.
+
+## DATA continuation (2026-12-04)
+
+The sprint moved to the machine DATA (DESKTOP unreachable). DATA has the same qualified game build (Assembly-CSharp
+`3b6450ff…`); its disposable copy was created on DATA and validated file by file (45,006 files) before use; the copy's
+installed loader runtime is UMM 0.33.0.0 (`63e5baf7…`; DESKTOP's copy had 0.33.2) with Harmony12 1.2.0.1. Window
+messages, not SendInput, deliver keys (see `docs/VALIDATION.md`). The DESKTOP runs above remain the historical record
+for their own candidates; the `041956Z` output-log incident stays disclosed and is not erased by later clean runs.
+
+**Scope of the DATA evidence.** Serialized Flight-only operation: every DATA run held Flight's neutral reservation and
+lock from admission through restoration, and the other Kingmaker sessions on DATA (Gunslinger, Mounted Combat) held
+their native work while Flight announced it held the lane; their entrypoints do not participate in the reservation, so
+exclusion against them rests on that serialization plus Flight's process and lock checks (which end a run on any other
+game or loader process). The entry-script self-tests exercise admission and release against disposable separate-process
+contenders, not sibling labs.
+
+**Fixture on DATA.** The DESKTOP SpiderCave fixture is not available on DATA. At the owner's request a mod-free fixture
+was made by the supervised fixture tool `s00-make-fixture` (run `20261204T140913Z`, verdict passed, owner state
+unchanged): a new vanilla campaign in `JamandisMansionThroneroom` (prologue) with the pregenerated fighter as main
+character ("Flight Tester") and the pregenerated paladin recruited through the game's own recruitment and given a new
+`StandardFlail` (a copy of the fighter's weapon blueprint); both melee-armed, out of combat. Master SHA-256
+`964da49c…`. Five earlier tool runs (`134050Z`, `135323Z`, `135600Z`, `135850Z`, `140311Z`) failed while the tool was
+developed (game not entered, empty-handed recruits, save completion observed on the wrong object); each restored
+cleanly with owner state unchanged and released its reservation.
+
+**Gate receipt on candidate `002fdd6`** (product DLL `2df405fd…`, MVID `a61ca078-…`; controller `native` gate, 190 s):
+
+| Run | Scenario | Verdict | Notes |
+|---|---|---|---|
+| `20261204T141127Z` | `s01a-elevation` | **pass** | Every required check passed; window-message input **pass** (Space toggled the native pause and back while the game held the foreground). |
+| `20261204T141307Z` | `s01a-teardown` | **pass** | Controlled abort after a confirmed 3 m takeoff with the diagnostic read and first ownership-count read armed to fail; both injected failures observed; product landing ran; grounded and released. |
+| `20261204T141351Z` | `s01a-deadline` | **pass** | Airborne product record at the host's deadline; teardown released the unit before the outer cutoff. |
+
+All three: owner inventories compared exactly with no difference, copy Mods emptied and loader settings restored,
+Flight lock and reservation released, Unity test profile `…\LocalLow\KMFlightTest\Pathfinder Kingmaker` checked
+before launch.
+
+Measured on `20261204T141127Z` (fighter; reference unit the paladin with `StandardFlail`): surface Y 1.381; raised to
+3 m with carrier, entity and view at Y 4.381 (entity/view delta 0); 6 s hold over 194 frames with zero displacement and
+carrier error; altitude sweep 0.5–8 m each accepted and measured exactly; native `IsReach` in reach both ways at
+0.5–3 m (mechanics distance 1.3–1.5) and out of reach both ways at 4–8 m (2.0–4.0); landing restored carrier 0 and the
+surface; grounded move orders before flight (2.49 m, stopped 0.009 m from target) and after landing (2.50 m, 0.005 m);
+the writer trace attributes the takeoff and landing placements to `UnitFlightBody.Place`. Interruptions (disable,
+fault, foreign writer, area unload) and five takeoff/land cycles passed.
+
+Reduced DATA stills (960 px, captioned with run, stage, commit and product DLL) are in `s01a/DATA-20261204T151448Z-s01a-elevation-0[1-4]-*.jpg`, from the developer run of the round-2 corrections (`b4d75bf`, product DLL `798e747e…`; that run also passed the new airborne loader-unload step); the controller gate receipts of the submitted candidate are the authoritative record for it.
+
+Limitation: the throne room's pillars partly occlude the flyer in the raised stills (the raised model shows as the
+engine's occlusion silhouette); the measurements, not the framing, establish the elevation. Visual acceptance of the
+hover presentation remains the owner's.
+
+## Round-4 head on DATA (2026-12-05)
+
+The round-4 corrections (harness preconditions, cleanup retry, unload bookkeeping, the shared pause sequence, the
+stricter verdict) were run natively on `cc93a1f` (product DLL `0890cd05…`) in the isolated DATA copy:
+
+| Run | Scenario | Verdict |
+|---|---|---|
+| `20261205T022503Z` | s01a-elevation | passed: 35 of 35 checks; window-message input pass (toggle and back settled, no undo needed); summary `final` |
+| `20261205T022645Z` | s01a-teardown | passed: controlled abort, both injected failures observed, product landing completed |
+| `20261205T022721Z` | s01a-deadline | passed: deadline stop with the participant airborne, grounded teardown |
+
+The elevation run includes the new handoff-acquisition precondition (paused, owned at the carrier value, no pit part
+present), the harness cleanup yielding to the native writer, the refused-then-completed loader unload (teardown recorded
+the unload only after the second callback confirmed it), and the persisted writer trace the verdict now certifies:
+sweep 9 and return-to-3 m 1 placements, all by `UnitFlightBody.Place`, and no writer during the idle hold. Every run
+released its Flight lock and reservation; owner profile, registry, Steam mirror and live install were unchanged.

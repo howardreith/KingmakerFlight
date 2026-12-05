@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildToolsPath)\Microsoft.Common.props" Condition="Exists('$(MSBuildToolsPath)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{3F6C2B1E-8D4A-4E7B-9C2D-5A1B7E3F9D21}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>KingmakerFlight</RootNamespace>
+    <AssemblyName>KingmakerFlight</AssemblyName>
+    <TargetFrameworkVersion>v4.7</TargetFrameworkVersion>
+    <ResolveAssemblyReferenceIgnoreTargetFrameworkAttributeVersionMismatch>true</ResolveAssemblyReferenceIgnoreTargetFrameworkAttributeVersionMismatch>
+    <OutputPath>..\..\artifacts\bin\$(Configuration)\KingmakerFlight\</OutputPath>
+    <IntermediateOutputPath>..\..\artifacts\obj\$(Configuration)\KingmakerFlight\</IntermediateOutputPath>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <Target Name="RequireLocalGamePaths" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(KingmakerManagedDir)\Assembly-CSharp.dll')" Text="Kingmaker Managed directory not found ($(KingmakerManagedDir)); see GamePath.props.example." />
+    <Error Condition="!Exists('$(PinnedReferenceDir)\UnityModManager.dll')" Text="Pinned UnityModManager.dll is missing; build with scripts\Build.ps1." />
+    <Error Condition="!Exists('$(PinnedReferenceDir)\0Harmony12.dll')" Text="Pinned 0Harmony12.dll is missing; build with scripts\Build.ps1." />
+    <Exec Command="powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\..\scripts\Assert-PinnedReferences.ps1&quot; -ReferenceDirectory &quot;$(PinnedReferenceDir)&quot;" />
+  </Target>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="Assembly-CSharp"><HintPath>$(KingmakerManagedDir)\Assembly-CSharp.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Assembly-CSharp-firstpass"><HintPath>$(KingmakerManagedDir)\Assembly-CSharp-firstpass.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="0Harmony12"><HintPath>$(PinnedReferenceDir)\0Harmony12.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityModManager"><HintPath>$(PinnedReferenceDir)\UnityModManager.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(KingmakerManagedDir)\UnityEngine.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(KingmakerManagedDir)\UnityEngine.CoreModule.dll</HintPath><Private>False</Private></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="**\*.cs" Exclude="bin\**;obj\**" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Import Project="..\..\LoaderReferences.Final.targets" />
+</Project>

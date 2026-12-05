@@ -1,0 +1,1696 @@
+[CmdletBinding()]
+param()
+
+# Self-tests of the native-run transaction rules (scripts/runtime/FlightLab.Common.ps1) against disposable stand-ins:
+# a temporary lab, owner profile, owner installation, Steam userdata, sibling-lab lock, contender process (a uniquely named copy of PING.EXE)
+# and HKCU registry key. Never touches the real lab, game copy, owner state or registry settings. Emits PASS/FAIL lines
+# and a RESULT line.
+. (Join-Path $PSScriptRoot '..\..\scripts\runtime\FlightLab.Common.ps1')
+$ErrorActionPreference = 'Stop'
+
+$root = Join-Path ([IO.Path]::GetTempPath()) ('kmf-selftest-' + [guid]::NewGuid().ToString('N'))
+$registryName = 'KMFlightSelfTest\' + [guid]::NewGuid().ToString('N')
+$reservationMutex = 'Global\KingmakerNativeTest.SelfTest.' + [guid]::NewGuid().ToString('N')
+# The stand-in contender is PING.EXE under a name private to this run, so other processes on the machine (another
+# suite's PING, for instance) never count as contention here.
+$standInName = 'kmfcontender' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+$standInDirectory = Join-Path ([IO.Path]::GetTempPath()) ('kmf-standin-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Force -Path $standInDirectory | Out-Null
+$standIn = Join-Path $standInDirectory ($standInName + '.exe')
+Copy-Item -LiteralPath (Join-Path $env:WINDIR 'System32\PING.EXE') -Destination $standIn
+$results = New-Object System.Collections.Generic.List[string]
+$contenders = New-Object System.Collections.Generic.List[System.Diagnostics.Process]
+
+function New-FakeLab([string] $Name = 'lab') {
+    $lab = [pscustomobject]@{
+        Root = Join-Path $root "$Name"
+        GameCopy = Join-Path $root "$Name\game-copy\PathfinderKingmaker"
+        State = Join-Path $root "$Name\runtime-state"
+        Lock = Join-Path $root "$Name\runtime-state\flight-runtime.lock"
+        Journal = Join-Path $root "$Name\runtime-state\active-run.json"
+        ParamsBaseline = Join-Path $root "$Name\runtime-state\copy-params.baseline.xml"
+        CopyComplete = Join-Path $root "$Name\runtime-state\game-copy-complete.json"
+        Evidence = Join-Path $root "$Name\evidence\native"
+        Profiles = Join-Path $root "$Name\runtime-profiles"
+        Backups = Join-Path $root "$Name\runtime-backups"
+        Fixtures = Join-Path $root "$Name\fixtures"
+        OwnerInstall = Join-Path $root 'owner\install\Pathfinder Kingmaker'
+        OwnerData = Join-Path $root 'owner\LocalLow\Owlcat Games\Pathfinder Kingmaker'
+        OwnerRegistry = 'HKCU\Software\' + $registryName
+        TestData = Join-Path $root 'owner\LocalLow\KMFlightTest\Pathfinder Kingmaker'
+        SteamUserdata = Join-Path $root 'owner\steam\userdata'
+        ForeignLocks = @(Join-Path $root 'sibling\runtime-state\active-transaction.lock')
+        ProcessNames = @($standInName)
+        # The same convention as production, under a name and path private to this self-test run.
+        Reservation = [pscustomobject]@{ MutexName = $reservationMutex; RecordPath = Join-Path $root 'programdata\KingmakerNativeTest\reservation.v1.json' }
+    }
+    $loader = Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager'
+    foreach ($directory in @($lab.State, $lab.Evidence, $lab.Profiles, $lab.Backups, $loader, (Join-Path $lab.GameCopy 'Mods'),
+            (Join-Path $lab.OwnerInstall 'Mods\OwnerMod'), (Join-Path $lab.OwnerInstall 'Kingmaker_Data\Managed\UnityModManager'), (Join-Path $lab.OwnerData 'Saved Games'),
+            (Join-Path $lab.SteamUserdata '111\640820\remote'), (Join-Path $lab.SteamUserdata '222'), (Join-Path $root 'sibling\runtime-state'))) {
+        New-Item -ItemType Directory -Force -Path $directory | Out-Null
+    }
+    Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker.exe') -Value 'copy exe'
+    [IO.File]::WriteAllText((Join-Path $lab.GameCopy 'Kingmaker_Data\app.info'), "KMFlightTest`nPathfinder Kingmaker")
+    Set-Content -LiteralPath (Join-Path $loader 'Params.xml') -Value '<Param><ModParams /></Param>'
+    Copy-Item -LiteralPath (Join-Path $loader 'Params.xml') -Destination $lab.ParamsBaseline
+    Write-JsonFile $lab.CopyComplete ([ordered]@{ how = 'stand-in'; copy = [IO.Path]::GetFullPath($lab.GameCopy); copy_identity = (Get-CopyIdentityFingerprint $lab) })
+    Set-Content -LiteralPath (Join-Path $lab.OwnerInstall 'Kingmaker.exe') -Value 'owner exe'
+    Set-Content -LiteralPath (Join-Path $lab.OwnerInstall 'Mods\OwnerMod\Info.json') -Value '{}'
+    Set-Content -LiteralPath (Join-Path $lab.OwnerInstall 'Kingmaker_Data\Managed\UnityModManager\Params.xml') -Value '<owner params/>'
+    Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'owner player log'
+    Set-Content -LiteralPath (Join-Path $lab.OwnerData 'Saved Games\Manual_1.zks') -Value 'owner save'
+    Set-Content -LiteralPath (Join-Path $lab.SteamUserdata '111\640820\remote\Auto_1.zks') -Value 'remote save'
+    New-Item -Path ('HKCU:\Software\' + $registryName) -Force | Out-Null
+    Set-ItemProperty -Path ('HKCU:\Software\' + $registryName) -Name 'Screenmanager Resolution Width' -Value 1920
+    return $lab
+}
+
+function Stop-Contenders {
+    foreach ($process in $contenders) { if (-not $process.HasExited) { $process.Kill(); [void] $process.WaitForExit(5000) } }
+    $contenders.Clear()
+}
+
+function Start-Contender {
+    $process = Start-Process -FilePath $standIn -ArgumentList @('-n', '60', '127.0.0.1') -WindowStyle Hidden -PassThru
+    $contenders.Add($process)
+    Start-Sleep -Milliseconds 300
+    return $process
+}
+
+function Remove-FakeLab {
+    Stop-Contenders
+    if (Test-Path -LiteralPath $root) {
+        # Remove junctions and links without following them, then the tree.
+        Get-ChildItem -LiteralPath $root -Recurse -Force -Attributes ReparsePoint -ErrorAction SilentlyContinue | ForEach-Object { [IO.Directory]::Delete($_.FullName) }
+        Remove-Item -LiteralPath $root -Recurse -Force
+    }
+    Remove-Item -Path ('HKCU:\Software\' + $registryName) -Recurse -Force -ErrorAction SilentlyContinue
+    if (-not (Get-ChildItem -Path 'HKCU:\Software\KMFlightSelfTest' -ErrorAction SilentlyContinue)) { Remove-Item -Path 'HKCU:\Software\KMFlightSelfTest' -Force -ErrorAction SilentlyContinue }
+}
+
+function Test-Case([string] $Name, [scriptblock] $Body) {
+    Remove-FakeLab
+    $lab = New-FakeLab
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    try {
+        & $Body $lab
+        $line = "PASS $Name"
+    }
+    catch {
+        $where = @(($_.ScriptStackTrace -split "`n") | Select-Object -First 2) -join ' <- '
+        $line = "FAIL ${Name}: $($_.Exception.Message) (at $where)"
+    }
+    $results.Add($line)
+    Write-Host ("{0} [{1:0.0} s]" -f $line, $watch.Elapsed.TotalSeconds)
+}
+
+function Assert-Throws([scriptblock] $Body, [string] $Fragment, [string] $Message) {
+    try { & $Body }
+    catch {
+        if ($_.Exception.Message -notlike "*$Fragment*") { throw "$Message threw '$($_.Exception.Message)', expected '*$Fragment*'" }
+        return
+    }
+    throw "$Message did not throw"
+}
+
+function Assert-That([bool] $Condition, [string] $Message) { if (-not $Condition) { throw $Message } }
+
+# A staged run's journal and baseline, as the launcher leaves them before launching.
+function New-StagedRun($lab, [string] $Name, [switch] $WithBackup) {
+    $evidence = Join-Path $lab.Evidence $Name
+    $backup = Join-Path $lab.Backups $Name
+    New-Item -ItemType Directory -Force -Path $evidence, $backup | Out-Null
+    Write-JsonFile (Join-Path $evidence 'owner-inventory-before.json') (Get-OwnerStateInventory $lab)
+    if ($WithBackup) { Copy-Item -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Destination $backup }
+    $journal = [ordered]@{ runId = $Name; evidence = $evidence; profile = (Join-Path $lab.Profiles $Name); backup = $backup; phase = 'staged' }
+    Write-JournalAtomic $lab $journal
+    return $journal
+}
+
+# Reservation contenders: separate processes running Flight's actual admission (tests/runtime/ReservationContender.ps1).
+function Start-ReservationContender($lab, [string] $Name, [string] $Signals, [switch] $Barrier) {
+    $labFile = Join-Path $Signals "$Name.lab.json"
+    $lab | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $labFile -Encoding UTF8
+    $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + (Join-Path $PSScriptRoot 'ReservationContender.ps1') + '"'),
+        '-LabFile', ('"' + $labFile + '"'), '-Name', $Name, '-Signals', ('"' + $Signals + '"'))
+    if ($Barrier) { $arguments += '-Barrier' }
+    $process = Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -WindowStyle Hidden -PassThru
+    $contenders.Add($process)
+    return $process
+}
+
+function Wait-Signal([string] $Signals, [string] $Name, [string[]] $What, [int] $Seconds = 60) {
+    $until = (Get-Date).AddSeconds($Seconds)
+    while ((Get-Date) -lt $until) {
+        foreach ($candidate in $What) {
+            $path = Join-Path $Signals "$Name.$candidate"
+            if (Test-Path -LiteralPath $path) {
+                # The contender may still be writing its signal: a sharing violation is retried, not a failure.
+                try { return [pscustomobject]@{ What = $candidate; Text = [IO.File]::ReadAllText($path) } } catch [IO.IOException] { }
+            }
+        }
+        Start-Sleep -Milliseconds 50
+    }
+    throw "contender $Name reached none of: $($What -join ', ')"
+}
+
+function Send-Go([string] $Signals, [string] $Name, [string] $Phase) { Set-Content -LiteralPath (Join-Path $Signals "$Name.$Phase.go") -Value 'go' }
+
+# A loser that arrives while the winner is inside a mutation section: refused by the reservation, with nothing of its
+# own lab touched (no lock, no journal, no mutation marker) and the winner's record unchanged.
+function Assert-LoserRefused($loserLab, [string] $Name, [string] $Signals, [string] $WinnerRunId) {
+    [void] (Start-ReservationContender $loserLab $Name $Signals)
+    $outcome = Wait-Signal $Signals $Name @('refused', 'prepare')
+    if ($outcome.What -ne 'refused') { throw "loser $Name entered its mutation section while the winner held the reservation" }
+    Assert-That ($outcome.Text -like "*reserved by KingmakerFlight run $WinnerRunId*") "loser $Name was refused for another reason: $($outcome.Text)"
+    Assert-That (-not (Test-Path -LiteralPath $loserLab.Lock)) "loser $Name left its lab lock"
+    Assert-That (-not (Test-JournalPresent $loserLab)) "loser $Name wrote a journal"
+    Assert-That (@(Get-ChildItem -LiteralPath (Join-Path $loserLab.GameCopy 'Mods') -Filter "$Name.*").Count -eq 0) "loser $Name mutated its copy"
+    $record = Read-ReservationRecord $loserLab.Reservation
+    Assert-That ($record.runId -eq $WinnerRunId) "the winner's reservation changed while $Name was refused"
+}
+
+# The winner holds the reservation through prepare, run and restore; a loser is refused in each; after the winner's
+# release the loser enters.
+function Invoke-ArrivalOrder($winnerLab, [string] $Winner, $loserLab, [string] $Loser, [string] $Signals) {
+    [void] (Start-ReservationContender $winnerLab $Winner $Signals)
+    $phases = @('prepare', 'run', 'restore')
+    for ($i = 0; $i -lt $phases.Count; $i++) {
+        $outcome = Wait-Signal $Signals $Winner @($phases[$i], 'refused')
+        if ($outcome.What -eq 'refused') { throw "winner $Winner was refused: $($outcome.Text)" }
+        Assert-LoserRefused $loserLab "$Loser-during-$($phases[$i])" $Signals "contender-$Winner"
+        Send-Go $Signals $Winner $phases[$i]
+    }
+    [void] (Wait-Signal $Signals $Winner @('released'))
+    Assert-That (-not (Test-Path -LiteralPath $winnerLab.Reservation.RecordPath)) "winner $Winner left its reservation"
+    $after = "$Loser-after"
+    [void] (Start-ReservationContender $loserLab $after $Signals)
+    foreach ($phase in $phases) {
+        $outcome = Wait-Signal $Signals $after @($phase, 'refused')
+        if ($outcome.What -eq 'refused') { throw "$after was refused after the winner released: $($outcome.Text)" }
+        Send-Go $Signals $after $phase
+    }
+    [void] (Wait-Signal $Signals $after @('released'))
+}
+
+# A record as another writer would leave it (a dead or live holder, another lab, or the owner's own file).
+function Set-ReservationRecord($lab, [string] $Holder, [int] $HolderProcessId, [string] $HolderStartUtc, [string] $RunId = 'elsewhere', [string] $LabRoot = $lab.Root, [string] $Purpose = 'stand-in', [string] $TransactionRunId = '') {
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $lab.Reservation.RecordPath) | Out-Null
+    Write-JsonFile $lab.Reservation.RecordPath ([ordered]@{ protocol = 'kingmaker-native-test-reservation/1'; lab = $Holder; labRoot = $LabRoot; runId = $RunId; purpose = $Purpose; transactionRunId = $(if ($TransactionRunId) { $TransactionRunId } else { $RunId })
+        token = [guid]::NewGuid().ToString('N'); holderProcessId = $HolderProcessId; holderStartUtc = $HolderStartUtc; host = $env:COMPUTERNAME; createdUtc = (Get-Date).ToUniversalTime().ToString('o') })
+}
+
+function Get-DeadProcessId {
+    $process = Start-Process -FilePath $standIn -ArgumentList @('-n', '1', '127.0.0.1') -WindowStyle Hidden -PassThru
+    [void] $process.WaitForExit(10000)
+    return $process.Id
+}
+
+# Runs a real entry script in a separate Windows PowerShell; returns its combined output and exit code as text (native
+# stderr must not become a terminating error in this suite).
+function Invoke-EntryScript([string[]] $Arguments) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass @Arguments 2>&1 | ForEach-Object { "$_" } | Out-String
+        return $output + "`nexit=" + $LASTEXITCODE
+    }
+    finally { $ErrorActionPreference = $previous }
+}
+
+function New-Junction([string] $Path, [string] $Target) {
+    New-Item -ItemType Directory -Force -Path $Target | Out-Null
+    if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Recurse -Force }
+    New-Item -ItemType Junction -Path $Path -Target $Target | Out-Null
+}
+
+try {
+    # --- exclusion -------------------------------------------------------------------------------------------------
+    Test-Case 'a contending lab lock stops the run before its first mutation' {
+        param($lab)
+        Set-Content -LiteralPath $lab.ForeignLocks[0] -Value 'sibling'
+        Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt') -Value 'untouched'
+        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'sibling lock' 'entry with a sibling lock'
+        Assert-That (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt')) 'the copy was changed'
+        Assert-That (-not (Test-Path -LiteralPath $lab.Lock)) 'the Flight lock was left behind'
+    }
+
+    Test-Case 'a contender already running stops Flight at entry' {
+        param($lab)
+        [void] (Start-Contender)
+        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } "process $standInName" 'entry with a running contender'
+    }
+
+    Test-Case 'a contender arriving after Flight passed preflight is caught before launch' {
+        param($lab)
+        $held = Enter-RuntimeTransaction $lab 'scenario'
+        try {
+            [void] (Start-Contender)
+            Assert-Throws { Assert-NoContention $lab 0 'immediately before launch' } "process $standInName" 'pre-launch recheck'
+        }
+        finally { [void] (Exit-RuntimeLock $lab $held) }
+    }
+
+    Test-Case 'a sibling lock appearing after preflight is caught before launch' {
+        param($lab)
+        $held = Enter-RuntimeTransaction $lab 'scenario'
+        try {
+            Set-Content -LiteralPath $lab.ForeignLocks[0] -Value 'sibling started late'
+            Assert-Throws { Assert-NoContention $lab 0 'immediately before launch' } 'sibling lock' 'pre-launch recheck'
+        }
+        finally { [void] (Exit-RuntimeLock $lab $held) }
+    }
+
+    Test-Case 'while running, only the launched process is allowed' {
+        param($lab)
+        $own = Start-Contender
+        Assert-That ((Get-Contention $lab $own.Id).Count -eq 0) 'the own process counted as contention'
+        $other = Start-Contender
+        $conflicts = Get-Contention $lab $own.Id
+        Assert-That ($conflicts.Count -eq 1 -and $conflicts[0] -like "*($($other.Id))*") "unexpected contention: $($conflicts -join '; ')"
+    }
+
+    Test-Case 'a concurrent initializer cannot enter while a run holds the lock' {
+        param($lab)
+        $held = Enter-RuntimeTransaction $lab 'scenario'
+        try { Assert-Throws { Enter-RuntimeTransaction $lab 'initialize-copy' } 'reserved by KingmakerFlight' 'second entry' }
+        finally { [void] (Exit-RuntimeLock $lab $held) }
+        [void] (Exit-RuntimeLock $lab (Enter-RuntimeTransaction $lab 'scenario'))
+    }
+
+    # --- neutral reservation ---------------------------------------------------------------------------------------
+    Test-Case 'the reservation convention is neutral and machine-wide' {
+        param($lab)
+        $convention = Get-ReservationConvention
+        Assert-That ($convention.MutexName -ceq 'Global\KingmakerNativeTest.Reservation.v1') "mutex name $($convention.MutexName)"
+        Assert-That ($convention.RecordPath -eq (Join-Path $env:ProgramData 'KingmakerNativeTest\reservation.v1.json')) "record path $($convention.RecordPath)"
+        Assert-That (-not (Test-PathInside $convention.RecordPath (Get-LabPaths).Root)) 'the record lives in the Flight lab'
+        Assert-That ((Get-LabPaths).Reservation.MutexName -ceq $convention.MutexName) 'the lab does not use the convention'
+    }
+
+    Test-Case 'a lab alone (no peer lab, no reservation folder yet) is admitted and releases' {
+        param($lab)
+        $lab.ForeignLocks = @(Join-Path $root 'absent-peer\runtime-state\transaction.lock')
+        Assert-That (-not (Test-Path -LiteralPath (Split-Path -Parent $lab.Reservation.RecordPath))) 'stand-in reservation folder pre-exists'
+        $held = Enter-RuntimeTransaction $lab 'scenario' -RunId 'alone'
+        try {
+            $record = Read-ReservationRecord $lab.Reservation
+            Assert-That ($record.lab -eq 'KingmakerFlight' -and $record.runId -eq 'alone' -and $record.token -eq $held.Reservation.token -and [int] $record.holderProcessId -eq $PID) 'unexpected reservation record'
+            Assert-That (Test-NativeReservationHeld $lab $held.Reservation) 'not held'
+        }
+        finally { [void] (Exit-RuntimeLock $lab $held) }
+        Assert-That (-not (Test-Path -LiteralPath $lab.Reservation.RecordPath)) 'reservation left behind'
+        Assert-That (-not (Test-Path -LiteralPath $lab.Lock)) 'lock left behind'
+    }
+
+    Test-Case 'another lab''s reservation refuses entry before the Flight lock or any mutation' {
+        param($lab)
+        Set-ReservationRecord $lab 'KingmakerWakingRune' 4 '2020-01-01T00:00:00.0000000Z' 'wr-run'
+        $bytes = Get-Sha256 $lab.Reservation.RecordPath
+        Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt') -Value 'untouched'
+        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'reserved by KingmakerWakingRune run wr-run' 'entry under a foreign reservation'
+        Assert-That (-not (Test-Path -LiteralPath $lab.Lock)) 'the Flight lock was taken'
+        Assert-That (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt')) 'the copy was changed'
+        Assert-That ((Get-Sha256 $lab.Reservation.RecordPath) -eq $bytes) 'the foreign record was changed'
+    }
+
+    Test-Case 'malformed or case-changed reservation records refuse and keep their bytes' {
+        param($lab)
+        $base = [ordered]@{ protocol = 'kingmaker-native-test-reservation/1'; lab = 'KingmakerFlight'; labRoot = $lab.Root; runId = 'm'; purpose = 'stand-in'
+            token = ('a' * 32); holderProcessId = 4; holderStartUtc = '2020-01-01T00:00:00.0000000Z'; host = 'x'; createdUtc = 'x' }
+        $variants = @(@{ protocol = 'Kingmaker-Native-Test-Reservation/1' }, @{ holderProcessId = 'not a number' }, @{ holderProcessId = -1 }, @{ token = 'short' }, @{ lab = 42 })
+        foreach ($variant in $variants) {
+            $record = [ordered]@{}
+            foreach ($key in $base.Keys) { $record[$key] = $base[$key] }
+            foreach ($key in $variant.Keys) { $record[$key] = $variant[$key] }
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $lab.Reservation.RecordPath) | Out-Null
+            Write-JsonFile $lab.Reservation.RecordPath $record
+            $bytes = Get-Sha256 $lab.Reservation.RecordPath
+            $label = @($variant.Keys) -join ','
+            Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'malformed' "entry over a bad $label"
+            Assert-Throws { Invoke-Recovery $lab } 'malformed' "recovery over a bad $label"
+            Assert-That ((Get-Sha256 $lab.Reservation.RecordPath) -eq $bytes) "the record with a bad $label was changed"
+        }
+        # A live PID whose recorded start time cannot be parsed counts as alive: never adopted.
+        Set-ReservationRecord $lab 'KingmakerFlight' $PID 'not a time' 'live-garbled'
+        Assert-Throws { Invoke-Recovery $lab } 'reserved by KingmakerFlight run live-garbled' 'recovery over a live PID with an unparsable start time'
+    }
+
+    Test-Case 'an unreadable reservation record refuses and is left for the owner' {
+        param($lab)
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $lab.Reservation.RecordPath) | Out-Null
+        Set-Content -LiteralPath $lab.Reservation.RecordPath -Value 'not json'
+        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'unreadable, malformed or of an unknown protocol' 'entry over an unreadable record'
+        Assert-Throws { Invoke-Recovery $lab } 'unreadable, malformed or of an unknown protocol' 'recovery over an unreadable record'
+        Assert-That ((Get-Content -LiteralPath $lab.Reservation.RecordPath -Raw).Trim() -eq 'not json') 'the record was changed'
+    }
+
+    Test-Case 'two labs exclude each other through the reservation alone, in either arrival order' {
+        param($lab)
+        $peer = New-FakeLab 'peer'
+        $signals = Join-Path $root 'signals'
+        New-Item -ItemType Directory -Force -Path $signals | Out-Null
+        Invoke-ArrivalOrder $lab 'A' $peer 'B' $signals
+        Invoke-ArrivalOrder $peer 'B2' $lab 'A2' $signals
+    }
+
+    Test-Case 'simultaneous arrivals admit exactly one contender' {
+        param($lab)
+        $peer = New-FakeLab 'peer'
+        $signals = Join-Path $root 'signals'
+        New-Item -ItemType Directory -Force -Path $signals | Out-Null
+        foreach ($round in 1..3) {
+            # Both contenders are started and ready before a shared barrier releases them together.
+            Remove-Item -LiteralPath (Join-Path $signals 'start') -Force -ErrorAction SilentlyContinue
+            [void] (Start-ReservationContender $lab "X$round" $signals -Barrier)
+            [void] (Start-ReservationContender $peer "Y$round" $signals -Barrier)
+            [void] (Wait-Signal $signals "X$round" @('ready'))
+            [void] (Wait-Signal $signals "Y$round" @('ready'))
+            Set-Content -LiteralPath (Join-Path $signals 'start') -Value 'go'
+            $x = Wait-Signal $signals "X$round" @('prepare', 'refused')
+            $y = Wait-Signal $signals "Y$round" @('prepare', 'refused')
+            Assert-That (@(@($x.What, $y.What) | Where-Object { $_ -eq 'prepare' }).Count -eq 1) "round ${round}: $($x.What) / $($y.What)"
+            $winner = if ($x.What -eq 'prepare') { "X$round" } else { "Y$round" }
+            $loser = if ($x.What -eq 'prepare') { $y } else { $x }
+            $loserName = if ($x.What -eq 'prepare') { "Y$round" } else { "X$round" }
+            $loserLab = if ($x.What -eq 'prepare') { $peer } else { $lab }
+            Assert-That ($loser.Text -like "*reserved by KingmakerFlight run contender-$winner*") "round ${round}: the loser was refused for another reason: $($loser.Text)"
+            Assert-That (@(Get-ChildItem -LiteralPath (Join-Path $loserLab.GameCopy 'Mods') -Filter "$loserName.*").Count -eq 0 -and -not (Test-Path -LiteralPath $loserLab.Lock)) "round ${round}: the loser mutated its lab"
+
+            foreach ($phase in @('prepare', 'run', 'restore')) {
+                [void] (Wait-Signal $signals $winner @($phase))
+                Send-Go $signals $winner $phase
+            }
+            [void] (Wait-Signal $signals $winner @('released'))
+        }
+    }
+
+    Test-Case 'recovery adopts only Flight''s own abandoned reservation, restores, then releases' {
+        param($lab)
+        [void] (New-StagedRun $lab 'abandoned')
+        Set-ReservationRecord $lab 'KingmakerFlight' (Get-DeadProcessId) '2020-01-01T00:00:00.0000000Z' 'abandoned'
+        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'reserved by KingmakerFlight run abandoned' 'a new run over the abandoned reservation'
+        $message = Invoke-Recovery $lab
+        Assert-That ($message -like '*Recovered run abandoned*') "unexpected recovery result: $message"
+        Assert-That (-not (Test-Path -LiteralPath $lab.Reservation.RecordPath)) 'the adopted reservation was not released after restoration'
+    }
+
+    Test-Case 'recovery never adopts another lab''s, another Flight root''s or a live holder''s reservation' {
+        param($lab)
+        Set-ReservationRecord $lab 'KingmakerMountedCombat' (Get-DeadProcessId) '2020-01-01T00:00:00.0000000Z' 'kmc-run'
+        $bytes = Get-Sha256 $lab.Reservation.RecordPath
+        Assert-Throws { Invoke-Recovery $lab } 'reserved by KingmakerMountedCombat' 'recovery over a foreign record'
+        Assert-That ((Get-Sha256 $lab.Reservation.RecordPath) -eq $bytes) 'the foreign record was changed'
+        Set-ReservationRecord $lab 'KingmakerFlight' $PID ((Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o')) 'live'
+        Assert-Throws { Invoke-Recovery $lab } 'reserved by KingmakerFlight run live' 'recovery over a live holder'
+        Set-ReservationRecord $lab 'KingmakerFlight' (Get-DeadProcessId) '2020-01-01T00:00:00.0000000Z' 'other-root' (Join-Path $root 'another-flight-lab')
+        Assert-Throws { Invoke-Recovery $lab } 'reserved by KingmakerFlight run other-root' 'recovery over another Flight lab root''s record'
+    }
+
+    Test-Case 'an unresolved run keeps the reservation until recovery confirms restoration' {
+        param($lab)
+        $held = Enter-RuntimeTransaction $lab 'scenario' -RunId 'unresolved'
+        [void] (New-StagedRun $lab 'unresolved')
+        [void] (Exit-RuntimeLock $lab $held)
+        $record = Read-ReservationRecord $lab.Reservation
+        Assert-That ($record -and $record.token -eq $held.Reservation.token) 'the reservation was released over an unresolved run'
+        # Stand-in for the launcher having exited: its process is gone.
+        Set-ReservationRecord $lab 'KingmakerFlight' (Get-DeadProcessId) $record.holderStartUtc 'unresolved'
+        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'reserved by KingmakerFlight run unresolved' 'a new run before recovery'
+        $message = Invoke-Recovery $lab
+        Assert-That ($message -like '*Recovered run unresolved*') "unexpected recovery result: $message"
+        Assert-That (-not (Test-Path -LiteralPath $lab.Reservation.RecordPath)) 'reservation kept after confirmed restoration'
+    }
+
+    Test-Case 'a lost reservation is contention and the new holder''s record is left alone' {
+        param($lab)
+        $held = Enter-RuntimeTransaction $lab 'scenario'
+        Set-ReservationRecord $lab 'KingmakerBuffPlanner' 4 '2020-01-01T00:00:00.0000000Z' 'kbp-run'
+        $conflicts = Get-Contention $lab 0 $held.Reservation
+        Assert-That (@($conflicts | Where-Object { $_ -like 'lost the Kingmaker native-test reservation*' }).Count -eq 1) "unexpected contention: $($conflicts -join '; ')"
+        Assert-Throws { Assert-NoContention $lab 0 'immediately before launch' $held.Reservation } 'lost the Kingmaker native-test reservation' 'pre-launch recheck'
+        Assert-Throws { Exit-RuntimeLock $lab $held } 'no longer this transaction' 'release of a lost reservation'
+        Assert-That ((Read-ReservationRecord $lab.Reservation).lab -eq 'KingmakerBuffPlanner') 'the new holder''s record was removed'
+        Assert-That (-not (Test-Path -LiteralPath $lab.Lock)) 'the Flight lock was kept'
+    }
+
+    Test-Case 'a reservation lost before restoration leaves the new writer''s owner bytes alone' {
+        param($lab)
+        $held = Enter-RuntimeTransaction $lab 'scenario' -RunId 'lost-before-repair'
+        $journal = New-StagedRun $lab 'lost-before-repair' -WithBackup
+        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'written by another writer'
+        $original = Get-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Raw
+        Set-ReservationRecord $lab 'KingmakerMountedCombat' 4 '2020-01-01T00:00:00.0000000Z' 'kmc-run'
+        # The contention wait refuses first (the lost reservation is contention); owner files are never written in any case.
+        Assert-Throws { Complete-Restoration $lab $journal -Reservation $held.Reservation } 'lost the Kingmaker native-test reservation' 'restoration with a lost reservation'
+        Assert-That ((Get-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Raw) -eq $original) 'an owner file was written over the new writer'
+        Assert-That (Test-JournalPresent $lab) 'the journal was removed'
+        try { [void] (Exit-RuntimeLock $lab $held) } catch { }
+        Assert-That ((Read-ReservationRecord $lab.Reservation).lab -eq 'KingmakerMountedCombat') 'the new holder''s record was touched'
+    }
+
+    Test-Case 'a stale Flight lock refuses a new run and releases the reservation it took' {
+        param($lab)
+        Set-Content -LiteralPath $lab.Lock -Value 'stale lock from a dead launcher'
+        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'Another Flight transaction' 'entry over a stale lock'
+        Assert-That (-not (Test-Path -LiteralPath $lab.Reservation.RecordPath)) 'the refused entry kept the reservation'
+    }
+
+    # --- recovery and journal --------------------------------------------------------------------------------------
+    Test-Case 'recovery refuses a live launcher' {
+        param($lab)
+        $held = Enter-RuntimeTransaction $lab 'scenario'
+        try {
+            [void] (New-StagedRun $lab 'live')
+            Assert-Throws { Invoke-Recovery $lab } 'live Flight launcher holds' 'recovery while held'
+            Assert-That ((Read-ReservationRecord $lab.Reservation).token -ceq $held.Reservation.token) 'the live run''s reservation was replaced'
+            Assert-That (Test-Path -LiteralPath $lab.Journal) 'the journal was removed'
+        }
+        finally { [void] (Exit-RuntimeLock $lab $held) }
+    }
+
+    Test-Case 'recovery of an interrupted inventory needs no baseline and changes nothing' {
+        param($lab)
+        Set-Content -LiteralPath $lab.Lock -Value (@{ purpose = 'scenario'; runId = 'dead'; pid = (Get-DeadProcessId); reservation = 'gone' } | ConvertTo-Json -Compress)
+        Write-JournalAtomic $lab ([ordered]@{ runId = 'dead'; phase = 'inventory'; evidence = (Join-Path $lab.Evidence 'dead'); backup = $null })
+        Set-Content -LiteralPath (Join-Path $lab.GameCopy 'marker.txt') -Value 'untouched'
+        $message = Invoke-Recovery $lab
+        Assert-That ($message -like '*interrupted before staging*') "unexpected recovery result: $message"
+        Assert-That (-not (Test-JournalPresent $lab)) 'journal kept'
+        Assert-That (-not (Test-Path -LiteralPath $lab.Lock)) 'lock kept'
+        Assert-That (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'marker.txt')) 'the copy was changed'
+    }
+
+    Test-Case 'an interrupted journal replacement is still recovered' {
+        param($lab)
+        $journal = New-StagedRun $lab 'swap'
+        # The launcher stopped mid-replacement: only the new state's temporary file remains.
+        Move-Item -LiteralPath $lab.Journal -Destination ($lab.Journal + '.tmp') -Force
+        Assert-That (Test-JournalPresent $lab) 'leftover not seen'
+        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'interrupted or leaked' 'a new run over the leftover'
+        $message = Invoke-Recovery $lab
+        Assert-That ($message -like '*Recovered run swap*') "unexpected recovery result: $message"
+        Assert-That (-not (Test-JournalPresent $lab)) 'leftovers kept'
+    }
+
+    Test-Case 'journal updates replace the file and leave no temporary' {
+        param($lab)
+        Write-JournalAtomic $lab ([ordered]@{ runId = 'r'; phase = 'inventory' })
+        Write-JournalAtomic $lab ([ordered]@{ runId = 'r'; phase = 'staged' })
+        Assert-That ((Read-Journal $lab).phase -eq 'staged') 'journal not updated'
+        Assert-That (-not (Test-Path -LiteralPath ($lab.Journal + '.tmp'))) 'temporary journal left'
+    }
+
+    # --- physical isolation ----------------------------------------------------------------------------------------
+    Test-Case 'a linked data directory is refused before a write reaches the owner' {
+        param($lab)
+        $standIn = Join-Path $root 'owner-data-standin'
+        New-Item -ItemType Directory -Force -Path $standIn | Out-Null
+        Set-Content -LiteralPath (Join-Path $standIn 'app.info') -Value 'Owlcat Games'
+        Remove-Item -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker_Data') -Recurse -Force
+        New-Junction (Join-Path $lab.GameCopy 'Kingmaker_Data') $standIn
+        Assert-Throws { Assert-GameCopy $lab } 'Kingmaker_Data' 'a linked Kingmaker_Data'
+        Assert-That ((Get-Content -LiteralPath (Join-Path $standIn 'app.info') -Raw).Trim() -eq 'Owlcat Games') 'stand-in owner file changed'
+    }
+
+    Test-Case 'a linked loader directory is refused before staging or restoring' {
+        param($lab)
+        $standIn = Join-Path $root 'owner-loader-standin'
+        New-Item -ItemType Directory -Force -Path $standIn | Out-Null
+        Set-Content -LiteralPath (Join-Path $standIn 'Params.xml') -Value '<owner params/>'
+        New-Junction (Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager') $standIn
+        Assert-Throws { Clear-CopyMods $lab } 'UnityModManager' 'staging with a linked loader'
+        Assert-Throws { Restore-CopyParams $lab } 'UnityModManager' 'restoring through a linked loader'
+        Assert-That ((Get-Content -LiteralPath (Join-Path $standIn 'Params.xml') -Raw).Trim() -eq '<owner params/>') 'stand-in owner file changed'
+    }
+
+    Test-Case 'a hard-linked loader settings file is refused' {
+        param($lab)
+        $params = Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml'
+        Remove-Item -LiteralPath $params -Force
+        New-Item -ItemType HardLink -Path $params -Target (Join-Path $lab.OwnerInstall 'Kingmaker_Data\Managed\UnityModManager\Params.xml') | Out-Null
+        Assert-Throws { Restore-CopyParams $lab } 'hard-linked' 'restoring into a shared file'
+        Assert-That ((Get-Content -LiteralPath (Join-Path $lab.OwnerInstall 'Kingmaker_Data\Managed\UnityModManager\Params.xml') -Raw).Trim() -eq '<owner params/>') 'owner file changed'
+    }
+
+    Test-Case 'a linked Mods directory or a link inside Mods is refused before anything is deleted' {
+        param($lab)
+        $standIn = Join-Path $root 'owner-mods-standin'
+        New-Item -ItemType Directory -Force -Path $standIn | Out-Null
+        Set-Content -LiteralPath (Join-Path $standIn 'precious.txt') -Value 'owner file'
+        New-Item -ItemType Junction -Path (Join-Path $lab.GameCopy 'Mods\Linked') -Target $standIn | Out-Null
+        Assert-Throws { Clear-CopyMods $lab } 'link or junction' 'clearing Mods with a link inside'
+        [IO.Directory]::Delete((Join-Path $lab.GameCopy 'Mods\Linked'))
+        New-Junction (Join-Path $lab.GameCopy 'Mods') $standIn
+        Assert-Throws { Clear-CopyMods $lab } 'link or junction' 'clearing a linked Mods'
+        Assert-That (Test-Path -LiteralPath (Join-Path $standIn 'precious.txt')) 'the stand-in owner file was deleted'
+    }
+
+    Test-Case 'a new copy is never created behind a link' {
+        param($lab)
+        $standIn = Join-Path $root 'owner-install-standin'
+        Remove-Item -LiteralPath (Join-Path $lab.Root 'game-copy') -Recurse -Force
+        New-Junction (Join-Path $lab.Root 'game-copy') $standIn
+        Assert-Throws { Assert-CopyDestination $lab } 'link or junction' 'creating a copy through a junction'
+        Assert-That (@(Get-ChildItem -LiteralPath $standIn -Force).Count -eq 0) 'something was written to the stand-in'
+    }
+
+    Test-Case 'misdirected or linked run profiles and profile children are refused' {
+        param($lab)
+        Assert-Throws { Assert-RunDirectory $lab (Join-Path $lab.OwnerData 'run') 'Profile' } 'inside the lab' 'a profile in the owner data'
+        Assert-Throws { Assert-RunDirectory $lab (Join-Path $root 'elsewhere\run') 'Profile' } 'inside the lab' 'a profile outside the lab'
+        $profile = Join-Path $lab.Profiles 'run-1'
+        New-Item -ItemType Directory -Force -Path $profile | Out-Null
+        Assert-RunDirectory $lab $profile 'Profile' @('Saved Games', 'Areas')
+        New-Item -ItemType Junction -Path (Join-Path $profile 'Saved Games') -Target (Join-Path $lab.OwnerData 'Saved Games') | Out-Null
+        Assert-Throws { Assert-RunDirectory $lab $profile 'Profile' @('Saved Games', 'Areas') } 'Saved Games' 'a linked Saved Games child'
+    }
+
+    Test-Case 'a partial copy (missing executable, linked descendant) is refused before any byte is copied' {
+        param($lab)
+        $standIn = Join-Path $root 'owner-partial-standin'
+        New-Item -ItemType Directory -Force -Path $standIn | Out-Null
+        Set-Content -LiteralPath (Join-Path $standIn 'precious.txt') -Value 'owner file'
+        Remove-Item -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker.exe') -Force
+        New-Item -ItemType Junction -Path (Join-Path $lab.GameCopy 'Kingmaker_Data\Linked') -Target $standIn | Out-Null
+        Assert-Throws { New-GameCopy $lab } 'partial game copy' 'creating over a partial copy'
+        Assert-That (@(Get-ChildItem -LiteralPath $standIn -Force).Count -eq 1 -and (Get-Content -LiteralPath (Join-Path $standIn 'precious.txt') -Raw).Trim() -eq 'owner file') 'the stand-in changed'
+        Assert-That (-not (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker.exe'))) 'something was copied'
+    }
+
+    Test-Case 'a fresh copy is created only into a new directory and contains no link' {
+        param($lab)
+        Remove-Item -LiteralPath $lab.GameCopy -Recurse -Force
+        Remove-Item -LiteralPath $lab.CopyComplete -Force  # a record without its copy refuses (tested elsewhere)
+        New-GameCopy $lab
+        Assert-That ((Get-Content -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker.exe') -Raw).Trim() -eq 'owner exe') 'the copy was not made'
+        Assert-GameCopy $lab  # the new copy's own completion record qualifies it
+        Assert-That (-not (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Mods\OwnerMod'))) 'the owner Mods were copied'
+    }
+
+    Test-Case 'run directories are never reused; a pre-existing shared fixture file is never written' {
+        param($lab)
+        $profile = Join-Path $lab.Profiles 'reused-run'
+        New-Item -ItemType Directory -Force -Path (Join-Path $profile 'Saved Games') | Out-Null
+        $shared = Join-Path $profile 'Saved Games\Manual_1_FLIGHT_FIXTURE.zks'
+        New-Item -ItemType HardLink -Path $shared -Target (Join-Path $lab.OwnerData 'Saved Games\Manual_1.zks') | Out-Null
+        Assert-Throws { New-RunDirectory $lab $profile 'Run profile' @('Saved Games') } 'never reused' 'a reused profile'
+        Assert-That ((Get-Content -LiteralPath (Join-Path $lab.OwnerData 'Saved Games\Manual_1.zks') -Raw).Trim() -eq 'owner save') 'the owner stand-in changed'
+        $fresh = Join-Path $lab.Profiles 'fresh-run'
+        New-RunDirectory $lab $fresh 'Run profile' @('Saved Games')
+        Assert-That (Test-Path -LiteralPath (Join-Path $fresh 'Saved Games')) 'a fresh profile was not created'
+        Assert-Throws { New-RunDirectory $lab (Join-Path $root 'elsewhere\run') 'Run profile' } 'inside the lab' 'a run directory outside the lab'
+    }
+
+    Test-Case 'the launcher checks the loader baseline before it declares anything staged' {
+        param($lab)
+        $launcher = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\..\scripts\runtime\Invoke-NativeScenario.ps1') -Raw
+        $check = $launcher.IndexOf('Assert-ParamsBaseline $lab')
+        $journal = $launcher.IndexOf('Write-JournalAtomic $lab $journal')
+        $staged = $launcher.IndexOf("`$journal.phase = 'staged'")
+        Assert-That ($check -gt 0 -and $check -lt $journal -and $check -lt $staged) 'the baseline check does not precede the journal and staging'
+        Remove-Item -LiteralPath $lab.ParamsBaseline -Force
+        Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt') -Value 'untouched'
+        Assert-Throws { Assert-ParamsBaseline $lab } 'No loader-settings baseline' 'a missing baseline'
+        Assert-That (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt')) 'the copy changed'
+        Assert-That (-not (Test-JournalPresent $lab)) 'a journal was written'
+    }
+
+    Test-Case 'a run stranded without its loader baseline is recovered under supervision and the next run restores settings' {
+        param($lab)
+        $journal = New-StagedRun $lab 'stranded'
+        Remove-Item -LiteralPath $lab.ParamsBaseline -Force
+        Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml') -Value '<Param><CheckUpdates>1</CheckUpdates><ModParams><Mod Id="X" /></ModParams></Param>'
+        Assert-Throws { Invoke-Recovery $lab } 'No loader-settings baseline' 'recovery without the baseline'
+        Assert-That (Test-JournalPresent $lab) 'the journal was lost'
+        $record = Read-ReservationRecord $lab.Reservation
+        Assert-That ($record -and $record.runId -like '*-recovery') 'the failed recovery released the reservation over the unresolved run'
+        # Stand-in for the failed recovery's process having exited before the supervised retry.
+        Assert-That ((Get-ReservationTransaction $record) -eq 'stranded') 'the failed recovery did not carry the original transaction'
+        Set-ReservationRecord $lab 'KingmakerFlight' (Get-DeadProcessId) $record.holderStartUtc $record.runId $lab.Root 'recovery' 'stranded'
+        $message = Invoke-Recovery $lab -ReestablishParamsBaseline
+        Assert-That ($message -like '*Recovered run stranded*') "unexpected recovery result: $message"
+        Assert-That (-not (Test-JournalPresent $lab) -and -not (Test-Path -LiteralPath $lab.Lock)) 'journal or lock kept'
+        [xml] $baseline = Get-Content -LiteralPath $lab.ParamsBaseline -Raw
+        Assert-That ($baseline.Param.CheckUpdates -eq '0' -and $baseline.Param.ShowOnStart -eq '0' -and -not $baseline.Param.SelectSingleNode('ModParams').HasChildNodes) 'the re-established baseline is not prepared'
+        $next = New-StagedRun $lab 'next'
+        Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml') -Value '<Param><ModParams><Mod Id="KingmakerFlight" /></ModParams></Param>'
+        $record = Complete-Restoration $lab $next
+        Assert-That ($record.clean -and $record.copy_params_restored) 'the next run did not restore the settings'
+    }
+
+    Test-Case 'a hard-linked copy executable is refused' {
+        param($lab)
+        $exe = Join-Path $lab.GameCopy 'Kingmaker.exe'
+        Remove-Item -LiteralPath $exe -Force
+        New-Item -ItemType HardLink -Path $exe -Target (Join-Path $lab.OwnerInstall 'Kingmaker.exe') | Out-Null
+        Assert-Throws { Assert-GameCopy $lab } 'hard-linked' 'a hard-linked exe'
+    }
+
+    # --- inventories and restoration -------------------------------------------------------------------------------
+    Test-Case 'a registry value difference is detected exactly' {
+        param($lab)
+        $before = Get-OwnerStateInventory $lab
+        Set-ItemProperty -Path ('HKCU:\Software\' + $registryName) -Name 'Screenmanager Resolution Width' -Value 1600
+        $differences = Compare-Inventory $before (Get-OwnerStateInventory $lab)
+        Assert-That ($differences.Count -eq 2 -and @($differences | Where-Object { $_ -like 'owner_registry: removed *dword:00000780*' }).Count -eq 1 -and @($differences | Where-Object { $_ -like 'owner_registry: added *dword:00000640*' }).Count -eq 1) "unexpected differences: $($differences -join '; ')"
+    }
+
+    Test-Case 'reordered or duplicated lines are differences' {
+        param($lab)
+        $a = [ordered]@{ k = [string[]] @('x', 'y') }
+        Assert-That ((Compare-Inventory $a ([ordered]@{ k = [string[]] @('y', 'x') })).Count -eq 1) 'reordering missed'
+        Assert-That ((Compare-Inventory $a ([ordered]@{ k = [string[]] @('x', 'y', 'y') })).Count -eq 1) 'duplicate missed'
+        Assert-That ((Compare-Inventory $a ([ordered]@{ k = [string[]] @('x', 'y') })).Count -eq 0) 'identical lists differed'
+    }
+
+    Test-Case 'a Steam mirror created during the run is a leak' {
+        param($lab)
+        $journal = New-StagedRun $lab 'mirror'
+        New-Item -ItemType Directory -Force -Path (Join-Path $lab.SteamUserdata '222\640820\remote') | Out-Null
+        Set-Content -LiteralPath (Join-Path $lab.SteamUserdata '222\640820\remote\Manual_9.zks') -Value 'new'
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($record.leak -and -not $record.clean) 'the new mirror was not detected'
+        Assert-That (@($record.initial_differences | Where-Object { $_ -like 'steam_remote_222: added *Manual_9.zks*' }).Count -eq 1) "unexpected differences: $($record.initial_differences -join '; ')"
+    }
+
+    Test-Case 'an unrelated Steam account appearing is not a leak; a new app mirror (even empty) is' {
+        param($lab)
+        $journal = New-StagedRun $lab 'account'
+        New-Item -ItemType Directory -Force -Path (Join-Path $lab.SteamUserdata '333\7\remote') | Out-Null
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($record.clean -and -not $record.leak) "an unrelated account produced a leak: $($record.initial_differences -join '; ')"
+        $journal = New-StagedRun $lab 'empty-mirror'
+        New-Item -ItemType Directory -Force -Path (Join-Path $lab.SteamUserdata '444\640820\remote') | Out-Null
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($record.leak -and @($record.initial_differences | Where-Object { $_ -like 'steam_remote_444: added*' }).Count -eq 1) 'a new empty app mirror was not a leak'
+    }
+
+    Test-Case 'an owner file changed while Flight holds a valid reservation is preserved, snapshotted and fails the run' {
+        param($lab)
+        $held = Enter-RuntimeTransaction $lab 'scenario' -RunId 'owner-change'
+        try {
+            $journal = New-StagedRun $lab 'owner-change' -WithBackup
+            New-Item -ItemType Directory -Force -Path (Join-Path $lab.GameCopy 'Mods\KingmakerFlight') | Out-Null
+            Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml') -Value '<Param><ModParams><Mod Id="KingmakerFlight" Enabled="true" /></ModParams></Param>'
+            $ownerLog = Join-Path $lab.OwnerData 'output_log.txt'
+            Set-Content -LiteralPath $ownerLog -Value "owner player log`nline written by the owner during the run"
+            $changed = Get-Sha256 $ownerLog
+            Assert-That (Test-NativeReservationHeld $lab $held.Reservation) 'the reservation is not valid during the test'
+            $record = Complete-Restoration $lab $journal -Reservation $held.Reservation
+            # The owner's changed bytes survive: Flight wrote nothing over them despite holding the reservation.
+            Assert-That ((Get-Sha256 $ownerLog) -eq $changed) 'the changed owner bytes were overwritten'
+            Assert-That ($record.leak -and -not $record.clean -and -not $record.owner_matches_baseline -and $record.owner_files_written -eq $false) 'leak or preservation not reported'
+            Assert-That (@($record.initial_differences | Where-Object { $_ -like '*output_log.txt*' }).Count -ge 1) "difference not recorded: $($record.initial_differences -join '; ')"
+            # The incident and the journal's leak persist.
+            $incidentPath = Join-Path $journal.evidence 'restoration-incident.json'
+            Assert-That (Test-Path -LiteralPath $incidentPath) 'no incident record'
+            Assert-That ((Get-Content -LiteralPath $incidentPath -Raw | ConvertFrom-Json).owner_files_written_by_flight -eq $false) 'incident does not record preservation'
+            Assert-That ((Read-Journal $lab).phase -eq 'leak') 'the journal does not record the leak'
+            # Snapshot of the changed bytes, the pre-run backup and the difference record are all evidence.
+            $difference = Get-Content -LiteralPath (Join-Path $record.owner_snapshot 'owner-difference.json') -Raw | ConvertFrom-Json
+            $entry = @($difference.files | Where-Object { $_.file -eq 'output_log.txt' })
+            Assert-That ($entry.Count -eq 1 -and $entry[0].after_sha256 -eq $changed -and (Get-Sha256 $entry[0].snapshot) -eq $changed) 'snapshot of the changed bytes missing'
+            Assert-That ((@($entry[0].changed_lines) -join "`n") -like '*line written by the owner during the run*') 'changed lines not recorded'
+            Assert-That ((Get-Content -LiteralPath (Join-Path $journal.backup 'output_log.txt') -Raw).Trim() -eq 'owner player log') 'the pre-run backup was not kept'
+            # Flight-owned cleanup still ran.
+            Assert-That ($record.copy_mods_empty -and $record.copy_params_restored) 'Flight-owned cleanup did not complete'
+            # The run fails on the owner difference even with otherwise passing scenario results.
+            $verdict = Get-RunVerdict 's01a-elevation' $null ([pscustomobject]@{ exit_code = 0 }) ([pscustomobject]$record)
+            Assert-That (-not $verdict.passed -and @($verdict.problems) -contains 'restoration was not clean') 'the verdict did not fail on the owner difference'
+        }
+        finally { try { [void] (Exit-RuntimeLock $lab $held) } catch { } }
+        # The unresolved run keeps its reservation; recovery adopts it only once the launcher is gone.
+        Assert-That ((Read-ReservationRecord $lab.Reservation).runId -eq 'owner-change') 'the unresolved run released its reservation'
+        Set-ReservationRecord $lab 'KingmakerFlight' (Get-DeadProcessId) '2020-01-01T00:00:00.0000000Z' 'owner-change'
+        # Unattended recovery preserves the bytes too and keeps the journal; only supervised acceptance removes it.
+        Assert-Throws { Invoke-Recovery $lab } 'preserved (not overwritten)' 'unattended recovery of a preserved difference'
+        Assert-That ((Get-Sha256 $ownerLog) -eq $changed) 'recovery overwrote the changed owner bytes'
+        Assert-That (Test-JournalPresent $lab) 'the journal was removed without acceptance'
+        Set-ReservationRecord $lab 'KingmakerFlight' (Get-DeadProcessId) '2020-01-01T00:00:00.0000000Z' 'owner-change'
+        $message = Invoke-Recovery $lab -AcceptOwnerDifference
+        Assert-That ($message -like '*leak=True*' -and $message -like '*owner_difference_accepted=True*') "accepted recovery: $message"
+        Assert-That ((Get-Sha256 $ownerLog) -eq $changed) 'accepted recovery overwrote the changed owner bytes'
+        Assert-That (-not (Test-JournalPresent $lab) -and (Test-Path -LiteralPath $incidentPath)) 'journal or incident wrong after acceptance'
+    }
+
+    Test-Case 'clean control: an unchanged owner profile under a valid reservation passes restoration' {
+        param($lab)
+        $held = Enter-RuntimeTransaction $lab 'scenario' -RunId 'owner-clean'
+        try {
+            $journal = New-StagedRun $lab 'owner-clean' -WithBackup
+            $ownerLog = Join-Path $lab.OwnerData 'output_log.txt'
+            $original = Get-Sha256 $ownerLog
+            $record = Complete-Restoration $lab $journal -Reservation $held.Reservation
+            Assert-That ($record.clean -and -not $record.leak -and $record.owner_matches_baseline -and $null -eq $record.owner_snapshot) "clean control not clean: $($record.initial_differences -join '; ')"
+            Assert-That ((Get-Sha256 $ownerLog) -eq $original) 'the owner file changed'
+            Assert-That (-not (Test-Path -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json'))) 'an incident was recorded for a clean run'
+            $verdict = Get-RunVerdict 's01a-elevation' $null ([pscustomobject]@{ exit_code = 0 }) ([pscustomobject]$record)
+            Assert-That (@($verdict.problems) -notcontains 'restoration was not clean') 'the clean control failed restoration'
+        }
+        finally { try { [void] (Exit-RuntimeLock $lab $held) } catch { } }
+    }
+
+    Test-Case 'an interrupted journal removal after a leak still recovers the leak and its first incident' {
+        param($lab)
+        $journal = New-StagedRun $lab 'removal' -WithBackup
+        $journal.phase = 'restoring'; Write-JournalAtomic $lab $journal  # the pre-leak generation becomes .bak below
+        $ownerLog = Join-Path $lab.OwnerData 'output_log.txt'
+        Set-Content -LiteralPath $ownerLog -Value 'written by a test process'
+        $changed = Get-Sha256 $ownerLog
+        $first = Complete-Restoration $lab $journal
+        Assert-That ($first.leak -and -not $first.owner_matches_baseline) 'leak not recorded'
+        $incident = Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json') -Raw
+        # Interrupted removal: only the stale pre-leak generation survives.
+        Remove-Item -LiteralPath $lab.Journal -Force
+        Assert-That ((Read-Journal $lab).phase -eq 'restoring') 'the surviving generation is not the pre-leak one'
+        $message = Invoke-Recovery $lab -AcceptOwnerDifference
+        Assert-That ($message -like '*leak=True*') "recovery from the stale generation lost the leak: $message"
+        $recovered = Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-recovered.json') -Raw | ConvertFrom-Json
+        Assert-That ($recovered.leak -and (@($recovered.initial_differences) -join ';') -like '*output_log.txt*') 'the recovered record dropped the original difference'
+        Assert-That ((Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json') -Raw) -eq $incident) 'the first incident was replaced'
+        Assert-That ((Get-Sha256 $ownerLog) -eq $changed) 'the changed owner bytes were overwritten'
+    }
+
+    Test-Case 'two differences stay in the first incident; later comparisons are recorded separately' {
+        param($lab)
+        $journal = New-StagedRun $lab 'partial' -WithBackup
+        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'written by a test process'
+        Set-ItemProperty -Path ('HKCU:\Software\' + $registryName) -Name 'Screenmanager Resolution Width' -Value 1600
+        $first = Complete-Restoration $lab $journal
+        $keys = { param($list) @(@($list) | ForEach-Object { ($_ -split ':')[0] } | Sort-Object -Unique) }
+        Assert-That ($first.leak -and -not $first.owner_matches_baseline -and @(& $keys $first.initial_differences).Count -eq 2 -and @($first.initial_differences).Count -eq 4) "unexpected first record: $($first.initial_differences -join '; ')"
+        # The owner (not Flight) puts one value back; the other difference remains.
+        Set-ItemProperty -Path ('HKCU:\Software\' + $registryName) -Name 'Screenmanager Resolution Width' -Value 1920
+        Assert-Throws { Invoke-Recovery $lab } 'preserved (not overwritten)' 'recovery with a remaining difference'
+        $incident = Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json') -Raw | ConvertFrom-Json
+        Assert-That (@($incident.initial_differences).Count -eq 4 -and @(& $keys $incident.initial_differences).Count -eq 2) 'the first incident lost a difference'
+        $remainders = @(Get-ChildItem -LiteralPath $journal.evidence -Filter 'restoration-differences-*.json')
+        Assert-That ($remainders.Count -ge 2) 'later comparisons were not recorded separately'
+        $recovered = Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-recovered.json') -Raw | ConvertFrom-Json
+        Assert-That (@(& $keys $recovered.remaining_differences).Count -eq 1 -and @($recovered.initial_differences).Count -eq 4) 'the remainder was not recorded separately from the first incident'
+        Assert-That ((Read-Journal $lab).leak.initial_differences.Count -eq 4) 'the journal replaced the first incident'
+    }
+
+    Test-Case 'an interruption after the snapshot keeps the leak and the owner bytes for recovery' {
+        param($lab)
+        $journal = New-StagedRun $lab 'interrupted' -WithBackup
+        $ownerLog = Join-Path $lab.OwnerData 'output_log.txt'
+        Set-Content -LiteralPath $ownerLog -Value 'written by a test process'
+        $changed = Get-Sha256 $ownerLog
+        Assert-Throws { Complete-Restoration $lab $journal -FailAfterSnapshot } 'interrupted after the owner snapshot' 'the interrupted restoration'
+        Assert-That ((Read-Journal $lab).phase -eq 'leak') 'the leak was not persisted before the interruption'
+        # The owner later puts the exact file back themselves: a fresh comparison is clean, the first incident still counts.
+        $saved = Get-Item -LiteralPath (Join-Path $journal.backup 'output_log.txt')
+        Copy-Item -LiteralPath $saved.FullName -Destination $ownerLog -Force
+        (Get-Item -LiteralPath $ownerLog).LastWriteTimeUtc = $saved.LastWriteTimeUtc
+        $message = Invoke-Recovery $lab
+        Assert-That ($message -like '*leak=True*') "recovery lost the leak: $message"
+        $recovered = Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-recovered.json') -Raw | ConvertFrom-Json
+        Assert-That ($recovered.leak -and @($recovered.initial_differences).Count -gt 0 -and $recovered.owner_matches_baseline) 'the recovered record dropped the original difference'
+        Assert-That (@(Get-ChildItem -LiteralPath $journal.evidence -Directory -Filter 'owner-snapshot-*').Count -ge 1) 'the snapshot was lost'
+    }
+
+    Test-Case 'a new owner save is preserved and keeps the run unresolved' {
+        param($lab)
+        $journal = New-StagedRun $lab 'unrepaired'
+        $save = Join-Path $lab.OwnerData 'Saved Games\Manual_2.zks'
+        Set-Content -LiteralPath $save -Value 'a new save'
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($record.leak -and -not $record.owner_matches_baseline -and @($record.remaining_differences).Count -gt 0) 'difference not retained'
+        Assert-That ((Get-Content -LiteralPath $save -Raw).Trim() -eq 'a new save') 'the new owner save was touched'
+    }
+
+    Test-Case 'a clean run empties Mods and restores the loader settings' {
+        param($lab)
+        $journal = New-StagedRun $lab 'clean'
+        New-Item -ItemType Directory -Force -Path (Join-Path $lab.GameCopy 'Mods\KingmakerFlight') | Out-Null
+        Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml') -Value '<Param><ModParams><Mod Id="KingmakerFlight" Enabled="false" /></ModParams></Param>'
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($record.clean -and $record.owner_matches_baseline -and $record.copy_mods_empty -and $record.copy_params_restored -and -not $record.leak) "clean run not clean: $($record.initial_differences -join '; ')"
+        Assert-That ((Get-Sha256 (Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Params.xml')) -eq (Get-Sha256 $lab.ParamsBaseline)) 'loader settings not restored'
+    }
+
+    # --- round-1 (DATA) evidence -----------------------------------------------------------------------------------
+    Test-Case 'recovery leaves an unrecognized lock, a mismatched run and a live launcher untouched; a corroborated abandoned run recovers' {
+        param($lab)
+        [void] (New-StagedRun $lab 'abandoned1')
+        Set-Content -LiteralPath $lab.Lock -Value 'not a flight lock'
+        $bytes = Get-Sha256 $lab.Lock
+        Assert-Throws { Invoke-Recovery $lab } 'not a recognizable Flight transaction lock' 'an unrecognized lock'
+        Assert-That ((Get-Sha256 $lab.Lock) -eq $bytes -and (Test-JournalPresent $lab) -and -not (Test-Path -LiteralPath $lab.Reservation.RecordPath)) 'an unrecognized lock was adopted or changed'
+
+        Set-Content -LiteralPath $lab.Lock -Value (@{ purpose = 'scenario'; runId = 'someone-else'; pid = (Get-DeadProcessId); reservation = 'x' } | ConvertTo-Json -Compress)
+        $bytes = Get-Sha256 $lab.Lock
+        Assert-Throws { Invoke-Recovery $lab } 'the journal names run abandoned1' 'a lock of another run'
+        Assert-That ((Get-Sha256 $lab.Lock) -eq $bytes -and (Test-JournalPresent $lab)) 'a mismatched lock or its journal changed'
+        Remove-Item -LiteralPath $lab.Lock -Force
+
+        Set-ReservationRecord $lab 'KingmakerFlight' (Get-DeadProcessId) '2020-01-01T00:00:00.0000000Z' 'another-run'
+        $record = Get-Sha256 $lab.Reservation.RecordPath
+        Assert-Throws { Invoke-Recovery $lab } 'the journal names run abandoned1' 'a reservation of another run'
+        Assert-That ((Get-Sha256 $lab.Reservation.RecordPath) -eq $record) 'a mismatched reservation was changed'
+
+        $journal = Read-Journal $lab
+        Set-JournalValue $journal 'launcherPid' $PID; Write-JournalAtomic $lab $journal
+        Remove-Item -LiteralPath $lab.Reservation.RecordPath -Force
+        Assert-Throws { Invoke-Recovery $lab } 'still runs' 'a live launcher'
+        Assert-That (Test-JournalPresent $lab) 'the live run''s journal was removed'
+
+        # Corroborated: lock, journal and reservation name the same abandoned run, and its launcher is gone.
+        $dead = Get-DeadProcessId
+        Set-JournalValue $journal 'launcherPid' $dead; Write-JournalAtomic $lab $journal
+        Set-ReservationRecord $lab 'KingmakerFlight' $dead '2020-01-01T00:00:00.0000000Z' 'abandoned1'
+        $token = (Read-ReservationRecord $lab.Reservation).token
+        Set-Content -LiteralPath $lab.Lock -Value (@{ purpose = 'scenario abandoned1'; runId = 'abandoned1'; pid = $dead; reservation = $token } | ConvertTo-Json -Compress)
+        $message = Invoke-Recovery $lab
+        Assert-That ($message -like '*Recovered run abandoned1*') "a corroborated abandoned run did not recover: $message"
+        Assert-That (-not (Test-JournalPresent $lab) -and -not (Test-Path -LiteralPath $lab.Lock) -and -not (Test-Path -LiteralPath $lab.Reservation.RecordPath)) 'the recovered run left state behind'
+    }
+
+    Test-Case 'recovery refuses a journal naming another evidence directory or a hard-linked output leaf' {
+        param($lab)
+        $owner = Join-Path $lab.OwnerData 'output_log.txt'
+        $ownerHash = Get-Sha256 $owner
+        $journal = New-StagedRun $lab 'misdirected'
+        Set-JournalValue $journal 'evidence' (Join-Path $lab.Evidence 'some-other-run'); Write-JournalAtomic $lab $journal
+        Assert-Throws { Invoke-Recovery $lab } 'is not this lab''s directory for run misdirected' 'a misdirected evidence directory'
+        Assert-That ((Test-JournalPresent $lab) -and (Get-Sha256 $owner) -eq $ownerHash) 'the journal or owner bytes changed'
+        Remove-Journal $lab
+
+        $journal = New-StagedRun $lab 'shared-leaf'
+        $outside = Join-Path $root 'outside-target.json'
+        Set-Content -LiteralPath $outside -Value 'not evidence'
+        $outsideHash = Get-Sha256 $outside
+        New-Item -ItemType HardLink -Path (Join-Path $journal.evidence 'owner-inventory-after.json') -Target $outside | Out-Null
+        Assert-Throws { Invoke-Recovery $lab } 'hard-linked' 'a hard-linked evidence leaf'
+        Assert-That ((Get-Sha256 $outside) -eq $outsideHash -and (Test-JournalPresent $lab) -and (Test-Path -LiteralPath (Join-Path $journal.evidence 'owner-inventory-before.json'))) 'the shared leaf, prior evidence or journal changed'
+    }
+
+    Test-Case 'byte changes that keep size and timestamp are differences in large profile files and installation-root files' {
+        param($lab)
+        $big = Join-Path $lab.OwnerData 'big.dat'
+        [IO.File]::WriteAllBytes($big, (New-Object byte[] (2MB)))
+        $root2 = Join-Path $lab.OwnerInstall 'UnityPlayer.dll'
+        Set-Content -LiteralPath $root2 -Value 'player bytes A'
+        $control = New-StagedRun $lab 'unchanged-control'
+        Assert-That ((Complete-Restoration $lab $control).clean) 'an unchanged control was not clean'
+        Remove-Journal $lab
+        $journal = New-StagedRun $lab 'same-size'
+        foreach ($file in @($big, $root2)) {
+            $stamp = (Get-Item -LiteralPath $file).LastWriteTimeUtc
+            $bytes = [IO.File]::ReadAllBytes($file); $bytes[1] = $bytes[1] -bxor 0x55; [IO.File]::WriteAllBytes($file, $bytes)
+            (Get-Item -LiteralPath $file).LastWriteTimeUtc = $stamp
+        }
+        $changedBig = Get-Sha256 $big; $changedRoot = Get-Sha256 $root2
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($record.leak -and -not $record.clean) 'a same-size, same-timestamp change was not a leak'
+        Assert-That (@($record.initial_differences | Where-Object { $_ -like 'owner_profile: added ''big.dat*' }).Count -eq 1 -and @($record.initial_differences | Where-Object { $_ -like 'owner_install_root: added ''UnityPlayer.dll*' }).Count -eq 1) "differences: $($record.initial_differences -join '; ')"
+        Assert-That ((Get-Sha256 $big) -eq $changedBig -and (Get-Sha256 $root2) -eq $changedRoot) 'changed owner bytes were not preserved'
+        Assert-That (Test-Path -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json')) 'no incident evidence'
+    }
+
+    Test-Case 'every original difference stays inspectable: two changed files with one reverted, a same-named owner file, an inventory-phase incident' {
+        param($lab)
+        $journal = New-StagedRun $lab 'two-files' -WithBackup
+        $log = Join-Path $lab.OwnerData 'output_log.txt'
+        $named = Join-Path $lab.OwnerData 'owner-difference.json'
+        Set-Content -LiteralPath $log -Value 'changed log'
+        Set-Content -LiteralPath $named -Value '{"owner":"file with the metadata name"}'
+        $first = Complete-Restoration $lab $journal
+        $snapshot = $first.owner_snapshot
+        Assert-That ((Get-Sha256 (Join-Path $snapshot 'files\owner-difference.json')) -eq (Get-Sha256 $named)) 'the same-named owner file was not snapshotted byte-exact'
+        Assert-That ((Get-Content -LiteralPath (Join-Path $snapshot 'owner-difference.json') -Raw | ConvertFrom-Json).owner_files_written -eq $false) 'the snapshot metadata was overwritten by the owner file'
+        # The owner restores one file exactly; recovery must still show both original differences.
+        $saved = Get-Item -LiteralPath (Join-Path $journal.backup 'output_log.txt')
+        Copy-Item -LiteralPath $saved.FullName -Destination $log -Force; (Get-Item -LiteralPath $log).LastWriteTimeUtc = $saved.LastWriteTimeUtc
+        Assert-Throws { Invoke-Recovery $lab } 'preserved (not overwritten)' 'recovery with one difference left'
+        $incident = Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json') -Raw | ConvertFrom-Json
+        Assert-That (@($incident.initial_differences | Where-Object { $_ -like '*output_log.txt*' }).Count -eq 2 -and @($incident.initial_differences | Where-Object { $_ -like '*owner-difference.json*' }).Count -ge 1) 'an original difference was lost'
+        Remove-Journal $lab
+        if (Test-Path -LiteralPath $lab.Reservation.RecordPath) { Remove-Item -LiteralPath $lab.Reservation.RecordPath -Force }
+
+        # An inventory-phase journal whose run recorded an incident is never shortcut.
+        $evidence = Join-Path $lab.Evidence 'inventory-incident'
+        New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+        Write-JsonFile (Join-Path $evidence 'restoration-incident.json') ([ordered]@{ kind = 'stand-in'; initial_differences = @('owner_profile: added ''x''') })
+        Write-JournalAtomic $lab ([ordered]@{ runId = 'inventory-incident'; phase = 'inventory'; evidence = $evidence; backup = $null })
+        Assert-Throws { Invoke-Recovery $lab } 'recorded owner-state incident' 'an inventory-phase shortcut over an incident'
+        Assert-That (Test-JournalPresent $lab) 'the journal was removed'
+        if (Test-Path -LiteralPath $lab.Reservation.RecordPath) { Set-ReservationRecord $lab 'KingmakerFlight' (Get-DeadProcessId) '2020-01-01T00:00:00.0000000Z' 'x' $lab.Root 'recovery' 'inventory-incident' }
+        $message = Invoke-Recovery $lab -AcceptOwnerDifference
+        Assert-That ($message -like '*leak=True*') "the accepted recovery lost the incident: $message"
+    }
+
+    Test-Case 'a copy without a completion record is refused before mutation; only a validated complete copy is reusable' {
+        param($lab)
+        Remove-Item -LiteralPath $lab.CopyComplete -Force
+        Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt') -Value 'untouched'
+        Assert-Throws { Clear-CopyMods $lab } 'no completion record' 'clearing Mods of an unrecorded copy'
+        Assert-That (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt')) 'an unrecorded copy was changed'
+        # The executable and identity files exist, but a later asset is missing: an interrupted copy.
+        Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker.exe') -Value 'owner exe'
+        New-Item -ItemType Directory -Force -Path (Join-Path $lab.OwnerInstall 'Kingmaker_Data') | Out-Null
+        Set-Content -LiteralPath (Join-Path $lab.OwnerInstall 'Kingmaker_Data\resources.assets') -Value 'asset'
+        Assert-Throws { Approve-ExistingCopy $lab } 'incomplete' 'validating an interrupted copy'
+        Assert-That (-not (Test-Path -LiteralPath $lab.CopyComplete)) 'an interrupted copy was recorded complete'
+        Copy-Item -LiteralPath (Join-Path $lab.OwnerInstall 'Kingmaker_Data\resources.assets') -Destination (Join-Path $lab.GameCopy 'Kingmaker_Data')
+        Assert-That ((Approve-ExistingCopy $lab) -like 'Existing copy validated*') 'a complete copy was not validated'
+        Assert-GameCopy $lab
+        Clear-CopyMods $lab
+        Assert-That (-not (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt'))) 'the validated copy was not usable'
+    }
+
+    Test-Case 'a Unity test profile redirected into the owner profile is refused before launch and the owner tree is unchanged' {
+        param($lab)
+        [void] (Assert-TestProfileDestination $lab)  # absent test profile: allowed
+        $before = Get-TreeManifest $lab.OwnerData
+        New-Junction (Split-Path -Parent $lab.TestData) (Split-Path -Parent $lab.OwnerData)
+        Assert-Throws { Assert-TestProfileDestination $lab } 'link or junction' 'a junctioned test company directory'
+        [IO.Directory]::Delete((Split-Path -Parent $lab.TestData), $false)  # removes the junction itself, never its target
+        $changes = Compare-Inventory ([ordered]@{ p = $before }) ([ordered]@{ p = (Get-TreeManifest $lab.OwnerData) })
+        Assert-That ($changes.Count -eq 0) "the owner tree changed: $($changes -join '; ')"
+    }
+
+    Test-Case 'contention that clears during the restoration wait still fails the run; release is recorded at release time' {
+        param($lab)
+        $journal = New-StagedRun $lab 'late-contender'
+        $process = Start-Process -FilePath $standIn -ArgumentList @('-n', '3', '127.0.0.1') -WindowStyle Hidden -PassThru
+        $contenders.Add($process)
+        Start-Sleep -Milliseconds 300
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($process.HasExited -and @($record.contention_during_restoration).Count -ge 1 -and -not $record.clean) 'contention during the wait was not recorded'
+        $verdict = Get-RunVerdict 's01a-teardown' $null ([pscustomobject]@{ exit_code = 0 }) ([pscustomobject]$record)
+        Assert-That (-not $verdict.passed) 'a run with contention during restoration passed'
+        Remove-Journal $lab
+        # Flight's own launched game still exiting is waited for, not counted as contention.
+        $journal = New-StagedRun $lab 'own-game-exiting'
+        $ownGame = Start-Process -FilePath $standIn -ArgumentList @('-n', '3', '127.0.0.1') -WindowStyle Hidden -PassThru
+        $contenders.Add($ownGame)
+        $journal.pid = $ownGame.Id; $journal.gameStartUtc = $ownGame.StartTime.ToUniversalTime().ToString('o'); Write-JournalAtomic $lab $journal
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($ownGame.HasExited -and @($record.contention_during_restoration).Count -eq 0 -and $record.clean) "the run's own exiting game counted as contention: $($record.contention_during_restoration -join '; ')"
+        Remove-Journal $lab
+        $first = Enter-RuntimeTransaction $lab 'scenario' -RunId 'first'
+        $released = Exit-RuntimeLock $lab $first
+        $second = Enter-RuntimeTransaction $lab 'scenario' -RunId 'second'
+        try { Assert-That ($released.flight_lock_released -and $released.reservation -eq 'released' -and (Test-Path -LiteralPath $lab.Lock)) 'the release record was not decided at release time' }
+        finally { [void] (Exit-RuntimeLock $lab $second) }
+    }
+
+    Test-Case 'launch arguments keep a lab path with spaces as one request argument' {
+        param($lab)
+        $spaced = Join-Path $root 'lab with space\evidence\native\run 1'
+        New-Item -ItemType Directory -Force -Path $spaced | Out-Null
+        $request = Join-Path $spaced 'request.json'
+        $echo = Join-Path $root 'echo-args.ps1'
+        $out = Join-Path $root 'received.txt'
+        Set-Content -LiteralPath $echo -Value ('$args | Set-Content -LiteralPath ''' + $out + '''')
+        $process = Start-Process -FilePath 'powershell.exe' -ArgumentList (@('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $echo + '"')) + (Get-GameLaunchArguments $spaced $request)) -WindowStyle Hidden -PassThru -Wait
+        $received = @(Get-Content -LiteralPath $out)
+        Assert-That ($received -contains ('-kmfRequest=' + $request)) "the request argument was split: $($received -join ' | ')"
+        $i = [array]::IndexOf($received, '-logFile')
+        Assert-That ($i -ge 0 -and $received[$i + 1] -eq (Join-Path $spaced 'player.log')) "the log argument was split: $($received -join ' | ')"
+    }
+
+    Test-Case 'the real entry scripts refuse while a separate-process contender holds the reservation, then admit and release' {
+        param($lab)
+        # A disposable Flight checkout (path with a space, inside the temporary folder) whose scripts are the real ones,
+        # given a disposable reservation and contention set through the self-test overrides that Get-LabPaths honours only
+        # for lab roots inside the temporary folder. A separate-process contender holds that reservation.
+        $entryLab = Join-Path $root 'entry lab'
+        $repo = Join-Path $entryLab 'repo\KingmakerFlight'
+        New-Item -ItemType Directory -Force -Path $repo | Out-Null
+        foreach ($item in @('scripts', 'references', 'Info.json')) { Copy-Item -LiteralPath (Join-Path (Get-RepositoryRoot) $item) -Destination $repo -Recurse }
+        $convention = [pscustomobject]@{ MutexName = 'Global\KingmakerNativeTest.EntrySelfTest.' + [guid]::NewGuid().ToString('N'); RecordPath = Join-Path $root 'entry-programdata\KingmakerNativeTest\reservation.v1.json' }
+        $signals = Join-Path $root 'entry-signals'
+        New-Item -ItemType Directory -Force -Path $signals | Out-Null
+        $contenderLab = New-FakeLab 'entry-contender'
+        $contenderLab.Reservation = $convention
+        $saved = @{}
+        foreach ($name in @('KMF_SELFTEST_RESERVATION_MUTEX', 'KMF_SELFTEST_RESERVATION_RECORD', 'KMF_SELFTEST_PROCESS_NAMES', 'KMF_SELFTEST_FOREIGN_LOCKS', 'KMF_SELFTEST_TOKEN')) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
+        [Environment]::SetEnvironmentVariable('KMF_SELFTEST_RESERVATION_MUTEX', $convention.MutexName)
+        [Environment]::SetEnvironmentVariable('KMF_SELFTEST_RESERVATION_RECORD', $convention.RecordPath)
+        [Environment]::SetEnvironmentVariable('KMF_SELFTEST_PROCESS_NAMES', $standInName)
+        [Environment]::SetEnvironmentVariable('KMF_SELFTEST_FOREIGN_LOCKS', '')
+        $token = [guid]::NewGuid().ToString('N')
+        [Environment]::SetEnvironmentVariable('KMF_SELFTEST_TOKEN', $token)
+        Set-Content -LiteralPath (Join-Path $entryLab 'selftest-overrides.token') -Value $token
+        try {
+            $contender = Start-ReservationContender $contenderLab 'holder' $signals
+            $until = (Get-Date).AddSeconds(60)
+            while (-not (Test-Path -LiteralPath (Join-Path $signals 'holder.prepare')) -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 100 }
+            try {
+                Assert-That (Test-Path -LiteralPath (Join-Path $signals 'holder.prepare')) 'the contender did not take the reservation'
+                $entries = @(
+                    @{ name = 'Initialize-GameCopy'; args = @('-File', (Join-Path $repo 'scripts\runtime\Initialize-GameCopy.ps1')) },
+                    @{ name = 'recovery'; args = @('-File', (Join-Path $repo 'scripts\runtime\Invoke-NativeScenario.ps1'), '-RecoverOnly') },
+                    @{ name = 'scenario'; args = @('-File', (Join-Path $repo 'scripts\runtime\Invoke-NativeScenario.ps1'), '-Scenario', 's01a-elevation') })
+                foreach ($entry in $entries) {
+                    $output = Invoke-EntryScript $entry.args
+                    Assert-That ($output -notlike '*exit=0' -and $output -like '*reserved by KingmakerFlight run contender-holder*') "$($entry.name) was not refused by the holder: $output"
+                }
+                Assert-That (-not (Test-Path -LiteralPath (Join-Path $entryLab 'runtime-state\flight-runtime.lock')) -and -not (Test-Path -LiteralPath (Join-Path $entryLab 'evidence')) -and -not (Test-Path -LiteralPath (Join-Path $entryLab 'game-copy'))) 'a refused entry script mutated its lab'
+                Assert-That (Test-Path -LiteralPath (Join-Path $contenderLab.GameCopy 'Mods\holder.prepare')) 'the holder''s mutation section was disturbed'
+            }
+            finally {
+                foreach ($phase in @('prepare', 'run', 'restore')) { Set-Content -LiteralPath (Join-Path $signals "holder.$phase.go") -Value go }
+                [void] $contender.WaitForExit(60000)
+            }
+            Assert-That ((Test-Path -LiteralPath (Join-Path $signals 'holder.released')) -and -not (Test-Path -LiteralPath $convention.RecordPath)) 'the contender did not release'
+            # Admission and release through the same scripts once the reservation is free.
+            $initialize = Invoke-EntryScript @('-File', (Join-Path $repo 'scripts\runtime\Initialize-GameCopy.ps1'))
+            $recovery = Invoke-EntryScript @('-File', (Join-Path $repo 'scripts\runtime\Invoke-NativeScenario.ps1'), '-RecoverOnly')
+            $scenario = Invoke-EntryScript @('-File', (Join-Path $repo 'scripts\runtime\Invoke-NativeScenario.ps1'), '-Scenario', 's01a-elevation')
+            Assert-That ($initialize -like '*No game copy at*') "Initialize-GameCopy was not admitted: $initialize"
+            Assert-That ($recovery -like '*No interrupted run.*') "recovery was not admitted: $recovery"
+            Assert-That ($scenario -like '*Self-test overrides are active*' -and $scenario -notlike '*reserved by*') "the scenario entry was not admitted (or would have launched): $scenario"
+            # Under the private convention every owner resource is a stand-in inside the disposable lab (R3-F4).
+            $ownerProbe = Join-Path $root 'probe-owner.ps1'
+            $probeBody = @'
+. '{0}'
+$p = Get-LabPaths
+"selftest=$([bool] (Get-OptionalValue $p @('SelfTestOverrides')))"
+foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "$n=$($p.$n)" }}
+"OwnerRegistry=$($p.OwnerRegistry)"
+'@ -f (Join-Path $repo 'scripts\runtime\FlightLab.Common.ps1')
+            Set-Content -LiteralPath $ownerProbe -Value $probeBody
+            $owners = Invoke-EntryScript @('-File', $ownerProbe)
+            Assert-That ($owners -like '*selftest=True*') "the token-bearing checkout did not take the private convention: $owners"
+            $ownerLines = @($owners -split "`r?`n" | Where-Object { $_ -match '^(OwnerInstall|OwnerData|TestData|SteamUserdata)=' })
+            Assert-That ($ownerLines.Count -eq 4) "the owner probe did not report every resource: $owners"
+            foreach ($line in $ownerLines) {
+                Assert-That ((Test-PathInside ($line -replace '^[^=]+=', '') $entryLab)) "an owner resource is outside the disposable lab under the private convention: $line"
+            }
+            Assert-That ($owners -like '*OwnerRegistry=HKCU\Software\KMFlightSelfTest\*') "the owner registry key is not a stand-in under the private convention: $owners"
+            # A launch-capable temporary checkout without the token keeps the production convention, overrides set or not.
+            $plainLab = Join-Path $root 'plain lab'; $plainRepo = Join-Path $plainLab 'repo\KingmakerFlight'
+            New-Item -ItemType Directory -Force -Path $plainRepo | Out-Null
+            Copy-Item -LiteralPath (Join-Path (Get-RepositoryRoot) 'scripts') -Destination $plainRepo -Recurse
+            $probe = Join-Path $root 'probe-convention.ps1'
+            Set-Content -LiteralPath $probe -Value ('. ''' + (Join-Path $plainRepo 'scripts\runtime\FlightLab.Common.ps1') + '''; (Get-LabPaths).Reservation.MutexName')
+            $plain = Invoke-EntryScript @('-File', $probe)
+            Assert-That ($plain -like '*Global\KingmakerNativeTest.Reservation.v1*') "a temporary checkout without the token did not keep production admission: $plain"
+            Assert-That (-not (Test-Path -LiteralPath $convention.RecordPath) -and -not (Test-Path -LiteralPath (Join-Path $entryLab 'runtime-state\flight-runtime.lock')) -and -not (Test-Path -LiteralPath (Join-Path $entryLab 'runtime-state\active-run.json'))) 'an entry script kept the reservation, lock or a journal'
+            # The overrides are ignored for a lab outside the temporary folder (production checkouts).
+            Assert-That ((Get-LabPaths).Reservation.MutexName -eq 'Global\KingmakerNativeTest.Reservation.v1') 'the production checkout honoured a self-test override'
+        }
+        finally { foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) } }
+    }
+
+    Test-Case 'a completion record never qualifies a replaced copy; a reservation of another transaction is never adopted' {
+        param($lab)
+        Assert-GameCopy $lab
+        $record = Get-Content -LiteralPath $lab.CopyComplete -Raw
+        # A replacement copy (new directory object, new executable) under the same path inherits nothing.
+        Remove-Item -LiteralPath $lab.GameCopy -Recurse -Force
+        New-Item -ItemType Directory -Force -Path (Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager'), (Join-Path $lab.GameCopy 'Mods') | Out-Null
+        Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Kingmaker.exe') -Value 'copy exe'
+        Set-Content -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt') -Value 'untouched'
+        Assert-Throws { Clear-CopyMods $lab } 'stale, unreadable or describes another copy' 'a stale completion record'
+        Assert-That ((Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Mods\marker.txt')) -and (Get-Content -LiteralPath $lab.CopyComplete -Raw) -eq $record) 'the stale record or the copy changed'
+        Set-Content -LiteralPath $lab.CopyComplete -Value 'not json'
+        Assert-Throws { Assert-GameCopy $lab } 'stale, unreadable' 'an unreadable completion record'
+
+        # Reservation adoption is bound to the transaction being recovered.
+        [void] (New-StagedRun $lab 'journal-run')
+        Set-ReservationRecord $lab 'KingmakerFlight' (Get-DeadProcessId) '2020-01-01T00:00:00.0000000Z' 'recovery-of-other' $lab.Root 'recovery' 'some-other-run'
+        $bytes = Get-Sha256 $lab.Reservation.RecordPath
+        Assert-Throws { Invoke-Recovery $lab } 'the journal names run journal-run' 'a recovery record of another transaction'
+        Assert-That ((Get-Sha256 $lab.Reservation.RecordPath) -eq $bytes -and (Test-JournalPresent $lab)) 'the unrelated record or the journal changed'
+        Assert-Throws { Enter-NativeReservation $lab 'r' 'recovery' -Recovery -TransactionRunId 'journal-run' } 'belongs to transaction some-other-run' 'adoption under the mutex'
+        Assert-That ((Get-Sha256 $lab.Reservation.RecordPath) -eq $bytes) 'adoption under the mutex replaced the record'
+    }
+
+    Test-Case 'an unexplained journal generation is preserved; unreadable observations are differences; contention during the exit wait is kept' {
+        param($lab)
+        $journal = New-StagedRun $lab 'tmp-left'
+        Set-Content -LiteralPath ($lab.Journal + '.tmp') -Value 'unexplained'
+        Assert-Throws { Write-JournalAtomic $lab $journal } 'unexplained journal generation' 'a write over an unexplained temporary journal'
+        Assert-That ((Get-Content -LiteralPath ($lab.Journal + '.tmp') -Raw).Trim() -eq 'unexplained') 'the unexplained generation was overwritten'
+        Remove-Item -LiteralPath ($lab.Journal + '.tmp') -Force
+        $d = Compare-Inventory ([ordered]@{ owner_registry = [string[]] @('<unreadable>') }) ([ordered]@{ owner_registry = [string[]] @('<unreadable>') })
+        Assert-That ($d.Count -ge 1 -and $d[0] -like '*unreadable*') 'an unreadable observation compared equal to itself'
+        Assert-That ((Get-RegistryExport ('HKCU\Software\KMFlightSelfTest\absent-' + [guid]::NewGuid().ToString('N')))[0] -eq '<absent>') 'a missing key is not <absent>'
+        $game = Start-Process -FilePath $standIn -ArgumentList @('-n', '4', '127.0.0.1') -WindowStyle Hidden -PassThru
+        $contenders.Add($game)
+        Start-Sleep -Milliseconds 300
+        $other = Start-Contender
+        $exit = [ordered]@{ contention = $null }
+        Wait-GameExit $lab $game $null $exit 20
+        Assert-That ($game.HasExited -and $exit.contention -like "*process $standInName ($($other.Id))*") "contention during the exit wait was not kept: $($exit.contention)"
+    }
+
+    Test-Case 'the first incident keeps the complete first inventory and the snapshot describes the captured bytes' {
+        param($lab)
+        $journal = New-StagedRun $lab 'first-inventory' -WithBackup
+        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'owner change one'
+        $first = Complete-Restoration $lab $journal
+        $inventory = Join-Path $journal.evidence 'restoration-incident.json'
+        Assert-That ($null -ne (Get-Content -LiteralPath $inventory -Raw | ConvertFrom-Json).first_inventory) 'no first inventory in the incident'
+        $firstBytes = Get-Sha256 $inventory
+        $entry = @((Get-Content -LiteralPath (Join-Path $first.owner_snapshot 'owner-difference.json') -Raw | ConvertFrom-Json).files | Where-Object { $_.file -eq 'output_log.txt' })[0]
+        Assert-That ($entry.after_sha256 -eq (Get-Sha256 $entry.snapshot) -and $entry.owner_changed_during_capture -eq $false) 'snapshot metadata does not describe the captured copy'
+        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'owner change two'
+        [void] (Complete-Restoration $lab $journal)
+        Assert-That ((Get-Sha256 $inventory) -eq $firstBytes) 'the first inventory was replaced'
+    }
+
+    Test-Case 'recovery refuses an unreadable journal before adopting anything and finishes a transaction whose recovery was interrupted' {
+        param($lab)
+        [void] (New-StagedRun $lab 'interrupted-recovery')
+        $journalBytes = Get-Sha256 $lab.Journal
+        Set-Content -LiteralPath $lab.Journal -Value '{ not json'
+        Set-ReservationRecord $lab 'KingmakerFlight' (Get-DeadProcessId) '2020-01-01T00:00:00.0000000Z' 'interrupted-recovery'
+        $reservationBytes = Get-Sha256 $lab.Reservation.RecordPath
+        $unreadableBytes = Get-Sha256 $lab.Journal
+        Assert-Throws { Invoke-Recovery $lab } 'none is readable' 'recovery over an unreadable journal'
+        Assert-That ((Get-Sha256 $lab.Reservation.RecordPath) -eq $reservationBytes -and (Get-Sha256 $lab.Journal) -eq $unreadableBytes -and -not (Test-Path -LiteralPath $lab.Lock)) 'an unreadable journal led to adoption or change'
+        Remove-Item -LiteralPath $lab.Journal -Force; Remove-Item -LiteralPath $lab.Reservation.RecordPath -Force
+        # A recovery of run X that stopped after taking its lock and lease (its process gone): both name transaction X.
+        $journal = New-StagedRun $lab 'interrupted-recovery'
+        $dead = Get-DeadProcessId
+        Set-ReservationRecord $lab 'KingmakerFlight' $dead '2020-01-01T00:00:00.0000000Z' 'rec-1' $lab.Root 'recovery' 'interrupted-recovery'
+        $token = (Read-ReservationRecord $lab.Reservation).token
+        Set-Content -LiteralPath $lab.Lock -Value (@{ purpose = 'recovery'; runId = 'rec-1'; transactionRunId = 'interrupted-recovery'; pid = $dead; reservation = $token } | ConvertTo-Json -Compress)
+        $message = Invoke-Recovery $lab
+        Assert-That ($message -like '*Recovered run interrupted-recovery*') "the interrupted recovery was not finished: $message"
+        Assert-That (-not (Test-JournalPresent $lab) -and -not (Test-Path -LiteralPath $lab.Lock) -and -not (Test-Path -LiteralPath $lab.Reservation.RecordPath)) 'the finished recovery left state behind'
+    }
+
+    Test-Case 'a first incident with more than 500 changed lines keeps every original difference after a partial revert' {
+        param($lab)
+        $journal = New-StagedRun $lab 'large-incident'
+        $saves = Join-Path $lab.OwnerData 'Saved Games'
+        1..600 | ForEach-Object { Set-Content -LiteralPath (Join-Path $saves ('Auto_{0:D4}.zks' -f $_)) -Value "save $_" }
+        $late = Join-Path $saves 'Auto_0590.zks'
+        $lateHash = Get-Sha256 $late
+        [void] (Complete-Restoration $lab $journal)
+        Remove-Item -LiteralPath $late -Force   # the owner reverts one change beyond any display limit
+        Assert-Throws { Invoke-Recovery $lab } 'preserved (not overwritten)' 'recovery with remaining differences'
+        $incident = Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json') -Raw | ConvertFrom-Json
+        Assert-That (@($incident.initial_differences).Count -ge 600 -and @($incident.initial_differences | Where-Object { $_ -like "*Auto_0590.zks*$lateHash*" }).Count -eq 1) 'the first incident lost a difference beyond 500 lines'
+        $first = (Get-Content -LiteralPath (Join-Path $journal.evidence 'restoration-incident.json') -Raw | ConvertFrom-Json).first_inventory | ConvertTo-Json -Depth 6
+        Assert-That ($first -like "*Auto_0590.zks*$lateHash*") 'the first inventory lost the reverted file'
+    }
+
+    Test-Case 'a refused entry leaves no runtime-state folder; shared journal leaves and staged fixture mismatches refuse' {
+        param($lab)
+        Remove-Item -LiteralPath $lab.State -Recurse -Force
+        Set-ReservationRecord $lab 'KingmakerBuffPlanner' 4 '2020-01-01T00:00:00.0000000Z' 'kbp-run'
+        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } 'reserved by KingmakerBuffPlanner' 'entry under another lab''s reservation'
+        Assert-That (-not (Test-Path -LiteralPath $lab.State)) 'a refused entry created the runtime-state folder'
+        Remove-Item -LiteralPath $lab.Reservation.RecordPath -Force
+        New-Item -ItemType Directory -Force -Path $lab.State | Out-Null
+        $outside = Join-Path $root 'outside-journal-target.json'
+        Set-Content -LiteralPath $outside -Value 'outside bytes'
+        $outsideHash = Get-Sha256 $outside
+        New-Item -ItemType HardLink -Path ($lab.Journal + '.tmp') -Target $outside | Out-Null
+        Assert-Throws { Write-JournalAtomic $lab ([ordered]@{ runId = 'x'; phase = 'inventory' }) } 'hard-linked' 'a journal write through a shared temporary leaf'
+        Assert-That ((Get-Sha256 $outside) -eq $outsideHash) 'the shared leaf''s outside bytes changed'
+        Remove-Item -LiteralPath ($lab.Journal + '.tmp') -Force
+        $master = Join-Path $root 'fixture-master.zks'; Set-Content -LiteralPath $master -Value 'master'
+        Assert-Throws { Copy-FixtureVerified $master (Join-Path $root 'staged.zks') ('0' * 64) } 'is not the recorded master' 'a staged fixture that differs from the master'
+        Assert-That ((Copy-FixtureVerified $master (Join-Path $root 'staged-ok.zks') (Get-Sha256 $master)) -eq (Get-Sha256 $master)) 'a matching staged fixture was refused'
+    }
+
+    Test-Case 'an older inventory generation never releases a staged copy; a genuine pre-staging run still recovers' {
+        param($lab)
+        $journal = New-StagedRun $lab 'staged-behind-bak'
+        $journal.phase = 'inventory'; Write-JournalAtomic $lab $journal       # becomes the .bak below
+        $journal.phase = 'staged'; Write-JournalAtomic $lab $journal
+        New-Item -ItemType Directory -Force -Path (Join-Path $lab.GameCopy 'Mods\KingmakerFlight') | Out-Null
+        Set-Content -LiteralPath $lab.Journal -Value '{ unreadable'
+        Assert-Throws { Invoke-Recovery $lab } 'none is readable' 'recovery with an unreadable current journal and an inventory backup'
+        Assert-That (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Mods\KingmakerFlight')) 'the staged copy was released'
+        Remove-Journal $lab
+        # An inventory-phase journal contradicted by a staged copy (baseline present): full restoration, not the shortcut.
+        $journal = New-StagedRun $lab 'contradicted'
+        $journal.phase = 'inventory'; Remove-Journal $lab; Write-JournalAtomic $lab $journal
+        $message = Invoke-Recovery $lab
+        Assert-That ($message -like '*Recovered run contradicted*' -and -not (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Mods\KingmakerFlight'))) "a contradicted inventory phase was not restored: $message"
+        # A genuine pre-staging run: copy unstaged, shortcut with its verification recorded.
+        Write-JournalAtomic $lab ([ordered]@{ runId = 'pre-staging'; phase = 'inventory'; evidence = (Join-Path $lab.Evidence 'pre-staging'); backup = $null })
+        $message = Invoke-Recovery $lab
+        Assert-That ($message -like '*copy verified unstaged*' -and (Test-Path -LiteralPath (Join-Path $lab.State 'recovered-pre-staging.json'))) "the pre-staging control did not recover: $message"
+    }
+
+    Test-Case 'registry export failure of an existing key is inconclusive; only a verified absent key is absent' {
+        param($lab)
+        $existing = 'HKCU\Software\' + $registryName
+        $failing = { param($k, $f) 5 }
+        Assert-That ((Get-RegistryExport $existing $failing)[0] -eq '<unreadable>') 'a failed export of an existing key was not inconclusive'
+        Assert-That ((Get-RegistryExport ('HKCU\Software\KMFlightSelfTest\absent-' + [guid]::NewGuid().ToString('N')) $failing)[0] -eq '<absent>') 'a verified absent key was not <absent>'
+        Assert-That ((Get-RegistryExport $existing)[0] -ne '<unreadable>') 'a readable key was inconclusive'
+    }
+
+    Test-Case 'round 3: shared recovery receipt refused; contended entry leaves no state folder; lone lock preserved; lease-to-lock handoff finished' {
+        param($lab)
+        $journal = New-StagedRun $lab 'receipt'
+        $outside = Join-Path $root 'outside-receipt.json'; Set-Content -LiteralPath $outside -Value 'outside'
+        $outsideHash = Get-Sha256 $outside
+        New-Item -ItemType HardLink -Path (Join-Path $journal.evidence 'restoration-recovered.json') -Target $outside | Out-Null
+        Assert-Throws { Invoke-Recovery $lab } 'hard-linked' 'a shared recovery receipt'
+        Assert-That ((Get-Sha256 $outside) -eq $outsideHash -and (Test-JournalPresent $lab)) 'the shared receipt or the journal changed'
+        Remove-Item -LiteralPath (Join-Path $journal.evidence 'restoration-recovered.json') -Force; Remove-Journal $lab
+        if (Test-Path -LiteralPath $lab.Reservation.RecordPath) { Remove-Item -LiteralPath $lab.Reservation.RecordPath -Force }
+        $completion = [IO.File]::ReadAllText($lab.CopyComplete); $baselineText = [IO.File]::ReadAllText($lab.ParamsBaseline)
+        Remove-Item -LiteralPath $lab.State -Recurse -Force
+        [void] (Start-Contender)
+        Assert-Throws { Enter-RuntimeTransaction $lab 'scenario' } "process $standInName" 'a process-contended entry'
+        Assert-That (-not (Test-Path -LiteralPath $lab.State)) 'a contended entry created the runtime-state folder'
+        Stop-Contenders
+        New-Item -ItemType Directory -Force -Path $lab.State | Out-Null
+        [IO.File]::WriteAllText($lab.CopyComplete, $completion); [IO.File]::WriteAllText($lab.ParamsBaseline, $baselineText)
+        # A recognizable lock with no journal and no corroborating lease is preserved.
+        Set-Content -LiteralPath $lab.Lock -Value (@{ purpose = 'scenario'; runId = 'lone'; transactionRunId = 'lone'; pid = (Get-DeadProcessId); reservation = 'nobody' } | ConvertTo-Json -Compress)
+        $lockBytes = Get-Sha256 $lab.Lock
+        Assert-Throws { Invoke-Recovery $lab } 'no journal and no corroborating reservation' 'an uncorroborated lone lock'
+        Assert-That ((Get-Sha256 $lab.Lock) -eq $lockBytes) 'the lone lock changed'
+        Remove-Item -LiteralPath $lab.Lock -Force
+        # A recovery interrupted after replacing the lease but before replacing the original launcher's lock.
+        [void] (New-StagedRun $lab 'handoff')
+        $dead = Get-DeadProcessId
+        Write-JsonFile $lab.Reservation.RecordPath ([ordered]@{ protocol = 'kingmaker-native-test-reservation/1'; lab = 'KingmakerFlight'; labRoot = $lab.Root; runId = 'rec-2'; purpose = 'recovery'; transactionRunId = 'handoff'
+            token = ('a' * 32); holderProcessId = $dead; holderStartUtc = '2020-01-01T00:00:00.0000000Z'; host = $env:COMPUTERNAME; createdUtc = '2020-01-01T00:00:00.0000000Z'; adopted = [ordered]@{ runId = 'handoff'; token = ('b' * 32); holderProcessId = $dead } })
+        Set-Content -LiteralPath $lab.Lock -Value (@{ purpose = 'scenario handoff'; runId = 'handoff'; transactionRunId = 'handoff'; pid = $dead; reservation = ('b' * 32) } | ConvertTo-Json -Compress)
+        $message = Invoke-Recovery $lab
+        Assert-That ($message -like '*Recovered run handoff*' -and -not (Test-Path -LiteralPath $lab.Lock) -and -not (Test-Path -LiteralPath $lab.Reservation.RecordPath)) "the handed-off recovery was not finished: $message"
+    }
+
+    Test-Case 'round 3: a clean-looking copy behind a recorded launch keeps the owner difference; journal leftovers are classified' {
+        param($lab)
+        $journal = New-StagedRun $lab 'launched-inventory' -WithBackup
+        Set-Content -LiteralPath (Join-Path $journal.evidence 'request.json') -Value '{}'
+        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'changed by the launched game'
+        $journal.phase = 'inventory'; Remove-Journal $lab; Write-JournalAtomic $lab $journal
+        Assert-Throws { Invoke-Recovery $lab } 'preserved (not overwritten)' 'the pre-staging shortcut over a recorded launch and changed owner data'
+        Assert-That ((Get-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Raw).Trim() -eq 'changed by the launched game' -and (Test-JournalPresent $lab)) 'the difference or the transaction was not kept'
+        Set-ReservationRecord $lab 'KingmakerFlight' (Get-DeadProcessId) '2020-01-01T00:00:00.0000000Z' 'r' $lab.Root 'recovery' 'launched-inventory'
+        $null = Invoke-Recovery $lab -AcceptOwnerDifference
+        # A valid current journal with an unrelated temporary generation: the leftover is preserved byte for byte.
+        $journal = New-StagedRun $lab 'current-run'
+        Set-Content -LiteralPath ($lab.Journal + '.tmp') -Value (@{ runId = 'someone-else'; phase = 'staged' } | ConvertTo-Json -Compress)
+        $leftover = Get-Sha256 ($lab.Journal + '.tmp')
+        Assert-Throws { Invoke-Recovery $lab } 'Unexplained journal generations are preserved' 'recovery with an unrelated leftover'
+        Assert-That ((Get-Sha256 ($lab.Journal + '.tmp')) -eq $leftover) 'the unrelated leftover changed'
+        Remove-Item -LiteralPath ($lab.Journal + '.tmp') -Force; Remove-Journal $lab
+        # A same-run newer temporary generation is reconciled: its later phase governs and the owner change is kept.
+        $journal = New-StagedRun $lab 'same-run' -WithBackup
+        $journal.phase = 'inventory'; Remove-Journal $lab; Write-JournalAtomic $lab $journal
+        Set-Content -LiteralPath ($lab.Journal + '.tmp') -Value (@{ runId = 'same-run'; phase = 'running'; evidence = $journal.evidence; backup = $journal.backup; profile = $journal.profile } | ConvertTo-Json -Compress)
+        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'changed during the run'
+        Assert-Throws { Invoke-Recovery $lab } 'preserved (not overwritten)' 'recovery of a same-run newer generation with an owner change'
+        Assert-That (@(Get-ChildItem -LiteralPath $journal.evidence -Directory -Filter 'owner-snapshot-*').Count -ge 1) 'no snapshot of the owner change'
+        Set-ReservationRecord $lab 'KingmakerFlight' (Get-DeadProcessId) '2020-01-01T00:00:00.0000000Z' 'r' $lab.Root 'recovery' 'same-run'
+        $message = Invoke-Recovery $lab -AcceptOwnerDifference
+        Assert-That ($message -like '*leak=True*owner_difference_accepted=True*' -and -not (Test-JournalPresent $lab)) "supervised resolution failed: $message"
+    }
+
+    Test-Case 'round 3: an interrupted incident publication still counts; a reused pid is contention; release and identity enter the verdict' {
+        param($lab)
+        $journal = New-StagedRun $lab 'interrupted-incident'
+        Write-JsonFile (Join-Path $journal.evidence 'restoration-incident.json.0123.tmp') ([ordered]@{ kind = 'owner state differed after the run'; initial_differences = @('owner_profile: added ''x''') })
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($record.leak -and @($record.initial_differences) -contains 'owner_profile: added ''x''') 'an interrupted incident was lost'
+        Remove-Journal $lab
+        # The journal's pid belongs to a different, short-lived process: no exemption; its conflict is kept.
+        $journal = New-StagedRun $lab 'reused-pid'
+        $other = Start-Process -FilePath $standIn -ArgumentList @('-n', '3', '127.0.0.1') -WindowStyle Hidden -PassThru
+        $contenders.Add($other)
+        $journal.pid = $other.Id; $journal.gameStartUtc = '2020-01-01T00:00:00.0000000Z'; Write-JournalAtomic $lab $journal
+        $record = Complete-Restoration $lab $journal
+        Assert-That (@($record.contention_during_restoration).Count -ge 1 -and -not $record.clean) 'a reused pid was exempted'
+        Remove-Journal $lab
+        # Release enters the verdict.
+        $passing = [pscustomobject]@{ passed = $true; problems = @() }
+        Assert-That (-not (Add-ReleaseToVerdict $passing ([pscustomobject]@{ flight_lock_released = $false; reservation = 'released' })).passed) 'an unconfirmed lock release passed'
+        Assert-That ((Add-ReleaseToVerdict ([pscustomobject]@{ passed = $true; problems = @() }) ([pscustomobject]@{ flight_lock_released = $true; reservation = 'released' })).passed) 'a confirmed release failed'
+        # The exit wait: a contender that appears and clears while the game is still alive is kept; the verdict fails.
+        $game = Start-Process -FilePath $standIn -ArgumentList @('-n', '7', '127.0.0.1') -WindowStyle Hidden -PassThru
+        $contenders.Add($game)
+        $job = Start-Job -ScriptBlock { param($exe) Start-Sleep -Seconds 2; $p = Start-Process -FilePath $exe -ArgumentList @('-n', '2', '127.0.0.1') -WindowStyle Hidden -PassThru; $p.WaitForExit(); [pscustomobject]@{ started = $p.StartTime.ToUniversalTime(); exited = $p.ExitTime.ToUniversalTime() } } -ArgumentList $standIn
+        $exit = [ordered]@{ contention = $null; exit_code = 0; terminated = $false }
+        Wait-GameExit $lab $game $null $exit 20
+        $contenderRecord = Receive-Job -Job $job -Wait -AutoRemoveJob | Select-Object -Last 1
+        Assert-That ($game.HasExited -and $exit.contention -like "*process $standInName*") "a transient contender during the exit wait was lost: $($exit.contention)"
+        # R1-F8: the contender arrived and left while the game was alive (retained exit record), and a complete, otherwise
+        # passing scenario result fails for exactly that conflict; the same result without it passes.
+        Assert-That ($contenderRecord -and $contenderRecord.exited -lt $game.ExitTime.ToUniversalTime()) "the contender did not come and go while the game was alive: $($contenderRecord | ConvertTo-Json -Compress) vs game exit $($game.ExitTime.ToUniversalTime().ToString('o'))"
+        $completeIsolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+            savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+        $teardownResult = [pscustomobject]@{ status = 'error'; failure = 'InvalidOperationException: harness controlled abort after a confirmed takeoff'; isolation = $completeIsolation
+            checks = @($script:RequiredChecks['s01a-teardown'].Keys | ForEach-Object { [pscustomobject]@{ name = "$_ 1"; passed = $true } })
+            teardown = [pscustomobject]@{ grounded = $true; preObservation = $script:InjectedReadFailure; countReadFailures = @($script:InjectedCountFailure); productLanded = $true } }
+        $uncontended = Get-RunVerdict 's01a-teardown' $teardownResult ([pscustomobject]@{ contention = $null; exit_code = 0; terminated = $false }) ([pscustomobject]@{ clean = $true })
+        Assert-That ($uncontended.passed) "the uncontended complete result failed: $($uncontended.problems -join '; ')"
+        $contended = Get-RunVerdict 's01a-teardown' $teardownResult ([pscustomobject]$exit) ([pscustomobject]@{ clean = $true })
+        Assert-That (-not $contended.passed -and @($contended.problems).Count -eq 1 -and $contended.problems[0] -like "contention: *process $standInName*") "the transient contender's verdict was not attributed to it: $($contended.problems -join '; ')"
+    }
+
+    # --- identity, deadlines and verdicts --------------------------------------------------------------------------
+    Test-Case 'round 4: identity-less and cross-transaction leases are never adopted; repeated adoption keeps the original lock linked' {
+        param($lab)
+        $dead = Get-DeadProcessId
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $lab.Reservation.RecordPath) | Out-Null
+        # R4-F6: a Flight lease of a dead holder with an empty transaction identity, no journal: refused, bytes kept.
+        Write-JsonFile $lab.Reservation.RecordPath ([ordered]@{ protocol = 'kingmaker-native-test-reservation/1'; lab = 'KingmakerFlight'; labRoot = $lab.Root; runId = 'no-tx'; purpose = 'scenario'; transactionRunId = ''
+            token = ('c' * 32); holderProcessId = $dead; holderStartUtc = '2020-01-01T00:00:00.0000000Z'; host = $env:COMPUTERNAME; createdUtc = '2020-01-01T00:00:00.0000000Z' })
+        $leaseBytes = Get-Sha256 $lab.Reservation.RecordPath
+        Assert-Throws { Invoke-Recovery $lab } 'no transaction identity' 'a lease with an empty transaction identity'
+        Assert-That ((Get-Sha256 $lab.Reservation.RecordPath) -eq $leaseBytes) 'the identity-less lease changed'
+        # Control: a valid abandoned pre-journal acquisition is adopted and released.
+        Set-ReservationRecord $lab 'KingmakerFlight' $dead '2020-01-01T00:00:00.0000000Z' 'prejournal'
+        $message = Invoke-Recovery $lab
+        Assert-That (-not (Test-Path -LiteralPath $lab.Reservation.RecordPath)) "the valid pre-journal lease was not released: $message"
+        # R1-F2: matching tokens but conflicting transactions (no journal): preserved.
+        Write-JsonFile $lab.Reservation.RecordPath ([ordered]@{ protocol = 'kingmaker-native-test-reservation/1'; lab = 'KingmakerFlight'; labRoot = $lab.Root; runId = 'tx-y'; purpose = 'scenario'; transactionRunId = 'tx-y'
+            token = ('d' * 32); holderProcessId = $dead; holderStartUtc = '2020-01-01T00:00:00.0000000Z'; host = $env:COMPUTERNAME; createdUtc = '2020-01-01T00:00:00.0000000Z' })
+        Set-Content -LiteralPath $lab.Lock -Value (@{ purpose = 'scenario'; runId = 'tx-x'; transactionRunId = 'tx-x'; pid = $dead; reservation = ('d' * 32) } | ConvertTo-Json -Compress)
+        $leaseBytes = Get-Sha256 $lab.Reservation.RecordPath; $lockBytes = Get-Sha256 $lab.Lock
+        Assert-Throws { Invoke-Recovery $lab } 'no corroborating reservation' 'a lock and lease of different transactions'
+        Assert-That ((Get-Sha256 $lab.Reservation.RecordPath) -eq $leaseBytes -and (Get-Sha256 $lab.Lock) -eq $lockBytes) 'the conflicting lock or lease changed'
+        Remove-Item -LiteralPath $lab.Lock, $lab.Reservation.RecordPath -Force
+        # R1-F2: two recoveries refused (contention) after adopting the lease but before replacing the lock; then the
+        # original run is finished. Each refused recovery's process is gone before the next (its holder is rewritten dead).
+        [void] (New-StagedRun $lab 'chain')
+        Write-JsonFile $lab.Reservation.RecordPath ([ordered]@{ protocol = 'kingmaker-native-test-reservation/1'; lab = 'KingmakerFlight'; labRoot = $lab.Root; runId = 'chain'; purpose = 'scenario'; transactionRunId = 'chain'
+            token = ('e' * 32); holderProcessId = $dead; holderStartUtc = '2020-01-01T00:00:00.0000000Z'; host = $env:COMPUTERNAME; createdUtc = '2020-01-01T00:00:00.0000000Z' })
+        Set-Content -LiteralPath $lab.Lock -Value (@{ purpose = 'scenario chain'; runId = 'chain'; transactionRunId = 'chain'; pid = $dead; reservation = ('e' * 32) } | ConvertTo-Json -Compress)
+        [void] (Start-Contender)
+        foreach ($attempt in 1..2) {
+            Assert-Throws { Invoke-Recovery $lab } "process $standInName" "refused recovery attempt $attempt"
+            $lease = Get-Content -LiteralPath $lab.Reservation.RecordPath -Raw | ConvertFrom-Json
+            Assert-That ($lease.transactionRunId -ceq 'chain' -and @($lease.adoptedTokens) -ccontains ('e' * 32)) "attempt $attempt lost the original lock's token"
+            $lease.holderProcessId = $dead; $lease.holderStartUtc = '2020-01-01T00:00:00.0000000Z'
+            Write-JsonFile $lab.Reservation.RecordPath $lease
+            Assert-That ((Get-Content -LiteralPath $lab.Lock -Raw | ConvertFrom-Json).reservation -ceq ('e' * 32)) "attempt $attempt replaced the original lock"
+        }
+        Stop-Contenders
+        $message = Invoke-Recovery $lab
+        Assert-That ($message -like '*Recovered run chain*' -and -not (Test-Path -LiteralPath $lab.Lock) -and -not (Test-Path -LiteralPath $lab.Reservation.RecordPath)) "the twice-adopted run was not finished: $message"
+    }
+
+    Test-Case 'round 4: a recovery interrupted after publishing its receipt resumes; an unrelated receipt is preserved' {
+        param($lab)
+        Write-JournalAtomic $lab ([ordered]@{ runId = 'receipted'; phase = 'inventory'; evidence = (Join-Path $lab.Evidence 'receipted'); backup = $null })
+        $receipt = Join-Path $lab.State 'recovered-receipted.json'
+        # The interrupted recovery's own receipt: published, then the process stopped before removing the journal.
+        Write-JsonFile $receipt ([ordered]@{ runId = 'receipted'; phase = 'inventory'; journal_source = 'current'; copy_verified_unstaged = $true; launch_recorded = $false; owner_unchanged = $true; recordedUtc = '2020-01-01T00:00:00.0000000Z' })
+        $receiptBytes = Get-Sha256 $receipt
+        $message = Invoke-Recovery $lab
+        Assert-That ($message -like '*interrupted before staging*' -and -not (Test-JournalPresent $lab) -and -not (Test-Path -LiteralPath $lab.Reservation.RecordPath) -and -not (Test-Path -LiteralPath $lab.Lock)) "the resumed recovery did not finish: $message"
+        Assert-That ((Get-Sha256 $receipt) -eq $receiptBytes) 'the published receipt was rewritten'
+        # Control: a receipt of another outcome at that path is preserved and refuses.
+        Write-JournalAtomic $lab ([ordered]@{ runId = 'receipted'; phase = 'inventory'; evidence = (Join-Path $lab.Evidence 'receipted'); backup = $null })
+        Write-JsonFile $receipt ([ordered]@{ runId = 'someone-else'; phase = 'inventory'; copy_verified_unstaged = $true; launch_recorded = $false; owner_unchanged = $true })
+        $receiptBytes = Get-Sha256 $receipt
+        Assert-Throws { Invoke-Recovery $lab } 'A different record already exists' 'an unrelated receipt'
+        Assert-That ((Get-Sha256 $receipt) -eq $receiptBytes -and (Test-JournalPresent $lab)) 'the unrelated receipt or the journal changed'
+    }
+
+    Test-Case 'round 4: a pending incident or the predecessor first-inventory record outranks the inventory shortcut' {
+        param($lab)
+        $dead = Get-DeadProcessId
+        foreach ($format in @('pending', 'predecessor')) {
+            $name = "incident-$format"
+            $evidence = Join-Path $lab.Evidence $name
+            New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+            Write-JsonFile (Join-Path $evidence 'owner-inventory-before.json') (Get-OwnerStateInventory $lab)
+            $log = Join-Path $lab.OwnerData 'output_log.txt'
+            $original = [IO.File]::ReadAllText($log)
+            Set-Content -LiteralPath $log -Value "changed during $format"
+            $changed = Get-OwnerStateInventory $lab
+            $differences = @(Compare-Inventory (ConvertTo-Inventory (Get-Content -LiteralPath (Join-Path $evidence 'owner-inventory-before.json') -Raw | ConvertFrom-Json)) $changed)
+            if ($format -eq 'pending') {
+                # A fully written incident whose publication (the move) was interrupted.
+                Write-JsonFile (Join-Path $evidence ('restoration-incident.json.' + [guid]::NewGuid().ToString('N') + '.tmp')) ([ordered]@{ kind = 'owner state differed after the run'; initial_differences = $differences; first_inventory = $changed })
+            }
+            else {
+                # The predecessor's separate first-inventory record, written before its incident record.
+                Write-JsonFile (Join-Path $evidence 'restoration-incident-inventory.json') $changed
+            }
+            [IO.File]::WriteAllText($log, $original)  # the owner reverted the change
+            Write-JournalAtomic $lab ([ordered]@{ runId = $name; phase = 'inventory'; evidence = $evidence; backup = $null })
+            Assert-Throws { Invoke-Recovery $lab } 'recorded owner-state incident' "an inventory journal with a $format incident took the shortcut"
+            Assert-That (Test-JournalPresent $lab) "the $format incident's journal was removed"
+            # The refused recovery's process is gone before the supervised one (its retained lease names a dead holder).
+            $lease = Get-Content -LiteralPath $lab.Reservation.RecordPath -Raw | ConvertFrom-Json
+            $lease.holderProcessId = $dead; $lease.holderStartUtc = '2020-01-01T00:00:00.0000000Z'
+            Write-JsonFile $lab.Reservation.RecordPath $lease
+            $message = Invoke-Recovery $lab -AcceptOwnerDifference
+            $receipt = Get-Content -LiteralPath (Join-Path $evidence 'restoration-recovered.json') -Raw | ConvertFrom-Json
+            Assert-That ($message -like '*leak=True*' -and $receipt.leak -eq $true -and @($receipt.initial_differences).Count -gt 0 -and @($receipt.initial_differences | Where-Object { $_ -like '*output_log.txt*' }).Count -gt 0) "the $format incident's original difference was not kept: $message / $($receipt.initial_differences -join '; ')"
+            Assert-That (-not (Test-JournalPresent $lab)) "the supervised $format recovery did not finish"
+        }
+        # An unreadable predecessor record is ambiguous: preserved, and the shortcut refused.
+        $evidence = Join-Path $lab.Evidence 'incident-ambiguous'
+        New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+        Write-JsonFile (Join-Path $evidence 'owner-inventory-before.json') (Get-OwnerStateInventory $lab)
+        Set-Content -LiteralPath (Join-Path $evidence 'restoration-incident-inventory.json') -Value '{ truncated'
+        $bytes = Get-Sha256 (Join-Path $evidence 'restoration-incident-inventory.json')
+        Write-JournalAtomic $lab ([ordered]@{ runId = 'incident-ambiguous'; phase = 'inventory'; evidence = $evidence; backup = $null })
+        Assert-Throws { Invoke-Recovery $lab } 'Ambiguous incident evidence' 'an unreadable predecessor record'
+        Assert-That ((Get-Sha256 (Join-Path $evidence 'restoration-incident-inventory.json')) -eq $bytes -and (Test-JournalPresent $lab)) 'the ambiguous record or the journal changed'
+    }
+
+    Test-Case 'round 4: a same-phase journal update is reconciled before the leak journal; an unreadable newer generation is never passed over' {
+        param($lab)
+        $dead = Get-DeadProcessId
+        # The second running-phase write was interrupted after its temporary generation: the owner changed meanwhile.
+        $journal = New-StagedRun $lab 'samephase'
+        $journal.phase = 'running'; Write-JournalAtomic $lab $journal
+        $update = [ordered]@{}; foreach ($key in $journal.Keys) { $update[$key] = $journal[$key] }
+        $update.pid = 0; $update.gameStartUtc = '2020-01-01T00:00:00.0000000Z'
+        [IO.File]::WriteAllText($lab.Journal + '.tmp', ($update | ConvertTo-Json -Depth 12))
+        Set-Content -LiteralPath (Join-Path $lab.OwnerData 'output_log.txt') -Value 'changed by the owner during the run'
+        $state = Read-JournalWithSource $lab
+        Assert-That ($state.Source -eq 'tmp-newer' -and $state.Unexplained.Count -eq 0 -and [string] $state.Journal.gameStartUtc -ne '') "the same-phase update was not taken: $($state.Source) / $($state.Unexplained -join ', ')"
+        Assert-Throws { Invoke-Recovery $lab } 'Owner state differs' 'recovery over the reconciled same-phase update'
+        $leakJournal = Read-Journal $lab
+        Assert-That ($leakJournal.phase -eq 'leak' -and [string] $leakJournal.gameStartUtc -ne '' -and -not (Test-Path -LiteralPath ($lab.Journal + '.tmp'))) 'the leak journal did not carry the reconciled update'
+        Assert-That (@(Get-ChildItem -LiteralPath $journal.evidence -Directory -Filter 'owner-snapshot-*').Count -ge 1) 'no owner snapshot was taken'
+        $lease = Get-Content -LiteralPath $lab.Reservation.RecordPath -Raw | ConvertFrom-Json
+        $lease.holderProcessId = $dead; $lease.holderStartUtc = '2020-01-01T00:00:00.0000000Z'
+        Write-JsonFile $lab.Reservation.RecordPath $lease
+        $message = Invoke-Recovery $lab -AcceptOwnerDifference
+        Assert-That ($message -like '*Recovered run samephase*' -and -not (Test-JournalPresent $lab)) "the supervised resolution did not finish: $message"
+        # Only an unreadable temporary generation and a valid backup: refused, both preserved byte for byte.
+        Write-JsonFile ($lab.Journal + '.bak') ([ordered]@{ runId = 'older'; phase = 'staged'; evidence = (Join-Path $lab.Evidence 'older'); backup = $null })
+        Set-Content -LiteralPath ($lab.Journal + '.tmp') -Value '{ "runId": "older", "pha'
+        $tmpBytes = Get-Sha256 ($lab.Journal + '.tmp'); $bakBytes = Get-Sha256 ($lab.Journal + '.bak')
+        Assert-Throws { Invoke-Recovery $lab } 'none is readable' 'recovery past an unreadable newer generation'
+        Assert-That ((Get-Sha256 ($lab.Journal + '.tmp')) -eq $tmpBytes -and (Get-Sha256 ($lab.Journal + '.bak')) -eq $bakBytes) 'an unreadable or backup generation changed'
+        Assert-That (-not (Test-Path -LiteralPath $lab.Reservation.RecordPath)) 'the refused recovery took the reservation'
+    }
+
+    Test-Case 'round 4: supervised inventory acceptance keeps a transaction whose launch or journal generation contradicts the phase' {
+        param($lab)
+        $dead = Get-DeadProcessId
+        $evidence = Join-Path $lab.Evidence 'contradicted'
+        New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+        Write-JsonFile (Join-Path $evidence 'owner-inventory-before.json') (Get-OwnerStateInventory $lab)
+        Write-JsonFile (Join-Path $evidence 'restoration-incident.json') ([ordered]@{ kind = 'owner state differed after the run'; initial_differences = @('owner_profile: output_log.txt changed') })
+        Set-Content -LiteralPath (Join-Path $evidence 'request.json') -Value '{}'  # a recorded launch
+        Write-JournalAtomic $lab ([ordered]@{ runId = 'contradicted'; phase = 'inventory'; evidence = $evidence; backup = $null })
+        $journalBytes = Get-Sha256 $lab.Journal
+        Assert-Throws { Invoke-Recovery $lab -AcceptOwnerDifference } 'contradicts that' 'supervised acceptance over a recorded launch'
+        Assert-That ((Get-Sha256 $lab.Journal) -eq $journalBytes -and (Test-Path -LiteralPath (Join-Path $evidence 'restoration-incident.json')) -and -not (Test-Path -LiteralPath (Join-Path $evidence 'restoration-recovered.json'))) 'the contradicted transaction was not preserved'
+        # The same run surviving only as a fallback generation (no current journal), launch evidence removed.
+        $lease = Get-Content -LiteralPath $lab.Reservation.RecordPath -Raw | ConvertFrom-Json
+        $lease.holderProcessId = $dead; $lease.holderStartUtc = '2020-01-01T00:00:00.0000000Z'
+        Write-JsonFile $lab.Reservation.RecordPath $lease
+        Remove-Item -LiteralPath (Join-Path $evidence 'request.json') -Force
+        Move-Item -LiteralPath $lab.Journal -Destination ($lab.Journal + '.bak')
+        Assert-Throws { Invoke-Recovery $lab -AcceptOwnerDifference } 'contradicts that' 'supervised acceptance over a fallback generation'
+        Assert-That ((Test-JournalPresent $lab) -and -not (Test-Path -LiteralPath (Join-Path $evidence 'restoration-recovered.json'))) 'the fallback transaction was not preserved'
+    }
+
+    Test-Case 'round 4: the own-game exemption ends with its identity; the genuine exiting game stays exempt' {
+        param($lab)
+        # Control: Flight's own game (pid and start time recorded) exits during the wait; it is never contention.
+        $game = Start-Process -FilePath $standIn -ArgumentList @('-n', '3', '127.0.0.1') -WindowStyle Hidden -PassThru
+        $contenders.Add($game)
+        $journal = New-StagedRun $lab 'own-exiting'
+        $journal.pid = $game.Id; $journal.gameStartUtc = $game.StartTime.ToUniversalTime().ToString('o'); Write-JournalAtomic $lab $journal
+        $record = Complete-Restoration $lab $journal
+        Assert-That ($record.clean -and @($record.contention_during_restoration).Count -eq 0) "the genuine exiting game was counted: $($record.contention_during_restoration -join '; ')"
+        Remove-Journal $lab
+        # Controlled observations: the recorded pid is absent at the first poll (identity unverifiable), then a process
+        # with that pid is present: the exemption must not come back, and the conflict survives.
+        $other = Start-Process -FilePath $standIn -ArgumentList @('-n', '4', '127.0.0.1') -WindowStyle Hidden -PassThru
+        $contenders.Add($other)
+        $journal = New-StagedRun $lab 'stale-pid'
+        $journal.pid = $other.Id; $journal.gameStartUtc = $other.StartTime.ToUniversalTime().ToString('o'); Write-JournalAtomic $lab $journal
+        $saved = $script:OwnGameIdentityProbe
+        $script:ProbeCalls = 0
+        $script:OwnGameIdentityProbe = { param([int] $ProcessId, [string] $StartUtc) $script:ProbeCalls++; if ($script:ProbeCalls -eq 1) { $false } else { Test-ProcessStartMatches $ProcessId $StartUtc } }
+        try { $record = Complete-Restoration $lab $journal }
+        finally { $script:OwnGameIdentityProbe = $saved }
+        Assert-That (-not $record.clean -and @($record.contention_during_restoration | Where-Object { $_ -like "*process $standInName ($($other.Id))*" }).Count -ge 1) "a pid whose identity once failed was exempted again: $($record.contention_during_restoration -join '; ')"
+        Remove-Journal $lab
+    }
+
+    Test-Case 'round 4: isolation values are compared with the run destinations; elevation input evidence must be a recognized outcome' {
+        param($lab)
+        $isolation = [ordered]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+            savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+        $expected = @{ TestData = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; Evidence = 'D:\Lab\evidence\native\r'; Profile = 'D:\Lab\runtime-profiles\r' }
+        Assert-That (@(Get-IsolationProblems ([pscustomobject] $isolation) $expected).Count -eq 0) "a complete isolation record failed: $(@(Get-IsolationProblems ([pscustomobject] $isolation) $expected) -join '; ')"
+        $variants = @(
+            @{ field = 'unityConsoleLogPath'; value = $null; expect = 'isolation observation missing: unityConsoleLogPath' },
+            @{ field = 'areaCache'; value = $null; expect = 'isolation observation missing: areaCache' },
+            @{ field = 'savePath'; value = 'D:\Profile\AppData\LocalLow\Owlcat Games\Pathfinder Kingmaker\Saved Games'; expect = 'isolation: savePath*' },
+            @{ field = 'unityPersistentDataPath'; value = 'D:\Profile\AppData\LocalLow\Owlcat Games\Pathfinder Kingmaker'; expect = "isolation: Unity's profile*" },
+            @{ field = 'unityConsoleLogPath'; value = 'D:\Lab\evidence\native\other\player.log'; expect = 'isolation: the player log*' },
+            @{ field = 'savesStorageUploadEnabled'; value = $true; expect = 'isolation: the saves-storage upload*' })
+        foreach ($variant in $variants) {
+            $changed = [ordered]@{}; foreach ($key in $isolation.Keys) { $changed[$key] = $isolation[$key] }
+            if ($null -eq $variant.value) { $changed.Remove($variant.field) } else { $changed[$variant.field] = $variant.value }
+            $problems = @(Get-IsolationProblems ([pscustomobject] $changed) $expected)
+            Assert-That (@($problems | Where-Object { $_ -like $variant.expect }).Count -eq 1) "isolation variant $($variant.field)=$($variant.value) gave: $($problems -join '; ')"
+        }
+        Assert-That ((Get-WindowInputProblem ([pscustomobject]@{ status = 'passed' })) -eq 'window-message input evidence missing') 'a missing input record passed'
+        Assert-That ((Get-WindowInputProblem ([pscustomobject]@{ windowInput = [pscustomobject]@{ status = 'maybe' } })) -like '*not a recognized outcome') 'an unknown input status passed'
+        Assert-That ((Get-WindowInputProblem ([pscustomobject]@{ windowInput = [pscustomobject]@{ status = 'not_run' } })) -like '*without the recorded zero-event reason') 'a reasonless not_run passed'
+        Assert-That ($null -eq (Get-WindowInputProblem ([pscustomobject]@{ windowInput = [pscustomobject]@{ status = 'not_run'; reason = 'no key was sent' } }))) 'the documented zero-event skip failed'
+        Assert-That ($null -eq (Get-WindowInputProblem ([pscustomobject]@{ windowInput = [pscustomobject]@{ status = 'pass' } }))) 'a passing input record failed'
+        Assert-That (Test-ReleaseConfirmed ([pscustomobject]@{ flight_lock_released = $true; reservation = 'released' })) 'a confirmed release was not recognized'
+        Assert-That (-not (Test-ReleaseConfirmed ([pscustomobject]@{ flight_lock_released = $false; reservation = 'released' }))) 'an unreleased lock was confirmed'
+        Assert-That (-not (Test-ReleaseConfirmed ([pscustomobject]@{ flight_lock_released = $true; reservation = 'unknown' }))) 'an unknown reservation release was confirmed'
+    }
+
+    Test-Case 'stale runtime identity or mismatched staged files are refused' {
+        param($lab)
+        $game = [pscustomobject]@{ assemblies = @([pscustomobject]@{ file = 'Assembly-CSharp.dll'; sha256 = 'aa' }) }
+        $staged = Join-Path $root 'staged.dll'
+        Set-Content -LiteralPath $staged -Value 'built bytes'
+        $hash = Get-Sha256 $staged
+        $good = [pscustomobject]@{ assembly_csharp_sha256 = 'aa'; steam_appid = '640820'; app_info_company = 'KMFlightTest' }
+        $build = [pscustomobject]@{ dirty = $false; harness_sha256 = $hash }
+        Assert-RunIdentity $good $build $game @{ harness_sha256 = $staged }
+        Assert-Throws { Assert-RunIdentity ([pscustomobject]@{ assembly_csharp_sha256 = 'bb'; steam_appid = '640820'; app_info_company = 'KMFlightTest' }) $build $game @{} } 'not the qualified build' 'another game build'
+        Assert-Throws { Assert-RunIdentity ([pscustomobject]@{ assembly_csharp_sha256 = 'aa'; steam_appid = '640820'; app_info_company = 'Owlcat Games' }) $build $game @{} } 'app.info' 'owner identity'
+        Assert-Throws { Assert-RunIdentity $good ([pscustomobject]@{ dirty = $false; harness_sha256 = 'other' }) $game @{ harness_sha256 = $staged } } 'does not match the build receipt' 'mismatched harness'
+        Assert-Throws { Assert-RunIdentity $good ([pscustomobject]@{ dirty = $true; harness_sha256 = $hash }) $game @{} } 'dirty' 'dirty build'
+    }
+
+    Test-Case 'the harness deadline leaves the teardown reserve and short timeouts are refused' {
+        param($lab)
+        $launch = [datetime]::new(2026, 11, 28, 6, 0, 0, [DateTimeKind]::Utc)
+        Assert-That ((Get-ScenarioDeadline $launch 25) -eq $launch.AddMinutes(25).AddSeconds(-120)) 'wrong deadline'
+        Assert-Throws { Get-ScenarioDeadline $launch 2 } 'at least' 'a two-minute timeout'
+    }
+
+    Test-Case 'verdicts handle early errors, missing evidence, cleanup failures and forced termination' {
+        param($lab)
+        $clean = [pscustomobject]@{ clean = $true }
+        $ok = [pscustomobject]@{ terminated = $false; exit_code = 0; contention = $null }
+        $early = [pscustomobject]@{ status = 'error'; failure = 'isolation: refused' }  # before the scenario existed: no checks, no teardown
+        foreach ($scenario in @('s01a-elevation', 's01a-teardown', 's01a-deadline')) {
+            $verdict = Get-RunVerdict $scenario $early $ok $clean
+            Assert-That (-not $verdict.passed -and $verdict.window_input -eq 'missing') "an early error passed for $scenario"
+        }
+        $printed = & { Write-GateRecord 's01a-teardown' ([pscustomobject]@{ runId = 'x' }) $early } 6>&1 | Out-String
+        Assert-That ($printed -like '*isolation: refused*') 'the gate printer failed on an early error'
+        $stills = @('01-before.png', '02-elevated.png', '03-elevated-6m.png', '04-restored.png') | ForEach-Object { [pscustomobject]@{ name = $_; bytes = 100 } }
+        $elevationRequired = $script:RequiredChecks['s01a-elevation']
+        $required = @($elevationRequired.Keys | ForEach-Object { $prefix = $_; foreach ($i in 1..$elevationRequired[$prefix]) { [pscustomobject]@{ name = "$prefix $i"; passed = $true } } })
+        $writers = [pscustomobject]@{ takeoff = [pscustomobject]@{ 'ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place' = 1 }; landing = [pscustomobject]@{ 'ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place' = 1 }
+            sweep = [pscustomobject]@{ 'ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place' = 9 }; 'pre-landing' = [pscustomobject]@{ 'ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place' = 1 } }
+        $isolationRecord = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+            savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+        function New-Elevation($checks, $trace = $writers, $isolation = $isolationRecord) { [pscustomobject]@{ status = 'passed'; windowInput = [pscustomobject]@{ status = 'pass' }; checks = @($checks); teardown = [pscustomobject]@{ grounded = $true }; stills = $stills; writerTrace = $trace; isolation = $isolation; product = [pscustomobject]@{ assemblySha256 = 'abc' } } }
+        $passed = New-Elevation $required
+        Assert-That ((Get-RunVerdict 's01a-elevation' $passed $ok $clean).passed) "a clean pass failed: $((Get-RunVerdict 's01a-elevation' $passed $ok $clean).problems -join '; ')"
+        $dummyOnly = New-Elevation @([pscustomobject]@{ name = 'c'; passed = $true })
+        Assert-That (-not (Get-RunVerdict 's01a-elevation' $dummyOnly $ok $clean).passed) 'a record with only a dummy check passed'
+        $missingSweep = New-Elevation @($required | Where-Object { -not $_.name.StartsWith('sweep:') })
+        Assert-That ((Get-RunVerdict 's01a-elevation' $missingSweep $ok $clean).problems -contains 'required check missing: sweep: every labelled altitude') 'an omitted required observation passed'
+        # R1-F10: duplicated stages cannot stand in for a missing one; interruption setups and writer evidence are required.
+        $duplicatedMove = New-Elevation @(@($required | Where-Object { -not $_.name.StartsWith('grounded move (after-landing)') }) + [pscustomobject]@{ name = 'grounded move (before-flight) 2'; passed = $true })
+        Assert-That ((Get-RunVerdict 's01a-elevation' $duplicatedMove $ok $clean).problems -contains 'required check missing: grounded move (after-landing)') 'a duplicated before-flight move stood in for the after-landing move'
+        $noSetup = New-Elevation @($required | Where-Object { -not $_.name.StartsWith('interruption precondition (fault)') })
+        Assert-That ((Get-RunVerdict 's01a-elevation' $noSetup $ok $clean).problems -contains 'required check missing: interruption precondition (fault)') 'an omitted interruption setup passed'
+        $contradicting = New-Elevation $required ([pscustomobject]@{ takeoff = [pscustomobject]@{ 'ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place' = 1; 'UnitMovementAgentBase.Move <- Kingmaker.View.UnitMovementAgent.TickMovement' = 3 }; landing = $writers.landing })
+        Assert-That (@((Get-RunVerdict 's01a-elevation' $contradicting $ok $clean).problems | Where-Object { $_ -like 'writer evidence contradicts the claim: takeoff*' }).Count -eq 1) 'a contradicting takeoff writer passed'
+        $zeroCount = New-Elevation $required ([pscustomobject]@{ takeoff = [pscustomobject]@{ 'ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place' = 0 }; landing = $writers.landing })
+        Assert-That (-not (Get-RunVerdict 's01a-elevation' $zeroCount $ok $clean).passed) 'a zero placement count passed'
+        $noWriters = New-Elevation $required ([pscustomobject]@{ takeoff = [pscustomobject]@{ 'ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place' = 1 } })
+        Assert-That ((Get-RunVerdict 's01a-elevation' $noWriters $ok $clean).problems -contains 'writer evidence missing: landing placement by UnitFlightBody.Place') 'missing writer evidence passed'
+        Assert-That ((Get-RunVerdict 's01a-elevation' $passed $ok $clean 'abc').passed) 'the matching loaded product failed'
+        Assert-That (@((Get-RunVerdict 's01a-elevation' $passed $ok $clean 'def').problems | Where-Object { $_ -like 'loaded product abc is not the built candidate def*' }).Count -eq 1) 'a mismatched loaded product passed'
+        # R3-F7: a competing placement before landing, a contradictory sweep trace or any writer in the idle hold fails the
+        # verdict even when every check passed.
+        foreach ($variant in @(
+                @{ stage = 'pre-landing'; trace = [pscustomobject]@{ 'ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place' = 1; 'ForcePlaceAboveGround <- Kingmaker.View.UnitEntityView.Teleport' = 1 } },
+                @{ stage = 'sweep'; trace = [pscustomobject]@{ 'ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place' = 9; 'UnitMovementAgentBase.Move <- Kingmaker.View.UnitMovementAgent.TickMovement' = 2 } },
+                @{ stage = 'hold'; trace = [pscustomobject]@{ 'UnitMovementAgentBase.Move <- Kingmaker.View.UnitMovementAgent.TickMovement' = 1 } })) {
+            $trace = [pscustomobject]@{}; foreach ($property in $writers.PSObject.Properties) { $trace | Add-Member -NotePropertyName $property.Name -NotePropertyValue $property.Value }
+            $trace | Add-Member -NotePropertyName $variant.stage -NotePropertyValue $variant.trace -Force
+            $problems = @((Get-RunVerdict 's01a-elevation' (New-Elevation $required $trace) $ok $clean).problems)
+            Assert-That (@($problems | Where-Object { $_ -like "writer evidence contradicts the claim: $($variant.stage)*" }).Count -eq 1) "a contradictory $($variant.stage) trace passed: $($problems -join '; ')"
+        }
+        $noIsolation = New-Elevation $required $writers $null
+        Assert-That ((Get-RunVerdict 's01a-elevation' $noIsolation $ok $clean).problems -contains 'in-process isolation record missing or failed') 'a missing isolation record passed'
+        $noAlly = New-Elevation @($required | Where-Object { -not $_.name.StartsWith('raised: grounded ally unaffected') })
+        Assert-That ((Get-RunVerdict 's01a-elevation' $noAlly $ok $clean).problems -contains 'required check missing: raised: grounded ally unaffected') 'an omitted ally observation passed'
+        $contended = [pscustomobject]@{ clean = $false; contention_during_restoration = @('process Kingmaker (1)') }
+        Assert-That (-not (Get-RunVerdict 's01a-elevation' $passed $ok $contended).passed) 'contention seen during the restoration wait passed'
+        $inputFailed = New-Elevation $required; $inputFailed.windowInput.status = 'fail'
+        Assert-That (-not (Get-RunVerdict 's01a-elevation' $inputFailed $ok $clean).passed) 'an explicit window-input failure passed'
+        $inputNotRun = New-Elevation $required; $inputNotRun.windowInput = [pscustomobject]@{ status = 'not_run'; reason = 'Windows did not give the game window the foreground; no key was sent' }
+        Assert-That ((Get-RunVerdict 's01a-elevation' $inputNotRun $ok $clean).passed) 'window input not_run (nothing sent) must not fail the run by itself'
+        Assert-That (-not (Get-RunVerdict 's01a-elevation' $passed ([pscustomobject]@{ terminated = $true; exit_code = 0 }) $clean).passed) 'a forced termination passed'
+        Assert-That (-not (Get-RunVerdict 's01a-elevation' $passed ([pscustomobject]@{ terminated = $false; exit_code = 1 }) $clean).passed) 'an abnormal exit passed'
+        Assert-That (-not (Get-RunVerdict 's01a-elevation' $passed ([pscustomobject]@{ terminated = $false; exit_code = 0; contention = 'process Kingmaker (9)' }) $clean).passed) 'contention passed'
+        Assert-That (-not (Get-RunVerdict 's01a-elevation' $passed $ok ([pscustomobject]@{ clean = $false })).passed) 'an unclean restoration passed'
+        $noRestored = New-Elevation $required; $noRestored.stills = @($stills | Where-Object { $_.name -ne '04-restored.png' })
+        Assert-That (-not (Get-RunVerdict 's01a-elevation' $noRestored $ok $clean).passed) 'a missing restored frame passed'
+        $teardownError = New-Elevation $required; $teardownError.teardown = [pscustomobject]@{ grounded = $true; error = 'productLanding: boom; ' }
+        Assert-That (-not (Get-RunVerdict 's01a-elevation' $teardownError $ok $clean).passed) 'a teardown error passed'
+        function New-Abort {
+            [pscustomobject]@{ status = 'error'; failure = 'InvalidOperationException: harness controlled abort after a confirmed takeoff'; isolation = $isolationRecord; 
+                checks = @([pscustomobject]@{ name = 'product loaded and enabled'; passed = $true }, [pscustomobject]@{ name = 'fixture is inside the isolated profile'; passed = $true }, [pscustomobject]@{ name = 'teardown setup: takeoff confirmed airborne before the abort'; passed = $true })
+                teardown = [pscustomobject]@{ grounded = $true; productLanded = $true; preObservation = 'failed: harness injected diagnostic read failure'; countReadFailures = @('harness injected ownership-count read failure') } }
+        }
+        $abort = New-Abort
+        Assert-That ((Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) "the controlled abort did not pass: $((Get-RunVerdict 's01a-teardown' $abort $ok $clean).problems -join '; ')"
+        $abort.checks[1].passed = $false
+        Assert-That (-not (Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) 'an abort after a failed isolation check passed'
+        $abort = New-Abort; $abort.checks = @($abort.checks | Where-Object { $_.name -notlike 'fixture*' })
+        Assert-That (-not (Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) 'an abort record without the fixture prerequisite passed'
+        $abort = New-Abort; $abort.teardown.preObservation = 'failed: NullReferenceException'
+        Assert-That (-not (Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) 'an unrelated diagnostic failure passed as the injected one'
+        $abort = New-Abort; $abort.teardown.countReadFailures = @()
+        Assert-That (-not (Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) 'an abort without the injected count failure passed'
+        $abort = New-Abort; $abort.teardown.productLanded = $false
+        Assert-That (-not (Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) 'an abort whose product landing did not run passed'
+        $abort = New-Abort; $abort.teardown.grounded = $false
+        Assert-That (-not (Get-RunVerdict 's01a-teardown' $abort $ok $clean).passed) 'an ungrounded teardown passed'
+        function New-Deadline {
+            [pscustomobject]@{ status = 'error'; failure = 'System.TimeoutException: scenario reached its deadline'; isolation = $isolationRecord
+                checks = @([pscustomobject]@{ name = 'product loaded and enabled'; passed = $true }, [pscustomobject]@{ name = 'fixture is inside the isolated profile'; passed = $true }, [pscustomobject]@{ name = 'deadline setup: takeoff confirmed airborne before the deadline'; passed = $true })
+                atInterruption = [pscustomobject]@{ why = 'deadline'; productRecords = 1; carrier = 3.0 }; teardown = [pscustomobject]@{ grounded = $true; productLanded = $true } }
+        }
+        $deadline = New-Deadline
+        Assert-That ((Get-RunVerdict 's01a-deadline' $deadline $ok $clean).passed) "the deadline proof did not pass: $((Get-RunVerdict 's01a-deadline' $deadline $ok $clean).problems -join '; ')"
+        $deadline = New-Deadline; $deadline.atInterruption.productRecords = 0
+        Assert-That (-not (Get-RunVerdict 's01a-deadline' $deadline $ok $clean).passed) 'a deadline with nothing airborne passed'
+        $deadline = New-Deadline; $deadline.atInterruption.productRecords = 'failed: boom'
+        Assert-That (-not (Get-RunVerdict 's01a-deadline' $deadline $ok $clean).passed) 'an unread expiry state passed'
+        $deadline = New-Deadline; $deadline.failure = 'System.Exception: other'
+        Assert-That (-not (Get-RunVerdict 's01a-deadline' $deadline $ok $clean).passed) 'another failure passed as the deadline'
+        $deadline = New-Deadline
+        Assert-That (-not (Get-RunVerdict 's01a-deadline' $deadline ([pscustomobject]@{ terminated = $true; exit_code = 0 }) $clean).passed) 'a forced termination at the deadline passed'
+    }
+}
+finally {
+    Remove-FakeLab
+    Remove-Item -LiteralPath $standInDirectory -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+$failed = @($results | Where-Object { $_ -like 'FAIL*' }).Count
+Write-Host "RESULT total=$($results.Count) passed=$($results.Count - $failed) failed=$failed"
+if ($failed -gt 0 -or $results.Count -eq 0) { exit 1 }
