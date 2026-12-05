@@ -129,11 +129,9 @@ namespace KingmakerFlight.RuntimeHarness
             EnableTurnBased();
             StartCombat(melee, flyer);
             StartCombat(ranged, flyer);
-            for (float w = 0f; w < 20f && !TurnBasedReady(); w += 0.1f)
-            {
-                if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
-                yield return new WaitForSecondsRealtime(0.1f);
-            }
+            var wait = new JArray();
+            setup["turnBasedWait"] = wait;
+            yield return WaitForTurnBased(45f, wait);
 
             bool started = TurnBasedReady() && product.OwnedCount == 0;
             Check("movement setup: native turn-based combat started with the flyer grounded", started, setup);
@@ -172,13 +170,18 @@ namespace KingmakerFlight.RuntimeHarness
                     else if (outOfTurnDone)
                     {
                         // A fresh own turn: an ordinary landing paid from movement, then the hazard after landing.
+                        // The engine debit is read in the same frame as the command (the charge is synchronous): the
+                        // flyer lands into Grease, whose own effect (a fall and getting up) may spend movement afterwards,
+                        // which is recorded separately (run 20261205T212937Z).
                         float before = turn.GetRemainingTime();
                         CommandOutcome land = Outcome(flyer, "land", steps, "landing");
+                        float debit = before - turn.GetRemainingTime();
                         yield return Seconds(1f);
                         JObject after = NativeProbe.Unit(flyer, product);
-                        float debit = before - turn.GetRemainingTime();
                         steps["landingAfter"] = after;
                         steps["landingEngineDebit"] = debit;
+                        steps["debitWithinOneSecondAfterLanding"] = before - turn.GetRemainingTime();
+                        steps["flyerProneAfterLanding"] = flyer.Descriptor.State.Prone.Active;
                         steps["landingVerdict"] = MovementChecks.PaidStep(land, 3f, null, F(after["entityAboveSurface"]), debit, 3f / flyer.CurrentSpeedMps)
                             && ScenarioChecks.Grounded(F(after["flyHeight"]), F(after["entityAboveSurface"])) && product.OwnedCount == 0;
                         yield return Seconds(1.5f);
@@ -219,8 +222,8 @@ namespace KingmakerFlight.RuntimeHarness
         {
             float remainingBefore = turn.GetRemainingTime();
             CommandOutcome outcome = Outcome(flyer, command);
+            float debit = remainingBefore - turn.GetRemainingTime(); // same frame: the charge is synchronous
             yield return Seconds(0.5f);
-            float debit = remainingBefore - turn.GetRemainingTime();
             float? measured = F(NativeProbe.Unit(flyer, product)["entityAboveSurface"]);
             float expected = Math.Abs(after - (before ?? 0f)) / speed;
             JObject record = OutcomeJson(outcome) ?? new JObject();
