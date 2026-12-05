@@ -145,6 +145,18 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (request.Scenario == "s02-survey")
+            {
+                yield return Survey(flyer, ally);
+                yield break;
+            }
+
+            if (request.Scenario == "s02-reach")
+            {
+                yield return Reach(flyer, ally);
+                yield break;
+            }
+
             if (request.Scenario == "s01b-controls")
             {
                 yield return Controls(flyer, ally);
@@ -404,6 +416,9 @@ namespace KingmakerFlight.RuntimeHarness
             Attempt(record, "removeHarnessPitPart", () => record["harnessPitPartRemoved"] = RemoveHarnessPitPart());
             // The product's release of the participant is always attempted (a no-op when the product holds nothing; after
             // the product was unloaded it has no controller and returns false).
+            // The S02 encounter (spawned enemies, raised hit points, the turn-based setting) is removed before the
+            // product's landing, so combat ends and the landing is an ordinary one.
+            Attempt(record, "removeEncounter", () => record["encounter"] = RemoveEncounter());
             if (product != null && flyer != null) Attempt(record, "productLanding", () => record["productLanded"] = product.Land(flyer));
             record["unloaded"] = unloaded;
             record["unloadAttempted"] = unloadAttempted;

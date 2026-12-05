@@ -62,6 +62,32 @@ explicit occupied-space/reach model is a later rules decision (Sprint 2 / M1); t
 spatial query used by reach, approach and targeting, scoped to participating units, rather than a global distance
 rewrite. PR A does not claim that every attack, range, area or line-of-sight query consumes altitude correctly.
 
+## Combat (Sprint 2): mode, reach and targeting
+
+- **Combat mode.** The supported combat mode is the game's native turn-based combat (`SettingsRoot.Instance
+  .EnableTurnBasedMode`; `CombatController.IsInTurnBasedCombat()`). Flyers stay airborne when turn-based combat starts.
+  When real-time combat starts they land, and switching to real time during combat lands every flyer
+  (`ITurnBasedModeEnabledHandler`). Real-time combat with altitude is a separate, unclaimed requirement.
+- **Reach.** An attack command may start only when `GeometryUtils.SqrMechanicsDistance(target, attacker) <=
+  ApproachRadius²` (`UnitCommand.IsUnitEnoughClose`, plus a 2D line-of-sight test from the attacker's eye). For a
+  `UnitAttack` the radius is both corpulences plus the weapon range: about 1.61 m for medium units with 5-ft weapons.
+  The attack rules (`RuleAttackWithWeapon`, `RuleAttackRoll`) never re-check distance. Flight keeps that rule.
+- **Refusal.** When a height difference alone keeps the target out of reach from every horizontal position (`|dy| >
+  1.5 m` and `|dy| / 2 > radius`), the engine would still walk the attacker underneath. In turn-based combat that
+  approach then ends as a "success" with no attack, and in real time a player's command waits indefinitely. Flight's
+  `ReachGuard` (a Harmony prefix on `UnitCommand.TickApproaching`) refuses such an attack before it moves, if Flight
+  holds the attacker or the target airborne. The command is interrupted, and in combat the target is added to the
+  attacker's `CombatAiData.UnreachableUnits` (the engine's own record of a failed approach, cleared each round), so the
+  AI picks another target. Attacks the engine would allow are never refused; attacks between grounded units are never
+  examined. Takeoff is refused unless the guard is installed, and unload removes it (confirmed, retryable).
+- **Ranged.** Range uses the same distance. Line of sight is 2D (`LineOfSightGeometry.HasObstacle`): only the
+  attacker's eye height is compared with blocker heights, and the target's height is ignored. A ranged attack on a
+  flyer therefore works wherever one on a grounded unit at the same map position would. The engine caches line of
+  sight by horizontal distance (`UnitSightCache`). A change of altitude alone does not refresh it, which matters only
+  near blockers; the qualified open area has none in play.
+- **Not changed.** Engagement and attacks of opportunity use the same distance (`IsReach`), so rising out of an
+  enemy's reach may provoke as leaving a threatened area does. That is native behaviour and is not altered.
+
 ## Rejected or deferred alternatives
 
 - **View-only offset** (moving the model without the entity): rejected; gameplay position would disagree with the
