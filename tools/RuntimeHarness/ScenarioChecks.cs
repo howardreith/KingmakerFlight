@@ -206,6 +206,18 @@ namespace KingmakerFlight.RuntimeHarness
         public static bool HookRemovedAfterUnload(bool? hookReady, string hookStatus) =>
             hookReady == false && hookStatus != null && hookStatus.StartsWith("removed (", StringComparison.Ordinal) && hookStatus.Contains("confirmed absent");
 
+        /// <summary>
+        /// A nested copy-back before the store of the product's own write (a climb or a landing): the harness's callback,
+        /// running inside the product's setter call ahead of its store, fired exactly once and wrote back exactly the
+        /// marked bits it read; the product's own store was withheld once; the final carrier holds exactly those foreign
+        /// bits; the product reported no success, placed nothing, owns nothing; and after a later landing request, tick
+        /// and frames the carrier still holds the foreign bits with no product placement.
+        /// </summary>
+        public static bool NestedBeforeStoreKept(int fired, string copiedBits, string foreignBits, string carrierAfterBits, bool reportedSuccess,
+            int withheld, int ownedAfter, bool laterLandReturned, string carrierLaterBits, int placements) =>
+            fired == 1 && copiedBits == foreignBits && carrierAfterBits == foreignBits && !reportedSuccess && withheld == 1 && ownedAfter == 0
+            && !laterLandReturned && carrierLaterBits == foreignBits && placements == 0;
+
         /// <summary>Each sweep point was accepted and measured at its labelled altitude.</summary>
         public static bool SweepMeasured(IList<SweepPoint> points, IEnumerable<float> expectedAltitudes) =>
             points != null && points.Count > 0 && expectedAltitudes.All(a => points.Any(p => Math.Abs(p.Label - a) < 0.001f && ReachedAltitude(p.Refusal, p.MeasuredAboveSurface, a)));

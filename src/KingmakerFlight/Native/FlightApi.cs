@@ -103,6 +103,20 @@ namespace KingmakerFlight.Native
             controller.ObserveCarrierWrite(unit.UniqueId, value);
         }
 
+        /// <summary>The setter's store gate (any unit, any writer); see FlightController.AllowCarrierStore.</summary>
+        internal static bool AllowCarrierStore(UnitEntityData unit, float value)
+        {
+            FlightController controller = Controller;
+            if (controller == null || unit == null || controller.OwnedCount == 0) return true;
+            return controller.AllowCarrierStore(unit.UniqueId, value);
+        }
+
+        /// <summary>Stores the setter's body reached (the transpiled gate's calls; any unit, any writer).</summary>
+        public static int CarrierStoresGated => CarrierWriteHook.StoresGated;
+
+        /// <summary>Flight's own stores withheld to keep another writer's value.</summary>
+        public static int CarrierStoresWithheld => Controller?.CarrierStoresWithheld ?? 0;
+
         public static string TrySetAltitude(UnitEntityData unit, float altitude) =>
             Guarded(() => !Active ? "flight is disabled" : unit == null ? "no unit" : Controller.TrySetAltitude(Find(unit), altitude));
 
