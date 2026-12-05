@@ -134,6 +134,11 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   the private compiler-generated backing field) is seen only if it changes the bits; a caller compiled before Flight
   loaded (none in the game's own code: its three callers run only in gameplay) would keep an inlined copy of the
   setter; a runtime other than Mono, or an unrecognised method layout or setter body, leaves the hook not ready and
-  flight refused. With several other writers nested inside one Flight write, the gate keeps the most recent one's bits
-  only when they differ from Flight's (the carrier always ends on another writer's value, never Flight's over it).
+  flight refused. **Demonstrated compatibility (Sprint 01):** in game, direct foreign writes (a plain 3 m, a copy-back
+  of the carrier and an independent write of the marked bits) and the tested single nested copy-back made before
+  Flight's climb store and before its landing store. The after-store nested case and the second-unit case are covered
+  by offline tests only. Flight does not promise that arbitrary or recursively nested third-party writers preserve
+  the last completed foreign store: with several foreign writes inside one Flight write, the most recent callback
+  observed need not be the last store to complete. Flight still withholds its own store and reports the takeover,
+  but which foreign value remains is not specified.
   A save holds the marked value (see `docs/CONTROLS.md` on B: land before saving).
