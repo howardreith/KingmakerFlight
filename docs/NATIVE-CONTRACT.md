@@ -1,0 +1,144 @@
+# Native position contract (Sprint 1, PR A)
+
+Game: Pathfinder: Kingmaker 2.1.7b, Unity 2018.4.10f1, `Assembly-CSharp.dll` SHA-256 `3b6450ff…5afb` (MVID
+`07fa1e4d-…`, the same build the TRE aerial research recorded). Source statements below come from local inspection of
+that installed assembly (not committed); native statements come from the S01-A harness runs listed in
+`docs/evidence/` and the PR's review records.
+
+## Axes, units and the four quantities
+
+Unity's **Y axis is up** and world units are **metres** (`Feet.Meters` = feet × 0.3048). Product logic calls vertical
+distance *altitude* and keeps four quantities separate:
+
+| Quantity | Meaning | Where it lives |
+|---|---|---|
+| Reference surface | Ground under the unit found by the engine's own placement raycast (layer mask 2097409) | Computed by the engine on placement |
+| Mechanical altitude | Metres above the reference surface that gameplay uses | `UnitEntityData.FlyHeight`, owned by the Flight controller |
+| World position | Entity position = reference surface + altitude | `UnitEntityData.Position` (gameplay) and the view transform |
+| Cosmetic offset | Presentation-only displacement (future bob/pose) | Not used in PR A; never written to the carrier |
+
+## Who writes position
+
+- **`UnitEntityData.FlyHeight`** (`float`, `[JsonProperty]`, so it is saved). Native readers:
+  `UnitMovementAgentBase.Move` and `MoveChecked` (moving units), `UnitEntityView.ForcePlaceAboveGround` (standing
+  placement, teleports, spawn), and the turn-based movement simulation. Native writers besides Flight:
+  `AbilityCustomFly` (one-shot jump/flight delivery; resets to 0 when done) and `UnitInPitController` (pits).
+- **Moving:** `UnitMoveController.Tick` advances the view's movement agent; `Move` raycasts the ground and adds
+  `FlyHeight`; the entity position then copies the view transform.
+- **Standing:** the view transform copies the entity position; when the agent and entity differ,
+  `ForcePlaceAboveGround` re-places both at ground + `FlyHeight`.
+
+So `FlyHeight` is the engine's own single carrier for "this unit is above its surface": setting it and re-placing the
+view moves gameplay position and the rendered model together, and ordinary movement keeps it.
+
+## Selected approach (PR A)
+
+One authoritative `FlightController` per game session owns the carrier for participating units and is its only
+writer while it owns them: takeoff writes the altitude and calls the engine's own placement; landing writes the
+carrier value found at takeoff and re-places. It never takes off over a non-zero foreign value and yields (without
+writing) if another writer changes the carrier, including in the gap after a failed placement. Every release path
+restores exactly what Flight wrote: landing, loader disable, unload, area unloading, an exception in a Flight
+operation (including a placement that fails after writing), a missing view (the carrier is restored on the surviving
+entity and placement follows when a view returns) and a unit leaving the game. A release keeps its record until both
+the carrier and the placement are restored, and the product's own per-frame host retries it; unloading the mod is
+refused while one is pending. No Harmony patch is needed for elevation itself.
+
+Native observation (run `20261128T051934Z`): raised to 3 m, carrier, entity and view agree to 0.0001 m, the rendered
+model's lowest point rises from −0.13 m to 2.89 m above the surface, and the only position writer during takeoff,
+sweep and landing is the engine placement called by Flight (`UnitFlightBody.Place`); the 6 s idle hold has no writer
+call at all; grounded moves are written by the native agent (`UnitMovementAgent.TickMovement`). On this area's planar
+navmesh, `ObstacleAnalyzer.GetNearestNode` keeps the query's height, so the nearest-node anchor of the raised unit is
+at its raised Y rather than on the ground.
+
+## Attack/range query path
+
+`UnitEngagementExtension.IsReach` (melee reach, used by engagement/threat and attack-of-opportunity checks) →
+`UnitEntityData.DistanceTo` → `GeometryUtils.MechanicsDistance(a, b)`: horizontal distance when |Δy| ≤ 1.5 m,
+otherwise `max(horizontal, |Δy| / 2)`. Mechanical altitude therefore already reaches this query through the entity
+position, with a native rule that counts vertical separation at half weight above a 1.5 m dead band. Measured natively (two medium
+humanoids 1.3 m apart, 5-ft melee weapons, reach limit 1.61 m): in reach in both directions up to 3 m of altitude
+(mechanics distance 1.51 m), out of reach from 4 m (2.01 m) through 8 m; see `docs/evidence/S01-A-NATIVE.md`. Whether to keep the native half-weight rule or substitute an
+explicit occupied-space/reach model is a later rules decision (Sprint 2 / M1); the credible route is a single
+spatial query used by reach, approach and targeting, scoped to participating units, rather than a global distance
+rewrite. PR A does not claim that every attack, range, area or line-of-sight query consumes altitude correctly.
+
+## Rejected or deferred alternatives
+
+- **View-only offset** (moving the model without the entity): rejected; gameplay position would disagree with the
+  model, which the charter forbids.
+- **`AbilityCustomFly` as the flight state:** rejected; it is a one-shot delivery that resets the carrier.
+- **Navigation anchor plus separate altitude:** not needed for PR A. Movement re-adds the carrier above the ground the
+  agent's own raycast finds, so ordinary navigation keeps working while airborne. `ObstacleAnalyzer.GetNearestNode`
+  only selects a navigation node: on this fixture's planar navmesh its `clampedPosition` kept the query's height (3.275
+  at 3 m altitude over a 0.275 surface), so it is not a ground-height position; the reference surface comes from the
+  placement raycast (`entity Y − carrier`). Stacked floors and large heights near other walkable surfaces may select a
+  different node; PR B constrains airspace.
+
+## Known limits after PR A
+
+- The carrier is saved with the unit. Flight releases it on area unload, and Sprint 1 never saves; airborne
+  persistence is later scope (M3).
+- No airspace/ceiling restriction yet: overhead clearance is measured and recorded, not enforced (PR B).
+- No player controls, altitude feedback, movement-cost accounting, combat-mode coverage or pose (PRs B–D).
+- **Attribution of every carrier write (R3-F3).** Ownership is recognised by the engine's two other writers being
+  inactive (`UnitPartInPit` absent, no running `AbilityCustomFly` ability: `NativeWriterActive`), by the carrier
+  holding exactly the bit pattern Flight wrote, and by no write from another writer having been observed. Two
+  mechanisms, both required:
+  - *Marked value.* Flight writes a marked carrier value (`FlightController.CarrierValue`): the requested altitude
+    with the lowest bit of its IEEE-754 representation flipped, one unit in the last place away (about 2.4e-7 m at
+    3 m, far below placement and rendering resolution); the owned altitude it reports is the requested value. Any
+    write that changes the bits is seen by value alone on the next tick or request.
+  - *Setter hook.* `CarrierWriteHook` puts a Harmony prefix on `UnitEntityData.set_FlyHeight` (a compiler-generated
+    auto-property setter, 8 bytes of IL, called in `Assembly-CSharp` only by `UnitInPitController.TickOnUnit`,
+    `UnitInPitController.TickTransition` and `AbilityCustomFly`'s delivery). The Mono JIT would inline so small a
+    setter into its callers, where a detour of the setter is never reached, so at mod load, before gameplay compiles
+    any caller, Flight sets the method's `NoInlining` implementation flag: it first confirms the runtime's method
+    layout (the attribute and implementation flags read where reflection reports them), writes the flag, and confirms
+    it through reflection. The prefix reports every call to `FlightController.ObserveCarrierWrite`. Exactly one
+    report is Flight's own: the first call during Flight's own write, on that unit, with exactly the bits it is
+    writing. Every other call is another writer's, whatever its value: a call outside Flight's writes, a second call
+    with the same bits made from inside Flight's setter call (a nested copy-back), and a call on another unit during
+    Flight's write. So a copy-back of the carrier's own bits and an independent write of exactly the marked bits are
+    both attributed. From the observation on, the unit is no longer reported as owned (`IsAirborne`,
+    `OwnedAltitude`), although the record remains until the next tick. A takeoff or altitude change whose own write
+    saw such a call places nothing and reports a refusal, not success. Flight then yields on its next tick, landing,
+    altitude change or release: it writes and places nothing, and the foreign value stays (also while a landing's
+    placement is pending). Takeoff and every control command except landing are refused while the hook is not ready
+    (prefix and store gate installed, inlining verifiably disabled), so flight never runs on attribution by value alone.
+  - *Store gate (before-store ordering).* Another writer can call the setter from inside Flight's own setter call
+    before the outer call stores: a callback running ahead of the store (another prefix, in any order relative to
+    Flight's) reads the still-current carrier and writes it back. That nested value is stored first, so the outer
+    store of Flight's value would overwrite it. A Harmony transpiler therefore places a gate in the setter's body,
+    immediately before its single store of the backing field: `FlightController.AllowCarrierStore`. The body runs
+    after every prefix, so the gate sees every such nested call. It withholds only Flight's own store, while Flight's
+    write is in progress, when the most recent other-writer call on that unit during the write carried different bits.
+    The foreign bits stay in the carrier, nothing is written back, and the write reports the takeover as above (no
+    placement, no success, no later restoration). Every other store proceeds: another writer's, and Flight's own when
+    no other writer called or the other writer stored exactly Flight's bits. A callback running after the store (a
+    postfix) writes after Flight, and its value stays without a gate. The hook is ready only when the gate was placed
+    ahead of exactly one store and Harmony lists both patches.
+  - *Hook removal.* Removal is part of unload success (`CarrierHookLifecycle`, `UnloadSequence`). The loader's unload
+    is refused while any release is pending, since the hook stays to attribute writes until releases finish. After
+    that it is refused until Flight's own patches (prefix and store-gate transpiler, this owner) are confirmed absent
+    from the setter's Harmony patch record. A removal that threw, or whose presence cannot be read, leaves the hook "removal not
+    confirmed": new flight stays unavailable, the refusal can be retried, and a later attempt succeeds only once the
+    patches are confirmed absent. A hook that was never installed is reported as absent, distinct from an uncertain
+    removal.
+
+  Native evidence on DATA: before the marker (run `20261205T060255Z`), a direct assignment of exactly 3 m over
+  Flight's 3 m was overridden by the landing; with the marker and hook (round 6, `docs/evidence/S01-A-NATIVE.md`)
+  the plain 3 m (`0x40400000`), a copy-back of the carrier (`0x40400001`) and an independent write of the marked
+  bits (`0x40400001`) were each observed by the hook, ownership dropped to zero before the landing request, the
+  landing returned false, the foreign bits survived and Flight placed nothing; the ordinary landing from 3 m is the
+  control. **Remaining limits:** a write that bypasses the property setter (reflection or IL storing directly into
+  the private compiler-generated backing field) is seen only if it changes the bits; a caller compiled before Flight
+  loaded (none in the game's own code: its three callers run only in gameplay) would keep an inlined copy of the
+  setter; a runtime other than Mono, or an unrecognised method layout or setter body, leaves the hook not ready and
+  flight refused. **Demonstrated compatibility (Sprint 01):** in game, direct foreign writes (a plain 3 m, a copy-back
+  of the carrier and an independent write of the marked bits) and the tested single nested copy-back made before
+  Flight's climb store and before its landing store. The after-store nested case and the second-unit case are covered
+  by offline tests only. Flight does not promise that arbitrary or recursively nested third-party writers preserve
+  the last completed foreign store: with several foreign writes inside one Flight write, the most recent callback
+  observed need not be the last store to complete. Flight still withholds its own store and reports the takeover,
+  but which foreign value remains is not specified.
+  A save holds the marked value (see `docs/CONTROLS.md` on B: land before saving).

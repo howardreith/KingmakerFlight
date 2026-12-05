@@ -1,0 +1,645 @@
+using System;
+using System.Collections.Generic;
+
+namespace KingmakerFlight.Core
+{
+    /// <summary>
+    /// A unit's native height carrier, seen without game types. Altitude is metres above the unit's reference surface
+    /// (the ground the engine's own placement raycast finds under it); world elevation is the engine's business. The
+    /// carrier lives on the entity for its whole lifetime; placing the unit at surface + carrier needs it to be in the
+    /// scene with a view, which can be unavailable while the entity survives (out of the scene, or a view rebuilt).
+    /// </summary>
+    public interface IFlightBody
+    {
+        /// <summary>Stable identity of the unit in the loaded game.</summary>
+        string Id { get; }
+
+        /// <summary>True while the unit's entity has not been destroyed (its carrier can still be written).</summary>
+        bool Exists { get; }
+
+        /// <summary>True while the unit is in the scene with a view the engine can place.</summary>
+        bool CanPlace { get; }
+
+        /// <summary>The native carrier's current value, whoever wrote it.</summary>
+        float NativeHeight { get; }
+
+        /// <summary>Writes the native carrier on the entity.</summary>
+        void WriteCarrier(float metres);
+
+        /// <summary>Has the engine place the unit on its reference surface at the current carrier value (needs a view).</summary>
+        void Place();
+
+        /// <summary>
+        /// True while one of the engine's own height writers is acting on this unit (for example a pit holding it, or a
+        /// flight ability moving it). Such a writer may write any value, including exactly the one this controller wrote,
+        /// so the carrier's value alone cannot reveal it.
+        /// </summary>
+        bool NativeWriterActive { get; }
+    }
+
+    public enum ReleaseReason
+    {
+        Landed,
+        Disabled,
+        Unloaded,
+        AreaUnloading,
+        BodyInvalid,
+        ViewLost,
+        ForeignWriter,
+        Fault,
+    }
+
+    public sealed class AltitudeLimits
+    {
+        public AltitudeLimits(float minimum, float maximum)
+        {
+            if (!(minimum > 0f) || !(maximum >= minimum)) throw new ArgumentOutOfRangeException(nameof(maximum), "Require 0 < minimum <= maximum.");
+            Minimum = minimum;
+            Maximum = maximum;
+        }
+
+        public float Minimum { get; }
+        public float Maximum { get; }
+
+        public bool Contains(float altitude) => altitude >= Minimum && altitude <= Maximum;
+    }
+
+    /// <summary>One owned unit: what this controller wrote to its carrier and what it must restore.</summary>
+    public sealed class FlightRecord
+    {
+        internal FlightRecord(IFlightBody body, float baseline)
+        {
+            Body = body;
+            Baseline = baseline;
+            Altitude = baseline;
+            Requested = baseline;
+        }
+
+        public IFlightBody Body { get; }
+
+        /// <summary>The carrier value found at takeoff; every release restores exactly this.</summary>
+        public float Baseline { get; }
+
+        /// <summary>
+        /// The carrier value this controller's last completed write set (confirmed, whatever placement did after): the
+        /// marked value <see cref="FlightController.CarrierValue"/> of <see cref="Requested"/> while airborne, or the
+        /// baseline once a restore completed.
+        /// </summary>
+        public float Altitude { get; internal set; }
+
+        /// <summary>The altitude last requested and written (the player-facing value; the carrier holds its marked form).</summary>
+        public float Requested { get; internal set; }
+
+        /// <summary>
+        /// A carrier write whose outcome is unknown because it threw: the carrier may hold this value or the value it held
+        /// before the write (<see cref="Altitude"/>, or the value observed just before a restore attempt). Null whenever
+        /// the last write completed.
+        /// </summary>
+        public float? UnknownWrite { get; internal set; }
+
+        /// <summary>
+        /// The carrier value of ours observed immediately before the restore write now in flight or last failed; null
+        /// until a restore is attempted and again once one completes. While set it replaces <see cref="Altitude"/> as the
+        /// value the carrier held before the uncertain write, so a value of ours that an earlier uncertain write left in
+        /// the carrier stays recognised as ours across a restore write that threw.
+        /// </summary>
+        internal float? ObservedBeforeRestore { get; set; }
+
+        /// <summary>
+        /// The value of the first carrier write by another writer observed while this record existed (reported by the
+        /// native setter hook through <see cref="FlightController.ObserveCarrierWrite"/>), whatever value it wrote: a
+        /// copy-back of the carrier's own value, or exactly the marked value this controller wrote, included. Once set,
+        /// the carrier is never again treated as ours: nothing is written or placed for this unit.
+        /// </summary>
+        public float? ForeignWriteSeen { get; internal set; }
+
+        /// <summary>A write or placement of this controller failed; the unit is released as a fault.</summary>
+        public bool Faulted { get; internal set; }
+
+        /// <summary>Set once a release has begun; the record stays until the carrier and placement are both restored.</summary>
+        public ReleaseReason? Releasing { get; internal set; }
+
+        /// <summary>The carrier is restored but the engine has not yet placed the unit (no view, or placement failed).</summary>
+        public bool PlacementPending { get; internal set; }
+
+        /// <summary>
+        /// Whether the carrier holds exactly the value it last verifiably held from this controller (the last completed
+        /// write, or the value of ours observed just before a restore attempt), or (only while a write's outcome is
+        /// unknown) the value of that write. The carrier is a float field that reads back the exact value written, so any
+        /// other value, however close, and any earlier value of ours, belongs to another writer.
+        /// </summary>
+        internal bool HoldsOurValue(float native)
+        {
+            // An observed write by another writer settles it, even when it left exactly our value (a copy-back).
+            if (ForeignWriteSeen.HasValue) return false;
+            float before = ObservedBeforeRestore ?? Altitude;
+            return native == before || (UnknownWrite.HasValue && native == UnknownWrite.Value);
+        }
+
+        /// <summary>How another writer's hold on the carrier was recognised, for the release event.</summary>
+        internal string ForeignDetail(float native) =>
+            ForeignWriteSeen.HasValue
+                ? native.ToString("0.###") + "; a write by another writer was observed (" + ForeignWriteSeen.Value.ToString("0.###") + ")"
+                : native.ToString("0.###");
+    }
+
+    public sealed class FlightEvent
+    {
+        public FlightEvent(string unitId, string kind, float altitude, string detail)
+        {
+            UnitId = unitId;
+            Kind = kind;
+            Altitude = altitude;
+            Detail = detail;
+        }
+
+        public string UnitId { get; }
+        public string Kind { get; }
+        public float Altitude { get; }
+        public string Detail { get; }
+
+        public override string ToString() => Kind + " " + UnitId + " altitude=" + Altitude.ToString("0.###") + (Detail == null ? "" : " (" + Detail + ")");
+    }
+
+    /// <summary>
+    /// The single authoritative flight state: which units this mod holds airborne and at what altitude. It is the only
+    /// writer of their native height while it owns them. It never overrides a value another writer put there: it refuses
+    /// to take off over a foreign height or while a native writer acts on the unit, and if the carrier changes under it or
+    /// a native writer starts acting on the unit (even at exactly this controller's value), it relinquishes ownership
+    /// without writing. Every release restores exactly the carrier value found at takeoff and keeps the unit's record
+    /// until the carrier and the engine's placement are both restored, retrying each frame if a step fails or the view is
+    /// missing.
+    /// </summary>
+    public sealed class FlightController
+    {
+        /// <summary>Geometric tolerance for position measurements only; carrier values are always compared exactly.</summary>
+        public const float Tolerance = 0.001f;
+
+        private readonly Dictionary<string, FlightRecord> owned = new Dictionary<string, FlightRecord>(StringComparer.Ordinal);
+
+        public FlightController(AltitudeLimits limits)
+        {
+            Limits = limits ?? throw new ArgumentNullException(nameof(limits));
+        }
+
+        public AltitudeLimits Limits { get; }
+
+        public event Action<FlightEvent> Changed;
+
+        /// <summary>Units this controller still holds, including releases that have not completed.</summary>
+        public int OwnedCount => owned.Count;
+
+        public IEnumerable<FlightRecord> Owned => owned.Values;
+
+        /// <summary>Releases begun but not yet complete (carrier or placement still to restore).</summary>
+        public int PendingReleaseCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (FlightRecord record in owned.Values) if (record.Releasing.HasValue) count++;
+                return count;
+            }
+        }
+
+        /// <summary>
+        /// Whether this controller currently holds the unit airborne: a record that is not releasing and on which no write
+        /// by another writer has been observed. A record the setter hook already marked as taken over stays until the next
+        /// tick or request relinquishes it, but from the moment of the observation it is not reported as owned.
+        /// </summary>
+        public bool IsAirborne(string unitId) => unitId != null && owned.TryGetValue(unitId, out FlightRecord record) && !record.Releasing.HasValue && !record.ForeignWriteSeen.HasValue;
+
+        /// <summary>The requested altitude of an airborne unit (its carrier holds the marked form, <see cref="CarrierValue"/>).</summary>
+        public float? OwnedAltitude(string unitId) => IsAirborne(unitId) ? owned[unitId].Requested : (float?)null;
+
+        /// <summary>
+        /// The carrier value this controller writes for a requested altitude: the requested value with the lowest bit of
+        /// its IEEE-754 representation flipped, one unit in the last place (about 2.4e-7 m at 3 m, far below placement and
+        /// rendering resolution). A writer that assigns the altitude itself (exactly 3 m, say) leaves a different bit
+        /// pattern, so ownership, recognised only by the exact pattern this controller wrote, is not mistaken for that
+        /// write (R3-F3). Defined for the positive finite altitudes the limits allow.
+        /// </summary>
+        public static float CarrierValue(float altitude)
+        {
+            int bits = BitConverter.ToInt32(BitConverter.GetBytes(altitude), 0) ^ 1;
+            return BitConverter.ToSingle(BitConverter.GetBytes(bits), 0);
+        }
+
+        public FlightRecord Find(string unitId) => unitId != null && owned.TryGetValue(unitId, out FlightRecord record) ? record : null;
+
+        /// <summary>Carrier writes by other writers observed on owned units (the setter hook's reports, ours excluded).</summary>
+        public int ForeignWritesObserved { get; private set; }
+
+        // The single setter invocation this controller is making now: its unit and exact bits, until the hook reports it.
+        private SelfWrite selfWrite;
+
+        /// <summary>
+        /// Reports a carrier write, as the native setter hook sees every call to it. Exactly one report is this
+        /// controller's own: the first call, during its own write, on the same unit with exactly the bits it is writing.
+        /// Every other call is another writer's, whatever its value: a second call with the same bits (a copy-back made
+        /// from inside the setter call, before Flight's write returns), a call on another unit during Flight's write, and
+        /// any call outside it. On a unit this controller owns such a call marks the record; from then on the unit is not
+        /// reported as owned and the carrier is never treated as ours, so the write in progress places nothing and
+        /// reports no success, and the next tick, landing or release relinquishes ownership without a write or a
+        /// placement. Calls on units this controller does not own are ignored.
+        /// </summary>
+        public void ObserveCarrierWrite(string unitId, float value)
+        {
+            if (unitId == null) return;
+            if (selfWrite != null && !selfWrite.Reported && string.Equals(selfWrite.UnitId, unitId, StringComparison.Ordinal) && Bits(value) == selfWrite.Bits)
+            {
+                selfWrite.Reported = true;
+                return;
+            }
+
+            // Another writer's call on the unit Flight is writing now: its bits decide whether Flight's own store, still to
+            // come in this invocation, may proceed (AllowCarrierStore).
+            if (selfWrite != null && string.Equals(selfWrite.UnitId, unitId, StringComparison.Ordinal)) selfWrite.ForeignBits = Bits(value);
+            if (!owned.TryGetValue(unitId, out FlightRecord record)) return;
+            ForeignWritesObserved++;
+            if (!record.ForeignWriteSeen.HasValue) record.ForeignWriteSeen = value;
+        }
+
+        /// <summary>
+        /// The setter's store gate, asked inside every setter invocation immediately before it stores the value, after every
+        /// callback that runs ahead of the store (any prefix, whatever its order). False only for this controller's own
+        /// store, while its write is in progress, when the most recent call by another writer observed on that unit during
+        /// the write carried different bits: that value was stored first, and storing Flight's would overwrite it. The
+        /// other writer's bits then stay in the carrier, nothing is written back and the write reports a takeover
+        /// (<see cref="ObserveCarrierWrite"/> marked the record). Every other store proceeds: another writer's, and Flight's
+        /// own when no other writer called or the other writer stored exactly Flight's bits (the carrier then holds them).
+        /// </summary>
+        public bool AllowCarrierStore(string unitId, float value)
+        {
+            SelfWrite self = selfWrite;
+            if (self == null || unitId == null || !string.Equals(self.UnitId, unitId, StringComparison.Ordinal) || Bits(value) != self.Bits) return true;
+            if (!self.ForeignBits.HasValue || self.ForeignBits.Value == self.Bits) return true;
+            CarrierStoresWithheld++;
+            return false;
+        }
+
+        /// <summary>Stores of Flight's own value withheld by <see cref="AllowCarrierStore"/> to keep another writer's value.</summary>
+        public int CarrierStoresWithheld { get; private set; }
+
+        /// <summary>This controller's own carrier write: one setter invocation, recognised by <see cref="ObserveCarrierWrite"/>.</summary>
+        private void WriteOwn(IFlightBody body, float value)
+        {
+            SelfWrite outer = selfWrite; // restored afterwards, should a foreign call during the write reach this controller
+            selfWrite = new SelfWrite(body.Id, Bits(value));
+            try
+            {
+                body.WriteCarrier(value);
+            }
+            finally
+            {
+                selfWrite = outer;
+            }
+        }
+
+        private static int Bits(float value) => BitConverter.ToInt32(BitConverter.GetBytes(value), 0);
+
+        /// <summary>The exact IEEE-754 bits of a carrier value.</summary>
+        public static int FloatBits(float value) => Bits(value);
+
+        private sealed class SelfWrite
+        {
+            public SelfWrite(string unitId, int bits)
+            {
+                UnitId = unitId;
+                Bits = bits;
+            }
+
+            public string UnitId { get; }
+            public int Bits { get; }
+            public bool Reported { get; set; }
+
+            /// <summary>The bits of the most recent other-writer call on this unit during the write.</summary>
+            public int? ForeignBits { get; set; }
+        }
+
+        /// <summary>
+        /// Another writer's call reached the setter during this controller's own write: the unit is relinquished at once,
+        /// with nothing placed, and the caller reports the refusal instead of success.
+        /// </summary>
+        private string RelinquishDuringWrite(FlightRecord record, string operation)
+        {
+            owned.Remove(record.Body.Id);
+            float native = record.Body.NativeHeight;
+            Raise(record.Body.Id, "released", record.Altitude, ReleaseReason.ForeignWriter + " wrote during Flight's " + operation + ": " + record.ForeignDetail(native) + "; nothing placed");
+            return "another writer took the unit's height during the " + operation + "; left unchanged";
+        }
+
+        /// <summary>Raises a grounded unit. Returns null on success, otherwise why it was refused (nothing written).</summary>
+        public string TryTakeOff(IFlightBody body, float altitude)
+        {
+            if (body == null || !body.Exists || !body.CanPlace) return "the unit is not in the loaded scene";
+            if (owned.TryGetValue(body.Id, out FlightRecord existing))
+                return existing.ForeignWriteSeen.HasValue ? "another writer holds the unit's height; Flight's control is ending"
+                    : existing.Releasing.HasValue ? "the unit's previous landing has not finished" : "the unit is already airborne";
+            if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
+            if (body.NativeWriterActive) return "a native writer (a pit or a flight ability) is acting on the unit's height";
+            float baseline = body.NativeHeight;
+            // The carrier reads back exactly what was written: any value but an exact zero, however small, is another
+            // writer's height (and NaN is never ground).
+            if (!(baseline == 0f)) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
+            var record = new FlightRecord(body, baseline);
+            owned[body.Id] = record;
+            if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "takeoff");
+            Raise(body.Id, "takeoff", altitude, null);
+            return null;
+        }
+
+        /// <summary>Changes an owned unit's altitude within limits. Returns null on success, otherwise the refusal.</summary>
+        public string TrySetAltitude(IFlightBody body, float altitude)
+        {
+            if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return "the unit is not airborne";
+            if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
+            if (!Verify(record)) return "the unit's flight was released";
+            if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "altitude change");
+            Raise(body.Id, "altitude", altitude, null);
+            return null;
+        }
+
+        /// <summary>
+        /// Returns an owned unit to the ground. True only when this controller restored the unit's carrier and placement
+        /// now. False when the unit was not airborne; when a step failed (the record stays and later frames finish it);
+        /// or when another writer had taken the carrier (its height and placement are left as they are and ownership is
+        /// relinquished) or the entity was gone.
+        /// </summary>
+        public bool Land(IFlightBody body)
+        {
+            if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return false;
+            return Release(record, ReleaseReason.Landed) == ReleaseOutcome.Restored;
+        }
+
+        /// <summary>Per-frame upkeep: finishes pending releases, drops vanished units and yields to foreign writers.</summary>
+        public void Tick()
+        {
+            if (owned.Count == 0) return;
+            foreach (FlightRecord record in Snapshot())
+            {
+                if (record.Releasing.HasValue)
+                {
+                    TryRelease(record, record.Releasing.Value);
+                    continue;
+                }
+
+                try
+                {
+                    Verify(record);
+                }
+                catch (Exception exception)
+                {
+                    // Other units carry on. A release that began here stays pending with its reason set; otherwise the
+                    // unit's state could not be read, so ownership can no longer be confirmed and it is released as a
+                    // fault on the following frames (each attempt still yields to a foreign writer).
+                    if (record.Releasing.HasValue)
+                    {
+                        RaiseSafely(record.Body.Id, "release-pending", record.Altitude, record.Releasing.Value + "; release step failed: " + exception.Message);
+                    }
+                    else if (!record.Faulted)
+                    {
+                        record.Faulted = true;
+                        RaiseSafely(record.Body.Id, "fault", record.Altitude, "upkeep failed: " + exception.Message);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Releases every owned unit (disable, unload, area change, fault). Each record is handled independently; returns
+        /// how many could not be completed now (their records stay, and later ticks retry them).
+        /// </summary>
+        public int ReleaseAll(ReleaseReason reason)
+        {
+            int unresolved = 0;
+            foreach (FlightRecord record in Snapshot())
+            {
+                if (TryRelease(record, record.Releasing ?? reason) == ReleaseOutcome.Pending) unresolved++;
+            }
+
+            return unresolved;
+        }
+
+        /// <summary>
+        /// One record's release, isolated from the others: a fault (for example a carrier read that throws) leaves the
+        /// record pending with its release reason set, so later ticks finish it.
+        /// </summary>
+        private ReleaseOutcome TryRelease(FlightRecord record, ReleaseReason reason)
+        {
+            bool first = !record.Releasing.HasValue;
+            try
+            {
+                return Release(record, reason);
+            }
+            catch (Exception exception)
+            {
+                if (!record.Releasing.HasValue) record.Releasing = reason;
+                if (first) RaiseSafely(record.Body.Id, "release-pending", record.Altitude, reason + "; release step failed: " + exception.Message);
+                return ReleaseOutcome.Pending;
+            }
+        }
+
+        private bool Verify(FlightRecord record)
+        {
+            if (!record.Body.Exists)
+            {
+                owned.Remove(record.Body.Id);
+                Raise(record.Body.Id, "released", record.Altitude, ReleaseReason.BodyInvalid + "; entity gone, nothing written");
+                return false;
+            }
+
+            if (record.Body.NativeWriterActive)
+            {
+                // A native writer acts on the unit: it owns the carrier whatever value it holds (possibly exactly ours), so
+                // nothing is written or placed, even on a view loss or a fault.
+                owned.Remove(record.Body.Id);
+                Raise(record.Body.Id, "released", record.Altitude, ReleaseReason.ForeignWriter + " active: a native writer is acting on the unit's height, left unchanged");
+                return false;
+            }
+
+            if (!record.Body.CanPlace)
+            {
+                // The entity survives out of the scene or without a view: restore its carrier now; placement follows
+                // when it can be placed again.
+                Release(record, ReleaseReason.ViewLost);
+                return false;
+            }
+
+            if (record.Faulted)
+            {
+                Release(record, ReleaseReason.Fault);
+                return false;
+            }
+
+            float native = record.Body.NativeHeight;
+            if (!record.HoldsOurValue(native))
+            {
+                // Another writer (for example a jump/flight ability or a pit) took the carrier: never fight it.
+                owned.Remove(record.Body.Id);
+                Raise(record.Body.Id, "released", record.Altitude, ReleaseReason.ForeignWriter + " wrote " + record.ForeignDetail(native));
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Restores the carrier and placement. <see cref="ReleaseOutcome.Pending"/> leaves the record for later frames;
+        /// every other outcome finishes and removes it, and only <see cref="ReleaseOutcome.Restored"/> means this
+        /// controller put the unit back on the ground.
+        /// </summary>
+        private ReleaseOutcome Release(FlightRecord record, ReleaseReason reason)
+        {
+            bool first = !record.Releasing.HasValue;
+            record.Releasing = reason;
+            IFlightBody body = record.Body;
+            if (!body.Exists)
+            {
+                owned.Remove(body.Id);
+                Raise(body.Id, "released", record.Altitude, reason + "; entity gone, nothing written");
+                return ReleaseOutcome.Dropped;
+            }
+
+            if (body.NativeWriterActive)
+            {
+                // A native writer acting on the unit has taken over, whatever value the carrier holds: neither the carrier
+                // nor the placement is touched (as for a foreign value).
+                owned.Remove(body.Id);
+                Raise(body.Id, "released", record.Altitude, reason + "; a native writer is acting on the unit's height, left unchanged");
+                return ReleaseOutcome.Yielded;
+            }
+
+            if (!record.PlacementPending)
+            {
+                float native = body.NativeHeight;
+                if (!record.HoldsOurValue(native))
+                {
+                    owned.Remove(body.Id);
+                    Raise(body.Id, "released", record.Altitude, reason + "; carrier held by another writer (" + record.ForeignDetail(native) + "), left unchanged");
+                    return ReleaseOutcome.Yielded;
+                }
+
+                // The carrier verifiably holds a value of ours now: if the restore write throws, the carrier holds either
+                // this value or the baseline, and both stay recognised as ours.
+                record.ObservedBeforeRestore = native;
+                record.UnknownWrite = record.Baseline;
+                try
+                {
+                    WriteOwn(body, record.Baseline);
+                }
+                catch (Exception exception)
+                {
+                    if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier restore failed: " + exception.Message);
+                    return ReleaseOutcome.Pending;
+                }
+
+                record.Altitude = record.Baseline;
+                record.UnknownWrite = null;
+                record.ObservedBeforeRestore = null;
+                record.PlacementPending = true;
+            }
+
+            if (!body.CanPlace)
+            {
+                if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier restored, placement waits for the unit to return to the scene");
+                return ReleaseOutcome.Pending;
+            }
+
+            float current = body.NativeHeight;
+            if (current != record.Altitude || record.ForeignWriteSeen.HasValue)
+            {
+                // Another writer took the carrier while placement was pending (a different value, or an observed write of
+                // any value, the baseline included): its value and placement are its own.
+                owned.Remove(body.Id);
+                Raise(body.Id, "released", record.Altitude, reason + "; carrier taken by another writer (" + record.ForeignDetail(current) + ") before placement, left unchanged");
+                return ReleaseOutcome.Yielded;
+            }
+
+            try
+            {
+                body.Place();
+            }
+            catch (Exception exception)
+            {
+                if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; placement failed: " + exception.Message);
+                return ReleaseOutcome.Pending;
+            }
+
+            owned.Remove(body.Id);
+            Raise(body.Id, "released", record.Altitude, reason.ToString());
+            return ReleaseOutcome.Restored;
+        }
+
+        /// <summary>
+        /// Writes the marked carrier for an altitude and places the unit. False, with nothing placed, when another
+        /// writer's setter call was observed on this unit during the write (the caller relinquishes the unit).
+        /// </summary>
+        private bool Apply(FlightRecord record, float altitude)
+        {
+            float carrier = CarrierValue(altitude);
+            record.UnknownWrite = carrier;
+            try
+            {
+                WriteOwn(record.Body, carrier);
+            }
+            catch
+            {
+                record.Faulted = true; // the carrier may hold the old or the new value
+                throw;
+            }
+
+            record.Altitude = carrier; // the write completed: only this exact value is ours from now on
+            record.Requested = altitude;
+            record.UnknownWrite = null;
+            if (record.ForeignWriteSeen.HasValue) return false; // another writer's call during the write: never place over it
+            try
+            {
+                record.Body.Place();
+            }
+            catch
+            {
+                record.Faulted = true;
+                throw;
+            }
+
+            return true;
+        }
+
+        private string OutsideLimits(float altitude) =>
+            "altitude " + altitude.ToString("0.###") + " m is outside " + Limits.Minimum.ToString("0.###") + "-" + Limits.Maximum.ToString("0.###") + " m";
+
+        private List<FlightRecord> Snapshot() => new List<FlightRecord>(owned.Values);
+
+        private void Raise(string unitId, string kind, float altitude, string detail) => Changed?.Invoke(new FlightEvent(unitId, kind, altitude, detail));
+
+        /// <summary>Reports a fault already being handled; a failing subscriber must not abort the other records.</summary>
+        private void RaiseSafely(string unitId, string kind, float altitude, string detail)
+        {
+            try
+            {
+                Raise(unitId, kind, altitude, detail);
+            }
+            catch (Exception)
+            {
+                // The fault is still reflected in the record's state, which later frames act on.
+            }
+        }
+
+        /// <summary>How one release attempt ended.</summary>
+        private enum ReleaseOutcome
+        {
+            /// <summary>Not finished: the record stays and later frames retry it.</summary>
+            Pending,
+
+            /// <summary>This controller restored the carrier and placement; the record is removed.</summary>
+            Restored,
+
+            /// <summary>Another writer holds the carrier; its value and placement were left alone and ownership relinquished.</summary>
+            Yielded,
+
+            /// <summary>The entity is gone; nothing was written and the record is removed.</summary>
+            Dropped,
+        }
+    }
+}

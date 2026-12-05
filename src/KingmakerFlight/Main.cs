@@ -1,0 +1,94 @@
+using Kingmaker.PubSubSystem;
+using KingmakerFlight.Core;
+using KingmakerFlight.Native;
+using UnityModManagerNet;
+
+namespace KingmakerFlight
+{
+    /// <summary>Unity Mod Manager entry point. Owns the flight controller's lifetime and every release path.</summary>
+    public static class Main
+    {
+        // Prototype bounds for Sprint 1 (metres above the reference surface); not a rules decision.
+        internal static readonly AltitudeLimits Limits = new AltitudeLimits(0.5f, 9f);
+
+        private static UnityModManager.ModEntry entry;
+        private static AreaWatcher areaWatcher;
+
+        public static bool Load(UnityModManager.ModEntry modEntry)
+        {
+            entry = modEntry;
+            // First, before gameplay compiles any caller of the carrier's setter (see CarrierWriteHook).
+            CarrierWriteHook.Install(modEntry.Info.Id);
+            Log("Carrier write hook: " + CarrierWriteHook.Status + ".");
+            modEntry.OnToggle = OnToggle;
+            modEntry.OnUnload = OnUnload;
+            Enable(); // UMM also calls OnToggle(true) for an enabled mod; Enable is idempotent.
+            return true;
+        }
+
+        internal static void Log(string message) => entry?.Logger.Log(message);
+
+        private static bool OnToggle(UnityModManager.ModEntry modEntry, bool enabled)
+        {
+            if (enabled) Enable();
+            else Disable(ReleaseReason.Disabled);
+            return true;
+        }
+
+        // The loader keeps the mod loaded (and its per-frame host retrying) while any release is still pending, and
+        // while the carrier hook's removal is not confirmed (UnloadSequence); either refusal can be retried.
+        private static bool OnUnload(UnityModManager.ModEntry modEntry)
+        {
+            bool done = UnloadSequence.Run(
+                () =>
+                {
+                    Disable(ReleaseReason.Unloaded);
+                    bool released = FlightApi.Shutdown();
+                    if (!released) Log("Unload refused: " + FlightApi.PendingReleaseCount + " release(s) still pending.");
+                    return released;
+                },
+                () =>
+                {
+                    if (areaWatcher == null) return;
+                    EventBus.Unsubscribe(areaWatcher);
+                    areaWatcher = null;
+                },
+                () =>
+                {
+                    bool removed = CarrierWriteHook.Remove();
+                    Log((removed ? "Carrier write hook " : "Unload refused: carrier write hook ") + CarrierWriteHook.Status + ".");
+                    return removed;
+                });
+            return done;
+        }
+
+        private static void Enable()
+        {
+            if (FlightApi.Active) return;
+            FlightApi.Enable(Limits);
+            if (areaWatcher == null)
+            {
+                areaWatcher = new AreaWatcher();
+                EventBus.Subscribe(areaWatcher);
+            }
+
+            Log("Flight enabled; altitude " + Limits.Minimum + "-" + Limits.Maximum + " m.");
+        }
+
+        private static void Disable(ReleaseReason reason)
+        {
+            int pending = FlightApi.Disable(reason);
+            Log("Flight disabled (" + reason + ")" + (pending > 0 ? "; " + pending + " release(s) pending" : "") + ".");
+        }
+
+        /// <summary>Lands every owned unit before its area unloads, so no airborne height crosses a transition.</summary>
+        private sealed class AreaWatcher : ISceneHandler
+        {
+            public void OnAreaBeginUnloading() => FlightApi.ReleaseAll(ReleaseReason.AreaUnloading);
+
+            public void OnAreaDidLoad()
+            {
+            }
+        }
+    }
+}

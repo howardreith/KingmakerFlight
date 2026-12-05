@@ -1,0 +1,16 @@
+{
+  "description": "The Kingmaker build the product compiles against and is qualified on. Build.ps1/Test.ps1 refuse other bytes. Local files only; never committed or packaged.",
+  "game": "Pathfinder: Kingmaker 2.1.7b (Windows, Steam), Unity 2018.4.10f1",
+  "game_version": "2.1.7",
+  "assembly_csharp_mvid": "07fa1e4d-8618-41b3-9b8d-faa17d3b26f7",
+  "assemblies": [
+    { "file": "Assembly-CSharp.dll", "sha256": "3b6450ffec440e296e586f71c711b195aed144b28d53e1cbb29406d18fef5afb" },
+    { "file": "Assembly-CSharp-firstpass.dll", "sha256": "069a7362ce5e3ccd597206174aec13743c2db5a1bfbc2a42f15a5fbd1ea30d30" },
+    { "file": "UnityEngine.dll", "sha256": "50b79c57f46bf4e060bb27461b6d4fac6f078e08b57e776c7a811554c4899fd6" },
+    { "file": "UnityEngine.CoreModule.dll", "sha256": "3a76df7f709d465e3273502e08edbffb536b1c2f78c3a132b8668e59fddd2803" },
+    { "file": "UnityEngine.PhysicsModule.dll", "sha256": "724ac786e5dceae9d24521b6dcfb3c595de7529b4a7096e70fd6871809ad2ac7" },
+    { "file": "UnityEngine.IMGUIModule.dll", "sha256": "327b1d34eab0ada754186a03dac40f23de627867124777ec35c6c040b210079a" },
+    { "file": "UnityEngine.ScreenCaptureModule.dll", "sha256": "814ede6a1cc2c267e477af7510c4731f91478f3b08fad6a20b829dc817896760" },
+    { "file": "Newtonsoft.Json.dll", "sha256": "3a23988f473e9e8304fbbcfff16872cca919bd1a1f3dee1e374acc1f0cbbbc80" }
+  ]
+}

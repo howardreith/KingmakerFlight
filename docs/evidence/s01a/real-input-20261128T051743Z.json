@@ -1,0 +1,90 @@
+{
+ "description": "Machine-generated real-input check copied verbatim from the harness result and timeline of native run 20261128T051743Z (lab evidence folder).",
+ "runId": "20261128T051743Z-s01a-elevation",
+ "commit": "be1e69400df1e77bc604c0f6d481739b4b447c6d",
+ "dirty": false,
+ "product_dll_sha256": "48ebfd13699dbed4ca5d5dc24ebce5c8b3547384d28f77ceeae3537355be1560",
+ "product_dll_mvid": "c0bbeb55-b3bd-4da4-b82c-2b52f4d1d975",
+ "harness_dll_sha256": "e428d15b5ae174ef9e343fc3dd9ea3f07db53b44207d3db0618597ed4a8b1311",
+ "fixture_sha256": "3405d7c813668ad646788efd746a62c1b16e1438fad1bc4bcbebc961821b924f",
+ "restoration": {
+  "owner_digest_before": "6b9055ea04b60ca03c157fed03e054660bbe7a32c5155e6392465244133aad90",
+  "owner_digest_after": "6b9055ea04b60ca03c157fed03e054660bbe7a32c5155e6392465244133aad90",
+  "leak": false,
+  "clean": true
+ },
+ "realInput": {
+  "status": "pass",
+  "data": {
+   "foreground": true,
+   "pausedBefore": false,
+   "afterFirstSpace": true,
+   "afterSecondSpace": false,
+   "presses": [
+    {
+     "downSent": true,
+     "upSent": true,
+     "balanced": true
+    },
+    {
+     "downSent": true,
+     "upSent": true,
+     "balanced": true
+    }
+   ]
+  }
+ },
+ "check": {
+  "name": "real input: balanced OS Space key events reach the game's native pause binding",
+  "passed": true,
+  "data": {
+   "foreground": true,
+   "pausedBefore": false,
+   "afterFirstSpace": true,
+   "afterSecondSpace": false,
+   "presses": [
+    {
+     "downSent": true,
+     "upSent": true,
+     "balanced": true
+    },
+    {
+     "downSent": true,
+     "upSent": true,
+     "balanced": true
+    }
+   ]
+  },
+  "t": "2026-11-28T05:18:11.9829864Z",
+  "frame": 656,
+  "kind": "check"
+ },
+ "timeline": [
+  {
+   "name": "real input: balanced OS Space key events reach the game's native pause binding",
+   "passed": true,
+   "data": {
+    "foreground": true,
+    "pausedBefore": false,
+    "afterFirstSpace": true,
+    "afterSecondSpace": false,
+    "presses": [
+     {
+      "downSent": true,
+      "upSent": true,
+      "balanced": true
+     },
+     {
+      "downSent": true,
+      "upSent": true,
+      "balanced": true
+     }
+    ]
+   },
+   "t": "2026-11-28T05:18:11.9829864Z",
+   "frame": 656,
+   "kind": "check"
+  }
+ ],
+ "applicability": "Commit be1e694: product DLL 48ebfd13... (used by commits be1e694 through 81ef85b only) with the round-1 harness, which sent each Space as a key-down/key-up pair through keybd_event while the game held the foreground. Later commits carry other builds and record their own real-input status in their own runs and gate receipts."
+}

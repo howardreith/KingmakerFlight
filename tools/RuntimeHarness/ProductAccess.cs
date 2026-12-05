@@ -1,0 +1,119 @@
+using System;
+using System.Reflection;
+using Kingmaker.EntitySystem.Entities;
+using UnityModManagerNet;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// The product as the loader loaded it, reached by reflection (mods load in separate assembly contexts). Calls go
+    /// through the product's public FlightApi exactly as its own controls do.
+    /// </summary>
+    internal sealed class ProductAccess
+    {
+        private readonly Type api;
+
+        private ProductAccess(UnityModManager.ModEntry entry, Type api)
+        {
+            Entry = entry;
+            this.api = api;
+        }
+
+        public UnityModManager.ModEntry Entry { get; }
+
+        public string Version => Entry.Info.Version;
+
+        public Assembly Assembly => Entry.Assembly;
+
+        public static ProductAccess Find()
+        {
+            UnityModManager.ModEntry entry = UnityModManager.FindMod("KingmakerFlight");
+            if (entry == null || entry.Assembly == null) throw new InvalidOperationException("KingmakerFlight is not loaded.");
+            Type api = entry.Assembly.GetType("KingmakerFlight.Native.FlightApi", true);
+            return new ProductAccess(entry, api);
+        }
+
+        public bool Active => (bool)api.GetProperty("Active").GetValue(null, null);
+
+        /// <summary>Test hook: the next OwnedCount read throws once (the teardown proof shows release does not depend on it).</summary>
+        public static bool FailNextCount;
+
+        /// <summary>Owned units, including releases that have not completed.</summary>
+        public int OwnedCount
+        {
+            get
+            {
+                if (FailNextCount)
+                {
+                    FailNextCount = false;
+                    throw new InvalidOperationException("harness injected ownership-count read failure");
+                }
+
+                return (int)api.GetProperty("OwnedCount").GetValue(null, null);
+            }
+        }
+
+        /// <summary>Releases begun but not yet complete.</summary>
+        public int PendingReleaseCount => (int)api.GetProperty("PendingReleaseCount").GetValue(null, null);
+
+        /// <summary>Whether the product's per-frame host (which finishes pending releases) is still running.</summary>
+        public bool HostRunning => (bool)api.GetProperty("HostRunning").GetValue(null, null);
+
+        /// <summary>Whether the product attributes every carrier write (its setter hook installed with inlining disabled).</summary>
+        public bool CarrierHookReady => (bool)api.GetProperty("CarrierHookReady").GetValue(null, null);
+
+        public string CarrierHookStatus => (string)api.GetProperty("CarrierHookStatus").GetValue(null, null);
+
+        /// <summary>Setter calls the product's hook saw (any unit, any writer, the product's own included).</summary>
+        public int CarrierHookCalls => (int)api.GetProperty("CarrierHookCalls").GetValue(null, null);
+
+        /// <summary>Carrier writes by other writers the product observed on units it owns.</summary>
+        public int ForeignWritesObserved => (int)api.GetProperty("ForeignWritesObserved").GetValue(null, null);
+
+        /// <summary>Stores the product's transpiled setter gate saw (any unit, any writer).</summary>
+        public int CarrierStoresGated => (int)api.GetProperty("CarrierStoresGated").GetValue(null, null);
+
+        /// <summary>The product's own stores its gate withheld to keep another writer's value.</summary>
+        public int CarrierStoresWithheld => (int)api.GetProperty("CarrierStoresWithheld").GetValue(null, null);
+
+        public string TryTakeOff(UnitEntityData unit, float altitude) => (string)Call("TryTakeOff", unit, altitude);
+
+        public string TrySetAltitude(UnitEntityData unit, float altitude) => (string)Call("TrySetAltitude", unit, altitude);
+
+        public bool Land(UnitEntityData unit) => (bool)Call("Land", unit);
+
+        public float? OwnedAltitude(UnitEntityData unit) => (float?)Call("OwnedAltitude", unit);
+
+        public string[] RecentEvents() => (string[])Call("RecentEvents");
+
+        /// <summary>Toggles the product through the loader, as the UMM window does (OnToggle).</summary>
+        public void SetEnabled(bool enabled) => Entry.Active = enabled;
+
+        /// <summary>The unload callback the product registered with the loader (declaring type and method), or null.</summary>
+        public string UnloadCallbackName => Entry.OnUnload == null ? null : Entry.OnUnload.Method.DeclaringType?.FullName + "." + Entry.OnUnload.Method.Name;
+
+        /// <summary>
+        /// Invokes the unload callback the product registered with the loader exactly as the loader does when it unloads
+        /// the mod (<c>OnUnload(modEntry)</c>) and returns the callback's result (false: the product refused to unload).
+        /// Afterwards the product is inert.
+        /// </summary>
+        public bool InvokeRegisteredUnload()
+        {
+            Func<UnityModManager.ModEntry, bool> callback = Entry.OnUnload;
+            if (callback == null) throw new InvalidOperationException("KingmakerFlight registered no unload callback with the loader.");
+            return callback(Entry);
+        }
+
+        private object Call(string name, params object[] args)
+        {
+            try
+            {
+                return api.GetMethod(name, BindingFlags.Public | BindingFlags.Static).Invoke(null, args);
+            }
+            catch (TargetInvocationException exception)
+            {
+                throw exception.InnerException ?? exception;
+            }
+        }
+    }
+}

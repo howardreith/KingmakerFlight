@@ -1,0 +1,208 @@
+[CmdletBinding()]
+param(
+    # s00-make-fixture is the supervised fixture tool: it starts a new vanilla game in the isolated copy and saves it into
+    # the run profile (no fixture is needed or loaded); the save is copied to the lab's fixtures only by hand.
+    [ValidateSet('s01a-elevation', 's01a-teardown', 's01a-deadline', 's01a-unload-interrupt', 's00-make-fixture')][string] $Scenario = 's01a-elevation',
+    [string] $Fixture = 'FLIGHT_FIXTURE_NO_MODS_SEED.master.zks',
+    [int] $TimeoutMinutes = 25,
+    [ValidateSet('Release', 'Debug')][string] $Configuration = 'Release',
+    # Only restore an interrupted run (no launch).
+    [switch] $RecoverOnly,
+    # With -RecoverOnly: re-prepare a missing loader-settings baseline from the copy before restoring (supervised).
+    [switch] $ReestablishParamsBaseline,
+    # With -RecoverOnly: after a supervisor has inspected a preserved owner difference, let recovery remove the journal
+    # anyway (recorded; the owner's files are still never written and the leak verdict remains).
+    [switch] $AcceptOwnerDifference
+)
+
+# One native scenario in the disposable, profile-isolated game copy, as an owned transaction:
+#   neutral Kingmaker native-test reservation -> Flight lock (held open) -> contention (game processes; sibling lock
+#   files when present) and interrupted runs checked under both ->
+#   journal -> inventory of everything of the owner's a Kingmaker process could write (+ byte copies of small profile
+#   files) -> stage the clean build's product and test-only harness into the COPY's Mods (verified against the receipt) ->
+#   fresh fixture copy in a run-owned profile -> runtime identity measured -> contention rechecked -> launch the copy
+#   directly -> only Flight's game process may exist while it runs -> restore (Mods, loader settings, exact owner
+#   re-inventory) -> verdict -> release (lock, then the reservation once nothing is unresolved). The owner's installation, profile, Steam remote-storage mirrors and registry
+#   settings are never written.
+. (Join-Path $PSScriptRoot 'FlightLab.Common.ps1')
+$lab = Get-LabPaths
+$root = Get-RepositoryRoot
+
+if ($RecoverOnly) {
+    Write-Host (Invoke-Recovery $lab -ReestablishParamsBaseline:$ReestablishParamsBaseline -AcceptOwnerDifference:$AcceptOwnerDifference)
+    return
+}
+
+[void] (Get-ScenarioDeadline (Get-Date).ToUniversalTime() $TimeoutMinutes)  # refuses an unusable timeout before anything
+$runId = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ') + '-' + $Scenario
+$held = Enter-RuntimeTransaction $lab "scenario $Scenario" -RunId $runId
+$journal = $null
+$process = $null
+$exit = [ordered]@{ launched = $false; terminated = $false; exit_code = $null; contention = $null }
+$summary = $null
+$pendingVerdict = $null
+$evidence = $null
+try {
+    try {
+        if ((Get-OptionalValue $lab @('SelfTestOverrides')) -and $true) { throw 'Self-test overrides are active for this disposable lab; no game is launched from it.' }
+        Assert-CopyIdentity $lab
+        Assert-ParamsBaseline $lab  # restoration needs it: refuse before anything is declared staged
+        $build = Get-Content -LiteralPath (Join-Path $root 'artifacts\qualification\build.json') -Raw | ConvertFrom-Json
+        $git = Get-GitMetadata
+        if ($build.commit -ne $git.Commit -or $git.Dirty) { throw "The build receipt ($($build.commit)) is not the clean current commit ($($git.Commit), dirty=$($git.Dirty)); rebuild." }
+        $dll = Join-Path $root "artifacts\bin\$Configuration\KingmakerFlight\KingmakerFlight.dll"
+        $harnessDll = Join-Path $root "artifacts\bin\$Configuration\RuntimeHarness\KingmakerFlightHarness.dll"
+        $makingFixture = $Scenario -eq 's00-make-fixture'
+        $fixturePath = Join-Path $lab.Fixtures $Fixture
+        if (-not $makingFixture) { Assert-FileExists $fixturePath 'Fixture master' }
+        $evidence = Join-Path $lab.Evidence $runId
+        $profile = Join-Path $lab.Profiles $runId
+        $backup = Join-Path $lab.Backups $runId
+        New-RunDirectory $lab $evidence 'Run evidence'
+        New-RunDirectory $lab $profile 'Run profile' @('Saved Games')
+        New-RunDirectory $lab $backup 'Run backup'
+        Assert-RunDirectory $lab $profile 'Run profile' @('Saved Games', 'Areas')
+        $journal = [ordered]@{ runId = $runId; evidence = $evidence; profile = $profile; backup = $backup; phase = 'inventory'; launcherPid = $PID
+            launcherStartUtc = (Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o'); startedUtc = (Get-Date).ToUniversalTime().ToString('o') }
+        Write-JournalAtomic $lab $journal
+        $summary = [ordered]@{ runId = $runId; scenario = $Scenario; commit = $git.Commit; dirty = $git.Dirty; build_commit = $build.commit
+            dll_sha256 = $build.dll_sha256; dll_mvid = $build.dll_mvid; harness_sha256 = $build.harness_sha256
+            fixture = $(if ($makingFixture) { $null } else { $Fixture }); fixture_sha256 = $(if ($makingFixture) { $null } else { Get-Sha256 $fixturePath }) }
+
+        $before = Get-OwnerStateInventory $lab
+        Write-JsonFile (Join-Path $evidence 'owner-inventory-before.json') $before
+        # An unreadable owner observation makes the baseline inconclusive: refuse before anything is staged.
+        $unreadable = @($before.Keys | Where-Object { @($before[$_] | Where-Object { $_.EndsWith('<unreadable>') }).Count -gt 0 })
+        if ($unreadable.Count -gt 0) { throw "The owner baseline is inconclusive (unreadable: $($unreadable -join ', ')); nothing was staged." }
+        # Byte copies of the owner's small profile files a Unity process could touch, so a leak is restorable.
+        Get-ChildItem -LiteralPath $lab.OwnerData -File -Force | Where-Object { $_.Length -le 16MB -and $_.Extension -in @('.txt', '.json', '.log') } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $backup }
+
+        # Stage into the copy only.
+        $journal.phase = 'staged'; Write-JournalAtomic $lab $journal
+        Clear-CopyMods $lab
+        [void] (Restore-CopyParams $lab)
+        $mods = Join-Path $lab.GameCopy 'Mods'
+        New-Item -ItemType Directory -Force -Path (Join-Path $mods 'KingmakerFlight'), (Join-Path $mods 'KingmakerFlightHarness') | Out-Null
+        Copy-Item -LiteralPath $dll -Destination (Join-Path $mods 'KingmakerFlight')
+        Copy-Item -LiteralPath (Join-Path $root 'Info.json') -Destination (Join-Path $mods 'KingmakerFlight')
+        Copy-Item -LiteralPath $harnessDll -Destination (Join-Path $mods 'KingmakerFlightHarness')
+        Copy-Item -LiteralPath (Join-Path $root 'tools\RuntimeHarness\Info.json') -Destination (Join-Path $mods 'KingmakerFlightHarness')
+        $saveName = if ($makingFixture) { $null } else { 'Manual_1_FLIGHT_FIXTURE.zks' }
+        if (-not $makingFixture) {
+            $summary.fixture_staged_sha256 = Copy-FixtureVerified $fixturePath (Join-Path $profile "Saved Games\$saveName") $summary.fixture_sha256
+        }
+
+        # Identity measured now, from the files this launch uses.
+        $runtime = Measure-RuntimeIdentity $lab
+        Assert-RunIdentity $runtime $build (Get-GameIdentityDefinition) @{
+            dll_sha256 = (Join-Path $mods 'KingmakerFlight\KingmakerFlight.dll')
+            harness_sha256 = (Join-Path $mods 'KingmakerFlightHarness\KingmakerFlightHarness.dll')
+            info_json_sha256 = (Join-Path $mods 'KingmakerFlight\Info.json') }
+        $summary.runtime_identity = $runtime
+
+        # Unity's own startup profile must physically be the test company's, then contention again immediately before
+        # launch (a sibling may have started since entry).
+        $summary.unity_test_profile = Assert-TestProfileDestination $lab
+        Assert-NoContention $lab 0 'immediately before launch' $held.Reservation
+        $launchUtc = (Get-Date).ToUniversalTime()
+        $requestPath = Join-Path $evidence 'request.json'
+        Write-JsonFile $requestPath ([ordered]@{ runId = $runId; scenario = $Scenario; evidenceDir = $evidence; profileDir = $profile; save = $saveName
+            timeoutSeconds = $TimeoutMinutes * 60; scenarioDeadlineUtc = (Get-ScenarioDeadline $launchUtc $TimeoutMinutes).ToString('o'); exitAfterCompletion = $true; recordEveryFrames = 2 })
+
+        $journal.phase = 'running'; Write-JournalAtomic $lab $journal
+        $exe = Join-Path $lab.GameCopy 'Kingmaker.exe'
+        $process = Start-Process -FilePath $exe -WorkingDirectory $lab.GameCopy -PassThru -ArgumentList (Get-GameLaunchArguments $evidence $requestPath)
+        $exit.launched = $true
+        $journal.pid = $process.Id
+        $journal.gameStartUtc = $(try { $process.StartTime.ToUniversalTime().ToString('o') } catch { $null })
+        Write-JournalAtomic $lab $journal
+        Write-Host "Launched game copy pid $($process.Id); run $runId"
+        $resultPath = Join-Path $evidence 'runtime-result.json'
+        $deadline = $launchUtc.AddMinutes($TimeoutMinutes)
+        while ((Get-Date).ToUniversalTime() -lt $deadline -and -not $process.HasExited -and -not (Test-Path -LiteralPath $resultPath)) {
+            # Only Flight's own game process may exist while it runs; anything else is contention and ends the run.
+            $conflicts = Get-Contention $lab $process.Id $held.Reservation
+            if ($conflicts.Count -gt 0) { $exit.contention = $conflicts -join '; '; break }
+            Start-Sleep -Seconds 2
+        }
+        if (Test-Path -LiteralPath $resultPath) { Wait-GameExit $lab $process $held.Reservation $exit 60 }
+    }
+    finally {
+        if ($process -and -not $process.HasExited) {
+            $exit.terminated = $true
+            $process.CloseMainWindow() | Out-Null
+            if (-not $process.WaitForExit(20000)) { $process.Kill(); [void] $process.WaitForExit(20000) }
+        }
+        if ($process -and $process.HasExited) { $exit.exit_code = $process.ExitCode }
+        if ($journal -and $journal.phase -ne 'inventory') {
+            $journal.phase = 'restoring'; Write-JournalAtomic $lab $journal
+            # Optional log collection never blocks restoration.
+            try {
+                foreach ($log in @(@{ from = Join-Path $lab.GameCopy 'Kingmaker_Data\Managed\UnityModManager\Log.txt'; to = 'umm-log.txt' }, @{ from = Join-Path $lab.TestData 'output_log.txt'; to = 'test-profile-output-log.txt' })) {
+                    if (Test-Path -LiteralPath $log.from) { Copy-Item -LiteralPath $log.from -Destination (Join-Path $evidence $log.to) -Force }
+                }
+            }
+            catch { Write-Warning "Log collection failed: $($_.Exception.Message)" }
+            $restoration = Complete-Restoration $lab $journal -Reservation $held.Reservation
+            $result = $null
+            try {
+                $resultFile = Join-Path $evidence 'runtime-result.json'
+                if (Test-Path -LiteralPath $resultFile) { $result = Get-Content -LiteralPath $resultFile -Raw | ConvertFrom-Json }
+            }
+            catch { Write-Warning "The runtime result could not be read: $($_.Exception.Message)" }
+            $verdict = Get-RunVerdict $Scenario $result ([pscustomobject]$exit) ([pscustomobject]$restoration) $build.dll_sha256 @{ TestData = $lab.TestData; Evidence = $evidence; Profile = [string] $journal.profile }
+            $summary.exit = $exit
+            $summary.restoration = $restoration
+            # Durable record before release: never a final pass. The final verdict is published only after this
+            # transaction has confirmed its own release (below).
+            $pendingVerdict = $verdict
+            $summary.outcome = 'pending_release'
+            $summary.verdict = [ordered]@{ passed = $false; problems = @($verdict.problems) + @('release not yet confirmed'); status = $verdict.status; window_input = $verdict.window_input; pending_release = $true }
+            $summary.result = $verdict.status
+            $summary.window_input = $verdict.window_input
+            $summary.profile_saves_after = @(Get-ChildItem -LiteralPath (Join-Path $journal.profile 'Saved Games') -File | ForEach-Object { [string] $_.Name })
+            $summary.finishedUtc = (Get-Date).ToUniversalTime().ToString('o')
+            Write-JsonFile (Join-Path $evidence 'run-summary.json') $summary
+            if ($restoration.leak) { Write-Warning "Owner state differed during this run (leak; the changed owner bytes were preserved, not overwritten; snapshot: $($restoration.owner_snapshot)); the journal stays for supervised -RecoverOnly: $($restoration.initial_differences -join '; ')" }
+            elseif ($restoration.owner_matches_baseline -and $restoration.copy_mods_empty -and $restoration.copy_params_restored) { Remove-Journal $lab }
+            else { Write-Warning "Restoration NOT confirmed; the journal stays for -RecoverOnly. Differences: $($restoration.remaining_differences -join '; ')" }
+        }
+        elseif ($journal) {
+            Remove-Journal $lab  # nothing was staged or launched
+        }
+    }
+}
+finally {
+    # Whether this transaction released everything it owned is part of its record (a retained reservation marks an
+    # unresolved run; a failed release is reported and fails the gate).
+    $releaseError = $null
+    $released = $null
+    try { $released = Exit-RuntimeLock $lab $held } catch { $releaseError = $_.Exception.Message }
+    if ($summary -and $evidence -and (Test-Path -LiteralPath (Join-Path $evidence 'run-summary.json'))) {
+        # Decided at release time by this transaction itself (a successor's lock or reservation is never counted).
+        $summary.release = [ordered]@{
+            flight_lock_released = [bool] ($released -and $released.flight_lock_released)
+            reservation = $(if ($releaseError) { "release failed: $releaseError" } elseif ($released) { $released.reservation } else { 'unknown' })
+        }
+        if ($pendingVerdict) { $summary.verdict = Add-ReleaseToVerdict ([pscustomobject] $pendingVerdict) ([pscustomobject] $summary.release) }
+        $summary.outcome = 'final'
+        Write-JsonFile (Join-Path $evidence 'run-summary.json') $summary
+    }
+    if ($releaseError) { throw "Release after the run failed: $releaseError" }
+}
+
+# Recording: assemble the transition frames into short videos when ffmpeg is available.
+$ffmpeg = Get-Command ffmpeg -ErrorAction SilentlyContinue
+if ($ffmpeg) {
+    foreach ($segment in @('takeoff', 'landing')) {
+        $frames = @(Get-ChildItem -LiteralPath (Join-Path $evidence 'frames') -Filter "${segment}_*.png" -ErrorAction SilentlyContinue | Sort-Object Name)
+        if ($frames.Count -lt 2) { continue }
+        $list = Join-Path $evidence "frames\$segment.txt"
+        Set-Content -LiteralPath $list -Encoding ASCII -Value ($frames | ForEach-Object { "file '$($_.FullName.Replace('\', '/'))'`nduration 0.05" })
+        & $ffmpeg.Source -hide_banner -loglevel error -y -f concat -safe 0 -i $list -vf 'scale=1280:-2,format=yuv420p' -c:v libx264 (Join-Path $evidence "$segment.mp4") 2>&1 | Out-Null
+    }
+}
+Get-Content -LiteralPath (Join-Path $evidence 'run-summary.json') -Raw
+# The command's own result follows the transaction verdict (the raw harness outcome stays in the summary's 'result').
+$final = Get-Content -LiteralPath (Join-Path $evidence 'run-summary.json') -Raw | ConvertFrom-Json
+if (-not $final.verdict.passed -or $final.restoration.leak -or $final.outcome -ne 'final') { exit 1 }
