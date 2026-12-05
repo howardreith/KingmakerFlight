@@ -125,7 +125,12 @@ identity, restoration) into the gate log.
   the return to 3 m and landing (only the product's placement; the sweep needs at least one product placement per
   accepted altitude change: all nine labelled altitudes, or more if the harness recorded more accepted changes) and an
   idle hold with no writer at all; its required checks include the handoff-acquisition precondition and the unmarked
-  same-value handoff with its ordinary-landing control. Every scenario
+  same-value handoff with its ordinary-landing control. Both handoff stages are admitted only when, read in the same
+  frame before the harness claims or writes anything, the product owns the unit at exactly 3 m, the live carrier holds
+  exactly the product's marked bits for 3 m (`0x40400001`; a plain 3 m or any nearby value is another writer's and is
+  refused), no supported native writer is active and no pit part is present (the pit stage also needs the pause in
+  effect); a refusal is recorded with its reason, fails the required precondition and leaves the carrier, parts and
+  placement untouched. Every scenario
   also needs a complete in-process isolation record whose values match the launcher's destinations (Unity's profile
   exactly the test profile, the player log inside the run evidence, saves and area cache inside the run profile, the
   saves-storage upload off and the Steam replicator blocked). The run summary is written as `pending_release` (never a

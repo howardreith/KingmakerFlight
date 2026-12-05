@@ -101,6 +101,41 @@ namespace KingmakerFlight.RuntimeHarness
             && landReturned == false && carrierFinal.HasValue && carrierFinal.Value == requested && ownedFinal == 0 && productPlacementsAfterAssignment == 0;
 
         /// <summary>
+        /// The carrier value the product writes for a requested altitude: that altitude with the lowest bit of its IEEE-754
+        /// pattern flipped, the ownership marker (docs/NATIVE-CONTRACT.md). Derived here independently of the product, so
+        /// an admission guard built on it refuses (rather than follows) any change to the product's marker.
+        /// </summary>
+        public static float ProductMarkedCarrier(float requested) =>
+            BitConverter.ToSingle(BitConverter.GetBytes(FloatBits(requested) ^ 1), 0);
+
+        /// <summary>The exact IEEE-754 bit pattern of a value.</summary>
+        public static int FloatBits(float value) => BitConverter.ToInt32(BitConverter.GetBytes(value), 0);
+
+        /// <summary>A value's bit pattern as hexadecimal, for evidence.</summary>
+        public static string BitsHex(float value) => "0x" + FloatBits(value).ToString("X8");
+
+        /// <summary>
+        /// The admission guard a handoff stage applies immediately before it claims or changes anything: the product owns
+        /// the participant at exactly the requested altitude, the live carrier holds exactly the product's marked bits for
+        /// that altitude (a plain or nearby value is another writer's, however close), no supported native writer is
+        /// active and no pit part is present. Null admits; otherwise the reason for refusing, and the stage must then
+        /// leave the carrier, any part and the placement untouched.
+        /// </summary>
+        public static string HandoffAdmissionRefusal(float requested, float? ownedAltitude, float? carrier, bool nativeWriterActive, bool pitPartPresent)
+        {
+            if (!ownedAltitude.HasValue) return "not owned by the product";
+            if (FloatBits(ownedAltitude.Value) != FloatBits(requested))
+                return "owned at " + BitsHex(ownedAltitude.Value) + ", not the requested " + BitsHex(requested);
+            if (!carrier.HasValue) return "carrier unreadable";
+            float expected = ProductMarkedCarrier(requested);
+            if (FloatBits(carrier.Value) != FloatBits(expected))
+                return "carrier " + BitsHex(carrier.Value) + " is not the product's marked " + BitsHex(expected) + " (another writer's value)";
+            if (nativeWriterActive) return "a supported native writer is already active";
+            if (pitPartPresent) return "a pit part is already present";
+            return null;
+        }
+
+        /// <summary>
         /// The ordinary-landing control for the same-value handoff: with no foreign write the landing request completed,
         /// the carrier is exactly zero and the entity on its surface, nothing is owned, and the product placed the unit.
         /// </summary>
