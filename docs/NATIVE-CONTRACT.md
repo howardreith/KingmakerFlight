@@ -94,13 +94,24 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
     setter into its callers, where a detour of the setter is never reached, so at mod load, before gameplay compiles
     any caller, Flight sets the method's `NoInlining` implementation flag: it first confirms the runtime's method
     layout (the attribute and implementation flags read where reflection reports them), writes the flag, and confirms
-    it through reflection. The prefix reports every call to `FlightController.ObserveCarrierWrite`; a call made
-    while Flight is not writing, on a unit Flight owns, is another writer's whatever its value, so a copy-back of the
-    carrier's own bits and an independent write of exactly the marked bits are both attributed. Flight then yields
-    on its next tick, landing, altitude change or release: it writes and places nothing, and the foreign value stays
-    (also while a landing's placement is pending). Takeoff and every control command except landing are refused while
-    the hook is not ready (installed with inlining verifiably disabled), so flight never runs on attribution by value
-    alone.
+    it through reflection. The prefix reports every call to `FlightController.ObserveCarrierWrite`. Exactly one
+    report is Flight's own: the first call during Flight's own write, on that unit, with exactly the bits it is
+    writing. Every other call is another writer's, whatever its value: a call outside Flight's writes, a second call
+    with the same bits made from inside Flight's setter call (a nested copy-back), and a call on another unit during
+    Flight's write. So a copy-back of the carrier's own bits and an independent write of exactly the marked bits are
+    both attributed. From the observation on, the unit is no longer reported as owned (`IsAirborne`,
+    `OwnedAltitude`), although the record remains until the next tick. A takeoff or altitude change whose own write
+    saw such a call places nothing and reports a refusal, not success. Flight then yields on its next tick, landing,
+    altitude change or release: it writes and places nothing, and the foreign value stays (also while a landing's
+    placement is pending). Takeoff and every control command except landing are refused while the hook is not ready
+    (installed with inlining verifiably disabled), so flight never runs on attribution by value alone.
+  - *Hook removal.* Removal is part of unload success (`CarrierHookLifecycle`, `UnloadSequence`). The loader's unload
+    is refused while any release is pending, since the hook stays to attribute writes until releases finish. After
+    that it is refused until Flight's own prefix (this owner, this method) is confirmed absent from the setter's
+    Harmony patch record. A removal that threw, or whose presence cannot be read, leaves the hook "removal not
+    confirmed": new flight stays unavailable, the refusal can be retried, and a later attempt succeeds only once the
+    prefix is confirmed absent. A hook that was never installed is reported as absent, distinct from an uncertain
+    removal.
 
   Native evidence on DATA: before the marker (run `20261205T060255Z`), a direct assignment of exactly 3 m over
   Flight's 3 m was overridden by the landing; with the marker and hook (round 6, `docs/evidence/S01-A-NATIVE.md`)

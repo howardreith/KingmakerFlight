@@ -1414,6 +1414,8 @@ $script:RequiredChecks = @{
         'interruption: a writer copying back the product''s exact carrier bits' = 1; 'copy-back cleanup' = 1
         'interruption precondition (marked-bits)' = 1; 'interruption precondition (marked-bits assignment)' = 1
         'interruption: an independent write of exactly the product''s marked carrier bits' = 1; 'marked-bits cleanup' = 1
+        'interruption: admission refuses a unit the product observed as taken over' = 2
+        'interruption: after the successful unload the product''s carrier hook is confirmed absent' = 1
         'interruption: the harness''s own cleanup yields to an active native writer' = 1
         'interruption precondition (unload)' = 1; 'interruption: the loader''s registered unload callback refuses while a release is pending' = 1
         'interruption: the pending release completes on the product''s host and a second unload callback succeeds' = 1

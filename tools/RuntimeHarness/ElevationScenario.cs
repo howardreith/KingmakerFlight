@@ -486,7 +486,12 @@ namespace KingmakerFlight.RuntimeHarness
                     bool active = product.Active, host = product.HostRunning;
                     record["finalProductActive"] = active;
                     record["finalHostRunning"] = host;
-                    string problem = ScenarioChecks.SettledUnloadProblem(remaining, second, active, host);
+                    bool hookReady = product.CarrierHookReady;
+                    string hookStatus = product.CarrierHookStatus;
+                    record["finalCarrierHookReady"] = hookReady;
+                    record["finalCarrierHookStatus"] = hookStatus;
+                    string problem = ScenarioChecks.SettledUnloadProblem(remaining, second, active, host)
+                        ?? (second && !ScenarioChecks.HookRemovedAfterUnload(hookReady, hookStatus) ? "the unload succeeded without the carrier hook confirmed absent (" + hookStatus + ")" : null);
                     record["unloadSettled"] = problem == null;
                     if (problem != null) throw new InvalidOperationException(problem);
                 });
@@ -497,6 +502,8 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     record["finalProductActive"] = product.Active;
                     record["finalHostRunning"] = product.HostRunning;
+                    record["finalCarrierHookReady"] = product.CarrierHookReady;
+                    record["finalCarrierHookStatus"] = product.CarrierHookStatus;
                 });
             }
 
@@ -920,10 +927,16 @@ namespace KingmakerFlight.RuntimeHarness
                 unload["secondReturned"] = secondReturned;
                 unload["productActive"] = activeAfter;
                 unload["hostRunningAfter"] = hostAfter;
+                bool hookReadyAfter = product.CarrierHookReady;
+                string hookStatusAfter = product.CarrierHookStatus;
+                unload["carrierHookReadyAfter"] = hookReadyAfter;
+                unload["carrierHookStatusAfter"] = hookStatusAfter;
                 stages.Add(new JObject { ["label"] = "unloaded", ["unload"] = unload });
                 Check("interruption: the pending release completes on the product's host and a second unload callback succeeds",
                     ScenarioChecks.PendingUnloadCompleted(refused, ScenarioChecks.WriterCount(hostWriters, ScenarioChecks.ProductPlacement), releaseEvent, F(afterHost["flyHeight"]),
                         F(afterHost["entityAboveSurface"]), F(afterHost["entityViewDelta"]), records, secondReturned, activeAfter, hostAfter), unload);
+                Check("interruption: after the successful unload the product's carrier hook is confirmed absent and flight is unavailable",
+                    secondReturned == true && ScenarioChecks.HookRemovedAfterUnload(hookReadyAfter, hookStatusAfter), unload);
             }
 
             Focus(reloaded);
@@ -1027,6 +1040,24 @@ namespace KingmakerFlight.RuntimeHarness
             float assigned = unit.FlyHeight;
             int hookCalls = product.CarrierHookCalls - hookCallsBefore;
             int foreignObserved = product.ForeignWritesObserved - foreignBefore;
+            // Admission again in the same frame, before the product's next tick: the record still exists, but a unit the
+            // hook observed as taken over is no longer owned, so the guard must refuse even when the bits are exactly the
+            // marked value (copy-back, marked bits). Nothing is claimed, attached or written on that refusal.
+            string readmission = ScenarioChecks.HandoffAdmissionRefusal(HoldAltitude, product.OwnedAltitude(unit), unit.FlyHeight,
+                NativeProbe.NativeWriterActive(unit), unit.Get<UnitPartInPit>() != null);
+            int recordsAtReadmission = product.OwnedCount;
+            bool exactBits = ScenarioChecks.FloatBits(value) == ScenarioChecks.FloatBits(ScenarioChecks.ProductMarkedCarrier(HoldAltitude));
+            // Measured after the refusal, still in the same frame: no pit part, the carrier still exactly the foreign
+            // writer's bits (nothing written over it), and no product placement in this stage so far.
+            bool readmissionPartAbsent = unit.Get<UnitPartInPit>() == null;
+            bool readmissionCarrierUnchanged = ScenarioChecks.FloatBits(unit.FlyHeight) == ScenarioChecks.FloatBits(assigned);
+            int readmissionPlacements = ScenarioChecks.WriterCount(WriterTrace.Counts(label + "-handoff"), ScenarioChecks.ProductPlacement);
+            bool readmissionUntouched = readmission != null && readmission.StartsWith("not owned", StringComparison.Ordinal)
+                && readmissionPartAbsent && readmissionCarrierUnchanged && readmissionPlacements == 0;
+            handoff["readmissionBeforeNextTick"] = new JObject { ["refusal"] = readmission, ["productRecords"] = recordsAtReadmission, ["exactMarkedBits"] = exactBits,
+                ["pitPartAbsent"] = readmissionPartAbsent, ["carrierBits"] = Bits(unit.FlyHeight), ["carrierUnchanged"] = readmissionCarrierUnchanged,
+                ["productPlacements"] = readmissionPlacements, ["frame"] = Time.frameCount,
+                ["action"] = readmission == null ? "admitted (would claim)" : "refused: nothing claimed, attached or written" };
             handoff["foreignAssignment"] = new JObject { ["writer"] = "runtime harness, direct UnitEntityData.FlyHeight assignment (no product call, no pit part, no ability)",
                 ["kind"] = writerKind, ["value"] = value, ["bits"] = Bits(value), ["readBack"] = assigned, ["readBackBits"] = Bits(assigned), ["frame"] = Time.frameCount,
                 ["productHookCalls"] = hookCalls, ["productForeignWritesObserved"] = foreignObserved };
@@ -1055,6 +1086,12 @@ namespace KingmakerFlight.RuntimeHarness
             handoff["productEvents"] = new JArray(events.Skip(Math.Min(eventsBefore, events.Length)));
             handoff["after"] = NativeProbe.Unit(unit, product);
             stages.Add(new JObject { ["label"] = label + "-handoff", ["handoff"] = handoff });
+            if (exactBits)
+            {
+                Check("interruption: admission refuses a unit the product observed as taken over, before its next tick, with nothing attached, written or placed (" + label + ")",
+                    readmissionUntouched, handoff["readmissionBeforeNextTick"]);
+            }
+
             Check(checkName, ScenarioChecks.SameValueHandoffYielded(ownedBefore, markerAbsent, value, assigned, foreignObserved, ownedAfterAssignment, landReturned, carrierFinal, ownedFinal, placements), handoff);
 
             // The harness undoes exactly its own value (any other value is left alone), and the product is grounded again.

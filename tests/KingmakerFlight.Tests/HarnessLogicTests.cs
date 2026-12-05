@@ -873,6 +873,35 @@ namespace KingmakerFlight.Tests
             Assert.True(!ControlSequence.ApiNeeded(2, 2, false), "handled (twice): not executed again");
         }
 
+        public static void AHandoffStageRefusesAUnitTheProductAlreadyObservedAsTakenOverBeforeItsNextTick()
+        {
+            // The stages read ownership through the product's OwnedAltitude and apply the shared guard; between a hook
+            // observation and the product's next tick the record still exists, but ownership excludes it.
+            var controller = new KingmakerFlight.Core.FlightController(new KingmakerFlight.Core.AltitudeLimits(0.5f, 9f));
+            var body = new FakeBody("ranger", 2f);
+            body.SetterHook = controller.ObserveCarrierWrite;
+            controller.TryTakeOff(body, 3f);
+            float marked = body.NativeHeight;
+            Assert.Null(ScenarioChecks.HandoffAdmissionRefusal(3f, controller.OwnedAltitude("ranger"), body.NativeHeight, body.NativeWriterActive, false), "the untouched marked value admits");
+
+            body.HookedAssignment(body.NativeHeight); // an exact-bit foreign write; no tick follows
+            int writes = body.Writes, placements = body.Placements, attached = 0;
+            string refusal = ScenarioChecks.HandoffAdmissionRefusal(3f, controller.OwnedAltitude("ranger"), body.NativeHeight, body.NativeWriterActive, false);
+            if (refusal == null)
+            {
+                // What either stage does once admitted: claim the value, attach a part or assign the carrier.
+                attached++;
+                body.HookedAssignment(3f);
+            }
+
+            Assert.True(refusal != null && refusal.Contains("not owned"), "refused as no longer owned: " + refusal);
+            Assert.Equal(0, attached, "no part attached");
+            Assert.Equal(marked, body.NativeHeight, "no carrier write by the stage");
+            Assert.Equal(writes, body.Writes, "no carrier write by the product");
+            Assert.Equal(placements, body.Placements, "no placement");
+            Assert.Equal(1, controller.OwnedCount, "checked before the product's next tick");
+        }
+
         public static void AHandoffStageIsAdmittedOnlyOnTheProductsExactMarkedCarrierBits()
         {
             float marked = ScenarioChecks.ProductMarkedCarrier(3f);
