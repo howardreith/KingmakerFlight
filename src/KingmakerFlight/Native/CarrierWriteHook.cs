@@ -1,8 +1,10 @@
 using System;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Harmony12;
 using Kingmaker.EntitySystem.Entities;
+using KingmakerFlight.Core;
 
 namespace KingmakerFlight.Native
 {
@@ -15,7 +17,8 @@ namespace KingmakerFlight.Native
     /// load, before gameplay compiles its callers: Mono reads that flag from the method's implementation flags. The
     /// runtime layout is confirmed (the method's attribute and implementation flags read where reflection reports them)
     /// before the flag is written, and the write is confirmed through reflection afterwards. Flight accepts takeoff only
-    /// while the hook is <see cref="Ready"/>.
+    /// while the hook is <see cref="Ready"/>. Removal is part of unload success (<see cref="CarrierHookLifecycle"/>): the
+    /// unload is refused, and flight stays unavailable, until Flight's own prefix is confirmed absent from the setter.
     /// </summary>
     internal static class CarrierWriteHook
     {
@@ -23,57 +26,57 @@ namespace KingmakerFlight.Native
         private const int MonoFlagsOffset = 0;
         private const int MonoImplFlagsOffset = 2;
 
+        private static readonly CarrierHookLifecycle lifecycle = new CarrierHookLifecycle();
+        private static readonly MethodInfo prefix = typeof(CarrierWriteHook).GetMethod(nameof(Prefix), BindingFlags.NonPublic | BindingFlags.Static);
         private static HarmonyInstance harmony;
         private static MethodInfo setter;
 
         /// <summary>Installed with inlining verifiably disabled: every compiled call reaches the prefix.</summary>
-        public static bool Ready { get; private set; }
+        public static bool Ready => lifecycle.Ready;
 
-        /// <summary>The installation outcome, for logs and evidence.</summary>
-        public static string Status { get; private set; } = "not installed";
+        /// <summary>The installation or removal outcome, for logs and evidence.</summary>
+        public static string Status => lifecycle.Status;
 
         /// <summary>Every setter call the prefix saw, on any unit, by any writer, Flight's own included.</summary>
         public static int CallsObserved { get; private set; }
 
         internal static void Install(string harmonyId)
         {
-            if (Ready) return;
+            if (!lifecycle.CanInstall) return; // installed, or a prefix of Flight's may still be on the setter
+            setter = typeof(UnitEntityData).GetProperty(nameof(UnitEntityData.FlyHeight), BindingFlags.Instance | BindingFlags.Public)?.GetSetMethod(true);
+            if (setter == null)
+            {
+                lifecycle.Unavailable("not installed: UnitEntityData.FlyHeight has no setter (nothing patched)");
+                return;
+            }
+
             try
             {
-                setter = typeof(UnitEntityData).GetProperty(nameof(UnitEntityData.FlyHeight), BindingFlags.Instance | BindingFlags.Public)?.GetSetMethod(true);
-                if (setter == null)
-                {
-                    Status = "failed: UnitEntityData.FlyHeight has no setter";
-                    return;
-                }
-
                 string inlining = DisableInlining(setter, out bool inliningDisabled);
                 harmony = harmony ?? HarmonyInstance.Create(harmonyId);
-                harmony.Patch(setter, new HarmonyMethod(typeof(CarrierWriteHook).GetMethod(nameof(Prefix), BindingFlags.NonPublic | BindingFlags.Static)), null, null);
-                Ready = inliningDisabled;
-                Status = "prefix installed on UnitEntityData.set_FlyHeight; " + inlining;
+                harmony.Patch(setter, new HarmonyMethod(prefix), null, null);
+                lifecycle.Installed(inliningDisabled, "prefix installed on UnitEntityData.set_FlyHeight; " + inlining);
             }
             catch (Exception exception)
             {
-                Ready = false;
-                Status = "failed: " + exception.GetType().Name + ": " + exception.Message;
+                lifecycle.InstallFailed("installation failed: " + exception.GetType().Name + ": " + exception.Message);
             }
         }
 
-        /// <summary>Removes the prefix once a shutdown completed (the inlining flag stays: it only costs a call).</summary>
-        internal static void Uninstall()
+        /// <summary>
+        /// Removes Flight's prefix and confirms it is absent (the inlining flag stays: it only costs a call). False while
+        /// removal is not confirmed: the loader's unload is refused and can be retried; new flight is unavailable from
+        /// the first attempt on.
+        /// </summary>
+        internal static bool Remove() =>
+            lifecycle.TryRemove(() => harmony.Unpatch(setter, HarmonyPatchType.Prefix, harmony.Id), OwnPrefixPresent);
+
+        /// <summary>Whether a prefix owned by Flight's Harmony id is on the setter, as Harmony's patch record lists it.</summary>
+        private static bool OwnPrefixPresent()
         {
-            if (harmony == null || setter == null) return;
-            try
-            {
-                harmony.Unpatch(setter, HarmonyPatchType.Prefix, harmony.Id);
-                Ready = false;
-                Status = "removed";
-            }
-            catch (Exception exception)
-            {
-                Status = "removal failed: " + exception.GetType().Name + ": " + exception.Message;
-            }
+            if (harmony == null || setter == null) return false;
+            Patches info = harmony.GetPatchInfo(setter);
+            return info != null && info.Prefixes.Any(patch => patch.owner == harmony.Id);
         }
 
         private static string DisableInlining(MethodBase method, out bool disabled)

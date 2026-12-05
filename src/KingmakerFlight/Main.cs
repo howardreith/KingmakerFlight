@@ -35,20 +35,30 @@ namespace KingmakerFlight
             return true;
         }
 
-        // The loader keeps the mod loaded (and its per-frame host retrying) while any release is still pending.
+        // The loader keeps the mod loaded (and its per-frame host retrying) while any release is still pending, and
+        // while the carrier hook's removal is not confirmed (UnloadSequence); either refusal can be retried.
         private static bool OnUnload(UnityModManager.ModEntry modEntry)
         {
-            Disable(ReleaseReason.Unloaded);
-            bool done = FlightApi.Shutdown();
-            if (done && areaWatcher != null)
-            {
-                EventBus.Unsubscribe(areaWatcher);
-                areaWatcher = null;
-            }
-
-            if (done) CarrierWriteHook.Uninstall();
-
-            if (!done) Log("Unload refused: " + FlightApi.PendingReleaseCount + " release(s) still pending.");
+            bool done = UnloadSequence.Run(
+                () =>
+                {
+                    Disable(ReleaseReason.Unloaded);
+                    bool released = FlightApi.Shutdown();
+                    if (!released) Log("Unload refused: " + FlightApi.PendingReleaseCount + " release(s) still pending.");
+                    return released;
+                },
+                () =>
+                {
+                    if (areaWatcher == null) return;
+                    EventBus.Unsubscribe(areaWatcher);
+                    areaWatcher = null;
+                },
+                () =>
+                {
+                    bool removed = CarrierWriteHook.Remove();
+                    Log((removed ? "Carrier write hook " : "Unload refused: carrier write hook ") + CarrierWriteHook.Status + ".");
+                    return removed;
+                });
             return done;
         }
 

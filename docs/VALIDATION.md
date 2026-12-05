@@ -128,7 +128,10 @@ identity, restoration) into the gate log.
   same-value handoff with its ordinary-landing control, two further foreign assignments of exactly the product's carrier
   bits (a copy-back of the carrier's own value, and an independent write of the marked bits), each of which the
   product's setter hook must observe, and the product's carrier-write hook reported ready (setter prefix installed,
-  inlining verifiably disabled). The handoff stages are admitted only when, read in the same
+  inlining verifiably disabled). For the two exact-bit writes, admission is checked again in the same frame, before
+  the product's next tick, and must refuse because the unit is no longer owned, with no pit part attached, the carrier
+  still exactly the foreign bits and no product placement. After the successful second unload,
+  the product's hook must be confirmed absent, with flight unavailable. The handoff stages are admitted only when, read in the same
   frame before the harness claims or writes anything, the product owns the unit at exactly 3 m, the live carrier holds
   exactly the product's marked bits for 3 m (`0x40400001`; a plain 3 m or any nearby value is another writer's and is
   refused), no supported native writer is active and no pit part is present (the pit stage also needs the pause in

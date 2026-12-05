@@ -188,6 +188,13 @@ namespace KingmakerFlight.RuntimeHarness
             refusalObserved && hostPlacements >= 1 && releaseEventSeen
             && UnloadLanded(secondCallbackReturned, carrier, entityAboveSurface, entityViewDelta, productRecords, productActive) && hostRunningAfter == false;
 
+        /// <summary>
+        /// After a successful unload the product's carrier hook is confirmed absent (its lifecycle reports the removal
+        /// confirmed, not merely attempted) and new flight is unavailable.
+        /// </summary>
+        public static bool HookRemovedAfterUnload(bool? hookReady, string hookStatus) =>
+            hookReady == false && hookStatus != null && hookStatus.StartsWith("removed (", StringComparison.Ordinal) && hookStatus.Contains("confirmed absent");
+
         /// <summary>Each sweep point was accepted and measured at its labelled altitude.</summary>
         public static bool SweepMeasured(IList<SweepPoint> points, IEnumerable<float> expectedAltitudes) =>
             points != null && points.Count > 0 && expectedAltitudes.All(a => points.Any(p => Math.Abs(p.Label - a) < 0.001f && ReachedAltitude(p.Refusal, p.MeasuredAboveSurface, a)));
