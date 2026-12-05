@@ -124,10 +124,34 @@ namespace KingmakerFlight.Native
             return AttackReach.Refusal(heightDifference, approachRadius, involved);
         }
 
-        internal static void ReportAttackRefused(UnitEntityData executor, UnitEntityData target, string refusal)
+        private static readonly LinkedList<string> refusalLog = new LinkedList<string>();
+
+        /// <summary>
+        /// Every refused attack since load (most recent 100): "attackerId|targetId|commandId|player|reason", where commandId
+        /// identifies the refused command object and player is "1" for a player's own order.
+        /// </summary>
+        public static string[] AttackRefusalLog
+        {
+            get
+            {
+                lock (refusalLog) return new List<string>(refusalLog).ToArray();
+            }
+        }
+
+        /// <summary>The message the player's display shows now (null when none).</summary>
+        public static string PlayerMessage => FlightInput.CurrentMessage;
+
+        internal static void ReportAttackRefused(UnitEntityData executor, UnitEntityData target, int commandId, bool playerIssued, string refusal)
         {
             LastAttackRefusal = executor.CharacterName + " -> " + target.CharacterName + ": " + refusal;
+            lock (refusalLog)
+            {
+                refusalLog.AddLast(executor.UniqueId + "|" + target.UniqueId + "|" + commandId + "|" + (playerIssued ? "1" : "0") + "|" + refusal);
+                while (refusalLog.Count > 100) refusalLog.RemoveFirst();
+            }
+
             RecordLine("attack refused " + executor.UniqueId + " -> " + target.UniqueId + " (" + refusal + ")");
+            if (playerIssued) FlightInput.ShowMessage(executor.CharacterName + ": attack refused, " + refusal + ".");
         }
 
         /// <summary>The setter hook's report of a carrier write (any unit, any writer); see FlightController.ObserveCarrierWrite.</summary>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
@@ -75,63 +76,73 @@ namespace KingmakerFlight.RuntimeHarness
             Check("reach setup: native turn-based combat started with the flyer still airborne at 3 m", started, setup);
             if (!started) yield break;
 
-            // Each attacker acts on its own turn; turns of every other unit are ended at once.
-            var roundA = new JObject();
-            var roundB = new JObject();
-            bool raised = false;
+            // Each attacker makes its named case on its own turn, whatever the initiative order (ReachProgress); the
+            // flyer climbs only on its own turn once all three low cases exist; every other turn is ended at once.
+            var progress = new ReachProgress();
+            var cases = new JObject();
+            var attempts = new Dictionary<ReachCase, AttackAttempt>();
+            JObject climb = null;
             TurnController turn = null;
-            float deadline = Time.realtimeSinceStartup + 150f;
-            while (Time.realtimeSinceStartup < deadline && !(roundA.Count == 3 && roundB.Count == 3))
+            float deadline = Time.realtimeSinceStartup + 180f;
+            bool climbFailed = false;
+            while (Time.realtimeSinceStartup < deadline && !progress.Complete && !climbFailed)
             {
                 TurnController found = null;
                 yield return NextActingTurn(turn, 20f, t => found = t);
                 if (found == null) break;
                 turn = found;
                 UnitEntityData unit = turn.Unit;
-                if (unit == flyer)
+                ReachRole role = unit == flyer ? ReachRole.Flyer : unit == melee ? ReachRole.Warrior : unit == ranged ? ReachRole.Ranged : ReachRole.Other;
+                if (progress.ClimbDue(role))
                 {
-                    if (roundA["flyerMelee"] == null) yield return Attack(flyer, melee, "flyerMelee", roundA);
-                    else if (roundB["flyerMelee"] == null)
-                    {
-                        if (!raised)
-                        {
-                            roundB["raiseRefusal"] = product.TrySetAltitude(flyer, ReachAltitudeOut);
-                            raised = true;
-                            yield return Seconds(1f);
-                            roundB["flyerAtB"] = NativeProbe.Unit(flyer, product);
-                        }
+                    string refusal = product.TrySetAltitude(flyer, ReachAltitudeOut);
+                    yield return Seconds(1f);
+                    JObject measured = NativeProbe.Unit(flyer, product);
+                    climb = new JObject { ["refusal"] = refusal, ["ownedAltitude"] = product.OwnedAltitude(flyer), ["flyer"] = measured };
+                    bool accepted = refusal == null && product.OwnedAltitude(flyer) == ReachAltitudeOut && Near(F(measured["entityAboveSurface"]), ReachAltitudeOut, 0.05f);
+                    climb["accepted"] = accepted;
+                    if (accepted) progress.MarkRaised();
+                    else climbFailed = true;
+                }
 
-                        yield return Attack(flyer, melee, "flyerMelee", roundB);
-                    }
-                }
-                else if (unit == melee)
+                ReachCase? next = climbFailed ? null : progress.Next(role);
+                if (next.HasValue)
                 {
-                    JObject round = !raised ? roundA : roundB;
-                    if (round["meleeOnFlyer"] == null && (raised || roundA["flyerMelee"] != null)) yield return Attack(melee, flyer, "meleeOnFlyer", round);
-                }
-                else if (unit == ranged)
-                {
-                    JObject round = !raised ? roundA : roundB;
-                    if (round["rangedOnFlyer"] == null && (raised || roundA["flyerMelee"] != null)) yield return Attack(ranged, flyer, "rangedOnFlyer", round);
+                    UnitEntityData attacker = role == ReachRole.Flyer ? flyer : role == ReachRole.Warrior ? melee : ranged;
+                    UnitEntityData target = role == ReachRole.Flyer ? melee : flyer;
+                    bool expectRanged = role == ReachRole.Ranged;
+                    AttackAttempt attempt = null;
+                    yield return Attack(attacker, target, expectRanged, next.Value.ToString(), cases, a => attempt = a);
+                    attempts[next.Value] = attempt;
+                    progress.Record(next.Value);
                 }
 
                 yield return EndTurn(turn);
             }
 
-            roundA.Remove("raiseRefusal");
-            stages.Add(new JObject { ["label"] = "reach-round-a", ["round"] = roundA });
-            stages.Add(new JObject { ["label"] = "reach-round-b", ["round"] = roundB });
+            stages.Add(new JObject { ["label"] = "reach-cases", ["cases"] = cases, ["climb"] = climb, ["complete"] = progress.Complete });
             evidence.WriteJson("reach-attacks.json", new JArray(attackLog.Attacks));
-
-            Check("reach: the flyer at 3 m makes its melee attack on the grounded warrior (within vertical reach)", Made(roundA["flyerMelee"]), roundA["flyerMelee"]);
-            Check("reach: the grounded warrior makes its melee attack on the flyer at 3 m", Made(roundA["meleeOnFlyer"]), roundA["meleeOnFlyer"]);
-            Check("reach: the ranged fighter makes its attack on the flyer at 3 m", Made(roundA["rangedOnFlyer"]), roundA["rangedOnFlyer"]);
-            Check("reach: the climb to 5 m is accepted and measured", roundB["raiseRefusal"]?.Type == JTokenType.Null && Near(F(roundB["flyerAtB"]?["entityAboveSurface"]), ReachAltitudeOut, 0.05f), roundB["flyerAtB"]);
-            Check("reach: the flyer's melee attack from 5 m is refused before it moves, with no attack rule", Refused(roundB["flyerMelee"]), roundB["flyerMelee"]);
-            Check("reach: the grounded warrior's melee attack on the flyer at 5 m is refused before it moves, with no attack rule", Refused(roundB["meleeOnFlyer"]), roundB["meleeOnFlyer"]);
-            Check("reach: the ranged fighter's attack on the flyer at 5 m is made (range and sight permit)", Made(roundB["rangedOnFlyer"]), roundB["rangedOnFlyer"]);
+            Func<ReachCase, AttackAttempt> at = c => attempts.TryGetValue(c, out AttackAttempt x) ? x : null;
+            Check("reach: the flyer at 3 m makes its melee attack on the grounded warrior (within vertical reach)", EncounterChecks.AttackMade(at(ReachCase.FlyerMeleeLow)), cases[nameof(ReachCase.FlyerMeleeLow)]);
+            Check("reach: the grounded warrior makes its melee attack on the flyer at 3 m", EncounterChecks.AttackMade(at(ReachCase.WarriorMeleeLow)), cases[nameof(ReachCase.WarriorMeleeLow)]);
+            Check("reach: the ranged fighter makes its ranged attack on the flyer at 3 m", EncounterChecks.AttackMade(at(ReachCase.RangedLow)), cases[nameof(ReachCase.RangedLow)]);
+            Check("reach: the climb to 5 m on the flyer's own turn, after the three low cases, is accepted and measured", progress.Raised, climb);
+            Check("reach: the flyer's melee attack from 5 m is refused before it moves, with no attack rule", EncounterChecks.MeleeRefused(at(ReachCase.FlyerMeleeHigh), RefusalMoveTolerance), cases[nameof(ReachCase.FlyerMeleeHigh)]);
+            Check("reach: the grounded warrior's melee attack on the flyer at 5 m is refused before it moves, with no attack rule", EncounterChecks.MeleeRefused(at(ReachCase.WarriorMeleeHigh), RefusalMoveTolerance), cases[nameof(ReachCase.WarriorMeleeHigh)]);
+            Check("reach: the ranged fighter's ranged attack on the flyer at 5 m is made (range and sight permit)", EncounterChecks.AttackMade(at(ReachCase.RangedHigh)), cases[nameof(ReachCase.RangedHigh)]);
+            JToken message = cases[nameof(ReachCase.FlyerMeleeHigh)]?["playerMessage"];
+            AttackAttempt flyerHigh = at(ReachCase.FlyerMeleeHigh);
+            Check("reach: the player's display tells why the party flyer's melee attack stopped",
+                flyerHigh != null && EncounterChecks.MatchingRefusals(flyerHigh).Any(r => r.PlayerIssued)
+                && ((string)message ?? "").Contains("beyond vertical reach"), new JObject { ["message"] = message });
+            AttackAttempt warriorHigh = at(ReachCase.WarriorMeleeHigh);
+            Check("reach: the enemy's refused attack is not shown to the player",
+                warriorHigh != null && EncounterChecks.MatchingRefusals(warriorHigh).Any() && EncounterChecks.MatchingRefusals(warriorHigh).All(r => !r.PlayerIssued), cases[nameof(ReachCase.WarriorMeleeHigh)]);
             Check("reach: the flyer stayed airborne at its altitude throughout", product.OwnedAltitude(flyer) == ReachAltitudeOut, NativeProbe.Unit(flyer, product));
         }
+
+        // The refusal happens before any approach step: the attacker may only turn in place.
+        private const float RefusalMoveTolerance = 0.1f;
 
         private static JObject EncounterUnit(UnitEntityData unit) => new JObject
         {
@@ -141,17 +152,5 @@ namespace KingmakerFlight.RuntimeHarness
             ["position"] = new JArray(unit.Position.x, unit.Position.y, unit.Position.z),
             ["weapon"] = unit.Body.PrimaryHand.MaybeWeapon?.Blueprint.name,
         };
-
-        /// <summary>An attack the engine made: at least one attack rule, no reach refusal.</summary>
-        private static bool Made(JToken record) =>
-            record is JObject r && (int?)r["attackRules"] >= 1 && (int?)r["reachRefusals"] == 0;
-
-        /// <summary>
-        /// An attack the product refused: one reach refusal, no attack rule, the command interrupted, and the attacker
-        /// moved less than 0.1 m horizontally.
-        /// </summary>
-        private static bool Refused(JToken record) =>
-            record is JObject r && (int?)r["reachRefusals"] == 1 && (int?)r["attackRules"] == 0 && (string)r["result"] == "Interrupt"
-            && (float?)r["attackerHorizontalMove"] < 0.1f;
     }
 }

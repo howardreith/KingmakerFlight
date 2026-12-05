@@ -79,6 +79,12 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string LastAttackRefusal => (string)api.GetProperty("LastAttackRefusal").GetValue(null, null);
 
+        /// <summary>The product's refused attacks: "attackerId|targetId|commandId|player|reason".</summary>
+        public string[] AttackRefusalLog => (string[])api.GetProperty("AttackRefusalLog").GetValue(null, null);
+
+        /// <summary>The message the product's player display shows now (null when none).</summary>
+        public string PlayerMessage => (string)api.GetProperty("PlayerMessage").GetValue(null, null);
+
         /// <summary>Stores the product's transpiled setter gate saw (any unit, any writer).</summary>
         public int CarrierStoresGated => (int)api.GetProperty("CarrierStoresGated").GetValue(null, null);
 
