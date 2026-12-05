@@ -17,6 +17,7 @@ param(
 $lab = Get-LabPaths
 # Copy preparation is a runtime transaction like a scenario: same exclusive lock, same checks, before any change.
 $held = Enter-RuntimeTransaction $lab 'initialize-copy'
+$initialized = $false
 try {
 
 if ($AdoptExistingCopy -and (Test-Path -LiteralPath $lab.GameCopy)) { Write-Host (Approve-ExistingCopy $lab) }
@@ -89,5 +90,6 @@ $identity = [ordered]@{
 Assert-WritableDestination $lab.State (Join-Path $lab.State 'game-copy-identity.json') 'Copy identity record'
 Write-JsonFile (Join-Path $lab.State 'game-copy-identity.json') $identity
 $identity | ConvertTo-Json -Depth 4
+$initialized = $true
 }
-finally { [void] (Exit-RuntimeLock $lab $held) }
+finally { Complete-RuntimeRelease $lab $held $initialized }

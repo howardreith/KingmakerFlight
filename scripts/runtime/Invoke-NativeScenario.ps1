@@ -40,6 +40,7 @@ $journal = $null
 $process = $null
 $exit = [ordered]@{ launched = $false; terminated = $false; exit_code = $null; contention = $null }
 $summary = $null
+$pendingVerdict = $null
 $evidence = $null
 try {
     try {
@@ -149,10 +150,14 @@ try {
                 if (Test-Path -LiteralPath $resultFile) { $result = Get-Content -LiteralPath $resultFile -Raw | ConvertFrom-Json }
             }
             catch { Write-Warning "The runtime result could not be read: $($_.Exception.Message)" }
-            $verdict = Get-RunVerdict $Scenario $result ([pscustomobject]$exit) ([pscustomobject]$restoration) $build.dll_sha256
+            $verdict = Get-RunVerdict $Scenario $result ([pscustomobject]$exit) ([pscustomobject]$restoration) $build.dll_sha256 @{ TestData = $lab.TestData; Evidence = $evidence; Profile = [string] $journal.profile }
             $summary.exit = $exit
             $summary.restoration = $restoration
-            $summary.verdict = $verdict
+            # Durable record before release: never a final pass. The final verdict is published only after this
+            # transaction has confirmed its own release (below).
+            $pendingVerdict = $verdict
+            $summary.outcome = 'pending_release'
+            $summary.verdict = [ordered]@{ passed = $false; problems = @($verdict.problems) + @('release not yet confirmed'); status = $verdict.status; window_input = $verdict.window_input; pending_release = $true }
             $summary.result = $verdict.status
             $summary.window_input = $verdict.window_input
             $summary.profile_saves_after = @(Get-ChildItem -LiteralPath (Join-Path $journal.profile 'Saved Games') -File | ForEach-Object { [string] $_.Name })
@@ -179,7 +184,8 @@ finally {
             flight_lock_released = [bool] ($released -and $released.flight_lock_released)
             reservation = $(if ($releaseError) { "release failed: $releaseError" } elseif ($released) { $released.reservation } else { 'unknown' })
         }
-        if ($summary.verdict) { $summary.verdict = Add-ReleaseToVerdict ([pscustomobject] $summary.verdict) ([pscustomobject] $summary.release) }
+        if ($pendingVerdict) { $summary.verdict = Add-ReleaseToVerdict ([pscustomobject] $pendingVerdict) ([pscustomobject] $summary.release) }
+        $summary.outcome = 'final'
         Write-JsonFile (Join-Path $evidence 'run-summary.json') $summary
     }
     if ($releaseError) { throw "Release after the run failed: $releaseError" }
@@ -199,4 +205,4 @@ if ($ffmpeg) {
 Get-Content -LiteralPath (Join-Path $evidence 'run-summary.json') -Raw
 # The command's own result follows the transaction verdict (the raw harness outcome stays in the summary's 'result').
 $final = Get-Content -LiteralPath (Join-Path $evidence 'run-summary.json') -Raw | ConvertFrom-Json
-if (-not $final.verdict.passed -or $final.restoration.leak) { exit 1 }
+if (-not $final.verdict.passed -or $final.restoration.leak -or $final.outcome -ne 'final') { exit 1 }

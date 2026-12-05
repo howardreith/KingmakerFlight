@@ -434,6 +434,77 @@ namespace KingmakerFlight.Tests
             }
         }
 
+        /// <summary>A disposable press: how many events it dispatched.</summary>
+        private sealed class FakePress
+        {
+            public int Events;
+        }
+
+        /// <summary>The game's own pause binding: a complete press (key down and up) toggles it; zero events change nothing.</summary>
+        private static FakePress Dispatch(FakeState game, Queue<int> events)
+        {
+            int count = events.Dequeue();
+            if (count == 2) game.Value = !game.Value;
+            return new FakePress { Events = count };
+        }
+
+        private static List<float> RunPauseSequence(FakeState game, HarnessChange<bool> pause, Queue<int> events, PauseToggleRun<FakePress> run, List<string> notes)
+        {
+            var waits = new List<float>();
+            foreach (float wait in PauseToggleSequence.Run(pause, () => Dispatch(game, events), p => p.Events, p => p.Events == 2, game.Read, game.Set,
+                (r, note) => notes.Add(note ?? "<complete>"), run))
+            {
+                waits.Add(wait);
+            }
+
+            return waits;
+        }
+
+        public static void TheWindowInputSequenceUndoesItsFirstToggleWhenTheBalancingPressDispatchesNothing()
+        {
+            // R1-F12: the sequence WindowInput runs, against disposable dispatch and state controls.
+            var game = new FakeState();
+            var pause = new HarnessChange<bool>();
+            var run = new PauseToggleRun<FakePress>();
+            var notes = new List<string>();
+            List<float> waits = RunPauseSequence(game, pause, new Queue<int>(new[] { 2, 0 }), run, notes);
+            Assert.True(run.First.Events == 2 && run.AfterFirst == true, "the first press did not toggle");
+            Assert.True(run.Second != null && run.Second.Events == 0 && run.AfterSecond == true, "the balancing press dispatched events or toggled");
+            Assert.True(run.UndoAttempted && run.UndoError == null && game.Sets == 1 && !game.Value, "not restored to the captured value");
+            Assert.True(!pause.ShouldUndo(true) && !pause.ShouldUndo(false), "the verified undo left the change standing");
+            Assert.True(waits.Count == 3 && notes.Count == 3 && notes[2] == "<complete>", "progress was not recorded before every wait");
+        }
+
+        public static void TheWindowInputSequenceReportsAnIgnoredUndoAndLeavesItForTeardown()
+        {
+            var game = new FakeState { IgnoreSets = true };
+            var pause = new HarnessChange<bool>();
+            var run = new PauseToggleRun<FakePress>();
+            RunPauseSequence(game, pause, new Queue<int>(new[] { 2, 0 }), run, new List<string>());
+            Assert.True(run.UndoAttempted && run.UndoError != null, "an ignored undo setter was not reported");
+            Assert.Contains("pause read back True", run.UndoError, "the cleanup error does not name the state");
+            Assert.True(pause.ShouldUndo(true), "a failed undo was settled (teardown would skip its retry)");
+            // Teardown retries through the same change; with the setter working it restores and settles.
+            game.IgnoreSets = false;
+            bool retried = HarnessUndo.Begin(pause, game.Read, game.Set);
+            Assert.True(retried && HarnessUndo.Verify(pause, retried, game.Read, "pause") == null && !game.Value, "teardown's retry did not restore the captured value");
+        }
+
+        public static void TheWindowInputSequenceSettlesAToggleAndBackAndSkipsAnUndispatchedPress()
+        {
+            var game = new FakeState();
+            var pause = new HarnessChange<bool>();
+            var run = new PauseToggleRun<FakePress>();
+            RunPauseSequence(game, pause, new Queue<int>(new[] { 2, 2 }), run, new List<string>());
+            Assert.True(run.AfterFirst == true && run.AfterSecond == false && !run.UndoAttempted && game.Sets == 0 && !pause.ShouldUndo(false), "a complete toggle and back was undone or left standing");
+
+            var idle = new FakeState();
+            var idlePause = new HarnessChange<bool>();
+            var idleRun = new PauseToggleRun<FakePress>();
+            List<float> waits = RunPauseSequence(idle, idlePause, new Queue<int>(new[] { 0 }), idleRun, new List<string>());
+            Assert.True(idleRun.NotRun && waits.Count == 0 && idleRun.Second == null && idle.Sets == 0 && !idlePause.ShouldUndo(true), "an undispatched first press was not a clean not_run");
+        }
+
         public static void PauseUndoRestoresTheCapturedValueWhenTheSecondPressDispatchedNothing()
         {
             var game = new FakeState();
@@ -483,7 +554,10 @@ namespace KingmakerFlight.Tests
         }
 
         /// <summary>A minimal zip: header.json deflated, the others stored, then the central directory and end record.</summary>
-        private static byte[] Archive(string headerName, params string[] skip)
+        private static byte[] Archive(string headerName, params string[] skip) => ArchiveWith(headerName, null, skip);
+
+        /// <summary>As <see cref="Archive"/>, with some members' contents replaced.</summary>
+        private static byte[] ArchiveWith(string headerName, Dictionary<string, string> replace, params string[] skip)
         {
             var entries = new List<KeyValuePair<string, string>>
             {
@@ -491,7 +565,15 @@ namespace KingmakerFlight.Tests
                 new KeyValuePair<string, string>("player.json", "{\"m_EntityData\":[]}"),
                 new KeyValuePair<string, string>("party.json", "{\"m_EntityData\":[]}"),
                 new KeyValuePair<string, string>("header.png", "png"),
+                new KeyValuePair<string, string>("area-state.json", "{\"m_AreaState\":1}"),
             };
+            if (replace != null)
+            {
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    if (replace.TryGetValue(entries[i].Key, out string content)) entries[i] = new KeyValuePair<string, string>(entries[i].Key, content);
+                }
+            }
             var body = new MemoryStream();
             var central = new MemoryStream();
             int count = 0;
@@ -554,6 +636,16 @@ namespace KingmakerFlight.Tests
             int at = Encoding.ASCII.GetString(corrupt).IndexOf("m_EntityData", StringComparison.Ordinal);
             corrupt[at] = (byte)'M'; // a stored entry's bytes changed after its CRC was recorded
             Assert.True(ScenarioChecks.FixtureArchiveProblem(corrupt, HeaderName) != null, "a corrupted entry passed");
+
+            // R2-F5: a valid named header with a damaged additional state member, and empty player data, are rejected.
+            byte[] damagedMember = (byte[])valid.Clone();
+            int member = Encoding.ASCII.GetString(damagedMember).IndexOf("m_AreaState", StringComparison.Ordinal);
+            damagedMember[member] = (byte)'M';
+            Assert.Contains("area-state.json", ScenarioChecks.FixtureArchiveProblem(damagedMember, HeaderName) ?? "", "a damaged additional state member passed");
+            Assert.Contains("player.json: the state payload is empty",
+                ScenarioChecks.FixtureArchiveProblem(ArchiveWith("FLIGHT_FIXTURE_DATA", new Dictionary<string, string> { ["player.json"] = "{}" }), HeaderName) ?? "", "empty player data passed");
+            Assert.Contains("party.json: the state payload is empty",
+                ScenarioChecks.FixtureArchiveProblem(ArchiveWith("FLIGHT_FIXTURE_DATA", new Dictionary<string, string> { ["party.json"] = "  " }), HeaderName) ?? "", "empty party data passed");
 
             // The existing output rule still applies: a duplicate output fails even when each file is complete.
             const string prof = @"C:\Lab\runtime-profiles\r1";

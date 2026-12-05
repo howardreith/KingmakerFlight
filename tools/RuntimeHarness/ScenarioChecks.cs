@@ -231,13 +231,33 @@ namespace KingmakerFlight.RuntimeHarness
                 if (!entries.TryGetValue(required, out ZipEntryRecord entry)) return "missing entry " + required;
                 string problem = ReadEntry(zip, entry, offset, out byte[] data);
                 if (problem != null) return required + ": " + problem;
-                if (required == "header.json") header = Encoding.UTF8.GetString(data).TrimStart('\uFEFF');
+                string text = Encoding.UTF8.GetString(data).TrimStart('\uFEFF');
+                if (required == "header.json") header = text;
+                else if (!NonEmptyJsonObject(text)) return required + ": the state payload is empty or not a JSON object";
+            }
+
+            // Archive-wide integrity: every member (area states, fog, history, the preview image) decompresses to its
+            // recorded size and CRC, not only the named ones.
+            foreach (KeyValuePair<string, ZipEntryRecord> member in entries)
+            {
+                if (Array.IndexOf(FixtureArchiveEntries, member.Key) >= 0) continue;
+                string problem = ReadEntry(zip, member.Value, offset, out byte[] _);
+                if (problem != null) return member.Key + ": " + problem;
             }
 
             string saveName;
             try { saveName = readHeaderName(header); }
             catch (Exception exception) { return "header.json does not parse: " + exception.Message; }
             return string.Equals(saveName, FixtureSaveName, StringComparison.Ordinal) ? null : "header.json names the save " + (saveName ?? "<null>") + ", not " + FixtureSaveName;
+        }
+
+        /// <summary>A JSON object with at least one member (a structural check: braces around a "name": value pair).</summary>
+        private static bool NonEmptyJsonObject(string text)
+        {
+            string t = (text ?? "").Trim();
+            if (t.Length < 2 || t[0] != '{' || t[t.Length - 1] != '}') return false;
+            string inner = t.Substring(1, t.Length - 2).Trim();
+            return inner.Length > 0 && inner[0] == '"' && inner.IndexOf(':') > 0;
         }
 
         /// <summary>The standard zip CRC-32 (reflected polynomial 0xEDB88320).</summary>
@@ -433,6 +453,74 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             return what + " read back " + now + " after the undo; captured " + change.Before;
+        }
+    }
+
+    /// <summary>What the pause-toggle sequence observed (see <see cref="PauseToggleSequence"/>).</summary>
+    internal sealed class PauseToggleRun<TPress> where TPress : class
+    {
+        public bool Before;
+        public TPress First;
+        public TPress Second;
+        public bool? AfterFirst;
+        public bool? AfterSecond;
+
+        /// <summary>The first press dispatched nothing: not run, and nothing of the harness's stands.</summary>
+        public bool NotRun;
+
+        public bool UndoAttempted;
+        public string UndoError;
+    }
+
+    /// <summary>
+    /// The window-input pause sequence the elevation scenario runs, with its change bookkeeping (shared with teardown
+    /// through the same <see cref="HarnessChange{T}"/>): the change to !before is recorded before the first press; a first
+    /// press that dispatched nothing settles it (not run); the second press runs only after a complete first press; the
+    /// change settles only once the second transition is observed back at the captured value; otherwise the harness undoes
+    /// its own standing change and reads the undo back (an error leaves the change standing for teardown to retry). The
+    /// game, the presses and the waits are injected, so the same sequence runs natively and against disposable controls.
+    /// </summary>
+    internal static class PauseToggleSequence
+    {
+        public const float SettleSeconds = 0.75f;
+        public const float UndoSeconds = 0.5f;
+
+        /// <summary>
+        /// Yields the seconds to wait after each dispatch and after the undo. <paramref name="progress"/> is called before
+        /// every wait that follows a dispatch (with a note) and once the sequence is complete (note null).
+        /// </summary>
+        public static IEnumerable<float> Run<TPress>(HarnessChange<bool> change, Func<TPress> press, Func<TPress, int> eventsPosted, Func<TPress, bool> complete,
+            Func<bool> read, Action<bool> set, Action<PauseToggleRun<TPress>, string> progress, PauseToggleRun<TPress> run) where TPress : class
+        {
+            run.Before = read();
+            change.Record(run.Before, !run.Before);
+            run.First = press();
+            if (eventsPosted(run.First) == 0)
+            {
+                change.Settled();
+                run.NotRun = true;
+                yield break;
+            }
+
+            progress(run, "first press dispatched; its effect not yet observed");
+            yield return SettleSeconds;
+            run.AfterFirst = read();
+            if (complete(run.First))
+            {
+                run.Second = press();
+                progress(run, "second press dispatched; its effect not yet observed");
+                yield return SettleSeconds;
+                run.AfterSecond = read();
+            }
+
+            if (run.AfterSecond == run.Before) change.Settled();
+            progress(run, null);
+            if (HarnessUndo.Begin(change, read, set))
+            {
+                run.UndoAttempted = true;
+                yield return UndoSeconds;
+                run.UndoError = HarnessUndo.Verify(change, true, read, "pause");
+            }
         }
     }
 }
