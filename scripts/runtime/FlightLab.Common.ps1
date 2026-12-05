@@ -1448,6 +1448,16 @@ $script:RequiredChecks = @{
         'reach: the flyer''s melee attack from 5 m is refused' = 1; 'reach: the grounded warrior''s melee attack on the flyer at 5 m is refused' = 1
         'reach: the ranged fighter''s attack on the flyer at 5 m is made' = 1; 'reach: the flyer stayed airborne' = 1
     }
+    's02-movement' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'product ground-hazard guard ready' = 1; 'movement setup: kobold enemies spawned' = 1
+        'movement setup: native turn-based combat started with the flyer grounded' = 1
+        'movement: takeoff to 3 m in combat spends 3 m of movement' = 1; 'movement: climbing 1 m spends 1 m of movement' = 1
+        'movement: descending 1 m spends 1 m of movement' = 1; 'movement: a climb the remaining movement does not cover is refused' = 1
+        'movement: a climb on another unit''s turn is refused' = 1
+        'hazard: the grounded ally is inside the ground hazard and the airborne flyer is not' = 1
+        'hazard: after landing the flyer is inside the hazard like the grounded ally' = 1
+    }
     's01b-controls' = [ordered]@{
         'product carrier write hook ready' = 1
         'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'controls setup: only the flyer is selected' = 1

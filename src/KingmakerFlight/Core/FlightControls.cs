@@ -21,8 +21,14 @@ namespace KingmakerFlight.Core
         /// <summary>The unit is a controllable member of the player's party.</summary>
         public bool PartyControllable;
 
-        /// <summary>The party is in combat (this build supports flight out of combat only).</summary>
+        /// <summary>The party is in combat.</summary>
         public bool InCombat;
+
+        /// <summary>Combat runs in the game's native turn-based mode (the supported combat mode).</summary>
+        public bool TurnBased;
+
+        /// <summary>The acting unit's movement budget in turn-based combat; null outside it (no cost applies).</summary>
+        public IMovementBudget Budget;
     }
 
     /// <summary>The outcome of one command: null <see cref="Refusal"/> means it was carried out.</summary>
@@ -95,7 +101,12 @@ namespace KingmakerFlight.Core
                     return new ControlResult(action, "the unit's landing is still finishing", null);
                 }
 
+                // In turn-based combat landing is a descent: on the unit's own turn, paid from its movement.
+                IMovementBudget landingBudget = context.InCombat ? context.Budget : null;
+                string unaffordable = CombatMovement.Refusal(landingBudget, body.Id, current ?? 0f);
+                if (unaffordable != null) return new ControlResult(action, unaffordable, current);
                 bool done = Controller.Land(body);
+                if (landingBudget != null && (done || Controller.Find(body.Id) != null)) landingBudget.Spend(body.Id, CombatMovement.CostSeconds(current ?? 0f, landingBudget.SpeedMetresPerSecond(body.Id)));
                 if (done) return new ControlResult(action, null, null);
                 // Not restored by Flight: either the landing is still finishing (the record stays and later frames finish
                 // it) or another writer had taken the unit's height, which is left as it is and ends Flight's control.
@@ -104,12 +115,13 @@ namespace KingmakerFlight.Core
             }
 
             if (!context.PartyControllable) return new ControlResult(action, "only controllable party members can fly in this build", current);
-            if (context.InCombat) return new ControlResult(action, "flight is not available in combat in this build", current);
+            if (context.InCombat && !context.TurnBased) return new ControlResult(action, "flight in combat needs the game's turn-based mode in this build", current);
+            IMovementBudget budget = context.InCombat ? context.Budget : null;
 
             if (!airborne)
             {
                 if (command == FlightCommand.Descend) return new ControlResult(action, "the unit is not flying", null);
-                string refusal = Controller.TryTakeOff(body, TakeoffAltitude);
+                string refusal = CombatMovement.Apply(budget, body.Id, TakeoffAltitude, () => Controller.TryTakeOff(body, TakeoffAltitude));
                 return new ControlResult(action, refusal, Controller.OwnedAltitude(body.Id));
             }
 
@@ -122,7 +134,7 @@ namespace KingmakerFlight.Core
                 return new ControlResult(action, limit, current);
             }
 
-            string change = Controller.TrySetAltitude(body, target);
+            string change = CombatMovement.Apply(budget, body.Id, target - current.Value, () => Controller.TrySetAltitude(body, target));
             return new ControlResult(action, change, Controller.OwnedAltitude(body.Id));
         }
 

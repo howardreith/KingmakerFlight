@@ -79,6 +79,14 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string LastAttackRefusal => (string)api.GetProperty("LastAttackRefusal").GetValue(null, null);
 
+        public bool GroundHazardGuardReady => (bool)api.GetProperty("GroundHazardGuardReady").GetValue(null, null);
+
+        public string GroundHazardGuardStatus => (string)api.GetProperty("GroundHazardGuardStatus").GetValue(null, null);
+
+        public int GroundHazardExclusions => (int)api.GetProperty("GroundHazardExclusions").GetValue(null, null);
+
+        public string[] GroundHazardGuids => (string[])api.GetProperty("GroundHazardGuids").GetValue(null, null);
+
         /// <summary>Stores the product's transpiled setter gate saw (any unit, any writer).</summary>
         public int CarrierStoresGated => (int)api.GetProperty("CarrierStoresGated").GetValue(null, null);
 

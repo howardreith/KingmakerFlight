@@ -36,6 +36,7 @@ namespace KingmakerFlight.RuntimeHarness
         private readonly Dictionary<UnitEntityData, int> raisedHitPoints = new Dictionary<UnitEntityData, int>();
         private bool? turnBasedBefore;
         private AttackLog attackLog;
+        private AreaEffectEntityData hazardArea;
 
         /// <summary>Every RuleAttackWithWeapon that fires (any initiator), with both units' heights at that moment.</summary>
         private sealed class AttackLog : IGlobalRulebookHandler<RuleAttackWithWeapon>
@@ -226,6 +227,12 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 EventBus.Unsubscribe(attackLog);
                 record["attackRulesRecorded"] = attackLog.Attacks.Count;
+            }
+
+            if (hazardArea != null && !hazardArea.Destroyed)
+            {
+                hazardArea.ForceEnd();
+                record["hazardEnded"] = true;
             }
 
             int destroyed = 0;

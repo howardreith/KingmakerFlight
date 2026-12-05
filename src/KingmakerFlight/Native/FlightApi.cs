@@ -106,12 +106,28 @@ namespace KingmakerFlight.Native
         private static string Unavailability() =>
             !CarrierWriteHook.Ready ? "flight is unavailable: carrier writes cannot be attributed (" + CarrierWriteHook.Status + ")"
             : !ReachGuard.Ready ? "flight is unavailable: attack reach cannot be enforced (" + ReachGuard.Status + ")"
+            : !GroundHazardGuard.Ready ? "flight is unavailable: ground hazards cannot be told apart (" + GroundHazardGuard.Status + ")"
             : null;
+
+        /// <summary>Whether the ground-hazard guard is installed (see GroundHazardGuard).</summary>
+        public static bool GroundHazardGuardReady => GroundHazardGuard.Ready;
+
+        public static string GroundHazardGuardStatus => GroundHazardGuard.Status;
+
+        /// <summary>Area-membership answers the guard turned from inside to outside for an airborne unit.</summary>
+        public static int GroundHazardExclusions => GroundHazardGuard.Exclusions;
+
+        /// <summary>The ground-hazard area blueprints the guard names.</summary>
+        public static string[] GroundHazardGuids => System.Linq.Enumerable.ToArray(GroundHazards.Guids);
+
+        /// <summary>Whether Flight holds the unit airborne now.</summary>
+        internal static bool IsHeldAirborne(UnitEntityData unit) => unit != null && (Controller?.IsAirborne(unit.UniqueId) ?? false);
 
         /// <summary>Null on success, otherwise why nothing was changed. Refused while flight is unavailable.</summary>
         public static string TryTakeOff(UnitEntityData unit, float altitude) =>
             Guarded(() => !Active ? "flight is disabled"
-                : Unavailability() ?? (unit == null ? "no unit" : Controller.TryTakeOff(new UnitFlightBody(unit), altitude)));
+                : Unavailability() ?? (unit == null ? "no unit"
+                    : CombatMovement.Apply(TurnBudget.Current(), unit.UniqueId, altitude, () => Controller.TryTakeOff(new UnitFlightBody(unit), altitude))));
 
         /// <summary>
         /// The reach guard's question for one attack (see AttackReach): null to let the engine approach, otherwise why it
@@ -153,7 +169,9 @@ namespace KingmakerFlight.Native
         public static int CarrierStoresWithheld => Controller?.CarrierStoresWithheld ?? 0;
 
         public static string TrySetAltitude(UnitEntityData unit, float altitude) =>
-            Guarded(() => !Active ? "flight is disabled" : unit == null ? "no unit" : Controller.TrySetAltitude(Find(unit), altitude));
+            Guarded(() => !Active ? "flight is disabled" : unit == null ? "no unit"
+                : CombatMovement.Apply(TurnBudget.Current(), unit.UniqueId, altitude - (Controller.OwnedAltitude(unit.UniqueId) ?? altitude),
+                    () => Controller.TrySetAltitude(Find(unit), altitude)));
 
         /// <summary>True when the landing completed now; false if the unit was not airborne or the landing is pending.</summary>
         public static bool Land(UnitEntityData unit) => Guarded(() => Controller != null && unit != null && Controller.Land(Find(unit)));
@@ -169,7 +187,13 @@ namespace KingmakerFlight.Native
                 : command != FlightCommand.Land && Unavailability() != null
                 ? new ControlResult(command.ToString().ToLowerInvariant(), Unavailability(), null)
                 : Controls.Execute(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), command,
-                    new ControlContext { PartyControllable = FlightInput.PartyControllable(unit), InCombat = FlightInput.InCombat() }));
+                    new ControlContext
+                    {
+                        PartyControllable = FlightInput.PartyControllable(unit),
+                        InCombat = FlightInput.InCombat(),
+                        TurnBased = FlightInput.TurnBasedSetting(),
+                        Budget = TurnBudget.Current(),
+                    }));
 
         /// <summary>Text form of <see cref="Execute"/> for reflection callers: "ascend", "descend" or "land".</summary>
         public static string Command(UnitEntityData unit, string command)
