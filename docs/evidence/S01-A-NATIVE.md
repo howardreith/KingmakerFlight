@@ -304,3 +304,46 @@ Input note: in these runs Windows did not give the game window the foreground, s
 recorded as `not_run`, never as a pass. In s01b-controls the record names the commands the API-driven control path
 actually ran (ascend, ascend, descend, land). The foreground window-message evidence for all four keys remains run
 `20261205T064918Z` (round 5).
+
+## Rounds 7 and 8 on DATA (2026-12-05): write attribution, admission, hook removal, before-store ordering
+
+Round 7 (`4c506e7`) attributes only Flight's own single setter invocation to Flight. It also refuses admission for a
+unit already observed as taken over, and makes hook removal part of unload success. Round 8 (`974ea54`) adds the
+store gate: a transpiled check immediately before the setter's store withholds Flight's own store when another writer
+stored different bits from inside Flight's setter call, ahead of the store.
+
+**Round 7 native gate** (`4c506e7`, product DLL `3527a535`). All four runs passed their verdicts with restoration
+clean, a superseded candidate:
+
+| Run | Scenario | Result |
+|---|---|---|
+| `20261205T174222Z` | s01a-elevation | passed; same-frame re-admission refused "not owned by the product" for both exact-bit writes, with no pit part, unchanged carrier and no placement |
+| `20261205T174425Z` | s01a-teardown | expected controlled abort |
+| `20261205T174515Z` | s01a-deadline | expected controlled abort |
+| `20261205T174615Z` | s01a-unload-interrupt | expected controlled abort; after the second unload the hook was reported "removed (Flight's prefix confirmed absent)" |
+
+**Round 8** (`974ea54`, product DLL `314e0d46`, MVID `fdb8ea63`). The hook reported the prefix and store gate
+installed, with inlining disabled. In the two nested stages the harness's own setter prefix ran after Flight's (recorded
+order: `KingmakerFlight` priority 400, then the harness priority 0; transpiler `KingmakerFlight`). From inside the
+product's setter call, before its store, the harness copied the marked 3 m back once:
+
+| Stage | Product result | Callback fired / copied bits | Flight stores withheld | Carrier right after | Carrier after a later landing request and tick | Owned after | Flight placements |
+|---|---|---|---|---|---|---|---|
+| nested-climb (request 5 m) | "another writer took the unit's height during the altitude change; left unchanged" | 1 / `0x40400001` | 1 | `0x40400001` | `0x40400001` | 0 | 0 |
+| nested-landing (outer value 0) | `false` | 1 / `0x40400001` | 1 | `0x40400001` | `0x40400001` | 0 | 0 |
+
+| Run | Scenario | Result |
+|---|---|---|
+| `20261205T190854Z` | s01a-elevation (native gate) | 60 of 61 checks. Every product check passed, including both nested stages, both same-frame re-admission refusals and the hook-absent check after the unload. The failed check is window-message input (see below). Restoration clean, owner unchanged. |
+| `20261205T191110Z` | s01a-teardown | expected controlled abort, verdict passed, restoration clean |
+| `20261205T191150Z` | s01a-deadline | expected controlled abort, verdict passed, restoration clean |
+| `20261205T191237Z` | s01a-unload-interrupt | expected controlled abort, verdict passed, restoration clean |
+| `20261205T191333Z` | s01b-controls (PR B `2ad2f1a`, DLL `d6549d34`) | 15 of 15 checks, window input pass: PageUp, PageUp, PageDown and End each delivered as window messages with the foreground held and handled once; no API fallback |
+
+Window-input note for `20261205T190854Z`: the game held the foreground at the start. The first Space, posted as
+window messages, paused it. Before the second Space the game lost the foreground (`gameForegroundAtPress: false`). The
+message was posted but not handled and the game stayed paused (the pause was restored to the captured value). The
+check counts that as a fail, not `not_run`, because a press was dispatched. That press is environmental focus
+loss, not product behaviour. The gate stops at its first failing scenario, so the other three A scenarios were run
+individually once each, on the same build. The elevation run was not repeated to obtain focus. The foreground key
+evidence for all four control keys is now `20261205T191333Z` on B.
