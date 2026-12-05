@@ -260,3 +260,47 @@ operating-system input (`SendInput`). An intermediate run at `c469f62` failed on
 pit-marker handoff carrier with the unmarked 3 m. The product's behaviour there was correct: owned 0, carrier unchanged,
 no placement. The harness was corrected at `87ccc9e`, and timeline events stopped overwriting the recorded input kind at
 `c15b663`. Earlier passing runs and the historical output-log incident above are kept as recorded.
+
+## Round 6 on DATA (2026-12-05): corrections for the Pro rereview of `8dd435f`
+
+**Handoff admission guard (`981c22b`).** Both handoff stages now admit only when, read in the same frame before the
+harness claims or writes anything, the product owns the unit at exactly 3 m, the live carrier holds exactly the
+product's marked bits (`0x40400001`), no supported native writer is active and no pit part is present (the pit stage
+also needs the pause in effect). A refusal records its reason and leaves the carrier, parts and placement untouched.
+Offline tests cover the marked positive and the unmarked `3f`, one and two units in the last place, a value inside the
+old `1e-5` margin, the marked form of another altitude, a stale or absent ownership, and an active writer or pit part.
+
+**R3-F3 copy-back and exact marked bits (`b6bf4ad`).** The owner required these to be attributed before merge. Flight
+now also hooks the carrier's setter (`docs/NATIVE-CONTRACT.md`): at load it disables inlining on
+`UnitEntityData.set_FlyHeight` and puts a Harmony prefix on it, after confirming the runtime layout. Any write it did
+not make on a unit it owns makes it yield, whatever the value. Load-time log: "Carrier write hook: prefix installed on
+UnitEntityData.set_FlyHeight; inlining disabled (verified through reflection)". Three foreign writers, each a direct
+assignment by the harness after the admission guard (Flight's carrier `0x40400001` before each):
+
+| Run | Foreign assignment | Hook calls / foreign writes observed | Owned after assignment | Landing request | Final carrier | Flight placements after the assignment |
+|---|---|---|---|---|---|---|
+| `20261205T151159Z` | plain 3 m, `0x40400000` | 1 / 1 | 0 | `false` | `0x40400000` | 0 |
+| `20261205T151159Z` | copy-back of the carrier, `0x40400001` | 1 / 1 | 0 | `false` | `0x40400001` | 0 |
+| `20261205T151159Z` | independent write of the marked bits, `0x40400001` | 1 / 1 | 0 | `false` | `0x40400001` | 0 |
+
+Before the hook, by the value alone, a copy-back could not be told from Flight's own value. Run `20261205T060255Z`
+records the unmarked case being overridden, and the offline test
+`WithoutTheSetterHookACopyBackOfFlightsMarkedValueCannotBeToldApart` covers the copy-back. The ordinary landing from
+3 m passed as the control: landing true, carrier `0x00000000`, nothing owned, one product placement.
+
+**Runs** (A `b6bf4ad`, product DLL `de47b535…`; B `ccdb3a8`, product DLL `84420a09…`). Each run's summary is `final`,
+with the verdict passed, restoration clean and both Flight lock and reservation released:
+
+| Run | Scenario | Result |
+|---|---|---|
+| `20261205T150929Z` | s01a-elevation | 49 of 49 checks (first run on the candidate; same handoff results as below) |
+| `20261205T151159Z` | s01a-elevation (native gate) | 49 of 49 checks: the three foreign assignments above and their control; hook ready; handoff acquisition admitted on `0x40400001`; sweep trace 9 product placements for 9 accepted changes; two-callback unload control |
+| `20261205T151401Z` | s01a-teardown (native gate) | controlled abort, both injected failures observed, product landing completed |
+| `20261205T151436Z` | s01a-deadline (native gate) | deadline stop with the participant airborne, grounded teardown |
+| `20261205T151514Z` | s01a-unload-interrupt (native gate) | abort after the refused unload, pending landing settled, second callback true, product inactive with host stopped |
+| `20261205T152232Z` | s01b-controls (PR B) | 14 of 14 checks; hook ready; see the input note |
+
+Input note: in these runs Windows did not give the game window the foreground, so no key was sent. Window input is
+recorded as `not_run`, never as a pass. In s01b-controls the record names the commands the API-driven control path
+actually ran (ascend, ascend, descend, land). The foreground window-message evidence for all four keys remains run
+`20261205T064918Z` (round 5).

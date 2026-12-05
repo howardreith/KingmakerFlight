@@ -125,7 +125,10 @@ identity, restoration) into the gate log.
   the return to 3 m and landing (only the product's placement; the sweep needs at least one product placement per
   accepted altitude change: all nine labelled altitudes, or more if the harness recorded more accepted changes) and an
   idle hold with no writer at all; its required checks include the handoff-acquisition precondition and the unmarked
-  same-value handoff with its ordinary-landing control. Both handoff stages are admitted only when, read in the same
+  same-value handoff with its ordinary-landing control, two further foreign assignments of exactly the product's carrier
+  bits (a copy-back of the carrier's own value, and an independent write of the marked bits), each of which the
+  product's setter hook must observe, and the product's carrier-write hook reported ready (setter prefix installed,
+  inlining verifiably disabled). The handoff stages are admitted only when, read in the same
   frame before the harness claims or writes anything, the product owns the unit at exactly 3 m, the live carrier holds
   exactly the product's marked bits for 3 m (`0x40400001`; a plain 3 m or any nearby value is another writer's and is
   refused), no supported native writer is active and no pit part is present (the pit stage also needs the pause in
