@@ -80,3 +80,14 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   persistence is later scope (M3).
 - No airspace/ceiling restriction yet: overhead clearance is measured and recorded, not enforced (PR B).
 - No player controls, altitude feedback, movement-cost accounting, combat-mode coverage or pose (PRs B–D).
+- **Attribution of a same-value write (R3-F3, open by decision).** Ownership is recognised by the engine's two
+  other writers being inactive (`UnitPartInPit` absent, no running `AbilityCustomFly` ability: `NativeWriterActive`)
+  and by the carrier holding exactly Flight's value. A writer outside the engine (another mod, a console command)
+  that writes *exactly* Flight's current value, with neither marker, is indistinguishable from Flight's own value and
+  is treated as Flight's: a later landing restores the takeoff baseline over it. `FlyHeight` is a compiler-generated
+  auto-property (`get_FlyHeight`/`set_FlyHeight` over a backing field), so attributing such a write needs a hook
+  on `set_FlyHeight`; a trivial setter like this can be inlined by the Mono JIT into its callers, where a Harmony
+  prefix would not see it. Such a hook is only acceptable with native proof that every engine call site is
+  observed, which could not be produced in this sprint (no native lane). Until then this limit is the stated support
+  boundary: Flight is compatible with the engine's own height writers, not with a foreign mod writing the carrier at
+  exactly Flight's value.

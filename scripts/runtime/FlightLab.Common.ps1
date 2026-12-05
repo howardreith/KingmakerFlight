@@ -119,6 +119,15 @@ function Get-LabPaths {
         $paths.Reservation = [pscustomobject]@{ MutexName = $env:KMF_SELFTEST_RESERVATION_MUTEX; RecordPath = $env:KMF_SELFTEST_RESERVATION_RECORD }
         $paths.ProcessNames = @($env:KMF_SELFTEST_PROCESS_NAMES -split ';' | Where-Object { $_ })
         $paths.ForeignLocks = @($env:KMF_SELFTEST_FOREIGN_LOCKS -split ';' | Where-Object { $_ })
+        # Every owner resource is a stand-in inside this disposable lab as well, so no entry point (preparation,
+        # recovery, a scenario) can read, compare, copy from or snapshot the owner's installation, profile, Steam mirror
+        # or registry under the private convention, whatever it goes on to do.
+        $standIn = Join-Path $labRoot 'selftest-owner'
+        $paths.OwnerInstall = Join-Path $standIn 'install\Pathfinder Kingmaker'
+        $paths.OwnerData = Join-Path $standIn 'LocalLow\Owlcat Games\Pathfinder Kingmaker'
+        $paths.TestData = Join-Path $standIn ('LocalLow\' + $script:TestCompanyName + '\Pathfinder Kingmaker')
+        $paths.SteamUserdata = Join-Path $standIn 'steam\userdata'
+        $paths.OwnerRegistry = 'HKCU\Software\KMFlightSelfTest\' + ($env:KMF_SELFTEST_TOKEN -replace '[^A-Za-z0-9]', '')
         $paths | Add-Member -NotePropertyName SelfTestOverrides -NotePropertyValue $true
     }
     return $paths
@@ -547,31 +556,45 @@ function Read-Journal($lab) { return (Read-JournalWithSource $lab).Journal }
 
 $script:JournalPhaseOrder = @{ inventory = 0; staged = 1; running = 2; restoring = 3; leak = 4 }
 
-# The journal and where it came from. The current journal, when present, is authoritative: if it exists but cannot be
-# read, no older generation stands in for it. A leftover generation is classified by its run id: one of the same run is
-# a predecessor (a newer phase in .tmp is taken, the interrupted swap's intended state); a leftover of another run or an
-# unreadable leftover is unexplained and listed so callers preserve it. Without a current journal the .tmp generation
-# is read first, then the replaced .bak.
+# The journal and where it came from; every generation is classified before any caller mutates anything. A .tmp
+# generation is only ever the next state being written (a write creates it, then swaps it in), so a same-run .tmp at
+# the current phase or later is the interrupted swap's intended state and is taken (Source 'tmp-newer'), including a
+# same-phase update; a same-run .tmp at an earlier phase cannot arise and is unexplained. The current journal, when
+# present, is authoritative over .bak: if it exists but cannot be read, no older generation stands in for it. Without a
+# current journal: an unreadable .tmp is never passed over for the older .bak (nothing is returned and both are
+# preserved); a readable .tmp is taken; .bak is used only when there is no .tmp. A leftover of another run, or an
+# unreadable leftover, is unexplained and listed so callers preserve it.
 function Read-JournalWithSource($lab) {
     $result = [pscustomobject]@{ Journal = $null; Source = $null; Unexplained = @() }
-    $leftovers = @(($lab.Journal + '.tmp'), ($lab.Journal + '.bak')) | Where-Object { Test-Path -LiteralPath $_ }
+    $tmpPath = $lab.Journal + '.tmp'; $bakPath = $lab.Journal + '.bak'
+    $hasTmp = Test-Path -LiteralPath $tmpPath; $hasBak = Test-Path -LiteralPath $bakPath
+    $tmp = if ($hasTmp) { Read-JournalFile $tmpPath } else { $null }
+    $bak = if ($hasBak) { Read-JournalFile $bakPath } else { $null }
     if (Test-Path -LiteralPath $lab.Journal) {
         $current = Read-JournalFile $lab.Journal
         if (-not $current) { return $result }
         $result.Journal = $current; $result.Source = 'current'
-        foreach ($path in $leftovers) {
-            $other = Read-JournalFile $path
-            if (-not $other -or [string] $other.runId -cne [string] $current.runId) { $result.Unexplained += $path; continue }
-            if ($path.EndsWith('.tmp') -and $script:JournalPhaseOrder[[string] $other.phase] -gt $script:JournalPhaseOrder[[string] $current.phase]) {
-                $result.Journal = $other; $result.Source = 'tmp-newer'
-            }
+        if ($hasBak -and (-not $bak -or [string] $bak.runId -cne [string] $current.runId)) { $result.Unexplained += $bakPath }
+        if ($hasTmp) {
+            if (-not $tmp -or [string] $tmp.runId -cne [string] $current.runId) { $result.Unexplained += $tmpPath }
+            elseif ($script:JournalPhaseOrder[[string] $tmp.phase] -ge $script:JournalPhaseOrder[[string] $current.phase]) { $result.Journal = $tmp; $result.Source = 'tmp-newer' }
+            else { $result.Unexplained += $tmpPath }
         }
         return $result
     }
-    foreach ($path in $leftovers) {
-        $journal = Read-JournalFile $path
-        if ($journal) { $result.Journal = $journal; $result.Source = $(if ($path.EndsWith('.tmp')) { 'tmp' } else { 'bak' }); break }
+    if ($hasTmp -and -not $tmp) {
+        # The newest generation is unreadable: never fall back past it.
+        $result.Unexplained += $tmpPath
+        if ($hasBak) { $result.Unexplained += $bakPath }
+        return $result
     }
+    if ($tmp) {
+        $result.Journal = $tmp; $result.Source = 'tmp'
+        if ($hasBak -and (-not $bak -or [string] $bak.runId -cne [string] $tmp.runId)) { $result.Unexplained += $bakPath }
+        return $result
+    }
+    if ($bak) { $result.Journal = $bak; $result.Source = 'bak' }
+    elseif ($hasBak) { $result.Unexplained += $bakPath }
     return $result
 }
 
@@ -698,8 +721,13 @@ function Enter-NativeReservation($lab, [string] $RunId, [string] $Purpose, [swit
                 throw "Kingmaker native-test resources are reserved by $($existing.lab) run $($existing.runId) ($($existing.purpose); process $($existing.holderProcessId); since $($existing.createdUtc)); $($convention.RecordPath)"
             }
             # Under the mutex: the adopted record must belong to the transaction being recovered (its own run, or an
-            # earlier recovery of that same transaction); anything else is left exactly as found.
-            $existingTransaction = Get-ReservationTransaction $existing
+            # earlier recovery of that same transaction); anything else is left exactly as found. A Flight lease always
+            # records its transaction: one without a well-formed transaction identity is never adopted, journal or not.
+            $names = @($existing.PSObject.Properties.Name)
+            if (-not (($names -contains 'transactionRunId') -and ($existing.transactionRunId -is [string]) -and ($existing.transactionRunId -cmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'))) {
+                throw "The Flight reservation record has no transaction identity; it is left for inspection: $($convention.RecordPath)"
+            }
+            $existingTransaction = [string] $existing.transactionRunId
             if ($TransactionRunId -and $existingTransaction -cne $TransactionRunId) {
                 throw "The reservation record belongs to transaction $existingTransaction, not $TransactionRunId; it is left for inspection: $($convention.RecordPath)"
             }
@@ -712,6 +740,9 @@ function Enter-NativeReservation($lab, [string] $RunId, [string] $Purpose, [swit
             holderStartUtc = (Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o'); host = $env:COMPUTERNAME
             createdUtc = (Get-Date).ToUniversalTime().ToString('o')
             adopted = $(if ($existing) { [ordered]@{ runId = $existing.runId; token = $existing.token; holderProcessId = $existing.holderProcessId } } else { $null })
+            # Every token this lease has superseded for its transaction, carried through repeated adoptions, so the
+            # original launcher's lock stays corroborated when an earlier recovery was refused before replacing it.
+            adoptedTokens = @($(if ($existing) { @(Get-AdoptedTokens $existing) + @([string] $existing.token) } else { @() }))
         }
         $temporary = $convention.RecordPath + '.' + $record.token + '.tmp'
         $bytes = [Text.UTF8Encoding]::new($false).GetBytes(($record | ConvertTo-Json -Depth 4))
@@ -803,10 +834,20 @@ function Assert-RunRecordPaths($lab, $journal) {
 # Whether a lock belongs to a lease: the lease's own token, or the token the lease adopted when that adoption was for
 # the lock's own transaction (a recovery interrupted after replacing the lease and before replacing the lock).
 function Test-LockMatchesLease($lock, $record) {
-    if ([string] $lock.reservation -ceq [string] $record.token) { return $true }
-    $names = @($record.PSObject.Properties.Name)
+    # Both paths (the lease's own token, or a token it superseded) require the lock and lease to name one transaction.
     $lockTransaction = if (($lock.PSObject.Properties.Name -contains 'transactionRunId') -and $lock.transactionRunId) { [string] $lock.transactionRunId } else { [string] $lock.runId }
-    return ($names -contains 'adopted') -and $record.adopted -and ([string] $record.adopted.token -ceq [string] $lock.reservation) -and ((Get-ReservationTransaction $record) -ceq $lockTransaction)
+    if ((Get-ReservationTransaction $record) -cne $lockTransaction) { return $false }
+    if ([string] $lock.reservation -ceq [string] $record.token) { return $true }
+    return @(Get-AdoptedTokens $record) -ccontains [string] $lock.reservation
+}
+
+# The tokens a lease superseded for its transaction: the recorded chain plus the directly adopted token.
+function Get-AdoptedTokens($record) {
+    $names = @($record.PSObject.Properties.Name)
+    $tokens = @()
+    if ($names -contains 'adoptedTokens') { $tokens += @($record.adoptedTokens | Where-Object { $_ -is [string] -and $_ }) }
+    if (($names -contains 'adopted') -and $record.adopted -and $record.adopted.token) { $tokens += [string] $record.adopted.token }
+    return $tokens
 }
 
 # Before recovery adopts anything: the abandoned resources must corroborate one another as a single Flight transaction
@@ -929,6 +970,23 @@ function Exit-RuntimeLock($lab, $held) {
     return [pscustomobject] $released
 }
 
+# Whether a release record confirms that this transaction gave back what it took: its Flight lock, and its reservation
+# either released or deliberately retained for an unresolved run (a journal stays and recovery owns it).
+function Test-ReleaseConfirmed($Release) {
+    return $Release -and [bool] (Get-OptionalValue $Release @('flight_lock_released')) -and
+        (@('released', 'retained for the unresolved run') -contains [string] (Get-OptionalValue $Release @('reservation')))
+}
+
+# The release step of preparation and recovery: an unconfirmed release fails the command after a successful body, and is
+# reported (without masking the body's own failure) otherwise.
+function Complete-RuntimeRelease($lab, $held, [bool] $Succeeded) {
+    $release = Exit-RuntimeLock $lab $held
+    if (-not (Test-ReleaseConfirmed $release)) {
+        $message = "The Flight lock or reservation release was not confirmed: lock released=$($release.flight_lock_released), reservation=$($release.reservation)"
+        if ($Succeeded) { throw $message } else { Write-Warning $message }
+    }
+}
+
 # --- restoration --------------------------------------------------------------------------------------------------
 
 # Compares the owner's state with the run's baseline. Cleanup touches only demonstrably Flight-owned resources: the
@@ -949,12 +1007,16 @@ function Complete-Restoration($lab, $journal, [switch] $FailAfterSnapshot, $Rese
     # The exemption needs the game's recorded start time as well as its pid: a reused or unverifiable pid is contention.
     $own = [int] (Get-OptionalValue $journal @('pid'))
     $ownStart = [string] (Get-OptionalValue $journal @('gameStartUtc'))
-    if ($own -gt 0 -and (Get-Process -Id $own -ErrorAction SilentlyContinue) -and -not ($ownStart -and (Test-ProcessStartMatches $own $ownStart))) { $own = 0 }
+    # The identity is re-verified on every poll: once the pid is absent or shows another start time, the exemption is
+    # gone for good (a later process reusing that pid is contention like any other).
     $observed = @()
     $wait = (Get-Date).AddSeconds(30)
     while ((Get-Date) -lt $wait) {
+        if ($own -gt 0 -and -not ($ownStart -and (Test-ProcessStartMatches $own $ownStart))) { $own = 0 }
         $now = Get-Contention $lab $own $Reservation
-        $ownAlive = $own -gt 0 -and $null -ne (Get-Process -Id $own -ErrorAction SilentlyContinue)
+        # Re-checked after the poll: a pid replaced during it is counted, not exempted.
+        if ($own -gt 0 -and -not (Test-ProcessStartMatches $own $ownStart)) { $own = 0; $now = Get-Contention $lab 0 $Reservation }
+        $ownAlive = $own -gt 0
         if ($now.Count -eq 0 -and -not $ownAlive) { break }
         $observed += @($now | Where-Object { $observed -notcontains $_ })
         Start-Sleep -Milliseconds 500
@@ -971,15 +1033,8 @@ function Complete-Restoration($lab, $journal, [switch] $FailAfterSnapshot, $Rese
     $after = Get-OwnerStateInventory $lab
     $initial = Compare-Inventory $before $after
     # The first incident is durable: written once, never replaced, and consulted whatever journal generation recovers.
-    $priorLeak = $null
-    if (Test-Path -LiteralPath $incidentPath) { $priorLeak = Get-Content -LiteralPath $incidentPath -Raw | ConvertFrom-Json }
-    elseif (Get-OptionalValue $journal @('leak')) { $priorLeak = Get-OptionalValue $journal @('leak') }
-    else {
-        # An incident interrupted between its temporary file and the move is still the first incident.
-        foreach ($pendingIncident in @(Get-ChildItem -LiteralPath $evidence -File -Filter 'restoration-incident.json.*.tmp' -ErrorAction SilentlyContinue)) {
-            try { $priorLeak = Get-Content -LiteralPath $pendingIncident.FullName -Raw | ConvertFrom-Json; break } catch { }
-        }
-    }
+    $durable = Get-DurableIncident $evidence $journal
+    $priorLeak = if ($durable) { $durable.Incident } else { $null }
     $snapshot = $null
     if ($initial.Count -gt 0) {
         $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssfffZ')
@@ -1076,6 +1131,7 @@ function Invoke-Recovery($lab, [switch] $ReestablishParamsBaseline, [switch] $Ac
     if (-not $pending -and (Test-JournalPresent $lab)) { throw 'A journal file exists but none is readable; nothing is adopted or changed; inspect the runtime-state folder.' }
     Assert-RecoveryAdmissible $lab
     $held = Enter-RuntimeTransaction $lab 'recovery' -Recovery -TransactionRunId $(if ($pending) { [string] $pending.runId } else { '' })
+    $recovered = $false
     try {
         # A run stranded by a missing loader baseline: supervised re-preparation of the copy's settings (only when absent).
         if ($ReestablishParamsBaseline -and -not (Test-Path -LiteralPath $lab.ParamsBaseline)) { Set-PreparedParams $lab }
@@ -1083,6 +1139,7 @@ function Invoke-Recovery($lab, [switch] $ReestablishParamsBaseline, [switch] $Ac
         $journal = $journalState.Journal
         if (-not $journal) {
             if (Test-JournalPresent $lab) { throw 'A journal file exists but none is readable; inspect the runtime-state folder.' }
+            $recovered = $true
             return 'No interrupted run.'
         }
         if ($journalState.Source -in @('tmp-newer', 'tmp')) {
@@ -1093,7 +1150,9 @@ function Invoke-Recovery($lab, [switch] $ReestablishParamsBaseline, [switch] $Ac
             $journal = Read-JournalFile $lab.Journal
         }
         $incidentPath = if ($journal.evidence) { Join-Path ([string] $journal.evidence) 'restoration-incident.json' } else { $null }
-        if ($journal.phase -eq 'inventory' -and -not ($incidentPath -and (Test-Path -LiteralPath $incidentPath))) {
+        # Durable incident evidence is resolved before any shortcut is considered (every format, pending or published).
+        $durable = if ($journal.phase -eq 'inventory' -and $journal.evidence -and (Test-Path -LiteralPath ([string] $journal.evidence))) { Get-DurableIncident ([string] $journal.evidence) $journal } else { $null }
+        if ($journal.phase -eq 'inventory' -and -not $durable) {
             # Before staging nothing changed: the copy must show it (no staged mods, loader settings at the baseline);
             # otherwise the phase is contradicted and the full restoration runs instead of the shortcut.
             # The shortcut needs all of: the current journal generation (not a leftover), this lab's qualified copy showing
@@ -1101,13 +1160,14 @@ function Invoke-Recovery($lab, [switch] $ReestablishParamsBaseline, [switch] $Ac
             Assert-GameCopy $lab
             Assert-RunRecordPaths $lab $journal
             $evidenceDir = [string] $journal.evidence
-            $launched = $evidenceDir -and (Test-Path -LiteralPath $evidenceDir) -and (@(Get-ChildItem -LiteralPath $evidenceDir -File -Force | Where-Object { $_.Name -in @('request.json', 'player.log', 'runtime-result.json') }).Count -gt 0)
+            $launched = Test-LaunchRecorded $journal
             $baselineFile = if ($evidenceDir) { Join-Path $evidenceDir 'owner-inventory-before.json' } else { $null }
             $ownerUnchanged = -not ($baselineFile -and (Test-Path -LiteralPath $baselineFile)) -or ((Compare-Inventory (ConvertTo-Inventory (Get-Content -LiteralPath $baselineFile -Raw | ConvertFrom-Json)) (Get-OwnerStateInventory $lab)).Count -eq 0)
             $unstaged = ($journalState.Source -eq 'current') -and (Test-CopyUnstaged $lab) -and -not $launched -and $ownerUnchanged
             if ($unstaged) {
-                Write-JsonFileOnce $lab.State (Join-Path $lab.State ('recovered-' + [string] $journal.runId + '.json')) ([ordered]@{ runId = $journal.runId; phase = 'inventory'; journal_source = $journalState.Source; copy_verified_unstaged = $true; launch_recorded = $false; owner_unchanged = $true; recordedUtc = (Get-Date).ToUniversalTime().ToString('o') })
+                [void] (Write-RecoveryReceiptOnce $lab.State (Join-Path $lab.State ('recovered-' + [string] $journal.runId + '.json')) ([ordered]@{ runId = [string] $journal.runId; phase = 'inventory'; journal_source = $journalState.Source; copy_verified_unstaged = $true; launch_recorded = $false; owner_unchanged = $true; recordedUtc = (Get-Date).ToUniversalTime().ToString('o') }) @('runId', 'phase', 'copy_verified_unstaged', 'launch_recorded', 'owner_unchanged'))
                 Remove-Journal $lab
+                $recovered = $true
                 return "Recovered run $($journal.runId) (interrupted before staging; copy verified unstaged; nothing to restore)."
             }
             if (-not (Test-Path -LiteralPath (Join-Path ([string] $journal.evidence) 'owner-inventory-before.json'))) {
@@ -1121,13 +1181,22 @@ function Invoke-Recovery($lab, [switch] $ReestablishParamsBaseline, [switch] $Ac
         if ($journal.phase -eq 'inventory') {
             # A recorded incident outranks the phase: never a silent shortcut. Nothing was staged, so nothing is restored.
             if (-not $AcceptOwnerDifference) { throw "Run $($journal.runId) has a recorded owner-state incident ($incidentPath); the journal stays until a supervised -RecoverOnly -AcceptOwnerDifference." }
+            # Supervision accepts the owner difference, not a contradicted phase: the same qualification as the shortcut
+            # (this lab's qualified copy, the current journal generation, no recorded launch) applies first, and a
+            # contradiction keeps the whole transaction for inspection.
+            Assert-GameCopy $lab
             Assert-RunRecordPaths $lab $journal
+            if ($journalState.Source -ne 'current' -or (Test-LaunchRecorded $journal)) {
+                throw "Run $($journal.runId) is recorded before staging, but its journal generation ($($journalState.Source)) or its recorded launch contradicts that; the transaction is preserved for inspection."
+            }
             $baseline = Join-Path ([string] $journal.evidence) 'owner-inventory-before.json'
-            $outcome = [ordered]@{ phase = 'inventory'; leak = $true; incident = $incidentPath; owner_difference_accepted = $true; owner_files_written = $false
+            $outcome = [ordered]@{ runId = [string] $journal.runId; phase = 'inventory'; baseline_recorded = [bool] (Test-Path -LiteralPath $baseline); leak = $true; incident = $incidentPath; incident_source = $durable.Source
+                initial_differences = @(Get-OptionalValue $durable.Incident @('initial_differences')); owner_difference_accepted = $true; owner_files_written = $false
                 remaining_differences = $(if (Test-Path -LiteralPath $baseline) { @(Compare-Inventory (ConvertTo-Inventory (Get-Content -LiteralPath $baseline -Raw | ConvertFrom-Json)) (Get-OwnerStateInventory $lab)) } else { @('no baseline was recorded before the interruption') })
                 recordedUtc = (Get-Date).ToUniversalTime().ToString('o') }
-            Write-JsonFileOnce ([string] $journal.evidence) (Join-Path ([string] $journal.evidence) 'restoration-recovered.json') $outcome
+            [void] (Write-RecoveryReceiptOnce ([string] $journal.evidence) (Join-Path ([string] $journal.evidence) 'restoration-recovered.json') $outcome @('runId', 'phase', 'leak', 'incident', 'owner_difference_accepted'))
             Remove-Journal $lab
+            $recovered = $true
             return "Recovered run $($journal.runId) (interrupted before staging); leak=True (recorded incident); owner_difference_accepted=True."
         }
         $restoration = Complete-Restoration $lab $journal -Reservation $held.Reservation
@@ -1144,9 +1213,10 @@ function Invoke-Recovery($lab, [switch] $ReestablishParamsBaseline, [switch] $Ac
             throw "Owner state differs from the run baseline and was preserved (not overwritten); the journal stays until a supervised -RecoverOnly -AcceptOwnerDifference: $($restoration.remaining_differences -join '; ')"
         }
         Remove-Journal $lab
+        $recovered = $true
         return "Recovered run $($journal.runId); leak=$($restoration.leak); owner_difference_accepted=$($restoration.owner_difference_accepted)."
     }
-    finally { [void] (Exit-RuntimeLock $lab $held) }
+    finally { Complete-RuntimeRelease $lab $held $recovered }
 }
 
 # Waits (bounded) for the game to exit after its result is written, still polling contention; the first conflict seen
@@ -1186,6 +1256,73 @@ function Write-JsonFileOnce([string] $Root, [string] $Path, $Value) {
     $stream = [IO.File]::Open($temp, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
     try { $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true) } finally { $stream.Dispose() }
     [IO.File]::Move($temp, $Path)
+}
+
+# A recovery receipt, written once. A recovery interrupted after publishing it and before removing the journal finds
+# its own receipt on the retry: a receipt that parses and records the same outcome (the $Match fields) is accepted with
+# its bytes unchanged; any other existing record (unreadable, another run or outcome) is preserved and refuses.
+function Write-RecoveryReceiptOnce([string] $Root, [string] $Path, $Value, [string[]] $Match) {
+    Assert-WritableDestination $Root $Path 'Recovery receipt'
+    if (Test-Path -LiteralPath $Path) {
+        $existing = $null
+        try { $existing = [IO.File]::ReadAllText($Path, [Text.UTF8Encoding]::new($false, $true)) | ConvertFrom-Json } catch { $existing = $null }
+        $same = $existing -is [pscustomobject]
+        foreach ($name in $Match) {
+            if ($same -and ([string] (Get-OptionalValue $existing @($name))) -cne [string] $Value[$name]) { $same = $false }
+        }
+        if (-not $same) { throw "A different record already exists and is preserved: $Path" }
+        return 'existing'
+    }
+    Write-JsonFileOnce $Root $Path $Value
+    return 'published'
+}
+
+# Whether the run's evidence records a launch (the request, the player log or a runtime result).
+function Test-LaunchRecorded($journal) {
+    $evidenceDir = [string] (Get-OptionalValue $journal @('evidence'))
+    return [bool] ($evidenceDir -and (Test-Path -LiteralPath $evidenceDir) -and (@(Get-ChildItem -LiteralPath $evidenceDir -File -Force | Where-Object { $_.Name -in @('request.json', 'player.log', 'runtime-result.json') }).Count -gt 0))
+}
+
+# The run's durable first-incident evidence, or $null when there is none: the published incident; the journal's leak
+# entry; a fully written pending incident (interrupted before its move); or the predecessor format's separate
+# first-inventory record (restoration-incident-inventory.json), from which the original differences are recomputed
+# against the run's baseline. Evidence that exists but cannot be read is ambiguous: it is preserved and refuses.
+function Get-DurableIncident([string] $Evidence, $Journal) {
+    if (-not $Evidence) { return $null }
+    $incidentPath = Join-Path $Evidence 'restoration-incident.json'
+    if (Test-Path -LiteralPath $incidentPath) {
+        try { return [pscustomobject]@{ Source = 'incident'; Incident = (Get-Content -LiteralPath $incidentPath -Raw | ConvertFrom-Json) } }
+        catch { throw "The run's incident record is unreadable; it is preserved for inspection: $incidentPath" }
+    }
+    $leak = Get-OptionalValue $Journal @('leak')
+    if ($leak) { return [pscustomobject]@{ Source = 'journal'; Incident = $leak } }
+    $ambiguous = @()
+    foreach ($pending in @(Get-ChildItem -LiteralPath $Evidence -File -Filter 'restoration-incident.json.*.tmp' -ErrorAction SilentlyContinue)) {
+        try {
+            $value = Get-Content -LiteralPath $pending.FullName -Raw | ConvertFrom-Json
+            if ($value -is [pscustomobject]) { return [pscustomobject]@{ Source = 'pending'; Incident = $value } }
+        }
+        catch { }
+        $ambiguous += $pending.FullName
+    }
+    $legacy = Join-Path $Evidence 'restoration-incident-inventory.json'
+    $baselinePath = Join-Path $Evidence 'owner-inventory-before.json'
+    if (Test-Path -LiteralPath $legacy) {
+        try {
+            $first = ConvertTo-Inventory (Get-Content -LiteralPath $legacy -Raw | ConvertFrom-Json)
+            $before = ConvertTo-Inventory (Get-Content -LiteralPath $baselinePath -Raw | ConvertFrom-Json)
+            $differences = @(Compare-Inventory $before $first)
+            if ($differences.Count -gt 0) {
+                return [pscustomobject]@{ Source = 'predecessor-first-inventory'; Incident = [pscustomobject]([ordered]@{
+                            kind = 'owner state differed after the run (recomputed from the predecessor first-inventory record)'; initial_differences = $differences
+                            first_inventory_record = $legacy; owner_files_written_by_flight = $false }) }
+            }
+        }
+        catch { }
+        $ambiguous += $legacy
+    }
+    if ($ambiguous.Count -gt 0) { throw "Ambiguous incident evidence is preserved for inspection: $($ambiguous -join '; ')" }
+    return $null
 }
 
 # --- identity -----------------------------------------------------------------------------------------------------
@@ -1297,7 +1434,48 @@ function Test-StageWriters($Result, [string] $Stage) {
     return $null
 }
 
-function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [string] $ExpectedDllSha256 = '') {
+# Problems with the harness's in-process isolation record: every required observation present, the Steam upload off and
+# the replicator blocked, and (when the launcher's expected destinations are given) Unity's profile exactly the test
+# profile, the player log inside the run's evidence and the saves and area cache inside the run profile.
+function Get-IsolationProblems($Isolation, $ExpectedPaths) {
+    if (-not $Isolation) { return @('in-process isolation record missing or failed') }
+    if (Get-OptionalValue $Isolation @('failure')) { return @("in-process isolation failed: $(Get-OptionalValue $Isolation @('failure'))") }
+    $problems = @()
+    foreach ($field in @('unityPersistentDataPath', 'unityConsoleLogPath', 'savePath', 'areaCache')) {
+        if (-not [string] (Get-OptionalValue $Isolation @($field))) { $problems += "isolation observation missing: $field" }
+    }
+    $upload = Get-OptionalValue $Isolation @('savesStorageUploadEnabled')
+    if (-not ($upload -is [bool]) -or $upload) { $problems += 'isolation: the saves-storage upload is not recorded as disabled' }
+    $blocked = @(Get-OptionalValue $Isolation @('steamReplicatorBlocked') | Where-Object { $_ })
+    foreach ($method in @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave')) { if ($blocked -notcontains $method) { $problems += "isolation: Steam replicator $method not recorded as blocked" } }
+    if ($ExpectedPaths) {
+        function Format-IsolationPath([string] $Path) { if (-not $Path) { return '' }; return [IO.Path]::GetFullPath($Path.Replace('/', '\')).TrimEnd('\') }
+        function Test-IsolationInside([string] $Path, [string] $Root) { $p = Format-IsolationPath $Path; $r = Format-IsolationPath $Root; return $p -and $r -and $p.StartsWith($r + '\', [StringComparison]::OrdinalIgnoreCase) }
+        $unity = [string] (Get-OptionalValue $Isolation @('unityPersistentDataPath'))
+        if ($unity -and -not [string]::Equals((Format-IsolationPath $unity), (Format-IsolationPath $ExpectedPaths.TestData), [StringComparison]::OrdinalIgnoreCase)) { $problems += "isolation: Unity's profile $unity is not the test profile $($ExpectedPaths.TestData)" }
+        $log = [string] (Get-OptionalValue $Isolation @('unityConsoleLogPath'))
+        if ($log -and -not (Test-IsolationInside $log $ExpectedPaths.Evidence)) { $problems += "isolation: the player log $log is not inside the run evidence" }
+        foreach ($field in @('savePath', 'areaCache')) {
+            $value = [string] (Get-OptionalValue $Isolation @($field))
+            if ($value -and -not (Test-IsolationInside $value $ExpectedPaths.Profile)) { $problems += "isolation: $field $value is not inside the run profile" }
+        }
+    }
+    return $problems
+}
+
+# The elevation scenarios' window-input outcome: 'pass', 'fail', or the documented skip 'not_run' (zero events sent, with
+# its reason). Anything else, or no record, is missing or invalid evidence.
+function Get-WindowInputProblem($Result) {
+    $record = Get-OptionalValue $Result @('windowInput')
+    if (-not $record) { return 'window-message input evidence missing' }
+    $status = [string] (Get-OptionalValue $record @('status'))
+    if ($status -eq 'pass') { return $null }
+    if ($status -eq 'fail') { return 'window-message input failed' }
+    if ($status -eq 'not_run') { if ([string] (Get-OptionalValue $record @('reason'))) { return $null } else { return 'window-message input not_run without the recorded zero-event reason' } }
+    return "window-message input status '$status' is not a recognized outcome"
+}
+
+function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [string] $ExpectedDllSha256 = '', $ExpectedPaths = $null) {
     $problems = @()
     # The loaded product must be the built candidate, and the in-process isolation record must be complete.
     if ($Result -and $ExpectedDllSha256) {
@@ -1305,8 +1483,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
         if (-not $loaded -or $loaded -ne $ExpectedDllSha256) { $problems += "loaded product $loaded is not the built candidate $ExpectedDllSha256" }
     }
     if ($Result) {
-        $isolation = Get-OptionalValue $Result @('isolation')
-        if (-not $isolation -or (Get-OptionalValue $isolation @('failure')) -or -not (Get-OptionalValue $isolation @('unityPersistentDataPath')) -or -not (Get-OptionalValue $isolation @('savePath'))) { $problems += 'in-process isolation record missing or failed' }
+        $problems += @(Get-IsolationProblems (Get-OptionalValue $Result @('isolation')) $ExpectedPaths)
     }
     $status = [string] (Get-OptionalValue $Result @('status'))
     $checks = @(Get-OptionalValue $Result @('checks') | Where-Object { $null -ne $_ })
@@ -1324,8 +1501,8 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
         }
         if ((Get-OptionalValue $Result @('teardown', 'grounded')) -ne $true) { $problems += 'teardown did not leave the unit grounded and released' }
         if (Get-OptionalValue $Result @('teardown', 'error')) { $problems += "teardown error: $(Get-OptionalValue $Result @('teardown', 'error'))" }
-        if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         if ($Scenario -eq 's01a-teardown') {
+            if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
             if ($status -ne 'error' -or -not ([string](Get-OptionalValue $Result @('failure'))).Contains('harness controlled abort')) { $problems += "expected the controlled abort, got '$status'" }
             if ([string](Get-OptionalValue $Result @('teardown', 'preObservation')) -ne $script:InjectedReadFailure) { $problems += 'the injected diagnostic read failure was not observed' }
             if (@(Get-OptionalValue $Result @('teardown', 'countReadFailures') | Where-Object { [string]$_ -eq $script:InjectedCountFailure }).Count -ne 1) { $problems += 'the injected ownership-count failure was not observed' }
@@ -1334,8 +1511,10 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
         elseif ($Scenario -eq 's00-make-fixture') {
             # A tool run: it needs its own checks and a grounded teardown, not the elevation evidence.
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
+            if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
         elseif ($Scenario -eq 's01a-deadline') {
+            if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
             if ($status -ne 'error' -or -not ([string](Get-OptionalValue $Result @('failure'))).Contains('scenario reached its deadline')) { $problems += "expected the deadline stop, got '$status'" }
             $records = Get-OptionalValue $Result @('atInterruption', 'productRecords')
             $carrier = Get-OptionalValue $Result @('atInterruption', 'carrier')
@@ -1343,10 +1522,20 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
         }
         else {
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
+            $inputProblem = Get-WindowInputProblem $Result
+            if ($inputProblem) { $problems += $inputProblem }
             # The writer evidence for the claim that the product's own placement raised and landed the unit.
-            foreach ($stage in @('takeoff', 'landing')) {
+            # s01a-elevation also certifies its sweep and the return to 3 m from the persisted trace (only the product's
+            # placement), and its idle hold (no writer of the unit at all), whatever its check list says.
+            $stages = if ($Scenario -eq 's01a-elevation') { @('takeoff', 'sweep', 'pre-landing', 'landing') } else { @('takeoff', 'landing') }
+            foreach ($stage in $stages) {
                 $problem = Test-StageWriters $Result $stage
                 if ($problem) { $problems += $problem }
+            }
+            if ($Scenario -eq 's01a-elevation') {
+                $hold = Get-OptionalValue $Result @('writerTrace', 'hold')
+                $holdWriters = @(if ($hold -is [pscustomobject]) { $hold.PSObject.Properties | Where-Object { [int] $_.Value -gt 0 } | ForEach-Object { $_.Name } })
+                if ($holdWriters.Count -gt 0) { $problems += "writer evidence contradicts the claim: hold ($($holdWriters -join ', '))" }
             }
             $stills = @(Get-OptionalValue $Result @('stills') | Where-Object { $null -ne $_ })
             $requiredStills = if ($Scenario -eq 's01b-controls') { $script:RequiredControlsStills } else { $script:RequiredElevationStills }
@@ -1363,7 +1552,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
         passed = ($problems.Count -eq 0)
         problems = @($problems)
         status = $status
-        window_input = $(if ($inputStatus) { $inputStatus } else { 'not_run' })
+        window_input = $(if ($inputStatus) { $inputStatus } else { 'missing' })
     }
 }
 

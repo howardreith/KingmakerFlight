@@ -115,7 +115,14 @@ identity, restoration) into the gate log.
   teardown (carrier exactly 0, entity on its surface, view on the entity, no product record), a game that exited by
   itself with code 0, no contention, a clean restoration, and every mission-critical check of the scenario present by
   name and passed (an omitted check fails like a failed one); `s01a-elevation` also needs its before, raised, 6 m and
-  restored stills non-empty and fails on an explicit window-input failure. `s01a-teardown` deliberately aborts right
+  restored stills non-empty, a recognized window-input outcome (`pass`, or the documented zero-event `not_run` with its
+  reason; a missing record or an unknown status fails), and writer evidence from the persisted trace for takeoff, sweep,
+  the return to 3 m and landing (only the product's placement) and an idle hold with no writer at all. Every scenario
+  also needs a complete in-process isolation record whose values match the launcher's destinations (Unity's profile
+  exactly the test profile, the player log inside the run evidence, saves and area cache inside the run profile, the
+  saves-storage upload off and the Steam replicator blocked). The run summary is written as `pending_release` (never a
+  pass) until the transaction has confirmed releasing its lock and reservation, and only then as `final`; preparation
+  and recovery also fail when their release is not confirmed. `s01a-teardown` deliberately aborts right
   after a confirmed takeoff with the next diagnostic read and the next ownership-count read armed to fail, and passes
   only when both exact injected failures were observed, the product landing still ran and the teardown left the unit
   grounded and released. `s01a-deadline` passes only with the host's deadline stop, an airborne product record at
