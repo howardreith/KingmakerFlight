@@ -147,9 +147,14 @@ identity, restoration) into the gate log.
   window only, before each press; a press is withheld without it), exactly one handling by the product's controls, and
   the expected state measured afterwards (each altitude step: carrier, entity above its surface, owned altitude, view
   on entity; End: carrier 0, entity on its surface, nothing owned). Once a press does not pass, no further key is sent
-  and the sequence finishes through the API-driven control path (`FlightApi.Command`), labelled `api`. The aggregate
-  window-input result is decided after End: `pass` only when all four presses passed, `not_run` only when no key event
-  was dispatched at all (the API path then covers every step and the record says so), otherwise `fail`; the verdict
+  and the sequence finishes through the API-driven control path (`FlightApi.Command`), labelled `api`. The route
+  decision (`ControlSequence`, shared with the offline tests) runs a command once through the API after a press with
+  known zero dispatch (withheld, or nothing posted), and after a dispatched press only when nothing handled it and its
+  state was not reached (a partly delivered key the game acted on never runs twice); each step records its actual
+  route and measured state, and `apiCommands` names only the commands the API ran. The aggregate window-input result
+  is decided after End: `pass` only when all four presses passed, `not_run` only when no key event was dispatched at
+  all (every command then ran through the API, and the verdict refuses a `not_run` record with a step that did not),
+  otherwise `fail` (a partial or mixed sequence, such as three passes and a withheld End, never passes); the verdict
   re-checks the persisted per-press fields. Then the API path alone (ascend, descend), the altitude readout's drawn
   line, a short native move order while airborne sampled on every frame (height above the ground under the entity
   within 0.15 m of the carrier height, carrier unchanged, owned throughout, stopped near its target), descent to the

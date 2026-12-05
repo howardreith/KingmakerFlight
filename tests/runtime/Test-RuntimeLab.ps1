@@ -1589,8 +1589,11 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That (@(Get-ControlKeyProblems $keys | Where-Object { $_ -like 'control keys: a pass needs PageUp, PageUp, PageDown, End*' }).Count -eq 1) 'a pass without End by key was accepted'
         $keys = New-KeyRecord; $keys.windowInput.steps[2].keysHandled = 2
         Assert-That (@(Get-ControlKeyProblems $keys) -contains 'control keys: PageDown was not handled exactly once') 'a double handling was accepted'
-        $apiOnly = [pscustomobject]@{ windowInput = [pscustomobject]@{ status = 'not_run'; reason = 'no key was sent'; route = 'api'; steps = @([pscustomobject]@{ key = 'PageUp'; route = 'api' }) } }
+        $apiOnly = [pscustomobject]@{ windowInput = [pscustomobject]@{ status = 'not_run'; reason = 'no key was sent'; route = 'api'; steps = @([pscustomobject]@{ key = 'PageUp'; route = 'api'; api = 'ascended to 3.0 m' }) } }
         Assert-That (@(Get-ControlKeyProblems $apiOnly).Count -eq 0) 'an accurately labelled API-only run was refused'
+        # A withheld first PageUp whose takeoff was skipped: API coverage claimed for a command that never ran.
+        $skipped = [pscustomobject]@{ windowInput = [pscustomobject]@{ status = 'not_run'; reason = 'x'; route = 'api'; steps = @([pscustomobject]@{ key = 'PageUp'; route = 'window-message withheld (no event dispatched)'; eventsPosted = 0 }, [pscustomobject]@{ key = 'PageUp'; route = 'api'; api = 'ok' }) } }
+        Assert-That (@(Get-ControlKeyProblems $skipped) -contains 'control keys: not_run claims API coverage but PageUp did not run through the API') 'API coverage was accepted for a skipped takeoff'
         $apiOnly.windowInput.route = $null
         Assert-That (@(Get-ControlKeyProblems $apiOnly) -contains 'control keys: an API-only run is not labelled as the api route') 'an unlabelled API-only run was accepted'
         $mislabelled = [pscustomobject]@{ windowInput = [pscustomobject]@{ status = 'not_run'; reason = 'x'; route = 'api'; steps = @((New-KeyStep 'PageUp')) } }

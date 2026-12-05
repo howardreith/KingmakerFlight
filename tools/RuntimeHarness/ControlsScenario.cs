@@ -30,6 +30,7 @@ namespace KingmakerFlight.RuntimeHarness
         private sealed class KeyStepResult
         {
             public string Status = "not_run";
+            public int EventsPosted; // 0 until a press dispatches: a withheld press stays known zero dispatch
             public int? Handled;
             public bool Reached;
         }
@@ -55,6 +56,7 @@ namespace KingmakerFlight.RuntimeHarness
             IntPtr window = NativeKeyboard.GameWindow;
             KeyPress press = NativeKeyboard.Press(key);
             press.Press();
+            outcome.EventsPosted = press.EventsPosted;
             step["route"] = "window-message";
             step["eventsPosted"] = press.EventsPosted;
             step["sent"] = press.Sent;
@@ -109,12 +111,12 @@ namespace KingmakerFlight.RuntimeHarness
             // game's window and process, the foreground observed at dispatch, exactly one handling by the product, and the
             // expected state measured afterwards. The foreground is checked (and requested from the game's own window only)
             // before each press; a press is withheld without it. Once a press does not pass, no further key is sent and the
-            // sequence finishes through the same control path called directly, labelled "api". The aggregate is decided
-            // after End, never before.
+            // sequence finishes through the same control path called directly, labelled "api". The route decision is
+            // ControlSequence (shared with the offline tests): a withheld press (known zero dispatch) runs its command once
+            // through the API; a dispatched press runs it only when nothing handled it and its state was not reached. The
+            // aggregate is decided after End, never before, and API coverage names only the commands the API ran.
             var keySteps = new JArray();
-            var pressKeys = new List<string>();
-            var pressStatuses = new List<string>();
-            bool keysUsable = foreground;
+            var sequence = new ControlSequence(foreground);
 
             // Takeoff, climb, descend: by key when possible, otherwise through the same control path directly.
             float[] expected = { 3f, 4f, 3f };
@@ -126,28 +128,17 @@ namespace KingmakerFlight.RuntimeHarness
                 WriterTrace.Stage(i == 0 ? "takeoff" : "controls-" + commands[i] + "-" + i);
                 JObject step = new JObject { ["key"] = ControlKeyVerdict.Sequence[i], ["command"] = commands[i], ["expected"] = expected[i] };
                 float target = expected[i];
-                bool byKey = false;
-                if (keysUsable)
+                KeyStepResult keyStep = null;
+                if (sequence.KeysUsable)
                 {
-                    var keyStep = new KeyStepResult();
+                    keyStep = new KeyStepResult();
                     yield return KeyStep(keys[i], ControlKeyVerdict.Sequence[i], KeyWait, () => ReachedStep(unit, target), step, keyStep);
-                    pressKeys.Add(ControlKeyVerdict.Sequence[i]);
-                    pressStatuses.Add(keyStep.Status);
-                    byKey = keyStep.Status == "pass";
-                    if (!byKey)
-                    {
-                        keysUsable = false; // no further key is sent
-                        if (keyStep.Handled == 0 && !keyStep.Reached)
-                        {
-                            step["api"] = product.Command(unit, commands[i]);
-                            step["route"] = (string)step["route"] + ", then api";
-                            yield return Seconds(KeyWait);
-                        }
-                    }
                 }
-                else
+
+                bool runApi = sequence.Record(ControlKeyVerdict.Sequence[i], commands[i], keyStep != null, keyStep?.Status, keyStep?.EventsPosted ?? 0, keyStep?.Handled, keyStep?.Reached ?? false);
+                step["route"] = sequence.Routes[sequence.Routes.Count - 1];
+                if (runApi)
                 {
-                    step["route"] = "api";
                     step["api"] = product.Command(unit, commands[i]);
                     yield return Seconds(KeyWait);
                 }
@@ -198,24 +189,18 @@ namespace KingmakerFlight.RuntimeHarness
             WriterTrace.Stage("landing");
             StartRecording("landing");
             JObject landStep = new JObject { ["key"] = "End", ["command"] = "land" };
-            bool landedByKey = false;
-            if (keysUsable)
+            KeyStepResult endStep = null;
+            if (sequence.KeysUsable)
             {
-                var keyStep = new KeyStepResult();
-                yield return KeyStep(NativeKeyboard.End, "End", 2.5f, () => LandedState(unit), landStep, keyStep);
-                pressKeys.Add("End");
-                pressStatuses.Add(keyStep.Status);
-                landedByKey = keyStep.Status == "pass";
-                if (!landedByKey && keyStep.Handled == 0 && !keyStep.Reached)
-                {
-                    landStep["api"] = product.Command(unit, "land");
-                    landStep["route"] = (string)landStep["route"] + ", then api";
-                    yield return Seconds(2.5f);
-                }
+                endStep = new KeyStepResult();
+                yield return KeyStep(NativeKeyboard.End, "End", 2.5f, () => LandedState(unit), landStep, endStep);
             }
-            else
+
+            bool landedByKey = endStep != null && endStep.Status == "pass";
+            bool landByApi = sequence.Record("End", "land", endStep != null, endStep?.Status, endStep?.EventsPosted ?? 0, endStep?.Handled, endStep?.Reached ?? false);
+            landStep["route"] = sequence.Routes[sequence.Routes.Count - 1];
+            if (landByApi)
             {
-                landStep["route"] = "api";
                 landStep["api"] = product.Command(unit, "land");
                 yield return Seconds(2.5f);
             }
@@ -227,21 +212,21 @@ namespace KingmakerFlight.RuntimeHarness
             keySteps.Add(landStep);
 
             // The aggregate window-message result, decided only now that End has been handled (or withheld).
-            string inputStatus = ControlKeyVerdict.ClassifySequence(pressKeys, pressStatuses);
+            string inputStatus = sequence.Aggregate();
             var windowInput = new JObject
             {
                 ["status"] = inputStatus,
                 ["kind"] = WindowInputKind + "; navigation keys carry the extended-key flag",
                 ["rule"] = "per press: complete key-down/key-up pair to the game's window and process, foreground observed at dispatch, handled exactly once, expected state measured",
-                ["keys"] = new JArray(pressKeys),
-                ["pressStatuses"] = new JArray(pressStatuses),
+                ["keys"] = new JArray(sequence.Keys),
+                ["pressStatuses"] = new JArray(sequence.Statuses),
+                ["routes"] = new JArray(sequence.Routes),
+                ["apiCommands"] = new JArray(sequence.ApiCommands),
                 ["steps"] = keySteps,
             };
             if (inputStatus == "not_run")
             {
-                windowInput["reason"] = foreground
-                    ? "no key event was dispatched (the foreground was not observed at the first press); the API-driven control path covered every step"
-                    : "Windows did not give the game window the foreground; no key was sent; the API-driven control path covered every step";
+                windowInput["reason"] = sequence.NotRunReason();
                 windowInput["route"] = "api";
             }
 

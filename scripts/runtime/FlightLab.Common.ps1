@@ -1540,6 +1540,10 @@ function Get-ControlKeyProblems($Result) {
     elseif ($status -eq 'not_run') {
         if (@($steps | Where-Object { [int] (Get-OptionalValue $_ @('eventsPosted')) -gt 0 }).Count -gt 0) { $problems += 'control keys: not_run recorded although a key event was dispatched' }
         if ([string] (Get-OptionalValue $record @('route')) -ne 'api') { $problems += 'control keys: an API-only run is not labelled as the api route' }
+        # API coverage is claimed only for commands the API actually ran: with no key dispatched, every step must have run.
+        foreach ($step in $steps) {
+            if ($null -eq (Get-OptionalValue $step @('api'))) { $problems += "control keys: not_run claims API coverage but $([string] (Get-OptionalValue $step @('key'))) did not run through the API" }
+        }
     }
     return $problems
 }
