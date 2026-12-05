@@ -59,6 +59,17 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Whether the product's per-frame host (which finishes pending releases) is still running.</summary>
         public bool HostRunning => (bool)api.GetProperty("HostRunning").GetValue(null, null);
 
+        /// <summary>Whether the product attributes every carrier write (its setter hook installed with inlining disabled).</summary>
+        public bool CarrierHookReady => (bool)api.GetProperty("CarrierHookReady").GetValue(null, null);
+
+        public string CarrierHookStatus => (string)api.GetProperty("CarrierHookStatus").GetValue(null, null);
+
+        /// <summary>Setter calls the product's hook saw (any unit, any writer, the product's own included).</summary>
+        public int CarrierHookCalls => (int)api.GetProperty("CarrierHookCalls").GetValue(null, null);
+
+        /// <summary>Carrier writes by other writers the product observed on units it owns.</summary>
+        public int ForeignWritesObserved => (int)api.GetProperty("ForeignWritesObserved").GetValue(null, null);
+
         public string TryTakeOff(UnitEntityData unit, float altitude) => (string)Call("TryTakeOff", unit, altitude);
 
         public string TrySetAltitude(UnitEntityData unit, float altitude) => (string)Call("TrySetAltitude", unit, altitude);

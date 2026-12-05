@@ -100,16 +100,18 @@ namespace KingmakerFlight.RuntimeHarness
             && restoredAfterWriterGone && Grounded(carrierAfter, entityAboveSurfaceAfter);
 
         /// <summary>
-        /// Unmarked same-value handoff (R3-F3): the product owned the unit at the requested altitude with no native-writer
-        /// marker present; a distinct writer assigned exactly that altitude (the carrier read back the assigned value);
-        /// the product relinquished ownership before the landing request, the landing request returned false (nothing to
-        /// restore), the carrier still holds exactly the foreign value, nothing is owned, and the trace shows no product
-        /// placement from the assignment on.
+        /// A foreign assignment while the product owns the unit (R3-F3): the product owned the unit at the requested
+        /// altitude with no native-writer marker present; a distinct writer assigned a value (exactly the requested
+        /// altitude, a copy-back of the carrier's own bits, or the product's marked bits) and the carrier read back exactly
+        /// that value; the product's setter hook observed at least one foreign write; the product relinquished ownership
+        /// before the landing request, the landing request returned false (nothing to restore), the carrier still holds
+        /// exactly the foreign bits, nothing is owned, and the trace shows no product placement from the assignment on.
         /// </summary>
-        public static bool SameValueHandoffYielded(int ownedBefore, bool markerAbsentThroughout, float requested, float? assignedReadBack, int? ownedAfterAssignment,
-            bool? landReturned, float? carrierFinal, int? ownedFinal, int productPlacementsAfterAssignment) =>
-            ownedBefore == 1 && markerAbsentThroughout && assignedReadBack.HasValue && assignedReadBack.Value == requested && ownedAfterAssignment == 0
-            && landReturned == false && carrierFinal.HasValue && carrierFinal.Value == requested && ownedFinal == 0 && productPlacementsAfterAssignment == 0;
+        public static bool SameValueHandoffYielded(int ownedBefore, bool markerAbsentThroughout, float foreignValue, float? assignedReadBack, int foreignWritesObserved,
+            int? ownedAfterAssignment, bool? landReturned, float? carrierFinal, int? ownedFinal, int productPlacementsAfterAssignment) =>
+            ownedBefore == 1 && markerAbsentThroughout && assignedReadBack.HasValue && FloatBits(assignedReadBack.Value) == FloatBits(foreignValue)
+            && foreignWritesObserved >= 1 && ownedAfterAssignment == 0 && landReturned == false && carrierFinal.HasValue
+            && FloatBits(carrierFinal.Value) == FloatBits(foreignValue) && ownedFinal == 0 && productPlacementsAfterAssignment == 0;
 
         /// <summary>
         /// The carrier value the product writes for a requested altitude: that altitude with the lowest bit of its IEEE-754

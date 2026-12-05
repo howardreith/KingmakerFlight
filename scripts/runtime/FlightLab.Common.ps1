@@ -1409,6 +1409,11 @@ $script:RequiredChecks = @{
         'interruption precondition (same-value control)' = 1; 'same-value control: an ordinary landing from 3 m' = 1
         'interruption precondition (same-value)' = 1; 'interruption precondition (same-value assignment)' = 1
         'interruption: an unmarked writer assigning exactly the product''s 3 m' = 1; 'same-value cleanup' = 1
+        'product carrier write hook ready' = 1
+        'interruption precondition (copy-back)' = 1; 'interruption precondition (copy-back assignment)' = 1
+        'interruption: a writer copying back the product''s exact carrier bits' = 1; 'copy-back cleanup' = 1
+        'interruption precondition (marked-bits)' = 1; 'interruption precondition (marked-bits assignment)' = 1
+        'interruption: an independent write of exactly the product''s marked carrier bits' = 1; 'marked-bits cleanup' = 1
         'interruption: the harness''s own cleanup yields to an active native writer' = 1
         'interruption precondition (unload)' = 1; 'interruption: the loader''s registered unload callback refuses while a release is pending' = 1
         'interruption: the pending release completes on the product''s host and a second unload callback succeeds' = 1

@@ -21,6 +21,9 @@ namespace KingmakerFlight
         public static bool Load(UnityModManager.ModEntry modEntry)
         {
             entry = modEntry;
+            // First, before gameplay compiles any caller of the carrier's setter (see CarrierWriteHook).
+            CarrierWriteHook.Install(modEntry.Info.Id);
+            Log("Carrier write hook: " + CarrierWriteHook.Status + ".");
             modEntry.OnToggle = OnToggle;
             modEntry.OnUnload = OnUnload;
             Enable(); // UMM also calls OnToggle(true) for an enabled mod; Enable is idempotent.
@@ -46,6 +49,8 @@ namespace KingmakerFlight
                 EventBus.Unsubscribe(areaWatcher);
                 areaWatcher = null;
             }
+
+            if (done) CarrierWriteHook.Uninstall();
 
             if (!done) Log("Unload refused: " + FlightApi.PendingReleaseCount + " release(s) still pending.");
             return done;

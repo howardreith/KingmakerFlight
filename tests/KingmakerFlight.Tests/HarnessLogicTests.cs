@@ -745,12 +745,17 @@ namespace KingmakerFlight.Tests
 
         public static void TheUnmarkedSameValueHandoffPassesOnlyWhenTheForeignValueSurvivesUnownedAndUnplaced()
         {
-            Assert.True(ScenarioChecks.SameValueHandoffYielded(1, true, 3f, 3f, 0, false, 3f, 0, 0), "yielded");
-            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, true, 3f, 3f, 1, true, 0f, 0, 1), "the pre-fix observation: kept, landed over the foreign 3 m, placed");
-            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, true, 3f, 3f, 0, false, 3f, 0, 1), "a product placement after the assignment");
-            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, false, 3f, 3f, 0, false, 3f, 0, 0), "a native-writer marker present");
-            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, true, 3f, 3.0000002f, 0, false, 3.0000002f, 0, 0), "the assignment did not read back exactly 3 m");
-            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, true, 3f, 3f, 0, null, 3f, 0, 0), "the landing request's result unknown");
+            Assert.True(ScenarioChecks.SameValueHandoffYielded(1, true, 3f, 3f, 1, 0, false, 3f, 0, 0), "yielded");
+            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, true, 3f, 3f, 1, 1, true, 0f, 0, 1), "the pre-fix observation: kept, landed over the foreign 3 m, placed");
+            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, true, 3f, 3f, 1, 0, false, 3f, 0, 1), "a product placement after the assignment");
+            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, false, 3f, 3f, 1, 0, false, 3f, 0, 0), "a native-writer marker present");
+            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, true, 3f, 3.0000002f, 1, 0, false, 3.0000002f, 0, 0), "the assignment did not read back exactly 3 m");
+            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, true, 3f, 3f, 1, 0, null, 3f, 0, 0), "the landing request's result unknown");
+            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, true, 3f, 3f, 0, 0, false, 3f, 0, 0), "the product's setter hook observed no foreign write");
+            float marked = ScenarioChecks.ProductMarkedCarrier(3f);
+            Assert.True(ScenarioChecks.SameValueHandoffYielded(1, true, marked, marked, 1, 0, false, marked, 0, 0), "a copy-back of the marked bits yielded");
+            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, true, marked, marked, 1, 1, true, 0f, 0, 1), "the pre-hook observation for a copy-back: kept, landed over it, placed");
+            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, true, marked, 3f, 1, 0, false, 3f, 0, 0), "the read-back is not the assigned bits");
             Assert.True(ScenarioChecks.OrdinaryLandingControl(true, 0f, 0.001f, 0, 1), "control landed");
             Assert.True(!ScenarioChecks.OrdinaryLandingControl(true, 0f, 0.001f, 0, 0), "control without the product's placement");
         }
