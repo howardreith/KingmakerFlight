@@ -182,6 +182,39 @@ namespace KingmakerFlight.RuntimeHarness
 
         private static TurnController CurrentTurn => Game.Instance.TurnBasedCombatController?.CurrentTurn;
 
+        /// <summary>
+        /// Waits up to the timeout for turn-based combat to hand a turn to a unit, recording once a second what the
+        /// controller's tick needs: default game mode, the party in combat, the game unpaused, no UI wait, a current turn.
+        /// </summary>
+        private static IEnumerator WaitForTurnBased(float timeout, JArray diagnostics)
+        {
+            float next = 0f;
+            for (float waited = 0f; waited < timeout && !TurnBasedReady(); waited += Time.unscaledDeltaTime)
+            {
+                if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                if (waited >= next)
+                {
+                    next += 1f;
+                    CombatController controller = Game.Instance.TurnBasedCombatController;
+                    diagnostics?.Add(new JObject
+                    {
+                        ["t"] = Math.Round(waited, 1),
+                        ["mode"] = Game.Instance.CurrentMode.ToString(),
+                        ["inCombat"] = Game.Instance.Player.IsInCombat,
+                        ["paused"] = Game.Instance.IsPaused,
+                        ["turnBasedCombat"] = CombatController.IsInTurnBasedCombat(),
+                        ["waitingForUI"] = controller?.WaitingForUI.Value,
+                        ["waitingForUICount"] = controller?.WaitingForUI.GuardCount,
+                        ["currentTurnUnit"] = controller?.CurrentTurn?.Unit?.CharacterName,
+                        ["currentTurnStatus"] = controller?.CurrentTurn?.Status.ToString(),
+                        ["round"] = controller?.RoundNumber,
+                    });
+                }
+
+                yield return null;
+            }
+        }
+
         /// <summary>Waits for the next turn whose unit may act now (Preparing for the party, Acting for others).</summary>
         private static IEnumerator NextActingTurn(TurnController previous, float timeout, Action<TurnController> found)
         {
