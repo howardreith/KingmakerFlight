@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace KingmakerFlight.RuntimeHarness
 {
@@ -95,6 +97,43 @@ namespace KingmakerFlight.RuntimeHarness
                 && first.ForegroundAtPress == true && second.ForegroundAtPress == true;
             bool toggledAndBack = afterFirst.HasValue && afterSecond.HasValue && afterFirst.Value != pausedBefore && afterSecond.Value == pausedBefore;
             return pressesOk && toggledAndBack ? "pass" : "fail";
+        }
+    }
+    /// <summary>
+    /// The S01-B control-key evidence rule, one rule for each of the four presses (PageUp, PageUp, PageDown, End). Pure
+    /// logic, covered offline.
+    /// </summary>
+    internal static class ControlKeyVerdict
+    {
+        /// <summary>The control keys of the sequence, in order.</summary>
+        public static readonly string[] Sequence = { "PageUp", "PageUp", "PageDown", "End" };
+
+        /// <summary>
+        /// One press: "not_run" when no event was dispatched (no press, no game window, or the press was withheld);
+        /// "pass" only when the complete key-down/key-up pair was queued to the game's window owned by the game process,
+        /// the game held the foreground when the press was dispatched (observed true), the product handled exactly one
+        /// key, and the expected state was measured afterwards; anything else that dispatched an event is "fail" (a
+        /// partial pair, another window or process, no foreground or none observed, not handled or handled twice, or the
+        /// expected state missing), even when the unit reached the expected state anyway.
+        /// </summary>
+        public static string ClassifyPress(KeyPress press, IntPtr gameWindow, int gameProcess, int? keysHandled, bool expectedStateReached)
+        {
+            if (press == null || press.EventsPosted == 0) return "not_run";
+            bool pass = press.Sent && press.EventsPosted == 2 && gameWindow != IntPtr.Zero && press.RecipientWindow == gameWindow
+                && press.RecipientProcess == gameProcess && press.ForegroundAtPress == true && keysHandled == 1 && expectedStateReached;
+            return pass ? "pass" : "fail";
+        }
+
+        /// <summary>
+        /// The aggregate over the sequence, decided after the last press (End): "not_run" only when no press dispatched
+        /// any event; "pass" only when all four presses were classified, in order, and each passed; anything else is "fail"
+        /// (including a sequence that stopped early after some event was dispatched).
+        /// </summary>
+        public static string ClassifySequence(IList<string> keys, IList<string> pressStatuses)
+        {
+            if (pressStatuses == null || pressStatuses.All(s => s == "not_run")) return "not_run";
+            bool complete = keys != null && keys.Count == Sequence.Length && pressStatuses.Count == Sequence.Length && keys.SequenceEqual(Sequence);
+            return complete && pressStatuses.All(s => s == "pass") ? "pass" : "fail";
         }
     }
 }

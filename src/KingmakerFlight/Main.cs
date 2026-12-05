@@ -11,6 +11,10 @@ namespace KingmakerFlight
         // Prototype bounds for Sprint 1 (metres above the reference surface); not a rules decision.
         internal static readonly AltitudeLimits Limits = new AltitudeLimits(0.5f, 9f);
 
+        // Sprint 1 controls: PageUp takes off to TakeoffAltitude, then each PageUp/PageDown changes altitude by Step.
+        internal const float TakeoffAltitude = 3f;
+        internal const float Step = 1f;
+
         private static UnityModManager.ModEntry entry;
         private static AreaWatcher areaWatcher;
 
@@ -50,14 +54,14 @@ namespace KingmakerFlight
         private static void Enable()
         {
             if (FlightApi.Active) return;
-            FlightApi.Enable(Limits);
+            FlightApi.Enable(Limits, TakeoffAltitude, Step);
             if (areaWatcher == null)
             {
                 areaWatcher = new AreaWatcher();
                 EventBus.Subscribe(areaWatcher);
             }
 
-            Log("Flight enabled; altitude " + Limits.Minimum + "-" + Limits.Maximum + " m.");
+            Log("Flight enabled; altitude " + Limits.Minimum + "-" + Limits.Maximum + " m; PageUp take off/climb, PageDown descend, End land (out of combat).");
         }
 
         private static void Disable(ReleaseReason reason)
@@ -67,8 +71,14 @@ namespace KingmakerFlight
         }
 
         /// <summary>Lands every owned unit before its area unloads, so no airborne height crosses a transition.</summary>
-        private sealed class AreaWatcher : ISceneHandler
+        private sealed class AreaWatcher : ISceneHandler, IPartyCombatHandler
         {
+            /// <summary>This build supports flight out of combat only: every flyer lands when combat starts.</summary>
+            public void HandlePartyCombatStateChanged(bool inCombat)
+            {
+                if (inCombat) FlightApi.OnCombatStarted();
+            }
+
             public void OnAreaBeginUnloading() => FlightApi.ReleaseAll(ReleaseReason.AreaUnloading);
 
             public void OnAreaDidLoad()

@@ -1,0 +1,122 @@
+using System;
+
+namespace KingmakerFlight.Core
+{
+    /// <summary>A player's flight request for one unit.</summary>
+    public enum FlightCommand
+    {
+        /// <summary>Take off to the default altitude when grounded; otherwise climb one step.</summary>
+        Ascend,
+
+        /// <summary>Descend one step, never below the minimum altitude (landing is its own command).</summary>
+        Descend,
+
+        /// <summary>Return to the ground.</summary>
+        Land,
+    }
+
+    /// <summary>What the game reports about a unit when a command arrives (no game types).</summary>
+    public struct ControlContext
+    {
+        /// <summary>The unit is a controllable member of the player's party.</summary>
+        public bool PartyControllable;
+
+        /// <summary>The party is in combat (this build supports flight out of combat only).</summary>
+        public bool InCombat;
+    }
+
+    /// <summary>The outcome of one command: null <see cref="Refusal"/> means it was carried out.</summary>
+    public struct ControlResult
+    {
+        public ControlResult(string action, string refusal, float? altitude)
+        {
+            Action = action;
+            Refusal = refusal;
+            Altitude = altitude;
+        }
+
+        /// <summary>What was attempted: takeoff, altitude or land.</summary>
+        public string Action { get; }
+
+        public string Refusal { get; }
+
+        /// <summary>The owned altitude after the command (null when grounded).</summary>
+        public float? Altitude { get; }
+
+        public bool Accepted => Refusal == null;
+
+        public override string ToString() => Action + (Accepted ? " ok" : " refused: " + Refusal) + (Altitude.HasValue ? " at " + Altitude.Value.ToString("0.##") + " m" : "");
+    }
+
+    /// <summary>
+    /// The Sprint 1 flight controls: take off, step altitude up and down, land. Every change goes through the single
+    /// <see cref="FlightController"/>, so its ownership and restoration rules apply unchanged. Support boundary of this
+    /// build: controllable party members, out of combat; a unit flying when combat starts is landed (<see cref="OnCombatStarted"/>).
+    /// Movement while airborne uses the native move order, which keeps the unit at its carrier height over the ground route.
+    /// </summary>
+    public sealed class FlightControls
+    {
+        public FlightControls(FlightController controller, float takeoffAltitude, float step)
+        {
+            Controller = controller ?? throw new ArgumentNullException(nameof(controller));
+            if (!controller.Limits.Contains(takeoffAltitude)) throw new ArgumentOutOfRangeException(nameof(takeoffAltitude), "The takeoff altitude must be within the controller's limits.");
+            if (!(step > 0f)) throw new ArgumentOutOfRangeException(nameof(step), "The altitude step must be positive.");
+            TakeoffAltitude = takeoffAltitude;
+            Step = step;
+        }
+
+        public FlightController Controller { get; }
+
+        public float TakeoffAltitude { get; }
+
+        public float Step { get; }
+
+        public ControlResult Execute(IFlightBody body, FlightCommand command, ControlContext context)
+        {
+            if (body == null) return new ControlResult(Name(command, false), "no unit selected", null);
+            bool airborne = Controller.IsAirborne(body.Id);
+            string action = Name(command, airborne);
+            float? current = Controller.OwnedAltitude(body.Id);
+
+            if (command == FlightCommand.Land)
+            {
+                // Landing is always allowed for an owned unit, whatever the context: it only restores.
+                if (!airborne) return new ControlResult(action, Controller.Find(body.Id) != null ? "the unit's landing is still finishing" : "the unit is not flying", null);
+                bool done = Controller.Land(body);
+                if (done) return new ControlResult(action, null, null);
+                // Not restored by Flight: either the landing is still finishing (the record stays and later frames finish
+                // it) or another writer had taken the unit's height, which is left as it is and ends Flight's control.
+                if (Controller.Find(body.Id) != null) return new ControlResult(action, null, Controller.Find(body.Id).Altitude);
+                return new ControlResult(action, "another effect holds the unit's height; flight control has ended", null);
+            }
+
+            if (!context.PartyControllable) return new ControlResult(action, "only controllable party members can fly in this build", current);
+            if (context.InCombat) return new ControlResult(action, "flight is not available in combat in this build", current);
+
+            if (!airborne)
+            {
+                if (command == FlightCommand.Descend) return new ControlResult(action, "the unit is not flying", null);
+                string refusal = Controller.TryTakeOff(body, TakeoffAltitude);
+                return new ControlResult(action, refusal, Controller.OwnedAltitude(body.Id));
+            }
+
+            float target = command == FlightCommand.Ascend
+                ? Math.Min(current.Value + Step, Controller.Limits.Maximum)
+                : Math.Max(current.Value - Step, Controller.Limits.Minimum);
+            if (target == current.Value)
+            {
+                string limit = command == FlightCommand.Ascend ? "already at the maximum altitude" : "already at the minimum altitude; land instead";
+                return new ControlResult(action, limit, current);
+            }
+
+            string change = Controller.TrySetAltitude(body, target);
+            return new ControlResult(action, change, Controller.OwnedAltitude(body.Id));
+        }
+
+        /// <summary>The defined combat outcome of this build: every airborne unit is landed. Returns pending landings.</summary>
+        public int OnCombatStarted() => Controller.ReleaseAll(ReleaseReason.CombatStarted);
+
+        private static string Name(FlightCommand command, bool airborne) =>
+            command == FlightCommand.Land ? "land" : command == FlightCommand.Ascend && !airborne ? "takeoff" : "altitude";
+    }
+}

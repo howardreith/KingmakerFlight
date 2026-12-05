@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory = $true)][ValidateSet('s01a-elevation', 's01a-teardown', 's01a-deadline', 's01a-unload-interrupt')][string] $Scenario)
+param([Parameter(Mandatory = $true)][ValidateSet('s01a-elevation', 's01a-teardown', 's01a-deadline', 's01a-unload-interrupt', 's01b-controls')][string] $Scenario)
 
 # Controller gate `native`: builds the committed candidate, runs the requested native scenario in the isolated game copy
 # and prints a compact review-evidence record (checks, problems, stage observations, writer trace, hold, reach sweep,

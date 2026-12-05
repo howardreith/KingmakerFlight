@@ -140,6 +140,21 @@ identity, restoration) into the gate log.
   unload, the pending landing finished on the product's host, a second callback returned true and the product ended
   inactive with its host stopped, the unit grounded and released. The full two-callback unload in `s01a-elevation`
   remains its control.
+- **`s01b-controls` (PR B):** the player's controls on the selected flyer. PageUp (takeoff to 3 m, climb to 4 m),
+  PageDown (back to 3 m) and End (land) are window messages (`WM_KEYDOWN`/`WM_KEYUP` with the extended-key flag posted
+  to the game's own window; not operating-system input) under one per-press rule: a complete key-down/key-up pair to
+  the game's window and process, the foreground observed at dispatch (checked, and requested from the game's own
+  window only, before each press; a press is withheld without it), exactly one handling by the product's controls, and
+  the expected state measured afterwards (each altitude step: carrier, entity above its surface, owned altitude, view
+  on entity; End: carrier 0, entity on its surface, nothing owned). Once a press does not pass, no further key is sent
+  and the sequence finishes through the API-driven control path (`FlightApi.Command`), labelled `api`. The aggregate
+  window-input result is decided after End: `pass` only when all four presses passed, `not_run` only when no key event
+  was dispatched at all (the API path then covers every step and the record says so), otherwise `fail`; the verdict
+  re-checks the persisted per-press fields. Then the API path alone (ascend, descend), the altitude readout's drawn
+  line, a short native move order while airborne sampled on every frame (height above the ground under the entity
+  within 0.15 m of the carrier height, carrier unchanged, owned throughout, stopped near its target), descent to the
+  0.5 m minimum and the refusal below it, landing and a grounded move afterwards; stills `b01-before` ... `b05-landed`
+  are required. Combat restriction and non-party refusal are offline-tested only.
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.
