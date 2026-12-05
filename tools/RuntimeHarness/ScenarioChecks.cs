@@ -89,6 +89,25 @@ namespace KingmakerFlight.RuntimeHarness
             && restoredAfterWriterGone && Grounded(carrierAfter, entityAboveSurfaceAfter);
 
         /// <summary>
+        /// Unmarked same-value handoff (R3-F3): the product owned the unit at the requested altitude with no native-writer
+        /// marker present; a distinct writer assigned exactly that altitude (the carrier read back the assigned value);
+        /// the product relinquished ownership before the landing request, the landing request returned false (nothing to
+        /// restore), the carrier still holds exactly the foreign value, nothing is owned, and the trace shows no product
+        /// placement from the assignment on.
+        /// </summary>
+        public static bool SameValueHandoffYielded(int ownedBefore, bool markerAbsentThroughout, float requested, float? assignedReadBack, int? ownedAfterAssignment,
+            bool? landReturned, float? carrierFinal, int? ownedFinal, int productPlacementsAfterAssignment) =>
+            ownedBefore == 1 && markerAbsentThroughout && assignedReadBack.HasValue && assignedReadBack.Value == requested && ownedAfterAssignment == 0
+            && landReturned == false && carrierFinal.HasValue && carrierFinal.Value == requested && ownedFinal == 0 && productPlacementsAfterAssignment == 0;
+
+        /// <summary>
+        /// The ordinary-landing control for the same-value handoff: with no foreign write the landing request completed,
+        /// the carrier is exactly zero and the entity on its surface, nothing is owned, and the product placed the unit.
+        /// </summary>
+        public static bool OrdinaryLandingControl(bool? landReturned, float? carrier, float? entityAboveSurface, int? ownedFinal, int productPlacements) =>
+            landReturned == true && Grounded(carrier, entityAboveSurface) && ownedFinal == 0 && productPlacements >= 1;
+
+        /// <summary>
         /// The first call of the loader's unload callback, made while a release could not complete: it returned false, a
         /// release is pending and its record kept, the product no longer accepts flight, and its per-frame host still runs.
         /// </summary>

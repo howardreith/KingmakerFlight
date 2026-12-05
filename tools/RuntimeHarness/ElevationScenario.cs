@@ -723,6 +723,8 @@ namespace KingmakerFlight.RuntimeHarness
             Check("interruption: the harness's own cleanup yields to an active native writer and undoes only its own exact value afterwards",
                 ScenarioChecks.HarnessCleanupYielded(restoredWhileActive, carrierWhileActive, handoffValue, restoredAfter, F(cleaned["flyHeight"]), F(cleaned["entityAboveSurface"])), cleanup);
 
+            yield return SameValueHandoff(reloaded);
+
             // 7. The loader unloads the mod while the unit is airborne and its release cannot finish at once: the product's
             // placement is obstructed (the engine placement it calls throws while armed) for the first unload attempt. The
             // callback the product registered with the loader (modEntry.OnUnload) is invoked exactly as the loader invokes
@@ -815,6 +817,105 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Shot("05-final");
             yield return Seconds(1.5f); // stills are written asynchronously; let the last one land before teardown
         }
+
+        /// <summary>
+        /// 6b. Unmarked same-value handoff (R3-F3). Control first: an ordinary landing from 3 m with no foreign write.
+        /// Then, while the product owns the unit at 3 m with no native-writer marker (no pit part, no running flight
+        /// ability), a distinct writer (the harness, assigning the carrier directly, not through the product) assigns
+        /// exactly 3 m, and the product is asked to land. Recorded: the foreign assignment (value and bits), the carrier
+        /// before and after (bits), the product's ownership count after the assignment and after the landing request, the
+        /// landing request's result, the product's events and every placement traced from the assignment on. The product
+        /// must leave the foreign 3 m in place, own nothing and place nothing.
+        /// </summary>
+        private IEnumerator SameValueHandoff(UnitEntityData unit)
+        {
+            WriterTrace.Stage("same-value-control-takeoff");
+            bool controlReady = false;
+            yield return Airborne(unit, HoldAltitude, "same-value control", ok => controlReady = ok);
+            if (!controlReady) yield break;
+            var control = new JObject { ["carrierBeforeBits"] = Bits(unit.FlyHeight), ["ownedBefore"] = product.OwnedCount };
+            WriterTrace.Stage("same-value-control");
+            bool controlLanded = product.Land(unit);
+            yield return Seconds(0.5f);
+            JObject controlAfter = NativeProbe.Unit(unit, product);
+            Dictionary<string, int> controlWriters = WriterTrace.Counts("same-value-control");
+            int controlOwned = product.OwnedCount;
+            control["landReturned"] = controlLanded;
+            control["carrierFinalBits"] = Bits(unit.FlyHeight);
+            control["ownedFinal"] = controlOwned;
+            control["productPlacements"] = ScenarioChecks.WriterCount(controlWriters, ScenarioChecks.ProductPlacement);
+            control["writers"] = Writers(controlWriters);
+            control["after"] = controlAfter;
+            stages.Add(new JObject { ["label"] = "same-value-control", ["control"] = control });
+            Check("same-value control: an ordinary landing from 3 m restores the ground with the product's placement",
+                ScenarioChecks.OrdinaryLandingControl(controlLanded, F(controlAfter["flyHeight"]), F(controlAfter["entityAboveSurface"]), controlOwned,
+                    ScenarioChecks.WriterCount(controlWriters, ScenarioChecks.ProductPlacement)), control);
+
+            WriterTrace.Stage("same-value-takeoff");
+            bool ready = false;
+            yield return Airborne(unit, HoldAltitude, "same-value", ok => ready = ok);
+            if (!ready) yield break;
+            var handoff = new JObject();
+            int eventsBefore = product.RecentEvents().Length;
+            int ownedBefore = product.OwnedCount;
+            float? ownedAltitudeBefore = product.OwnedAltitude(unit);
+            bool markerAbsent = !NativeProbe.NativeWriterActive(unit) && unit.Get<UnitPartInPit>() == null;
+            handoff["ownedBefore"] = ownedBefore;
+            handoff["ownedAltitudeBefore"] = ownedAltitudeBefore;
+            handoff["carrierBefore"] = unit.FlyHeight;
+            handoff["carrierBeforeBits"] = Bits(unit.FlyHeight);
+            handoff["nativeWriterMarkerAbsentBefore"] = markerAbsent;
+            handoff["paused"] = Game.Instance.IsPaused;
+            bool precondition = ownedBefore == 1 && ownedAltitudeBefore.HasValue && markerAbsent;
+            Check("interruption precondition (same-value assignment): owned by the product at 3 m, no native-writer marker", precondition, handoff);
+            if (!precondition) yield break;
+
+            WriterTrace.Stage("same-value-handoff");
+            // From here exactly 3 m belongs to the harness's writer: its cleanup may undo exactly that value, nothing else.
+            harnessCarrierWrite = HoldAltitude;
+            unit.FlyHeight = HoldAltitude;
+            float assigned = unit.FlyHeight;
+            handoff["foreignAssignment"] = new JObject { ["writer"] = "runtime harness, direct UnitEntityData.FlyHeight assignment (no product call, no pit part, no ability)",
+                ["value"] = HoldAltitude, ["bits"] = Bits(HoldAltitude), ["readBack"] = assigned, ["readBackBits"] = Bits(assigned), ["frame"] = Time.frameCount };
+            for (int frame = 0; frame < 5; frame++) yield return null;
+            yield return Seconds(0.5f);
+            markerAbsent &= !NativeProbe.NativeWriterActive(unit);
+            int ownedAfterAssignment = product.OwnedCount;
+            handoff["ownedAfterAssignment"] = ownedAfterAssignment;
+            handoff["ownedAltitudeAfterAssignment"] = product.OwnedAltitude(unit);
+            handoff["carrierAfterAssignmentBits"] = Bits(unit.FlyHeight);
+            bool landReturned = product.Land(unit);
+            yield return Seconds(0.5f);
+            markerAbsent &= !NativeProbe.NativeWriterActive(unit);
+            float carrierFinal = unit.FlyHeight;
+            int ownedFinal = product.OwnedCount;
+            Dictionary<string, int> writers = WriterTrace.Counts("same-value-handoff");
+            int placements = ScenarioChecks.WriterCount(writers, ScenarioChecks.ProductPlacement);
+            string[] events = product.RecentEvents();
+            handoff["landReturned"] = landReturned;
+            handoff["carrierFinal"] = carrierFinal;
+            handoff["carrierFinalBits"] = Bits(carrierFinal);
+            handoff["ownedFinal"] = ownedFinal;
+            handoff["productPlacementsAfterAssignment"] = placements;
+            handoff["writers"] = Writers(writers);
+            handoff["nativeWriterMarkerAbsentThroughout"] = markerAbsent;
+            handoff["productEvents"] = new JArray(events.Skip(Math.Min(eventsBefore, events.Length)));
+            handoff["after"] = NativeProbe.Unit(unit, product);
+            stages.Add(new JObject { ["label"] = "same-value-handoff", ["handoff"] = handoff });
+            Check("interruption: an unmarked writer assigning exactly the product's 3 m is never overridden; ownership is relinquished without a write or placement",
+                ScenarioChecks.SameValueHandoffYielded(ownedBefore, markerAbsent, HoldAltitude, assigned, ownedAfterAssignment, landReturned, carrierFinal, ownedFinal, placements), handoff);
+
+            // The harness undoes exactly its own value (any other value is left alone), and the product is grounded again.
+            WriterTrace.Stage("same-value-cleanup");
+            bool cleaned = RestoreHarnessCarrier();
+            if (!cleaned && product.OwnedCount > 0) product.Land(unit); // the product kept the unit (the defect): its own landing grounds it
+            yield return Seconds(0.5f);
+            JObject after = NativeProbe.Unit(unit, product);
+            stages.Add(new JObject { ["label"] = "same-value-cleanup", ["harnessRestored"] = cleaned, ["after"] = after });
+            Check("same-value cleanup: the unit is grounded and unowned afterwards", ScenarioChecks.Grounded(F(after["flyHeight"]), F(after["entityAboveSurface"])) && product.OwnedCount == 0, after);
+        }
+
+        private static string Bits(float value) => "0x" + BitConverter.ToInt32(BitConverter.GetBytes(value), 0).ToString("X8");
 
         /// <summary>Records a confirmed unload (the registered callback returned true).</summary>
         private void ConfirmUnloaded()
