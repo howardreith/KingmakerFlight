@@ -867,5 +867,32 @@ namespace KingmakerFlight.Tests
             Assert.True(!ControlSequence.ApiNeeded(2, 0, true), "the state was reached anyway");
             Assert.True(!ControlSequence.ApiNeeded(2, 2, false), "handled (twice): not executed again");
         }
+
+        public static void AHandoffStageIsAdmittedOnlyOnTheProductsExactMarkedCarrierBits()
+        {
+            float marked = ScenarioChecks.ProductMarkedCarrier(3f);
+            Assert.Equal(KingmakerFlight.Core.FlightController.CarrierValue(3f), marked, "the harness's independent marker derivation matches the product's");
+            Assert.Equal("0x40400001", ScenarioChecks.BitsHex(marked), "3 m marked");
+            Assert.Null(ScenarioChecks.HandoffAdmissionRefusal(3f, 3f, marked, false, false), "the marked positive is admitted");
+
+            // A foreign plain 3 m (the value an unmarked writer assigns before the product's next tick) is never claimed.
+            string plain = ScenarioChecks.HandoffAdmissionRefusal(3f, 3f, 3f, false, false);
+            Assert.True(plain != null && plain.Contains("0x40400000") && plain.Contains("0x40400001"), "the unmarked 3 m is refused, naming both patterns: " + plain);
+
+            // Nearby nonmatching values, inside the old 1e-5 tolerance, are another writer's.
+            float twoUlpsUp = System.BitConverter.ToSingle(System.BitConverter.GetBytes(0x40400002), 0);
+            float oneUlpDown = System.BitConverter.ToSingle(System.BitConverter.GetBytes(0x403FFFFF), 0);
+            Assert.True(ScenarioChecks.HandoffAdmissionRefusal(3f, 3f, twoUlpsUp, false, false) != null, "two units in the last place up");
+            Assert.True(ScenarioChecks.HandoffAdmissionRefusal(3f, 3f, oneUlpDown, false, false) != null, "one unit in the last place down");
+            Assert.True(ScenarioChecks.HandoffAdmissionRefusal(3f, 3f, 3.000005f, false, false) != null, "within the old 1e-5 margin");
+            Assert.True(ScenarioChecks.HandoffAdmissionRefusal(3f, 3f, ScenarioChecks.ProductMarkedCarrier(4f), false, false) != null, "the marked form of another altitude");
+
+            // Ownership and writer preconditions.
+            Assert.True(ScenarioChecks.HandoffAdmissionRefusal(3f, null, marked, false, false) != null, "not owned (a stale cached altitude is not trusted)");
+            Assert.True(ScenarioChecks.HandoffAdmissionRefusal(3f, 4f, ScenarioChecks.ProductMarkedCarrier(4f), false, false) != null, "owned at another altitude");
+            Assert.True(ScenarioChecks.HandoffAdmissionRefusal(3f, 3f, null, false, false) != null, "carrier unreadable");
+            Assert.True(ScenarioChecks.HandoffAdmissionRefusal(3f, 3f, marked, true, false) != null, "a supported native writer already active");
+            Assert.True(ScenarioChecks.HandoffAdmissionRefusal(3f, 3f, marked, false, true) != null, "a pit part already present");
+        }
     }
 }

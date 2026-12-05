@@ -771,18 +771,25 @@ namespace KingmakerFlight.RuntimeHarness
             float handoffValue = reloaded.FlyHeight;
             handoff["ownedBefore"] = ownedBefore;
             handoff["carrierAtHandoff"] = handoffValue;
-            // Acquisition preconditions, read immediately before it: the pause took effect (the pit controller must not
-            // tick), the product owns the unit at exactly this value, and no pit part exists yet (the harness claims for
-            // cleanup only a part this step creates; an existing part and its carrier are left alone).
+            // Acquisition preconditions, read in the same frame as the acquisition and before it claims or changes anything:
+            // the pause took effect (the pit controller must not tick), and the shared admission guard: the product owns the
+            // unit at exactly 3 m, the live carrier holds exactly the product's marked bits for 3 m (a plain 3 m or any
+            // nearby value is another writer's and is never claimed), no supported native writer is active and no pit part
+            // exists yet (the harness claims for cleanup only a part this step creates).
             float? ownedAtHandoff = product.OwnedAltitude(reloaded);
             bool partAbsent = reloaded.Get<UnitPartInPit>() == null;
-            // The product reports the requested altitude; its carrier holds that altitude's marked form (one unit in the
-            // last place away), so the carrier is compared within that margin and recorded bit for bit.
-            bool acquisitionReady = Game.Instance.IsPaused && ownedAtHandoff.HasValue && ownedAtHandoff.Value == HoldAltitude && Math.Abs(handoffValue - HoldAltitude) <= 1e-5f && partAbsent;
+            bool writerBefore = NativeProbe.NativeWriterActive(reloaded);
+            string admissionRefusal = !Game.Instance.IsPaused
+                ? "the pause did not take effect (the pit controller would tick)"
+                : ScenarioChecks.HandoffAdmissionRefusal(HoldAltitude, ownedAtHandoff, handoffValue, writerBefore, !partAbsent);
+            bool acquisitionReady = admissionRefusal == null;
             handoff["ownedAltitudeAtHandoff"] = ownedAtHandoff;
             handoff["carrierAtHandoffBits"] = Bits(handoffValue);
+            handoff["expectedMarkedBits"] = Bits(ScenarioChecks.ProductMarkedCarrier(HoldAltitude));
+            handoff["nativeWriterActiveBeforeAcquisition"] = writerBefore;
             handoff["pitPartAbsentBeforeAcquisition"] = partAbsent;
-            Check("interruption precondition (handoff acquisition): paused, owned by the product at 3 m with its carrier value, no pit part present", acquisitionReady, handoff);
+            handoff["admission"] = acquisitionReady ? "admitted" : "refused: " + admissionRefusal + "; carrier, parts and placement left untouched";
+            Check("interruption precondition (handoff acquisition): paused, owned by the product at 3 m with exactly its marked carrier bits, no native writer or pit part present", acquisitionReady, handoff);
             if (!acquisitionReady) yield break;
             WriterTrace.Stage("interrupt-handoff");
             // From here the 3 m value belongs to the harness's writer: its cleanup may undo exactly that value, nothing else.
@@ -963,16 +970,27 @@ namespace KingmakerFlight.RuntimeHarness
             var handoff = new JObject();
             int eventsBefore = product.RecentEvents().Length;
             int ownedBefore = product.OwnedCount;
+            // Admission, read in the same frame as the assignment and before it changes anything (the shared guard): owned
+            // by the product at exactly 3 m, the live carrier exactly the product's marked bits for 3 m, no supported native
+            // writer active and no pit part present. On refusal nothing is written.
             float? ownedAltitudeBefore = product.OwnedAltitude(unit);
-            bool markerAbsent = !NativeProbe.NativeWriterActive(unit) && unit.Get<UnitPartInPit>() == null;
+            float carrierBefore = unit.FlyHeight;
+            bool writerBefore = NativeProbe.NativeWriterActive(unit);
+            bool partPresent = unit.Get<UnitPartInPit>() != null;
+            bool markerAbsent = !writerBefore && !partPresent;
+            string admissionRefusal = ownedBefore != 1
+                ? "the product owns " + ownedBefore + " participant(s), not exactly this one"
+                : ScenarioChecks.HandoffAdmissionRefusal(HoldAltitude, ownedAltitudeBefore, carrierBefore, writerBefore, partPresent);
             handoff["ownedBefore"] = ownedBefore;
             handoff["ownedAltitudeBefore"] = ownedAltitudeBefore;
-            handoff["carrierBefore"] = unit.FlyHeight;
-            handoff["carrierBeforeBits"] = Bits(unit.FlyHeight);
+            handoff["carrierBefore"] = carrierBefore;
+            handoff["carrierBeforeBits"] = Bits(carrierBefore);
+            handoff["expectedMarkedBits"] = Bits(ScenarioChecks.ProductMarkedCarrier(HoldAltitude));
             handoff["nativeWriterMarkerAbsentBefore"] = markerAbsent;
             handoff["paused"] = Game.Instance.IsPaused;
-            bool precondition = ownedBefore == 1 && ownedAltitudeBefore.HasValue && markerAbsent;
-            Check("interruption precondition (same-value assignment): owned by the product at 3 m, no native-writer marker", precondition, handoff);
+            handoff["admission"] = admissionRefusal == null ? "admitted" : "refused: " + admissionRefusal + "; carrier, parts and placement left untouched";
+            bool precondition = admissionRefusal == null;
+            Check("interruption precondition (same-value assignment): owned by the product at 3 m with exactly its marked carrier bits, no native-writer marker", precondition, handoff);
             if (!precondition) yield break;
 
             WriterTrace.Stage("same-value-handoff");
@@ -1020,7 +1038,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("same-value cleanup: the unit is grounded and unowned afterwards", ScenarioChecks.Grounded(F(after["flyHeight"]), F(after["entityAboveSurface"])) && product.OwnedCount == 0, after);
         }
 
-        private static string Bits(float value) => "0x" + BitConverter.ToInt32(BitConverter.GetBytes(value), 0).ToString("X8");
+        private static string Bits(float value) => ScenarioChecks.BitsHex(value);
 
         /// <summary>Records a confirmed unload (the registered callback returned true).</summary>
         private void ConfirmUnloaded()
