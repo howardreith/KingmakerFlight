@@ -664,6 +664,7 @@ namespace KingmakerFlight.Tests
             string second = prof + @"\Saved Games\Manual_2_FLIGHT_FIXTURE_DATA.zks";
             Assert.True(!ScenarioChecks.FixtureSaveCertified(new List<string> { first, second }, first, prof), "a duplicate output count passed");
         }
+
         public static void EveryControlKeyFollowsOneRuleAndTheAggregateIsDecidedAfterEnd()
         {
             string[] keys = ControlKeyVerdict.Sequence;
@@ -728,6 +729,30 @@ namespace KingmakerFlight.Tests
             Assert.Equal("not_run", ControlKeyVerdict.ClassifyPress(skipped, FakeDesktop.GameWindow, FakeDesktop.Game, 0, true), "zero events dispatched");
             Assert.Equal("not_run", ControlKeyVerdict.ClassifySequence(new string[0], new List<string>()), "no press made");
             Assert.Equal("not_run", ControlKeyVerdict.ClassifyPress(null, FakeDesktop.GameWindow, FakeDesktop.Game, null, true), "a withheld press");
+        }
+
+        public static void AnUnconfirmedUnloadIsClassifiedFromActivationAndHostAndSettledOnlyToInactiveWithTheHostStopped()
+        {
+            Assert.Equal(ScenarioChecks.UnloadPending, ScenarioChecks.UnloadAttemptState(false, true), "inactive with a live host is a pending unload");
+            Assert.Equal(ScenarioChecks.UnloadShutDown, ScenarioChecks.UnloadAttemptState(false, false), "inactive with the host stopped is a completed shutdown");
+            Assert.Equal(ScenarioChecks.UnloadNoEffect, ScenarioChecks.UnloadAttemptState(true, true), "still active: the callback had no effect");
+            Assert.Null(ScenarioChecks.SettledUnloadProblem(0, true, false, false), "settled");
+            Assert.True(ScenarioChecks.SettledUnloadProblem(1, true, false, false) != null, "a release still pending when settling");
+            Assert.True(ScenarioChecks.SettledUnloadProblem(0, false, false, true) != null, "the second callback refused");
+            Assert.True(ScenarioChecks.SettledUnloadProblem(0, true, false, true) != null, "the host still running after the unload");
+            Assert.True(ScenarioChecks.SettledUnloadProblem(0, true, true, false) != null, "the product active after the unload");
+        }
+
+        public static void TheUnmarkedSameValueHandoffPassesOnlyWhenTheForeignValueSurvivesUnownedAndUnplaced()
+        {
+            Assert.True(ScenarioChecks.SameValueHandoffYielded(1, true, 3f, 3f, 0, false, 3f, 0, 0), "yielded");
+            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, true, 3f, 3f, 1, true, 0f, 0, 1), "the pre-fix observation: kept, landed over the foreign 3 m, placed");
+            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, true, 3f, 3f, 0, false, 3f, 0, 1), "a product placement after the assignment");
+            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, false, 3f, 3f, 0, false, 3f, 0, 0), "a native-writer marker present");
+            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, true, 3f, 3.0000002f, 0, false, 3.0000002f, 0, 0), "the assignment did not read back exactly 3 m");
+            Assert.True(!ScenarioChecks.SameValueHandoffYielded(1, true, 3f, 3f, 0, null, 3f, 0, 0), "the landing request's result unknown");
+            Assert.True(ScenarioChecks.OrdinaryLandingControl(true, 0f, 0.001f, 0, 1), "control landed");
+            Assert.True(!ScenarioChecks.OrdinaryLandingControl(true, 0f, 0.001f, 0, 0), "control without the product's placement");
         }
     }
 }

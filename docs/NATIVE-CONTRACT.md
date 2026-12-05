@@ -80,14 +80,20 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   persistence is later scope (M3).
 - No airspace/ceiling restriction yet: overhead clearance is measured and recorded, not enforced (PR B).
 - No player controls, altitude feedback, movement-cost accounting, combat-mode coverage or pose (PRs B–D).
-- **Attribution of a same-value write (R3-F3, open by decision).** Ownership is recognised by the engine's two
-  other writers being inactive (`UnitPartInPit` absent, no running `AbilityCustomFly` ability: `NativeWriterActive`)
-  and by the carrier holding exactly Flight's value. A writer outside the engine (another mod, a console command)
-  that writes *exactly* Flight's current value, with neither marker, is indistinguishable from Flight's own value and
-  is treated as Flight's: a later landing restores the takeoff baseline over it. `FlyHeight` is a compiler-generated
-  auto-property (`get_FlyHeight`/`set_FlyHeight` over a backing field), so attributing such a write needs a hook
-  on `set_FlyHeight`; a trivial setter like this can be inlined by the Mono JIT into its callers, where a Harmony
-  prefix would not see it. Such a hook is only acceptable with native proof that every engine call site is
-  observed, which could not be produced in this sprint (no native lane). Until then this limit is the stated support
-  boundary: Flight is compatible with the engine's own height writers, not with a foreign mod writing the carrier at
-  exactly Flight's value.
+- **Attribution of a same-value write (R3-F3).** Ownership is recognised by the engine's two other writers being
+  inactive (`UnitPartInPit` absent, no running `AbilityCustomFly` ability: `NativeWriterActive`) and by the carrier
+  holding exactly the bit pattern Flight wrote. Flight writes a *marked* carrier value
+  (`FlightController.CarrierValue`): the requested altitude with the lowest bit of its IEEE-754 representation
+  flipped, one unit in the last place away (about 2.4e-7 m at 3 m, far below placement and rendering resolution). The
+  owned altitude it reports is the requested value. A writer with no marker that assigns the altitude itself (exactly
+  3 m) therefore leaves a different bit pattern, and Flight yields on its next tick or on the landing request: it
+  writes and places nothing, and the foreign value stays. This needs no `set_FlyHeight` hook (a trivial setter the
+  Mono JIT may inline into its callers, where a Harmony prefix would not see it). Native evidence on DATA, same
+  scenario stage before and after the change: before it (run `20261205T060255Z`), the harness assigned exactly 3 m
+  (`0x40400000`) over Flight's 3 m (`0x40400000`); Flight kept ownership (count 1), the landing request returned true,
+  restored the carrier to 0 over the foreign value and placed the unit once. After it, see
+  `docs/evidence/S01-A-NATIVE.md` (round 5). The ordinary landing from 3 m is the control in both. **Remaining
+  limit:** a writer that writes back the carrier's own current bit pattern (a read-and-write-back, which leaves the
+  carrier unchanged) is still indistinguishable from Flight's value, as is a foreign value that happens to equal the
+  marked pattern bit for bit; a later landing restores the baseline over it. A save holds the marked value (see
+  `docs/CONTROLS.md` on B: land before saving).

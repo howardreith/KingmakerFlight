@@ -100,6 +100,51 @@ namespace KingmakerFlight.RuntimeHarness
             && restoredAfterWriterGone && Grounded(carrierAfter, entityAboveSurfaceAfter);
 
         /// <summary>
+        /// Unmarked same-value handoff (R3-F3): the product owned the unit at the requested altitude with no native-writer
+        /// marker present; a distinct writer assigned exactly that altitude (the carrier read back the assigned value);
+        /// the product relinquished ownership before the landing request, the landing request returned false (nothing to
+        /// restore), the carrier still holds exactly the foreign value, nothing is owned, and the trace shows no product
+        /// placement from the assignment on.
+        /// </summary>
+        public static bool SameValueHandoffYielded(int ownedBefore, bool markerAbsentThroughout, float requested, float? assignedReadBack, int? ownedAfterAssignment,
+            bool? landReturned, float? carrierFinal, int? ownedFinal, int productPlacementsAfterAssignment) =>
+            ownedBefore == 1 && markerAbsentThroughout && assignedReadBack.HasValue && assignedReadBack.Value == requested && ownedAfterAssignment == 0
+            && landReturned == false && carrierFinal.HasValue && carrierFinal.Value == requested && ownedFinal == 0 && productPlacementsAfterAssignment == 0;
+
+        /// <summary>
+        /// The ordinary-landing control for the same-value handoff: with no foreign write the landing request completed,
+        /// the carrier is exactly zero and the entity on its surface, nothing is owned, and the product placed the unit.
+        /// </summary>
+        public static bool OrdinaryLandingControl(bool? landReturned, float? carrier, float? entityAboveSurface, int? ownedFinal, int productPlacements) =>
+            landReturned == true && Grounded(carrier, entityAboveSurface) && ownedFinal == 0 && productPlacements >= 1;
+
+        /// <summary>A refused, pending unload: the product is inactive and its host still runs (a release is still to finish).</summary>
+        public const string UnloadPending = "refused-pending: inactive with the host still running";
+
+        /// <summary>A completed shutdown: the product is inactive and its host stopped.</summary>
+        public const string UnloadShutDown = "shut-down: inactive with the host stopped";
+
+        /// <summary>The callback had no effect: the product is still active.</summary>
+        public const string UnloadNoEffect = "no-effect: still active";
+
+        /// <summary>What an unconfirmed unload callback left, from the product's measured activation and host state.</summary>
+        public static string UnloadAttemptState(bool productActive, bool hostRunning) =>
+            productActive ? UnloadNoEffect : hostRunning ? UnloadPending : UnloadShutDown;
+
+        /// <summary>
+        /// Teardown's settlement of a refused, pending unload: the pending release finished (no record left) before the
+        /// second callback, the callback returned true, and the product ended inactive with its host stopped. Returns the
+        /// problem, or null when settled.
+        /// </summary>
+        public static string SettledUnloadProblem(int recordsBeforeSecondCallback, bool secondCallbackReturned, bool productActive, bool hostRunning)
+        {
+            if (recordsBeforeSecondCallback != 0) return "the pending release had not finished before the unload was settled (" + recordsBeforeSecondCallback + " record(s))";
+            if (!secondCallbackReturned) return "the second unload callback refused";
+            if (productActive || hostRunning) return "after the unload the product is active=" + productActive + ", host running=" + hostRunning + " (expected inactive with the host stopped)";
+            return null;
+        }
+
+        /// <summary>
         /// The first call of the loader's unload callback, made while a release could not complete: it returned false, a
         /// release is pending and its record kept, the product no longer accepts flight, and its per-frame host still runs.
         /// </summary>

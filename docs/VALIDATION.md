@@ -109,15 +109,23 @@ identity, restoration) into the gate log.
   the product's own release for product-owned altitude, its own temporary carrier write, a pause it caused, a loader
   toggle it made, its own patches; it never clears foreign or pre-existing state. Pause and loader activation are
   restored to the values captured before the harness first changed them. The product landing is always attempted,
-  independently of optional reads, which are confined to the step that needs them. It then waits (bounded) for pending
-  releases and measures the outcome; diagnostics before cleanup are best effort.
+  independently of optional reads, which are confined to the step that needs them. After an unload callback that was
+  not confirmed, the first callback's own outcome is preserved and the product's state is measured: inactive with its
+  host still running is a refused, pending unload (activation is not restored; the pending landing gets the bounded
+  wait on the product's own host, then the unload is settled with a second callback and the product must end inactive
+  with its host stopped); inactive with the host stopped is a completed shutdown; still active means the callback had no
+  effect (activation is restored as usual). It then waits (bounded) for pending releases and measures the outcome;
+  diagnostics before cleanup are best effort.
 - **Verdict:** a run passes only with the expected scenario outcome, every check passed, a successful error-free
   teardown (carrier exactly 0, entity on its surface, view on the entity, no product record), a game that exited by
   itself with code 0, no contention, a clean restoration, and every mission-critical check of the scenario present by
   name and passed (an omitted check fails like a failed one); `s01a-elevation` also needs its before, raised, 6 m and
   restored stills non-empty, a recognized window-input outcome (`pass`, or the documented zero-event `not_run` with its
   reason; a missing record or an unknown status fails), and writer evidence from the persisted trace for takeoff, sweep,
-  the return to 3 m and landing (only the product's placement) and an idle hold with no writer at all. Every scenario
+  the return to 3 m and landing (only the product's placement; the sweep needs at least one product placement per
+  accepted altitude change: all nine labelled altitudes, or more if the harness recorded more accepted changes) and an
+  idle hold with no writer at all; its required checks include the handoff-acquisition precondition and the unmarked
+  same-value handoff with its ordinary-landing control. Every scenario
   also needs a complete in-process isolation record whose values match the launcher's destinations (Unity's profile
   exactly the test profile, the player log inside the run evidence, saves and area cache inside the run profile, the
   saves-storage upload off and the Steam replicator blocked). The run summary is written as `pending_release` (never a
@@ -126,16 +134,27 @@ identity, restoration) into the gate log.
   after a confirmed takeoff with the next diagnostic read and the next ownership-count read armed to fail, and passes
   only when both exact injected failures were observed, the product landing still ran and the teardown left the unit
   grounded and released. `s01a-deadline` passes only with the host's deadline stop, an airborne product record at
-  expiry and a grounded teardown.
-- **`s01b-controls` (PR B):** the player's controls on the selected flyer. PageUp (takeoff to 3 m, climb to 4 m) and
-  PageDown (back to 3 m) are posted as window messages with the extended-key flag to the game's own window while it holds
-  the foreground and must each be handled exactly once by the product's controls (otherwise window input fails; without the
-  foreground it is not_run and the same steps run through the API-driven control path, `FlightApi.Command`). Each step is
-  measured (carrier, entity above its surface, owned altitude, view on entity). Then the API path alone (ascend, descend),
-  the altitude readout's drawn line, a short native move order while airborne sampled on every frame (height above the
-  ground under the entity within 0.15 m of the carrier height, carrier unchanged, owned throughout, stopped near its target),
-  descent to the 0.5 m minimum and the refusal below it, landing by End (or API) and a grounded move afterwards; stills
-  `b01-before` ... `b05-landed` are required. Combat restriction and non-party refusal are offline-tested only.
+  expiry and a grounded teardown. `s01a-unload-interrupt` takes off, obstructs the product's placement, invokes the
+  loader's registered unload callback (which must refuse with the release pending, the product inactive and its host
+  running) and aborts at once; it passes only when teardown preserved the refusal, classified the state as a pending
+  unload, the pending landing finished on the product's host, a second callback returned true and the product ended
+  inactive with its host stopped, the unit grounded and released. The full two-callback unload in `s01a-elevation`
+  remains its control.
+- **`s01b-controls` (PR B):** the player's controls on the selected flyer. PageUp (takeoff to 3 m, climb to 4 m),
+  PageDown (back to 3 m) and End (land) are window messages (`WM_KEYDOWN`/`WM_KEYUP` with the extended-key flag posted
+  to the game's own window; not operating-system input) under one per-press rule: a complete key-down/key-up pair to
+  the game's window and process, the foreground observed at dispatch (checked, and requested from the game's own
+  window only, before each press; a press is withheld without it), exactly one handling by the product's controls, and
+  the expected state measured afterwards (each altitude step: carrier, entity above its surface, owned altitude, view
+  on entity; End: carrier 0, entity on its surface, nothing owned). Once a press does not pass, no further key is sent
+  and the sequence finishes through the API-driven control path (`FlightApi.Command`), labelled `api`. The aggregate
+  window-input result is decided after End: `pass` only when all four presses passed, `not_run` only when no key event
+  was dispatched at all (the API path then covers every step and the record says so), otherwise `fail`; the verdict
+  re-checks the persisted per-press fields. Then the API path alone (ascend, descend), the altitude readout's drawn
+  line, a short native move order while airborne sampled on every frame (height above the ground under the entity
+  within 0.15 m of the carrier height, carrier unchanged, owned throughout, stopped near its target), descent to the
+  0.5 m minimum and the refusal below it, landing and a grounded move afterwards; stills `b01-before` ... `b05-landed`
+  are required. Combat restriction and non-party refusal are offline-tested only.
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.
