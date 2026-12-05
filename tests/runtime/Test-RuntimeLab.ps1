@@ -1397,7 +1397,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Write-JournalAtomic $lab ([ordered]@{ runId = 'receipted'; phase = 'inventory'; evidence = (Join-Path $lab.Evidence 'receipted'); backup = $null })
         $receipt = Join-Path $lab.State 'recovered-receipted.json'
         # The interrupted recovery's own receipt: published, then the process stopped before removing the journal.
-        Write-JsonFile $receipt ([ordered]@{ runId = 'receipted'; phase = 'inventory'; journal_source = 'current'; copy_verified_unstaged = $true; launch_recorded = $false; owner_unchanged = $true; recordedUtc = '2020-01-01T00:00:00.0000000Z' })
+        Write-JsonFile $receipt ([ordered]@{ runId = 'receipted'; phase = 'inventory'; journal_source = 'current'; copy_verified_unstaged = $true; launch_recorded = $false; baseline_recorded = $false; owner_unchanged = $null; owner_comparison = 'unmeasured: no owner baseline was recorded before the interruption'; recordedUtc = '2020-01-01T00:00:00.0000000Z' })
         $receiptBytes = Get-Sha256 $receipt
         $message = Invoke-Recovery $lab
         Assert-That ($message -like '*interrupted before staging*' -and -not (Test-JournalPresent $lab) -and -not (Test-Path -LiteralPath $lab.Reservation.RecordPath) -and -not (Test-Path -LiteralPath $lab.Lock)) "the resumed recovery did not finish: $message"
@@ -1408,6 +1408,26 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         $receiptBytes = Get-Sha256 $receipt
         Assert-Throws { Invoke-Recovery $lab } 'A different record already exists' 'an unrelated receipt'
         Assert-That ((Get-Sha256 $receipt) -eq $receiptBytes -and (Test-JournalPresent $lab)) 'the unrelated receipt or the journal changed'
+    }
+
+    Test-Case 'round 5 (R2-F2): the pre-staging receipt records owner equality as unmeasured without a baseline and measured with one' {
+        param($lab)
+        # A fresh pre-baseline interruption: no evidence, no owner baseline. The verified unstaged copy is released; the
+        # receipt says no baseline was recorded and owner equality was not measured.
+        Write-JournalAtomic $lab ([ordered]@{ runId = 'pre-baseline'; phase = 'inventory'; evidence = (Join-Path $lab.Evidence 'pre-baseline'); backup = $null })
+        $message = Invoke-Recovery $lab
+        $receipt = Get-Content -LiteralPath (Join-Path $lab.State 'recovered-pre-baseline.json') -Raw | ConvertFrom-Json
+        Assert-That ($message -like '*copy verified unstaged*unmeasured*' -and -not (Test-JournalPresent $lab)) "the pre-baseline run was not released: $message"
+        Assert-That ($receipt.baseline_recorded -eq $false -and $null -eq $receipt.owner_unchanged -and @($receipt.PSObject.Properties.Name) -contains 'owner_unchanged' -and $receipt.owner_comparison -like 'unmeasured*') "the pre-baseline receipt claimed an owner comparison: $($receipt | ConvertTo-Json -Compress)"
+        # An interruption after the baseline, owner state unchanged: equality measured and recorded true.
+        $evidence = Join-Path $lab.Evidence 'baseline-match'
+        New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+        Write-JsonFile (Join-Path $evidence 'owner-inventory-before.json') (Get-OwnerStateInventory $lab)
+        Write-JournalAtomic $lab ([ordered]@{ runId = 'baseline-match'; phase = 'inventory'; evidence = $evidence; backup = $null })
+        $message = Invoke-Recovery $lab
+        $receipt = Get-Content -LiteralPath (Join-Path $lab.State 'recovered-baseline-match.json') -Raw | ConvertFrom-Json
+        Assert-That ($message -like '*copy verified unstaged*measured: equal to the baseline*' -and -not (Test-JournalPresent $lab)) "the baseline match was not released: $message"
+        Assert-That ($receipt.baseline_recorded -eq $true -and $receipt.owner_unchanged -eq $true -and $receipt.owner_comparison -like 'measured*') "the baseline-match receipt is wrong: $($receipt | ConvertTo-Json -Compress)"
     }
 
     Test-Case 'round 4: a pending incident or the predecessor first-inventory record outranks the inventory shortcut' {
@@ -1588,7 +1608,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         $clean = [pscustomobject]@{ clean = $true }
         $ok = [pscustomobject]@{ terminated = $false; exit_code = 0; contention = $null }
         $early = [pscustomobject]@{ status = 'error'; failure = 'isolation: refused' }  # before the scenario existed: no checks, no teardown
-        foreach ($scenario in @('s01a-elevation', 's01a-teardown', 's01a-deadline')) {
+        foreach ($scenario in @('s01a-elevation', 's01a-teardown', 's01a-deadline', 's01a-unload-interrupt')) {
             $verdict = Get-RunVerdict $scenario $early $ok $clean
             Assert-That (-not $verdict.passed -and $verdict.window_input -eq 'missing') "an early error passed for $scenario"
         }
@@ -1650,6 +1670,21 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That (-not (Get-RunVerdict 's01a-elevation' $noRestored $ok $clean).passed) 'a missing restored frame passed'
         $teardownError = New-Elevation $required; $teardownError.teardown = [pscustomobject]@{ grounded = $true; error = 'productLanding: boom; ' }
         Assert-That (-not (Get-RunVerdict 's01a-elevation' $teardownError $ok $clean).passed) 'a teardown error passed'
+        # Round 5: the persisted verdict enforces what the harness used. From the passing fixture, a sweep trace with one
+        # product placement for the nine accepted changes fails, and so does removing only the handoff-acquisition
+        # precondition (or only the unmarked same-value handoff); a recorded accepted-change count above the trace fails.
+        $oneSweepPlacement = [pscustomobject]@{}; foreach ($property in $writers.PSObject.Properties) { $oneSweepPlacement | Add-Member -NotePropertyName $property.Name -NotePropertyValue $property.Value }
+        $oneSweepPlacement | Add-Member -NotePropertyName 'sweep' -NotePropertyValue ([pscustomobject]@{ 'ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place' = 1 }) -Force
+        $problems = @((Get-RunVerdict 's01a-elevation' (New-Elevation $required $oneSweepPlacement) $ok $clean).problems)
+        Assert-That ($problems -contains 'writer evidence insufficient: sweep has 1 placement(s) by UnitFlightBody.Place for 9 accepted change(s)') "one sweep placement for nine changes passed: $($problems -join '; ')"
+        $noAcquisition = New-Elevation @($required | Where-Object { -not $_.name.StartsWith('interruption precondition (handoff acquisition)') })
+        Assert-That ($noAcquisition.checks.Count -eq $required.Count - 1) 'the fixture did not remove exactly the acquisition precondition'
+        $problems = @((Get-RunVerdict 's01a-elevation' $noAcquisition $ok $clean).problems)
+        Assert-That ($problems.Count -eq 1 -and $problems -contains 'required check missing: interruption precondition (handoff acquisition)') "a run without the handoff-acquisition precondition passed: $($problems -join '; ')"
+        $noSameValue = New-Elevation @($required | Where-Object { -not $_.name.StartsWith('interruption: an unmarked writer assigning exactly') })
+        Assert-That ((Get-RunVerdict 's01a-elevation' $noSameValue $ok $clean).problems -contains 'required check missing: interruption: an unmarked writer assigning exactly the product''s 3 m') 'a run without the unmarked same-value handoff passed'
+        $moreAccepted = New-Elevation @(@($required | Where-Object { -not $_.name.StartsWith('sweep: the writer trace shows only the product') }) + [pscustomobject]@{ name = 'sweep: the writer trace shows only the product''s placement'; passed = $true; data = [pscustomobject]@{ acceptedChanges = 10 } })
+        Assert-That (@((Get-RunVerdict 's01a-elevation' $moreAccepted $ok $clean).problems | Where-Object { $_ -like 'writer evidence insufficient: sweep has 9 placement(s)*for 10 accepted*' }).Count -eq 1) 'nine placements for ten recorded accepted changes passed'
         function New-Abort {
             [pscustomobject]@{ status = 'error'; failure = 'InvalidOperationException: harness controlled abort after a confirmed takeoff'; isolation = $isolationRecord; 
                 checks = @([pscustomobject]@{ name = 'product loaded and enabled'; passed = $true }, [pscustomobject]@{ name = 'fixture is inside the isolated profile'; passed = $true }, [pscustomobject]@{ name = 'teardown setup: takeoff confirmed airborne before the abort'; passed = $true })
@@ -1684,6 +1719,33 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That (-not (Get-RunVerdict 's01a-deadline' $deadline $ok $clean).passed) 'another failure passed as the deadline'
         $deadline = New-Deadline
         Assert-That (-not (Get-RunVerdict 's01a-deadline' $deadline ([pscustomobject]@{ terminated = $true; exit_code = 0 }) $clean).passed) 'a forced termination at the deadline passed'
+        # R1-F1: the abort immediately after a refused unload. Teardown must preserve the refusal, classify the inactive
+        # product with a live host as a pending unload, let the pending landing finish, settle the unload with a second
+        # callback and verify the product inactive with its host stopped.
+        function New-UnloadInterrupt {
+            [pscustomobject]@{ status = 'error'; failure = 'InvalidOperationException: harness controlled abort immediately after a refused unload'; isolation = $isolationRecord
+                checks = @(@($script:RequiredChecks['s01a-unload-interrupt'].Keys) | ForEach-Object { [pscustomobject]@{ name = "$_ (fixture)"; passed = $true } })
+                teardown = [pscustomobject]@{ grounded = $true; productLanded = $false; unloadAttempted = $true; unloadFirstCallback = 'refused'; unloadStateAfterAttempt = 'refused-pending: inactive with the host still running'
+                    restoreProductActivation = 'skipped: a refused unload is pending; it is settled after the pending release'; productRecordsBeforeSettling = 0; pendingReleaseCompletedByHost = $true
+                    secondUnloadReturned = $true; finalProductActive = $false; finalHostRunning = $false; unloadSettled = $true } }
+        }
+        $interrupt = New-UnloadInterrupt
+        Assert-That ((Get-RunVerdict 's01a-unload-interrupt' $interrupt $ok $clean).passed) "the interrupted unload did not pass: $((Get-RunVerdict 's01a-unload-interrupt' $interrupt $ok $clean).problems -join '; ')"
+        foreach ($variant in @(
+                @{ field = 'unloadFirstCallback'; value = 'unknown (threw or not observed)'; problem = 'teardown did not preserve the refused first unload callback' },
+                @{ field = 'unloadStateAfterAttempt'; value = 'shut-down: inactive with the host stopped'; problem = 'teardown did not recognise the inactive product with a live host as a pending unload' },
+                @{ field = 'pendingReleaseCompletedByHost'; value = $false; problem = 'the pending landing did not finish on the product''s host before the unload was settled' },
+                @{ field = 'secondUnloadReturned'; value = $null; problem = 'teardown did not settle the unload with a second callback' },
+                @{ field = 'finalHostRunning'; value = $true; problem = 'the final product state is not inactive with its host stopped' },
+                @{ field = 'finalProductActive'; value = $true; problem = 'the final product state is not inactive with its host stopped' },
+                @{ field = 'unloadSettled'; value = $false; problem = 'teardown did not record the unload as settled' })) {
+            $interrupt = New-UnloadInterrupt; $interrupt.teardown.($variant.field) = $variant.value
+            Assert-That ((Get-RunVerdict 's01a-unload-interrupt' $interrupt $ok $clean).problems -contains $variant.problem) "an interrupted unload with $($variant.field)=$($variant.value) passed"
+        }
+        $interrupt = New-UnloadInterrupt; $interrupt.failure = 'InvalidOperationException: harness controlled abort after a confirmed takeoff'
+        Assert-That (-not (Get-RunVerdict 's01a-unload-interrupt' $interrupt $ok $clean).passed) 'another abort passed as the interrupted unload'
+        $interrupt = New-UnloadInterrupt; $interrupt.checks = @($interrupt.checks | Where-Object { $_.name -notlike 'unload-interrupt setup: the registered unload callback refused*' })
+        Assert-That (-not (Get-RunVerdict 's01a-unload-interrupt' $interrupt $ok $clean).passed) 'an interrupted unload without the observed refusal passed'
     }
 }
 finally {

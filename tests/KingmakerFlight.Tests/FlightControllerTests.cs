@@ -519,10 +519,10 @@ namespace KingmakerFlight.Tests
             body.FailWrites = 1; // the first restore write throws before changing anything
 
             Throws(() => controller.TrySetAltitude(body, 5f), "write failure propagates");
-            Assert.Equal(5f, body.NativeHeight, "the uncertain write took effect");
+            Assert.Equal(FlightController.CarrierValue(5f), body.NativeHeight, "the uncertain write took effect");
 
             controller.Tick(); // fault release: the restore write throws
-            Assert.Equal(5f, body.NativeHeight, "carrier still holds our uncertain value");
+            Assert.Equal(FlightController.CarrierValue(5f), body.NativeHeight, "carrier still holds our uncertain value");
             Assert.Equal(1, controller.PendingReleaseCount, "release pending");
 
             controller.Tick();
@@ -624,6 +624,84 @@ namespace KingmakerFlight.Tests
             Assert.True(normal.Grounded, "and grounds the unit");
         }
 
+        public static void TheCarrierHoldsAMarkedValueOneUnitInTheLastPlaceFromTheRequestedAltitude()
+        {
+            foreach (float altitude in new[] { 0.5f, 1f, 1.5f, 2f, 3f, 4f, 5f, 6f, 8f, 9f, 0.1f, 2.75f })
+            {
+                float carrier = FlightController.CarrierValue(altitude);
+                Assert.True(carrier != altitude, "marked value differs from " + altitude);
+                Assert.True(System.Math.Abs(carrier - altitude) <= altitude * 1.2e-7f, "within one unit in the last place of " + altitude);
+                Assert.Equal(altitude, FlightController.CarrierValue(carrier), "the mark is its own inverse at " + altitude);
+            }
+
+            var body = new FakeBody("ranger", surface: 2f);
+            var controller = NewController();
+            Assert.Null(controller.TryTakeOff(body, 3f), "takeoff");
+            Assert.Equal(FlightController.CarrierValue(3f), body.NativeHeight, "the carrier holds the marked 3 m");
+            Assert.Equal(3f, controller.OwnedAltitude("ranger").Value, "the owned altitude is the requested 3 m exactly");
+            Assert.Null(controller.TrySetAltitude(body, 4f), "adjust");
+            Assert.Equal(FlightController.CarrierValue(4f), body.NativeHeight, "the carrier holds the marked 4 m");
+            Assert.Equal(4f, controller.OwnedAltitude("ranger").Value, "the owned altitude is the requested 4 m");
+            controller.Tick();
+            Assert.Equal(1, controller.OwnedCount, "Flight's own marked value is still recognised as its own");
+            Assert.True(controller.Land(body), "landing");
+            Assert.Equal(0f, body.NativeHeight, "baseline restored exactly");
+        }
+
+        public static void AnUnmarkedWriterAssigningExactlyFlightsAltitudeIsYieldedToOnTheNextTick()
+        {
+            // R3-F3: a distinct writer with no native-writer marker assigns exactly the requested 3 m.
+            var body = new FakeBody("ranger", surface: 2f);
+            var events = new List<FlightEvent>();
+            var controller = NewController(events);
+            controller.TryTakeOff(body, 3f);
+            int writes = body.Writes, placements = body.Placements;
+            body.NativeHeight = 3f;
+
+            controller.Tick();
+
+            Assert.Equal(0, controller.OwnedCount, "ownership relinquished on the next tick");
+            Assert.True(!controller.Land(body), "a later landing request has nothing to restore");
+            Assert.Equal(3f, body.NativeHeight, "the foreign 3 m survives bit for bit");
+            Assert.Equal(writes, body.Writes, "no carrier write");
+            Assert.Equal(placements, body.Placements, "no placement");
+            Assert.Contains("ForeignWriter", events[events.Count - 1].Detail, "recorded as a takeover");
+        }
+
+        public static void AnUnmarkedWriterAssigningExactlyFlightsAltitudeIsYieldedToByLandAndSetAltitude()
+        {
+            var landing = new FakeBody("ranger", surface: 2f);
+            var adjusting = new FakeBody("valerie", surface: 1f);
+            var controller = NewController();
+            controller.TryTakeOff(landing, 3f);
+            controller.TryTakeOff(adjusting, 2f);
+            int landingWrites = landing.Writes, landingPlacements = landing.Placements;
+            landing.NativeHeight = 3f; // assigned before any tick: the landing request itself must see it
+            adjusting.NativeHeight = 2f;
+
+            Assert.True(!controller.Land(landing), "Flight did not restore over the foreign 3 m");
+            Assert.True(controller.TrySetAltitude(adjusting, 4f) != null, "an altitude change over the foreign 2 m is refused");
+            Assert.Equal(3f, landing.NativeHeight, "landing: the foreign 3 m survives");
+            Assert.Equal(landingWrites, landing.Writes, "landing: no write");
+            Assert.Equal(landingPlacements, landing.Placements, "landing: no placement");
+            Assert.Equal(2f, adjusting.NativeHeight, "adjusting: the foreign 2 m survives");
+            Assert.Equal(0, controller.OwnedCount, "both relinquished");
+        }
+
+        public static void AWriterCopyingFlightsExactMarkedValueIsStillTreatedAsFlights()
+        {
+            // The stated residual limit: a writer that writes back the carrier's own bit pattern (a read-and-write-back,
+            // which leaves the carrier unchanged) cannot be told from Flight's value by the value alone.
+            var body = new FakeBody("ranger", surface: 2f);
+            var controller = NewController();
+            controller.TryTakeOff(body, 3f);
+            body.NativeHeight = body.NativeHeight;
+            controller.Tick();
+            Assert.Equal(1, controller.OwnedCount, "still owned");
+            Assert.True(controller.Land(body), "landing restores the baseline");
+            Assert.Equal(0f, body.NativeHeight, "baseline restored");
+        }
+
         public static void ANativeWriterAtFlightsOwnValueIsYieldedToWithoutWriting()
         {
             var body = new FakeBody("ranger", surface: 2f);
@@ -636,7 +714,7 @@ namespace KingmakerFlight.Tests
             controller.Tick();
 
             Assert.Equal(0, controller.OwnedCount, "ownership relinquished although the carrier still equals Flight's value");
-            Assert.Equal(3f, body.NativeHeight, "carrier left to the native writer");
+            Assert.Equal(FlightController.CarrierValue(3f), body.NativeHeight, "carrier left to the native writer");
             Assert.Near(5f, body.Elevation, "placement left to the native writer");
             Assert.Equal(writes, body.Writes, "no carrier write");
             Assert.Equal(placements, body.Placements, "no placement");
@@ -658,10 +736,10 @@ namespace KingmakerFlight.Tests
             Assert.True(!controller.Land(landing), "Flight did not ground a unit a native writer holds");
             Assert.True(controller.TrySetAltitude(adjusting, 4f) != null, "an altitude change under a native writer is refused");
 
-            Assert.Equal(3f, landing.NativeHeight, "landing: carrier left unchanged");
+            Assert.Equal(FlightController.CarrierValue(3f), landing.NativeHeight, "landing: carrier left unchanged");
             Assert.Equal(landingWrites, landing.Writes, "landing: no write");
             Assert.Equal(landingPlacements, landing.Placements, "landing: no placement");
-            Assert.Equal(2f, adjusting.NativeHeight, "adjusting: carrier left unchanged");
+            Assert.Equal(FlightController.CarrierValue(2f), adjusting.NativeHeight, "adjusting: carrier left unchanged");
             Assert.Equal(adjustingWrites, adjusting.Writes, "adjusting: no write");
             Assert.Equal(adjustingPlacements, adjusting.Placements, "adjusting: no placement");
             Assert.Equal(0, controller.OwnedCount, "both relinquished");

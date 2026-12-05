@@ -1,14 +1,14 @@
 [CmdletBinding()]
-param([Parameter(Mandatory = $true)][ValidateSet('s01a-elevation', 's01a-teardown', 's01a-deadline')][string] $Scenario)
+param([Parameter(Mandatory = $true)][ValidateSet('s01a-elevation', 's01a-teardown', 's01a-deadline', 's01a-unload-interrupt')][string] $Scenario)
 
 # Controller gate `native`: builds the committed candidate, runs the requested native scenario in the isolated game copy
 # and prints a compact review-evidence record (checks, problems, stage observations, writer trace, hold, reach sweep,
-# stills, input, teardown, runtime identity, restoration) into the gate log. `s01a-elevation` also runs `s01a-teardown` and `s01a-deadline`
+# stills, input, teardown, runtime identity, restoration) into the gate log. `s01a-elevation` also runs `s01a-teardown`, `s01a-deadline` and `s01a-unload-interrupt`
 # afterwards (the harness teardown and deadline proofs belong to the same item), but never after a failed run or an owner-state leak.
 # Passes only when every run's verdict passed.
 . (Join-Path $PSScriptRoot 'FlightLab.Common.ps1')
 & (Join-Path $PSScriptRoot '..\Build.ps1') -Configuration Release
-$scenarios = if ($Scenario -eq 's01a-elevation') { @('s01a-elevation', 's01a-teardown', 's01a-deadline') } else { @($Scenario) }
+$scenarios = if ($Scenario -eq 's01a-elevation') { @('s01a-elevation', 's01a-teardown', 's01a-deadline', 's01a-unload-interrupt') } else { @($Scenario) }
 
 $failures = @()
 foreach ($run in $scenarios) {

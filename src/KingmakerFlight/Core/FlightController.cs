@@ -72,6 +72,7 @@ namespace KingmakerFlight.Core
             Body = body;
             Baseline = baseline;
             Altitude = baseline;
+            Requested = baseline;
         }
 
         public IFlightBody Body { get; }
@@ -79,8 +80,15 @@ namespace KingmakerFlight.Core
         /// <summary>The carrier value found at takeoff; every release restores exactly this.</summary>
         public float Baseline { get; }
 
-        /// <summary>The carrier value this controller's last completed write set (confirmed, whatever placement did after).</summary>
+        /// <summary>
+        /// The carrier value this controller's last completed write set (confirmed, whatever placement did after): the
+        /// marked value <see cref="FlightController.CarrierValue"/> of <see cref="Requested"/> while airborne, or the
+        /// baseline once a restore completed.
+        /// </summary>
         public float Altitude { get; internal set; }
+
+        /// <summary>The altitude last requested and written (the player-facing value; the carrier holds its marked form).</summary>
+        public float Requested { get; internal set; }
 
         /// <summary>
         /// A carrier write whose outcome is unknown because it threw: the carrier may hold this value or the value it held
@@ -180,7 +188,21 @@ namespace KingmakerFlight.Core
 
         public bool IsAirborne(string unitId) => unitId != null && owned.TryGetValue(unitId, out FlightRecord record) && !record.Releasing.HasValue;
 
-        public float? OwnedAltitude(string unitId) => IsAirborne(unitId) ? owned[unitId].Altitude : (float?)null;
+        /// <summary>The requested altitude of an airborne unit (its carrier holds the marked form, <see cref="CarrierValue"/>).</summary>
+        public float? OwnedAltitude(string unitId) => IsAirborne(unitId) ? owned[unitId].Requested : (float?)null;
+
+        /// <summary>
+        /// The carrier value this controller writes for a requested altitude: the requested value with the lowest bit of
+        /// its IEEE-754 representation flipped, one unit in the last place (about 2.4e-7 m at 3 m, far below placement and
+        /// rendering resolution). A writer that assigns the altitude itself (exactly 3 m, say) leaves a different bit
+        /// pattern, so ownership, recognised only by the exact pattern this controller wrote, is not mistaken for that
+        /// write (R3-F3). Defined for the positive finite altitudes the limits allow.
+        /// </summary>
+        public static float CarrierValue(float altitude)
+        {
+            int bits = BitConverter.ToInt32(BitConverter.GetBytes(altitude), 0) ^ 1;
+            return BitConverter.ToSingle(BitConverter.GetBytes(bits), 0);
+        }
 
         public FlightRecord Find(string unitId) => unitId != null && owned.TryGetValue(unitId, out FlightRecord record) ? record : null;
 
@@ -425,10 +447,11 @@ namespace KingmakerFlight.Core
 
         private static void Apply(FlightRecord record, float altitude)
         {
-            record.UnknownWrite = altitude;
+            float carrier = CarrierValue(altitude);
+            record.UnknownWrite = carrier;
             try
             {
-                record.Body.WriteCarrier(altitude);
+                record.Body.WriteCarrier(carrier);
             }
             catch
             {
@@ -436,7 +459,8 @@ namespace KingmakerFlight.Core
                 throw;
             }
 
-            record.Altitude = altitude; // the write completed: only this value is ours from now on
+            record.Altitude = carrier; // the write completed: only this exact value is ours from now on
+            record.Requested = altitude;
             record.UnknownWrite = null;
             try
             {

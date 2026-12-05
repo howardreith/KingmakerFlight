@@ -1166,13 +1166,21 @@ function Invoke-Recovery($lab, [switch] $ReestablishParamsBaseline, [switch] $Ac
             $evidenceDir = [string] $journal.evidence
             $launched = Test-LaunchRecorded $journal
             $baselineFile = if ($evidenceDir) { Join-Path $evidenceDir 'owner-inventory-before.json' } else { $null }
-            $ownerUnchanged = -not ($baselineFile -and (Test-Path -LiteralPath $baselineFile)) -or ((Compare-Inventory (ConvertTo-Inventory (Get-Content -LiteralPath $baselineFile -Raw | ConvertFrom-Json)) (Get-OwnerStateInventory $lab)).Count -eq 0)
-            $unstaged = ($journalState.Source -eq 'current') -and (Test-CopyUnstaged $lab) -and -not $launched -and $ownerUnchanged
+            # Owner equality is measured only against a recorded baseline. Without one (the interruption preceded it) it is
+            # unmeasured: the verified unstaged copy may still be released, and the receipt says the comparison was not made.
+            $baselineRecorded = [bool] ($baselineFile -and (Test-Path -LiteralPath $baselineFile))
+            $ownerUnchanged = if ($baselineRecorded) { (Compare-Inventory (ConvertTo-Inventory (Get-Content -LiteralPath $baselineFile -Raw | ConvertFrom-Json)) (Get-OwnerStateInventory $lab)).Count -eq 0 } else { $null }
+            $unstaged = ($journalState.Source -eq 'current') -and (Test-CopyUnstaged $lab) -and -not $launched -and (-not $baselineRecorded -or $ownerUnchanged)
             if ($unstaged) {
-                [void] (Write-RecoveryReceiptOnce $lab.State (Join-Path $lab.State ('recovered-' + [string] $journal.runId + '.json')) ([ordered]@{ runId = [string] $journal.runId; phase = 'inventory'; journal_source = $journalState.Source; copy_verified_unstaged = $true; launch_recorded = $false; owner_unchanged = $true; recordedUtc = (Get-Date).ToUniversalTime().ToString('o') }) @('runId', 'phase', 'copy_verified_unstaged', 'launch_recorded', 'owner_unchanged'))
+                $receiptRecord = [ordered]@{ runId = [string] $journal.runId; phase = 'inventory'; journal_source = $journalState.Source; copy_verified_unstaged = $true; launch_recorded = $false
+                    baseline_recorded = $baselineRecorded; owner_unchanged = $ownerUnchanged
+                    owner_comparison = $(if ($baselineRecorded) { 'measured: owner state equals the recorded baseline' } else { 'unmeasured: no owner baseline was recorded before the interruption' })
+                    recordedUtc = (Get-Date).ToUniversalTime().ToString('o') }
+                [void] (Write-RecoveryReceiptOnce $lab.State (Join-Path $lab.State ('recovered-' + [string] $journal.runId + '.json')) $receiptRecord @('runId', 'phase', 'copy_verified_unstaged', 'launch_recorded', 'baseline_recorded', 'owner_unchanged'))
                 Remove-Journal $lab
                 $recovered = $true
-                return "Recovered run $($journal.runId) (interrupted before staging; copy verified unstaged; nothing to restore)."
+                $comparison = if ($baselineRecorded) { 'measured: equal to the baseline' } else { 'unmeasured: no baseline was recorded' }
+                return "Recovered run $($journal.runId) (interrupted before staging; copy verified unstaged; nothing to restore; owner comparison $comparison)."
             }
             if (-not (Test-Path -LiteralPath (Join-Path ([string] $journal.evidence) 'owner-inventory-before.json'))) {
                 throw "Run $($journal.runId) is recorded before staging but the copy shows staged changes and no owner baseline exists; the journal is left for inspection."
@@ -1396,7 +1404,10 @@ $script:RequiredChecks = @{
         'interruption precondition (fault)' = 1; 'interruption: a fault during a product write' = 1
         'interruption precondition (foreign)' = 1; 'interruption: a foreign height writer' = 1; 'interruption: the harness''s own foreign write was undone' = 1
         'interruption precondition (area-unload)' = 1; 'interruption: area unload' = 1; 'repeat: five measured' = 1
-        'interruption precondition (handoff)' = 1; 'interruption: a native writer taking over at the same height' = 1
+        'interruption precondition (handoff)' = 1; 'interruption precondition (handoff acquisition)' = 1; 'interruption: a native writer taking over at the same height' = 1
+        'interruption precondition (same-value control)' = 1; 'same-value control: an ordinary landing from 3 m' = 1
+        'interruption precondition (same-value)' = 1; 'interruption precondition (same-value assignment)' = 1
+        'interruption: an unmarked writer assigning exactly the product''s 3 m' = 1; 'same-value cleanup' = 1
         'interruption: the harness''s own cleanup yields to an active native writer' = 1
         'interruption precondition (unload)' = 1; 'interruption: the loader''s registered unload callback refuses while a release is pending' = 1
         'interruption: the pending release completes on the product''s host and a second unload callback succeeds' = 1
@@ -1404,6 +1415,10 @@ $script:RequiredChecks = @{
     }
     's01a-teardown' = [ordered]@{ 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'teardown setup: takeoff confirmed' = 1 }
     's01a-deadline' = [ordered]@{ 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'deadline setup: takeoff confirmed' = 1 }
+    's01a-unload-interrupt' = [ordered]@{
+        'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'unload-interrupt setup: takeoff confirmed' = 1
+        'unload-interrupt setup: the registered unload callback refused while the release is pending' = 1
+    }
     's00-make-fixture' = [ordered]@{
         'product loaded and enabled' = 1; 'fixture: two melee-armed pregenerated characters' = 1; 'fixture: new game entered ordinary play' = 1
         'fixture: two melee-armed humanoids in the party' = 1; 'fixture: one manual save written inside the run profile' = 1
@@ -1420,15 +1435,31 @@ $script:InjectedCountFailure = 'harness injected ownership-count read failure'
 # participant at expiry.
 # The writer evidence of a controlled flight stage: the product's own placement (ForcePlaceAboveGround called by
 # UnitFlightBody.Place) at least once and no other writer of the traced unit in that stage. Returns a problem or $null.
-function Test-StageWriters($Result, [string] $Stage) {
+function Test-StageWriters($Result, [string] $Stage, [int] $Minimum = 1) {
     $writers = Get-OptionalValue $Result @('writerTrace', $Stage)
     $names = if ($writers -is [pscustomobject]) { @($writers.PSObject.Properties.Name) } else { @() }
     $product = 'ForcePlaceAboveGround <- KingmakerFlight.Native.UnitFlightBody.Place'
     $count = if ($names -contains $product) { [int] $writers.$product } else { 0 }
     if ($count -lt 1) { return "writer evidence missing: $Stage placement by UnitFlightBody.Place" }
+    if ($count -lt $Minimum) { return "writer evidence insufficient: $Stage has $count placement(s) by UnitFlightBody.Place for $Minimum accepted change(s)" }
     $others = @($names | Where-Object { $_ -cne $product })
     if ($others.Count -gt 0) { return "writer evidence contradicts the claim: $Stage also written by $($others -join ', ')" }
     return $null
+}
+
+# The labelled sweep altitudes of s01a-elevation (0.5, 1, 1.5, 2, 3, 4, 5, 6, 8 m): each is an accepted altitude change.
+$script:SweepAltitudeCount = 9
+
+# The product placements the persisted sweep trace must hold: one per accepted change, that is every labelled sweep
+# altitude, or the accepted-change count the sweep writer check recorded if that is larger.
+function Get-SweepMinimumPlacements($Checks) {
+    $minimum = $script:SweepAltitudeCount
+    foreach ($check in @($Checks)) {
+        if (-not ([string] (Get-OptionalValue $check @('name'))).StartsWith('sweep: the writer trace shows only the product')) { continue }
+        $accepted = Get-OptionalValue $check @('data', 'acceptedChanges')
+        if ($accepted -is [ValueType] -and [int] $accepted -gt $minimum) { $minimum = [int] $accepted }
+    }
+    return $minimum
 }
 
 # Problems with the harness's in-process isolation record: every required observation present, the Steam upload off and
@@ -1505,6 +1536,20 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if (@(Get-OptionalValue $Result @('teardown', 'countReadFailures') | Where-Object { [string]$_ -eq $script:InjectedCountFailure }).Count -ne 1) { $problems += 'the injected ownership-count failure was not observed' }
             if ((Get-OptionalValue $Result @('teardown', 'productLanded')) -ne $true) { $problems += 'the product landing was not attempted and completed' }
         }
+        elseif ($Scenario -eq 's01a-unload-interrupt') {
+            # R1-F1: the abort came immediately after a refused unload; teardown preserved that refusal, recognised the
+            # inactive product with a live host as a pending unload, let the pending landing finish, settled the unload
+            # with a second callback and verified the final state (inactive, host stopped).
+            if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
+            if ($status -ne 'error' -or -not ([string](Get-OptionalValue $Result @('failure'))).Contains('harness controlled abort immediately after a refused unload')) { $problems += "expected the controlled abort after a refused unload, got '$status'" }
+            $teardown = Get-OptionalValue $Result @('teardown')
+            if ([string] (Get-OptionalValue $teardown @('unloadFirstCallback')) -ne 'refused') { $problems += 'teardown did not preserve the refused first unload callback' }
+            if ([string] (Get-OptionalValue $teardown @('unloadStateAfterAttempt')) -notlike 'refused-pending*') { $problems += 'teardown did not recognise the inactive product with a live host as a pending unload' }
+            if ((Get-OptionalValue $teardown @('pendingReleaseCompletedByHost')) -ne $true) { $problems += 'the pending landing did not finish on the product''s host before the unload was settled' }
+            if ((Get-OptionalValue $teardown @('secondUnloadReturned')) -ne $true) { $problems += 'teardown did not settle the unload with a second callback' }
+            if ((Get-OptionalValue $teardown @('finalProductActive')) -ne $false -or (Get-OptionalValue $teardown @('finalHostRunning')) -ne $false) { $problems += 'the final product state is not inactive with its host stopped' }
+            if ((Get-OptionalValue $teardown @('unloadSettled')) -ne $true) { $problems += 'teardown did not record the unload as settled' }
+        }
         elseif ($Scenario -eq 's00-make-fixture') {
             # A tool run: it needs its own checks and a grounded teardown, not the elevation evidence.
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
@@ -1524,9 +1569,12 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             # The writer evidence for the claim that the product's own placement raised and landed the unit.
             # s01a-elevation also certifies its sweep and the return to 3 m from the persisted trace (only the product's
             # placement), and its idle hold (no writer of the unit at all), whatever its check list says.
+            # The sweep needs at least one product placement per accepted altitude change: every labelled sweep altitude
+            # (the required sweep check accepts nothing less), or more if the harness recorded more accepted changes.
             $stages = if ($Scenario -eq 's01a-elevation') { @('takeoff', 'sweep', 'pre-landing', 'landing') } else { @('takeoff', 'landing') }
             foreach ($stage in $stages) {
-                $problem = Test-StageWriters $Result $stage
+                $minimum = if ($stage -eq 'sweep') { Get-SweepMinimumPlacements $checks } else { 1 }
+                $problem = Test-StageWriters $Result $stage $minimum
                 if ($problem) { $problems += $problem }
             }
             if ($Scenario -eq 's01a-elevation') {

@@ -61,6 +61,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>The loader's unload callback was invoked (its outcome may be a refusal or unknown); see <see cref="unloaded"/>.</summary>
         private bool unloadAttempted;
+
+        /// <summary>The first unload callback's own outcome, preserved for teardown: true, false (refused), or null (it threw).</summary>
+        private bool? unloadFirstReturned;
         /// <summary>Set by the host: brings its deadline forward (the deadline proof).</summary>
         public Action<DateTime> ShortenDeadline;
         private bool recording;
@@ -131,6 +134,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (request.Scenario == "s01a-deadline")
             {
                 yield return AirborneUntilDeadline(flyer);
+                yield break;
+            }
+
+            if (request.Scenario == "s01a-unload-interrupt")
+            {
+                yield return AbortAfterRefusedUnload(flyer);
                 yield break;
             }
 
@@ -248,6 +257,55 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
+        /// Interrupted-unload proof (R1-F1): take off, obstruct the product's placement, invoke the loader's registered
+        /// unload callback exactly as the loader does (it must refuse: the release is pending, the product inactive, its
+        /// host still running), then abort at once, before any second callback. Teardown must preserve that refusal,
+        /// recognise the inactive product with a live host as a pending unload (not a completed shutdown), clear the
+        /// obstruction, let the product's host finish the pending landing, settle the unload with the second callback, and
+        /// verify the final state: product inactive, host stopped, unit grounded, nothing owned.
+        /// </summary>
+        private IEnumerator AbortAfterRefusedUnload(UnitEntityData unit)
+        {
+            WriterTrace.Stage("takeoff");
+            string refusal = product.TryTakeOff(unit, HoldAltitude);
+            yield return Seconds(2f);
+            JObject raised = NativeProbe.Unit(unit, product);
+            stages.Add(new JObject { ["label"] = "raised-before-unload", ["flyer"] = raised });
+            bool airborne = ScenarioChecks.ReachedAltitude(refusal, F(raised["entityAboveSurface"]), HoldAltitude);
+            Check("unload-interrupt setup: takeoff confirmed airborne before the unload", airborne, raised);
+            if (!airborne) yield break;
+            WriterTrace.Stage("interrupt-unload");
+            MethodInfo obstructed = typeof(UnitEntityView).GetMethod(nameof(UnitEntityView.ForcePlaceAboveGround));
+            harmony.Patch(obstructed, new HarmonyMethod(typeof(Obstruction).GetMethod(nameof(Obstruction.Prefix), BindingFlags.Static | BindingFlags.NonPublic)), null);
+            Obstruction.Arm(unit.View);
+            var unload = new JObject { ["callback"] = product.UnloadCallbackName, ["ownedBefore"] = product.OwnedCount };
+            unloadAttempted = true;
+            result["unloadAttempted"] = true;
+            try
+            {
+                unloadFirstReturned = product.InvokeRegisteredUnload();
+                if (unloadFirstReturned == true) ConfirmUnloaded();
+            }
+            catch (Exception exception)
+            {
+                unload["firstError"] = exception.Message;
+            }
+
+            int pending = product.PendingReleaseCount, records = product.OwnedCount;
+            bool active = product.Active, host = product.HostRunning;
+            unload["firstReturned"] = unloadFirstReturned;
+            unload["pendingReleases"] = pending;
+            unload["productRecordsWhilePending"] = records;
+            unload["productActiveWhilePending"] = active;
+            unload["hostRunningWhilePending"] = host;
+            unload["obstructedPlacements"] = Obstruction.Thrown;
+            stages.Add(new JObject { ["label"] = "refused-unload-before-abort", ["unload"] = unload });
+            Check("unload-interrupt setup: the registered unload callback refused while the release is pending",
+                ScenarioChecks.UnloadRefusedWhilePending(unloadFirstReturned, pending, records, active, host), unload);
+            throw new InvalidOperationException("harness controlled abort immediately after a refused unload");
+        }
+
+        /// <summary>
         /// Deadline proof: take off, confirm, then keep the unit airborne until the launcher-given scenario deadline stops
         /// the run; the host records the participant at expiry and runs the teardown before the launcher's outer cutoff.
         /// </summary>
@@ -341,25 +399,31 @@ namespace KingmakerFlight.RuntimeHarness
             if (product != null && flyer != null) Attempt(record, "productLanding", () => record["productLanded"] = product.Land(flyer));
             record["unloaded"] = unloaded;
             record["unloadAttempted"] = unloadAttempted;
-            bool unloadIndeterminate = false;
+            // A refused or failed unload callback: what it left is read from the product's measured activation and host
+            // state, never assumed. Its own outcome is preserved. Inactive with the host still running is a refused,
+            // pending unload (a release still to finish), not a completed shutdown; inactive with the host stopped is a
+            // completed shutdown whose outcome was not observed; still active means the callback had no effect.
+            string unloadState = null;
             if (product != null && unloadAttempted && !unloaded)
             {
-                // A refused or failed unload callback: whether the product is still loaded is read from its measured
-                // activation and host state, never assumed. A product that is no longer active is treated as unloaded.
+                record["unloadFirstCallback"] = unloadFirstReturned == true ? "confirmed" : unloadFirstReturned == false ? "refused" : "unknown (threw or not observed)";
                 Attempt(record, "measureProductAfterUnloadAttempt", () =>
                 {
                     bool active = product.Active, host = product.HostRunning;
                     record["productActiveAfterUnloadAttempt"] = active;
                     record["hostRunningAfterUnloadAttempt"] = host;
-                    unloadIndeterminate = !active;
+                    unloadState = ScenarioChecks.UnloadAttemptState(active, host);
+                    record["unloadStateAfterAttempt"] = unloadState;
                 });
             }
 
-            if (product != null && (unloaded || unloadIndeterminate))
+            bool settleUnload = unloadState == ScenarioChecks.UnloadPending;
+            if (unloadState == ScenarioChecks.UnloadShutDown) ConfirmUnloaded();
+            if (product != null && (unloaded || settleUnload))
             {
-                // The product was unloaded through its registered callback (or is no longer active after one): re-enabling
-                // it would revive an unloaded mod.
-                record["restoreProductActivation"] = unloaded ? "skipped: the product was unloaded" : "skipped: the product is inactive after an unconfirmed unload";
+                // The product was unloaded through its registered callback, or its unload is pending and is settled below:
+                // re-enabling it would revive a mod the loader is unloading.
+                record["restoreProductActivation"] = unloaded ? "skipped: the product was unloaded" : "skipped: a refused unload is pending; it is settled after the pending release";
             }
             else if (product != null)
             {
@@ -397,6 +461,37 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             record["waitedForPendingSeconds"] = waited;
+            if (settleUnload)
+            {
+                // The pending landing had the bounded wait above to finish on the product's own host (the obstruction was
+                // removed first). Only then is the unload settled with the loader's callback, and the final loader and host
+                // state verified: the intended end state of an unload is an inactive product with its host stopped.
+                Attempt(record, "settlePendingUnload", () =>
+                {
+                    int remaining = product.OwnedCount;
+                    record["productRecordsBeforeSettling"] = remaining;
+                    string[] events = product.RecentEvents();
+                    record["pendingReleaseCompletedByHost"] = remaining == 0 && events.Any(e => e.EndsWith("(Unloaded)", StringComparison.Ordinal) && e.Contains(" released "));
+                    bool second = product.InvokeRegisteredUnload();
+                    record["secondUnloadReturned"] = second;
+                    if (second) ConfirmUnloaded();
+                    bool active = product.Active, host = product.HostRunning;
+                    record["finalProductActive"] = active;
+                    record["finalHostRunning"] = host;
+                    string problem = ScenarioChecks.SettledUnloadProblem(remaining, second, active, host);
+                    record["unloadSettled"] = problem == null;
+                    if (problem != null) throw new InvalidOperationException(problem);
+                });
+            }
+            else if (product != null && unloaded)
+            {
+                Attempt(record, "verifyUnloadedState", () =>
+                {
+                    record["finalProductActive"] = product.Active;
+                    record["finalHostRunning"] = product.HostRunning;
+                });
+            }
+
             if (harnessPlacementPending) Attempt(record, "retryHarnessPlacement", () => record["harnessPlacementRetried"] = RestoreHarnessCarrier());
             if (countFailures.Count > 0) record["countReadFailures"] = countFailures;
 
@@ -675,10 +770,13 @@ namespace KingmakerFlight.RuntimeHarness
             // cleanup only a part this step creates; an existing part and its carrier are left alone).
             float? ownedAtHandoff = product.OwnedAltitude(reloaded);
             bool partAbsent = reloaded.Get<UnitPartInPit>() == null;
-            bool acquisitionReady = Game.Instance.IsPaused && ownedAtHandoff.HasValue && ownedAtHandoff.Value == handoffValue && partAbsent;
+            // The product reports the requested altitude; its carrier holds that altitude's marked form (one unit in the
+            // last place away), so the carrier is compared within that margin and recorded bit for bit.
+            bool acquisitionReady = Game.Instance.IsPaused && ownedAtHandoff.HasValue && ownedAtHandoff.Value == HoldAltitude && Math.Abs(handoffValue - HoldAltitude) <= 1e-5f && partAbsent;
             handoff["ownedAltitudeAtHandoff"] = ownedAtHandoff;
+            handoff["carrierAtHandoffBits"] = Bits(handoffValue);
             handoff["pitPartAbsentBeforeAcquisition"] = partAbsent;
-            Check("interruption precondition (handoff acquisition): paused, owned by the product at the carrier value, no pit part present", acquisitionReady, handoff);
+            Check("interruption precondition (handoff acquisition): paused, owned by the product at 3 m with its carrier value, no pit part present", acquisitionReady, handoff);
             if (!acquisitionReady) yield break;
             WriterTrace.Stage("interrupt-handoff");
             // From here the 3 m value belongs to the harness's writer: its cleanup may undo exactly that value, nothing else.
@@ -745,6 +843,7 @@ namespace KingmakerFlight.RuntimeHarness
                     unloadAttempted = true; // from here the product may be unloaded: teardown reconciles from its measured state
                     result["unloadAttempted"] = true;
                     firstReturned = product.InvokeRegisteredUnload();
+                    unloadFirstReturned = firstReturned;
                     if (firstReturned == true) ConfirmUnloaded();
                 }
                 catch (Exception exception)
