@@ -129,11 +129,9 @@ namespace KingmakerFlight.RuntimeHarness
             EnableTurnBased();
             StartCombat(melee, flyer);
             StartCombat(ranged, flyer);
-            for (float w = 0f; w < 20f && !TurnBasedReady(); w += 0.1f)
-            {
-                if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
-                yield return new WaitForSecondsRealtime(0.1f);
-            }
+            var wait = new JArray();
+            setup["turnBasedWait"] = wait;
+            yield return WaitForTurnBased(45f, wait);
 
             bool started = TurnBasedReady() && product.OwnedCount == 0;
             Check("movement setup: native turn-based combat started with the flyer grounded", started, setup);
