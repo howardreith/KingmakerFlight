@@ -23,9 +23,13 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string Directory { get; }
 
+        /// <summary>
+        /// Appends one timeline entry. The entry is a copy: the caller's object (often a record kept in the run result, such
+        /// as the window-input record with its own "kind") is never changed.
+        /// </summary>
         public void Event(string kind, JObject data)
         {
-            data = data ?? new JObject();
+            data = data == null ? new JObject() : (JObject)data.DeepClone();
             data["t"] = DateTime.UtcNow.ToString("o");
             data["frame"] = Time.frameCount;
             data["kind"] = kind;
