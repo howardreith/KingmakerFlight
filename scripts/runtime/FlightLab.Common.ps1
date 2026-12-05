@@ -998,6 +998,10 @@ function Complete-RuntimeRelease($lab, $held, [bool] $Succeeded) {
 # difference record. Later comparisons are recorded separately. Returns the restoration record; 'clean' requires no
 # difference at all, an empty Mods folder and restored loader settings; 'owner_matches_baseline' reports whether the
 # owner's state currently equals the baseline. -FailAfterSnapshot is a test hook (interruption after the evidence).
+# The own-game identity check used by the restoration wait (pid and recorded start time); replaceable by the self-tests
+# to present controlled process observations.
+$script:OwnGameIdentityProbe = { param([int] $ProcessId, [string] $StartUtc) Test-ProcessStartMatches $ProcessId $StartUtc }
+
 function Complete-Restoration($lab, $journal, [switch] $FailAfterSnapshot, $Reservation = $null) {
     # Still holding the reservation, with no game process and no sibling transaction, while the owner's state is compared.
     # Contention seen while waiting is kept: it fails the run even if it clears before the comparison.
@@ -1012,10 +1016,10 @@ function Complete-Restoration($lab, $journal, [switch] $FailAfterSnapshot, $Rese
     $observed = @()
     $wait = (Get-Date).AddSeconds(30)
     while ((Get-Date) -lt $wait) {
-        if ($own -gt 0 -and -not ($ownStart -and (Test-ProcessStartMatches $own $ownStart))) { $own = 0 }
+        if ($own -gt 0 -and -not ($ownStart -and (& $script:OwnGameIdentityProbe $own $ownStart))) { $own = 0 }
         $now = Get-Contention $lab $own $Reservation
         # Re-checked after the poll: a pid replaced during it is counted, not exempted.
-        if ($own -gt 0 -and -not (Test-ProcessStartMatches $own $ownStart)) { $own = 0; $now = Get-Contention $lab 0 $Reservation }
+        if ($own -gt 0 -and -not (& $script:OwnGameIdentityProbe $own $ownStart)) { $own = 0; $now = Get-Contention $lab 0 $Reservation }
         $ownAlive = $own -gt 0
         if ($now.Count -eq 0 -and -not $ownAlive) { break }
         $observed += @($now | Where-Object { $observed -notcontains $_ })
