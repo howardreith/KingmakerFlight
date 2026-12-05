@@ -61,8 +61,12 @@ namespace KingmakerFlight.Tests
         /// <summary>Runs once, after a placement throws: lets a test model another writer acting in that gap.</summary>
         public System.Action AfterFailedPlacement { get; set; }
 
+        /// <summary>The native setter hook: sees every carrier write, the controller's own and any other writer's.</summary>
+        public System.Action<string, float> SetterHook { get; set; }
+
         public void WriteCarrier(float metres)
         {
+            SetterHook?.Invoke(Id, metres);
             if (FailWritesAfterEffect > 0)
             {
                 FailWritesAfterEffect--;
@@ -101,6 +105,13 @@ namespace KingmakerFlight.Tests
         {
             nativeHeight = metres;
             Elevation = Surface + metres;
+        }
+
+        /// <summary>Another writer's plain assignment through the setter, which the hook sees (no placement).</summary>
+        public void HookedAssignment(float metres)
+        {
+            SetterHook?.Invoke(Id, metres);
+            nativeHeight = metres;
         }
 
         public bool Grounded => System.Math.Abs(nativeHeight) < 1e-6f && System.Math.Abs(Elevation - Surface) < 1e-6f;
@@ -688,10 +699,11 @@ namespace KingmakerFlight.Tests
             Assert.Equal(0, controller.OwnedCount, "both relinquished");
         }
 
-        public static void AWriterCopyingFlightsExactMarkedValueIsStillTreatedAsFlights()
+        public static void WithoutTheSetterHookACopyBackOfFlightsMarkedValueCannotBeToldApart()
         {
-            // The stated residual limit: a writer that writes back the carrier's own bit pattern (a read-and-write-back,
-            // which leaves the carrier unchanged) cannot be told from Flight's value by the value alone.
+            // By the value alone (no setter hook report), a writer that writes back the carrier's own bit pattern (a
+            // read-and-write-back, which leaves the carrier unchanged) cannot be told from Flight's value; this is why
+            // takeoff needs the hook (FlightApi refuses flight while it is not ready).
             var body = new FakeBody("ranger", surface: 2f);
             var controller = NewController();
             controller.TryTakeOff(body, 3f);
@@ -700,6 +712,93 @@ namespace KingmakerFlight.Tests
             Assert.Equal(1, controller.OwnedCount, "still owned");
             Assert.True(controller.Land(body), "landing restores the baseline");
             Assert.Equal(0f, body.NativeHeight, "baseline restored");
+        }
+
+        private static FakeBody Hooked(FlightController controller, string id, float surface)
+        {
+            var body = new FakeBody(id, surface);
+            body.SetterHook = controller.ObserveCarrierWrite;
+            return body;
+        }
+
+        public static void ACopyBackOfFlightsExactMarkedValueSeenByTheSetterHookIsYieldedTo()
+        {
+            // R3-F3, the exact-bits case: another writer reads the carrier and writes the same bits back.
+            var events = new List<FlightEvent>();
+            var controller = NewController(events);
+            var body = Hooked(controller, "ranger", 2f);
+            controller.TryTakeOff(body, 3f);
+            Assert.Equal(0, controller.ForeignWritesObserved, "Flight's own takeoff write is not reported as foreign");
+            int writes = body.Writes, placements = body.Placements;
+            float marked = body.NativeHeight;
+
+            body.HookedAssignment(body.NativeHeight);
+            controller.Tick();
+
+            Assert.Equal(1, controller.ForeignWritesObserved, "the copy-back was observed");
+            Assert.Equal(0, controller.OwnedCount, "ownership relinquished on the next tick");
+            Assert.True(!controller.Land(body), "a later landing has nothing to restore");
+            Assert.Equal(marked, body.NativeHeight, "the copied-back bits survive");
+            Assert.Equal(writes, body.Writes, "no carrier write");
+            Assert.Equal(placements, body.Placements, "no placement");
+            Assert.Contains("a write by another writer was observed", events[events.Count - 1].Detail, "recorded as an observed takeover");
+        }
+
+        public static void AnIndependentWriteOfTheExactMarkedBitsIsYieldedToByLandAndSetAltitude()
+        {
+            var controller = NewController();
+            var landing = Hooked(controller, "ranger", 2f);
+            var adjusting = Hooked(controller, "valerie", 1f);
+            controller.TryTakeOff(landing, 3f);
+            controller.TryTakeOff(adjusting, 2f);
+            int landingWrites = landing.Writes, landingPlacements = landing.Placements, adjustingWrites = adjusting.Writes;
+
+            // Before any tick: the landing request and the altitude change must see the observed writes themselves.
+            landing.HookedAssignment(FlightController.CarrierValue(3f));
+            adjusting.HookedAssignment(FlightController.CarrierValue(2f));
+
+            Assert.True(!controller.Land(landing), "Flight did not restore over the foreign marked bits");
+            Assert.True(controller.TrySetAltitude(adjusting, 4f) != null, "an altitude change over them is refused");
+            Assert.Equal(FlightController.CarrierValue(3f), landing.NativeHeight, "landing: the foreign value survives");
+            Assert.Equal(landingWrites, landing.Writes, "landing: no write");
+            Assert.Equal(landingPlacements, landing.Placements, "landing: no placement");
+            Assert.Equal(adjustingWrites, adjusting.Writes, "adjusting: no write");
+            Assert.Equal(0, controller.OwnedCount, "both relinquished");
+        }
+
+        public static void FlightsOwnWritesAndWritesOnUnitsItDoesNotOwnAreNotForeign()
+        {
+            var controller = NewController();
+            var flyer = Hooked(controller, "ranger", 2f);
+            var other = Hooked(controller, "valerie", 1f);
+            controller.TryTakeOff(flyer, 3f);
+            controller.TrySetAltitude(flyer, 5f);
+            other.HookedAssignment(1.5f); // another writer on a unit Flight does not own
+            controller.Tick();
+            Assert.Equal(0, controller.ForeignWritesObserved, "no foreign write on an owned unit");
+            Assert.Equal(1, controller.OwnedCount, "still owned");
+            Assert.True(controller.Land(flyer), "the ordinary landing restores the ground");
+            Assert.True(flyer.Grounded, "grounded by Flight's placement");
+            Assert.Equal(0, controller.ForeignWritesObserved, "the restore write is Flight's own");
+        }
+
+        public static void AnObservedWriteOfTheBaselineDuringAPendingPlacementIsYieldedTo()
+        {
+            // The restore wrote the baseline, the placement waits for a view, and another writer assigns 0 (exactly the
+            // restored value): the pending placement must not be completed over it.
+            var events = new List<FlightEvent>();
+            var controller = NewController(events);
+            var body = Hooked(controller, "ranger", 2f);
+            controller.TryTakeOff(body, 3f);
+            body.HasView = false;
+            Assert.True(!controller.Land(body), "the landing is pending without a view");
+            int placements = body.Placements;
+            body.HookedAssignment(0f);
+            body.HasView = true;
+            controller.Tick();
+            Assert.Equal(0, controller.OwnedCount, "relinquished");
+            Assert.Equal(placements, body.Placements, "no placement over the observed write");
+            Assert.Contains("before placement", events[events.Count - 1].Detail, "recorded as taken before placement");
         }
 
         public static void ANativeWriterAtFlightsOwnValueIsYieldedToWithoutWriting()

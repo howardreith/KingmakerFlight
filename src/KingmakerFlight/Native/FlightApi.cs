@@ -69,9 +69,34 @@ namespace KingmakerFlight.Native
             return true;
         }
 
-        /// <summary>Null on success, otherwise why nothing was changed.</summary>
+        /// <summary>Whether every carrier write is attributed (the setter hook installed with inlining disabled).</summary>
+        public static bool CarrierHookReady => CarrierWriteHook.Ready;
+
+        /// <summary>The setter hook's installation outcome.</summary>
+        public static string CarrierHookStatus => CarrierWriteHook.Status;
+
+        /// <summary>Setter calls the hook saw (any unit, any writer, Flight's own included).</summary>
+        public static int CarrierHookCalls => CarrierWriteHook.CallsObserved;
+
+        /// <summary>Carrier writes by other writers observed on owned units.</summary>
+        public static int ForeignWritesObserved => Controller?.ForeignWritesObserved ?? 0;
+
+        /// <summary>
+        /// Null on success, otherwise why nothing was changed. Refused while the carrier's setter hook is not ready: without
+        /// it a foreign write of exactly the carrier's value could not be attributed.
+        /// </summary>
         public static string TryTakeOff(UnitEntityData unit, float altitude) =>
-            Guarded(() => !Active ? "flight is disabled" : unit == null ? "no unit" : Controller.TryTakeOff(new UnitFlightBody(unit), altitude));
+            Guarded(() => !Active ? "flight is disabled"
+                : !CarrierWriteHook.Ready ? "flight is unavailable: carrier writes cannot be attributed (" + CarrierWriteHook.Status + ")"
+                : unit == null ? "no unit" : Controller.TryTakeOff(new UnitFlightBody(unit), altitude));
+
+        /// <summary>The setter hook's report of a carrier write (any unit, any writer); see FlightController.ObserveCarrierWrite.</summary>
+        internal static void ObserveCarrierWrite(UnitEntityData unit, float value)
+        {
+            FlightController controller = Controller;
+            if (controller == null || unit == null || controller.OwnedCount == 0) return;
+            controller.ObserveCarrierWrite(unit.UniqueId, value);
+        }
 
         public static string TrySetAltitude(UnitEntityData unit, float altitude) =>
             Guarded(() => !Active ? "flight is disabled" : unit == null ? "no unit" : Controller.TrySetAltitude(Find(unit), altitude));

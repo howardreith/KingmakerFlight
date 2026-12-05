@@ -105,6 +105,14 @@ namespace KingmakerFlight.Core
         /// </summary>
         internal float? ObservedBeforeRestore { get; set; }
 
+        /// <summary>
+        /// The value of the first carrier write by another writer observed while this record existed (reported by the
+        /// native setter hook through <see cref="FlightController.ObserveCarrierWrite"/>), whatever value it wrote: a
+        /// copy-back of the carrier's own value, or exactly the marked value this controller wrote, included. Once set,
+        /// the carrier is never again treated as ours: nothing is written or placed for this unit.
+        /// </summary>
+        public float? ForeignWriteSeen { get; internal set; }
+
         /// <summary>A write or placement of this controller failed; the unit is released as a fault.</summary>
         public bool Faulted { get; internal set; }
 
@@ -122,9 +130,17 @@ namespace KingmakerFlight.Core
         /// </summary>
         internal bool HoldsOurValue(float native)
         {
+            // An observed write by another writer settles it, even when it left exactly our value (a copy-back).
+            if (ForeignWriteSeen.HasValue) return false;
             float before = ObservedBeforeRestore ?? Altitude;
             return native == before || (UnknownWrite.HasValue && native == UnknownWrite.Value);
         }
+
+        /// <summary>How another writer's hold on the carrier was recognised, for the release event.</summary>
+        internal string ForeignDetail(float native) =>
+            ForeignWriteSeen.HasValue
+                ? native.ToString("0.###") + "; a write by another writer was observed (" + ForeignWriteSeen.Value.ToString("0.###") + ")"
+                : native.ToString("0.###");
     }
 
     public sealed class FlightEvent
@@ -205,6 +221,40 @@ namespace KingmakerFlight.Core
         }
 
         public FlightRecord Find(string unitId) => unitId != null && owned.TryGetValue(unitId, out FlightRecord record) ? record : null;
+
+        /// <summary>Carrier writes by other writers observed on owned units (the setter hook's reports, ours excluded).</summary>
+        public int ForeignWritesObserved { get; private set; }
+
+        // True only while this controller's own carrier write is in progress: the setter hook's report of it is ours.
+        private bool writingCarrier;
+
+        /// <summary>
+        /// Reports a carrier write, as the native setter hook sees every call to it. A write made while this controller
+        /// is not writing, on a unit it owns, is another writer's, whatever value it wrote (a copy-back of the carrier's
+        /// own value, or exactly the marked value of ours, included): the record is marked and from then on the carrier
+        /// is never treated as ours, so the next tick, landing or release relinquishes ownership without a write or a
+        /// placement. Writes on units this controller does not own, and its own writes, are ignored.
+        /// </summary>
+        public void ObserveCarrierWrite(string unitId, float value)
+        {
+            if (writingCarrier || unitId == null || !owned.TryGetValue(unitId, out FlightRecord record)) return;
+            ForeignWritesObserved++;
+            if (!record.ForeignWriteSeen.HasValue) record.ForeignWriteSeen = value;
+        }
+
+        /// <summary>This controller's own carrier write, recognised as such by <see cref="ObserveCarrierWrite"/>.</summary>
+        private void WriteOwn(IFlightBody body, float value)
+        {
+            writingCarrier = true;
+            try
+            {
+                body.WriteCarrier(value);
+            }
+            finally
+            {
+                writingCarrier = false;
+            }
+        }
 
         /// <summary>Raises a grounded unit. Returns null on success, otherwise why it was refused (nothing written).</summary>
         public string TryTakeOff(IFlightBody body, float altitude)
@@ -352,7 +402,7 @@ namespace KingmakerFlight.Core
             {
                 // Another writer (for example a jump/flight ability or a pit) took the carrier: never fight it.
                 owned.Remove(record.Body.Id);
-                Raise(record.Body.Id, "released", record.Altitude, ReleaseReason.ForeignWriter + " wrote " + native.ToString("0.###"));
+                Raise(record.Body.Id, "released", record.Altitude, ReleaseReason.ForeignWriter + " wrote " + record.ForeignDetail(native));
                 return false;
             }
 
@@ -391,7 +441,7 @@ namespace KingmakerFlight.Core
                 if (!record.HoldsOurValue(native))
                 {
                     owned.Remove(body.Id);
-                    Raise(body.Id, "released", record.Altitude, reason + "; carrier held by another writer (" + native.ToString("0.###") + "), left unchanged");
+                    Raise(body.Id, "released", record.Altitude, reason + "; carrier held by another writer (" + record.ForeignDetail(native) + "), left unchanged");
                     return ReleaseOutcome.Yielded;
                 }
 
@@ -401,7 +451,7 @@ namespace KingmakerFlight.Core
                 record.UnknownWrite = record.Baseline;
                 try
                 {
-                    body.WriteCarrier(record.Baseline);
+                    WriteOwn(body, record.Baseline);
                 }
                 catch (Exception exception)
                 {
@@ -422,11 +472,12 @@ namespace KingmakerFlight.Core
             }
 
             float current = body.NativeHeight;
-            if (current != record.Altitude)
+            if (current != record.Altitude || record.ForeignWriteSeen.HasValue)
             {
-                // Another writer took the carrier while placement was pending: its value and placement are its own.
+                // Another writer took the carrier while placement was pending (a different value, or an observed write of
+                // any value, the baseline included): its value and placement are its own.
                 owned.Remove(body.Id);
-                Raise(body.Id, "released", record.Altitude, reason + "; carrier taken by another writer (" + current.ToString("0.###") + ") before placement, left unchanged");
+                Raise(body.Id, "released", record.Altitude, reason + "; carrier taken by another writer (" + record.ForeignDetail(current) + ") before placement, left unchanged");
                 return ReleaseOutcome.Yielded;
             }
 
@@ -445,13 +496,13 @@ namespace KingmakerFlight.Core
             return ReleaseOutcome.Restored;
         }
 
-        private static void Apply(FlightRecord record, float altitude)
+        private void Apply(FlightRecord record, float altitude)
         {
             float carrier = CarrierValue(altitude);
             record.UnknownWrite = carrier;
             try
             {
-                record.Body.WriteCarrier(carrier);
+                WriteOwn(record.Body, carrier);
             }
             catch
             {

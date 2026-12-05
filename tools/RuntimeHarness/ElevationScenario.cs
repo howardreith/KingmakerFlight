@@ -94,6 +94,8 @@ namespace KingmakerFlight.RuntimeHarness
             WriterTrace.Install(harmony);
             result["product"] = new JObject { ["version"] = product.Version, ["assemblySha256"] = Evidence.Sha256(product.Assembly.Location), ["active"] = product.Active };
             Check("product loaded and enabled", product.Active, null);
+            result["product"]["carrierHook"] = new JObject { ["ready"] = product.CarrierHookReady, ["status"] = product.CarrierHookStatus };
+            Check("product carrier write hook ready: setter prefix installed with inlining disabled", product.CarrierHookReady, result["product"]["carrierHook"]);
             if (request.Scenario == "s00-make-fixture")
             {
                 // Fixture tool: no fixture is loaded; a new vanilla game is started and saved inside the run profile.
@@ -957,11 +959,33 @@ namespace KingmakerFlight.RuntimeHarness
                 ScenarioChecks.OrdinaryLandingControl(controlLanded, F(controlAfter["flyHeight"]), F(controlAfter["entityAboveSurface"]), controlOwned,
                     ScenarioChecks.WriterCount(controlWriters, ScenarioChecks.ProductPlacement)), control);
 
-            WriterTrace.Stage("same-value-takeoff");
+            // Three foreign writers, each a direct UnitEntityData.FlyHeight assignment by the harness (no product call, no
+            // pit part, no ability): exactly the requested 3 m (unmarked); a copy-back of the carrier's own current bits
+            // (read, then written back unchanged); and an independent write of exactly the product's marked bits.
+            yield return ForeignAssignment(unit, "same-value", "interruption: an unmarked writer assigning exactly the product's 3 m is never overridden; ownership is relinquished without a write or placement",
+                "unmarked: exactly the requested 3 m", u => HoldAltitude);
+            yield return ForeignAssignment(unit, "copy-back", "interruption: a writer copying back the product's exact carrier bits is never overridden; ownership is relinquished without a write or placement",
+                "copy-back: the carrier's own current value read and written back unchanged", u => u.FlyHeight);
+            yield return ForeignAssignment(unit, "marked-bits", "interruption: an independent write of exactly the product's marked carrier bits is never overridden; ownership is relinquished without a write or placement",
+                "independent: the product's marked bits for 3 m, computed by the harness", u => ScenarioChecks.ProductMarkedCarrier(HoldAltitude));
+        }
+
+        /// <summary>
+        /// One foreign assignment while the product owns the unit at 3 m (stages "{label}-takeoff", "{label}-handoff",
+        /// "{label}-cleanup"). Admission (the shared guard) is read in the same frame as the assignment, before anything is
+        /// written. Recorded: the foreign value (bits) and its read-back, the product's setter-hook calls and observed
+        /// foreign writes across the assignment, ownership after the assignment and after the landing request, the landing
+        /// request's result, the final carrier (bits), the product's events and every placement traced from the
+        /// assignment on. The product must observe the write, leave the foreign value in place, own nothing and place
+        /// nothing.
+        /// </summary>
+        private IEnumerator ForeignAssignment(UnitEntityData unit, string label, string checkName, string writerKind, Func<UnitEntityData, float> foreignValue)
+        {
+            WriterTrace.Stage(label + "-takeoff");
             bool ready = false;
-            yield return Airborne(unit, HoldAltitude, "same-value", ok => ready = ok);
+            yield return Airborne(unit, HoldAltitude, label, ok => ready = ok);
             if (!ready) yield break;
-            var handoff = new JObject();
+            var handoff = new JObject { ["variant"] = writerKind };
             int eventsBefore = product.RecentEvents().Length;
             int ownedBefore = product.OwnedCount;
             // Admission, read in the same frame as the assignment and before it changes anything (the shared guard): owned
@@ -984,16 +1008,22 @@ namespace KingmakerFlight.RuntimeHarness
             handoff["paused"] = Game.Instance.IsPaused;
             handoff["admission"] = admissionRefusal == null ? "admitted" : "refused: " + admissionRefusal + "; carrier, parts and placement left untouched";
             bool precondition = admissionRefusal == null;
-            Check("interruption precondition (same-value assignment): owned by the product at 3 m with exactly its marked carrier bits, no native-writer marker", precondition, handoff);
+            Check("interruption precondition (" + label + " assignment): owned by the product at 3 m with exactly its marked carrier bits, no native-writer marker", precondition, handoff);
             if (!precondition) yield break;
 
-            WriterTrace.Stage("same-value-handoff");
-            // From here exactly 3 m belongs to the harness's writer: its cleanup may undo exactly that value, nothing else.
-            harnessCarrierWrite = HoldAltitude;
-            unit.FlyHeight = HoldAltitude;
+            WriterTrace.Stage(label + "-handoff");
+            int hookCallsBefore = product.CarrierHookCalls;
+            int foreignBefore = product.ForeignWritesObserved;
+            float value = foreignValue(unit);
+            // From here this exact value belongs to the harness's writer: its cleanup may undo exactly that value, nothing else.
+            harnessCarrierWrite = value;
+            unit.FlyHeight = value;
             float assigned = unit.FlyHeight;
+            int hookCalls = product.CarrierHookCalls - hookCallsBefore;
+            int foreignObserved = product.ForeignWritesObserved - foreignBefore;
             handoff["foreignAssignment"] = new JObject { ["writer"] = "runtime harness, direct UnitEntityData.FlyHeight assignment (no product call, no pit part, no ability)",
-                ["value"] = HoldAltitude, ["bits"] = Bits(HoldAltitude), ["readBack"] = assigned, ["readBackBits"] = Bits(assigned), ["frame"] = Time.frameCount };
+                ["kind"] = writerKind, ["value"] = value, ["bits"] = Bits(value), ["readBack"] = assigned, ["readBackBits"] = Bits(assigned), ["frame"] = Time.frameCount,
+                ["productHookCalls"] = hookCalls, ["productForeignWritesObserved"] = foreignObserved };
             for (int frame = 0; frame < 5; frame++) yield return null;
             yield return Seconds(0.5f);
             markerAbsent &= !NativeProbe.NativeWriterActive(unit);
@@ -1006,7 +1036,7 @@ namespace KingmakerFlight.RuntimeHarness
             markerAbsent &= !NativeProbe.NativeWriterActive(unit);
             float carrierFinal = unit.FlyHeight;
             int ownedFinal = product.OwnedCount;
-            Dictionary<string, int> writers = WriterTrace.Counts("same-value-handoff");
+            Dictionary<string, int> writers = WriterTrace.Counts(label + "-handoff");
             int placements = ScenarioChecks.WriterCount(writers, ScenarioChecks.ProductPlacement);
             string[] events = product.RecentEvents();
             handoff["landReturned"] = landReturned;
@@ -1018,18 +1048,22 @@ namespace KingmakerFlight.RuntimeHarness
             handoff["nativeWriterMarkerAbsentThroughout"] = markerAbsent;
             handoff["productEvents"] = new JArray(events.Skip(Math.Min(eventsBefore, events.Length)));
             handoff["after"] = NativeProbe.Unit(unit, product);
-            stages.Add(new JObject { ["label"] = "same-value-handoff", ["handoff"] = handoff });
-            Check("interruption: an unmarked writer assigning exactly the product's 3 m is never overridden; ownership is relinquished without a write or placement",
-                ScenarioChecks.SameValueHandoffYielded(ownedBefore, markerAbsent, HoldAltitude, assigned, ownedAfterAssignment, landReturned, carrierFinal, ownedFinal, placements), handoff);
+            stages.Add(new JObject { ["label"] = label + "-handoff", ["handoff"] = handoff });
+            Check(checkName, ScenarioChecks.SameValueHandoffYielded(ownedBefore, markerAbsent, value, assigned, foreignObserved, ownedAfterAssignment, landReturned, carrierFinal, ownedFinal, placements), handoff);
 
             // The harness undoes exactly its own value (any other value is left alone), and the product is grounded again.
-            WriterTrace.Stage("same-value-cleanup");
-            bool cleaned = RestoreHarnessCarrier();
-            if (!cleaned && product.OwnedCount > 0) product.Land(unit); // the product kept the unit (the defect): its own landing grounds it
+            WriterTrace.Stage(label + "-cleanup");
+            bool cleaned = product.OwnedCount == 0 && RestoreHarnessCarrier(); // never over a unit the product still owns
+            if (!cleaned)
+            {
+                harnessCarrierWrite = null;
+                if (product.OwnedCount > 0) product.Land(unit); // the product kept the unit (the defect): its own landing grounds it
+            }
+
             yield return Seconds(0.5f);
             JObject after = NativeProbe.Unit(unit, product);
-            stages.Add(new JObject { ["label"] = "same-value-cleanup", ["harnessRestored"] = cleaned, ["after"] = after });
-            Check("same-value cleanup: the unit is grounded and unowned afterwards", ScenarioChecks.Grounded(F(after["flyHeight"]), F(after["entityAboveSurface"])) && product.OwnedCount == 0, after);
+            stages.Add(new JObject { ["label"] = label + "-cleanup", ["harnessRestored"] = cleaned, ["after"] = after });
+            Check(label + " cleanup: the unit is grounded and unowned afterwards", ScenarioChecks.Grounded(F(after["flyHeight"]), F(after["entityAboveSurface"])) && product.OwnedCount == 0, after);
         }
 
         private static string Bits(float value) => ScenarioChecks.BitsHex(value);
