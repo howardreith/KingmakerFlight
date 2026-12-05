@@ -208,3 +208,20 @@ Reduced DATA stills (960 px, captioned with run, stage, commit and product DLL) 
 Limitation: the throne room's pillars partly occlude the flyer in the raised stills (the raised model shows as the
 engine's occlusion silhouette); the measurements, not the framing, establish the elevation. Visual acceptance of the
 hover presentation remains the owner's.
+
+## Round-4 head on DATA (2026-12-05)
+
+The round-4 corrections (harness preconditions, cleanup retry, unload bookkeeping, the shared pause sequence, the
+stricter verdict) were run natively on `cc93a1f` (product DLL `0890cd05…`) in the isolated DATA copy:
+
+| Run | Scenario | Verdict |
+|---|---|---|
+| `20261205T022503Z` | s01a-elevation | passed: 35 of 35 checks; window-message input pass (toggle and back settled, no undo needed); summary `final` |
+| `20261205T022645Z` | s01a-teardown | passed: controlled abort, both injected failures observed, product landing completed |
+| `20261205T022721Z` | s01a-deadline | passed: deadline stop with the participant airborne, grounded teardown |
+
+The elevation run includes the new handoff-acquisition precondition (paused, owned at the carrier value, no pit part
+present), the harness cleanup yielding to the native writer, the refused-then-completed loader unload (teardown recorded
+the unload only after the second callback confirmed it), and the persisted writer trace the verdict now certifies:
+sweep 9 and return-to-3 m 1 placements, all by `UnitFlightBody.Place`, and no writer during the idle hold. Every run
+released its Flight lock and reservation; owner profile, registry, Steam mirror and live install were unchanged.
