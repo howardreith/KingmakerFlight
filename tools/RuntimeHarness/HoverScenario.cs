@@ -273,7 +273,7 @@ namespace KingmakerFlight.RuntimeHarness
             var neutral = new JObject();
             combat["neutrality"] = neutral;
             float reachOn = GeometryUtils.MechanicsDistance(flyer.Position, target.Position);
-            // The engine's own reach decision (IsReach, both ways) at 0.5 m and, after the climb, at 1.5 m: nearer the limit.
+            // The engine's own reach decision (IsReach, both ways) at 0.5 m and, after the climb, at 1.5 m.
             neutral["reachWithStanceLow"] = NativeProbe.Reach(flyer, target);
             float cooldownBeforeOn = flyer.CombatState.Cooldown.MoveAction;
             CommandOutcome climbOn = Outcome(flyer, "ascend", neutral, "climbWithStance");

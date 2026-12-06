@@ -35,30 +35,45 @@ unsupported.
 
 ## Native evidence
 
-Run `20261206T200034Z-s03-hover-open`, on head `da7ff85` (product DLL `52493c55…`), in ThornRiverCamp at the qualified
-open spot, passed 16/16. The flyer is a Human Fighter with the vanilla `FeatureWingsDraconicRed`, granted in the isolated
-copy. Everything was measured on every captured frame after the stance was applied.
+Run `20261206T205701Z-s03-hover-open`, on head `9d388f1` (product DLL `0c31122d…`), in ThornRiverCamp at the qualified
+open spot, passed 16/16 with a clean verdict. The flyer is a Human Fighter with the vanilla `FeatureWingsDraconicRed`,
+granted in the isolated copy. Everything was measured on every captured frame after the stance was applied, and each
+clip's per-frame record is saved beside it in the run's evidence.
 
 | Phase | Feet above the floor | Knee bend | Feet relative to hips | Legs relative to pelvis |
 |---|---|---|---|---|
-| Grounded idle | 0.095–0.098 m | 18° | — | — |
+| Grounded idle | 0.098 m | 23° | — | — |
 | Hover idle at 0.5 m, stance on | 0.649–0.653 m | 45° | trailing by 0.111 m | still to 0.002 m |
 | Hover idle at 0.5 m, stance off | 0.601 m | 17° | 0.085 m ahead | — |
-| Travel 3 m out and back at 0.5 m | 0.55–0.65 m | 45° | trailing | at most 0.059 m: no walk cycle |
-| Attack at 0.5 m (combat crouch, pelvis lifted) | 0.55 m | 45° | trailing | — |
-| After landing | 0.099–0.100 m | — | not trailing | stance released (`not posed`) |
+| Travel 2.96 m out and back (to 0.006 m) at 0.5 m | 0.55–0.65 m, each direction | 45° | trailing | at most 0.059 m: no walk cycle |
+| Attack at 0.5 m (15 swing frames and the strike frame; combat crouch, pelvis lifted) | 0.55 m | 45° | trailing | — |
+| After landing | 0.100–0.101 m | — | not trailing | stance released (`not posed`) |
+
+In combat the stance's status lists seven colliders and one kinematic body:
+- the six cape colliders, on the `ClothCollider` layer;
+- the drawn weapon's collider, on the `Unit` layer.
+
+All of them follow the bones, and the mechanics below are unchanged.
 
 Mechanics with the stance on and off:
 - **Height and position:** entity and view positions identical, and the carrier's exact bits identical (the marked
   0.5 m value).
-- **Reach:** distance to the target 1.300 m both ways.
+- **Reach:** the engine's own `IsReach` in both directions is true, with distance 1.30 m against a limit of 1.61 m, at
+  0.5 m and at 1.5 m, both ways. At this horizontal spacing the engine's mechanics distance doesn't change with the
+  1 m climb.
 - **Movement:** a 1 m climb charged 0.492 s both ways, by the product and by the engine's own move cooldown.
 
-The attack started and its rule fired (a hit at 1.30 m).
+The attack started and its rule fired (a hit).
+
+Earlier runs on this PR record the problems found on the way:
+- the stance refused for the cape colliders (`203111Z`, `203606Z`);
+- the drawn weapon's kinematic body switching the stance off mid-attack (`204146Z`);
+- the camera drifting off the flyer (`203606Z`–`204806Z`);
+- two renamed checks the runner still required by their old names (`205246Z`, otherwise 16/16).
 
 ## Review clips
 
-From run `20261206T200034Z`, in `docs/evidence/s03/`. Each is cropped around the flyer from the game's camera, zoomed
+From run `20261206T205701Z`, in `docs/evidence/s03/`. Each is cropped to half the screen around the flyer from the game's camera, kept on the flyer and zoomed
 fully in at its fixed angle. Baron, grounded, stands beside the flyer for comparison.
 
 | Clip | Shows |
