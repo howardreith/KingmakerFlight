@@ -25,7 +25,7 @@ namespace KingmakerFlight.Native
     /// the unit's own height, the pelvis bone is raised by the shortfall (at most 0.8 m).
     /// <para>
     /// Only those bones under the avatar are written: never the entity, its position, the view's transform, the avatar's
-    /// root or the carrier, and never a body with any collider, rigidbody or joint under the pelvis, so height, reach and movement
+    /// root or the carrier, and never a body with any collider, rigidbody or joint under the pelvis (other than a Cloth's own colliders), so height, reach and movement
     /// cost cannot change. Each bone keeps the animator's last pose: if a bone still holds the overlay's own write when the
     /// next frame starts (the animator did not run, for example while culled or paused), it is put back to that pose before
     /// the stance is applied again, so nothing compounds; when the stance stops (landing, switched off, rig replaced),
@@ -310,7 +310,7 @@ namespace KingmakerFlight.Native
                 if (Time.frameCount - PhysicsCheckedFrame >= RetryFrames)
                 {
                     PhysicsCheckedFrame = Time.frameCount;
-                    if (PhysicalBelow(pelvis) != null) return false;
+                    if (PhysicalBelow(pelvis, View.transform) != null) return false;
                 }
 
                 return true;
@@ -347,7 +347,7 @@ namespace KingmakerFlight.Native
 
                 // A pelvis lift moves everything below the pelvis, and a leg turn everything below that leg: nothing there
                 // may carry physics.
-                string physical = PhysicalBelow(pelvis);
+                string physical = PhysicalBelow(pelvis, view.transform);
                 if (physical != null)
                 {
                     rig.Unsupported = "physics under the Pelvis (" + physical + ")";
@@ -388,21 +388,65 @@ namespace KingmakerFlight.Native
             }
 
             /// <summary>
-            /// The first physics component (any collider, rigidbody or joint, active or not, matched by type name so the
-            /// product needs no physics-module reference) on the root or anywhere below it, as "transform:Type"; null when
-            /// there is none.
+            /// Physics on the root or anywhere below it that the overlay's writes would move, as "transform:Type" entries
+            /// (all of them, up to eight); null when there is none. Every rigidbody and joint counts. A collider counts unless
+            /// it is one of the colliders a Cloth component under the view lists as its own: those only shape the cloth's
+            /// drape around the legs, and sit on bones the animator moves every frame anyway (run 20261206T203111Z: the
+            /// fixture's cape colliders on the legs). Types are matched by name so the product needs no physics-module
+            /// reference.
             /// </summary>
-            private static string PhysicalBelow(Transform root)
+            private static string PhysicalBelow(Transform root, Transform view)
             {
+                HashSet<Component> cloth = ClothColliders(view);
+                var found = new List<string>();
+                int total = 0;
                 foreach (Component component in root.GetComponentsInChildren<Component>(true))
                 {
                     if (component == null) continue;
-                    for (Type type = component.GetType(); type != null && type != typeof(Component); type = type.BaseType)
-                        if (type.Name == "Collider" || type.Name == "Collider2D" || type.Name == "Rigidbody" || type.Name == "Rigidbody2D" || type.Name == "Joint" || type.Name == "Joint2D")
-                            return component.transform.name + ":" + component.GetType().Name;
+                    string kind = PhysicsKind(component.GetType());
+                    if (kind == null || (kind == "Collider" && cloth.Contains(component))) continue;
+                    total++;
+                    if (found.Count < 8) found.Add(component.transform.name + ":" + component.GetType().Name);
+                }
+
+                return total == 0 ? null : string.Join(", ", found.ToArray()) + (total > found.Count ? " and " + (total - found.Count) + " more" : "");
+            }
+
+            private static string PhysicsKind(Type type)
+            {
+                for (; type != null && type != typeof(Component); type = type.BaseType)
+                {
+                    if (type.Name == "Collider" || type.Name == "Collider2D") return "Collider";
+                    if (type.Name == "Rigidbody" || type.Name == "Rigidbody2D" || type.Name == "Joint" || type.Name == "Joint2D") return "Body";
                 }
 
                 return null;
+            }
+
+            /// <summary>The colliders every Cloth under the view lists (its capsule colliders and both of each sphere pair).</summary>
+            private static HashSet<Component> ClothColliders(Transform view)
+            {
+                var result = new HashSet<Component>();
+                foreach (Component component in view.GetComponentsInChildren<Component>(true))
+                {
+                    if (component == null || component.GetType().Name != "Cloth") continue;
+                    Type type = component.GetType();
+                    if (type.GetProperty("capsuleColliders")?.GetValue(component, null) is Array capsules)
+                        foreach (object c in capsules) if (c is Component collider && collider != null) result.Add(collider);
+                    if (type.GetProperty("sphereColliders")?.GetValue(component, null) is Array pairs)
+                        foreach (object pair in pairs)
+                        {
+                            if (pair == null) continue;
+                            foreach (string member in new[] { "first", "second" })
+                            {
+                                Type pairType = pair.GetType();
+                                object value = pairType.GetProperty(member)?.GetValue(pair, null) ?? pairType.GetField(member)?.GetValue(pair);
+                                if (value is Component collider && collider != null) result.Add(collider);
+                            }
+                        }
+                }
+
+                return result;
             }
 
             /// <summary>The one transform with this exact name under the root, or null when there is none or more than one.</summary>
