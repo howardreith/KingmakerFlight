@@ -19,7 +19,7 @@ namespace KingmakerFlight.Core
         public string BuffName { get; }
         public string BuffGuid { get; }
 
-        /// <summary>The activatable ability that toggles the buff; null when another fact grants it (the mutagen).</summary>
+        /// <summary>The activatable ability that toggles the buff; null when there is no associated toggle (the mutagen).</summary>
         public string AbilityName { get; }
         public string AbilityGuid { get; }
     }

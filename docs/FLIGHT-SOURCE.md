@@ -15,10 +15,10 @@ The evidence is the read-only native survey `s03-source-survey`.
 
 | Candidate | What the installed game has | Disposition |
 |---|---|---|
-| Fly spell | No blueprint named Fly, Flight, Flying, Levitate, Overland or Hover. The only abilities named Fly are `FlyTest` (a debug ability using the one-shot `AbilityCustomFly` jump) and `FlyTrampleTest`. An offline name search of the blueprint asset agrees | Not found by name. The search is by name: a spell under an unrelated internal name, or one that grants Wings through its actions, would not be found. No evidence of one was seen |
+| Fly spell | No blueprint named Fly, Flight, Flying, Levitate, Overland or Hover. Among every ability, the only ones with Fly in their name are `FlyTest` (a debug ability using the one-shot `AbilityCustomFly` jump) and `FlyTrampleTest`. An offline name search of the blueprint asset agrees | Not found by name. The search is by name: a spell under an unrelated internal name, or one that grants Wings through its actions, would not be found. No evidence of one was seen |
 | `UnitCondition`, unit parts, creature flags | No flying, airborne or levitation state | No native carrier |
 | `UnitEntityData.FlyHeight` | A shared height used by jumps, pits and Flight | Height, not a source |
-| `Airborne` (the one feature by that name, `70cffb44…`) | Attack and damage bonuses with conditions; granted directly (`AddFacts`) by 67 creature unit blueprints; the survey records any unit whose `AddFacts` could not be read | A creature trait, not a humanoid source |
+| `Airborne` (feature `70cffb44…`, pinned by GUID) | Attack and damage bonuses with conditions; granted directly (`AddFacts`) by 67 creature unit blueprints, a complete scan (no unreadable `AddFacts`) | A creature trait, not a humanoid source |
 | `WingsAngel`, `WingsAngelBlack`, `WingsDiabolic`, `WingsMovanicDeva` | Creature wing buffs. All four add `SpellImmunityToSpellDescriptor`, and `WingsDiabolic` also adds `AddConditionImmunity` | Creature wings with a different graph; not recognized |
 | **`BuffWings*` (13) + `BuffWingsMutagen`** | The 13 are toggled by `AbilityWings*`, which `FeatureWings*` grant; `BuffWingsMutagen` has no toggle, and its grant and removal were not traced | **The flight source Flight recognizes** |
 | Gunslinger lab's Wings of Air (`KMG.ElementalRaces.Feats.WingsOfAir.Buff`) | Same three-component graph as the vanilla Wings | Another mod's identity: not a Flight dependency and not recognized |
@@ -75,7 +75,7 @@ start effect.
 - The ability applies the buff with no duration of its own, so the buff should last while the ability is on.
 - It is a class feature, not a spell effect, so a native dispel is not expected to remove it. This is an expectation
   from the fields; PR 2 played it for Red Wings only (see above).
-- It ends when the ability is toggled off or its feature is lost. A buff that is present but flagged as suppressed is not
+- It ends when the ability is toggled off (played for Red Wings). Losing the granting feature while the buff is on was not tested; that it ends the buff is the fields' reading only. A buff that is present but flagged as suppressed is not
   an eligible source; what suppression does to the buff otherwise was not traced.
 
 **Rules consequence.** As read from their fields, the PF1 Fly spell rules don't apply to the 13 toggled buffs; the one
