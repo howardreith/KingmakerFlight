@@ -373,7 +373,7 @@ namespace KingmakerFlight.Native
             private static bool LegValid(Leg leg, Transform pelvis)
             {
                 Transform thigh = leg.Thigh.Transform, calf = leg.Calf.Transform, foot = leg.Foot;
-                return thigh != null && calf != null && foot != null
+                return thigh != null && calf != null && foot != null && UniformScale(thigh) && UniformScale(calf) && UniformScale(foot)
                     && thigh.gameObject.activeInHierarchy && calf.gameObject.activeInHierarchy && foot.gameObject.activeInHierarchy
                     && thigh != pelvis && thigh.IsChildOf(pelvis) && calf != thigh && calf.IsChildOf(thigh) && foot != calf && foot.IsChildOf(calf);
             }
@@ -400,7 +400,7 @@ namespace KingmakerFlight.Native
                 Leg left = BuildLeg(rig.Avatar, pelvis, "L_", view.transform), right = BuildLeg(rig.Avatar, pelvis, "R_", view.transform);
                 if (left == null || right == null)
                 {
-                    rig.Unsupported = "the avatar has no unique, active L_/R_Up_leg, L_/R_leg and L_/R_foot chains under its Pelvis";
+                    rig.Unsupported = "the avatar has no unique, active, uniformly scaled L_/R_Up_leg, L_/R_leg and L_/R_foot chains under its Pelvis";
                     return rig;
                 }
 
@@ -433,6 +433,8 @@ namespace KingmakerFlight.Native
                 if (thigh == null || calf == null || foot == null) return null;
                 if (thigh == pelvis || !thigh.IsChildOf(pelvis) || calf == thigh || !calf.IsChildOf(thigh) || foot == calf || !foot.IsChildOf(calf)) return null;
                 if (!thigh.gameObject.activeInHierarchy || !calf.gameObject.activeInHierarchy || !foot.gameObject.activeInHierarchy) return null;
+                // The aim treats rotations as rigid: a non-uniformly scaled (or sheared) leg would miss its targets.
+                if (!UniformScale(thigh) || !UniformScale(calf) || !UniformScale(foot)) return null;
                 return new Leg { Thigh = new Bone(thigh, character), Calf = new Bone(calf, character), FootBone = new Bone(foot, character), Foot = foot };
             }
 
@@ -467,6 +469,14 @@ namespace KingmakerFlight.Native
 
                 colliders = cosmetic + " on " + CosmeticColliderLayer;
                 return total == 0 ? null : string.Join(", ", found.ToArray()) + (total > found.Count ? " and " + (total - found.Count) + " more" : "");
+            }
+
+            /// <summary>The transform's world scale is uniform to 1% (no stretch or shear the rigid aim would distort).</summary>
+            private static bool UniformScale(Transform t)
+            {
+                Vector3 s = t.lossyScale;
+                float max = Math.Max(Math.Abs(s.x), Math.Max(Math.Abs(s.y), Math.Abs(s.z))), min = Math.Min(Math.Abs(s.x), Math.Min(Math.Abs(s.y), Math.Abs(s.z)));
+                return min > 1e-4f && (max - min) <= 0.01f * max;
             }
 
             private static bool AttachedToBody(Component collider)

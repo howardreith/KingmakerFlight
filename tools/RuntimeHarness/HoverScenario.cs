@@ -153,12 +153,12 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 target = ObstacleAnalyzer.GetNearestNode(start + away * 3f).clampedPosition;
             var move = new UnitMoveTo(target, 0.3f);
             flyer.Commands.Run(move);
-            yield return Clip("04-hover-travel", 6f, flyer, travel, clips, () => move.IsFinished, true);
+            yield return Clip("04-hover-travel", 6f, flyer, travel, clips, () => move.IsFinished, true, false, x => x["moveActive"] = move.IsStarted && !move.IsFinished);
             List<JObject> travelOut = travel.ToList(); // captured while the outward move ran
             float outward = HorizontalDistance(start, flyer.Position);
             var back = new UnitMoveTo(ObstacleAnalyzer.GetNearestNode(start).clampedPosition, 0.3f);
             flyer.Commands.Run(back);
-            yield return Clip("04-hover-travel", 6f, flyer, travel, clips, () => back.IsFinished, true, true);
+            yield return Clip("04-hover-travel", 6f, flyer, travel, clips, () => back.IsFinished, true, true, x => x["moveActive"] = back.IsStarted && !back.IsFinished);
             List<JObject> travelBack = travel.Skip(travelOut.Count).ToList(); // captured while the return move ran
             JObject travelSummary = Summary(travel);
             float returned = HorizontalDistance(start, flyer.Position);
@@ -173,11 +173,11 @@ namespace KingmakerFlight.RuntimeHarness
             // Only frames that show horizontal motion (the flyer moved at least 1 cm since the previous captured frame) are
             // credited, at least five per direction, and the stance must hold on all of that direction's frames.
             Func<List<JObject>, int> moving = leg => Enumerable.Range(1, Math.Max(0, leg.Count - 1)).Count(i =>
-                leg[i]["entityX"] != null && leg[i - 1]["entityX"] != null
+                (bool?)leg[i]["moveActive"] == true && leg[i]["entityX"] != null && leg[i - 1]["entityX"] != null
                 && Math.Sqrt(Math.Pow((float)leg[i]["entityX"] - (float)leg[i - 1]["entityX"], 2) + Math.Pow((float)leg[i]["entityZ"] - (float)leg[i - 1]["entityZ"], 2)) >= 0.01);
             travelSummary["movingSamplesOut"] = moving(travelOut);
             travelSummary["movingSamplesBack"] = moving(travelBack);
-            Func<List<JObject>, bool> stanceHeld = leg => moving(leg) >= 5 && leg.All(x => (bool?)x["valid"] == true && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f
+            Func<List<JObject>, bool> stanceHeld = leg => moving(leg) >= 5 && AppliedEveryFrame(leg) && leg.All(x => (bool?)x["valid"] == true && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f
                 && F(x["feetClearance"]) >= FeetClearMinimum && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.05f));
             Check("hover: travelling 3 m out and back at 0.5 m the legs keep the stance in each direction (bent, trailing, feet clear, no walk cycle in position, roll or ankle) and the flyer stays at 0.5 m",
                 move.IsFinished && back.IsFinished && move.Result.ToString() == "Success" && back.Result.ToString() == "Success" && outward >= 2f && returned <= 0.5f
@@ -249,7 +249,7 @@ namespace KingmakerFlight.RuntimeHarness
             List<AttackSample> tagged = attack.Select(x => new AttackSample
             {
                 Started = (bool?)x["attackStarted"] == true, Finished = (bool?)x["attackFinished"] == true, RulesSoFar = (int?)x["attackRulesSoFar"] ?? 0,
-                StanceHeld = (bool?)x["valid"] == true && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.02f)
+                StanceHeld = AppliedEveryFrame(new List<JObject> { x }) && (bool?)x["valid"] == true && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.02f)
                     && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f && F(x["feetClearance"]) >= FeetClearMinimum,
             }).ToList();
             AttackCredit credit = HoverChecks.Attack(tagged, rulesWhenFinished, attackLog.Records.Count - rulesBefore);
@@ -389,6 +389,24 @@ namespace KingmakerFlight.RuntimeHarness
         };
 
         private static KeyValuePair<string, Transform> Pair(string key, Transform value) => new KeyValuePair<string, Transform>(key, value);
+
+        /// <summary>
+        /// On every one of these captured frames this flyer's own rig applied the stance: posed, enabled, no failure, and
+        /// its posed-frame count advancing from frame to frame.
+        /// </summary>
+        private static bool AppliedEveryFrame(List<JObject> frames)
+        {
+            long previous = -1;
+            foreach (JObject x in frames)
+            {
+                string status = (string)x["poseStatus"] ?? "";
+                long n = RigFrames(status);
+                if (n < 0 || !status.Contains("enabled=True") || status.Contains("failed") || n <= previous) return false;
+                previous = n;
+            }
+
+            return true;
+        }
 
         /// <summary>This flyer's own posed-frame count from its stance status ("posed frames=N; ..."), or -1.</summary>
         private static long RigFrames(string status)
