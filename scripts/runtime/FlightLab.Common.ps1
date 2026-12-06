@@ -1465,9 +1465,11 @@ $script:RequiredChecks = @{
         'product attack reach guard ready' = 1; 'encounter setup: kobold melee warrior and ranged fighter spawned' = 1
         'encounter setup: native turn-based combat started with the flyer airborne at 3 m and enemy AI active' = 1
         'encounter: the flyer''s melee attack at 3 m is made and its displayed and mechanical heights agree' = 1
+        'encounter: at 3 m the warrior''s own AI attacked the airborne flyer, legally' = 1
+        'encounter: at 5 m the warrior''s own AI made no melee attack on the flyer and ended each turn itself' = 1
         'encounter: the flyer climbs to 5 m on its turn' = 1; 'encounter: each enemy completed its own turns after the climb' = 1
         'encounter: each enemy acted after the climb' = 1; 'encounter: an enemy attack was observed after the climb' = 1
-        'encounter: landing by the controls command restored the ground' = 1; 'encounter: after landing, once combat ended, an ordinary move order arrives' = 1
+        'encounter: landing by the controls command restored the ground' = 1; 'encounter: after landing, a turn-based move order on a forced path arrives on the ground in combat' = 1; 'encounter: after landing, once combat ended, an ordinary move order arrives' = 1
     }
     's02-reach-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -1502,9 +1504,11 @@ $script:RequiredChecks = @{
         'product attack reach guard ready' = 1; 'encounter setup: kobold melee warrior and ranged fighter spawned' = 1
         'encounter setup: native turn-based combat started with the flyer airborne at 3 m and enemy AI active' = 1
         'encounter: the flyer''s melee attack at 3 m is made and its displayed and mechanical heights agree' = 1
+        'encounter: at 3 m the warrior''s own AI attacked the airborne flyer, legally' = 1
+        'encounter: at 5 m the warrior''s own AI made no melee attack on the flyer and ended each turn itself' = 1
         'encounter: the flyer climbs to 5 m on its turn' = 1; 'encounter: each enemy completed its own turns after the climb' = 1
         'encounter: each enemy acted after the climb' = 1; 'encounter: an enemy attack was observed after the climb' = 1
-        'encounter: landing by the controls command restored the ground' = 1; 'encounter: after landing, once combat ended, an ordinary move order arrives' = 1
+        'encounter: landing by the controls command restored the ground' = 1; 'encounter: after landing, a turn-based move order on a forced path arrives on the ground in combat' = 1; 'encounter: after landing, once combat ended, an ordinary move order arrives' = 1
     }
     's01b-controls' = [ordered]@{
         'product carrier write hook ready' = 1

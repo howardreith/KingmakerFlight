@@ -179,10 +179,21 @@ namespace KingmakerFlight.RuntimeHarness
     }
 
     /// <summary>One enemy turn under the enemy's own AI.</summary>
+    /// <summary>The s02-encounter phases: the flyer at 3 m, at 5 m, then landed.</summary>
+    public static class EncounterPhase
+    {
+        public const string Low = "low";
+        public const string High = "high";
+        public const string Landed = "landed";
+    }
+
     public sealed class EnemyTurnRecord
     {
         public string UnitId;
         public string Role;
+
+        /// <summary>The encounter phase the turn ran in (<see cref="EncounterPhase"/>).</summary>
+        public string Phase;
 
         /// <summary>The turn came after the flyer's climb beyond melee reach.</summary>
         public bool AfterClimb;
@@ -195,6 +206,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         public float? Moved;
         public List<AttackRuleRecord> Attacks = new List<AttackRuleRecord>();
+
+        /// <summary>The product's refusals of this enemy's attacks during the turn.</summary>
+        public List<RefusalRecord> Refusals = new List<RefusalRecord>();
     }
 
     /// <summary>Verdicts for s02-encounter.</summary>
@@ -269,6 +283,25 @@ namespace KingmakerFlight.RuntimeHarness
         /// An ordinary move after landing: the order finished successfully, the unit ended within the commanded arrival
         /// tolerance of the destination, grounded, and Flight owns nothing.
         /// </summary>
+        /// <summary>
+        /// The enemy's own AI attacked the airborne flyer with a melee weapon while the flyer was at 3 m, and the attack
+        /// was legal (complete rule, distance within the weapon's reach).
+        /// </summary>
+        public static bool AiAttackedFlyerInReach(IList<EnemyTurnRecord> turns, string enemyId, string flyerId) =>
+            turns != null && turns.Any(t => t.UnitId == enemyId && t.Phase == EncounterPhase.Low
+                && t.Attacks.Any(a => a.InitiatorId == enemyId && a.TargetId == flyerId && a.Ranged == false && AttackLegal(a)));
+
+        /// <summary>
+        /// With the flyer beyond its reach, the enemy had at least one turn, every such turn ended by itself, and no
+        /// melee attack of its own reached the flyer. A missing high-phase turn is not evidence.
+        /// </summary>
+        public static bool NoMeleeOnFlyerBeyondReach(IList<EnemyTurnRecord> turns, string enemyId, string flyerId)
+        {
+            if (turns == null) return false;
+            List<EnemyTurnRecord> high = turns.Where(t => t.UnitId == enemyId && t.Phase == EncounterPhase.High).ToList();
+            return high.Count > 0 && high.All(t => t.EndedByItself && !t.WatchdogIntervened && !t.Attacks.Any(a => a.TargetId == flyerId && a.Ranged != true));
+        }
+
         public static bool OrdinaryMoveArrived(bool finished, string result, float? distanceToDestination, float arrivalTolerance, bool grounded, int? ownedRecords) =>
             finished && result == "Success" && distanceToDestination.HasValue && distanceToDestination.Value <= arrivalTolerance && grounded && ownedRecords == 0;
     }
