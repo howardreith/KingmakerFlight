@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using Kingmaker;
 using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Classes;
 using Kingmaker.Blueprints.Facts;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
@@ -34,7 +35,9 @@ namespace KingmakerFlight.RuntimeHarness
             var facts = new JArray();
             var airborneUnits = new JArray();
             int scanned = 0, airborneUnitCount = 0, addFactsReadFailures = 0;
-            var airborneFacts = new List<BlueprintUnitFact>();
+            var airborneFacts = new List<BlueprintFeature>();
+            var abilitiesNamedFly = new List<string>();
+            var unreadableUnits = new List<string>();
             // The product's resolution is read in the same frame as this survey's own scan, so both observe the same objects;
             // every object carrying a reported GUID is kept, to reject a GUID held by more than one object.
             bool sourcesReady = product.FlightSourcesReady;
@@ -53,10 +56,12 @@ namespace KingmakerFlight.RuntimeHarness
                 }
 
                 string name = blueprint.name ?? "";
+                // Every ability with Fly in its name, before the candidate filters (the published inventory).
+                if (blueprint is BlueprintAbility && name.IndexOf("Fly", StringComparison.OrdinalIgnoreCase) >= 0) abilitiesNamedFly.Add(name);
+                if (assetGuid != null && string.Equals(assetGuid, AirborneGuid, StringComparison.OrdinalIgnoreCase)) airborneFacts.Add(blueprint as BlueprintFeature);
                 if (!(blueprint is BlueprintUnitFact fact)) continue;
                 if (!SourceNameParts.Any(p => name.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0)) continue;
                 if (SourceNameExclusions.Any(p => name.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0)) continue;
-                if (name == "Airborne") airborneFacts.Add(fact);
                 facts.Add(DescribeFact(fact));
             }
 
@@ -70,15 +75,15 @@ namespace KingmakerFlight.RuntimeHarness
 
             var ownFacts = canonical.ToDictionary(p => p.Key, p => p.Value is BlueprintUnitFact f ? DescribeFact(f) : null, StringComparer.OrdinalIgnoreCase);
             yield return null;
-            // Only an unambiguous feature named Airborne is counted, and units whose AddFacts cannot be read are counted
-            // apart (not as units without it).
-            BlueprintUnitFact airborne = airborneFacts.Count == 1 ? airborneFacts[0] : null;
+            // Only the pinned Airborne feature (by GUID, a BlueprintFeature named Airborne, exactly one object) is counted;
+            // units whose AddFacts cannot be read are listed and mark the count incomplete.
+            BlueprintUnitFact airborne = airborneFacts.Count == 1 && airborneFacts[0] != null && airborneFacts[0].name == "Airborne" ? airborneFacts[0] : null;
             if (airborne != null)
             {
                 foreach (BlueprintUnit unit in all.OfType<BlueprintUnit>())
                 {
                     BlueprintUnitFact[] added = SafeAddFacts(unit);
-                    if (added == null) { addFactsReadFailures++; continue; }
+                    if (added == null) { addFactsReadFailures++; if (unreadableUnits.Count < 60) unreadableUnits.Add(unit.AssetGuid); continue; }
                     if (!added.Contains(airborne)) continue;
                     airborneUnitCount++;
                     if (airborneUnits.Count < 60) airborneUnits.Add(new JObject { ["name"] = unit.name, ["guid"] = unit.AssetGuid, ["type"] = SafeType(unit) });
@@ -100,11 +105,13 @@ namespace KingmakerFlight.RuntimeHarness
                 ["blueprintsScanned"] = scanned,
                 ["candidateFacts"] = facts,
                 ["airborneFeature"] = airborne == null ? null : new JObject { ["name"] = airborne.name, ["guid"] = airborne.AssetGuid },
-                ["factsNamedAirborne"] = airborneFacts.Count,
+                ["airborneObjectsWithGuid"] = airborneFacts.Count,
                 ["unitsWithAirborne"] = airborneUnitCount, // units whose own AddFacts grant it directly
+                ["unitsWithAirborneComplete"] = airborne != null && addFactsReadFailures == 0,
                 ["unitAddFactsReadFailures"] = addFactsReadFailures,
+                ["unitsWithUnreadableAddFacts"] = new JArray(unreadableUnits),
                 ["unitsWithAirborneSample"] = airborneUnits,
-                ["abilitiesNamedFly"] = new JArray(facts.Where(f => (string)f["type"] == nameof(BlueprintAbility) && ((string)f["name"]).IndexOf("Fly", StringComparison.OrdinalIgnoreCase) >= 0).Select(f => f["name"])),
+                ["abilitiesNamedFly"] = new JArray(abilitiesNamedFly), // from every ability, before the candidate filters
                 ["flyer"] = flyerFacts,
             };
             evidence.WriteJson("source-survey.json", survey);
@@ -143,6 +150,7 @@ namespace KingmakerFlight.RuntimeHarness
             result["sourceSurvey"] = new JObject
             {
                 ["blueprintsScanned"] = scanned, ["candidateFacts"] = facts.Count, ["candidateNames"] = new JArray(facts.Select(f => f["name"])),
+                ["candidateRows"] = new JArray(facts.Select(f => new JObject { ["name"] = f["name"], ["guid"] = f["guid"], ["type"] = f["type"] })),
                 ["flyer"] = flyerFacts, ["registry"] = registry,
             };
             Check("source survey: the installed blueprint library was enumerated", scanned >= 50000, new JObject { ["scanned"] = scanned });
@@ -219,6 +227,9 @@ namespace KingmakerFlight.RuntimeHarness
             typeof(Kingmaker.Designers.Mechanics.Facts.ACBonusAgainstAttacks), typeof(Kingmaker.UnitLogic.FactLogic.AddConditionImmunity),
             typeof(Kingmaker.UnitLogic.FactLogic.BuffDescriptorImmunity),
         };
+
+        /// <summary>The Airborne feature the source ledger names (pinned by GUID).</summary>
+        private const string AirborneGuid = "70cffb448c132fa409e49156d013b175";
 
         private static string MissingField(string type, JToken f)
         {

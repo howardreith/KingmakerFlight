@@ -1451,6 +1451,23 @@ function Get-SourceSurveyProblems($Result) {
     $names = Get-RawProperty $survey 'candidateNames'
     if ($null -eq $names -or -not ($names -is [System.Collections.IList])) { $problems += 'source survey: the candidate fact names were not recorded' }
     else { foreach ($guid in $script:WingsSourceGuids) { if (-not (@($names) -ccontains $script:WingsSourceNames[$guid])) { $problems += "source survey: candidate $($script:WingsSourceNames[$guid]) was not recorded" } } }
+    # The detailed candidate rows reconcile with the count and the names: one object row per candidate, each with a
+    # string name, GUID and type, and every Wings source among them under its own GUID.
+    $rows = Get-RawProperty $survey 'candidateRows'
+    if ($null -eq $rows -or $rows -is [string] -or -not ($rows -is [System.Collections.IList])) { $problems += 'source survey: the candidate rows were not recorded' }
+    else {
+        if ($rows.Count -ne $candidates) { $problems += "source survey: $($rows.Count) candidate rows for a count of $candidates" }
+        foreach ($row in $rows) {
+            if (-not ($row -is [System.Management.Automation.PSCustomObject]) -or -not ((Get-RawProperty $row 'name') -is [string]) -or -not ((Get-RawProperty $row 'guid') -is [string]) -or -not ((Get-RawProperty $row 'type') -is [string])) { $problems += 'source survey: a candidate row lacks a string name, GUID or type'; break }
+        }
+        foreach ($guid in $script:WingsSourceGuids) {
+            if (@($rows | Where-Object { (Get-RawProperty $_ 'guid') -ceq $guid -and (Get-RawProperty $_ 'name') -ceq $script:WingsSourceNames[$guid] -and (Get-RawProperty $_ 'type') -ceq 'BlueprintBuff' }).Count -ne 1) { $problems += "source survey: candidate row for $($script:WingsSourceNames[$guid]) missing" }
+        }
+    }
+    # The fixture's flyer: the Human test fighter.
+    if ($flyerRace -cne 'HumanRace') { $problems += "source survey: the flyer's race '$flyerRace' is not the fixture's HumanRace" }
+    $classes = Get-RawProperty $flyer 'classes'
+    if ($classes -is [System.Collections.IList] -and @($classes | Where-Object { ([string]$_).StartsWith('FighterClass') }).Count -eq 0) { $problems += "source survey: the flyer's classes do not include the fixture's FighterClass" }
     # The stock fixture has no Wings: its active-source lookup must have completed and found none.
     $flyerSource = Get-RawProperty $registry 'flyerActiveSource'
     if (-not ($flyerSource -is [string]) -or $flyerSource -cne 'none') { $problems += "source survey: the flyer's active-source lookup reported '$flyerSource', expected a completed lookup with none" }

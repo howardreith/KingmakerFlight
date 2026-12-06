@@ -149,6 +149,8 @@ namespace KingmakerFlight.Native
         /// </summary>
         public static string ActiveFlightSourceObservation(UnitEntityData unit)
         {
+            if (unit == null) return "lookup failed";
+            if (!FlightSourcesReady) return "lookup failed"; // without resolved sources nothing was searched
             int failuresBefore = FlightSourceRegistry.CandidateFailures;
             string name = FlightSourceRegistry.ActiveSource(unit)?.Blueprint.name;
             if (FlightSourceRegistry.CandidateFailures != failuresBefore) return "lookup failed";

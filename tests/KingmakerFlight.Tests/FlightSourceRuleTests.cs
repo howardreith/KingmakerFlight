@@ -239,6 +239,21 @@ namespace KingmakerFlight.Tests
             Assert.True(controls.Controller.ReleaseAll(ReleaseReason.Unloaded) == 0, "unload is not refused");
         }
 
+        public static void ANativeWriterAtSourceLossTakesTheUndecidedLandingWithoutAnyCharge()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.FailWritesAfterEffect = 1; // the ground store reaches the carrier, then the write throws
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            body.NativeWriterActive = true; // a native writer has taken the unit before the decision
+            controls.OnSourceCheck((id, source) => false);
+            Assert.Equal(0, controls.Controller.OwnedCount, "yielded to the native writer");
+            Assert.Equal(1, budget.Spent.Count, "the landing is not charged");
+            Assert.True(land.Charge.State != DescentChargeState.Settled, "not settled: " + land.Charge.State);
+        }
+
         public static void AnAchievedPaidLandingStaysLandedWhenTheSourceEndsDuringItsPlacement()
         {
             var events = new List<FlightEvent>();
