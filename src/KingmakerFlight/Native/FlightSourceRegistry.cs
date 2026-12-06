@@ -27,8 +27,10 @@ namespace KingmakerFlight.Native
 
         public static string Status { get; private set; } = "not resolved yet";
 
-        /// <summary>One line per recognized source from the last resolution: "guid|name|signatures(;)|verdict".</summary>
-        public static string[] Report { get; private set; } = new string[0];
+        private static string[] report = new string[0];
+
+        /// <summary>One line per recognized source from the last resolution: "guid|name|signatures(;)|verdict" (a copy).</summary>
+        public static string[] Report => (string[])report.Clone();
 
         /// <summary>Re-resolves every recognized source; true when all of them matched exactly now.</summary>
         public static bool Resolve()
@@ -53,7 +55,7 @@ namespace KingmakerFlight.Native
                     name = blueprint?.name;
                     var buff = blueprint as BlueprintBuff;
                     signatures = buff == null ? null : Signatures(buff);
-                    problem = FlightSources.Mismatch(source, name, blueprint?.GetType().Name, signatures);
+                    problem = Identify(source, blueprint, signatures);
                 }
                 catch (Exception exception)
                 {
@@ -65,27 +67,64 @@ namespace KingmakerFlight.Native
             }
 
             // Published only after the whole pass.
-            Report = report.ToArray();
+            FlightSourceRegistry.report = report.ToArray();
             Ready = problems.Count == 0;
             Status = Ready ? "resolved " + report.Count + " Wings sources by identity and exact graph" : "not ready: " + string.Join("; ", problems.ToArray());
             return Ready;
         }
 
-        /// <summary>The unit's active, unsuppressed recognized source buff, checked against the library now, or null.</summary>
+        /// <summary>
+        /// The one identity rule both readiness and active-source detection use: the blueprint the library holds for the
+        /// source's GUID must itself carry that GUID, be a buff of the expected name, and have exactly the Wings graph.
+        /// </summary>
+        private static string Identify(FlightSource source, BlueprintScriptableObject blueprint, List<string> signatures)
+        {
+            if (blueprint != null && !string.Equals(blueprint.AssetGuid, source.BuffGuid, StringComparison.OrdinalIgnoreCase))
+                return source.BuffName + ": the library holds " + blueprint.name + " (" + blueprint.AssetGuid + ") under " + source.BuffGuid;
+            return FlightSources.Mismatch(source, blueprint?.name, blueprint?.GetType().Name, signatures);
+        }
+
+        /// <summary>Lookup or component-read failures while checking a unit's buffs (each candidate fails alone).</summary>
+        public static int CandidateFailures { get; private set; }
+
+        public static string LastCandidateFailure { get; private set; }
+
+        /// <summary>
+        /// The unit's active, unsuppressed recognized source buff, checked against the library now, or null. Read-only and
+        /// never throws: a candidate whose lookup or components cannot be read is skipped (recorded), and the unit's other
+        /// buffs are still checked.
+        /// </summary>
         public static Buff ActiveSource(UnitEntityData unit)
         {
             if (unit == null || ResourcesLibrary.LibraryObject == null) return null;
-            foreach (Buff buff in unit.Descriptor.Buffs.Enumerable)
+            List<Buff> buffs;
+            try { buffs = unit.Descriptor.Buffs.Enumerable.ToList(); }
+            catch (Exception exception) { Fail(exception); return null; }
+            foreach (Buff buff in buffs)
             {
-                BlueprintBuff blueprint = buff?.Blueprint;
-                FlightSource source = FlightSources.ByBuffGuid(blueprint?.AssetGuid);
-                if (source == null || !buff.Active || buff.IsSuppressed) continue;
-                if (!ReferenceEquals(ResourcesLibrary.TryGetBlueprint(source.BuffGuid), blueprint)) continue; // a copy under the GUID
-                if (FlightSources.Mismatch(source, blueprint.name, blueprint.GetType().Name, Signatures(blueprint)) != null) continue;
-                return buff;
+                try
+                {
+                    BlueprintBuff blueprint = buff?.Blueprint;
+                    FlightSource source = FlightSources.ByBuffGuid(blueprint?.AssetGuid);
+                    if (source == null || !buff.Active || buff.IsSuppressed) continue;
+                    BlueprintScriptableObject current = ResourcesLibrary.TryGetBlueprint(source.BuffGuid);
+                    if (!ReferenceEquals(current, blueprint)) continue; // a copy under the GUID
+                    if (Identify(source, current, Signatures(blueprint)) != null) continue;
+                    return buff;
+                }
+                catch (Exception exception)
+                {
+                    Fail(exception);
+                }
             }
 
             return null;
+        }
+
+        private static void Fail(Exception exception)
+        {
+            CandidateFailures++;
+            LastCandidateFailure = exception.GetType().Name + ": " + exception.Message;
         }
 
         /// <summary>
