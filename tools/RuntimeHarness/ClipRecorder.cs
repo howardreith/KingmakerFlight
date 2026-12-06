@@ -32,7 +32,7 @@ namespace KingmakerFlight.RuntimeHarness
         public string Failure { get; private set; }
 
         /// <summary>Captures one frame now (call from a coroutine: it waits for the end of the frame).</summary>
-        public IEnumerator Capture()
+        public IEnumerator Capture(Func<Vector2?> centre = null)
         {
             yield return new WaitForEndOfFrame();
             Texture2D texture = null;
@@ -42,7 +42,9 @@ namespace KingmakerFlight.RuntimeHarness
                 float now = Time.realtimeSinceStartup;
                 if (lastCapture >= 0f && delaysCs.Count > 0) delaysCs[delaysCs.Count - 1] = Math.Max(2, (int)Math.Round((now - lastCapture) * 100f));
                 lastCapture = now;
-                frames.Add(Reduce(texture));
+                Vector2? c = null;
+                try { c = centre?.Invoke(); } catch (Exception) { c = null; }
+                frames.Add(Reduce(texture, c));
                 delaysCs.Add(10);
             }
             catch (Exception exception)
@@ -61,7 +63,7 @@ namespace KingmakerFlight.RuntimeHarness
             float end = Time.realtimeSinceStartup + seconds;
             while (Time.realtimeSinceStartup < end && (stop == null || !stop()))
             {
-                yield return Capture();
+                yield return Capture(null);
                 for (int i = 1; i < everyFrames; i++) yield return null;
             }
         }
@@ -85,11 +87,13 @@ namespace KingmakerFlight.RuntimeHarness
             return Mathf.Clamp(Mathf.RoundToInt(scaled), 0, levels - 1);
         }
 
-        private byte[] Reduce(Texture2D texture)
+        private byte[] Reduce(Texture2D texture, Vector2? centre)
         {
             int sw = texture.width, sh = texture.height;
             int cw = (int)(sw * cropFraction), ch = (int)(sh * cropFraction);
-            int x0 = (sw - cw) / 2, y0 = (sh - ch) / 2;
+            // Centred on the subject when its screen position is known, kept inside the screen.
+            float cx = centre.HasValue ? centre.Value.x : 0.5f, cy = centre.HasValue ? centre.Value.y : 0.5f;
+            int x0 = Mathf.Clamp((int)(cx * sw) - cw / 2, 0, sw - cw), y0 = Mathf.Clamp((int)(cy * sh) - ch / 2, 0, sh - ch);
             if (height == 0) height = Math.Max(1, (int)Math.Round(width * (double)ch / cw));
             Color32[] pixels = texture.GetPixels32();
             var indices = new byte[width * height];

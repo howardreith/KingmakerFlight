@@ -216,6 +216,13 @@ namespace KingmakerFlight.RuntimeHarness
             JObject attackSummary = Summary(attack);
             List<AttackRuleRecord> rules = attackLog.Records.Skip(rulesBefore).Where(r => r.InitiatorId == flyer.UniqueId && r.TargetId == target.UniqueId).ToList();
             attackSummary["finished"] = command.IsFinished;
+            attackSummary["started"] = command.IsStarted;
+            attackSummary["result"] = command.Result.ToString();
+            attackSummary["approachRadius"] = command.ApproachRadius;
+            attackSummary["distance"] = GeometryUtils.MechanicsDistance(flyer.Position, target.Position);
+            attackSummary["allRules"] = attackLog.Records.Count - rulesBefore;
+            attackSummary["pelvisAboveEntityMin"] = MinOf(attack, "pelvisAboveEntity");
+            attackSummary["pelvisAboveEntityMax"] = MaxOf(attack, "pelvisAboveEntity");
             attackSummary["rules"] = rules.Count;
             attackSummary["hit"] = rules.FirstOrDefault()?.Hit;
             attackSummary["mechanicsDistance"] = rules.FirstOrDefault()?.MechanicsDistance;
@@ -263,11 +270,11 @@ namespace KingmakerFlight.RuntimeHarness
                 CameraRig rig = Game.Instance.UI.GetCameraRig();
                 if (rig == null) { json["rig"] = false; return json; }
                 rig.ScrollToImmediately(unit.Position);
-                float yaw = unit.View.transform.eulerAngles.y;
-                rig.SetRotation(yaw + 90f);
-                rig.CameraZoom?.ForceSetZoomValue(0f);
+                // Zoomed fully in (run 20261206T193046Z: zoom 0 left the camera 38.5 m away; a side rotation also brought
+                // trees between camera and flyer, so the default rotation is kept).
+                rig.CameraZoom?.ForceSetZoomValue(1f);
                 json["rig"] = true;
-                json["yaw"] = yaw;
+                json["yaw"] = unit.View.transform.eulerAngles.y;
                 json["zoom"] = rig.CameraZoom?.CurrentNormalizePosition;
                 if (rig.Camera != null) json["cameraDistance"] = Vector3.Distance(rig.Camera.transform.position, unit.Position);
             }
@@ -284,7 +291,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             if (!clipRecorders.TryGetValue(name, out ClipRecorder recorder) || !append)
             {
-                recorder = new ClipRecorder(480, 0.55f);
+                recorder = new ClipRecorder(480, 0.4f);
                 clipRecorders[name] = recorder;
             }
 
@@ -292,7 +299,7 @@ namespace KingmakerFlight.RuntimeHarness
             while (Time.realtimeSinceStartup < end && (stop == null || !stop()))
             {
                 if (follow) Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(unit.Position);
-                yield return recorder.Capture(); // waits for the end of the frame: the stance has been applied
+                yield return recorder.Capture(() => ScreenCentre(unit)); // waits for the end of the frame: the stance has been applied
                 samples.Add(LegSample(unit));
                 yield return null;
                 yield return null;
@@ -301,6 +308,16 @@ namespace KingmakerFlight.RuntimeHarness
             string path = Path.Combine(evidence.Directory, "clips", name + ".gif");
             long bytes = recorder.Save(path);
             clips[name] = new JObject { ["file"] = "clips/" + name + ".gif", ["frames"] = recorder.FrameCount, ["bytes"] = bytes, ["failure"] = recorder.Failure, ["samples"] = samples.Count };
+        }
+
+        /// <summary>Where the unit's middle is on screen (0-1 in each axis), to centre the clip's crop on it.</summary>
+        private static Vector2? ScreenCentre(UnitEntityData unit)
+        {
+            Camera camera = Game.Instance.UI.GetCameraRig()?.Camera;
+            if (camera == null || unit?.View == null) return null;
+            Vector3 p = camera.WorldToScreenPoint(unit.View.transform.position + Vector3.up * 1f);
+            if (p.z <= 0f) return null;
+            return new Vector2(p.x / Screen.width, p.y / Screen.height);
         }
 
         private readonly Dictionary<string, ClipRecorder> clipRecorders = new Dictionary<string, ClipRecorder>(StringComparer.Ordinal);
@@ -316,6 +333,8 @@ namespace KingmakerFlight.RuntimeHarness
                 Transform rt = Bone(root, "R_Up_leg"), rc = Bone(root, "R_leg"), rf = Bone(root, "R_foot");
                 float? ground = NativeProbe.GroundBelow(unit.Position);
                 s["entityY"] = unit.Position.y;
+                Transform pelvisBone = Bone(root, "Pelvis");
+                if (pelvisBone != null) s["pelvisAboveEntity"] = pelvisBone.position.y - unit.Position.y;
                 s["viewEntityDelta"] = Math.Abs(unit.View.transform.position.y - unit.Position.y);
                 s["carrier"] = unit.FlyHeight;
                 s["ownedAltitude"] = product.OwnedAltitude(unit);
