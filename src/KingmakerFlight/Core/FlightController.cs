@@ -72,8 +72,17 @@ namespace KingmakerFlight.Core
     /// <summary>One owned unit: what this controller wrote to its carrier and what it must restore.</summary>
     public sealed class FlightRecord
     {
+        private static long nextSerial;
+
+        /// <summary>A pending paid landing's source ended while the carrier could not be read: paid or free is decided next.</summary>
+        public bool LostSourceUndecided { get; internal set; }
+
+        /// <summary>Unique for each flight (each takeoff), never reused: a later flight on the same source differs.</summary>
+        public long Serial { get; }
+
         internal FlightRecord(IFlightBody body, float baseline)
         {
+            Serial = System.Threading.Interlocked.Increment(ref nextSerial);
             Body = body;
             Baseline = baseline;
             Altitude = baseline;
@@ -421,13 +430,24 @@ namespace KingmakerFlight.Core
             // A landing whose descent Flight already achieved stays the paid Landed release: the carrier restored and only
             // placement left, or a restore write that threw after its ground store took effect (the carrier holds the
             // ground value). One still unachieved becomes the free SourceLost release.
-            if (record.Releasing.Value == ReleaseReason.Landed && !record.PlacementPending && !GroundStoreTookEffect(record))
+            if (record.Releasing.Value == ReleaseReason.Landed && !record.PlacementPending) DecideLostSourceLanding(record);
+            return true;
+        }
+
+        /// <summary>
+        /// For a pending paid landing whose source has ended: keep it paid if Flight's own ground store already took effect,
+        /// make it the free SourceLost release if not, and leave the decision open (charge untouched) while the carrier
+        /// cannot be read; the next release attempt decides it first.
+        /// </summary>
+        private static void DecideLostSourceLanding(FlightRecord record)
+        {
+            bool? achieved = GroundStoreTookEffect(record);
+            record.LostSourceUndecided = !achieved.HasValue;
+            if (achieved == false)
             {
                 record.Charge?.Cancel();
                 record.Releasing = ReleaseReason.SourceLost;
             }
-
-            return true;
         }
 
         /// <summary>
@@ -435,11 +455,11 @@ namespace KingmakerFlight.Core
         /// Flight's confirmed ownership counts. A ground value another writer stored (any observed foreign write) is not
         /// Flight's, and the release then yields to it as usual.
         /// </summary>
-        private static bool GroundStoreTookEffect(FlightRecord record)
+        private static bool? GroundStoreTookEffect(FlightRecord record)
         {
             if (!record.UnknownWrite.HasValue || record.UnknownWrite.Value != record.Baseline || record.ForeignWriteSeen.HasValue) return false;
             try { return record.Body.NativeHeight == record.Baseline; }
-            catch (Exception) { return false; }
+            catch (Exception) { return null; } // unreadable: undecided, not free
         }
 
         /// <summary>Per-frame upkeep: finishes pending releases, drops vanished units and yields to foreign writers.</summary>
@@ -497,6 +517,13 @@ namespace KingmakerFlight.Core
         /// </summary>
         private ReleaseOutcome TryRelease(FlightRecord record, ReleaseReason reason)
         {
+            if (record.LostSourceUndecided && record.Releasing == ReleaseReason.Landed && !record.PlacementPending)
+            {
+                DecideLostSourceLanding(record);
+                if (record.LostSourceUndecided) return ReleaseOutcome.Pending; // still unreadable: nothing written, nothing charged
+                reason = record.Releasing.Value;
+            }
+
             bool first = !record.Releasing.HasValue;
             try
             {

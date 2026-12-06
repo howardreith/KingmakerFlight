@@ -43,10 +43,10 @@ Angel, Demon, Devil, the ten Draconic colours, and the mutagen.
 | `FeatureWingsAngel` | Feat; requires `AasimarRace` and character level 10 |
 | `FeatureWingsAngelSorcerer`, `FeatureWingsDemon`, `FeatureWingsDevil` | Not traced by this survey (it records what each feature adds, not what grants it) |
 | `DragonDiscipleFormFeatureWings` | Dragon Disciple; ten `AddFeatureIfHasFact` components |
-| `BuffWingsMutagen` | The alchemist's Wings discovery |
+| `BuffWingsMutagen` | By name, the alchemist's Wings discovery; what grants and ends it was not traced |
 
 - Each feature adds its `AbilityWings*` activatable ability (`AddFacts`).
-- `BuffWingsMutagen` excludes the others: every `AbilityWings*` carries `RestrictionHasFact(BuffWingsMutagen, Not)`.
+- Every `AbilityWings*` carries `RestrictionHasFact(BuffWingsMutagen, Not)`, so a toggle can't be switched on while the mutagen buff is present. What happens when the mutagen buff arrives while Wings are already on was not traced.
 
 **Start, end and dispel.** Everything in this section is read from the blueprint fields by this survey, which observes
 no play. PR S03-2's native runs played one example, `BuffWingsDraconicRed`:
@@ -73,14 +73,14 @@ start effect.
 
 **End (toggled buffs, from the fields).**
 - The ability applies the buff with no duration of its own, so the buff should last while the ability is on.
-- It is a class feature, not a spell effect, so a native dispel is not expected to remove it. PR 2 verifies this
-  natively rather than assuming it.
+- It is a class feature, not a spell effect, so a native dispel is not expected to remove it. This is an expectation
+  from the fields; PR 2 played it for Red Wings only (see above).
 - It ends when the ability is toggled off or its feature is lost. A buff that is present but flagged as suppressed is not
   an eligible source; what suppression does to the buff otherwise was not traced.
 
 **Rules consequence.** As read from their fields, the PF1 Fly spell rules don't apply to the 13 toggled buffs; the one
 played example (Red Wings) is consistent with this, but doesn't establish it for every source:
-- no spell duration, so no gradual descent on expiry, and no dispel;
+- no spell duration, so no gradual descent on expiry, and no dispel expected (the fields' reading);
 - no Fly-spell speed bonus;
 - no Fly skill.
 

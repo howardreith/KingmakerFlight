@@ -183,6 +183,25 @@ namespace KingmakerFlight.Tests
             }
         }
 
+        public static void AnUnreadableCarrierAtSourceLossLeavesThePaidLandingUndecidedNotFree()
+        {
+            var events = new List<FlightEvent>();
+            FlightControls controls = NewControls(events);
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.FailWritesAfterEffect = 1; // the ground store reaches the carrier, then the write throws
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            body.FailReads = 1; // the carrier cannot be read when the source is lost
+            controls.OnSourceCheck((id, source) => false);
+            Assert.True(land.Charge.State != DescentChargeState.Cancelled, "not made free while unreadable: " + land.Charge.State);
+            controls.Controller.Tick(); // readable again: Flight's own store took effect, so the landing stays paid
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the release completes");
+            Assert.Equal(DescentChargeState.Settled, land.Charge.State, "charged once");
+            Assert.Equal(2, budget.Spent.Count, "takeoff and landing charged");
+            Assert.True(events[events.Count - 1].Detail.EndsWith("Landed"), "completed as Landed: " + events[events.Count - 1].Detail);
+        }
+
         public static void AnAchievedPaidLandingStaysLandedWhenTheSourceEndsDuringItsPlacement()
         {
             var events = new List<FlightEvent>();

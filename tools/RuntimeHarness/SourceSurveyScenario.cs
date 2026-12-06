@@ -134,7 +134,7 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             var registry = new JObject { ["ready"] = sourcesReady, ["status"] = product.FlightSourcesStatus, ["flyerActiveSource"] = product.ActiveFlightSource(flyer), ["sources"] = reported, ["crossChecked"] = crossChecked };
-            result["sourceSurvey"] = new JObject { ["blueprintsScanned"] = scanned, ["candidateFacts"] = facts.Count, ["registry"] = registry };
+            result["sourceSurvey"] = new JObject { ["blueprintsScanned"] = scanned, ["candidateFacts"] = facts.Count, ["flyer"] = new JObject { ["race"] = flyerFacts["race"] }, ["registry"] = registry };
             Check("source survey: the installed blueprint library was enumerated", scanned >= 50000, new JObject { ["scanned"] = scanned });
             Check("source survey: candidate flight and wings facts recorded with their components", facts.Count > 0,
                 new JObject { ["facts"] = facts.Count, ["names"] = new JArray(facts.Select(f => f["name"])) });
@@ -161,6 +161,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["components"] = new JArray(fact.ComponentsArray.Select(c => c == null ? new JObject { ["type"] = "null", ["fields"] = new JObject() } : new JObject
                 {
                     ["type"] = c.GetType().Name,
+                    ["exactVanillaType"] = VanillaComponentTypes.Contains(c.GetType()), // not a same-named component from elsewhere
                     ["fields"] = DumpFields(c, 2),
                 })),
             };
@@ -177,6 +178,8 @@ namespace KingmakerFlight.RuntimeHarness
             JToken f = component["fields"];
             // Every field the signature reads must have been dumped with its expected JSON type (IgnoreFeature an explicit
             // null or a blueprint); otherwise the signature names the gap and matches no graph.
+            if ((type == "ACBonusAgainstAttacks" || type == "AddConditionImmunity" || type == "BuffDescriptorImmunity") && (bool?)component["exactVanillaType"] != true)
+                return type + ":not-the-game's-type";
             string missing = MissingField(type, f);
             if (missing != null) return type + ":unobserved-" + missing;
             switch (type)
@@ -199,6 +202,13 @@ namespace KingmakerFlight.RuntimeHarness
                     return type;
             }
         }
+
+        /// <summary>The game's own component types the Wings graph names (exact runtime types, not short names).</summary>
+        private static readonly HashSet<Type> VanillaComponentTypes = new HashSet<Type>
+        {
+            typeof(Kingmaker.Designers.Mechanics.Facts.ACBonusAgainstAttacks), typeof(Kingmaker.UnitLogic.FactLogic.AddConditionImmunity),
+            typeof(Kingmaker.UnitLogic.FactLogic.BuffDescriptorImmunity),
+        };
 
         private static string MissingField(string type, JToken f)
         {

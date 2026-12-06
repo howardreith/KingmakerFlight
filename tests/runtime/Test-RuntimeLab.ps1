@@ -1790,7 +1790,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
                 savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
             [pscustomobject]@{ status = 'passed'; checks = $checks; teardown = [pscustomobject]@{ grounded = $true }; isolation = $isolation
-                sourceSurvey = [pscustomobject]@{ blueprintsScanned = $scanned; registry = [pscustomobject]@{ ready = $true; crossChecked = 14; sources = @($sources) } } }
+                sourceSurvey = [pscustomobject]@{ blueprintsScanned = $scanned; candidateFacts = 21; flyer = [pscustomobject]@{ race = 'Human' }; registry = [pscustomobject]@{ ready = $true; crossChecked = 14; sources = @($sources) } } }
         }
         $good = Get-RunVerdict 's03-source-survey' (New-Survey (New-Sources)) $ok $clean
         Assert-That $good.passed "the complete observation failed: $($good.problems -join '; ')"
@@ -1813,6 +1813,14 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         $wrapped = New-Sources; $wrapped[10].canonicalObject = @($true); $wrapped[11].objectsWithGuid = @(1)
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $wrapped) $ok $clean).passed) 'one-element arrays passed as a flag and a count'
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey (New-Sources) 49999.9) $ok $clean).passed) 'a fractional scan count passed'
+        $extraEmpty = New-Survey (New-Sources); $extraEmpty.sourceSurvey.registry.sources = @($extraEmpty.sourceSurvey.registry.sources) + ,@()
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $extraEmpty $ok $clean).passed) '14 rows plus an empty array passed'
+        $nested = New-Survey (New-Sources); $nested.sourceSurvey.registry.sources = ,@($nested.sourceSurvey.registry.sources)
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $nested $ok $clean).passed) 'all 14 rows nested in one array passed'
+        $noCandidates = New-Survey (New-Sources); $noCandidates.sourceSurvey.PSObject.Properties.Remove('candidateFacts')
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $noCandidates $ok $clean).passed) 'a survey without its candidate observation passed'
+        $noFlyer = New-Survey (New-Sources); $noFlyer.sourceSurvey.PSObject.Properties.Remove('flyer')
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $noFlyer $ok $clean).passed) 'a survey without its flyer observation passed'
         $subclass = New-Sources; $subclass[5].surveyExactType = $false
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $subclass) $ok $clean).passed) 'a same-named subclass of BlueprintBuff passed'
         $nullRow = New-Survey (New-Sources); $nullRow.sourceSurvey.registry.sources = @($nullRow.sourceSurvey.registry.sources) + @($null)

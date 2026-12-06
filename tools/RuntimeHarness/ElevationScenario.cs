@@ -98,9 +98,10 @@ namespace KingmakerFlight.RuntimeHarness
             Check("product carrier write hook ready: setter prefix and store gate installed with inlining disabled", product.CarrierHookReady, result["product"]["carrierHook"]);
             // The Sprint 01-02 scenarios fly a wingless test character through the player controls: they use the product's
             // developer override. Sprint 03 scenarios leave it off, so a takeoff needs an active flight source.
-            // Only the scenarios whose wingless flyer takes off through the controls use the override; teardown restores it.
+            // Every pre-Sprint-03 scenario uses the override (its wingless flyer takes off through the controls or the public
+            // TryTakeOff, which now applies the same source rule); teardown restores it.
             originalAllowUnsourced = product.AllowUnsourcedFlight;
-            product.AllowUnsourcedFlight = LegacyUnsourcedScenarios.Contains(request.Scenario);
+            product.AllowUnsourcedFlight = !request.Scenario.StartsWith("s03-", StringComparison.Ordinal);
             result["product"]["allowUnsourcedFlight"] = product.AllowUnsourcedFlight;
             if (request.Scenario == "s00-make-fixture")
             {
@@ -456,9 +457,6 @@ namespace KingmakerFlight.RuntimeHarness
         /// carrier write, pause, loader toggle, patches), waits a bounded time for pending releases, and then measures the
         /// outcome (carrier, height above the surface, entity/view separation, product records).
         /// </summary>
-        /// <summary>The Sprint 01-02 scenarios whose wingless test flyer takes off through the player controls.</summary>
-        private static readonly HashSet<string> LegacyUnsourcedScenarios = new HashSet<string>(StringComparer.Ordinal) { "s01b-controls", "s02-movement", "s02-movement-open" };
-
         private bool? originalAllowUnsourced;
 
         /// <summary>Cleanups a scenario registers for what it created (exact instances); teardown runs each one, in order.</summary>
