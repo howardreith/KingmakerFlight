@@ -199,6 +199,11 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>The largest ground step between neighbouring samples (2 m apart).</summary>
         public float? MaxNeighbourStep;
 
+        /// <summary>The core: the samples within 3 m of the spot, where the flyer and the melee warrior stand.</summary>
+        public int CoreSamples;
+        public int CoreUnwalkable;
+        public float? CoreSpan;
+
         /// <summary>The lowest overhead clearance over the flyer's column (the samples within 3 m of the spot).</summary>
         public float? MinColumnClearance;
 
@@ -207,14 +212,18 @@ namespace KingmakerFlight.RuntimeHarness
     }
 
     /// <summary>
-    /// What "a qualified open area" means for the S02 scenarios: outdoors, in ordinary play, a fully measured walkable
-    /// footprint that is level (span and neighbour step), open sky over the flyer's column well above its highest test
-    /// altitude, and no enemy nearby before the encounter is spawned.
+    /// What "a qualified open area" means for the S02 scenarios: outdoors and in ordinary play; a fully measured
+    /// footprint (radius 11 m, every encounter unit inside it) with ground everywhere, gentle natural terrain (span and
+    /// neighbour step) and almost all of it walkable; a level, fully walkable core within 3 m of the spot, where the flyer
+    /// and the melee warrior stand and the reach rule is claimed (level terrain only); open sky over the flyer's column
+    /// well above its highest test altitude; and no enemy nearby before the encounter is spawned.
     /// </summary>
     public static class OpenAreaChecks
     {
-        public const float MaxGroundSpan = 1.0f;
-        public const float MaxNeighbourStep = 0.25f;
+        public const float MaxGroundSpan = 1.5f;
+        public const float MaxNeighbourStep = 0.5f;
+        public const float MaxUnwalkableFraction = 0.05f;
+        public const float MaxCoreSpan = 0.3f;
         public const float MinColumnClearance = 10f;
 
         public static string Disqualification(OpenAreaRecord r)
@@ -224,7 +233,10 @@ namespace KingmakerFlight.RuntimeHarness
             if (!r.OrdinaryPlay) return "not in ordinary play after loading";
             if (r.Expected <= 0 || r.Samples < r.Expected) return "footprint not fully measured";
             if (r.MissingGround > 0) return "ground missing under " + r.MissingGround + " samples";
-            if (r.Unwalkable > 0) return r.Unwalkable + " samples not walkable";
+            if (r.CoreSamples <= 0) return "core not measured";
+            if (r.CoreUnwalkable > 0) return r.CoreUnwalkable + " core samples not walkable";
+            if (r.Unwalkable > MaxUnwalkableFraction * r.Expected) return r.Unwalkable + " samples not walkable (more than " + MaxUnwalkableFraction * 100f + "%)";
+            if (!r.CoreSpan.HasValue || r.CoreSpan.Value > MaxCoreSpan) return "core span unmeasured or above " + MaxCoreSpan + " m";
             if (!r.GroundSpan.HasValue || r.GroundSpan.Value > MaxGroundSpan) return "ground span unmeasured or above " + MaxGroundSpan + " m";
             if (!r.MaxNeighbourStep.HasValue || r.MaxNeighbourStep.Value > MaxNeighbourStep) return "neighbour step unmeasured or above " + MaxNeighbourStep + " m";
             if (!r.MinColumnClearance.HasValue || r.MinColumnClearance.Value < MinColumnClearance) return "overhead clearance unmeasured or below " + MinColumnClearance + " m";

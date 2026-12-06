@@ -11,7 +11,7 @@ namespace KingmakerFlight.Tests
         private static OpenAreaRecord Open() => new OpenAreaRecord
         {
             Area = "Outdoor", Indoor = false, OrdinaryPlay = true, Samples = 97, Expected = 97, MissingGround = 0, Unwalkable = 0,
-            GroundSpan = 0.4f, MaxNeighbourStep = 0.1f, MinColumnClearance = 60f, HostilesNearby = 0,
+            GroundSpan = 0.9f, MaxNeighbourStep = 0.3f, CoreSamples = 9, CoreUnwalkable = 0, CoreSpan = 0.1f, MinColumnClearance = 60f, HostilesNearby = 0,
         };
 
         public static void AQualifiedOpenSpotPasses()
@@ -53,14 +53,28 @@ namespace KingmakerFlight.Tests
         public static void UnevenOrUnwalkableGroundIsNotQualified()
         {
             OpenAreaRecord span = Open();
-            span.GroundSpan = 1.2f;
-            Assert.True(!OpenAreaChecks.Qualified(span), "a 1.2 m span is beyond the 1 m limit");
+            span.GroundSpan = 1.6f;
+            Assert.True(!OpenAreaChecks.Qualified(span), "a 1.6 m span is beyond the 1.5 m limit");
             OpenAreaRecord step = Open();
-            step.MaxNeighbourStep = 0.4f;
+            step.MaxNeighbourStep = 0.6f;
             Assert.True(!OpenAreaChecks.Qualified(step), "a stair or ledge between neighbouring samples");
             OpenAreaRecord wall = Open();
-            wall.Unwalkable = 2;
-            Assert.True(!OpenAreaChecks.Qualified(wall), "a wall or water inside the footprint");
+            wall.Unwalkable = 5;
+            Assert.True(!OpenAreaChecks.Qualified(wall), "more than 5% of the footprint unwalkable");
+            OpenAreaRecord tree = Open();
+            tree.Unwalkable = 2;
+            Assert.True(OpenAreaChecks.Qualified(tree), "a tree trunk or rock in the outer footprint (2 of 97) is tolerated");
+            OpenAreaRecord core = Open();
+            core.Unwalkable = 1;
+            core.CoreUnwalkable = 1;
+            Assert.True(!OpenAreaChecks.Qualified(core), "an unwalkable sample in the core");
+            OpenAreaRecord coreSlope = Open();
+            coreSlope.CoreSpan = 0.4f;
+            Assert.True(!OpenAreaChecks.Qualified(coreSlope), "the core is not level within 0.3 m");
+            OpenAreaRecord noCore = Open();
+            noCore.CoreSamples = 0;
+            noCore.CoreSpan = null;
+            Assert.True(!OpenAreaChecks.Qualified(noCore), "the core was not measured");
         }
 
         public static void ACeilingEnemiesOrADialogDisqualify()
