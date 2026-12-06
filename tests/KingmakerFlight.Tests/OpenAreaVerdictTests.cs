@@ -11,7 +11,7 @@ namespace KingmakerFlight.Tests
         private static OpenAreaRecord Open() => new OpenAreaRecord
         {
             Area = "Outdoor", Indoor = false, OrdinaryPlay = true, Samples = 97, Expected = 97, MissingGround = 0, Unwalkable = 0,
-            GroundSpan = 0.9f, MaxNeighbourStep = 0.3f, CoreSamples = 9, CoreUnwalkable = 0, CoreSpan = 0.1f, MinColumnClearance = 60f, HostilesNearby = 0,
+            GroundSpan = 0.9f, MaxNeighbourStep = 0.3f, CoreSamples = 9, CoreUnwalkable = 0, CoreSpan = 0.1f, MinColumnClearance = 60f, HostilesNearby = 0, OthersNearby = 0,
         };
 
         public static void AQualifiedOpenSpotPasses()
@@ -85,6 +85,12 @@ namespace KingmakerFlight.Tests
             OpenAreaRecord enemies = Open();
             enemies.HostilesNearby = 1;
             Assert.True(!OpenAreaChecks.Qualified(enemies), "an enemy within the hostile radius before spawning");
+            OpenAreaRecord npc = Open();
+            npc.OthersNearby = 1;
+            Assert.True(!OpenAreaChecks.Qualified(npc), "a neutral NPC nearby may join the combat");
+            OpenAreaRecord unknownNpc = Open();
+            unknownNpc.OthersNearby = null;
+            Assert.True(!OpenAreaChecks.Qualified(unknownNpc), "an unknown count of other units");
             OpenAreaRecord dialog = Open();
             dialog.OrdinaryPlay = false;
             Assert.True(!OpenAreaChecks.Qualified(dialog), "a dialog or cutscene after loading");

@@ -209,6 +209,12 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>Living enemies of the party within the hostile radius, before anything is spawned.</summary>
         public int? HostilesNearby;
+
+        /// <summary>
+        /// Any other living unit (not in the party) within the same radius: a neutral NPC there may join the combat
+        /// (run 20261206T005857Z: a camp NPC was attacked by the spawned ranged enemy).
+        /// </summary>
+        public int? OthersNearby;
     }
 
     /// <summary>
@@ -216,7 +222,7 @@ namespace KingmakerFlight.RuntimeHarness
     /// footprint (radius 11 m, every encounter unit inside it) with ground everywhere, gentle natural terrain (span and
     /// neighbour step) and almost all of it walkable; a level, fully walkable core within 3 m of the spot, where the flyer
     /// and the melee warrior stand and the reach rule is claimed (level terrain only); open sky over the flyer's column
-    /// well above its highest test altitude; and no enemy nearby before the encounter is spawned.
+    /// well above its highest test altitude; and no enemy or other non-party unit nearby before the encounter is spawned.
     /// </summary>
     public static class OpenAreaChecks
     {
@@ -241,6 +247,7 @@ namespace KingmakerFlight.RuntimeHarness
             if (!r.MaxNeighbourStep.HasValue || r.MaxNeighbourStep.Value > MaxNeighbourStep) return "neighbour step unmeasured or above " + MaxNeighbourStep + " m";
             if (!r.MinColumnClearance.HasValue || r.MinColumnClearance.Value < MinColumnClearance) return "overhead clearance unmeasured or below " + MinColumnClearance + " m";
             if (!r.HostilesNearby.HasValue || r.HostilesNearby.Value > 0) return r.HostilesNearby.HasValue ? r.HostilesNearby + " enemies nearby" : "enemies nearby unknown";
+            if (!r.OthersNearby.HasValue || r.OthersNearby.Value > 0) return r.OthersNearby.HasValue ? r.OthersNearby + " other units nearby" : "other units nearby unknown";
             return null;
         }
 

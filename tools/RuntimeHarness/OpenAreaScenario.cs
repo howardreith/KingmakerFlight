@@ -136,7 +136,7 @@ namespace KingmakerFlight.RuntimeHarness
                 };
             }
 
-            Check("open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no enemy nearby)",
+            Check("open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
                 chosen != null, record);
         }
 
@@ -190,7 +190,9 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         private IEnumerator FindOpenSpot(Vector3 party, bool indoor, Action<Vector3, OpenAreaRecord, JObject> found)
         {
-            List<UnitEntityData> enemies = Game.Instance.State.Units.Where(u => u != null && !u.Destroyed && u.IsInGame && u.IsPlayersEnemy && !u.Descriptor.State.IsDead).ToList();
+            List<UnitEntityData> living = Game.Instance.State.Units.Where(u => u != null && !u.Destroyed && u.IsInGame && !u.Descriptor.State.IsDead).ToList();
+            List<UnitEntityData> enemies = living.Where(u => u.IsPlayersEnemy).ToList();
+            List<UnitEntityData> others = living.Where(u => !u.IsPlayersEnemy && !Game.Instance.Player.Party.Contains(u)).ToList();
             OpenAreaRecord bestRecord = null;
             Vector3 bestSpot = party;
             float bestScore = float.MaxValue;
@@ -204,7 +206,7 @@ namespace KingmakerFlight.RuntimeHarness
                     NNInfo near = ObstacleAnalyzer.GetNearestNode(party + offset);
                     if (near.node == null || !near.node.Walkable) continue;
                     Vector3 spot = near.clampedPosition;
-                    OpenAreaRecord record = MeasureFootprint(spot, indoor, enemies);
+                    OpenAreaRecord record = MeasureFootprint(spot, indoor, enemies, others);
                     bool qualified = OpenAreaChecks.Qualified(record);
                     // Qualified spots rank by distance from the party; unqualified ones behind them by how far off they are.
                     float score = qualified ? HorizontalDistance(party, spot) : 1000f + Penalty(record);
@@ -226,7 +228,8 @@ namespace KingmakerFlight.RuntimeHarness
                 ["missingGround"] = bestRecord.MissingGround, ["unwalkable"] = bestRecord.Unwalkable, ["groundSpan"] = bestRecord.GroundSpan,
                 ["maxNeighbourStep"] = bestRecord.MaxNeighbourStep, ["coreSamples"] = bestRecord.CoreSamples, ["coreUnwalkable"] = bestRecord.CoreUnwalkable,
                 ["coreSpan"] = bestRecord.CoreSpan, ["minColumnClearance"] = bestRecord.MinColumnClearance, ["hostilesNearby"] = bestRecord.HostilesNearby,
-                ["enemiesInArea"] = enemies.Count, ["disqualification"] = OpenAreaChecks.Disqualification(bestRecord),
+                ["enemiesInArea"] = enemies.Count, ["othersNearby"] = bestRecord.OthersNearby, ["othersInArea"] = others.Count,
+                ["nearbyNames"] = new JArray(living.Where(u => !Game.Instance.Player.Party.Contains(u) && HorizontalDistance(u.Position, bestSpot) <= HostileRadius).Select(u => u.CharacterName).Take(20)), ["disqualification"] = OpenAreaChecks.Disqualification(bestRecord),
             };
             found(bestSpot, bestRecord, json);
         }
@@ -234,14 +237,14 @@ namespace KingmakerFlight.RuntimeHarness
         private static float Penalty(OpenAreaRecord r) =>
             (r.Indoor == true ? 100f : 0f) + r.MissingGround * 10f + r.Unwalkable * 2f + r.CoreUnwalkable * 20f + Math.Max(0f, (r.CoreSpan ?? 9f) - OpenAreaChecks.MaxCoreSpan) * 50f + Math.Max(0f, (r.GroundSpan ?? 99f) - OpenAreaChecks.MaxGroundSpan) * 10f
             + Math.Max(0f, (r.MaxNeighbourStep ?? 9f) - OpenAreaChecks.MaxNeighbourStep) * 20f + Math.Max(0f, OpenAreaChecks.MinColumnClearance - (r.MinColumnClearance ?? 0f)) * 2f
-            + (r.HostilesNearby ?? 50) * 10f;
+            + (r.HostilesNearby ?? 50) * 10f + (r.OthersNearby ?? 50) * 10f;
 
         /// <summary>
         /// The footprint at a spot: a circle of samples 2 m apart. Each sample needs ground (the engine's placement mask),
         /// and a walkable navigation point at the sample. Samples over the flyer's column also measure the first non-unit
         /// collider straight up.
         /// </summary>
-        private static OpenAreaRecord MeasureFootprint(Vector3 spot, bool indoor, List<UnitEntityData> enemies)
+        private static OpenAreaRecord MeasureFootprint(Vector3 spot, bool indoor, List<UnitEntityData> enemies, List<UnitEntityData> others)
         {
             int n = Mathf.FloorToInt(FootprintRadius / FootprintSpacing);
             var grounds = new Dictionary<(int, int), float>();
@@ -303,6 +306,7 @@ namespace KingmakerFlight.RuntimeHarness
             record.MinColumnClearance = minClearance;
             if (coreGrounds.Count > 0) record.CoreSpan = coreGrounds.Max() - coreGrounds.Min();
             record.HostilesNearby = enemies.Count(u => HorizontalDistance(u.Position, spot) <= HostileRadius);
+            record.OthersNearby = others.Count(u => HorizontalDistance(u.Position, spot) <= HostileRadius);
             return record;
         }
     }
