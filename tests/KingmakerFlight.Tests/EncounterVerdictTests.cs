@@ -7,13 +7,17 @@ namespace KingmakerFlight.Tests
     /// <summary>The S02 reach verdicts reject incomplete, unrelated or wrong evidence (the old false passes).</summary>
     public static class EncounterVerdictTests
     {
-        private static AttackRuleRecord Rule(string from, string to, bool? ranged, float? distance = 1.5f, float? radius = 1.61f, bool? hit = false) =>
-            new AttackRuleRecord { InitiatorId = from, TargetId = to, Ranged = ranged, Hit = hit, MechanicsDistance = distance, ReachRadius = radius, SightClear = true };
+        private static AttackRuleRecord Rule(string from, string to, bool? ranged, float? distance = 1.5f, float? radius = 1.61f, bool? hit = false, bool? sight = true, float? flyerHeight = 3f) =>
+            new AttackRuleRecord
+            {
+                InitiatorId = from, TargetId = to, Ranged = ranged, Hit = hit, MechanicsDistance = distance, ReachRadius = radius, SightClear = sight,
+                InitiatorAboveGround = from == "flyer" ? flyerHeight : 0f, TargetAboveGround = to == "flyer" ? flyerHeight : 0f,
+            };
 
         private static AttackAttempt Attempt(bool ranged, params AttackRuleRecord[] rules) => new AttackAttempt
         {
             AttackerId = "flyer", TargetId = "warrior", CommandId = 7, ExpectRanged = ranged, Finished = true, Result = "Success",
-            Rules = new List<AttackRuleRecord>(rules), MaxHorizontalDisplacement = 0f,
+            Rules = new List<AttackRuleRecord>(rules), MaxHorizontalDisplacement = 0f, FlyerId = "flyer", FlyerAltitude = 3f,
         };
 
         private static AttackAttempt Refusal(float? moved, params RefusalRecord[] refusals) => new AttackAttempt
@@ -47,6 +51,70 @@ namespace KingmakerFlight.Tests
             AttackAttempt unfinished = Attempt(false, Rule("flyer", "warrior", false));
             unfinished.Finished = false;
             Assert.True(!EncounterChecks.AttackMade(unfinished), "an unfinished command");
+        }
+
+        public static void ARangedAttackCountsOnlyWithClearNativeSight()
+        {
+            Assert.True(EncounterChecks.AttackMade(Attempt(true, Rule("flyer", "warrior", true, sight: true))), "clear sight");
+            Assert.True(!EncounterChecks.AttackMade(Attempt(true, Rule("flyer", "warrior", true, sight: false))), "a shot recorded as blocked");
+            Assert.True(!EncounterChecks.AttackMade(Attempt(true, Rule("flyer", "warrior", true, sight: null))), "sight not measured");
+            Assert.True(EncounterChecks.AttackMade(Attempt(false, Rule("flyer", "warrior", false, sight: false))), "a melee attack does not need the sight test");
+        }
+
+        public static void TheFlyerMustBeMeasuredAtTheIntendedHeightAtTheEvent()
+        {
+            Assert.True(EncounterChecks.AttackMade(Attempt(false, Rule("flyer", "warrior", false, flyerHeight: 3.2f))), "within tolerance of 3 m");
+            Assert.True(!EncounterChecks.AttackMade(Attempt(false, Rule("flyer", "warrior", false, flyerHeight: 5f))), "the attack happened at 5 m, not the 3 m case");
+            Assert.True(!EncounterChecks.AttackMade(Attempt(false, Rule("flyer", "warrior", false, flyerHeight: null))), "height not measured");
+            AttackAttempt noFlyer = Attempt(false, Rule("flyer", "warrior", false));
+            noFlyer.FlyerId = null;
+            Assert.True(!EncounterChecks.AttackMade(noFlyer), "no flyer named for the case");
+            AttackAttempt otherFlyer = Attempt(false, Rule("flyer", "warrior", false));
+            otherFlyer.FlyerId = "someone-else";
+            Assert.True(!EncounterChecks.AttackMade(otherFlyer), "the named flyer is not one of the two units");
+            AttackAttempt asTarget = Attempt(true, Rule("warrior", "flyer", true, flyerHeight: 5.1f));
+            asTarget.AttackerId = "warrior";
+            asTarget.TargetId = "flyer";
+            asTarget.FlyerAltitude = 5f;
+            Assert.True(EncounterChecks.AttackMade(asTarget), "the flyer as the target, measured at 5 m");
+        }
+
+        private static AttackRuleRecord Observed(Func<string> initiator, Func<bool?> sight)
+        {
+            var reads = new ObservationReads();
+            var record = new AttackRuleRecord
+            {
+                InitiatorId = reads.Read("initiatorId", initiator),
+                TargetId = reads.Read("targetId", () => "warrior"),
+                Ranged = reads.Read("ranged", () => (bool?)true),
+                MechanicsDistance = reads.Read("mechanicsDistance", () => (float?)9f),
+                ReachRadius = reads.Read("reachRadius", () => (float?)13.19f),
+                SightClear = reads.Read("sightClear", sight),
+                InitiatorAboveGround = reads.Read("initiatorAboveGround", () => (float?)3f),
+                TargetAboveGround = reads.Read("targetAboveGround", () => (float?)0f),
+            };
+            record.ObservationError = reads.Errors;
+            return record;
+        }
+
+        public static void AnObservedEventWhoseDiagnosticReadFailsIsKeptAndProvesNothing()
+        {
+            AttackRuleRecord good = Observed(() => "flyer", () => true);
+            Assert.True(good.Complete && good.ObservationError == null, "every read succeeded");
+            AttackRuleRecord noSight = Observed(() => "flyer", () => { throw new InvalidOperationException("line of sight unavailable"); });
+            Assert.True(noSight.InitiatorId == "flyer" && noSight.MechanicsDistance == 9f, "the event and its other fields are kept");
+            Assert.Contains("sightClear", noSight.ObservationError, "the failed read is named");
+            Assert.True(!noSight.Complete, "incomplete");
+            Assert.True(!EncounterChecks.AttackMade(Attempt(true, noSight)), "an incomplete observation does not prove a legal attack");
+            AttackRuleRecord noIdentity = Observed(() => { throw new InvalidOperationException("unit gone"); }, () => true);
+            Assert.True(!noIdentity.IdentityKnown && noIdentity.ObservationError != null, "kept with its units unknown");
+            AttackAttempt refused = Refusal(0f, Refused());
+            refused.Rules.Add(noIdentity);
+            Assert.True(!EncounterChecks.MeleeRefused(refused, 0.1f), "an unidentified attack event during the command cannot be ruled out as this pair's attack");
+            AttackAttempt otherPair = Refusal(0f, Refused());
+            otherPair.Rules.Add(Rule("ally", "warrior", false));
+            Assert.True(EncounterChecks.MeleeRefused(otherPair, 0.1f), "an identified attack by another pair does not matter");
+            Assert.True(!EncounterChecks.EveryEventIdentified(null), "no record list is not evidence of absence");
         }
 
         public static void ARefusalCountsOnlyForThisAttackerTargetAndCommand()
