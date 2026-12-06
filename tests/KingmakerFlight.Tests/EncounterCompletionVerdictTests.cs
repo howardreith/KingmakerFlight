@@ -106,6 +106,44 @@ namespace KingmakerFlight.Tests
             Assert.True(EncounterCompletionChecks.ObservedAttacksLegal(turns), "one legal ranged attack observed");
         }
 
+        private static RefusalRecord Refused() =>
+            new RefusalRecord { AttackerId = "melee", TargetId = "flyer", CommandId = 7, PlayerIssued = false, Reason = "target is beyond vertical reach" };
+
+        public static void ARefusedAttemptIsNeitherAnAttackNorAMove()
+        {
+            EnemyTurnRecord refused = Turn("melee", true, 0f);
+            refused.Refusals.Add(Refused());
+            Assert.Equal("refused", EncounterCompletionChecks.Action(refused), "the AI's attack was refused before it moved");
+            Assert.True(!EncounterCompletionChecks.Acted(refused), "a refusal alone is not acting");
+            var turns = new List<EnemyTurnRecord> { refused, Turn("ranged", true, 0f, Shot(8f, 31f, true)) };
+            Assert.True(!EncounterCompletionChecks.EachEnemyActedAfterClimb(turns, new[] { "melee", "ranged" }), "the warrior only had a refused attempt");
+            EnemyTurnRecord refusedThenMoved = Turn("melee", true, 6f);
+            refusedThenMoved.Refusals.Add(Refused());
+            Assert.Equal("repositioned", EncounterCompletionChecks.Action(refusedThenMoved), "refused, then steered elsewhere");
+            Assert.Equal("no action", EncounterCompletionChecks.Action(Turn("melee", true, 0.2f)), "a 0.2 m shuffle with no refusal");
+        }
+
+        private static EnemyTurnRecord High(string id, float moved = 0f, params AttackRuleRecord[] attacks)
+        {
+            EnemyTurnRecord t = Turn(id, true, moved, attacks);
+            t.Phase = EncounterPhase.High;
+            return t;
+        }
+
+        public static void TheHighPhaseEndsOnceEachEnemyActedOrHadItsTurns()
+        {
+            string[] ids = { "melee", "ranged" };
+            Assert.True(!EncounterCompletionChecks.HighPhaseDone(new List<EnemyTurnRecord>(), ids, 3), "no high turns yet");
+            Assert.True(!EncounterCompletionChecks.HighPhaseDone(new List<EnemyTurnRecord> { High("ranged", 0f, Shot(8f, 31f, true)) }, ids, 3), "the warrior has not had a high turn");
+            Assert.True(!EncounterCompletionChecks.HighPhaseDone(new List<EnemyTurnRecord> { High("melee"), High("ranged", 0f, Shot(8f, 31f, true)) }, ids, 3), "the idle warrior gets more turns");
+            Assert.True(EncounterCompletionChecks.HighPhaseDone(new List<EnemyTurnRecord> { High("melee", 4f), High("ranged", 0f, Shot(8f, 31f, true)) }, ids, 3), "both acted");
+            Assert.True(EncounterCompletionChecks.HighPhaseDone(new List<EnemyTurnRecord> { High("melee"), High("melee"), High("melee"), High("ranged", 0f, Shot(8f, 31f, true)) }, ids, 3), "the warrior's three turns are used");
+            Assert.True(!EncounterCompletionChecks.HighPhaseDone(null, ids, 3), "nothing recorded");
+            var lowOnly = Turn("melee", false, 4f);
+            lowOnly.Phase = EncounterPhase.Low;
+            Assert.True(!EncounterCompletionChecks.HighPhaseDone(new List<EnemyTurnRecord> { lowOnly, High("ranged", 0f, Shot(8f, 31f, true)) }, ids, 3), "a low-phase move does not end the high phase");
+        }
+
         public static void AWrongOrOverRangeAttackIsIllegal()
         {
             Assert.True(!EncounterCompletionChecks.AttackLegal(Shot(35f, 31f, true)), "beyond the bow's range");

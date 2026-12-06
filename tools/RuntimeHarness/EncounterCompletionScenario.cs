@@ -21,8 +21,9 @@ namespace KingmakerFlight.RuntimeHarness
     /// S02-3 native scenario ("s02-encounter", and "s02-encounter-open" in a qualified open area): the first tactical
     /// flight encounter in native turn-based combat. The enemies' own AI chooses every enemy action; the harness issues
     /// only the party's. The party flyer faces a kobold melee warrior beside it (1.2 m) and a kobold ranged fighter about
-    /// 9 m away. The grounded ally stands about 17 m behind the flyer, so the flyer is the warrior's only target within a turn
-    /// and the warrior's own choices are evidence about the flyer.
+    /// 9 m away. The grounded ally stands about 17 m behind the flyer: the warrior can still reach it in one turn (it walked
+    /// 16.3 m to it in run 20261206T012606Z), so at 5 m the warrior has another target and its choices are evidence of
+    /// whether a refused attack on the flyer steers it elsewhere.
     /// <list type="bullet">
     /// <item>Low phase (3 m): the flyer's melee attack on the warrior, with its ground, entity and view heights sampled
     /// before, during and after the command and at the matched attack rule. The warrior's AI turns at 3 m are recorded
@@ -31,8 +32,10 @@ namespace KingmakerFlight.RuntimeHarness
     /// from movement), beyond the warrior's reach.</item>
     /// <item>High phase (5 m): every enemy turn is recorded per enemy. That covers whether the engine ended it by itself,
     /// what it did (attacked, with each attack's legality from the weapon, target, distance, range and sight at the
-    /// attack; repositioned; or nothing), and the product's refusals of that enemy's attacks.</item>
-    /// <item>Once each enemy has had a turn at 5 m, the flyer lands by the controls command. On its next turn a native
+    /// attack; repositioned; refused; or nothing), and the product's refusals of that enemy's attacks. Each turn's baselines
+    /// are taken before the turn starts, because the AI decides in the turn's first frame.</item>
+    /// <item>Once each enemy has acted at 5 m, or has had <see cref="MaxHighTurns"/> turns there, the flyer lands by the
+    /// controls command. On its next turn a native
     /// move order with a forced path (the engine follows it instead of the on-screen preview) must arrive on the ground
     /// in combat. After combat ends, an ordinary move order must arrive too.</item>
     /// </list>
@@ -42,6 +45,7 @@ namespace KingmakerFlight.RuntimeHarness
         private const int MinHeightSamples = 5;
         private const float MoveApproach = 0.3f;
         private const float MoveArrivalTolerance = MoveApproach + 0.15f;
+        private const int MaxHighTurns = 3;
 
         private IEnumerator EncounterCompletion(UnitEntityData flyer, UnitEntityData ally)
         {
@@ -49,8 +53,8 @@ namespace KingmakerFlight.RuntimeHarness
             Check("product attack reach guard ready", product.ReachGuardReady, new JObject { ["status"] = product.ReachGuardStatus });
             Vector3 forward = flyer.View.transform.forward;
             Vector3 right = flyer.View.transform.right;
-            // The grounded ally about 17 m behind the flyer, beyond one turn's movement of the warrior (it walked 9.2 m to
-            // an ally 10 m away in run 20261206T005857Z instead of attacking the flyer), so the flyer is its only option.
+            // The grounded ally about 17 m behind the flyer. Before the AI-scoring fix the warrior walked to it (16.3 m in
+            // one turn, run 20261206T012606Z) instead of attacking the flyer at 3 m; it is still within one turn's reach.
             ally.Translocate(ObstacleAnalyzer.GetNearestNode(flyer.Position - forward * 12f - right * 12f).clampedPosition, null);
             ally.Commands.InterruptAll();
             // Turn-based on and the flyer airborne before any enemy exists: enemies spawned near the party may notice it
@@ -104,6 +108,9 @@ namespace KingmakerFlight.RuntimeHarness
             float deadline = Time.realtimeSinceStartup + 360f;
             while (Time.realtimeSinceStartup < deadline && !done)
             {
+                // The next turn's baselines are taken before it starts: an AI decides in the turn's first frame, before
+                // NextActingTurn returns (run 20261206T033905Z: the warrior's refused attack at 5 m was missed).
+                var baseline = new TurnBaseline(product.AttackRefusals, product.AiScoresCorrected, attackLog.Records.Count, melee.Position, ranged.Position);
                 TurnController found = null;
                 yield return NextActingTurn(turn, 30f, t => found = t);
                 if (found == null) break;
@@ -111,7 +118,7 @@ namespace KingmakerFlight.RuntimeHarness
                 UnitEntityData unit = turn.Unit;
                 if (unit == melee || unit == ranged)
                 {
-                    yield return WatchEnemyTurn(turn, unit == melee ? "melee" : "ranged", phase, flyer, enemyTurns, enemyJson);
+                    yield return WatchEnemyTurn(turn, unit == melee ? "melee" : "ranged", phase, flyer, baseline, unit == melee ? baseline.MeleeStart : baseline.RangedStart, enemyTurns, enemyJson);
                     continue;
                 }
 
@@ -132,7 +139,7 @@ namespace KingmakerFlight.RuntimeHarness
                         flyer2["measured"] = F(NativeProbe.Unit(flyer, product)["entityAboveSurface"]);
                         if (product.OwnedAltitude(flyer) == ReachAltitudeOut) phase = EncounterPhase.High;
                     }
-                    else if (phase == EncounterPhase.High && enemyIds.All(id => enemyTurns.Any(t => t.UnitId == id && t.Phase == EncounterPhase.High)))
+                    else if (phase == EncounterPhase.High && EncounterCompletionChecks.HighPhaseDone(enemyTurns, enemyIds, MaxHighTurns))
                     {
                         landing = Outcome(flyer, "land", flyer3, "landing");
                         yield return Seconds(1f);
@@ -228,14 +235,13 @@ namespace KingmakerFlight.RuntimeHarness
         /// One enemy turn under its own AI: waits until the engine ends it (the harness ends it only after the limit, and
         /// that intervention is recorded as a failure), then records what this enemy did.
         /// </summary>
-        private IEnumerator WatchEnemyTurn(TurnController turn, string role, string phase, UnitEntityData flyer, List<EnemyTurnRecord> into, JArray json)
+        private IEnumerator WatchEnemyTurn(TurnController turn, string role, string phase, UnitEntityData flyer, TurnBaseline baseline, Vector3 start, List<EnemyTurnRecord> into, JArray json)
         {
             UnitEntityData enemy = turn.Unit;
-            int ruleIndex = attackLog.Records.Count;
-            Vector3 start = enemy.Position;
+            int ruleIndex = baseline.AttackIndex;
             bool afterClimb = phase == EncounterPhase.High;
-            int refusalsBefore = product.AttackRefusals;
-            int? aiCorrectedBefore = product.AiScoresCorrected;
+            int refusalsBefore = baseline.Refusals;
+            int? aiCorrectedBefore = baseline.AiScoresCorrected;
             float waited = 0f;
             const float Limit = 25f;
             // Every command the enemy's AI starts in the turn (type, target, AI action, result): what it chose.
@@ -299,6 +305,7 @@ namespace KingmakerFlight.RuntimeHarness
                 })),
                 ["unreachableMarked"] = enemy.CombatState.AIData.UnreachableUnits.Contains(flyer),
                 ["refusals"] = new JArray(refusals.Select(r => new JObject { ["targetId"] = r.TargetId, ["command"] = r.CommandId, ["player"] = r.PlayerIssued, ["reason"] = r.Reason })),
+                ["fromAlly"] = HorizontalDistance(enemy.Position, Game.Instance.Player.Party.FirstOrDefault(u => u != flyer)?.Position ?? enemy.Position),
                 ["playerMessage"] = product.PlayerMessage,
                 ["commands"] = commands,
                 ["aiScoresCorrected"] = product.AiScoresCorrected - aiCorrectedBefore,
@@ -365,5 +372,24 @@ namespace KingmakerFlight.RuntimeHarness
             ViewY = unit.View != null ? unit.View.transform.position.y : (float?)null,
             OwnedAltitude = product.OwnedAltitude(unit),
         };
+    }
+
+    /// <summary>The counters and positions an enemy turn is measured against, taken before the turn starts.</summary>
+    internal struct TurnBaseline
+    {
+        public TurnBaseline(int refusals, int? aiScoresCorrected, int attackIndex, Vector3 meleeStart, Vector3 rangedStart)
+        {
+            Refusals = refusals;
+            AiScoresCorrected = aiScoresCorrected;
+            AttackIndex = attackIndex;
+            MeleeStart = meleeStart;
+            RangedStart = rangedStart;
+        }
+
+        public int Refusals { get; }
+        public int? AiScoresCorrected { get; }
+        public int AttackIndex { get; }
+        public Vector3 MeleeStart { get; }
+        public Vector3 RangedStart { get; }
     }
 }

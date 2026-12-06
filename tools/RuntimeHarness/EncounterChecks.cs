@@ -265,12 +265,36 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>What an enemy turn did: "attacked", "repositioned" (moved at least 0.3 m without attacking) or "no action".</summary>
+        /// <summary>
+        /// What an enemy did in a turn: "attacked" (any attack rule of its own, a miss included), "repositioned" (moved at
+        /// least 0.3 m), "refused" (an attack of its own refused by the product, and neither of the others), or "no
+        /// action". A refused attempt is not an attack and not a move.
+        /// </summary>
         public static string Action(EnemyTurnRecord t) =>
-            t == null ? "no action" : t.Attacks.Count > 0 ? "attacked" : t.Moved.HasValue && t.Moved.Value >= 0.3f ? "repositioned" : "no action";
+            t == null ? "no action" : t.Attacks.Count > 0 ? "attacked" : t.Moved.HasValue && t.Moved.Value >= 0.3f ? "repositioned"
+            : t.Refusals != null && t.Refusals.Count > 0 ? "refused" : "no action";
+
+        /// <summary>Whether the turn counts as acting: an attack or a reposition. A refusal alone does not.</summary>
+        public static bool Acted(EnemyTurnRecord t)
+        {
+            string action = Action(t);
+            return action == "attacked" || action == "repositioned";
+        }
 
         /// <summary>Every listed enemy took an action (attacked or repositioned) in some turn after the climb.</summary>
         public static bool EachEnemyActedAfterClimb(IList<EnemyTurnRecord> turns, IEnumerable<string> enemyIds) =>
-            turns != null && enemyIds != null && enemyIds.Any() && enemyIds.All(id => turns.Any(t => t.UnitId == id && t.AfterClimb && Action(t) != "no action"));
+            turns != null && enemyIds != null && enemyIds.Any() && enemyIds.All(id => turns.Any(t => t.UnitId == id && t.AfterClimb && Acted(t)));
+
+        /// <summary>
+        /// The high phase may end: every listed enemy has had at least one turn there, and each has either acted in one
+        /// of them or had <paramref name="maxTurns"/> of them.
+        /// </summary>
+        public static bool HighPhaseDone(IList<EnemyTurnRecord> turns, IEnumerable<string> enemyIds, int maxTurns) =>
+            turns != null && enemyIds != null && enemyIds.Any() && enemyIds.All(id =>
+            {
+                List<EnemyTurnRecord> high = turns.Where(t => t.UnitId == id && t.Phase == EncounterPhase.High).ToList();
+                return high.Count > 0 && (high.Any(Acted) || high.Count >= maxTurns);
+            });
 
         /// <summary>
         /// At least one enemy attack was observed after the climb, and every enemy attack in the scenario was legal when
