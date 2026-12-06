@@ -95,6 +95,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string SourcedFlightOf(UnitEntityData unit) => (string)Call("SourcedFlightOf", unit);
 
+        public long EventsRecorded => (long)api.GetProperty("EventsRecorded").GetValue(null, null);
+
         /// <summary>The product's developer override (see FlightApi.AllowUnsourcedFlight).</summary>
         public bool AllowUnsourcedFlight
         {

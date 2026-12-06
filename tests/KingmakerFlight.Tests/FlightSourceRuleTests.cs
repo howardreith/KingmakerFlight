@@ -135,6 +135,16 @@ namespace KingmakerFlight.Tests
             Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "released: only the recorded source counts");
         }
 
+        public static void AReplacementInstanceOfTheSameWingsDoesNotSustainTheFlight()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            controls.Execute(body, FlightCommand.Ascend, Player("BuffWingsDraconicRed#1"));
+            // The instance it took off on is gone; a new instance of the same blueprint (#2) is active instead.
+            controls.OnSourceCheck((id, source) => source == "BuffWingsDraconicRed#2");
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "released: only the exact instance it took off on counts");
+        }
+
         public static void ALostViewAndALostSourceInTheSameTickAreRecordedAsTheLostSource()
         {
             var events = new List<FlightEvent>();

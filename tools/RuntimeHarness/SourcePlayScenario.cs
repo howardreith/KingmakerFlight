@@ -67,10 +67,12 @@ namespace KingmakerFlight.RuntimeHarness
                 ["allowUnsourcedFlight"] = product.AllowUnsourcedFlight,
                 ["flyerSourceBefore"] = product.ActiveFlightSource(flyer),
                 ["flyerHadMageArmor"] = HasBuff(flyer, "MageArmorBuff"),
+                ["flyerHadWingsAbility"] = flyer.Descriptor.ActivatableAbilities.Enumerable.Any(a => a.Blueprint.name == PlayAbility),
             };
             stages.Add(new JObject { ["label"] = "source-play-setup", ["setup"] = setup });
             Check("source play setup: the Wings sources resolved, the developer override is off and the flyer has no source",
-                product.FlightSourcesReady && !product.AllowUnsourcedFlight && product.ActiveFlightSource(flyer) == null && !HasBuff(flyer, "MageArmorBuff"), setup);
+                product.FlightSourcesReady && !product.AllowUnsourcedFlight && product.ActiveFlightSource(flyer) == null && !HasBuff(flyer, "MageArmorBuff")
+                && !(bool)setup["flyerHadWingsAbility"], setup);
 
             // 1. No source: the player's takeoff is refused and nothing is written.
             var noSource = new JObject();
@@ -82,19 +84,19 @@ namespace KingmakerFlight.RuntimeHarness
             // 2. Test setup: the vanilla Wings feature, granted inside the isolated copy; teardown removes this exact fact.
             var grant = new JObject();
             BlueprintFeature feature = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintFeature>().FirstOrDefault(b => b.name == PlayFeature);
-            Feature granted = feature == null ? null : flyer.Descriptor.Progression.Features.AddFeature(feature, null);
+            Feature granted = feature == null || (bool)setup["flyerHadWingsAbility"] ? null : flyer.Descriptor.Progression.Features.AddFeature(feature, null);
+            // The ability this grant added (the setup check refused a pre-existing one): the only toggle the scenario touches.
+            ActivatableAbility wings = granted == null ? null : flyer.Descriptor.ActivatableAbilities.Enumerable.FirstOrDefault(a => a.Blueprint.name == PlayAbility);
             if (granted != null)
             {
                 scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("removeGrantedWingsFeature", () =>
                 {
-                    ActivatableAbility toggle = flyer.Descriptor.ActivatableAbilities.Enumerable.FirstOrDefault(a => a.Blueprint.name == PlayAbility);
-                    if (toggle != null) toggle.IsOn = false;
+                    if (wings != null && flyer.Descriptor.ActivatableAbilities.Enumerable.Contains(wings)) wings.IsOn = false;
                     flyer.Descriptor.Progression.Features.RemoveFact(granted);
                 }));
             }
 
             yield return Seconds(1f);
-            ActivatableAbility wings = flyer.Descriptor.ActivatableAbilities.Enumerable.FirstOrDefault(a => a.Blueprint.name == PlayAbility);
             grant["feature"] = feature?.name;
             grant["granted"] = granted != null;
             grant["ability"] = wings?.Blueprint.name;
@@ -132,7 +134,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return PlayStep(flyer, NativeKeyboard.PageUp, "ascend", "PageUp", () => LandedState(flyer), () => ReachedStep(flyer, 3f), controls, "takeoff");
             controls["sourcedFlight"] = product.SourcedFlightOf(flyer);
             Check("source play: takeoff through the player controls with the Wings (grounded to 3 m, recorded against its source)",
-                StepPassed(controls["takeoff"]) && product.SourcedFlightOf(flyer) == PlayBuff, controls["takeoff"]);
+                StepPassed(controls["takeoff"]) && SourcedOn(flyer, PlayBuff), controls["takeoff"]);
             yield return PlayStep(flyer, NativeKeyboard.PageUp, "ascend", "PageUp", () => ReachedStep(flyer, 3f), () => ReachedStep(flyer, 4f), controls, "climb");
             Check("source play: climb through the player controls (3 m to 4 m)", StepPassed(controls["climb"]), controls["climb"]);
             yield return PlayStep(flyer, NativeKeyboard.PageDown, "descend", "PageDown", () => ReachedStep(flyer, 4f), () => ReachedStep(flyer, 3f), controls, "descend");
@@ -146,17 +148,20 @@ namespace KingmakerFlight.RuntimeHarness
             stages.Add(new JObject { ["label"] = "source-play-lost", ["lost"] = lost });
             CommandOutcome again = Outcome(flyer, "ascend", lost, "takeoff");
             yield return Seconds(1f);
-            bool sourcedBefore = ReachedStep(flyer, 3f) && product.SourcedFlightOf(flyer) == PlayBuff;
+            bool sourcedBefore = ReachedStep(flyer, 3f) && SourcedOn(flyer, PlayBuff);
             lost["sourcedFlightBeforeToggle"] = sourcedBefore;
+            lost["sourceToken"] = product.SourcedFlightOf(flyer);
             lost["airborne"] = NativeProbe.Unit(flyer, product);
-            int eventsBefore = product.RecentEvents().Length;
+            long cursor = product.EventsRecorded;
             wings.IsOn = false;
             for (float w = 0f; w < 5f && !LandedState(flyer); w += 0.1f) yield return Seconds(0.1f);
             yield return Seconds(0.5f);
             lost["after"] = NativeProbe.Unit(flyer, product);
             lost["buff"] = HasBuff(flyer, PlayBuff);
             string[] events = product.RecentEvents();
-            string[] newEvents = events.Skip(Math.Min(eventsBefore, events.Length)).ToArray();
+            long recorded = product.EventsRecorded - cursor; // a monotonic cursor: the buffer keeps only the last 200
+            string[] newEvents = events.Skip(Math.Max(0, events.Length - (int)Math.Min(recorded, events.Length))).ToArray();
+            lost["eventsSinceToggle"] = recorded;
             lost["newEvents"] = new JArray(newEvents);
             bool completedSourceLost = newEvents.Any(e => e.Contains(" released " + flyer.UniqueId + " ") && e.Contains("SourceLost"));
             Check("source play: toggling the Wings off during a sourced flight lands the flyer (a new completed SourceLost release, grounded, nothing owned)",
@@ -170,11 +175,15 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             CommandOutcome third = Outcome(flyer, "ascend", dispel, "takeoff");
             yield return Seconds(1f);
-            bool armorBeforeCast = HasBuff(flyer, "MageArmorBuff");
+            var armorBefore = new System.Collections.Generic.HashSet<Buff>(flyer.Descriptor.Buffs.Enumerable.Where(b => b.Blueprint.name == "MageArmorBuff"));
+            // Registered before the cast and any wait: teardown removes only Mage Armor instances the scenario created.
+            scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("removeControlMageArmor", () =>
+            {
+                foreach (Buff created in flyer.Descriptor.Buffs.Enumerable.Where(b => b.Blueprint.name == "MageArmorBuff" && !armorBefore.Contains(b)).ToList()) created.Remove();
+            }));
             dispel["mageArmorCast"] = Cast(ally, flyer, "MageArmor");
             yield return Seconds(2f);
-            Buff control = armorBeforeCast ? null : FindBuff(flyer, "MageArmorBuff");
-            if (control != null) scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("removeControlMageArmor", () => { if (flyer.Descriptor.Buffs.Enumerable.Contains(control)) control.Remove(); }));
+            Buff control = flyer.Descriptor.Buffs.Enumerable.FirstOrDefault(b => b.Blueprint.name == "MageArmorBuff" && !armorBefore.Contains(b));
             Buff wingsBefore = FindBuff(flyer, PlayBuff);
             dispel["before"] = new JObject
             {
@@ -185,14 +194,17 @@ namespace KingmakerFlight.RuntimeHarness
             dispel["dispelAttempts"] = attempts;
             for (int attempt = 0; attempt < MaxDispelAttempts && control != null && flyer.Descriptor.Buffs.Enumerable.Contains(control); attempt++)
             {
+                bool presentBefore = flyer.Descriptor.Buffs.Enumerable.Contains(control);
                 JObject cast = Cast(ally, flyer, "DispelMagicTarget");
                 yield return Seconds(2f);
-                cast["controlStillPresent"] = flyer.Descriptor.Buffs.Enumerable.Contains(control);
+                bool presentAfter = flyer.Descriptor.Buffs.Enumerable.Contains(control);
+                cast["controlStillPresent"] = presentAfter;
+                cast["removedByThisCast"] = (string)cast["result"] == "cast" && presentBefore && !presentAfter;
                 cast["sameWingsPresent"] = wingsBefore != null && flyer.Descriptor.Buffs.Enumerable.Contains(wingsBefore);
                 attempts.Add(cast);
             }
 
-            bool controlRemoved = control != null && !flyer.Descriptor.Buffs.Enumerable.Contains(control);
+            bool controlRemoved = control != null && attempts.Any(a => (bool?)a["removedByThisCast"] == true);
             bool sameWings = wingsBefore != null && flyer.Descriptor.Buffs.Enumerable.Contains(wingsBefore) && attempts.All(a => (bool?)a["sameWingsPresent"] == true);
             dispel["after"] = new JObject
             {
@@ -218,17 +230,25 @@ namespace KingmakerFlight.RuntimeHarness
             flyer.Commands.Run(move);
             float maxCarrier = 0f, maxAboveGround = 0f;
             int frames = 0, withoutGround = 0;
-            for (float w = 0f; w < 8f && !move.IsFinished; w += Time.unscaledDeltaTime)
+            void Sample()
             {
                 maxCarrier = Math.Max(maxCarrier, Math.Abs(flyer.FlyHeight));
                 float? ground = NativeProbe.GroundBelow(flyer.Position);
                 if (ground.HasValue) maxAboveGround = Math.Max(maxAboveGround, flyer.Position.y - ground.Value);
                 else withoutGround++;
                 frames++;
+            }
+
+            // Every frame of the move, the completion frame included, and once more after the settling wait.
+            for (float w = 0f; w < 8f; w += Time.unscaledDeltaTime)
+            {
+                Sample();
+                if (move.IsFinished) break;
                 yield return null;
             }
 
             yield return Seconds(0.5f);
+            Sample();
             float travelled = HorizontalDistance(start, flyer.Position);
             var moved = new JObject
             {
@@ -276,6 +296,9 @@ namespace KingmakerFlight.RuntimeHarness
         private static bool StepPassed(JToken step) =>
             step != null && (bool?)step["started"] == true && (bool?)step["reached"] == true
             && ((string)step["route"] == "key" || ((string)step["route"] == "api" && (bool?)step["apiAccepted"] == true));
+
+        /// <summary>The held flight took off on an instance of the named source buff (its token is "BuffName#n").</summary>
+        private bool SourcedOn(UnitEntityData flyer, string buffName) => (product.SourcedFlightOf(flyer) ?? "").StartsWith(buffName + "#", StringComparison.Ordinal);
 
         private static Buff FindBuff(UnitEntityData unit, string name) => unit.Descriptor.Buffs.Enumerable.FirstOrDefault(b => b.Blueprint.name == name);
 
