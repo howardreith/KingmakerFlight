@@ -10,6 +10,7 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Commands.Base;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 using KingmakerFlight.Core;
 using UnityEngine;
@@ -38,6 +39,12 @@ namespace KingmakerFlight.Native
     /// to outscore every real option, so a grounded warrior under a flyer at 5 m chose it, was refused, and ended its turn,
     /// round after round (runs 20261206T033905Z and 20261206T034840Z). All other AI scoring is unchanged.
     /// </para>
+    /// <para>
+    /// ScorePath runs for every unit-targeted AI action in turn-based combat, not only attacks, so the correction applies
+    /// only to an option the pinned engine will carry out as a weapon attack (<see cref="AiPathScoring"/>): a
+    /// BlueprintAiAttack, with no available auto-use ability and no magus spell queued before the attack. Spells, touches
+    /// and every other action keep the engine's distance and score, whoever is airborne.
+    /// </para>
     /// </summary>
     internal static class ReachGuard
     {
@@ -49,6 +56,10 @@ namespace KingmakerFlight.Native
         private static MethodInfo approach;
         private static MethodInfo scorePath;
         private static bool scorePathRewritten;
+
+        // BlueprintAiAttack is internal to the game assembly: it is identified by its full name, resolved at install.
+        private const string AttackBlueprintName = "Kingmaker.Controllers.Brain.Blueprints.BlueprintAiAttack";
+        private static Type attackBlueprint;
 
         public static bool Ready => lifecycle.Ready;
 
@@ -63,14 +74,19 @@ namespace KingmakerFlight.Native
         /// <summary>AI attack options scored 0 because the height alone keeps the target out of the action's range.</summary>
         public static int AiOptionsExcluded { get; private set; }
 
+        /// <summary>AI options involving an airborne unit left unchanged because they are not weapon attacks.</summary>
+        public static int AiOtherActionsUnchanged { get; private set; }
+
         internal static void Install(string harmonyId)
         {
             if (!lifecycle.CanInstall) return;
             approach = typeof(UnitCommand).GetMethod(nameof(UnitCommand.TickApproaching), BindingFlags.Instance | BindingFlags.Public);
             scorePath = typeof(AiAction).GetMethod(nameof(AiAction.ScorePath), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            if (approach == null || scorePath == null)
+            attackBlueprint = typeof(AiAction).Assembly.GetType(AttackBlueprintName, false);
+            if (approach == null || scorePath == null || attackBlueprint == null)
             {
-                lifecycle.Unavailable("not installed: " + (approach == null ? "UnitCommand.TickApproaching" : "AiAction.ScorePath") + " not found (nothing patched)");
+                lifecycle.Unavailable("not installed: " + (approach == null ? "UnitCommand.TickApproaching" : scorePath == null ? "AiAction.ScorePath" : AttackBlueprintName)
+                    + " not found (nothing patched)");
                 return;
             }
 
@@ -153,12 +169,20 @@ namespace KingmakerFlight.Native
                 UnitEntityData actor = context?.Unit;
                 UnitEntityData target = context?.Target?.Unit;
                 if (actor == null || target == null || !FlightApi.HoldsAirborne(actor, target)) return vanilla;
-                AiScoresCorrected++;
+                if (!IsWeaponAttack(context, actor))
+                {
+                    AiOtherActionsUnchanged++;
+                    return vanilla;
+                }
+
                 // The height alone keeps the target beyond the action's range from any ground point (the guard would
                 // refuse the attack): the option is impossible, scored 0 as the engine scores an option with no path.
                 // Otherwise the 1e-5 factor leaves it able to outscore every real option and the AI picks it, is
                 // refused, and ends its turn (runs 20261206T033905Z and T034840Z: three such turns in a row).
-                if (FlightApi.AttackReachRefusal(actor, target, delta.y, context.ActionRangeWithCorpulence) != null)
+                bool outOfReach = FlightApi.AttackReachRefusal(actor, target, delta.y, context.ActionRangeWithCorpulence) != null;
+                AiPathDecision decision = AiPathScoring.Decide(true, true, outOfReach);
+                AiScoresCorrected++;
+                if (decision == AiPathDecision.Exclude)
                 {
                     AiOptionsExcluded++;
                     context.CurrentScore = 0f;
@@ -170,6 +194,23 @@ namespace KingmakerFlight.Native
             {
                 return vanilla;
             }
+        }
+
+        /// <summary>
+        /// The option becomes a UnitAttack in the pinned engine: a BlueprintAiAttack (BlueprintAiAttack.CreateCommand casts
+        /// an available auto-use ability instead) whose attack command is not replaced by magus spell combat
+        /// (UnitAttack.CreateAttackCommand). Throws to the caller's catch (vanilla) on any error.
+        /// </summary>
+        private static bool IsWeaponAttack(DecisionContext context, UnitEntityData actor)
+        {
+            object blueprint = context.Action?.Blueprint;
+            bool isAttack = blueprint != null && attackBlueprint.IsInstanceOfType(blueprint);
+            if (!isAttack) return false;
+            bool autoUse = actor.GetAvailableAutoUseAbility() != null;
+            UnitPartMagus magus = actor.Get<UnitPartMagus>();
+            bool magusFirst = magus != null && !magus.IsCastMagusSpellInThisRound && magus.SpellCombat != null && magus.SpellCombat.Active
+                && magus.SpellForCastBeforeAttack != null;
+            return AiPathScoring.IsWeaponAttack(isAttack, autoUse, magusFirst);
         }
 
         // Never lets a failure escape into the game's command loop: on any error the engine's approach runs unchanged.

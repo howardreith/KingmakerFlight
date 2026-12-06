@@ -98,6 +98,11 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   outscore every real option: in runs `20261206T033905Z` and `20261206T034840Z` a warrior under a flyer at 5 m chose it,
   was refused, and ended its turn without acting, three rounds in a row, with a grounded ally in reach. The refusal
   above remains the backstop.
+  - Scope: `AiBrainController.SelectAction` (the only caller) runs `ScorePath` for every unit-targeted AI action in
+    turn-based combat, spells and touches included. Both changes apply only to an option the pinned engine carries out
+    as a `UnitAttack`: a `BlueprintAiAttack` (whose `CreateCommand` casts an available auto-use ability instead) with no
+    magus spell queued before the attack (`UnitAttack.CreateAttackCommand`). Every other action keeps the engine's
+    distance and score (`FlightApi.AiOtherActionsUnchanged` counts them).
 - **Ranged.** Range uses the same distance. Line of sight is 2D (`LineOfSightGeometry.HasObstacle`): only the
   attacker's eye height is compared with blocker heights, and the target's height is ignored. A ranged attack on a
   flyer therefore works wherever one on a grounded unit at the same map position would. The engine caches line of
