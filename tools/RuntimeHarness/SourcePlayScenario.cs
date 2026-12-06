@@ -469,13 +469,12 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
-        /// The dispel rule was caused by this cast: its reason names Dispel Magic, or carries this cast's own ability data or
-        /// execution context.
+        /// The dispel rule was caused by this exact cast: its reason carries this cast's own ability data and its own execution
+        /// context, by reference (run 20261206T222742Z observed both); the name alone is not enough.
         /// </summary>
         private static bool TracedTo(DispelLog.Entry rule, CastLog.Entry cast) =>
-            cast != null && (rule.ReasonAbility == "DispelMagicTarget"
-                || (rule.ReasonAbilityData != null && ReferenceEquals(rule.ReasonAbilityData, cast.SpellData))
-                || (rule.ReasonContext != null && ReferenceEquals(rule.ReasonContext, cast.Context)));
+            cast != null && rule.ReasonAbilityData != null && ReferenceEquals(rule.ReasonAbilityData, cast.SpellData)
+            && rule.ReasonContext != null && ReferenceEquals(rule.ReasonContext, cast.Context);
 
         private static Buff FindBuff(UnitEntityData unit, string name) => unit.Descriptor.Buffs.Enumerable.FirstOrDefault(b => b.Blueprint.name == name);
 
