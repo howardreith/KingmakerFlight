@@ -79,6 +79,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>AI path scores the reach guard measured with the mechanics distance (null on a product without it).</summary>
         public int? AiScoresCorrected => (int?)api.GetProperty("AiScoresCorrected")?.GetValue(null, null);
+        public int? AiOptionsExcluded => (int?)api.GetProperty("AiOptionsExcluded")?.GetValue(null, null);
 
         public string LastAttackRefusal => (string)api.GetProperty("LastAttackRefusal").GetValue(null, null);
 

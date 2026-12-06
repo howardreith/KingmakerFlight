@@ -110,7 +110,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 // The next turn's baselines are taken before it starts: an AI decides in the turn's first frame, before
                 // NextActingTurn returns (run 20261206T033905Z: the warrior's refused attack at 5 m was missed).
-                var baseline = new TurnBaseline(product.AttackRefusals, product.AiScoresCorrected, attackLog.Records.Count, melee.Position, ranged.Position);
+                var baseline = new TurnBaseline(product.AttackRefusals, product.AiScoresCorrected, product.AiOptionsExcluded, attackLog.Records.Count, melee.Position, ranged.Position);
                 TurnController found = null;
                 yield return NextActingTurn(turn, 30f, t => found = t);
                 if (found == null) break;
@@ -309,6 +309,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["playerMessage"] = product.PlayerMessage,
                 ["commands"] = commands,
                 ["aiScoresCorrected"] = product.AiScoresCorrected - aiCorrectedBefore,
+                ["aiOptionsExcluded"] = product.AiOptionsExcluded - baseline.AiOptionsExcluded,
             });
             if (!ended) yield return EndTurn(turn);
         }
@@ -377,10 +378,11 @@ namespace KingmakerFlight.RuntimeHarness
     /// <summary>The counters and positions an enemy turn is measured against, taken before the turn starts.</summary>
     internal struct TurnBaseline
     {
-        public TurnBaseline(int refusals, int? aiScoresCorrected, int attackIndex, Vector3 meleeStart, Vector3 rangedStart)
+        public TurnBaseline(int refusals, int? aiScoresCorrected, int? aiOptionsExcluded, int attackIndex, Vector3 meleeStart, Vector3 rangedStart)
         {
             Refusals = refusals;
             AiScoresCorrected = aiScoresCorrected;
+            AiOptionsExcluded = aiOptionsExcluded;
             AttackIndex = attackIndex;
             MeleeStart = meleeStart;
             RangedStart = rangedStart;
@@ -388,6 +390,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         public int Refusals { get; }
         public int? AiScoresCorrected { get; }
+        public int? AiOptionsExcluded { get; }
         public int AttackIndex { get; }
         public Vector3 MeleeStart { get; }
         public Vector3 RangedStart { get; }
