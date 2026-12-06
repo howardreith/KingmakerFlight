@@ -19,7 +19,7 @@ namespace KingmakerFlight.RuntimeHarness
     /// S02-3 native scenario ("s02-encounter", and "s02-encounter-open" in a qualified open area): the first tactical
     /// flight encounter in native turn-based combat. The enemies' own AI chooses every enemy action; the harness issues
     /// only the party's. The party flyer faces a kobold melee warrior beside it (1.2 m) and a kobold ranged fighter about
-    /// 9 m away. The grounded ally stands about 10 m behind the flyer, so the flyer is the warrior's only target in reach
+    /// 9 m away. The grounded ally stands about 17 m behind the flyer, so the flyer is the warrior's only target within a turn
     /// and the warrior's own choices are evidence about the flyer.
     /// <list type="bullet">
     /// <item>Low phase (3 m): the flyer's melee attack on the warrior, with its ground, entity and view heights sampled
@@ -47,8 +47,9 @@ namespace KingmakerFlight.RuntimeHarness
             Check("product attack reach guard ready", product.ReachGuardReady, new JObject { ["status"] = product.ReachGuardStatus });
             Vector3 forward = flyer.View.transform.forward;
             Vector3 right = flyer.View.transform.right;
-            // The grounded ally about 10 m behind the flyer: out of the warrior's reach and beyond one move of it.
-            ally.Translocate(ObstacleAnalyzer.GetNearestNode(flyer.Position - forward * 7f - right * 7f).clampedPosition, null);
+            // The grounded ally about 17 m behind the flyer, beyond one turn's movement of the warrior (it walked 9.2 m to
+            // an ally 10 m away in run 20261206T005857Z instead of attacking the flyer), so the flyer is its only option.
+            ally.Translocate(ObstacleAnalyzer.GetNearestNode(flyer.Position - forward * 12f - right * 12f).clampedPosition, null);
             ally.Commands.InterruptAll();
             // Turn-based on and the flyer airborne before any enemy exists: enemies spawned near the party may notice it
             // at once and start combat, and the takeoff must not happen in combat (run 20261205T213308Z).
