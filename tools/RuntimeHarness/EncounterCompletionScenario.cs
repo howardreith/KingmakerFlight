@@ -21,9 +21,10 @@ namespace KingmakerFlight.RuntimeHarness
     /// S02-3 native scenario ("s02-encounter", and "s02-encounter-open" in a qualified open area): the first tactical
     /// flight encounter in native turn-based combat. The enemies' own AI chooses every enemy action; the harness issues
     /// only the party's. The party flyer faces a kobold melee warrior beside it (1.2 m) and a kobold ranged fighter about
-    /// 9 m away. The grounded ally stands about 17 m behind the flyer: the warrior can still reach it in one turn (it walked
-    /// 16.3 m to it in run 20261206T012606Z), so at 5 m the warrior has another target and its choices are evidence of
-    /// whether a refused attack on the flyer steers it elsewhere.
+    /// 9 m away. The grounded ally stands about 8 m from the warrior, within one move: at 3 m the warrior's AI must prefer
+    /// the flyer over a reachable grounded target, and at 5 m, with the flyer out of its reach, it has somewhere to go. (At
+    /// 17 m the warrior's AI sometimes acted on the ally and sometimes ignored it; each enemy turn now records whether the
+    /// ally is in its group's memory, the AI's list of known enemies.)
     /// <list type="bullet">
     /// <item>Low phase (3 m): the flyer's melee attack on the warrior, with its ground, entity and view heights sampled
     /// before, during and after the command and at the matched attack rule. The warrior's AI turns at 3 m are recorded
@@ -53,9 +54,10 @@ namespace KingmakerFlight.RuntimeHarness
             Check("product attack reach guard ready", product.ReachGuardReady, new JObject { ["status"] = product.ReachGuardStatus });
             Vector3 forward = flyer.View.transform.forward;
             Vector3 right = flyer.View.transform.right;
-            // The grounded ally about 17 m behind the flyer. Before the AI-scoring fix the warrior walked to it (16.3 m in
-            // one turn, run 20261206T012606Z) instead of attacking the flyer at 3 m; it is still within one turn's reach.
-            ally.Translocate(ObstacleAnalyzer.GetNearestNode(flyer.Position - forward * 12f - right * 12f).clampedPosition, null);
+            // The grounded ally about 7 m behind the flyer and 8 m from the warrior (spawned at right 1.2 m): one move away.
+            // At 17 m (runs 20261206T033905Z, T034840Z, T035959Z) the warrior's AI, with the flyer out of reach at 5 m,
+            // ended its turns without acting on the ally; in T034629Z it walked to it.
+            ally.Translocate(ObstacleAnalyzer.GetNearestNode(flyer.Position - forward * 6f - right * 4f).clampedPosition, null);
             ally.Commands.InterruptAll();
             // Turn-based on and the flyer airborne before any enemy exists: enemies spawned near the party may notice it
             // at once and start combat, and the takeoff must not happen in combat (run 20261205T213308Z).
@@ -118,7 +120,7 @@ namespace KingmakerFlight.RuntimeHarness
                 UnitEntityData unit = turn.Unit;
                 if (unit == melee || unit == ranged)
                 {
-                    yield return WatchEnemyTurn(turn, unit == melee ? "melee" : "ranged", phase, flyer, baseline, unit == melee ? baseline.MeleeStart : baseline.RangedStart, enemyTurns, enemyJson);
+                    yield return WatchEnemyTurn(turn, unit == melee ? "melee" : "ranged", phase, flyer, ally, baseline, unit == melee ? baseline.MeleeStart : baseline.RangedStart, enemyTurns, enemyJson);
                     continue;
                 }
 
@@ -235,7 +237,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// One enemy turn under its own AI: waits until the engine ends it (the harness ends it only after the limit, and
         /// that intervention is recorded as a failure), then records what this enemy did.
         /// </summary>
-        private IEnumerator WatchEnemyTurn(TurnController turn, string role, string phase, UnitEntityData flyer, TurnBaseline baseline, Vector3 start, List<EnemyTurnRecord> into, JArray json)
+        private IEnumerator WatchEnemyTurn(TurnController turn, string role, string phase, UnitEntityData flyer, UnitEntityData ally, TurnBaseline baseline, Vector3 start, List<EnemyTurnRecord> into, JArray json)
         {
             UnitEntityData enemy = turn.Unit;
             int ruleIndex = baseline.AttackIndex;
@@ -305,7 +307,10 @@ namespace KingmakerFlight.RuntimeHarness
                 })),
                 ["unreachableMarked"] = enemy.CombatState.AIData.UnreachableUnits.Contains(flyer),
                 ["refusals"] = new JArray(refusals.Select(r => new JObject { ["targetId"] = r.TargetId, ["command"] = r.CommandId, ["player"] = r.PlayerIssued, ["reason"] = r.Reason })),
-                ["fromAlly"] = HorizontalDistance(enemy.Position, Game.Instance.Player.Party.FirstOrDefault(u => u != flyer)?.Position ?? enemy.Position),
+                ["fromAlly"] = ally == null ? (float?)null : HorizontalDistance(enemy.Position, ally.Position),
+                ["allyInMemory"] = ally != null && enemy.Group?.Memory != null && enemy.Group.Memory.Contains(ally),
+                ["allyVisibleInMemory"] = ally != null && enemy.Group?.Memory != null && enemy.Group.Memory.ContainsVisible(ally),
+                ["flyerInMemory"] = enemy.Group?.Memory != null && enemy.Group.Memory.Contains(flyer),
                 ["playerMessage"] = product.PlayerMessage,
                 ["commands"] = commands,
                 ["aiScoresCorrected"] = product.AiScoresCorrected - aiCorrectedBefore,
