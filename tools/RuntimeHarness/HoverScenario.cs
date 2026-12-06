@@ -379,7 +379,9 @@ namespace KingmakerFlight.RuntimeHarness
             float end = Time.realtimeSinceStartup + seconds;
             while (Time.realtimeSinceStartup < end && (stop == null || !stop()))
             {
-                if (follow) Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(unit.Position);
+                // Every clip keeps the camera on the flyer (runs 20261206T203606Z to 204806Z: after a single scroll the camera
+                // drifted off it, leaving the flyer off screen, its animator culled, in the clips without follow).
+                Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(unit.Position);
                 int before = recorder.FrameCount;
                 Rect? crop = null;
                 yield return recorder.Capture(() => ScreenCentre(unit), r => crop = r); // waits for the end of the frame: the stance has been applied
@@ -395,6 +397,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             string path = Path.Combine(evidence.Directory, "clips", name + ".gif");
             long bytes = recorder.Save(path);
+            evidence.WriteJson(Path.Combine("clips", name + "-samples.json"), new JArray(samples)); // the per-frame record
             clips[name] = new JObject
             {
                 ["file"] = "clips/" + name + ".gif", ["frames"] = recorder.FrameCount, ["bytes"] = bytes, ["failure"] = recorder.Failure,
