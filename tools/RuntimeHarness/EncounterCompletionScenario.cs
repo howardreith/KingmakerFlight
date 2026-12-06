@@ -2,10 +2,12 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.PubSubSystem;
 using Kingmaker.UnitLogic.Commands;
+using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.Utility;
 using Kingmaker.View;
 using Newtonsoft.Json.Linq;
@@ -235,13 +237,31 @@ namespace KingmakerFlight.RuntimeHarness
             int refusalsBefore = product.AttackRefusals;
             float waited = 0f;
             const float Limit = 25f;
+            // Every command the enemy's AI starts in the turn (type, target, AI action, result): what it chose.
+            var commands = new JArray();
+            var seen = new HashSet<int>();
+            var seenCommands = new List<KeyValuePair<UnitCommand, JObject>>();
             while (CurrentTurn == turn && turn.Status != TurnController.TurnStatus.Ended && waited < Limit)
             {
+                foreach (UnitCommand command in enemy.Commands.Raw.Where(c => c != null))
+                {
+                    if (!seen.Add(RuntimeHelpers.GetHashCode(command))) continue;
+                    var entry = new JObject
+                    {
+                        ["type"] = command.GetType().Name, ["target"] = command.TargetUnit?.CharacterName, ["targetId"] = command.TargetUnit?.UniqueId,
+                        ["aiAction"] = command.AiAction?.name, ["t"] = Math.Round(waited, 2),
+                    };
+                    commands.Add(entry);
+                    seenCommands.Add(new KeyValuePair<UnitCommand, JObject>(command, entry));
+                }
+
+                foreach (KeyValuePair<UnitCommand, JObject> pair in seenCommands.Where(p => p.Value["result"] == null && p.Key.IsFinished)) pair.Value["result"] = pair.Key.Result.ToString();
                 if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
                 waited += Time.unscaledDeltaTime;
                 yield return null;
             }
 
+            foreach (KeyValuePair<UnitCommand, JObject> pair in seenCommands.Where(p => p.Value["result"] == null)) pair.Value["result"] = pair.Key.IsFinished ? pair.Key.Result.ToString() : "unfinished";
             bool ended = CurrentTurn != turn || turn.Status == TurnController.TurnStatus.Ended;
             int refusalCount = product.AttackRefusals - refusalsBefore;
             List<RefusalRecord> refusals = Refusals(product.AttackRefusalLog.Reverse().Take(Math.Max(0, refusalCount)).Reverse())
@@ -279,6 +299,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["unreachableMarked"] = enemy.CombatState.AIData.UnreachableUnits.Contains(flyer),
                 ["refusals"] = new JArray(refusals.Select(r => new JObject { ["targetId"] = r.TargetId, ["command"] = r.CommandId, ["player"] = r.PlayerIssued, ["reason"] = r.Reason })),
                 ["playerMessage"] = product.PlayerMessage,
+                ["commands"] = commands,
             });
             if (!ended) yield return EndTurn(turn);
         }
