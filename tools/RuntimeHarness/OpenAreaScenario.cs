@@ -50,6 +50,13 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>The qualified spot the open variants use (set by <see cref="EnterOpenArea"/>).</summary>
         private Vector3? openSpot;
 
+        /// <summary>
+        /// Non-party bystanders (neutral NPCs) taken out of play near the chosen spot (IsInGame false, the game's own
+        /// way to hide a unit) so none can join the encounter; put back at teardown. Run 20261206T005857Z: a camp NPC
+        /// near the spot joined the combat.
+        /// </summary>
+        private readonly List<UnitEntityData> clearedBystanders = new List<UnitEntityData>();
+
         private static bool IsOpenVariant(string scenario) => scenario != null && scenario.EndsWith(OpenSuffix, StringComparison.Ordinal);
 
         private static string BaseScenario(string scenario) => IsOpenVariant(scenario) ? scenario.Substring(0, scenario.Length - OpenSuffix.Length) : scenario;
@@ -99,6 +106,26 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return FindOpenSpot(flyer.Position, enter.Area.IsIndoor, (spot, measured, json) => { bestSpot = spot; best = measured; bestJson = json; });
                 entry["spot"] = bestJson;
                 string reason = OpenAreaChecks.Disqualification(best);
+                if (reason == null && !surveyAll)
+                {
+                    // Bystanders near the spot are taken out of play, then the spot is measured again: it qualifies only
+                    // with no other unit nearby.
+                    var cleared = new JArray();
+                    foreach (UnitEntityData unit in Game.Instance.State.Units.Where(u => u != null && !u.Destroyed && u.IsInGame && !u.IsPlayersEnemy
+                        && !Game.Instance.Player.Party.Contains(u) && HorizontalDistance(u.Position, bestSpot) <= HostileRadius).ToList())
+                    {
+                        unit.IsInGame = false;
+                        clearedBystanders.Add(unit);
+                        cleared.Add(unit.CharacterName);
+                    }
+
+                    entry["bystandersCleared"] = cleared;
+                    yield return Seconds(1f);
+                    OpenAreaRecord again = MeasureFootprint(bestSpot, enter.Area.IsIndoor, LivingUnits().Where(u => u.IsPlayersEnemy).ToList(),
+                        LivingUnits().Where(u => !u.IsPlayersEnemy && !Game.Instance.Player.Party.Contains(u)).ToList());
+                    entry["remeasured"] = new JObject { ["othersNearby"] = again.OthersNearby, ["hostilesNearby"] = again.HostilesNearby, ["disqualification"] = OpenAreaChecks.Disqualification(again) };
+                    reason = OpenAreaChecks.Disqualification(again);
+                }
                 entry["qualified"] = reason == null;
                 entry["outcome"] = reason ?? "qualified";
                 if (reason == null && chosen == null)
@@ -191,7 +218,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         private IEnumerator FindOpenSpot(Vector3 party, bool indoor, Action<Vector3, OpenAreaRecord, JObject> found)
         {
-            List<UnitEntityData> living = Game.Instance.State.Units.Where(u => u != null && !u.Destroyed && u.IsInGame && !u.Descriptor.State.IsDead).ToList();
+            List<UnitEntityData> living = LivingUnits();
             List<UnitEntityData> enemies = living.Where(u => u.IsPlayersEnemy).ToList();
             List<UnitEntityData> others = living.Where(u => !u.IsPlayersEnemy && !Game.Instance.Player.Party.Contains(u)).ToList();
             OpenAreaRecord bestRecord = null;
@@ -209,7 +236,12 @@ namespace KingmakerFlight.RuntimeHarness
                     if (near.node == null || !near.node.Walkable) continue;
                     Vector3 spot = near.clampedPosition;
                     OpenAreaRecord record = MeasureFootprint(spot, indoor, enemies, others);
+                    // Bystanders are cleared once a spot is chosen (and the spot measured again), so the search ranks
+                    // spots without them; enemies still disqualify.
+                    int? othersNearby = record.OthersNearby;
+                    record.OthersNearby = 0;
                     bool qualified = OpenAreaChecks.Qualified(record);
+                    record.OthersNearby = othersNearby;
                     // Qualified spots rank by distance from the party; unqualified ones behind them by how far off they are.
                     float score = qualified ? HorizontalDistance(party, spot) : 1000f + Penalty(record);
                     if (score < bestScore)
@@ -236,10 +268,27 @@ namespace KingmakerFlight.RuntimeHarness
             found(bestSpot, bestRecord, json);
         }
 
+        private static List<UnitEntityData> LivingUnits() =>
+            Game.Instance.State.Units.Where(u => u != null && !u.Destroyed && u.IsInGame && !u.Descriptor.State.IsDead).ToList();
+
+        /// <summary>Puts the cleared bystanders back in play (teardown).</summary>
+        private JArray RestoreBystanders()
+        {
+            var restored = new JArray();
+            foreach (UnitEntityData unit in clearedBystanders.Where(u => u != null && !u.Destroyed))
+            {
+                unit.IsInGame = true;
+                restored.Add(unit.CharacterName);
+            }
+
+            clearedBystanders.Clear();
+            return restored;
+        }
+
         private static float Penalty(OpenAreaRecord r) =>
             (r.Indoor == true ? 100f : 0f) + r.MissingGround * 10f + r.Unwalkable * 2f + r.CoreUnwalkable * 20f + Math.Max(0f, (r.CoreSpan ?? 9f) - OpenAreaChecks.MaxCoreSpan) * 50f + Math.Max(0f, (r.GroundSpan ?? 99f) - OpenAreaChecks.MaxGroundSpan) * 10f
             + Math.Max(0f, (r.MaxNeighbourStep ?? 9f) - OpenAreaChecks.MaxNeighbourStep) * 20f + Math.Max(0f, OpenAreaChecks.MinColumnClearance - (r.MinColumnClearance ?? 0f)) * 2f
-            + (r.HostilesNearby ?? 50) * 10f + (r.OthersNearby ?? 50) * 10f;
+            + (r.HostilesNearby ?? 50) * 10f;
 
         /// <summary>
         /// The footprint at a spot: a circle of samples 2 m apart. Each sample needs ground (the engine's placement mask),

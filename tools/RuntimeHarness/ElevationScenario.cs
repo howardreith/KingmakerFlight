@@ -440,6 +440,7 @@ namespace KingmakerFlight.RuntimeHarness
             // The S02 encounter (spawned enemies, raised hit points, the turn-based setting) is removed before the
             // product's landing, so combat ends and the landing is an ordinary one.
             Attempt(record, "removeEncounter", () => record["encounter"] = RemoveEncounter());
+            Attempt(record, "restoreBystanders", () => record["bystandersRestored"] = RestoreBystanders());
             if (product != null && flyer != null) Attempt(record, "productLanding", () => record["productLanded"] = product.Land(flyer));
             record["unloaded"] = unloaded;
             record["unloadAttempted"] = unloadAttempted;
