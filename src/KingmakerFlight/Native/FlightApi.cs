@@ -140,6 +140,16 @@ namespace KingmakerFlight.Native
             return AttackReach.Refusal(heightDifference, approachRadius, involved);
         }
 
+        /// <summary>Whether Flight holds either unit airborne (the reach guard's AI scoring correction).</summary>
+        internal static bool HoldsAirborne(UnitEntityData first, UnitEntityData second)
+        {
+            FlightController controller = Controller;
+            return controller != null && ((first != null && controller.IsAirborne(first.UniqueId)) || (second != null && controller.IsAirborne(second.UniqueId)));
+        }
+
+        /// <summary>AI path scores the reach guard measured with the mechanics distance (a unit Flight holds airborne).</summary>
+        public static int AiScoresCorrected => ReachGuard.AiScoresCorrected;
+
         private static readonly LinkedList<string> refusalLog = new LinkedList<string>();
 
         /// <summary>

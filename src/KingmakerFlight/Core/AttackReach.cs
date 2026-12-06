@@ -7,7 +7,9 @@ namespace KingmakerFlight.Core
     /// mechanics distance (GeometryUtils.MechanicsDistance): horizontal distance while the height difference is at most
     /// 1.5 m, otherwise the larger of the horizontal distance and half the height difference. An attack command may
     /// start only when that distance is within its approach radius (UnitCommand.IsUnitEnoughClose). The same rule
-    /// drives approach, engagement, attacks of opportunity and AI scoring, so Flight does not replace it.
+    /// drives approach, engagement and attacks of opportunity, so Flight does not replace it. One AI scoring step,
+    /// AiAction.ScorePath, uses the straight-line distance instead; the reach guard corrects that step to the mechanics
+    /// distance when Flight holds a participant airborne (see ReachGuard).
     /// <para>
     /// What Flight adds is the refusal. Walking can only reduce the horizontal distance, so when the height difference
     /// alone keeps the target beyond the approach radius from every horizontal position, the attack can never start. The
