@@ -37,7 +37,7 @@ namespace KingmakerFlight.Core
     /// <summary>The outcome of one command: null <see cref="Refusal"/> means it was carried out.</summary>
     public struct ControlResult
     {
-        public ControlResult(string action, string refusal, float? altitude, float? altitudeBefore = null, float spentSeconds = 0f, CombatMode mode = CombatMode.OutOfCombat)
+        public ControlResult(string action, string refusal, float? altitude, float? altitudeBefore = null, float spentSeconds = 0f, CombatMode mode = CombatMode.OutOfCombat, bool pending = false, DescentCharge charge = null)
         {
             Action = action;
             Refusal = refusal;
@@ -45,7 +45,18 @@ namespace KingmakerFlight.Core
             AltitudeBefore = altitudeBefore;
             SpentSeconds = spentSeconds;
             Mode = mode;
+            Pending = pending;
+            Charge = charge;
         }
+
+        /// <summary>
+        /// Accepted but not finished: a landing whose carrier write or placement later frames complete. Distinct from a
+        /// completed command; <see cref="SpentSeconds"/> then reports only what was charged so far.
+        /// </summary>
+        public bool Pending { get; }
+
+        /// <summary>A turn-based landing's charge: it shows whether a pending landing was charged later, or not at all.</summary>
+        public DescentCharge Charge { get; }
 
         /// <summary>The owned altitude before the command (null when grounded).</summary>
         public float? AltitudeBefore { get; }
@@ -66,8 +77,9 @@ namespace KingmakerFlight.Core
 
         public bool Accepted => Refusal == null;
 
-        public override string ToString() => Action + (Accepted ? " ok" : " refused: " + Refusal) + (Altitude.HasValue ? " at " + Altitude.Value.ToString("0.##") + " m" : "")
-            + (SpentSeconds > 0f ? " (" + SpentSeconds.ToString("0.##") + " s of movement)" : "");
+        public override string ToString() => Action + (Accepted ? Pending ? " pending" : " ok" : " refused: " + Refusal) + (Altitude.HasValue ? " at " + Altitude.Value.ToString("0.##") + " m" : "")
+            + (SpentSeconds > 0f ? " (" + SpentSeconds.ToString("0.##") + " s of movement)" : "")
+            + (Pending && Charge != null && Charge.State == DescentChargeState.Pending ? " (movement is charged when the descent completes)" : "");
     }
 
     /// <summary>
@@ -119,29 +131,26 @@ namespace KingmakerFlight.Core
                 }
 
                 // Out of combat and in real-time combat landing only restores, and is free. In turn-based combat it is a
-                // descent on the unit's own turn, paid from its movement, and charged once, only if the descent happened:
-                // the carrier now holds the ground value (landed, or restored with its placement still pending).
+                // descent on the unit's own turn, paid from its movement. The charge goes with the landing and is settled
+                // exactly once, against this turn only, when Flight's restore write puts the ground value in the carrier:
+                // now, or on a later frame after a write that threw. A prevented descent cancels it.
+                DescentCharge charge = null;
                 if (mode == CombatMode.TurnBased)
                 {
                     string unaffordable = CombatMovement.Refusal(mode, context.Budget, body.Id, current.Value);
                     if (unaffordable != null) return Result(unaffordable);
+                    charge = new DescentCharge(context.Budget, body.Id, CombatMovement.CostSeconds(current.Value, context.Budget.SpeedMetresPerSecond(body.Id)));
                 }
 
-                bool done = Controller.Land(body);
-                FlightRecord pending = Controller.Find(body.Id);
-                bool descended = done || (pending != null && pending.PlacementPending && pending.Altitude == pending.Baseline);
-                float spent = 0f;
-                if (mode == CombatMode.TurnBased && descended)
-                {
-                    spent = CombatMovement.CostSeconds(current.Value, context.Budget.SpeedMetresPerSecond(body.Id));
-                    context.Budget.Spend(body.Id, spent);
-                }
-
-                if (done) return Result(null, spent);
+                bool done = Controller.Land(body, charge);
+                float spent = charge?.SpentSeconds ?? 0f;
+                if (done) return new ControlResult(action, null, Controller.OwnedAltitude(body.Id), current, spent, mode, false, charge);
                 // Not restored by Flight: either the landing is still finishing (the record stays and later frames finish
-                // it) or another writer had taken the unit's height, which is left as it is and ends Flight's control.
-                if (pending != null) return new ControlResult(action, null, pending.Altitude, current, spent, mode);
-                return Result(EndedByAnotherEffect, spent);
+                // it; reported as pending, not as done) or another writer had taken the unit's height, which is left as it
+                // is and ends Flight's control.
+                FlightRecord pending = Controller.Find(body.Id);
+                if (pending != null) return new ControlResult(action, null, pending.Altitude, current, spent, mode, true, charge);
+                return new ControlResult(action, EndedByAnotherEffect, null, current, spent, mode, false, charge);
             }
 
             if (!context.PartyControllable) return Result("only controllable party members can fly in this build");

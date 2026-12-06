@@ -119,9 +119,14 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   standard action spent moving another 3 s (`TurnController.GetRemainingTime()`). A change of `m` metres spends
   `m / CurrentSpeedMps` seconds, added to `CombatState.Cooldown.MoveAction` as `TurnController.TickMovement` does,
   and the displayed distance is refreshed (`ActionsState.UpdateMoveDistance`).
-- **What is charged.** A command landing is charged once, only for a descent that happened: landed, or the carrier
-  restored with its placement still pending. A failed write or a takeover charges nothing. Emergency release (the
-  switch to real time, disable, unload, the API's `Land`) is free.
+- **What is charged.** A command landing in turn-based combat carries a `DescentCharge` bound to the ordering unit
+  and its turn (the live `TurnController`; `CombatController.StartTurn` constructs one per turn). The controller
+  settles it exactly once, when its own restore write puts the ground value in the carrier: in the command, or on a
+  later frame after a write that threw (stored then threw, or threw before storing). It is spent only while that same
+  turn of that same unit is current; completed after the turn ended, it charges no turn (`Forfeited`, reported as a
+  `charge-forfeited` event). A prevented descent (another writer, the entity gone) cancels it. Until the outcome is
+  known the command reports `Pending`, not done. Emergency release (the switch to real time, disable, unload, the
+  API's `Land`) is free.
 - **Ground hazards.** Area-effect membership (`AreaEffectEntityData.ShouldUnitBeInside`) uses a cylinder 100 m tall,
   so a raised unit is "inside" every floor effect below it. `GroundHazardGuard` (a postfix) answers "outside" for a
   unit Flight holds airborne, but only for the area blueprints named in `GroundHazards` (pinned by GUID from the

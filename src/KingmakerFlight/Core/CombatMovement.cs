@@ -20,6 +20,85 @@ namespace KingmakerFlight.Core
 
         /// <summary>Spends movement from the unit's turn, exactly as the engine's own movement does.</summary>
         void Spend(string unitId, float seconds);
+
+        /// <summary>
+        /// Identifies the unit's current turn: the same object for the whole of one turn, a different one for every other
+        /// turn (its own later turns included); null when the unit is not acting. A charge settled later is spent only
+        /// while this is still the turn that incurred it.
+        /// </summary>
+        object TurnIdentity(string unitId);
+    }
+
+    /// <summary>Where an ordinary paid descent's charge stands.</summary>
+    public enum DescentChargeState
+    {
+        /// <summary>The descent has not yet been achieved or prevented.</summary>
+        Pending,
+
+        /// <summary>Flight achieved the descent (the carrier holds the ground value) and the initiating turn paid for it.</summary>
+        Settled,
+
+        /// <summary>Flight achieved the descent after the initiating turn had ended: nothing was charged to any turn.</summary>
+        Forfeited,
+
+        /// <summary>The descent did not happen (another writer took the unit's height, or the entity was gone): free.</summary>
+        Cancelled,
+
+        /// <summary>Flight achieved the descent but spending threw; not retried, so it can never be charged twice.</summary>
+        Failed,
+    }
+
+    /// <summary>
+    /// The movement cost of one ordinary landing in turn-based combat, bound to the unit and the turn that ordered it. The
+    /// controller settles it exactly once, at the moment its own restore write puts the ground value in the carrier (in
+    /// the ordering call, or on a later frame after a write that threw), and cancels it if the descent is prevented.
+    /// Settlement spends only from the initiating unit's same turn (<see cref="IMovementBudget.TurnIdentity"/>): never
+    /// another actor's, never a later turn's.
+    /// </summary>
+    public sealed class DescentCharge
+    {
+        private readonly IMovementBudget budget;
+        private readonly object turn;
+
+        public DescentCharge(IMovementBudget budget, string unitId, float seconds)
+        {
+            this.budget = budget ?? throw new ArgumentNullException(nameof(budget));
+            UnitId = unitId ?? throw new ArgumentNullException(nameof(unitId));
+            turn = budget.TurnIdentity(unitId) ?? throw new InvalidOperationException("a descent is charged only on the unit's own turn");
+            Seconds = seconds;
+        }
+
+        public string UnitId { get; }
+
+        /// <summary>The cost, in seconds of movement.</summary>
+        public float Seconds { get; }
+
+        public DescentChargeState State { get; private set; }
+
+        /// <summary>The movement actually spent: <see cref="Seconds"/> once settled, otherwise 0.</summary>
+        public float SpentSeconds => State == DescentChargeState.Settled ? Seconds : 0f;
+
+        /// <summary>The descent was achieved: spend once from the initiating turn if it is still current.</summary>
+        internal void Settle()
+        {
+            if (State != DescentChargeState.Pending) return;
+            object current = budget.IsActing(UnitId) ? budget.TurnIdentity(UnitId) : null;
+            if (current == null || !ReferenceEquals(current, turn))
+            {
+                State = DescentChargeState.Forfeited;
+                return;
+            }
+
+            State = DescentChargeState.Failed; // a Spend that throws is never repeated
+            budget.Spend(UnitId, Seconds);
+            State = DescentChargeState.Settled;
+        }
+
+        /// <summary>The descent will not happen: nothing is charged.</summary>
+        internal void Cancel()
+        {
+            if (State == DescentChargeState.Pending) State = DescentChargeState.Cancelled;
+        }
     }
 
     /// <summary>The combat situation a discretionary altitude change happens in, read from one native signal.</summary>
@@ -45,7 +124,9 @@ namespace KingmakerFlight.Core
     /// metre up or down spends a metre of movement. Movement is spent only for a change that was carried out; a refusal
     /// spends and changes nothing.</item>
     /// </list>
-    /// Emergency release (the automatic landings and the API's release path) never goes through here and stays free.
+    /// An ordinary landing in turn-based combat is charged through a <see cref="DescentCharge"/> settled when Flight
+    /// achieves the descent. Emergency release (the automatic landings and the API's release path) never goes through here
+    /// and stays free.
     /// </summary>
     public static class CombatMovement
     {

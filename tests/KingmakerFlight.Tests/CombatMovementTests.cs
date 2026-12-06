@@ -11,6 +11,12 @@ namespace KingmakerFlight.Tests
         public float Speed = 3f; // 30 ft per 3 s
         public readonly List<float> Spent = new List<float>();
 
+        /// <summary>Who each charge was spent from, and in which turn.</summary>
+        public readonly List<string> SpentBy = new List<string>();
+
+        /// <summary>The acting unit's current turn; <see cref="NextTurn"/> starts another.</summary>
+        public object Turn = new object();
+
         public bool IsActing(string unitId) => unitId == ActingId;
 
         public float RemainingSeconds(string unitId) => IsActing(unitId) ? Remaining : 0f;
@@ -20,7 +26,18 @@ namespace KingmakerFlight.Tests
         public void Spend(string unitId, float seconds)
         {
             Spent.Add(seconds);
+            SpentBy.Add(unitId + "@" + Turn.GetHashCode());
             Remaining -= seconds;
+        }
+
+        public object TurnIdentity(string unitId) => IsActing(unitId) ? Turn : null;
+
+        /// <summary>A new turn begins for <paramref name="actingId"/> with a fresh allowance.</summary>
+        public void NextTurn(string actingId)
+        {
+            ActingId = actingId;
+            Turn = new object();
+            Remaining = 6f;
         }
     }
 
@@ -88,6 +105,7 @@ namespace KingmakerFlight.Tests
             Assert.True(controls.Execute(body, FlightCommand.Land, TurnBased(budget)).Accepted, "landing");
             Assert.True(body.Grounded, "grounded");
             Assert.Near(1f, budget.Spent[1], "3 m of descent: 1 s");
+            Assert.Equal(2, budget.Spent.Count, "charged once");
         }
 
         public static void RealTimeCombatRefusesFlightButOutOfCombatNothingIsCharged()
@@ -146,6 +164,7 @@ namespace KingmakerFlight.Tests
             controls.Controller.Tick();
             Assert.Equal(0, controls.Controller.OwnedCount, "relinquished to the other writer");
             Assert.Equal(1, budget.Spent.Count, "still nothing charged for the landing");
+            Assert.Equal(DescentChargeState.Cancelled, land.Charge.State, "the charge was cancelled, not left pending");
         }
 
         public static void AnActualDescentWithItsPlacementPendingIsChargedOnce()
@@ -156,13 +175,121 @@ namespace KingmakerFlight.Tests
             controls.Execute(body, FlightCommand.Ascend, TurnBased(budget));
             body.HasView = false; // the carrier is restored, the placement waits for the view
             ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget));
-            Assert.True(land.Accepted, "the landing was started: " + land);
+            Assert.True(land.Accepted && land.Pending, "the landing was started, its placement pending: " + land);
             Assert.Near(1f, land.SpentSeconds, "the 3 m descent happened and is charged");
             Assert.Equal(2, budget.Spent.Count, "takeoff and one landing charge");
             body.HasView = true;
             controls.Controller.Tick();
             Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the placement finished on the tick");
             Assert.Equal(2, budget.Spent.Count, "finishing the placement charges nothing more");
+        }
+
+        private static FakeBody Airborne(FlightControls controls, FakeBudget budget)
+        {
+            var body = new FakeBody("valerie");
+            body.SetterHook = controls.Controller.ObserveCarrierWrite;
+            body.StoreGate = controls.Controller.AllowCarrierStore;
+            Assert.True(controls.Execute(body, FlightCommand.Ascend, TurnBased(budget)).Accepted, "takeoff");
+            Assert.Equal(1, budget.Spent.Count, "the takeoff was charged");
+            return body;
+        }
+
+        public static void ALandingWriteThatStoresTheGroundThenThrowsIsChargedOnceWhenTheRetryCompletesIt()
+        {
+            FlightControls controls = NewControls();
+            var budget = new FakeBudget();
+            FakeBody body = Airborne(controls, budget);
+            body.FailWritesAfterEffect = 1; // the restore write stores the ground value, then the setter throws
+            controls.Execute(body, FlightCommand.Land, TurnBased(budget));
+            Assert.Equal(1, controls.Controller.OwnedCount, "the landing is still finishing");
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the retry completed the landing");
+            Assert.Equal(2, budget.Spent.Count, "the achieved descent was charged");
+            Assert.Near(1f, budget.Spent[1], "3 m of descent: 1 s");
+            controls.Controller.Tick();
+            controls.Controller.Tick();
+            Assert.Equal(2, budget.Spent.Count, "charged exactly once across repeated ticks");
+        }
+
+        public static void ALandingWriteThatThrowsBeforeStoringIsChargedOnceWhenALaterTickSucceeds()
+        {
+            FlightControls controls = NewControls();
+            var budget = new FakeBudget();
+            FakeBody body = Airborne(controls, budget);
+            body.FailWrites = 1; // the restore write throws before it stores anything
+            controls.Execute(body, FlightCommand.Land, TurnBased(budget));
+            Assert.Equal(1, budget.Spent.Count, "nothing charged while the descent has not happened");
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the next tick landed the unit");
+            Assert.Equal(2, budget.Spent.Count, "the achieved descent was charged");
+            Assert.Near(1f, budget.Spent[1], "3 m of descent: 1 s");
+            controls.Controller.Tick();
+            Assert.Equal(2, budget.Spent.Count, "charged exactly once");
+        }
+
+        public static void RepeatedLandingWriteFailuresChargeOnlyTheFinalAchievedDescentOnce()
+        {
+            FlightControls controls = NewControls();
+            var budget = new FakeBudget();
+            FakeBody body = Airborne(controls, budget);
+            body.FailWrites = 3;
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget));
+            Assert.True(land.Accepted && land.Pending && land.SpentSeconds == 0f, "pending, not completed, and nothing charged yet: " + land);
+            Assert.Equal(DescentChargeState.Pending, land.Charge.State, "the charge waits for the outcome");
+            Assert.Contains("pending", land.ToString(), "the player is not told it is done: " + land);
+            controls.Controller.Tick();
+            controls.Controller.Tick();
+            Assert.Equal(1, budget.Spent.Count, "two more failed writes, nothing charged");
+            controls.Controller.Tick();
+            Assert.True(body.Grounded, "the fourth write landed the unit");
+            for (int i = 0; i < 3; i++) controls.Controller.Tick();
+            Assert.Equal(2, budget.Spent.Count, "one charge in all");
+            Assert.Equal(DescentChargeState.Settled, land.Charge.State, "settled");
+            Assert.Near(1f, land.Charge.SpentSeconds, "1 s");
+        }
+
+        public static void ALandingCompletedAfterTheOrderingTurnEndedChargesNoTurn()
+        {
+            foreach (string next in new[] { "kobold", "valerie" })
+            {
+                FlightControls controls = NewControls();
+                var budget = new FakeBudget();
+                FakeBody body = Airborne(controls, budget);
+                body.FailWrites = 1;
+                ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget));
+                budget.NextTurn(next); // another actor's turn, or the same unit's next turn, before the retry
+                controls.Controller.Tick();
+                Assert.True(body.Grounded, "the landing still completes (" + next + ")");
+                Assert.Equal(1, budget.Spent.Count, "neither another actor nor a later turn pays (" + next + ")");
+                Assert.Equal(DescentChargeState.Forfeited, land.Charge.State, "reported as not charged (" + next + ")");
+                Assert.Near(6f, budget.Remaining, "the new turn's allowance is untouched (" + next + ")");
+            }
+        }
+
+        public static void APreventedDescentAfterAStoreThenThrowIsFree()
+        {
+            FlightControls controls = NewControls();
+            var budget = new FakeBudget();
+            FakeBody body = Airborne(controls, budget);
+            body.FailWritesAfterEffect = 1;
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget));
+            body.HookedAssignment(2f); // another writer takes the height before the retry
+            controls.Controller.Tick();
+            Assert.Equal(0, controls.Controller.OwnedCount, "relinquished to the other writer");
+            Assert.Equal(1, budget.Spent.Count, "the prevented descent charged nothing");
+            Assert.Equal(DescentChargeState.Cancelled, land.Charge.State, "cancelled");
+        }
+
+        public static void AnEmergencyReleaseInTurnBasedCombatIsFreeEvenAfterAWriteFault()
+        {
+            FlightControls controls = NewControls();
+            var budget = new FakeBudget();
+            FakeBody body = Airborne(controls, budget);
+            body.FailWrites = 1;
+            Assert.Equal(1, controls.OnCombatModeChanged(false, true), "the switch to real time leaves one landing pending");
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "landed");
+            Assert.Equal(1, budget.Spent.Count, "the emergency release charged nothing");
         }
 
         public static void TheAutomaticReleasePathsAreNeverBudgeted()
