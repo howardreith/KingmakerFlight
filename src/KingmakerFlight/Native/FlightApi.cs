@@ -252,12 +252,15 @@ namespace KingmakerFlight.Native
         /// restores) while flight is unavailable, as <see cref="TryTakeOff"/> is.
         /// </summary>
         internal static ControlResult Execute(UnitEntityData unit, FlightCommand command) =>
-            Guarded(() => !Active || Controls == null
-                ? new ControlResult(command.ToString().ToLowerInvariant(), "flight is disabled", null)
-                : command != FlightCommand.Land && Unavailability() != null
-                ? new ControlResult(command.ToString().ToLowerInvariant(), Unavailability(), null)
-                : Controls.Execute(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), command,
-                    Context(unit)));
+            Guarded(() =>
+            {
+                // A lost source is handled before any command acts on the flight (a landing ordered after the Wings went
+                // off is then the free SourceLost release, not a paid descent).
+                CheckSources();
+                if (!Active || Controls == null) return new ControlResult(command.ToString().ToLowerInvariant(), "flight is disabled", null);
+                if (command != FlightCommand.Land && Unavailability() != null) return new ControlResult(command.ToString().ToLowerInvariant(), Unavailability(), null);
+                return Controls.Execute(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), command, Context(unit));
+            });
 
         /// <summary>
         /// The command context from one reading of the game: out of combat, real-time combat, or the game's native
