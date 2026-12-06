@@ -49,8 +49,13 @@ Angel, Demon, Devil, the ten Draconic colours, and the mutagen.
 - `BuffWingsMutagen` excludes the others: every `AbilityWings*` carries `RestrictionHasFact(BuffWingsMutagen, Not)`.
 
 **Start, end and dispel.** Everything in this section is read from the blueprint fields by this survey, which observes
-no play. PR S03-2's native run `20261206T203012Z` observed `BuffWingsDraconicRed` in play: permanent while toggled on,
-a free landing when toggled off mid-air, and untouched by Dispel Magic.
+no play. PR S03-2's native runs played one example, `BuffWingsDraconicRed`:
+- it stayed permanent while toggled on;
+- toggled off mid-air, it gave a free landing;
+- during one isolated Dispel Magic cast, the game removed the exact control buff while the tested Red Wings instance
+  survived.
+
+That example establishes neither the duration nor the dispel outcome for the other thirteen sources.
 
 The 13 toggled buffs and the mutagen's differ:
 - **Toggled buffs (13):** each is applied by its activatable ability, described below.
@@ -73,8 +78,8 @@ start effect.
 - It ends when the ability is toggled off or its feature is lost. A buff that is present but flagged as suppressed is not
   an eligible source; what suppression does to the buff otherwise was not traced.
 
-**Rules consequence.** If the native trace in PR 2 confirms the fields above, the PF1 Fly spell rules don't apply to
-this source:
+**Rules consequence.** As read from their fields, the PF1 Fly spell rules don't apply to the 13 toggled buffs; the one
+played example (Red Wings) is consistent with this, but doesn't establish it for every source:
 - no spell duration, so no gradual descent on expiry, and no dispel;
 - no Fly-spell speed bonus;
 - no Fly skill.
@@ -89,7 +94,7 @@ What happens when the source is lost is a separate decision, made in PR 2 and li
 | Armor and load restrictions | None | Vanilla Wings have none. Wings of Air's armor gate is a different, unrecognized source |
 | Vertical movement cost | Charged on the unit's own turn; refused if unaffordable or out of turn | Unchanged |
 | Duration and termination | Landing is a player command; automatic landings are free | PR 2: takeoff needs an active source, and losing it releases the unit for free without overwriting another height writer |
-| Fly spell: no concentration, gradual descent on expiry or dispel | Not applicable | Not applicable to the 13 toggled Wings: this survey reads no duration and no spell origin from their blueprint fields; PR S03-2's native run `20261206T195306Z` observed `BuffWingsDraconicRed` permanent while toggled on and surviving Dispel Magic. The mutagen's duration and ending were not traced. A later Fly source would need it |
+| Fly spell: no concentration, gradual descent on expiry or dispel | Not applicable | Not applicable to the 13 toggled Wings as read from their fields (no duration, no spell origin). PR S03-2 played only `BuffWingsDraconicRed`: permanent while toggled on, and that instance survived one isolated Dispel Magic cast that removed the control buff. Neither establishes these properties for all fourteen. The mutagen's grant and lifetime were not traced. A later Fly source would need it |
 | Hovering, maneuverability, Fly skill | Not represented | Still not represented: a documented simplification, not a substitute skill |
 | Ground hazards | The airborne flyer is excluded from the pinned Grease area | Natively, the Wings buff already grants `Ground` immunity and `DifficultTerrain` immunity whether airborne or not. Altitude doesn't change that |
 | Melee defence | Reach by mechanics distance (airborne) | Natively, +3 dodge AC against melee comes from the buff, whatever the altitude |
