@@ -47,6 +47,7 @@ namespace KingmakerFlight.Core
         ViewLost,
         ForeignWriter,
         CombatStarted,
+        CombatModeChanged,
         Fault,
     }
 

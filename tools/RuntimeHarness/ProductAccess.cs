@@ -70,6 +70,21 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Carrier writes by other writers the product observed on units it owns.</summary>
         public int ForeignWritesObserved => (int)api.GetProperty("ForeignWritesObserved").GetValue(null, null);
 
+        public bool ReachGuardReady => (bool)api.GetProperty("ReachGuardReady").GetValue(null, null);
+
+        public string ReachGuardStatus => (string)api.GetProperty("ReachGuardStatus").GetValue(null, null);
+
+        /// <summary>Attacks the product refused for vertical reach since load.</summary>
+        public int AttackRefusals => (int)api.GetProperty("AttackRefusals").GetValue(null, null);
+
+        public string LastAttackRefusal => (string)api.GetProperty("LastAttackRefusal").GetValue(null, null);
+
+        /// <summary>The product's refused attacks: "attackerId|targetId|commandId|player|reason".</summary>
+        public string[] AttackRefusalLog => (string[])api.GetProperty("AttackRefusalLog").GetValue(null, null);
+
+        /// <summary>The message the product's player display shows now (null when none).</summary>
+        public string PlayerMessage => (string)api.GetProperty("PlayerMessage").GetValue(null, null);
+
         /// <summary>Stores the product's transpiled setter gate saw (any unit, any writer).</summary>
         public int CarrierStoresGated => (int)api.GetProperty("CarrierStoresGated").GetValue(null, null);
 

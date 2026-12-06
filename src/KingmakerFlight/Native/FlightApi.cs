@@ -86,14 +86,89 @@ namespace KingmakerFlight.Native
         /// <summary>Carrier writes by other writers observed on owned units.</summary>
         public static int ForeignWritesObserved => Controller?.ForeignWritesObserved ?? 0;
 
+        /// <summary>Whether the attack reach guard is installed (see ReachGuard).</summary>
+        public static bool ReachGuardReady => ReachGuard.Ready;
+
+        /// <summary>The reach guard's installation or removal outcome.</summary>
+        public static string ReachGuardStatus => ReachGuard.Status;
+
+        /// <summary>Attacks refused for vertical reach since load.</summary>
+        public static int AttackRefusals => ReachGuard.Refusals;
+
+        /// <summary>The most recent refused attack: attacker, target and reason.</summary>
+        public static string LastAttackRefusal { get; private set; }
+
         /// <summary>
-        /// Null on success, otherwise why nothing was changed. Refused while the carrier's setter hook is not ready: without
-        /// it a foreign write of exactly the carrier's value could not be attributed.
+        /// Why new flight is unavailable, or null: the carrier's setter hook must be ready (without it a foreign write of
+        /// exactly the carrier's value could not be attributed), and so must the reach guard (without it an attack that
+        /// height keeps out of reach would walk underneath instead of being refused).
         /// </summary>
+        private static string Unavailability() =>
+            !CarrierWriteHook.Ready ? "flight is unavailable: carrier writes cannot be attributed (" + CarrierWriteHook.Status + ")"
+            : !ReachGuard.Ready ? "flight is unavailable: attack reach cannot be enforced (" + ReachGuard.Status + ")"
+            : null;
+
+        /// <summary>Null on success, otherwise why nothing was changed. Refused while flight is unavailable.</summary>
         public static string TryTakeOff(UnitEntityData unit, float altitude) =>
             Guarded(() => !Active ? "flight is disabled"
-                : !CarrierWriteHook.Ready ? "flight is unavailable: carrier writes cannot be attributed (" + CarrierWriteHook.Status + ")"
-                : unit == null ? "no unit" : Controller.TryTakeOff(new UnitFlightBody(unit), altitude));
+                : Unavailability() ?? (unit == null ? "no unit" : Controller.TryTakeOff(new UnitFlightBody(unit), altitude)));
+
+        /// <summary>
+        /// The reach guard's question for one attack (see AttackReach): null to let the engine approach, otherwise why it
+        /// is refused. Only attacks where Flight holds the attacker or the target airborne can be refused.
+        /// </summary>
+        internal static string AttackReachRefusal(UnitEntityData executor, UnitEntityData target, float heightDifference, float approachRadius)
+        {
+            FlightController controller = Controller;
+            bool involved = controller != null && (controller.IsAirborne(executor.UniqueId) || controller.IsAirborne(target.UniqueId));
+            return AttackReach.Refusal(heightDifference, approachRadius, involved);
+        }
+
+        /// <summary>Whether Flight holds either unit airborne (the reach guard's AI scoring correction).</summary>
+        internal static bool HoldsAirborne(UnitEntityData first, UnitEntityData second)
+        {
+            FlightController controller = Controller;
+            return controller != null && ((first != null && controller.IsAirborne(first.UniqueId)) || (second != null && controller.IsAirborne(second.UniqueId)));
+        }
+
+        /// <summary>AI path scores the reach guard measured with the mechanics distance (a unit Flight holds airborne).</summary>
+        public static int AiScoresCorrected => ReachGuard.AiScoresCorrected;
+
+        /// <summary>AI attack options the reach guard scored 0: the height alone keeps the target out of the action's range.</summary>
+        public static int AiOptionsExcluded => ReachGuard.AiOptionsExcluded;
+
+        /// <summary>AI options with an airborne participant left unchanged because they are not weapon attacks.</summary>
+        public static int AiOtherActionsUnchanged => ReachGuard.AiOtherActionsUnchanged;
+
+        private static readonly LinkedList<string> refusalLog = new LinkedList<string>();
+
+        /// <summary>
+        /// Every refused attack since load (most recent 100): "attackerId|targetId|commandId|player|reason", where commandId
+        /// identifies the refused command object and player is "1" for a player's own order.
+        /// </summary>
+        public static string[] AttackRefusalLog
+        {
+            get
+            {
+                lock (refusalLog) return new List<string>(refusalLog).ToArray();
+            }
+        }
+
+        /// <summary>The message the player's display shows now (null when none).</summary>
+        public static string PlayerMessage => FlightInput.CurrentMessage;
+
+        internal static void ReportAttackRefused(UnitEntityData executor, UnitEntityData target, int commandId, bool playerIssued, string refusal)
+        {
+            LastAttackRefusal = executor.CharacterName + " -> " + target.CharacterName + ": " + refusal;
+            lock (refusalLog)
+            {
+                refusalLog.AddLast(executor.UniqueId + "|" + target.UniqueId + "|" + commandId + "|" + (playerIssued ? "1" : "0") + "|" + refusal);
+                while (refusalLog.Count > 100) refusalLog.RemoveFirst();
+            }
+
+            RecordLine("attack refused " + executor.UniqueId + " -> " + target.UniqueId + " (" + refusal + ")");
+            if (playerIssued) FlightInput.ShowMessage(executor.CharacterName + ": attack refused, " + refusal + ".");
+        }
 
         /// <summary>The setter hook's report of a carrier write (any unit, any writer); see FlightController.ObserveCarrierWrite.</summary>
         internal static void ObserveCarrierWrite(UnitEntityData unit, float value)
@@ -126,13 +201,13 @@ namespace KingmakerFlight.Native
         /// <summary>
         /// One player control command for a unit, as the keys issue it (the harness calls <see cref="Command"/> to exercise
         /// the same path without key delivery). Refused while the mod is disabled, and (except landing, which only
-        /// restores) while the carrier's setter hook is not ready, as <see cref="TryTakeOff"/> is.
+        /// restores) while flight is unavailable, as <see cref="TryTakeOff"/> is.
         /// </summary>
         internal static ControlResult Execute(UnitEntityData unit, FlightCommand command) =>
             Guarded(() => !Active || Controls == null
                 ? new ControlResult(command.ToString().ToLowerInvariant(), "flight is disabled", null)
-                : !CarrierWriteHook.Ready && command != FlightCommand.Land
-                ? new ControlResult(command.ToString().ToLowerInvariant(), "flight is unavailable: carrier writes cannot be attributed (" + CarrierWriteHook.Status + ")", null)
+                : command != FlightCommand.Land && Unavailability() != null
+                ? new ControlResult(command.ToString().ToLowerInvariant(), Unavailability(), null)
                 : Controls.Execute(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), command,
                     new ControlContext { PartyControllable = FlightInput.PartyControllable(unit), InCombat = FlightInput.InCombat() }));
 
@@ -156,11 +231,22 @@ namespace KingmakerFlight.Native
 
         public static string[] ReadoutLines() => FlightInput.LastDrawnLines;
 
-        /// <summary>The build's combat outcome: every airborne unit lands when the party enters combat.</summary>
+        /// <summary>
+        /// The build's combat outcome: in the game's native turn-based combat (the supported combat mode) flyers stay
+        /// airborne; when real-time combat starts every airborne unit lands.
+        /// </summary>
         internal static void OnCombatStarted() => Guarded(() =>
         {
-            int pending = Controls?.OnCombatStarted() ?? 0;
+            int pending = Controls?.OnCombatStarted(FlightInput.TurnBasedSetting()) ?? 0;
             if (pending > 0) Main.Log(pending + " landing(s) at combat start could not complete yet; retrying every frame.");
+            return true;
+        });
+
+        /// <summary>The defined outcome of a combat-mode switch: to real time during combat, every flyer lands.</summary>
+        internal static void OnCombatModeChanged(bool turnBased) => Guarded(() =>
+        {
+            int pending = Controls?.OnCombatModeChanged(turnBased, FlightInput.InCombat()) ?? 0;
+            if (pending > 0) Main.Log(pending + " landing(s) after the switch to real time could not complete yet; retrying every frame.");
             return true;
         });
 
@@ -207,9 +293,11 @@ namespace KingmakerFlight.Native
             }
         }
 
-        private static void Record(FlightEvent change)
+        private static void Record(FlightEvent change) => RecordLine(change.ToString());
+
+        private static void RecordLine(string text)
         {
-            string line = DateTime.UtcNow.ToString("HH:mm:ss.fff") + " " + change;
+            string line = DateTime.UtcNow.ToString("HH:mm:ss.fff") + " " + text;
             Main.Log(line);
             lock (events)
             {

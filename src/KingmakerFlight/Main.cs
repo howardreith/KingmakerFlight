@@ -24,6 +24,8 @@ namespace KingmakerFlight
             // First, before gameplay compiles any caller of the carrier's setter (see CarrierWriteHook).
             CarrierWriteHook.Install(modEntry.Info.Id);
             Log("Carrier write hook: " + CarrierWriteHook.Status + ".");
+            ReachGuard.Install(modEntry.Info.Id);
+            Log("Attack reach guard: " + ReachGuard.Status + ".");
             modEntry.OnToggle = OnToggle;
             modEntry.OnUnload = OnUnload;
             Enable(); // UMM also calls OnToggle(true) for an enabled mod; Enable is idempotent.
@@ -61,7 +63,9 @@ namespace KingmakerFlight
                 {
                     bool removed = CarrierWriteHook.Remove();
                     Log((removed ? "Carrier write hook " : "Unload refused: carrier write hook ") + CarrierWriteHook.Status + ".");
-                    return removed;
+                    bool guardRemoved = ReachGuard.Remove();
+                    Log((guardRemoved ? "Attack reach guard " : "Unload refused: attack reach guard ") + ReachGuard.Status + ".");
+                    return removed && guardRemoved;
                 });
             return done;
         }
@@ -86,13 +90,16 @@ namespace KingmakerFlight
         }
 
         /// <summary>Lands every owned unit before its area unloads, so no airborne height crosses a transition.</summary>
-        private sealed class AreaWatcher : ISceneHandler, IPartyCombatHandler
+        private sealed class AreaWatcher : ISceneHandler, IPartyCombatHandler, ITurnBasedModeEnabledHandler
         {
-            /// <summary>This build supports flight out of combat only: every flyer lands when combat starts.</summary>
+            /// <summary>Flyers stay airborne into turn-based combat (the supported mode) and land when real-time combat starts.</summary>
             public void HandlePartyCombatStateChanged(bool inCombat)
             {
                 if (inCombat) FlightApi.OnCombatStarted();
             }
+
+            /// <summary>Switching to real time during combat lands every flyer.</summary>
+            public void HandleTurnBasedModeStateChanged(bool enabled) => FlightApi.OnCombatModeChanged(enabled);
 
             public void OnAreaBeginUnloading() => FlightApi.ReleaseAll(ReleaseReason.AreaUnloading);
 

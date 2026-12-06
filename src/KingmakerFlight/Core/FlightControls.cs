@@ -51,7 +51,9 @@ namespace KingmakerFlight.Core
     /// <summary>
     /// The Sprint 1 flight controls: take off, step altitude up and down, land. Every change goes through the single
     /// <see cref="FlightController"/>, so its ownership and restoration rules apply unchanged. Support boundary of this
-    /// build: controllable party members, out of combat; a unit flying when combat starts is landed (<see cref="OnCombatStarted"/>).
+    /// build: controllable party members; the supported combat mode is the game's native turn-based combat, where flyers
+    /// stay airborne. A unit flying when real-time combat starts is landed (<see cref="OnCombatStarted"/>), and so is every
+    /// flyer when combat switches from turn-based to real time (<see cref="OnCombatModeChanged"/>).
     /// Movement while airborne uses the native move order, which keeps the unit at its carrier height over the ground route.
     /// </summary>
     public sealed class FlightControls
@@ -125,7 +127,14 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>The defined combat outcome of this build: every airborne unit is landed. Returns pending landings.</summary>
-        public int OnCombatStarted() => Controller.ReleaseAll(ReleaseReason.CombatStarted);
+        public int OnCombatStarted(bool turnBased) => turnBased ? 0 : Controller.ReleaseAll(ReleaseReason.CombatStarted);
+
+        /// <summary>
+        /// The defined outcome of switching combat mode while flying: switching to real time during combat lands every
+        /// airborne unit (real-time combat is outside this build's support); switching to turn-based changes nothing.
+        /// Returns pending landings.
+        /// </summary>
+        public int OnCombatModeChanged(bool turnBased, bool inCombat) => !turnBased && inCombat ? Controller.ReleaseAll(ReleaseReason.CombatModeChanged) : 0;
 
         private static string Name(FlightCommand command, bool airborne) =>
             command == FlightCommand.Land ? "land" : command == FlightCommand.Ascend && !airborne ? "takeoff" : "altitude";

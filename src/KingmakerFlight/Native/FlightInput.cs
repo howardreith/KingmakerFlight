@@ -85,6 +85,13 @@ namespace KingmakerFlight.Native
 
         internal static bool InCombat() => Game.Instance?.Player?.IsInCombat ?? false;
 
+        /// <summary>The game's turn-based setting (the mode its combat runs in); false when it cannot be read.</summary>
+        internal static bool TurnBasedSetting()
+        {
+            try { return Kingmaker.UI.SettingsUI.SettingsRoot.Instance?.EnableTurnBasedMode?.CurrentValue ?? false; }
+            catch (Exception) { return false; }
+        }
+
         internal static bool PartyControllable(UnitEntityData unit) =>
             unit != null && Game.Instance?.Player != null && Game.Instance.Player.Party.Contains(unit) && unit.IsDirectlyControllable;
 
@@ -116,6 +123,12 @@ namespace KingmakerFlight.Native
             if (result.Action == "land") return result.Altitude.HasValue ? "landing..." : "landed.";
             return "flying at " + result.Altitude.GetValueOrDefault().ToString("0.0") + " m.";
         }
+
+        /// <summary>The message the display shows now, or null once it has expired.</summary>
+        internal static string CurrentMessage => message != null && Time.realtimeSinceStartup < messageUntil ? message : null;
+
+        /// <summary>Shows a message to the player on the flight display (for example why an attack was refused).</summary>
+        internal static void ShowMessage(string text) => Show(text);
 
         private static void Show(string text)
         {

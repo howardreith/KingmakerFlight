@@ -62,6 +62,55 @@ explicit occupied-space/reach model is a later rules decision (Sprint 2 / M1); t
 spatial query used by reach, approach and targeting, scoped to participating units, rather than a global distance
 rewrite. PR A does not claim that every attack, range, area or line-of-sight query consumes altitude correctly.
 
+## Combat (Sprint 2): mode, reach and targeting
+
+- **Combat mode.** The supported combat mode is the game's native turn-based combat (`SettingsRoot.Instance
+  .EnableTurnBasedMode`; `CombatController.IsInTurnBasedCombat()`). Flyers stay airborne when turn-based combat starts.
+  When real-time combat starts they land, and switching to real time during combat lands every flyer
+  (`ITurnBasedModeEnabledHandler`). Real-time combat with altitude is a separate, unclaimed requirement.
+- **Reach.** An attack command may start only when `GeometryUtils.SqrMechanicsDistance(target, attacker) <=
+  ApproachRadius²` (`UnitCommand.IsUnitEnoughClose`, plus a 2D line-of-sight test from the attacker's eye). For a
+  `UnitAttack` the radius is both corpulences plus the weapon range: about 1.61 m for medium units with 5-ft weapons.
+  The attack rules (`RuleAttackWithWeapon`, `RuleAttackRoll`) never re-check distance. Flight keeps that rule.
+- **Refusal.** When a height difference alone keeps the target out of reach from every horizontal position (`|dy| >
+  1.5 m` and `|dy| / 2 > radius`), the engine would still walk the attacker underneath. In turn-based combat that
+  approach then ends as a "success" with no attack, and in real time a player's command waits indefinitely. Flight's
+  `ReachGuard` (a Harmony prefix on `UnitCommand.TickApproaching`) refuses such an attack before it moves, if Flight
+  holds the attacker or the target airborne. The command is interrupted, and in combat the target is added to the
+  attacker's `CombatAiData.UnreachableUnits` (the engine's own record of a failed approach, cleared each round), so the
+  AI picks another target. Attacks the engine would allow are never refused; attacks between grounded units are never
+  examined. For a player's own order the reason is shown on Flight's display ("attack refused, target is beyond vertical
+  reach ..."); AI refusals go only to the log. Takeoff is refused unless the guard is installed, and unload removes it
+  (confirmed, retryable).
+  **Terrain scope.** The refusal uses the current height difference. On the qualified level ground that is what walking
+  keeps: the attacker's own height cannot change, so no approach can bring the target into reach. On slopes, stairs or
+  stacked floors walking can change the attacker's height, so a refused attack might have become possible from higher
+  ground. That case is not qualified, and the refusal is claimed only on level terrain.
+- **AI scoring.** The AI rates an attack option in `AiAction.ScorePath`: it paths to the target, then multiplies the
+  option's score by 1e-5 when the straight-line (3D) distance from the path's end to the target exceeds the action's
+  range plus 0.5 m. That is the one place the AI does not use the mechanics distance. Against a flyer at 3 m, a melee
+  attack the rules allow (3 m counts as 1.5 m) scored as worthless, and a grounded enemy's AI never chose the flyer: in
+  runs `20261206T005857Z` and `20261206T012606Z` it walked to a grounded ally 10 m and 17 m away instead. The reach guard
+  also installs a transpiler that measures that one distance with `GeometryUtils.MechanicsDistance`, only when Flight
+  holds the AI unit or its target airborne. The guard counts as installed only when that one site is found. Beyond reach,
+  when the height alone keeps the target out of the action's range (the attack the guard would refuse), the option is
+  scored 0, as the engine scores an option it has no path for. The 1e-5 factor alone left the impossible attack able to
+  outscore every real option: in runs `20261206T033905Z` and `20261206T034840Z` a warrior under a flyer at 5 m chose it,
+  was refused, and ended its turn without acting, three rounds in a row, with a grounded ally in reach. The refusal
+  above remains the backstop.
+  - Scope: `AiBrainController.SelectAction` (the only caller) runs `ScorePath` for every unit-targeted AI action in
+    turn-based combat, spells and touches included. Both changes apply only to an option the pinned engine carries out
+    as a `UnitAttack`: a `BlueprintAiAttack` (whose `CreateCommand` casts an available auto-use ability instead) with no
+    magus spell queued before the attack (`UnitAttack.CreateAttackCommand`). Every other action keeps the engine's
+    distance and score (`FlightApi.AiOtherActionsUnchanged` counts them).
+- **Ranged.** Range uses the same distance. Line of sight is 2D (`LineOfSightGeometry.HasObstacle`): only the
+  attacker's eye height is compared with blocker heights, and the target's height is ignored. A ranged attack on a
+  flyer therefore works wherever one on a grounded unit at the same map position would. The engine caches line of
+  sight by horizontal distance (`UnitSightCache`). A change of altitude alone does not refresh it, which matters only
+  near blockers; the qualified open area has none in play.
+- **Not changed.** Engagement and attacks of opportunity use the same distance (`IsReach`), so rising out of an
+  enemy's reach may provoke as leaving a threatened area does. That is native behaviour and is not altered.
+
 ## Rejected or deferred alternatives
 
 - **View-only offset** (moving the model without the entity): rejected; gameplay position would disagree with the

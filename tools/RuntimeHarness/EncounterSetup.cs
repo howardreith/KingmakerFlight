@@ -1,0 +1,389 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Root;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.View;
+using Kingmaker.PubSubSystem;
+using Kingmaker.RuleSystem.Rules;
+using Kingmaker.UI.SettingsUI;
+using Kingmaker.UnitLogic.Commands;
+using Kingmaker.UnitLogic.Commands.Base;
+using Kingmaker.Utility;
+using Kingmaker.Visual.FogOfWar;
+using Newtonsoft.Json.Linq;
+using TurnBased.Controllers;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// The disposable encounter shared by the S02 scenarios. The harness spawns hostile enemies by blueprint name near
+    /// the party, turns on the game's native turn-based combat (a setting inside the isolated profile, restored at
+    /// teardown), starts combat the way the game's own StartCombat action does, and drives turns. Every attack rule that
+    /// fires is recorded. Participants' hit points are raised for the test so no unit dies mid-scenario; the party's are
+    /// restored and the spawned enemies are destroyed at teardown.
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        internal const string MeleeEnemyName = "CR0.5_KoboldMeleeWarriorLevel1";
+        internal const string RangedEnemyName = "CR3_KoboldRangedFighterLevel4";
+        private const int TestHitPointBonus = 400;
+
+        private readonly List<UnitEntityData> encounterUnits = new List<UnitEntityData>();
+        private readonly Dictionary<UnitEntityData, int> raisedHitPoints = new Dictionary<UnitEntityData, int>();
+        private bool? turnBasedBefore;
+        private TutorialState? tutorialsBefore;
+        private AttackLog attackLog;
+
+        /// <summary>
+        /// Every RuleAttackWithWeapon that fires (any initiator). Every received event is recorded, with the weapon's kind,
+        /// the engine's distance, the weapon's reach, the engine's sight test and each unit's height above the ground at
+        /// that moment. Each read is isolated (<see cref="ObservationReads"/>): one that throws leaves its field null and
+        /// marks the record incomplete (ObservationError), so an observer failure can never pass for "no attack" or for a
+        /// legal one.
+        /// </summary>
+        private sealed class AttackLog : IGlobalRulebookHandler<RuleAttackWithWeapon>
+        {
+            public readonly List<JObject> Attacks = new List<JObject>();
+            public readonly List<AttackRuleRecord> Records = new List<AttackRuleRecord>();
+
+            /// <summary>Events received, counted before any read.</summary>
+            public int Received { get; private set; }
+
+            public void OnEventAboutToTrigger(RuleAttackWithWeapon evt)
+            {
+            }
+
+            public void OnEventDidTrigger(RuleAttackWithWeapon evt)
+            {
+                Received++;
+                var reads = new ObservationReads();
+                var record = new AttackRuleRecord { Frame = Time.frameCount };
+                UnitEntityData initiator = reads.Read("initiator", () => evt.Initiator);
+                UnitEntityData target = reads.Read("target", () => evt.Target);
+                bool both = initiator != null && target != null;
+                record.InitiatorId = reads.Read("initiatorId", () => initiator?.UniqueId);
+                record.TargetId = reads.Read("targetId", () => target?.UniqueId);
+                record.Ranged = reads.Read("ranged", () => evt.Weapon?.Blueprint.IsRanged);
+                record.Hit = reads.Read("hit", () => evt.AttackRoll?.IsHit);
+                record.MechanicsDistance = reads.Read("mechanicsDistance", () => both ? GeometryUtils.MechanicsDistance(initiator.Position, target.Position) : (float?)null);
+                record.ReachRadius = reads.Read("reachRadius", () => ReachRadius(evt));
+                record.SightClear = reads.Read("sightClear", () => both ? !LineOfSightGeometry.Instance.HasObstacle(initiator.EyePosition, target.Position) : (bool?)null);
+                record.InitiatorY = reads.Read("initiatorY", () => initiator?.Position.y);
+                record.TargetY = reads.Read("targetY", () => target?.Position.y);
+                float? initiatorGround = reads.Read("initiatorGround", () => initiator != null ? NativeProbe.GroundBelow(initiator.Position) : null);
+                float? targetGround = reads.Read("targetGround", () => target != null ? NativeProbe.GroundBelow(target.Position) : null);
+                record.InitiatorAboveGround = record.InitiatorY - initiatorGround;
+                record.TargetAboveGround = record.TargetY - targetGround;
+                string weapon = reads.Read("weapon", () => evt.Weapon?.Blueprint.name);
+                float? initiatorFlyHeight = reads.Read("initiatorFlyHeight", () => initiator?.FlyHeight);
+                float? targetFlyHeight = reads.Read("targetFlyHeight", () => target?.FlyHeight);
+                float? initiatorViewY = reads.Read("initiatorViewY", () => initiator?.View != null ? initiator.View.transform.position.y : (float?)null);
+                float? targetViewY = reads.Read("targetViewY", () => target?.View != null ? target.View.transform.position.y : (float?)null);
+                string initiatorName = reads.Read("initiatorName", () => initiator?.CharacterName);
+                string targetName = reads.Read("targetName", () => target?.CharacterName);
+                record.ObservationError = reads.Errors;
+                Records.Add(record);
+                Attacks.Add(new JObject
+                {
+                    ["initiator"] = initiatorName,
+                    ["initiatorId"] = record.InitiatorId,
+                    ["target"] = targetName,
+                    ["targetId"] = record.TargetId,
+                    ["weapon"] = weapon,
+                    ["ranged"] = record.Ranged,
+                    ["hit"] = record.Hit,
+                    ["mechanicsDistance"] = record.MechanicsDistance,
+                    ["reachRadius"] = record.ReachRadius,
+                    ["sightClear"] = record.SightClear,
+                    ["initiatorY"] = record.InitiatorY,
+                    ["targetY"] = record.TargetY,
+                    ["initiatorFlyHeight"] = initiatorFlyHeight,
+                    ["targetFlyHeight"] = targetFlyHeight,
+                    ["initiatorViewY"] = initiatorViewY,
+                    ["targetViewY"] = targetViewY,
+                    ["initiatorGround"] = initiatorGround,
+                    ["targetGround"] = targetGround,
+                    ["initiatorAboveGround"] = record.InitiatorAboveGround,
+                    ["targetAboveGround"] = record.TargetAboveGround,
+                    ["complete"] = record.Complete,
+                    ["observationError"] = record.ObservationError,
+                    ["frame"] = record.Frame,
+                });
+            }
+
+            /// <summary>
+            /// The approach radius UnitAttack uses for this weapon (UnitAttack.GetApproachRadius): both corpulences plus the
+            /// weapon's attack range (BlueprintWeaponType.AttackRange already turns 10 ft or less into max(2 ft, range - 4 ft)).
+            /// </summary>
+            private static float? ReachRadius(RuleAttackWithWeapon evt)
+            {
+                if (evt.Initiator?.View == null || evt.Target?.View == null || evt.Weapon == null) return null;
+                return evt.Initiator.View.Corpulence + evt.Target.View.Corpulence + evt.Weapon.AttackRange.Meters;
+            }
+        }
+
+        /// <summary>The product's refusal log entries ("attackerId|targetId|commandId|player|reason") as records.</summary>
+        private static List<RefusalRecord> Refusals(IEnumerable<string> entries)
+        {
+            var list = new List<RefusalRecord>();
+            foreach (string entry in entries ?? new string[0])
+            {
+                string[] parts = entry.Split(new[] { '|' }, 5);
+                if (parts.Length < 5 || !int.TryParse(parts[2], out int id)) continue;
+                list.Add(new RefusalRecord { AttackerId = parts[0], TargetId = parts[1], CommandId = id, PlayerIssued = parts[3] == "1", Reason = parts[4] });
+            }
+
+            return list;
+        }
+
+        private UnitEntityData SpawnEnemy(string blueprintName, Vector3 near)
+        {
+            BlueprintUnit blueprint = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintUnit>().FirstOrDefault(b => b.name == blueprintName);
+            if (blueprint == null) return null;
+            Vector3 position = ObstacleAnalyzer.GetNearestNode(near).clampedPosition;
+            UnitEntityData unit = Game.Instance.EntityCreator.SpawnUnit(blueprint, position, Quaternion.identity, Game.Instance.State.LoadedAreaState.MainState);
+            if (unit == null) return null;
+            encounterUnits.Add(unit);
+            unit.Descriptor.SwitchFactions(BlueprintRoot.Instance.SystemMechanics.FactionMobs, true);
+            return unit;
+        }
+
+        /// <summary>Raises a participant's hit points for the test (restored for the party at teardown).</summary>
+        private void RaiseHitPoints(UnitEntityData unit)
+        {
+            if (unit == null || raisedHitPoints.ContainsKey(unit)) return;
+            raisedHitPoints[unit] = unit.Descriptor.Stats.HitPoints.BaseValue;
+            unit.Descriptor.Stats.HitPoints.BaseValue += TestHitPointBonus;
+        }
+
+        private static void Heal(IEnumerable<UnitEntityData> units)
+        {
+            foreach (UnitEntityData unit in units.Where(u => u != null && !u.Destroyed)) unit.Descriptor.Damage = 0;
+        }
+
+        /// <summary>
+        /// Turns on the native turn-based setting and turns tutorials off, both captured first and restored at teardown.
+        /// The game's first turn-based combat otherwise opens a full-screen tutorial, which holds the game in its escape-menu
+        /// mode, and turn-based combat does not tick there (run 20261205T212512Z).
+        /// </summary>
+        private void EnableTurnBased()
+        {
+            SettingsEntityBool setting = SettingsRoot.Instance.EnableTurnBasedMode;
+            if (!turnBasedBefore.HasValue) turnBasedBefore = setting.CurrentValue;
+            if (!setting.CurrentValue) setting.CurrentValue = true;
+            SettingsEntityDropdownEnumTutorial tutorials = SettingsRoot.Instance.TutorialMessages;
+            if (tutorials != null)
+            {
+                if (!tutorialsBefore.HasValue) tutorialsBefore = tutorials.CurrentValue;
+                if (tutorials.CurrentValue != TutorialState.Off) tutorials.CurrentValue = TutorialState.Off;
+            }
+        }
+
+        /// <summary>The game's StartCombat action between one enemy and the party (memory both ways, awake, no ambush).</summary>
+        private static void StartCombat(UnitEntityData enemy, UnitEntityData partyUnit)
+        {
+            enemy.AttackFactions.Add(partyUnit.Descriptor.Faction);
+            foreach (UnitEntityData member in partyUnit.Group)
+            {
+                Game.Instance.UnitMemoryController.AddToMemory(enemy, member);
+                member.Stealth.InAmbush = false;
+                member.Wake();
+            }
+
+            foreach (UnitEntityData member in enemy.Group)
+            {
+                Game.Instance.UnitMemoryController.AddToMemory(partyUnit, member);
+                member.Stealth.InAmbush = false;
+                member.Wake();
+            }
+        }
+
+        private static bool TurnBasedReady()
+        {
+            CombatController controller = Game.Instance.TurnBasedCombatController;
+            return CombatController.IsInTurnBasedCombat() && controller != null && controller.CurrentTurn != null && !controller.WaitingForUI.Value;
+        }
+
+        private static TurnController CurrentTurn => Game.Instance.TurnBasedCombatController?.CurrentTurn;
+
+        /// <summary>
+        /// Waits up to the timeout for turn-based combat to hand a turn to a unit, recording once a second what the
+        /// controller's tick needs: default game mode, the party in combat, the game unpaused, no UI wait, a current turn.
+        /// </summary>
+        private static IEnumerator WaitForTurnBased(float timeout, JArray diagnostics)
+        {
+            float next = 0f;
+            for (float waited = 0f; waited < timeout && !TurnBasedReady(); waited += Time.unscaledDeltaTime)
+            {
+                if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                if (waited >= next)
+                {
+                    next += 1f;
+                    CombatController controller = Game.Instance.TurnBasedCombatController;
+                    diagnostics?.Add(new JObject
+                    {
+                        ["t"] = Math.Round(waited, 1),
+                        ["mode"] = Game.Instance.CurrentMode.ToString(),
+                        ["inCombat"] = Game.Instance.Player.IsInCombat,
+                        ["paused"] = Game.Instance.IsPaused,
+                        ["turnBasedCombat"] = CombatController.IsInTurnBasedCombat(),
+                        ["waitingForUI"] = controller?.WaitingForUI.Value,
+                        ["waitingForUICount"] = controller?.WaitingForUI.GuardCount,
+                        ["currentTurnUnit"] = controller?.CurrentTurn?.Unit?.CharacterName,
+                        ["currentTurnStatus"] = controller?.CurrentTurn?.Status.ToString(),
+                        ["round"] = controller?.RoundNumber,
+                    });
+                }
+
+                yield return null;
+            }
+        }
+
+        /// <summary>Waits for the next turn whose unit may act now (Preparing for the party, Acting for others).</summary>
+        private static IEnumerator NextActingTurn(TurnController previous, float timeout, Action<TurnController> found)
+        {
+            for (float waited = 0f; waited < timeout; waited += Time.unscaledDeltaTime)
+            {
+                if (Game.Instance.IsPaused) Game.Instance.IsPaused = false; // the turn-based tick runs only unpaused
+                TurnController turn = CurrentTurn;
+                if (turn != null && turn != previous && TurnBasedReady()
+                    && (turn.Status == TurnController.TurnStatus.Preparing || turn.Status == TurnController.TurnStatus.Acting))
+                {
+                    found(turn);
+                    yield break;
+                }
+
+                yield return null;
+            }
+
+            found(null);
+        }
+
+        /// <summary>Ends the current turn (the UI's End Turn) and waits until it has ended.</summary>
+        private static IEnumerator EndTurn(TurnController turn, float timeout = 5f)
+        {
+            if (turn == null) yield break;
+            if (turn.Status != TurnController.TurnStatus.Ending && turn.Status != TurnController.TurnStatus.Ended) turn.ForceToEnd();
+            for (float waited = 0f; waited < timeout && CurrentTurn == turn && turn.Status != TurnController.TurnStatus.Ended; waited += Time.unscaledDeltaTime) yield return null;
+        }
+
+        /// <summary>
+        /// One attack command issued by the harness and observed to its end. The record keeps the attack rules and the
+        /// product's refusals seen while it ran, and the attacker's horizontal displacement sampled every frame.
+        /// </summary>
+        private IEnumerator Attack(UnitEntityData attacker, UnitEntityData target, bool expectRanged, string label, JObject into, Action<AttackAttempt> observed, UnitEntityData flyer, float flyerAltitude)
+        {
+            int ruleIndex = attackLog.Records.Count;
+            int refusalCount = product.AttackRefusalLog.Length;
+            Vector3 start = attacker.Position;
+            var command = new UnitAttack(target);
+            int commandId = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(command);
+            attacker.Commands.Run(command);
+            float waited = 0f, maxMove = 0f;
+            while (!command.IsFinished && waited < 10f)
+            {
+                maxMove = Math.Max(maxMove, HorizontalDistance(start, attacker.Position));
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            for (int frame = 0; frame < 30; frame++) // projectiles and the rule's follow-up resolve
+            {
+                maxMove = Math.Max(maxMove, HorizontalDistance(start, attacker.Position));
+                yield return null;
+            }
+
+            string[] log = product.AttackRefusalLog;
+            var attempt = new AttackAttempt
+            {
+                AttackerId = attacker.UniqueId,
+                TargetId = target.UniqueId,
+                CommandId = commandId,
+                ExpectRanged = expectRanged,
+                FlyerId = flyer?.UniqueId,
+                FlyerAltitude = flyerAltitude,
+                Finished = command.IsFinished,
+                Result = command.Result.ToString(),
+                Rules = attackLog.Records.Skip(ruleIndex).ToList(),
+                Refusals = Refusals(log.Skip(Math.Min(refusalCount, log.Length))),
+                MaxHorizontalDisplacement = maxMove,
+            };
+            into[label] = new JObject
+            {
+                ["attacker"] = attacker.CharacterName,
+                ["attackerId"] = attempt.AttackerId,
+                ["target"] = target.CharacterName,
+                ["targetId"] = attempt.TargetId,
+                ["commandId"] = commandId,
+                ["expectRanged"] = expectRanged,
+                ["flyerId"] = attempt.FlyerId,
+                ["intendedFlyerAltitude"] = flyerAltitude,
+                ["eventsReceived"] = attackLog.Received,
+                ["attackerFlyHeight"] = attacker.FlyHeight,
+                ["targetFlyHeight"] = target.FlyHeight,
+                ["heightDifference"] = target.Position.y - attacker.Position.y,
+                ["approachRadius"] = command.ApproachRadius,
+                ["finished"] = attempt.Finished,
+                ["result"] = attempt.Result,
+                ["rules"] = new JArray(attackLog.Attacks.Skip(ruleIndex)),
+                ["refusals"] = new JArray(attempt.Refusals.Select(r => new JObject { ["attackerId"] = r.AttackerId, ["targetId"] = r.TargetId, ["commandId"] = r.CommandId, ["player"] = r.PlayerIssued, ["reason"] = r.Reason })),
+                ["maxHorizontalDisplacement"] = maxMove,
+                ["waitedSeconds"] = waited,
+                ["playerMessage"] = product.PlayerMessage,
+            };
+            observed?.Invoke(attempt);
+            Heal(encounterUnits.Concat(Game.Instance.Player.Party));
+        }
+
+        private static float HorizontalDistance(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+
+        /// <summary>Teardown: destroys the spawned enemies, restores the party's hit points and the turn-based setting.</summary>
+        private JObject RemoveEncounter()
+        {
+            var record = new JObject();
+            if (attackLog != null)
+            {
+                EventBus.Unsubscribe(attackLog);
+                record["attackRulesRecorded"] = attackLog.Attacks.Count;
+                record["attackEventsReceived"] = attackLog.Received;
+                record["attackRecordsIncomplete"] = attackLog.Records.Count(r => !r.Complete);
+            }
+
+            int destroyed = 0;
+            foreach (UnitEntityData unit in encounterUnits.Where(u => u != null && !u.Destroyed))
+            {
+                unit.Destroy();
+                destroyed++;
+            }
+
+            record["enemiesDestroyed"] = destroyed;
+            int restored = 0;
+            foreach (KeyValuePair<UnitEntityData, int> raised in raisedHitPoints.Where(r => r.Key != null && !r.Key.Destroyed && !encounterUnits.Contains(r.Key)))
+            {
+                raised.Key.Descriptor.Stats.HitPoints.BaseValue = raised.Value;
+                raised.Key.Descriptor.Damage = 0;
+                restored++;
+            }
+
+            record["partyHitPointsRestored"] = restored;
+            if (tutorialsBefore.HasValue && SettingsRoot.Instance.TutorialMessages != null)
+            {
+                SettingsRoot.Instance.TutorialMessages.CurrentValue = tutorialsBefore.Value;
+                record["tutorialsRestoredTo"] = tutorialsBefore.Value.ToString();
+            }
+
+            if (turnBasedBefore.HasValue)
+            {
+                SettingsRoot.Instance.EnableTurnBasedMode.CurrentValue = turnBasedBefore.Value;
+                record["turnBasedRestoredTo"] = turnBasedBefore.Value;
+            }
+
+            return record;
+        }
+    }
+}
