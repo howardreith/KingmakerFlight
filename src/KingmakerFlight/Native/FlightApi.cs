@@ -253,8 +253,25 @@ namespace KingmakerFlight.Native
                 InCombat = mode != CombatMode.OutOfCombat,
                 TurnBased = mode == CombatMode.TurnBased,
                 Budget = mode == CombatMode.TurnBased ? new TurnBudget() : null,
+                Source = FlightSourceRegistry.ActiveSource(unit)?.Blueprint.name,
+                SourceRequired = !AllowUnsourcedFlight,
             };
         }
+
+        /// <summary>
+        /// Developer override, off by default and never set by the product itself: lets the player controls take off
+        /// without a flight source. The native test scenarios of Sprints 01-02 set it for their wingless test flyer; the
+        /// Sprint 03 scenarios and ordinary play leave it off, so a takeoff needs active Wings.
+        /// </summary>
+        public static bool AllowUnsourcedFlight { get; set; }
+
+        /// <summary>The flight source each sourced flight took off with (unit id -> buff name).</summary>
+        public static string SourcedFlightOf(UnitEntityData unit) =>
+            unit != null && Controls != null && Controls.SourcedFlights.TryGetValue(unit.UniqueId, out string source) ? source : null;
+
+        // The active source of a held unit, by id (the source-loss check).
+        private static string SourceOf(string unitId) =>
+            Controller?.Find(unitId)?.Body is UnitFlightBody body ? FlightSourceRegistry.ActiveSource(body.Unit)?.Blueprint.name : null;
 
         /// <summary>
         /// The structured outcome of one control command for reflection callers ("ascend", "descend" or "land"): the
@@ -332,6 +349,8 @@ namespace KingmakerFlight.Native
         internal static void Tick() => Guarded(() =>
         {
             Controller?.Tick();
+            int pending = Controls?.OnSourceCheck(SourceOf) ?? 0;
+            if (pending > 0) Main.Log(pending + " landing(s) after a lost flight source could not complete yet; retrying every frame.");
             return true;
         });
 

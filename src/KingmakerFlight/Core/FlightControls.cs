@@ -30,6 +30,15 @@ namespace KingmakerFlight.Core
         /// <summary>The acting unit's movement budget in turn-based combat; null outside it (no cost applies).</summary>
         public IMovementBudget Budget;
 
+        /// <summary>The unit's active, unsuppressed flight source (its Wings buff), or null.</summary>
+        public string Source;
+
+        /// <summary>
+        /// A takeoff needs a flight source (the player's controls). False only under the developer override the native
+        /// test scenarios of Sprints 01-02 use for a unit without wings.
+        /// </summary>
+        public bool SourceRequired;
+
         /// <summary>The combat situation these fields describe.</summary>
         public CombatMode Mode => !InCombat ? CombatMode.OutOfCombat : TurnBased ? CombatMode.TurnBased : CombatMode.RealTime;
     }
@@ -109,6 +118,15 @@ namespace KingmakerFlight.Core
 
         private const string EndedByAnotherEffect = "another effect holds the unit's height; flight control has ended";
 
+        /// <summary>The refusal of a takeoff without an active flight source.</summary>
+        public const string NoSource = "no flight source: this character needs active wings to fly";
+
+        // Units that took off with a flight source, and that source: they are released when it ends (OnSourceCheck).
+        private readonly System.Collections.Generic.Dictionary<string, string> sourced = new System.Collections.Generic.Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>The flight source each sourced flight took off with.</summary>
+        public System.Collections.Generic.IReadOnlyDictionary<string, string> SourcedFlights => sourced;
+
         public ControlResult Execute(IFlightBody body, FlightCommand command, ControlContext context)
         {
             if (body == null) return new ControlResult(Name(command, false), "no unit selected", null);
@@ -158,7 +176,9 @@ namespace KingmakerFlight.Core
             if (!airborne)
             {
                 if (command == FlightCommand.Descend) return Result("the unit is not flying");
+                if (context.SourceRequired && context.Source == null) return Result(NoSource);
                 string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, TakeoffAltitude, () => Controller.TryTakeOff(body, TakeoffAltitude), out float takeoffSpent);
+                if (refusal == null && context.Source != null) sourced[body.Id] = context.Source;
                 return Result(refusal, takeoffSpent);
             }
 
@@ -173,6 +193,36 @@ namespace KingmakerFlight.Core
 
             string change = CombatMovement.Apply(mode, context.Budget, body.Id, target - current.Value, () => Controller.TrySetAltitude(body, target), out float stepSpent);
             return Result(change, stepSpent);
+        }
+
+        /// <summary>
+        /// The defined outcome of losing the flight source (Sprint 03): each flight that took off with a source and is still
+        /// held is released as soon as <paramref name="activeSource"/> reports no active source for it. The release is
+        /// free (not a paid descent), restores the ground through the controller's ordinary release (retried until the
+        /// placement completes, so the unit is never stranded), and never writes over another writer's height (it yields,
+        /// as every release does). Flights that ended otherwise are forgotten. Returns the releases still pending.
+        /// </summary>
+        public int OnSourceCheck(Func<string, string> activeSource)
+        {
+            if (sourced.Count == 0) return 0;
+            int pending = 0;
+            foreach (string id in new System.Collections.Generic.List<string>(sourced.Keys))
+            {
+                if (!Controller.IsAirborne(id))
+                {
+                    sourced.Remove(id);
+                    continue;
+                }
+
+                string current;
+                try { current = activeSource?.Invoke(id); }
+                catch (Exception) { current = null; } // the source cannot be confirmed: flight cannot continue on it
+                if (current != null) continue;
+                sourced.Remove(id);
+                if (Controller.Release(id, ReleaseReason.SourceLost)) pending++;
+            }
+
+            return pending;
         }
 
         /// <summary>The defined combat outcome of this build: every airborne unit is landed. Returns pending landings.</summary>

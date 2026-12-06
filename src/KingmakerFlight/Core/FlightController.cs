@@ -49,6 +49,9 @@ namespace KingmakerFlight.Core
         CombatStarted,
         CombatModeChanged,
         Fault,
+
+        /// <summary>The unit's flight source (its Wings buff) ended or was suppressed while it flew.</summary>
+        SourceLost,
     }
 
     public sealed class AltitudeLimits
@@ -382,6 +385,17 @@ namespace KingmakerFlight.Core
             if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return false;
             record.Charge = charge;
             return Release(record, ReleaseReason.Landed) == ReleaseOutcome.Restored;
+        }
+
+        /// <summary>
+        /// Releases one owned unit for the given reason (for example its flight source ended): restores its carrier and
+        /// placement, or yields to another writer exactly as every release does. Returns true while the release is still
+        /// pending (later ticks finish it); false when it finished now or the unit was not held or already releasing.
+        /// </summary>
+        public bool Release(string unitId, ReleaseReason reason)
+        {
+            if (unitId == null || !owned.TryGetValue(unitId, out FlightRecord record) || record.Releasing.HasValue) return false;
+            return TryRelease(record, reason) == ReleaseOutcome.Pending;
         }
 
         /// <summary>Per-frame upkeep: finishes pending releases, drops vanished units and yields to foreign writers.</summary>

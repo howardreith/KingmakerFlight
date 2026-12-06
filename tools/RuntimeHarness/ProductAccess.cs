@@ -91,6 +91,15 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string ActiveFlightSource(UnitEntityData unit) => (string)Call("ActiveFlightSource", unit);
 
+        public string SourcedFlightOf(UnitEntityData unit) => (string)Call("SourcedFlightOf", unit);
+
+        /// <summary>The product's developer override (see FlightApi.AllowUnsourcedFlight).</summary>
+        public bool AllowUnsourcedFlight
+        {
+            get => (bool)api.GetProperty("AllowUnsourcedFlight").GetValue(null, null);
+            set => api.GetProperty("AllowUnsourcedFlight").SetValue(null, value, null);
+        }
+
         public string GroundHazardGuardStatus => (string)api.GetProperty("GroundHazardGuardStatus").GetValue(null, null);
 
         public int GroundHazardExclusions => (int)api.GetProperty("GroundHazardExclusions").GetValue(null, null);

@@ -96,6 +96,10 @@ namespace KingmakerFlight.RuntimeHarness
             Check("product loaded and enabled", product.Active, null);
             result["product"]["carrierHook"] = new JObject { ["ready"] = product.CarrierHookReady, ["status"] = product.CarrierHookStatus };
             Check("product carrier write hook ready: setter prefix and store gate installed with inlining disabled", product.CarrierHookReady, result["product"]["carrierHook"]);
+            // The Sprint 01-02 scenarios fly a wingless test character through the player controls: they use the product's
+            // developer override. Sprint 03 scenarios leave it off, so a takeoff needs an active flight source.
+            product.AllowUnsourcedFlight = !request.Scenario.StartsWith("s03-", StringComparison.Ordinal);
+            result["product"]["allowUnsourcedFlight"] = product.AllowUnsourcedFlight;
             if (request.Scenario == "s00-make-fixture")
             {
                 // Fixture tool: no fixture is loaded; a new vanilla game is started and saved inside the run profile.
