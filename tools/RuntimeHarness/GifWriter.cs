@@ -15,6 +15,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public static byte[] Encode(int width, int height, IList<byte[]> frames, IList<int> delaysCs)
         {
+            if (width < 1 || width > 65535 || height < 1 || height > 65535) throw new ArgumentOutOfRangeException(nameof(width), "GIF dimensions must be 1-65535");
+            if (frames == null || delaysCs == null || frames.Count == 0 || delaysCs.Count != frames.Count) throw new ArgumentException("one delay per frame, at least one frame");
             using (var stream = new MemoryStream())
             using (var writer = new BinaryWriter(stream))
             {
@@ -32,7 +34,7 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     if (frames[f].Length != width * height) throw new ArgumentException("frame " + f + " has the wrong size");
                     writer.Write(new byte[] { 0x21, 0xF9, 4, 0 });
-                    writer.Write((ushort)Math.Max(2, delaysCs[f]));
+                    writer.Write((ushort)Math.Min(65535, Math.Max(2, delaysCs[f])));
                     writer.Write(new byte[] { 0, 0 });
                     writer.Write((byte)0x2C);
                     writer.Write((ushort)0);

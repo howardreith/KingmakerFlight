@@ -122,6 +122,17 @@ namespace KingmakerFlight.Tests
             Assert.True(w == 1 && h == 1 && decoded[0][0] == 200, "one pixel");
         }
 
+        public static void OutOfRangeDimensionsAndDelaysAreNotWrapped()
+        {
+            bool threw = false;
+            try { GifWriter.Encode(65536, 1, new List<byte[]> { new byte[65536] }, new List<int> { 10 }); }
+            catch (ArgumentOutOfRangeException) { threw = true; }
+            Assert.True(threw, "a 65536-wide frame is refused, not written as width 0");
+            byte[] gif = GifWriter.Encode(1, 1, new List<byte[]> { new byte[] { 1 } }, new List<int> { 70000 });
+            Decode(gif, out int _, out int _, out List<int> delays);
+            Assert.Equal(65535, delays[0], "an oversized delay is clamped, not wrapped");
+        }
+
         public static void ThePaletteHasTheDocumentedLevels()
         {
             Assert.Equal(768, GifWriter.Palette.Length, "256 entries");

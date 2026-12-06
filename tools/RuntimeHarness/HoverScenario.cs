@@ -121,9 +121,17 @@ namespace KingmakerFlight.RuntimeHarness
             float onEntity = AverageOf(idle, "entityY"), offEntity = AverageOf(off, "entityY");
             offSummary["entityYWithStance"] = onEntity;
             offSummary["entityYWithoutStance"] = offEntity;
+            // Every mechanical quantity is the same with and without the stance: the carrier's exact bits, the entity and
+            // view positions (the flyer is still between the two clips), and the owned altitude.
+            var mechanical = new[] { "entityX", "entityY", "entityZ", "viewX", "viewY", "viewZ" };
+            bool positionsSame = mechanical.All(k => Math.Abs(AverageOf(idle, k) - AverageOf(off, k)) < 0.001f
+                && Math.Abs(MaxOf(idle, k) - MinOf(idle, k)) < 0.001f && Math.Abs(MaxOf(off, k) - MinOf(off, k)) < 0.001f);
+            var carriers = idle.Concat(off).Select(x => (int?)x["carrierBits"]).Distinct().ToList();
+            offSummary["carrierBitsSeen"] = new JArray(carriers);
+            offSummary["positionsSame"] = positionsSame;
             Check("hover: switching the stance off changes the legs but not the entity, view, carrier or owned altitude",
-                off.Count >= 5 && Math.Abs(onEntity - offEntity) < 0.001f && off.All(s => F(s["viewEntityDelta"]) < 0.001f && F(s["ownedAltitude"]) == HoverAltitude)
-                && MinOf(idle, "feetClearance") > MinOf(off, "feetClearance") + 0.03f, offSummary);
+                off.Count >= 5 && positionsSame && carriers.Count == 1 && carriers[0] == (FlightBits(HoverAltitude) ^ 1) /* the product's marked carrier: the lowest bit flipped */
+                && off.All(x => F(x["ownedAltitude"]) == HoverAltitude) && MinOf(idle, "feetClearance") > MinOf(off, "feetClearance") + 0.03f, offSummary);
             yield return Seconds(0.5f);
 
             // 5. Horizontal travel at 0.5 m: the legs hold the stance instead of walking.
@@ -198,6 +206,7 @@ namespace KingmakerFlight.RuntimeHarness
             var command = new UnitAttack(target);
             flyer.Commands.Run(command);
             yield return Clip("05-hover-attack", 6f, flyer, attack, clips, () => command.IsFinished);
+            List<JObject> during = attack.ToList(); // only the frames captured while the attack ran
             yield return Clip("05-hover-attack", 1f, flyer, attack, clips, null, false, true);
             JObject attackSummary = Summary(attack);
             List<AttackRuleRecord> rules = attackLog.Records.Skip(rulesBefore).Where(r => r.InitiatorId == flyer.UniqueId && r.TargetId == target.UniqueId).ToList();
@@ -210,11 +219,14 @@ namespace KingmakerFlight.RuntimeHarness
             attackSummary["pelvisAboveEntityMin"] = MinOf(attack, "pelvisAboveEntity");
             attackSummary["pelvisAboveEntityMax"] = MaxOf(attack, "pelvisAboveEntity");
             attackSummary["rules"] = rules.Count;
+            attackSummary["samplesDuringAttack"] = during.Count;
             attackSummary["hit"] = rules.FirstOrDefault()?.Hit;
             attackSummary["mechanicsDistance"] = rules.FirstOrDefault()?.MechanicsDistance;
             stages.Add(new JObject { ["label"] = "hover-attack", ["summary"] = attackSummary });
             Check("hover combat: the flyer's attack at 0.5 m completes with its rule while the legs keep the stance",
-                command.IsFinished && rules.Count >= 1 && attack.Count >= 10 && attack.All(s => (bool?)s["valid"] == true) && MinOf(attack, "feetClearance") >= FeetClearMinimum, attackSummary);
+                command.IsFinished && command.IsStarted && rules.Count >= 1 && during.Count >= 5
+                && during.All(x => (bool?)x["valid"] == true && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.02f)
+                    && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f && F(x["feetClearance"]) >= FeetClearMinimum), attackSummary);
             yield return EndTurn(turn);
 
             // The landing, recorded: back to the grounded stance.
@@ -235,14 +247,18 @@ namespace KingmakerFlight.RuntimeHarness
             var neutral = new JObject();
             combat["neutrality"] = neutral;
             float reachOn = GeometryUtils.MechanicsDistance(flyer.Position, target.Position);
+            float cooldownBeforeOn = flyer.CombatState.Cooldown.MoveAction;
             CommandOutcome climbOn = Outcome(flyer, "ascend", neutral, "climbWithStance");
+            float debitOn = flyer.CombatState.Cooldown.MoveAction - cooldownBeforeOn;
             yield return Seconds(0.7f);
             Outcome(flyer, "descend", neutral, "descendWithStance");
             yield return Seconds(0.7f);
             product.HoverPoseEnabled = false;
             yield return Seconds(0.3f);
             float reachOff = GeometryUtils.MechanicsDistance(flyer.Position, target.Position);
+            float cooldownBeforeOff = flyer.CombatState.Cooldown.MoveAction;
             CommandOutcome climbOff = Outcome(flyer, "ascend", neutral, "climbWithoutStance");
+            float debitOff = flyer.CombatState.Cooldown.MoveAction - cooldownBeforeOff;
             yield return Seconds(0.7f);
             Outcome(flyer, "descend", neutral, "descendWithoutStance");
             yield return Seconds(0.7f);
@@ -250,9 +266,13 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.3f);
             neutral["reachDistanceWithStance"] = reachOn;
             neutral["reachDistanceWithoutStance"] = reachOff;
+            neutral["engineDebitWithStance"] = debitOn;
+            neutral["engineDebitWithoutStance"] = debitOff;
             Check("hover combat: the stance changes neither the reach distance to the target nor the movement charged for a 1 m climb",
-                climbOn != null && climbOn.Accepted && climbOff != null && climbOff.Accepted && Math.Abs(climbOn.SpentSeconds - climbOff.SpentSeconds) < 1e-5f
-                && climbOn.SpentSeconds > 0f && Math.Abs(reachOn - reachOff) < 1e-4f && product.OwnedAltitude(flyer) == HoverAltitude, neutral);
+                climbOn != null && climbOn.Accepted && climbOff != null && climbOff.Accepted
+                && climbOn.AltitudeBefore == HoverAltitude && climbOn.AltitudeAfter == HoverAltitude + 1f && climbOff.AltitudeBefore == HoverAltitude && climbOff.AltitudeAfter == HoverAltitude + 1f
+                && climbOn.SpentSeconds > 0f && Math.Abs(climbOn.SpentSeconds - climbOff.SpentSeconds) < 1e-5f && Math.Abs(debitOn - debitOff) < 1e-5f && Math.Abs(debitOn - climbOn.SpentSeconds) < 1e-4f
+                && Math.Abs(reachOn - reachOff) < 1e-4f && product.OwnedAltitude(flyer) == HoverAltitude, neutral);
 
             var landing = new List<JObject>();
             var landed = new JObject();
@@ -264,12 +284,13 @@ namespace KingmakerFlight.RuntimeHarness
             landingSummary["after"] = NativeProbe.Unit(flyer, product);
             stages.Add(new JObject { ["label"] = "hover-landing", ["summary"] = landingSummary });
             List<JObject> lastFrames = landing.Skip(Math.Max(0, landing.Count - 8)).ToList();
-            Check("hover: after landing the flyer is on the ground in the ordinary stance (no stance applied, feet back at the floor)",
-                LandedState(flyer) && product.HoverPoseStatus(flyer) == "not posed" && lastFrames.Count > 0 && MaxOf(lastFrames, "feetClearance") < 0.2f, landingSummary);
+            Check("hover: after landing the flyer is on the ground in the ordinary stance (no stance applied, feet back at the floor, not trailing)",
+                LandedState(flyer) && product.HoverPoseStatus(flyer) == "not posed" && lastFrames.Count >= 5
+                && lastFrames.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= -0.05f && F(x["feetClearance"]) < 0.2f && F(x["footForward"]) > -0.05f), landingSummary);
             yield return EndTurn(turn);
             JObject written = clips;
-            Check("hover: the six review clips were recorded", new[] { "01-grounded-idle", "02-hover-idle", "03-hover-pose-off", "04-hover-travel", "05-hover-attack", "06-landing-grounded" }
-                .All(n => (long?)written[n]?["bytes"] > 0 && (int?)written[n]?["frames"] >= 5), written);
+            Check("hover: the six review clips were recorded, the flyer rendered in every captured frame", new[] { "01-grounded-idle", "02-hover-idle", "03-hover-pose-off", "04-hover-travel", "05-hover-attack", "06-landing-grounded" }
+                .All(n => (long?)written[n]?["bytes"] > 0 && (int?)written[n]?["frames"] >= 5 && (int?)written[n]?["visibleFrames"] == (int?)written[n]?["samples"]), written);
         }
 
         /// <summary>Brings the camera close beside the flyer (zoomed in, looking across its facing).</summary>
@@ -310,15 +331,20 @@ namespace KingmakerFlight.RuntimeHarness
             while (Time.realtimeSinceStartup < end && (stop == null || !stop()))
             {
                 if (follow) Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(unit.Position);
+                int before = recorder.FrameCount;
                 yield return recorder.Capture(() => ScreenCentre(unit)); // waits for the end of the frame: the stance has been applied
-                samples.Add(LegSample(unit));
+                if (recorder.FrameCount > before) samples.Add(LegSample(unit)); // one sample per captured frame
                 yield return null;
                 yield return null;
             }
 
             string path = Path.Combine(evidence.Directory, "clips", name + ".gif");
             long bytes = recorder.Save(path);
-            clips[name] = new JObject { ["file"] = "clips/" + name + ".gif", ["frames"] = recorder.FrameCount, ["bytes"] = bytes, ["failure"] = recorder.Failure, ["samples"] = samples.Count };
+            clips[name] = new JObject
+            {
+                ["file"] = "clips/" + name + ".gif", ["frames"] = recorder.FrameCount, ["bytes"] = bytes, ["failure"] = recorder.Failure,
+                ["samples"] = samples.Count, ["visibleFrames"] = samples.Count(x => (bool?)x["visible"] == true),
+            };
         }
 
         /// <summary>Where the unit's middle is on screen (0-1 in each axis), to centre the clip's crop on it.</summary>
@@ -339,11 +365,19 @@ namespace KingmakerFlight.RuntimeHarness
             var s = new JObject { ["t"] = Math.Round(Time.realtimeSinceStartup, 3), ["valid"] = false };
             try
             {
-                Transform root = unit.View.CharacterAvatar != null ? unit.View.CharacterAvatar.transform : unit.View.transform;
+                // The same bones the overlay uses: unique, active, under the character avatar.
+                Transform root = unit.View.CharacterAvatar != null ? unit.View.CharacterAvatar.transform : null;
                 Transform pelvis = Bone(root, "Pelvis"), lt = Bone(root, "L_Up_leg"), lc = Bone(root, "L_leg"), lf = Bone(root, "L_foot");
                 Transform rt = Bone(root, "R_Up_leg"), rc = Bone(root, "R_leg"), rf = Bone(root, "R_foot");
                 float? ground = NativeProbe.GroundBelow(unit.Position);
                 s["entityY"] = unit.Position.y;
+                s["entityX"] = unit.Position.x;
+                s["entityZ"] = unit.Position.z;
+                s["viewX"] = unit.View.transform.position.x;
+                s["viewY"] = unit.View.transform.position.y;
+                s["viewZ"] = unit.View.transform.position.z;
+                s["carrierBits"] = FlightBits(unit.FlyHeight);
+                s["visible"] = unit.View.GetComponentsInChildren<Renderer>().Any(renderer => renderer.enabled && renderer.isVisible);
                 Transform pelvisBone = Bone(root, "Pelvis");
                 if (pelvisBone != null) s["pelvisAboveEntity"] = pelvisBone.position.y - unit.Position.y;
                 s["viewEntityDelta"] = Math.Abs(unit.View.transform.position.y - unit.Position.y);
@@ -368,11 +402,15 @@ namespace KingmakerFlight.RuntimeHarness
             return s;
         }
 
+        /// <summary>The one active transform with this name under the root, or null when there is none or more than one.</summary>
         private static Transform Bone(Transform root, string name)
         {
-            foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
-            return null;
+            if (root == null) return null;
+            Transform[] matches = root.GetComponentsInChildren<Transform>(true).Where(t => t.name == name).ToArray();
+            return matches.Length == 1 && matches[0].gameObject.activeInHierarchy ? matches[0] : null;
         }
+
+        private static int FlightBits(float value) => BitConverter.ToInt32(BitConverter.GetBytes(value), 0);
 
         private static float MinOf(List<JObject> samples, string key) => samples.Where(s => s[key] != null && s[key].Type != JTokenType.Null).Select(s => (float)s[key]).DefaultIfEmpty(float.NaN).Min();
 
