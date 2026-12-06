@@ -42,10 +42,9 @@ unsupported.
 
 ## Native evidence
 
-The runs below are on product DLL `9b46abdd…`, built from `ed00507`. Head `cb4c8ce` changes only the unload scenario's
-harness, not the DLL. Every run was in the isolated copy, with a clean verdict.
+The runs below are on head `974b662`, product DLL `3a0db7d4…`. Every run was in the isolated copy, with a clean verdict.
 
-**`20261206T222919Z-s03-hover-open`: 16/16, ThornRiverCamp at the qualified open spot.**
+**`20261206T225046Z-s03-hover-open`: 16/16, ThornRiverCamp at the qualified open spot.**
 - **Setup:** the flyer is a Human Fighter with the vanilla `FeatureWingsDraconicRed`, granted in the isolated copy.
 - **Measurements:** everything was measured on every captured frame after the stance was applied. Each clip's per-frame
   record is saved beside it in the run's evidence.
@@ -53,14 +52,14 @@ harness, not the DLL. Every run was in the isolated copy, with a clean verdict.
 | Phase | Feet above the floor | Knee bend | Feet relative to hips | Legs relative to pelvis |
 |---|---|---|---|---|
 | Grounded idle | 0.098 m | — | — | — |
-| Hover idle at 0.5 m, stance on | 0.633–0.640 m | 45° | trailing by 0.111 m | still to 0.004 m |
-| Hover idle at 0.5 m, stance off | 0.599–0.602 m | 27° or more | up to 0.127 m ahead | — |
-| Travel 2.99 m away from the camera and back (to 0.045 m) at 0.5 m | 0.55–0.65 m, each direction | 45° | trailing | at most 0.059 m: no walk cycle |
-| Attack, side-on, at 0.5 m (15 sampled swing frames and the first frame after the strike) | 0.52–0.57 m | 45° or more (legs fold in the lunge) | trailing | — |
-| After landing | 0.100–0.101 m | — | not trailing | stance released (`not posed`) |
+| Hover idle at 0.5 m, stance on | 0.649–0.653 m | 45° | trailing by 0.111 m | still to 0.002 m; feet turn 0.0° |
+| Hover idle at 0.5 m, stance off | 0.601 m | 17° or more | 0.083 m ahead | — |
+| Travel 2.95 m away from the camera and back (to 0.034 m) at 0.5 m | 0.55–0.65 m, each direction | 45° | trailing | at most 0.059 m, feet turn at most 0.04°: no walk cycle |
+| Attack, side-on, at 0.5 m (21 sampled swing frames and the first frame after the strike) | 0.54–0.57 m | 45° or more (legs fold in the lunge) | trailing | feet turn 0.0° |
+| After landing | 0.099 m | — | not trailing | stance released (`not posed`) |
 
 Mechanics with the stance on and off:
-- **Stance state:** this flyer's own rig is posed, owns all four leg rotations, and advances (56 frames) while on. While
+- **Stance state:** this flyer's own rig is posed, owns its leg rotations, and advances (163 frames) while on. While
   off it is frozen, with nothing owned. Ownership is read at the end of the frame.
 - **Height and position:** entity and view positions identical, and the carrier's exact bits identical (the marked
   0.5 m value).
@@ -69,7 +68,7 @@ Mechanics with the stance on and off:
 - **Attack:** the window's only attack rule, a hit. The turn-based command ended with the result `Interrupt`, as every
   native attack has.
 
-**`20261206T223341Z-s03-hover-unload`: 5/5.** The flyer's animators were disabled. A controlled animator set known leg
+**`20261206T225214Z-s03-hover-unload`: 5/5.** The flyer's animators were disabled. A controlled animator set known leg
 rotations just before the stance every frame. At the end of a frame:
 - all four bones differed from the known rotations and were owned by the stance;
 - one lower leg was then changed by "another writer";
@@ -86,11 +85,13 @@ Earlier runs on this PR record the problems found on the way:
 - over-strict harness tests after the leg fold (`212243Z`, `213023Z`);
 - a mid-frame ownership reading (`221428Z`);
 - unload checks that read a base when no single reading is every bone's base (`215738Z`, `221349Z`, `222839Z`). With
-  the animators disabled, some leg bones are still rewritten each frame by another writer and one is not.
+  the animators disabled, some leg bones are still rewritten each frame by another writer and one is not;
+- the feet still turning 25° in travel with the pelvis's sway, before the reference was held in the character's frame
+  (`224607Z`).
 
 ## Review clips
 
-From run `20261206T222919Z`, in `docs/evidence/s03/`. Each is cropped to half the screen around the flyer from the game's camera, kept on the flyer and zoomed
+From run `20261206T225046Z`, in `docs/evidence/s03/`. Each is cropped to half the screen around the flyer from the game's camera, kept on the flyer and zoomed
 fully in at its fixed angle. Baron, grounded, stands beside the flyer for comparison.
 
 | Clip | Shows |
