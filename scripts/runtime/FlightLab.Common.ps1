@@ -1428,11 +1428,21 @@ function Get-SourceSurveyProblems($Result) {
     if (-not ($ready -is [bool]) -or -not $ready) { $problems += 'source survey: the product did not report every source resolved (ready is not the Boolean true)' }
     $crossChecked = Get-RawProperty $registry 'crossChecked'
     if (-not ($crossChecked -is [int] -or $crossChecked -is [long]) -or $crossChecked -ne $script:WingsSourceGuids.Count) { $problems += "source survey: crossChecked is '$crossChecked', expected $($script:WingsSourceGuids.Count)" }
+    # The raw value exactly as parsed: an array of exactly 14 entries, each an object (no flattening, so a nested array or
+    # an extra empty array is an entry of the wrong shape).
     $rawValue = Get-RawProperty $registry 'sources'
-    $rawSources = if ($null -eq $rawValue) { @() } else { @($rawValue | ForEach-Object { $_ }) }
-    if (@($rawSources | Where-Object { $null -eq $_ }).Count -gt 0) { $problems += 'source survey: a source row is null' }
-    $sources = @($rawSources | Where-Object { $null -ne $_ })
-    if ($sources.Count -ne $script:WingsSourceGuids.Count) { $problems += "source survey reports $($sources.Count) sources, expected $($script:WingsSourceGuids.Count)" }
+    $sources = @()
+    if ($null -eq $rawValue -or $rawValue -is [string] -or -not ($rawValue -is [System.Collections.IList])) { $problems += 'source survey: sources is not an array' }
+    else {
+        if ($rawValue.Count -ne $script:WingsSourceGuids.Count) { $problems += "source survey reports $($rawValue.Count) source entries, expected $($script:WingsSourceGuids.Count)" }
+        foreach ($item in $rawValue) {
+            if ($item -is [System.Management.Automation.PSCustomObject]) { $sources += $item } else { $problems += 'source survey: a source entry is not an object' }
+        }
+    }
+    $candidates = Get-RawProperty $survey 'candidateFacts'
+    if (-not ($candidates -is [int] -or $candidates -is [long]) -or $candidates -lt $script:WingsSourceGuids.Count) { $problems += "source survey: candidate facts '$candidates' were not recorded (at least $($script:WingsSourceGuids.Count) expected)" }
+    $flyerRace = Get-RawProperty (Get-RawProperty $survey 'flyer') 'race'
+    if (-not ($flyerRace -is [string]) -or [string]::IsNullOrEmpty($flyerRace)) { $problems += 'source survey: the flyer observation (race) was not recorded' }
     foreach ($guid in $script:WingsSourceGuids) {
         $entry = @($sources | Where-Object { $g = Get-RawProperty $_ 'guid'; $g -is [string] -and $g -ceq $guid })
         if ($entry.Count -ne 1) { $problems += "source survey: $guid not reported exactly once as a string GUID"; continue }
