@@ -15,6 +15,14 @@ namespace KingmakerFlight.Native
     public static class FlightApi
     {
         private const int EventCapacity = 200;
+
+        private static long eventsRecorded;
+
+        /// <summary>Events recorded since load (a monotonic cursor: RecentEvents keeps only the last 200).</summary>
+        public static long EventsRecorded
+        {
+            get { lock (events) return eventsRecorded; }
+        }
         private static readonly LinkedList<string> events = new LinkedList<string>();
         private static FlightHost host;
 
@@ -265,7 +273,7 @@ namespace KingmakerFlight.Native
                 InCombat = mode != CombatMode.OutOfCombat,
                 TurnBased = mode == CombatMode.TurnBased,
                 Budget = mode == CombatMode.TurnBased ? new TurnBudget() : null,
-                Source = FlightSourceRegistry.ActiveSource(unit)?.Blueprint.name,
+                Source = FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit)),
                 SourceRequired = !AllowUnsourcedFlight,
             };
         }
@@ -298,10 +306,10 @@ namespace KingmakerFlight.Native
 
         public static string HoverPoseFailure => HoverPoseOverlay.LastFailure;
 
-        /// <summary>The flight source each sourced flight took off with (unit id -> buff name).</summary>
+        /// <summary>The token of the exact source buff instance a held flight took off on ("BuffName#n"), or null.</summary>
         public static string SourcedFlightOf(UnitEntityData unit) => unit == null ? null : Controls?.SourceOf(unit.UniqueId);
 
-        // Whether a held unit's recorded source (that exact Wings buff) is still active (the source-loss check).
+        // Whether a held unit's recorded source (that exact Wings buff instance) is still active (the source-loss check).
         private static bool SourceActive(string unitId, string source) =>
             Controller?.Find(unitId)?.Body is UnitFlightBody body && FlightSourceRegistry.IsActive(body.Unit, source);
 
@@ -353,6 +361,7 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static void OnCombatStarted() => Guarded(() =>
         {
+            CheckSources();
             int pending = Controls?.OnCombatStarted(FlightInput.CurrentCombatMode() == CombatMode.TurnBased) ?? 0;
             if (pending > 0) Main.Log(pending + " landing(s) at combat start could not complete yet; retrying every frame.");
             return true;
@@ -361,6 +370,7 @@ namespace KingmakerFlight.Native
         /// <summary>The defined outcome of a combat-mode switch: to real time during combat, every flyer lands.</summary>
         internal static void OnCombatModeChanged(bool turnBased) => Guarded(() =>
         {
+            CheckSources();
             int pending = Controls?.OnCombatModeChanged(turnBased, FlightInput.InCombat()) ?? 0;
             if (pending > 0) Main.Log(pending + " landing(s) after the switch to real time could not complete yet; retrying every frame.");
             return true;
@@ -382,15 +392,32 @@ namespace KingmakerFlight.Native
         {
             // The source check runs before the controller's upkeep, so a lost source is seen before a pending landing is
             // retried (and charged) or a lost view chooses another release reason.
-            int pending = Controls?.OnSourceCheck(SourceActive) ?? 0;
-            if (pending > 0) Main.Log(pending + " landing(s) after a lost flight source could not complete yet; retrying every frame.");
+            CheckSources();
             Controller?.Tick();
             return true;
         });
 
+        /// <summary>
+        /// The source-loss check (FlightControls.OnSourceCheck), run before anything that can retry a pending landing: the
+        /// frame tick, every release-all (disable, unload, fault) and the combat-mode outcomes. Never throws.
+        /// </summary>
+        private static void CheckSources()
+        {
+            try
+            {
+                int pending = Controls?.OnSourceCheck(SourceActive) ?? 0;
+                if (pending > 0) Main.Log(pending + " landing(s) after a lost flight source could not complete yet; retrying every frame.");
+            }
+            catch (Exception exception)
+            {
+                Main.Log("Flight source check failed: " + exception.Message);
+            }
+        }
+
         internal static int ReleaseAll(ReleaseReason reason)
         {
             if (Controller == null) return 0;
+            CheckSources();
             int pending = Controller.ReleaseAll(reason);
             if (pending > 0) Main.Log(pending + " release(s) could not complete yet (" + reason + "); retrying every frame.");
             return pending;
@@ -422,6 +449,7 @@ namespace KingmakerFlight.Native
             lock (events)
             {
                 events.AddLast(line);
+                eventsRecorded++;
                 while (events.Count > EventCapacity) events.RemoveFirst();
             }
         }

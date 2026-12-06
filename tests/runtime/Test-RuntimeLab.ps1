@@ -1780,7 +1780,9 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             $list = @()
             for ($i = 0; $i -lt $script:WingsSourceGuids.Count; $i++) {
                 if ($i -eq $skip) { continue }
-                $list += [pscustomobject]@{ guid = $script:WingsSourceGuids[$i]; verdict = 'ok'; independentMatch = $true; signatures = @($script:WingsGraph); independentSignatures = @($script:WingsGraph); objectsWithGuid = 1; canonicalObject = $true }
+                $g = $script:WingsSourceGuids[$i]
+                $list += [pscustomobject]@{ guid = $g; name = $script:WingsSourceNames[$g]; surveyName = $script:WingsSourceNames[$g]; verdict = 'ok'; independentMatch = $true
+                    signatures = @($script:WingsGraph); independentSignatures = @($script:WingsGraph); objectsWithGuid = 1; canonicalObject = $true }
             }
             return $list
         }
@@ -1800,6 +1802,14 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $wrongGraph) $ok $clean).passed) 'a different graph passed'
         $ownDiffers = New-Sources; $ownDiffers[1].independentSignatures = @($script:WingsGraph[0].Replace(':+3:', ':+2:'), $script:WingsGraph[1], $script:WingsGraph[2])
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $ownDiffers) $ok $clean).passed) 'a graph the survey saw differently passed'
+        $wrongName = New-Sources; $wrongName[6].surveyName = 'BuffWingsCopy'
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $wrongName) $ok $clean).passed) 'a renamed object passed'
+        $noName = New-Sources; $noName[7].PSObject.Properties.Remove('name')
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $noName) $ok $clean).passed) 'a source row without a name passed'
+        $coerced = New-Sources; $coerced[8].objectsWithGuid = '1'; $coerced[8].canonicalObject = 'True'
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $coerced) $ok $clean).passed) 'string-typed count and flag passed'
+        $joined = New-Sources; $joined[9].signatures = ($script:WingsGraph -join '|')
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $joined) $ok $clean).passed) 'one joined string passed as the graph'
         $duplicated = New-Sources; $duplicated[4].objectsWithGuid = 2
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $duplicated) $ok $clean).passed) 'a GUID held by two objects passed'
         $unconfirmed = New-Sources; $unconfirmed[5].independentMatch = $false
