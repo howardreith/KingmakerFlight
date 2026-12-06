@@ -439,7 +439,7 @@ namespace KingmakerFlight.Core
         /// make it the free SourceLost release if not, and leave the decision open (charge untouched) while the carrier
         /// cannot be read; the next release attempt decides it first.
         /// </summary>
-        private static void DecideLostSourceLanding(FlightRecord record)
+        private void DecideLostSourceLanding(FlightRecord record)
         {
             bool? achieved = GroundStoreTookEffect(record);
             record.LostSourceUndecided = !achieved.HasValue;
@@ -447,6 +447,16 @@ namespace KingmakerFlight.Core
             {
                 record.Charge?.Cancel();
                 record.Releasing = ReleaseReason.SourceLost;
+            }
+            else if (achieved == true)
+            {
+                // Flight's own ground store is confirmed (no foreign write, the carrier at the ground value): the descent is
+                // achieved, so the release advances to placement and the charge settles now, once, with no further write.
+                record.Altitude = record.Baseline;
+                record.UnknownWrite = null;
+                record.ObservedBeforeRestore = null;
+                record.PlacementPending = true;
+                SettleCharge(record);
             }
         }
 
@@ -515,9 +525,17 @@ namespace KingmakerFlight.Core
         /// One record's release, isolated from the others: a fault (for example a carrier read that throws) leaves the
         /// record pending with its release reason set, so later ticks finish it.
         /// </summary>
+        private static bool BodyPresentAndUnclaimed(FlightRecord record)
+        {
+            try { return record.Body.Exists && !record.Body.NativeWriterActive; }
+            catch (Exception) { return false; }
+        }
+
         private ReleaseOutcome TryRelease(FlightRecord record, ReleaseReason reason)
         {
-            if (record.LostSourceUndecided && record.Releasing == ReleaseReason.Landed && !record.PlacementPending)
+            // An undecided lost-source landing waits for a readable carrier, but never past the release's own checks for a
+            // vanished unit or a native writer (those go straight to Release, which forgets or yields).
+            if (record.LostSourceUndecided && record.Releasing == ReleaseReason.Landed && !record.PlacementPending && BodyPresentAndUnclaimed(record))
             {
                 DecideLostSourceLanding(record);
                 if (record.LostSourceUndecided) return ReleaseOutcome.Pending; // still unreadable: nothing written, nothing charged

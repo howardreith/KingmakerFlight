@@ -220,6 +220,10 @@ namespace KingmakerFlight.RuntimeHarness
             // The same flight throughout: its source token, and no event for the flyer while the casts resolve.
             string flightBefore = product.SourcedFlightOf(flyer);
             long dispelCursor = product.EventsRecorded;
+            // The flyer measured at 3 m before the first cast, after every attempt, and at the end.
+            var heights = new JArray();
+            dispel["measuredAboveSurface"] = heights;
+            heights.Add(F(NativeProbe.Unit(flyer, product)["entityAboveSurface"]));
             // The game's own dispel rule, observed: which buffs each cast's RuleDispelMagic tried, and whether it succeeded.
             var dispelLog = new DispelLog();
             EventBus.Subscribe(dispelLog);
@@ -255,6 +259,7 @@ namespace KingmakerFlight.RuntimeHarness
                 cast["removedByThisCast"] = (string)cast["result"] == "cast" && presentBefore && !presentAfter
                     && onlyOurDispel && rules.Any(r => r.Buff == control && r.Success && r.Initiator == ally && TracedTo(r, ourCast));
                 cast["sameWingsPresent"] = wingsBefore != null && flyer.Descriptor.Buffs.Enumerable.Contains(wingsBefore);
+                heights.Add(F(NativeProbe.Unit(flyer, product)["entityAboveSurface"]));
                 attempts.Add(cast);
             }
 
@@ -266,6 +271,8 @@ namespace KingmakerFlight.RuntimeHarness
             dispel["flightAfter"] = product.SourcedFlightOf(flyer);
             dispel["flyerEventsDuringDispel"] = new JArray(flyerEvents);
             dispel["flightSerialAfter"] = product.FlightSerialOf(flyer);
+            heights.Add(F(NativeProbe.Unit(flyer, product)["entityAboveSurface"]));
+            bool heldAirborne = heights.Count >= 3 && heights.All(h => Near((float?)h, 3f, 0.05f));
             bool sameFlight = third != null && third.Accepted && flightSerial > 0 && product.FlightSerialOf(flyer) == flightSerial
                 && flightBefore != null && flightBefore == product.SourcedFlightOf(flyer) && flyerEvents.Length == 0;
             bool controlRemoved = control != null && attempts.Any(a => (bool?)a["removedByThisCast"] == true);
@@ -277,7 +284,7 @@ namespace KingmakerFlight.RuntimeHarness
             };
             Check("source play: Dispel Magic on the airborne flyer removed the Mage Armor control but left the same Wings buff (not from a spell; no dispel rule on it) and the same flight",
                 third != null && third.Accepted && control != null && controlRemoved && wingsBefore != null && wingsBefore.IsFromSpell == false
-                && sameWings && sameFlight && !(bool)dispel["dispelRuleOnWings"] && product.ActiveFlightSource(flyer) == PlayBuff && product.OwnedAltitude(flyer) == 3f, dispel);
+                && sameWings && sameFlight && heldAirborne && !(bool)dispel["dispelRuleOnWings"] && product.ActiveFlightSource(flyer) == PlayBuff && product.OwnedAltitude(flyer) == 3f, dispel);
 
             // Land; the common teardown removes the granted feature and any control buff left.
             Outcome(flyer, "land", dispel, "landAtEnd");
