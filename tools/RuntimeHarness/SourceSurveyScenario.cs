@@ -47,6 +47,9 @@ namespace KingmakerFlight.RuntimeHarness
                 facts.Add(DescribeFact(fact));
             }
 
+            // The product's resolution is read in the same frame as this survey's own scan, so both observe the same objects.
+            bool sourcesReady = product.FlightSourcesReady;
+            string[] report = product.FlightSourcesReport() ?? new string[0];
             yield return null;
             if (airborne != null)
             {
@@ -83,9 +86,7 @@ namespace KingmakerFlight.RuntimeHarness
             stages.Add(new JObject { ["label"] = "source-survey", ["counts"] = new JObject { ["scanned"] = scanned, ["facts"] = facts.Count, ["unitsWithAirborne"] = airborneUnitCount } });
 
             // The product's resolution, cross-checked against this survey's own enumeration: every source the product reports
-            // must be a buff the survey found under that GUID with exactly the three vanilla Wings component types.
-            bool sourcesReady = product.FlightSourcesReady;
-            string[] report = product.FlightSourcesReport() ?? new string[0];
+            // must be a buff the survey found under that GUID whose own dumped fields give the same signatures.
             var reported = new JArray();
             int crossChecked = 0;
             foreach (string line in report)
@@ -94,14 +95,17 @@ namespace KingmakerFlight.RuntimeHarness
                 string guid = parts.Length > 0 ? parts[0] : null;
                 JToken found = facts.FirstOrDefault(f => string.Equals((string)f["guid"], guid, StringComparison.OrdinalIgnoreCase));
                 string[] types = found == null ? new string[0] : found["components"].Select(c => (string)c["type"]).OrderBy(t => t, StringComparer.Ordinal).ToArray();
+                string[] productSignatures = parts.Length > 2 && parts[2].Length > 0 ? parts[2].Split(';') : new string[0];
+                string[] ownSignatures = found == null ? new string[0] : found["components"].Select(IndependentSignature).ToArray();
                 bool independent = found != null && (string)found["type"] == "BlueprintBuff"
-                    && types.SequenceEqual(new[] { "ACBonusAgainstAttacks", "AddConditionImmunity", "BuffDescriptorImmunity" });
+                    && ownSignatures.OrderBy(t => t, StringComparer.Ordinal).SequenceEqual(productSignatures.OrderBy(t => t, StringComparer.Ordinal));
                 if (independent && parts.Length == 4 && parts[3] == "ok") crossChecked++;
                 reported.Add(new JObject
                 {
                     ["guid"] = guid, ["name"] = parts.Length > 1 ? parts[1] : null,
                     ["signatures"] = new JArray(parts.Length > 2 && parts[2].Length > 0 ? parts[2].Split(';') : new string[0]),
                     ["verdict"] = parts.Length > 3 ? parts[3] : null, ["surveyType"] = (string)found?["type"], ["surveyComponents"] = new JArray(types),
+                    ["independentSignatures"] = new JArray(ownSignatures),
                     ["independentMatch"] = independent,
                 });
             }
@@ -135,6 +139,35 @@ namespace KingmakerFlight.RuntimeHarness
                 })),
             };
             return json;
+        }
+
+        /// <summary>
+        /// The survey's own signature of one dumped component, in the product's format (Native.FlightSourceRegistry), built
+        /// only from the fields this survey read: the runner compares it with the expected Wings graph independently.
+        /// </summary>
+        private static string IndependentSignature(JToken component)
+        {
+            string type = (string)component["type"];
+            JToken f = component["fields"];
+            switch (type)
+            {
+                case "ACBonusAgainstAttacks":
+                    int bonus = (int?)f["ArmorClassBonus"] ?? int.MinValue;
+                    bool melee = (bool?)f["AgainstMeleeOnly"] == true, ranged = (bool?)f["AgainstRangedOnly"] == true;
+                    JToken value = f["Value"];
+                    return "ACBonusAgainstAttacks:" + (string)f["Descriptor"] + ":" + (bonus >= 0 ? "+" : "") + bonus
+                        + ":" + (melee && !ranged ? "melee-only" : ranged ? "ranged" : "any")
+                        + ":" + (value == null || value.Type == JTokenType.Null ? "value-null" : "value-" + ((string)value["ValueType"] ?? "").ToLowerInvariant() + "-" + (string)value["Value"])
+                        + ":" + ((bool?)f["NotTouch"] == true ? "not-touch" : "touch-allowed") + ":" + ((bool?)f["OnlyAttacksOfOpportunity"] == true ? "aoo-only" : "all-attacks")
+                        + ":" + ((bool?)f["CheckArmorCategory"] == true ? "armor-check" : "no-armor-check") + ":" + ((bool?)f["NoShield"] == true ? "no-shield" : "shield-allowed");
+                case "AddConditionImmunity":
+                    return "AddConditionImmunity:" + (string)f["Condition"];
+                case "BuffDescriptorImmunity":
+                    return "BuffDescriptorImmunity:" + (string)f["Descriptor"] + ":" + ((bool?)f["CheckFact"] == true ? "fact-check" : "no-fact-check")
+                        + ":" + (f["IgnoreFeature"] == null || f["IgnoreFeature"].Type == JTokenType.Null ? "no-ignore-feature" : "ignore-feature");
+                default:
+                    return type;
+            }
         }
 
         private static string SafeText(Func<string> read)
@@ -178,6 +211,7 @@ namespace KingmakerFlight.RuntimeHarness
             if (value is BlueprintScriptableObject blueprint) return new JObject { ["blueprint"] = blueprint.name, ["guid"] = blueprint.AssetGuid, ["type"] = type.Name };
             if (value is UnityEngine.Object unityObject) return type.Name + ":" + unityObject.name;
             if (type.Name == "LocalizedString") return SafeText(value.ToString);
+            if (type.Name == "SpellDescriptorWrapper") return SafeText(() => type.GetProperty("Value")?.GetValue(value, null)?.ToString()); // the flags, not the wrapper
             if (value is IEnumerable sequence)
             {
                 var array = new JArray();

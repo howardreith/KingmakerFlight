@@ -1420,9 +1420,11 @@ function Get-SourceSurveyProblems($Result) {
         $e = $entry[0]
         if ([string](Get-OptionalValue $e @('verdict')) -ne 'ok') { $problems += "source survey: $guid verdict '$(Get-OptionalValue $e @('verdict'))'" }
         if ((Get-OptionalValue $e @('independentMatch')) -ne $true) { $problems += "source survey: $guid not confirmed by the survey's own enumeration" }
-        $sigs = @(Get-OptionalValue $e @('signatures') | ForEach-Object { [string]$_ } | Sort-Object)
         $expected = @($script:WingsGraph | Sort-Object)
-        if (($sigs -join '|') -ne ($expected -join '|')) { $problems += "source survey: $guid graph differs ($($sigs -join '; '))" }
+        $sigs = @(Get-OptionalValue $e @('signatures') | ForEach-Object { [string]$_ } | Sort-Object)
+        if (($sigs -join '|') -ne ($expected -join '|')) { $problems += "source survey: $guid product graph differs ($($sigs -join '; '))" }
+        $own = @(Get-OptionalValue $e @('independentSignatures') | ForEach-Object { [string]$_ } | Sort-Object)
+        if (($own -join '|') -ne ($expected -join '|')) { $problems += "source survey: $guid graph from the survey's own fields differs ($($own -join '; '))" }
     }
     return $problems
 }

@@ -113,7 +113,14 @@ namespace KingmakerFlight.Native
         /// Whether every recognized flight source (the installed Wings buffs, see FlightSources) resolved by identity and
         /// exact component graph. Resolved on first use, once the blueprint library is loaded.
         /// </summary>
-        public static bool FlightSourcesReady => Guarded(() => FlightSourceRegistry.Resolve());
+        public static bool FlightSourcesReady
+        {
+            get
+            {
+                try { return FlightSourceRegistry.Resolve(); }
+                catch (Exception exception) { Main.Log("Flight source resolution failed: " + exception.Message); return false; } // read-only: no fault release
+            }
+        }
 
         public static string FlightSourcesStatus => FlightSourceRegistry.Status;
 
@@ -121,7 +128,8 @@ namespace KingmakerFlight.Native
         public static string[] FlightSourcesReport() => FlightSourceRegistry.Report;
 
         /// <summary>The unit's active, unsuppressed recognized flight source buff (its blueprint name), or null.</summary>
-        public static string ActiveFlightSource(UnitEntityData unit) => Guarded(() => FlightSourceRegistry.ActiveSource(unit)?.Blueprint.name);
+        /// <remarks>A read-only query: it never throws and never takes the fault-release path (failures are skipped per candidate).</remarks>
+        public static string ActiveFlightSource(UnitEntityData unit) => FlightSourceRegistry.ActiveSource(unit)?.Blueprint.name;
 
         /// <summary>Whether the ground-hazard guard is installed (see GroundHazardGuard).</summary>
         public static bool GroundHazardGuardReady => GroundHazardGuard.Ready;

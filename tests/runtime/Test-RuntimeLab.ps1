@@ -1780,7 +1780,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             $list = @()
             for ($i = 0; $i -lt $script:WingsSourceGuids.Count; $i++) {
                 if ($i -eq $skip) { continue }
-                $list += [pscustomobject]@{ guid = $script:WingsSourceGuids[$i]; verdict = 'ok'; independentMatch = $true; signatures = @($script:WingsGraph) }
+                $list += [pscustomobject]@{ guid = $script:WingsSourceGuids[$i]; verdict = 'ok'; independentMatch = $true; signatures = @($script:WingsGraph); independentSignatures = @($script:WingsGraph) }
             }
             return $list
         }
@@ -1799,6 +1799,8 @@ ative\player.log'
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey (New-Sources) 1000) $ok $clean).passed) 'a tiny scan passed'
         $wrongGraph = New-Sources; $wrongGraph[0].signatures = @($script:WingsGraph[0], $script:WingsGraph[1])
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $wrongGraph) $ok $clean).passed) 'a different graph passed'
+        $ownDiffers = New-Sources; $ownDiffers[1].independentSignatures = @($script:WingsGraph[0].Replace(':+3:', ':+2:'), $script:WingsGraph[1], $script:WingsGraph[2])
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $ownDiffers) $ok $clean).passed) 'a graph the survey saw differently passed'
         $unconfirmed = New-Sources; $unconfirmed[5].independentMatch = $false
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $unconfirmed) $ok $clean).passed) 'a source the survey did not confirm passed'
         $refused = New-Sources; $refused[2].verdict = 'BuffWingsDevil: component graph differs'

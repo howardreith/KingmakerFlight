@@ -25,13 +25,13 @@ namespace KingmakerFlight.Core
     }
 
     /// <summary>
-    /// The installed flight sources Flight recognizes (Sprint 03, charter M2). The installed game has no Fly spell
-    /// (s03-source-survey run 20261206T181703Z on Assembly-CSharp 3b6450ff: 81,301 blueprints, no Fly spell; FlyTest is a
-    /// debug ability built on the one-shot AbilityCustomFly jump). Its only persistent flight facts are the Wings buffs:
-    /// toggled by an activatable ability in the Wings group (ActivationType Immediately, IsOnByDefault,
-    /// DeactivateImmediately), granted by a Wings feature (Draconic bloodline, Aasimar feat at character level 10, Dragon
-    /// Disciple, abyssal and infernal sources) or, for the mutagen, by the alchemist's Wings discovery. Each buff is a class
-    /// feature (not a spell, so it has no spell duration and no dispel), and each has exactly the same three-component
+    /// The installed flight sources Flight recognizes (Sprint 03, charter M2). A name search of the installed blueprints found
+    /// no Fly spell (s03-source-survey run 20261206T181703Z on Assembly-CSharp 3b6450ff: 81,301 blueprints; FlyTest is a
+    /// debug ability built on the one-shot AbilityCustomFly jump); a spell under an unrelated name would not be found that
+    /// way. The persistent flight facts found are the Wings buffs: 13 toggled by an activatable ability in the Wings group
+    /// (ActivationType Immediately, IsOnByDefault, DeactivateImmediately) that a Wings feature grants, plus the mutagen's,
+    /// which has no toggle of its own. Each buff is marked a class feature and applied with no duration of its own; it is
+    /// not expected to be dispellable (verified natively in S03-2, not assumed). Each has exactly the same three-component
     /// graph: +3 dodge AC against melee, immunity to difficult terrain and immunity to Ground-descriptor effects.
     /// <para>
     /// A buff counts as a source only by identity: its GUID, the canonical blueprint object it resolves to, and that

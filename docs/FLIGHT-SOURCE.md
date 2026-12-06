@@ -11,7 +11,7 @@ The evidence is the read-only native survey `s03-source-survey`.
 - Run `20261206T182529Z`, on head `f7dff35` (product DLL `2f256e64…`), passed 7/7. The product resolved all 14
   Wings sources by identity and exact graph. The flyer had no active source.
 
-## Finding: there is no Fly spell; the installed flight source is Wings
+## Finding: no Fly spell was found by name; the installed flight source is Wings
 
 | Candidate | What the installed game has | Disposition |
 |---|---|---|
@@ -72,8 +72,9 @@ start effect.
 - It ends when the ability is toggled off, when its feature is lost, or when the native suppression system suppresses
   it.
 
-**Rules consequence.** The PF1 Fly spell rules don't apply to this source:
-- no spell duration, so no gradual descent on expiry or dispel;
+**Rules consequence.** If the native trace in PR 2 confirms the fields above, the PF1 Fly spell rules don't apply to
+this source:
+- no spell duration, so no gradual descent on expiry, and no dispel;
 - no Fly-spell speed bonus;
 - no Fly skill.
 
