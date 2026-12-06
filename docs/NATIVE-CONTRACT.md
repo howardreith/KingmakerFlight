@@ -86,6 +86,14 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   keeps: the attacker's own height cannot change, so no approach can bring the target into reach. On slopes, stairs or
   stacked floors walking can change the attacker's height, so a refused attack might have become possible from higher
   ground. That case is not qualified, and the refusal is claimed only on level terrain.
+- **AI scoring.** The AI rates an attack option in `AiAction.ScorePath`: it paths to the target, then multiplies the
+  option's score by 1e-5 when the straight-line (3D) distance from the path's end to the target exceeds the action's
+  range plus 0.5 m. That is the one place the AI does not use the mechanics distance. Against a flyer at 3 m, a melee
+  attack the rules allow (3 m counts as 1.5 m) scored as worthless, and a grounded enemy's AI never chose the flyer: in
+  runs `20261206T005857Z` and `20261206T012606Z` it walked to a grounded ally 10 m and 17 m away instead. The reach guard
+  also installs a transpiler that measures that one distance with `GeometryUtils.MechanicsDistance`, only when Flight
+  holds the AI unit or its target airborne. The guard counts as installed only when that one site is found. Beyond reach
+  the corrected distance still rules the attack out (5 m counts as 2.5 m), and the refusal above remains the backstop.
 - **Ranged.** Range uses the same distance. Line of sight is 2D (`LineOfSightGeometry.HasObstacle`): only the
   attacker's eye height is compared with blocker heights, and the target's height is ignored. A ranged attack on a
   flyer therefore works wherever one on a grounded unit at the same map position would. The engine caches line of
