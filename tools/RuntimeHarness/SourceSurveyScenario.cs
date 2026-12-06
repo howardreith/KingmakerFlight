@@ -33,8 +33,8 @@ namespace KingmakerFlight.RuntimeHarness
             for (float w = 0f; w < 15f && flyer.View != null && flyer.View.MovementAgent.IsReallyMoving; w += 0.1f) yield return Seconds(0.1f);
             var facts = new JArray();
             var airborneUnits = new JArray();
-            int scanned = 0, airborneUnitCount = 0;
-            BlueprintUnitFact airborne = null;
+            int scanned = 0, airborneUnitCount = 0, addFactsReadFailures = 0;
+            var airborneFacts = new List<BlueprintUnitFact>();
             // The product's resolution is read in the same frame as this survey's own scan, so both observe the same objects;
             // every object carrying a reported GUID is kept, to reject a GUID held by more than one object.
             bool sourcesReady = product.FlightSourcesReady;
@@ -56,7 +56,7 @@ namespace KingmakerFlight.RuntimeHarness
                 if (!(blueprint is BlueprintUnitFact fact)) continue;
                 if (!SourceNameParts.Any(p => name.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0)) continue;
                 if (SourceNameExclusions.Any(p => name.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0)) continue;
-                if (name == "Airborne") airborne = fact;
+                if (name == "Airborne") airborneFacts.Add(fact);
                 facts.Add(DescribeFact(fact));
             }
 
@@ -70,12 +70,16 @@ namespace KingmakerFlight.RuntimeHarness
 
             var ownFacts = canonical.ToDictionary(p => p.Key, p => p.Value is BlueprintUnitFact f ? DescribeFact(f) : null, StringComparer.OrdinalIgnoreCase);
             yield return null;
+            // Only an unambiguous feature named Airborne is counted, and units whose AddFacts cannot be read are counted
+            // apart (not as units without it).
+            BlueprintUnitFact airborne = airborneFacts.Count == 1 ? airborneFacts[0] : null;
             if (airborne != null)
             {
                 foreach (BlueprintUnit unit in all.OfType<BlueprintUnit>())
                 {
                     BlueprintUnitFact[] added = SafeAddFacts(unit);
-                    if (added == null || !added.Contains(airborne)) continue;
+                    if (added == null) { addFactsReadFailures++; continue; }
+                    if (!added.Contains(airborne)) continue;
                     airborneUnitCount++;
                     if (airborneUnits.Count < 60) airborneUnits.Add(new JObject { ["name"] = unit.name, ["guid"] = unit.AssetGuid, ["type"] = SafeType(unit) });
                 }
@@ -96,7 +100,9 @@ namespace KingmakerFlight.RuntimeHarness
                 ["blueprintsScanned"] = scanned,
                 ["candidateFacts"] = facts,
                 ["airborneFeature"] = airborne == null ? null : new JObject { ["name"] = airborne.name, ["guid"] = airborne.AssetGuid },
-                ["unitsWithAirborne"] = airborneUnitCount,
+                ["factsNamedAirborne"] = airborneFacts.Count,
+                ["unitsWithAirborne"] = airborneUnitCount, // units whose own AddFacts grant it directly
+                ["unitAddFactsReadFailures"] = addFactsReadFailures,
                 ["unitsWithAirborneSample"] = airborneUnits,
                 ["abilitiesNamedFly"] = new JArray(facts.Where(f => (string)f["type"] == nameof(BlueprintAbility) && ((string)f["name"]).IndexOf("Fly", StringComparison.OrdinalIgnoreCase) >= 0).Select(f => f["name"])),
                 ["flyer"] = flyerFacts,
@@ -133,8 +139,12 @@ namespace KingmakerFlight.RuntimeHarness
                 });
             }
 
-            var registry = new JObject { ["ready"] = sourcesReady, ["status"] = product.FlightSourcesStatus, ["flyerActiveSource"] = product.ActiveFlightSource(flyer), ["sources"] = reported, ["crossChecked"] = crossChecked };
-            result["sourceSurvey"] = new JObject { ["blueprintsScanned"] = scanned, ["candidateFacts"] = facts.Count, ["flyer"] = new JObject { ["race"] = flyerFacts["race"] }, ["registry"] = registry };
+            var registry = new JObject { ["ready"] = sourcesReady, ["status"] = product.FlightSourcesStatus, ["flyerActiveSource"] = product.ActiveFlightSourceObservation(flyer), ["sources"] = reported, ["crossChecked"] = crossChecked };
+            result["sourceSurvey"] = new JObject
+            {
+                ["blueprintsScanned"] = scanned, ["candidateFacts"] = facts.Count, ["candidateNames"] = new JArray(facts.Select(f => f["name"])),
+                ["flyer"] = flyerFacts, ["registry"] = registry,
+            };
             Check("source survey: the installed blueprint library was enumerated", scanned >= 50000, new JObject { ["scanned"] = scanned });
             Check("source survey: candidate flight and wings facts recorded with their components", facts.Count > 0,
                 new JObject { ["facts"] = facts.Count, ["names"] = new JArray(facts.Select(f => f["name"])) });
