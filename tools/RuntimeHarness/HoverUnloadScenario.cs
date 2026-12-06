@@ -15,10 +15,11 @@ namespace KingmakerFlight.RuntimeHarness
     /// <summary>
     /// S03-3 native scenario "s03-hover-unload" (Pro rereview of ba35ea8): a posed flyer unloads with no animation tick in
     /// between, and the product's own unload restores the stance's still-owned leg rotations synchronously. The flyer's
-    /// animators are disabled (nothing rewrites the bones); the base rotations are recorded with the stance briefly off;
-    /// the stance is applied again; one leg bone is then changed by "another writer"; and the registered unload callback
-    /// runs in that same frame. Afterwards the three bones the stance still owned are back at the base exactly, the
-    /// separately changed bone keeps its value, and no rig is tracked.
+    /// animators are disabled, and a controlled animator (a probe just before the stance) sets each leg bone to a known
+    /// rotation every frame, so the stance's base is known exactly. At the end of a frame all four bones must differ from
+    /// those rotations and be owned by the stance; one lower leg is then changed by "another writer", and the registered
+    /// unload callback runs in that same frame. Afterwards the other three are back at the known rotations exactly, the
+    /// changed one keeps its value, and no rig is tracked.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
@@ -71,16 +72,19 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            // The pre-stance rotations of this frame, captured just before the stance runs (execution order 31999): with the
-            // animators disabled another writer still sets a thigh every frame (runs 20261206T215738Z and 221349Z), so the
-            // stance's base is this frame's pre-stance value, not one recorded earlier.
+            // A controlled animator: just before the stance (execution order 31999) the probe sets each leg bone to a fixed,
+            // known rotation every frame, so the stance's base is known exactly (runs 20261206T215738Z-222839Z: with the
+            // animators disabled some bones were still rewritten each frame by another writer and one was not, so no
+            // recorded value was every bone's base).
             var probe = flyer.View.gameObject.AddComponent<PreStanceProbe>();
+            probe.Known = bones.Select(b => b.localRotation * Quaternion.Euler(0f, 0f, 3f)).ToArray(); // distinct from any posed value
             probe.Bones = bones;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("removePreStanceProbe", () => { if (probe != null) UnityEngine.Object.Destroy(probe); }));
             yield return null;
-            yield return new WaitForEndOfFrame(); // the probe ran, then the stance, this frame
-            bool probedThisFrame = probe.Frame == Time.frameCount && probe.Rotations != null;
-            Quaternion[] baseRotations = probedThisFrame ? (Quaternion[])probe.Rotations.Clone() : bones.Select(b => b.localRotation).ToArray();
+            yield return null;
+            yield return new WaitForEndOfFrame(); // the probe set the known rotations, then the stance ran, this frame
+            bool probedThisFrame = probe.Frame == Time.frameCount;
+            Quaternion[] baseRotations = probe.Known;
             Quaternion[] posed = bones.Select(b => b.localRotation).ToArray();
             // Independently of the product's bookkeeping: the stance changed every one of the four this frame.
             bool posedDiffers = probedThisFrame && Enumerable.Range(0, bones.Length).All(i => !Same(posed[i], baseRotations[i]));
@@ -129,24 +133,28 @@ namespace KingmakerFlight.RuntimeHarness
             // frame's pre-stance rotations exactly, and the changed lower leg must keep its value.
             bool ownedRestored = new[] { 0, 2, 3 }.All(i => Same(after[i], baseRotations[i]));
             bool foreignKept = !Owned(ownership, UnloadLegBones[1]) && Same(after[1], foreign);
-            Check("hover unload: the product's unload, with no animation tick after the stance was applied, restored the three still-owned leg rotations to this frame's pre-stance values exactly, kept the separately changed one, and tracks no rig",
+            Check("hover unload: the product's unload, with no animation tick after the stance was applied, restored the three still-owned leg rotations to the controlled animator's rotations exactly, kept the separately changed one, and tracks no rig",
                 animators.Count > 0 && posedDiffers && allOwned && unloadFirstReturned == true && (int)unload["frameAfter"] == (int)unload["frameBefore"]
                 && ownedRestored && foreignKept && product.HoverPoseRigs == 0, json);
         }
 
-        /// <summary>Captures the legs' local rotations each frame just before the hover stance runs (execution order 32000).</summary>
+        /// <summary>
+        /// A controlled animator for the legs: each frame, just before the hover stance runs (execution order 32000), it
+        /// sets every bone to its known rotation.
+        /// </summary>
         [DefaultExecutionOrder(31999)]
         private sealed class PreStanceProbe : MonoBehaviour
         {
             public Transform[] Bones;
-            public Quaternion[] Rotations;
+            public Quaternion[] Known;
             public int Frame = -1;
 
             private void LateUpdate()
             {
-                if (Bones == null) return;
-                if (Rotations == null || Rotations.Length != Bones.Length) Rotations = new Quaternion[Bones.Length];
-                for (int i = 0; i < Bones.Length; i++) if (Bones[i] != null) Rotations[i] = Bones[i].localRotation;
+                if (Bones == null || Known == null) return;
+                for (int i = 0; i < Bones.Length; i++) if (Bones[i] != null) Bones[i].localRotation = Known[i];
+                // Read back, so the comparison uses the stored value exactly.
+                for (int i = 0; i < Bones.Length; i++) if (Bones[i] != null) Known[i] = Bones[i].localRotation;
                 Frame = Time.frameCount;
             }
         }
