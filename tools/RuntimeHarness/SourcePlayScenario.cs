@@ -219,25 +219,35 @@ namespace KingmakerFlight.RuntimeHarness
             var dispelLog = new DispelLog();
             EventBus.Subscribe(dispelLog);
             scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("unsubscribeDispelLog", () => EventBus.Unsubscribe(dispelLog)));
+            // Every spell cast by anyone while the dispels resolve (a rule's own context is the dispelled buff's, so the
+            // dispel is tied to the cast by the window: the window's only cast must be the caster's Dispel Magic).
+            var castLog = new CastLog();
+            EventBus.Subscribe(castLog);
+            scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("unsubscribeCastLog", () => EventBus.Unsubscribe(castLog)));
             for (int attempt = 0; attempt < MaxDispelAttempts && control != null && flyer.Descriptor.Buffs.Enumerable.Contains(control); attempt++)
             {
-                int rulesBefore = dispelLog.Entries.Count;
+                int rulesBefore = dispelLog.Entries.Count, castsBefore = castLog.Entries.Count;
                 bool presentBefore = flyer.Descriptor.Buffs.Enumerable.Contains(control);
                 JObject cast = Cast(ally, flyer, "DispelMagicTarget");
                 yield return Seconds(2f);
                 bool presentAfter = flyer.Descriptor.Buffs.Enumerable.Contains(control);
                 var rules = dispelLog.Entries.Skip(rulesBefore).ToList();
+                var casts = castLog.Entries.Skip(castsBefore).ToList();
+                cast["castsInWindow"] = new JArray(casts.Select(c => new JObject { ["spell"] = c.Value, ["byCaster"] = c.Key == ally }));
+                bool onlyOurDispel = casts.Count == 1 && casts[0].Key == ally && casts[0].Value == "DispelMagicTarget";
                 cast["controlStillPresent"] = presentAfter;
-                cast["dispelRules"] = new JArray(rules.Select(r => new JObject { ["buff"] = r.Buff?.Blueprint.name, ["isControl"] = r.Buff == control, ["isWings"] = r.Buff == wingsBefore, ["success"] = r.Success, ["byCaster"] = r.Initiator == ally, ["ability"] = r.Ability }));
-                // Credited only when this cast's own dispel rule (the scenario's caster, Dispel Magic) succeeded on the exact
-                // control buff and it is gone.
+                cast["dispelRules"] = new JArray(rules.Select(r => new JObject { ["buff"] = r.Buff?.Blueprint.name, ["isControl"] = r.Buff == control, ["isWings"] = r.Buff == wingsBefore, ["success"] = r.Success, ["byCaster"] = r.Initiator == ally, ["buffContextAbility"] = r.Ability }));
+                // Credited only when the window's only cast was the caster's Dispel Magic, a dispel rule by that caster
+                // succeeded on the exact control buff, and it is gone (run 20261206T212135Z: the rule's context ability is
+                // the dispelled buff's, MageArmor).
                 cast["removedByThisCast"] = (string)cast["result"] == "cast" && presentBefore && !presentAfter
-                    && rules.Any(r => r.Buff == control && r.Success && r.Initiator == ally && r.Ability == "DispelMagicTarget");
+                    && onlyOurDispel && rules.Any(r => r.Buff == control && r.Success && r.Initiator == ally);
                 cast["sameWingsPresent"] = wingsBefore != null && flyer.Descriptor.Buffs.Enumerable.Contains(wingsBefore);
                 attempts.Add(cast);
             }
 
             EventBus.Unsubscribe(dispelLog);
+            EventBus.Unsubscribe(castLog);
             dispel["dispelRuleOnWings"] = dispelLog.Entries.Any(r => r.Buff == wingsBefore);
             string[] flyerEvents = NewEvents(dispelCursor).Where(e => e.Contains(flyer.UniqueId)).ToArray();
             dispel["flightBefore"] = flightBefore;
@@ -388,6 +398,23 @@ namespace KingmakerFlight.RuntimeHarness
                 }
 
                 Entries.Add(entry);
+            }
+        }
+
+        /// <summary>Every spell cast the game triggers: who cast it and which ability.</summary>
+        private sealed class CastLog : IGlobalRulebookHandler<RuleCastSpell>
+        {
+            public readonly System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<UnitEntityData, string>> Entries =
+                new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<UnitEntityData, string>>();
+
+            public void OnEventAboutToTrigger(RuleCastSpell evt)
+            {
+            }
+
+            public void OnEventDidTrigger(RuleCastSpell evt)
+            {
+                try { Entries.Add(new System.Collections.Generic.KeyValuePair<UnitEntityData, string>(evt.Initiator, evt.Spell?.Blueprint?.name)); }
+                catch (Exception) { Entries.Add(new System.Collections.Generic.KeyValuePair<UnitEntityData, string>(null, null)); }
             }
         }
 
