@@ -35,10 +35,23 @@ namespace KingmakerFlight.RuntimeHarness
             var airborneUnits = new JArray();
             int scanned = 0, airborneUnitCount = 0;
             BlueprintUnitFact airborne = null;
+            // The product's resolution is read in the same frame as this survey's own scan, so both observe the same objects;
+            // every object carrying a reported GUID is kept, to reject a GUID held by more than one object.
+            bool sourcesReady = product.FlightSourcesReady;
+            string[] report = product.FlightSourcesReport() ?? new string[0];
+            var reportedGuids = new HashSet<string>(report.Select(l => l.Split('|')[0]), StringComparer.OrdinalIgnoreCase);
+            var byGuid = new Dictionary<string, List<BlueprintScriptableObject>>(StringComparer.OrdinalIgnoreCase);
             List<BlueprintScriptableObject> all = ResourcesLibrary.LibraryObject.GetAllBlueprints().Where(b => b != null).ToList();
             foreach (BlueprintScriptableObject blueprint in all)
             {
                 scanned++;
+                string assetGuid = blueprint.AssetGuid;
+                if (assetGuid != null && reportedGuids.Contains(assetGuid))
+                {
+                    if (!byGuid.TryGetValue(assetGuid, out List<BlueprintScriptableObject> holders)) byGuid[assetGuid] = holders = new List<BlueprintScriptableObject>();
+                    holders.Add(blueprint);
+                }
+
                 string name = blueprint.name ?? "";
                 if (!(blueprint is BlueprintUnitFact fact)) continue;
                 if (!SourceNameParts.Any(p => name.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0)) continue;
@@ -47,9 +60,15 @@ namespace KingmakerFlight.RuntimeHarness
                 facts.Add(DescribeFact(fact));
             }
 
-            // The product's resolution is read in the same frame as this survey's own scan, so both observe the same objects.
-            bool sourcesReady = product.FlightSourcesReady;
-            string[] report = product.FlightSourcesReport() ?? new string[0];
+            // Identity and fields of each reported source, from this survey's own enumeration, taken in the same frame.
+            var canonical = new Dictionary<string, BlueprintScriptableObject>(StringComparer.OrdinalIgnoreCase);
+            foreach (string guid in reportedGuids)
+            {
+                List<BlueprintScriptableObject> holders = byGuid.TryGetValue(guid, out List<BlueprintScriptableObject> h) ? h : new List<BlueprintScriptableObject>();
+                if (holders.Count == 1 && ReferenceEquals(holders[0], ResourcesLibrary.TryGetBlueprint(guid))) canonical[guid] = holders[0];
+            }
+
+            var ownFacts = canonical.ToDictionary(p => p.Key, p => p.Value is BlueprintUnitFact f ? DescribeFact(f) : null, StringComparer.OrdinalIgnoreCase);
             yield return null;
             if (airborne != null)
             {
@@ -93,7 +112,9 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 string[] parts = line.Split('|');
                 string guid = parts.Length > 0 ? parts[0] : null;
-                JToken found = facts.FirstOrDefault(f => string.Equals((string)f["guid"], guid, StringComparison.OrdinalIgnoreCase));
+                // The one object carrying this GUID, and the library's canonical object for it by reference; else no confirmation.
+                JToken found = guid != null && ownFacts.TryGetValue(guid, out JObject own) ? own : null;
+                int holdersOfGuid = guid != null && byGuid.TryGetValue(guid, out List<BlueprintScriptableObject> held) ? held.Count : 0;
                 string[] types = found == null ? new string[0] : found["components"].Select(c => (string)c["type"]).OrderBy(t => t, StringComparer.Ordinal).ToArray();
                 string[] productSignatures = parts.Length > 2 && parts[2].Length > 0 ? parts[2].Split(';') : new string[0];
                 string[] ownSignatures = found == null ? new string[0] : found["components"].Select(IndependentSignature).ToArray();
@@ -106,6 +127,7 @@ namespace KingmakerFlight.RuntimeHarness
                     ["signatures"] = new JArray(parts.Length > 2 && parts[2].Length > 0 ? parts[2].Split(';') : new string[0]),
                     ["verdict"] = parts.Length > 3 ? parts[3] : null, ["surveyType"] = (string)found?["type"], ["surveyComponents"] = new JArray(types),
                     ["independentSignatures"] = new JArray(ownSignatures),
+                    ["objectsWithGuid"] = holdersOfGuid, ["canonicalObject"] = found != null,
                     ["independentMatch"] = independent,
                 });
             }
@@ -115,7 +137,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("source survey: the installed blueprint library was enumerated", scanned >= 50000, new JObject { ["scanned"] = scanned });
             Check("source survey: candidate flight and wings facts recorded with their components", facts.Count > 0,
                 new JObject { ["facts"] = facts.Count, ["names"] = new JArray(facts.Select(f => f["name"])) });
-            Check("source survey: the flyer's race, classes, features, buffs and activatable abilities recorded", flyerFacts["race"] != null, flyerFacts);
+            Check("source survey: the flyer's race, classes, features, buffs and activatable abilities recorded", !string.IsNullOrEmpty((string)flyerFacts["race"]), flyerFacts);
             Check("source survey: the product resolved every recognized Wings source by identity and exact component graph, each confirmed by the survey's own enumeration",
                 sourcesReady && report.Length == 14 && crossChecked == 14, registry);
             for (float w = 0f; w < 15f && flyer.View != null && flyer.View.MovementAgent.IsReallyMoving; w += 0.1f) yield return Seconds(0.1f);

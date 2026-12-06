@@ -1780,14 +1780,13 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             $list = @()
             for ($i = 0; $i -lt $script:WingsSourceGuids.Count; $i++) {
                 if ($i -eq $skip) { continue }
-                $list += [pscustomobject]@{ guid = $script:WingsSourceGuids[$i]; verdict = 'ok'; independentMatch = $true; signatures = @($script:WingsGraph); independentSignatures = @($script:WingsGraph) }
+                $list += [pscustomobject]@{ guid = $script:WingsSourceGuids[$i]; verdict = 'ok'; independentMatch = $true; signatures = @($script:WingsGraph); independentSignatures = @($script:WingsGraph); objectsWithGuid = 1; canonicalObject = $true }
             }
             return $list
         }
         function New-Survey($sources, $scanned = 81301) {
-            $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence
-ative\player.log'
-                savePath = 'D:\Labuntime-profiles\Saved Games'; areaCache = 'D:\Labuntime-profiles\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+            $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+                savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
             [pscustomobject]@{ status = 'passed'; checks = $checks; teardown = [pscustomobject]@{ grounded = $true }; isolation = $isolation
                 sourceSurvey = [pscustomobject]@{ blueprintsScanned = $scanned; registry = [pscustomobject]@{ sources = @($sources) } } }
         }
@@ -1801,6 +1800,8 @@ ative\player.log'
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $wrongGraph) $ok $clean).passed) 'a different graph passed'
         $ownDiffers = New-Sources; $ownDiffers[1].independentSignatures = @($script:WingsGraph[0].Replace(':+3:', ':+2:'), $script:WingsGraph[1], $script:WingsGraph[2])
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $ownDiffers) $ok $clean).passed) 'a graph the survey saw differently passed'
+        $duplicated = New-Sources; $duplicated[4].objectsWithGuid = 2
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $duplicated) $ok $clean).passed) 'a GUID held by two objects passed'
         $unconfirmed = New-Sources; $unconfirmed[5].independentMatch = $false
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $unconfirmed) $ok $clean).passed) 'a source the survey did not confirm passed'
         $refused = New-Sources; $refused[2].verdict = 'BuffWingsDevil: component graph differs'
