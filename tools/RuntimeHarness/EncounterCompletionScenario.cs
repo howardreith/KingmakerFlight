@@ -110,6 +110,7 @@ namespace KingmakerFlight.RuntimeHarness
             MoveRecord tbMove = null, postMove = null, airMove = null;
             List<HeightSample> airSamples = null;
             var flyer5 = new JObject();
+            Vector3? landedAt = null;
             string phase = EncounterPhase.Low;
             bool attacked = false, done = false;
             string[] enemyIds = { melee.UniqueId, ranged.UniqueId };
@@ -162,6 +163,7 @@ namespace KingmakerFlight.RuntimeHarness
                         flyer3["afterLanding"] = NativeProbe.Unit(flyer, product);
                         flyer3["ownedAltitudeAtLanding"] = product.OwnedAltitude(flyer);
                         flyer3["ownedRecordsAtLanding"] = product.OwnedCount;
+                        landedAt = flyer.Position;
                         phase = EncounterPhase.Landed;
                     }
                     else if (phase == EncounterPhase.Landed)
@@ -222,8 +224,11 @@ namespace KingmakerFlight.RuntimeHarness
                     }
 
                     flyer4["controlWait"] = new JObject { ["seconds"] = waitedForControl, ["cutsceneLockSeen"] = lockSeen, ["lockedSeconds"] = lockedSeconds, ["unlockedFor"] = settled };
+                    // Back to where the flyer landed: a fixed point it has already stood on. Destinations along the
+                    // flyer's facing varied from run to run, and in T164842Z the cutscene began about 0.8 s into the move
+                    // even though no lock was seen during a 3 s wait (as in every earlier run, whatever the wait).
                     Vector3 start = flyer.Position;
-                    Vector3 destination = ObstacleAnalyzer.GetNearestNode(start + flyer.View.transform.right * 2f).clampedPosition;
+                    Vector3 destination = ObstacleAnalyzer.GetNearestNode(landedAt ?? start + flyer.View.transform.right * 2f).clampedPosition;
                     var order = new UnitMoveTo(destination, MoveApproach);
                     postMove.Dispatched = true;
                     postMove.InCombatAtDispatch = Game.Instance.Player.IsInCombat;
@@ -247,6 +252,8 @@ namespace KingmakerFlight.RuntimeHarness
                     FinishMove(postMove, order, flyer, start, destination, after);
                     flyer4["move"] = MoveJson(postMove, after);
                     flyer4["move"]["controlLockedAtDispatch"] = postMove.ControlLockedAtDispatch;
+                    flyer4["move"]["destination"] = NativeProbe.V(destination);
+                    flyer4["move"]["toLandingPoint"] = landedAt.HasValue;
                     flyer4["move"]["frames"] = trace;
                     flyer4["move"]["interruptedBy"] = interrupts;
                 }
