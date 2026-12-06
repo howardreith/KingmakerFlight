@@ -1409,12 +1409,20 @@ $script:WingsGraph = @(
     'AddConditionImmunity:DifficultTerrain',
     'BuffDescriptorImmunity:Ground:no-fact-check:no-ignore-feature')
 
+# A property's value exactly as parsed (no unwrapping of one-element arrays, unlike Get-OptionalValue).
+function Get-RawProperty($Object, [string] $Name) {
+    if ($null -eq $Object) { return $null }
+    $property = $Object.PSObject.Properties[$Name]
+    if ($null -eq $property) { return $null }
+    return ,$property.Value
+}
+
 function Get-SourceSurveyProblems($Result) {
     $survey = Get-OptionalValue $Result @('sourceSurvey')
     if (-not $survey) { return @('source survey observation missing') }
     $problems = @()
-    $scanned = Get-OptionalValue $survey @('blueprintsScanned')
-    if (-not ($scanned -is [ValueType]) -or [long]$scanned -lt 50000) { $problems += "source survey scanned too few blueprints ($scanned)" }
+    $scanned = Get-RawProperty $survey 'blueprintsScanned'
+    if (-not ($scanned -is [int] -or $scanned -is [long]) -or $scanned -lt 50000) { $problems += "source survey scanned too few blueprints ($scanned)" }
     $sources = @(Get-OptionalValue $survey @('registry', 'sources') | Where-Object { $null -ne $_ })
     if ($sources.Count -ne $script:WingsSourceGuids.Count) { $problems += "source survey reports $($sources.Count) sources, expected $($script:WingsSourceGuids.Count)" }
     foreach ($guid in $script:WingsSourceGuids) {
@@ -1424,18 +1432,20 @@ function Get-SourceSurveyProblems($Result) {
         $expectedName = $script:WingsSourceNames[$guid]
         if ([string](Get-OptionalValue $e @('verdict')) -ne 'ok') { $problems += "source survey: $guid verdict '$(Get-OptionalValue $e @('verdict'))'" }
         foreach ($field in @('name', 'surveyName')) {
-            $value = Get-OptionalValue $e @($field)
+            $value = Get-RawProperty $e $field
             if (-not ($value -is [string]) -or $value -cne $expectedName) { $problems += "source survey: $guid $field is '$value', expected $expectedName" }
         }
-        # Exact types, not PowerShell's coercions: a Boolean true, an integer count of 1.
+        $type = Get-RawProperty $e 'surveyType'
+        if (-not ($type -is [string]) -or $type -cne 'BlueprintBuff') { $problems += "source survey: $guid surveyType is '$type', not BlueprintBuff" }
+        # Exact types as parsed, not PowerShell's coercions or array unwrapping: a Boolean true, an integer count of 1.
         foreach ($flag in @('independentMatch', 'canonicalObject')) {
-            $value = Get-OptionalValue $e @($flag)
+            $value = Get-RawProperty $e $flag
             if (-not ($value -is [bool]) -or -not $value) { $problems += "source survey: $guid $flag is not the Boolean true" }
         }
-        $count = Get-OptionalValue $e @('objectsWithGuid')
+        $count = Get-RawProperty $e 'objectsWithGuid'
         if (-not ($count -is [int] -or $count -is [long]) -or $count -ne 1) { $problems += "source survey: $guid is not exactly one canonical object ($count)" }
         foreach ($field in @('signatures', 'independentSignatures')) {
-            $raw = Get-OptionalValue $e @($field)
+            $raw = Get-RawProperty $e $field
             $list = @($raw)
             if (-not ($raw -is [array]) -or $list.Count -ne $script:WingsGraph.Count -or @($list | Where-Object { -not ($_ -is [string]) }).Count -gt 0) {
                 $problems += "source survey: $guid $field is not an array of $($script:WingsGraph.Count) strings"; continue
