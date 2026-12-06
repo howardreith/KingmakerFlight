@@ -236,4 +236,62 @@ namespace KingmakerFlight.RuntimeHarness
             recorded.Add(reachCase);
         }
     }
+
+    /// <summary>One candidate spot for the encounter in a loaded area, as the harness measured it.</summary>
+    public sealed class OpenAreaRecord
+    {
+        public string Area;
+        public bool? Indoor;
+
+        /// <summary>The game stayed in ordinary play (no dialog, cutscene or loading) after the area loaded.</summary>
+        public bool OrdinaryPlay;
+
+        /// <summary>Footprint samples measured, of those expected (a circle around the spot).</summary>
+        public int Samples;
+        public int Expected;
+        public int MissingGround;
+
+        /// <summary>Samples whose nearest walkable navigation point is not at the sample (a wall, water, a cliff).</summary>
+        public int Unwalkable;
+
+        public float? GroundSpan;
+
+        /// <summary>The largest ground step between neighbouring samples (2 m apart).</summary>
+        public float? MaxNeighbourStep;
+
+        /// <summary>The lowest overhead clearance over the flyer's column (the samples within 3 m of the spot).</summary>
+        public float? MinColumnClearance;
+
+        /// <summary>Living enemies of the party within the hostile radius, before anything is spawned.</summary>
+        public int? HostilesNearby;
+    }
+
+    /// <summary>
+    /// What "a qualified open area" means for the S02 scenarios: outdoors, in ordinary play, a fully measured walkable
+    /// footprint that is level (span and neighbour step), open sky over the flyer's column well above its highest test
+    /// altitude, and no enemy nearby before the encounter is spawned.
+    /// </summary>
+    public static class OpenAreaChecks
+    {
+        public const float MaxGroundSpan = 1.0f;
+        public const float MaxNeighbourStep = 0.25f;
+        public const float MinColumnClearance = 10f;
+
+        public static string Disqualification(OpenAreaRecord r)
+        {
+            if (r == null) return "not measured";
+            if (r.Indoor != false) return r.Indoor == true ? "indoor" : "indoor flag unknown";
+            if (!r.OrdinaryPlay) return "not in ordinary play after loading";
+            if (r.Expected <= 0 || r.Samples < r.Expected) return "footprint not fully measured";
+            if (r.MissingGround > 0) return "ground missing under " + r.MissingGround + " samples";
+            if (r.Unwalkable > 0) return r.Unwalkable + " samples not walkable";
+            if (!r.GroundSpan.HasValue || r.GroundSpan.Value > MaxGroundSpan) return "ground span unmeasured or above " + MaxGroundSpan + " m";
+            if (!r.MaxNeighbourStep.HasValue || r.MaxNeighbourStep.Value > MaxNeighbourStep) return "neighbour step unmeasured or above " + MaxNeighbourStep + " m";
+            if (!r.MinColumnClearance.HasValue || r.MinColumnClearance.Value < MinColumnClearance) return "overhead clearance unmeasured or below " + MinColumnClearance + " m";
+            if (!r.HostilesNearby.HasValue || r.HostilesNearby.Value > 0) return r.HostilesNearby.HasValue ? r.HostilesNearby + " enemies nearby" : "enemies nearby unknown";
+            return null;
+        }
+
+        public static bool Qualified(OpenAreaRecord r) => Disqualification(r) == null;
+    }
 }
