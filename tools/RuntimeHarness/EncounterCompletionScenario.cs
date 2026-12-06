@@ -218,6 +218,7 @@ namespace KingmakerFlight.RuntimeHarness
                     postMove.TurnBasedAtDispatch = CombatController.IsInTurnBasedCombat();
                     postMove.Commanded = HorizontalDistance(start, destination);
                     var trace = new JArray();
+                    InterruptProbe.Watch(harmony, order);
                     flyer.Commands.Run(order);
                     float w = 0f;
                     for (; w < 8f && !order.IsFinished; w += Time.unscaledDeltaTime)
@@ -227,12 +228,14 @@ namespace KingmakerFlight.RuntimeHarness
                     }
 
                     trace.Add(MoveFrame(flyer, order, w));
+                    JArray interrupts = InterruptProbe.Stop(harmony);
                     yield return Seconds(0.5f);
                     JObject after = NativeProbe.Unit(flyer, product);
                     FinishMove(postMove, order, flyer, start, destination, after);
                     flyer4["move"] = MoveJson(postMove, after);
                     flyer4["move"]["settleSeconds"] = 2f;
                     flyer4["move"]["frames"] = trace;
+                    flyer4["move"]["interruptedBy"] = interrupts;
                 }
                 else
                 {
