@@ -74,6 +74,9 @@ namespace KingmakerFlight.Native
         internal static bool Shutdown()
         {
             if (ReleaseAll(ReleaseReason.Unloaded) > 0) return false;
+            // The stance's own cleanup runs in LateUpdate, which a destroyed host never reaches (and a paused or culled
+            // animator need not tick again): restore the still-owned leg rotations and forget every rig now.
+            HoverPoseOverlay.RestoreAll();
             if (host != null) UnityEngine.Object.Destroy(host.gameObject);
             host = null;
             if (Controller != null) Controller.Changed -= Record;
@@ -310,6 +313,9 @@ namespace KingmakerFlight.Native
 
         /// <summary>Hover stance frames applied since load, and the last failure (diagnostics).</summary>
         public static long HoverPoseFrames => HoverPoseOverlay.FramesApplied;
+
+        /// <summary>Rigs the hover stance tracks (zero once the product has unloaded).</summary>
+        public static int HoverPoseRigs => HoverPoseOverlay.TrackedRigs;
 
         public static string HoverPoseFailure => HoverPoseOverlay.LastFailure;
 

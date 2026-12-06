@@ -24,6 +24,7 @@
     <Compile Include="..\..\tools\RuntimeHarness\ScenarioChecks.cs" Link="Linked\ScenarioChecks.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\EncounterChecks.cs" Link="Linked\EncounterChecks.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\GifWriter.cs" Link="Linked\GifWriter.cs" />
+    <Compile Include="..\..\tools\RuntimeHarness\HoverChecks.cs" Link="Linked\HoverChecks.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\KingmakerFlight\KingmakerFlight.csproj">

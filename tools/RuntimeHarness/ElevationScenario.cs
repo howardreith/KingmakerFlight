@@ -157,6 +157,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (request.Scenario == "s03-hover-unload")
+            {
+                yield return HoverUnload(flyer);
+                yield break;
+            }
+
             if (request.Scenario == "s03-source-survey")
             {
                 yield return SourceSurvey(flyer);

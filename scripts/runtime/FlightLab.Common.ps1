@@ -1583,6 +1583,11 @@ $script:RequiredChecks = @{
         'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m completes' = 1
         'hover: after landing the flyer is on the ground in the ordinary stance' = 1; 'hover: the six review clips were recorded' = 1
     }
+    's03-hover-unload' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'hover unload setup: the flyer took off on its Wings and the stance is posed' = 1
+        'hover unload: the product''s unload, with no animation tick after the stance was applied' = 1
+    }
     's03-source-play' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'source play setup: the Wings sources resolved, the developer override is off' = 1

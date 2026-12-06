@@ -108,6 +108,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public long HoverPoseFrames => (long)api.GetProperty("HoverPoseFrames").GetValue(null, null);
 
+        public int HoverPoseRigs => (int)api.GetProperty("HoverPoseRigs").GetValue(null, null);
+
 
         /// <summary>The product's developer override (see FlightApi.AllowUnsourcedFlight).</summary>
         public bool AllowUnsourcedFlight

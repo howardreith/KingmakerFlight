@@ -147,7 +147,10 @@ namespace KingmakerFlight.RuntimeHarness
             // flyer in the later clips).
             var travel = new List<JObject>();
             Vector3 start = flyer.Position;
-            Vector3 target = ObstacleAnalyzer.GetNearestNode(start + flyer.View.transform.right * 3f).clampedPosition;
+            // Away from the camera (up the screen): run 20261206T205701Z's sideways path and forward attack put scenery between
+            // camera and legs (Pro visual review); the idle and on/off clips keep their spot and framing.
+            Vector3 away = AwayFromCamera(flyer);
+            Vector3 target = ObstacleAnalyzer.GetNearestNode(start + away * 3f).clampedPosition;
             var move = new UnitMoveTo(target, 0.3f);
             flyer.Commands.Run(move);
             yield return Clip("04-hover-travel", 6f, flyer, travel, clips, () => move.IsFinished, true);
@@ -184,7 +187,7 @@ namespace KingmakerFlight.RuntimeHarness
             // Turn-based first: an enemy spawned beside the party may start combat on sight, and real-time combat would land
             // every flyer (s02 encounter, run 20261205T213308Z).
             EnableTurnBased();
-            UnitEntityData target = SpawnEnemy(MeleeEnemyName, flyer.Position + flyer.View.transform.forward * 1.3f);
+            UnitEntityData target = SpawnEnemy(MeleeEnemyName, flyer.Position + AwayFromCamera(flyer) * 1.3f); // the flyer lunges away from the camera
             Check("hover combat setup: a kobold warrior spawned beside the flyer", target != null, combat);
             if (target == null) yield break;
             target.IsBrainActive = false; // a still target: the attack and the stance are what is observed
@@ -230,11 +233,18 @@ namespace KingmakerFlight.RuntimeHarness
             };
             flyer.Commands.Run(command);
             yield return Clip("05-hover-attack", 6f, flyer, attack, clips, () => command.IsFinished, false, false, phase);
-            yield return Clip("05-hover-attack", 1f, flyer, attack, clips, null, false, true, phase);
-            // The attack's own frames: captured after it started, up to and including the first one after its rule fired.
-            List<JObject> swing = attack.Where(x => (bool?)x["attackStarted"] == true && (int?)x["attackRulesSoFar"] == 0 && (bool?)x["attackFinished"] != true).ToList();
-            JObject strike = attack.FirstOrDefault(x => (int?)x["attackRulesSoFar"] >= 1);
-            List<JObject> during = strike == null ? swing : swing.Concat(new[] { strike }).ToList();
+            int rulesWhenFinished = rulesSoFar(); // the issued command's lifetime ends here
+            yield return Clip("05-hover-attack", 1f, flyer, attack, clips, null, false, true, phase); // footage only
+            // Credit bounded to the command's lifetime (HoverChecks.Attack; offline tests cover a rule seen only afterwards).
+            List<AttackSample> tagged = attack.Select(x => new AttackSample
+            {
+                Started = (bool?)x["attackStarted"] == true, Finished = (bool?)x["attackFinished"] == true, RulesSoFar = (int?)x["attackRulesSoFar"] ?? 0,
+                StanceHeld = (bool?)x["valid"] == true && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.02f)
+                    && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f && F(x["feetClearance"]) >= FeetClearMinimum,
+            }).ToList();
+            AttackCredit credit = HoverChecks.Attack(tagged, rulesWhenFinished, attackLog.Records.Count - rulesBefore);
+            List<JObject> swing = credit.SwingFrames.Select(i => attack[i]).ToList();
+            JObject strike = credit.StrikeFrame >= 0 ? attack[credit.StrikeFrame] : null;
             JObject attackSummary = Summary(attack);
             List<AttackRuleRecord> rules = attackLog.Records.Skip(rulesBefore).Where(r => r.InitiatorId == flyer.UniqueId && r.TargetId == target.UniqueId).ToList();
             attackSummary["finished"] = command.IsFinished;
@@ -246,16 +256,16 @@ namespace KingmakerFlight.RuntimeHarness
             attackSummary["pelvisAboveEntityMin"] = MinOf(attack, "pelvisAboveEntity");
             attackSummary["pelvisAboveEntityMax"] = MaxOf(attack, "pelvisAboveEntity");
             attackSummary["rules"] = rules.Count;
-            attackSummary["samplesDuringAttack"] = during.Count;
-            attackSummary["samplesBeforeStrike"] = swing.Count;
+            attackSummary["sampledSwingFrames"] = swing.Count;
+            attackSummary["strikeFrame"] = credit.StrikeFrame;
             attackSummary["strikeSample"] = strike;
+            attackSummary["rulesWhenFinished"] = rulesWhenFinished;
+            attackSummary["credit"] = credit.Credited ? "credited" : credit.Reason;
             attackSummary["hit"] = rules.FirstOrDefault()?.Hit;
             attackSummary["mechanicsDistance"] = rules.FirstOrDefault()?.MechanicsDistance;
             stages.Add(new JObject { ["label"] = "hover-attack", ["summary"] = attackSummary });
-            Check("hover combat: the flyer's attack at 0.5 m completes with its rule while the legs keep the stance (the window's only attack rule; every captured frame of the swing and the first captured frame after the rule)",
-                command.IsFinished && command.IsStarted && rules.Count == 1 && attackLog.Records.Count - rulesBefore == 1 && swing.Count >= 3 && strike != null && (bool?)strike["attackStarted"] == true
-                && during.All(x => (bool?)x["valid"] == true && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.02f)
-                    && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f && F(x["feetClearance"]) >= FeetClearMinimum), attackSummary);
+            Check("hover combat: the flyer's attack at 0.5 m completes with its rule while the legs keep the stance (credit bounded to the issued command: its only rule, the sampled swing frames and the first frame captured after the rule while it ran)",
+                command.IsFinished && command.IsStarted && rules.Count == 1 && credit.Credited, attackSummary);
             yield return EndTurn(turn);
 
             // The landing, recorded: back to the grounded stance.
@@ -369,6 +379,15 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             return Math.Abs((float)on["mechanicsDistance"] - (float)off["mechanicsDistance"]) < 1e-4f;
+        }
+
+        /// <summary>The horizontal direction from the camera toward the scene (up the screen); the flyer's facing when unknown.</summary>
+        private static Vector3 AwayFromCamera(UnitEntityData unit)
+        {
+            Camera camera = Game.Instance.UI.GetCameraRig()?.Camera;
+            Vector3 forward = camera != null ? camera.transform.forward : unit.View.transform.forward;
+            forward.y = 0f;
+            return forward.sqrMagnitude > 1e-6f ? forward.normalized : unit.View.transform.forward;
         }
 
         /// <summary>Brings the camera close beside the flyer (zoomed in, looking across its facing).</summary>

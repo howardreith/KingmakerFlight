@@ -89,6 +89,24 @@ namespace KingmakerFlight.Native
             }
         }
 
+        /// <summary>Rigs currently tracked (diagnostics; zero after <see cref="RestoreAll"/>).</summary>
+        internal static int TrackedRigs => rigs.Count;
+
+        /// <summary>
+        /// Restores every tracked rig's still-owned leg rotations (a rotation another writer changed since is kept) and
+        /// forgets all rigs, synchronously; safe to call again. Used on unload, before the host is destroyed.
+        /// </summary>
+        internal static void RestoreAll()
+        {
+            foreach (Rig rig in new List<Rig>(rigs.Values))
+            {
+                try { rig.Restore(); }
+                catch (Exception exception) { LastFailure = exception.GetType().Name + ": " + exception.Message; }
+            }
+
+            rigs.Clear();
+        }
+
         private static void ApplyTo(UnitFlightBody body, UnitEntityView view)
         {
             rigs.TryGetValue(body.Id, out Rig rig);

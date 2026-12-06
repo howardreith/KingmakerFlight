@@ -1,0 +1,126 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Classes;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.ActivatableAbilities;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// S03-3 native scenario "s03-hover-unload" (Pro rereview of ba35ea8): a posed flyer unloads with no animation tick in
+    /// between, and the product's own unload restores the stance's still-owned leg rotations synchronously. The flyer's
+    /// animators are disabled (nothing rewrites the bones); the base rotations are recorded with the stance briefly off;
+    /// the stance is applied again; one leg bone is then changed by "another writer"; and the registered unload callback
+    /// runs in that same frame. Afterwards the three bones the stance still owned are back at the base exactly, the
+    /// separately changed bone keeps its value, and no rig is tracked.
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private static readonly string[] UnloadLegBones = { "L_Up_leg", "L_leg", "R_Up_leg", "R_leg" };
+
+        private IEnumerator HoverUnload(UnitEntityData flyer)
+        {
+            for (float w = 0f; w < 15f && flyer.View != null && flyer.View.MovementAgent.IsReallyMoving; w += 0.1f) yield return Seconds(0.1f);
+            var json = new JObject();
+            stages.Add(new JObject { ["label"] = "hover-unload", ["unload"] = json });
+
+            // The vanilla Wings, granted inside the isolated copy (teardown removes this exact fact), toggled on.
+            BlueprintFeature feature = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintFeature>().FirstOrDefault(b => b.name == PlayFeature);
+            bool hadAbility = flyer.Descriptor.ActivatableAbilities.Enumerable.Any(a => a.Blueprint.name == PlayAbility);
+            Feature granted = feature == null || hadAbility ? null : flyer.Descriptor.Progression.Features.AddFeature(feature, null);
+            ActivatableAbility wings = granted == null ? null : flyer.Descriptor.ActivatableAbilities.Enumerable.FirstOrDefault(a => a.Blueprint.name == PlayAbility);
+            if (granted != null)
+            {
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("removeGrantedWingsFeature", () =>
+                {
+                    if (wings != null && flyer.Descriptor.ActivatableAbilities.Enumerable.Contains(wings)) wings.IsOn = false;
+                    flyer.Descriptor.Progression.Features.RemoveFact(granted);
+                }));
+            }
+
+            if (wings != null) wings.IsOn = true;
+            yield return Seconds(1f);
+            CommandOutcome takeoff = Outcome(flyer, "ascend", json, "takeoff");
+            yield return Seconds(1.5f);
+            string posedStatus = product.HoverPoseStatus(flyer);
+            json["statusAirborne"] = posedStatus;
+            Check("hover unload setup: the flyer took off on its Wings and the stance is posed",
+                wings != null && takeoff != null && takeoff.Accepted && posedStatus.StartsWith("posed", StringComparison.Ordinal) && product.HoverPoseRigs == 1, json);
+            if (!posedStatus.StartsWith("posed", StringComparison.Ordinal)) yield break;
+
+            // No animation tick from here on: the flyer's animators are disabled (re-enabled in cleanup).
+            // Matched by type name (the harness has no animation-module reference).
+            List<Behaviour> animators = flyer.View.GetComponentsInChildren<Behaviour>(true).Where(a => a != null && a.GetType().Name == "Animator" && a.enabled).ToList();
+            foreach (Behaviour animator in animators) animator.enabled = false;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("reenableFlyerAnimators", () =>
+            {
+                foreach (Behaviour animator in animators) if (animator != null) animator.enabled = true;
+            }));
+            json["animatorsDisabled"] = animators.Count;
+            Transform avatar = flyer.View.CharacterAvatar != null ? flyer.View.CharacterAvatar.transform : null;
+            Transform[] bones = UnloadLegBones.Select(n => Bone(avatar, n)).ToArray();
+            if (bones.Any(b => b == null))
+            {
+                Check("hover unload: the four leg bones were found", false, json);
+                yield break;
+            }
+
+            // The base: one frame with the stance off puts the owned rotations back and writes nothing.
+            product.HoverPoseEnabled = false;
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            Quaternion[] baseRotations = bones.Select(b => b.localRotation).ToArray();
+            product.HoverPoseEnabled = true;
+            yield return null;
+            yield return new WaitForEndOfFrame(); // the stance has been applied again this frame
+            Quaternion[] posed = bones.Select(b => b.localRotation).ToArray();
+            bool posedDiffers = Enumerable.Range(0, bones.Length).All(i => !Same(posed[i], baseRotations[i]));
+
+            // Another writer changes the left lower leg; then the unload, in this same frame (no update in between).
+            Quaternion foreign = posed[1] * Quaternion.Euler(0f, 0f, 7f);
+            bones[1].localRotation = foreign;
+            var unload = new JObject { ["callback"] = product.UnloadCallbackName, ["rigsBefore"] = product.HoverPoseRigs, ["frameBefore"] = Time.frameCount };
+            json["unloadCall"] = unload;
+            unloadAttempted = true;
+            result["unloadAttempted"] = true;
+            try
+            {
+                unloadFirstReturned = product.InvokeRegisteredUnload();
+                if (unloadFirstReturned == true) ConfirmUnloaded();
+            }
+            catch (Exception exception)
+            {
+                unload["error"] = exception.GetType().Name + ": " + exception.Message;
+            }
+
+            Quaternion[] after = bones.Select(b => b.localRotation).ToArray();
+            unload["returned"] = unloadFirstReturned;
+            unload["frameAfter"] = Time.frameCount;
+            unload["rigsAfter"] = product.HoverPoseRigs;
+            var detail = new JArray();
+            for (int i = 0; i < bones.Length; i++)
+            {
+                detail.Add(new JObject
+                {
+                    ["bone"] = UnloadLegBones[i], ["posedDiffered"] = !Same(posed[i], baseRotations[i]),
+                    ["restoredToBase"] = Same(after[i], baseRotations[i]), ["keptForeign"] = i == 1 && Same(after[i], foreign),
+                });
+            }
+
+            json["bones"] = detail;
+            bool ownedRestored = new[] { 0, 2, 3 }.All(i => Same(after[i], baseRotations[i]));
+            bool foreignKept = Same(after[1], foreign);
+            Check("hover unload: the product's unload, with no animation tick after the stance was applied, restored the three still-owned leg rotations exactly, kept the separately changed one, and tracks no rig",
+                animators.Count > 0 && posedDiffers && unloadFirstReturned == true && (int)unload["frameAfter"] == (int)unload["frameBefore"]
+                && ownedRestored && foreignKept && product.HoverPoseRigs == 0, json);
+        }
+
+        private static bool Same(Quaternion a, Quaternion b) => a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;
+    }
+}
