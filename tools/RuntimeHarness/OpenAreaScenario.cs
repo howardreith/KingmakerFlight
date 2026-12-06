@@ -71,22 +71,23 @@ namespace KingmakerFlight.RuntimeHarness
                 }
 
                 entry["area"] = enter.Area.name;
-                if (Game.Instance.CurrentMode != GameModeType.Default)
-                {
-                    entry["outcome"] = "not attempted: the game is not in ordinary play (" + Game.Instance.CurrentMode + ")";
-                    break;
-                }
+                entry["modeBefore"] = Game.Instance.CurrentMode.ToString();
 
                 evidence.Event("open-area-load", new JObject { ["enterPoint"] = candidate[0], ["area"] = enter.Area.name });
                 Game.Instance.LoadArea(enter, AutoSaveMode.None);
                 bool loaded = false;
-                yield return WaitForArea(enter.Area, 180f, ok => loaded = ok);
+                var states = new JArray();
+                entry["states"] = states;
+                yield return WaitForArea(enter.Area, 90f, states, ok => loaded = ok);
                 entry["loaded"] = loaded;
                 entry["loadedArea"] = Game.Instance.CurrentlyLoadedArea?.name;
                 if (!loaded)
                 {
-                    entry["outcome"] = "did not reach ordinary play in the area";
-                    break; // a load that never settles leaves nothing safe to try next
+                    // The game's own area actions call LoadArea from dialogs and cutscenes too, so the next candidate is
+                    // still tried; a load still in progress is not interrupted.
+                    entry["outcome"] = "did not reach ordinary play in the area (" + Game.Instance.CurrentMode + ")";
+                    if (LoadingProcess.Instance == null || LoadingProcess.Instance.IsLoadingInProcess) break;
+                    continue;
                 }
 
                 OpenAreaRecord best = null;
@@ -141,13 +142,27 @@ namespace KingmakerFlight.RuntimeHarness
             yield return EnterOpenArea(flyer, ally, true);
         }
 
-        private static IEnumerator WaitForArea(BlueprintArea area, float timeout, Action<bool> done)
+        private static IEnumerator WaitForArea(BlueprintArea area, float timeout, JArray states, Action<bool> done)
         {
             float start = Time.realtimeSinceStartup;
             yield return new WaitForSecondsRealtime(1f);
             float ordinarySince = -1f;
+            float nextState = 0f;
             while (Time.realtimeSinceStartup - start < timeout)
             {
+                float elapsed = Time.realtimeSinceStartup - start;
+                if (elapsed >= nextState)
+                {
+                    nextState = elapsed + 3f;
+                    states.Add(new JObject
+                    {
+                        ["t"] = Math.Round(elapsed, 1), ["area"] = Game.Instance.CurrentlyLoadedArea?.name, ["mode"] = Game.Instance.CurrentMode.ToString(),
+                        ["loading"] = LoadingProcess.Instance?.IsLoadingInProcess, ["loadingScreen"] = LoadingProcess.Instance?.IsLoadingScreenActive,
+                        ["mainView"] = Game.Instance.Player?.MainCharacter.Value?.View != null, ["paused"] = Game.Instance.IsPaused,
+                        ["dialog"] = Game.Instance.DialogController?.Dialog?.name,
+                    });
+                }
+
                 bool ordinary = Game.Instance.CurrentlyLoadedArea == area && Game.Instance.Player?.MainCharacter.Value?.View != null && LoadingProcess.Instance != null
                     && !LoadingProcess.Instance.IsLoadingInProcess && !LoadingProcess.Instance.IsLoadingScreenActive && Game.Instance.CurrentMode == GameModeType.Default;
                 if (!ordinary) ordinarySince = -1f;
