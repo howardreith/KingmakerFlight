@@ -1,0 +1,92 @@
+# Flight source (Sprint 03, charter M2 part 1)
+
+The question: which installed spell or buff actually grants flight, how it starts and ends, and which rules the current
+prototype already meets. Every fact below comes from the installed game: Kingmaker 2.1.7, `Assembly-CSharp`
+SHA-256 `3b6450ff…`, MVID `07fa1e4d…`.
+
+The evidence is the read-only native survey `s03-source-survey`.
+- Run `20261206T181703Z` scanned 81,301 blueprints and recorded 56 candidate facts, with each fact's fields and
+  components in `source-survey.json`.
+- Offline, the game's blueprint asset and its assembly metadata were also inspected.
+
+## Finding: there is no Fly spell; the installed flight source is Wings
+
+| Candidate | What the installed game has | Disposition |
+|---|---|---|
+| Fly spell | No blueprint. The only abilities named Fly are `FlyTest` (a debug ability using the one-shot `AbilityCustomFly` jump) and `FlyTrampleTest` | Not available. Adding one would be new content, not an existing source |
+| `UnitCondition`, unit parts, creature flags | No flying, airborne or levitation state | No native carrier |
+| `UnitEntityData.FlyHeight` | A shared height used by jumps, pits and Flight | Height, not a source |
+| `Airborne` (feature `70cffb44…`) | Attack and damage bonuses with conditions; carried by 67 creature units | A creature trait, not a humanoid source |
+| `WingsAngel`, `WingsAngelBlack`, `WingsDiabolic`, `WingsMovanicDeva` | Creature wing buffs; three also add spell-descriptor immunity | Creature wings with a different graph; not recognized |
+| **`BuffWings*` (13) + `BuffWingsMutagen`** | Toggled by `AbilityWings*`, granted by `FeatureWings*` and the mutagen | **The installed flight source** |
+| Gunslinger lab's Wings of Air (`KMG.ElementalRaces.Feats.WingsOfAir.Buff`) | Same three-component graph as the vanilla Wings | Another mod's identity: not a Flight dependency and not recognized |
+
+## The Wings source
+
+**Identity.** Flight recognizes exactly the 14 buffs in `src/KingmakerFlight/Core/FlightSources.cs`, by GUID:
+Angel, Demon, Devil, the ten Draconic colours, and the mutagen.
+- `FlightSourceRegistry` resolves each GUID once the blueprint library is loaded.
+- Each must be a buff with the expected name and exactly this component graph:
+  - `ACBonusAgainstAttacks`: +3 Dodge, melee only, simple value, no armor or shield restriction.
+  - `AddConditionImmunity`: `DifficultTerrain`.
+  - `BuffDescriptorImmunity`: `Ground`, no fact check, no ignore feature.
+- A unit's source is a buff on it whose blueprint is one of those canonical objects, and which is active and not
+  suppressed.
+
+**Acquisition.**
+
+| Feature | Granted by |
+|---|---|
+| `FeatureWingsDraconic*` | Draconic bloodline |
+| `FeatureWingsAngel` | Feat; requires `AasimarRace` and character level 10 |
+| `FeatureWingsAngelSorcerer`, `FeatureWingsDemon`, `FeatureWingsDevil` | Not traced by this survey (it records what each feature adds, not what grants it) |
+| `DragonDiscipleFormFeatureWings` | Dragon Disciple; ten `AddFeatureIfHasFact` components |
+| `BuffWingsMutagen` | The alchemist's Wings discovery |
+
+- Each feature adds its `AbilityWings*` activatable ability (`AddFacts`).
+- `BuffWingsMutagen` excludes the others: every `AbilityWings*` carries `RestrictionHasFact(BuffWingsMutagen, Not)`.
+
+**Start.** The activatable ability has the following settings:
+- Group `Wings`.
+- `ActivationType Immediately`, so it is toggled with no action cost or animation.
+- `IsOnByDefault` and `DeactivateImmediately`.
+- None of these: `OnlyInCombat`, `DeactivateIfCombatEnded`, `DeactivateIfOwnerDisabled`, `DeactivateIfOwnerUnconscious`.
+
+Toggling it applies the buff. The buff is marked `IsClassFeature` with `Stacking Replace`, and its wing visual is a
+start effect.
+
+**End.**
+- The buff lasts while the ability is on: no duration, so no expiry.
+- It is a class feature, not a spell effect, so a native dispel is not expected to remove it. PR 2 verifies this
+  natively rather than assuming it.
+- It ends when the ability is toggled off, when its feature is lost, or when the native suppression system suppresses
+  it.
+
+**Rules consequence.** The PF1 Fly spell rules don't apply to this source:
+- no spell duration, so no gradual descent on expiry or dispel;
+- no Fly-spell speed bonus;
+- no Fly skill.
+
+What happens when the source is lost is a separate decision, made in PR 2 and listed below.
+
+## Rules the prototype already meets, and what changes for the source
+
+| Charter rule | Prototype today (Sprint 02, merged) | With the Wings source |
+|---|---|---|
+| Movement speed comes from the source | Vertical movement costs ground speed (`CurrentSpeedMps`), metre for metre, in turn-based combat | Wings set no fly speed, so ground speed stays |
+| Armor and load restrictions | None | Vanilla Wings have none. Wings of Air's armor gate is a different, unrecognized source |
+| Vertical movement cost | Charged on the unit's own turn; refused if unaffordable or out of turn | Unchanged |
+| Duration and termination | Landing is a player command; automatic landings are free | PR 2: takeoff needs an active source, and losing it releases the unit for free without overwriting another height writer |
+| Fly spell: no concentration, gradual descent on expiry or dispel | Not applicable | Not applicable to Wings (no duration, not a spell). A later Fly source would need it |
+| Hovering, maneuverability, Fly skill | Not represented | Still not represented: a documented simplification, not a substitute skill |
+| Ground hazards | The airborne flyer is excluded from the pinned Grease area | Natively, the Wings buff already grants `Ground` immunity and `DifficultTerrain` immunity whether airborne or not. Altitude doesn't change that |
+| Melee defence | Reach by mechanics distance (airborne) | Natively, +3 dodge AC against melee comes from the buff, whatever the altitude |
+
+## Scope
+
+- **Recognized:** the 14 vanilla Wings buffs above.
+- **Qualified natively:** only what the PR 2 runs show, for one humanoid. The fixture flyer is a Human Fighter 1 with
+  no wings feature, so the test grants it `FeatureWingsDraconicRed` inside the isolated copy as test setup. In
+  ordinary play that feature comes from the sources above.
+- **Not recognized:** Fly spells from other mods, creature wings, `Airborne` and polymorph shapes. Each would need its
+  own identity and qualification.
