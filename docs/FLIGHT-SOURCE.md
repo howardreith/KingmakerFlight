@@ -8,6 +8,8 @@ The evidence is the read-only native survey `s03-source-survey`.
 - Run `20261206T181703Z` scanned 81,301 blueprints and recorded 56 candidate facts, with each fact's fields and
   components in `source-survey.json`.
 - Offline, the game's blueprint asset and its assembly metadata were also inspected.
+- Run `20261206T182529Z`, on head `f7dff35` (product DLL `2f256e64…`), passed 7/7. The product resolved all 14
+  Wings sources by identity and exact graph. The flyer had no active source.
 
 ## Finding: there is no Fly spell; the installed flight source is Wings
 
