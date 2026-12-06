@@ -143,6 +143,46 @@ namespace KingmakerFlight.Tests
             Assert.True(events[events.Count - 1].Detail.EndsWith("Landed"), "completed as Landed: " + events[events.Count - 1].Detail);
         }
 
+        public static void AnotherWritersGroundValueAfterAnUncertainRestoreIsNotTakenAsFlightsWhenTheSourceEnds()
+        {
+            var events = new List<FlightEvent>();
+            FlightControls controls = NewControls(events);
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.FailWrites = 1; // the restore throws before storing: the carrier still holds Flight's height
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            int placements = body.Placements;
+            body.HookedAssignment(0f); // another writer stores the ground value itself
+            controls.OnSourceCheck((id, source) => false);
+            controls.Controller.Tick();
+            Assert.Equal(0f, body.NativeHeight, "the other writer's value stands");
+            Assert.Equal(placements, body.Placements, "nothing placed over it");
+            Assert.Equal(1, budget.Spent.Count, "the landing is not charged for another writer's descent");
+            Assert.True(land.Charge.State != DescentChargeState.Settled, "not settled: " + land.Charge.State);
+            Assert.Equal(0, controls.Controller.OwnedCount, "relinquished");
+        }
+
+        public static void AnUncertainRestoreCompletedAfterTheOrderingTurnEndedChargesNoTurnWhenTheSourceEnds()
+        {
+            foreach (string next in new[] { "kobold", "valerie" })
+            {
+                var events = new List<FlightEvent>();
+                FlightControls controls = NewControls(events);
+                FakeBody body = Hooked(controls);
+                var budget = new FakeBudget();
+                controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+                body.FailWritesAfterEffect = 1; // the ground store reaches the carrier, then the write throws
+                ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+                budget.NextTurn(next); // the ordering turn ends before the retry
+                controls.OnSourceCheck((id, source) => false);
+                controls.Controller.Tick();
+                Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the release completes (" + next + ")");
+                Assert.Equal(1, budget.Spent.Count, "no later turn pays (" + next + ")");
+                Assert.Near(6f, budget.Remaining, "the new turn's allowance is untouched (" + next + ")");
+            }
+        }
+
         public static void AnAchievedPaidLandingStaysLandedWhenTheSourceEndsDuringItsPlacement()
         {
             var events = new List<FlightEvent>();
