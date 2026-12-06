@@ -93,6 +93,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string ActiveFlightSource(UnitEntityData unit) => (string)Call("ActiveFlightSource", unit);
 
+        public string ActiveFlightSourceObservation(UnitEntityData unit) => (string)Call("ActiveFlightSourceObservation", unit);
+
         public string GroundHazardGuardStatus => (string)api.GetProperty("GroundHazardGuardStatus").GetValue(null, null);
 
         public int GroundHazardExclusions => (int)api.GetProperty("GroundHazardExclusions").GetValue(null, null);

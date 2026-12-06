@@ -131,6 +131,18 @@ namespace KingmakerFlight.Native
         /// <remarks>A read-only query: it never throws and never takes the fault-release path (failures are skipped per candidate).</remarks>
         public static string ActiveFlightSource(UnitEntityData unit) => FlightSourceRegistry.ActiveSource(unit)?.Blueprint.name;
 
+        /// <summary>
+        /// The active-source lookup with its outcome: the source buff's name, "none" when the lookup completed and found
+        /// none, or "lookup failed" when reading any candidate threw (absence and failure are told apart).
+        /// </summary>
+        public static string ActiveFlightSourceObservation(UnitEntityData unit)
+        {
+            int failuresBefore = FlightSourceRegistry.CandidateFailures;
+            string name = FlightSourceRegistry.ActiveSource(unit)?.Blueprint.name;
+            if (FlightSourceRegistry.CandidateFailures != failuresBefore) return "lookup failed";
+            return name ?? "none";
+        }
+
         /// <summary>Whether the ground-hazard guard is installed (see GroundHazardGuard).</summary>
         public static bool GroundHazardGuardReady => GroundHazardGuard.Ready;
 
