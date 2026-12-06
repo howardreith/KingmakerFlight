@@ -1449,6 +1449,17 @@ $script:RequiredChecks = @{
         'reach: the ranged fighter''s ranged attack on the flyer at 5 m is made' = 1; 'reach: the flyer stayed airborne' = 1
         'reach: the player''s display tells why the party flyer''s melee attack stopped' = 1; 'reach: the enemy''s refused attack is not shown to the player' = 1
     }
+    's02-movement' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'product ground-hazard guard ready' = 1; 'movement setup: kobold enemies spawned' = 1
+        'movement setup: native turn-based combat started with the flyer grounded' = 1
+        'movement: takeoff to 3 m in combat spends 3 m of movement' = 1; 'movement: climbing 1 m spends 1 m of movement' = 1
+        'movement: descending 1 m spends 1 m of movement' = 1; 'movement: a climb the remaining movement does not cover is refused while airborne' = 1
+        'movement: a climb on another unit''s turn is refused while airborne' = 1
+        'movement: an ordinary landing on a fresh own turn spends 3 m of movement' = 1
+        'hazard: the pinned Grease area holds the grounded ally and excludes the airborne flyer' = 1
+        'hazard: after the ordinary landing the flyer is inside the hazard' = 1
+    }
     's02-reach-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -1463,6 +1474,18 @@ $script:RequiredChecks = @{
     's02-open-survey' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+    }
+    's02-movement-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'product ground-hazard guard ready' = 1; 'movement setup: kobold enemies spawned' = 1
+        'movement setup: native turn-based combat started with the flyer grounded' = 1
+        'movement: takeoff to 3 m in combat spends 3 m of movement' = 1; 'movement: climbing 1 m spends 1 m of movement' = 1
+        'movement: descending 1 m spends 1 m of movement' = 1; 'movement: a climb the remaining movement does not cover is refused while airborne' = 1
+        'movement: a climb on another unit''s turn is refused while airborne' = 1
+        'movement: an ordinary landing on a fresh own turn spends 3 m of movement' = 1
+        'hazard: the pinned Grease area holds the grounded ally and excludes the airborne flyer' = 1
+        'hazard: after the ordinary landing the flyer is inside the hazard' = 1
     }
     's01b-controls' = [ordered]@{
         'product carrier write hook ready' = 1

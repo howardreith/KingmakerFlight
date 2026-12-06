@@ -38,6 +38,7 @@ namespace KingmakerFlight.RuntimeHarness
         private bool? turnBasedBefore;
         private TutorialState? tutorialsBefore;
         private AttackLog attackLog;
+        private AreaEffectEntityData hazardArea;
 
         /// <summary>
         /// Every RuleAttackWithWeapon that fires (any initiator). Every received event is recorded, with the weapon's kind,
@@ -346,12 +347,19 @@ namespace KingmakerFlight.RuntimeHarness
         private JObject RemoveEncounter()
         {
             var record = new JObject();
+            if (saveLog != null) EventBus.Unsubscribe(saveLog);
             if (attackLog != null)
             {
                 EventBus.Unsubscribe(attackLog);
                 record["attackRulesRecorded"] = attackLog.Attacks.Count;
                 record["attackEventsReceived"] = attackLog.Received;
                 record["attackRecordsIncomplete"] = attackLog.Records.Count(r => !r.Complete);
+            }
+
+            if (hazardArea != null && !hazardArea.Destroyed)
+            {
+                hazardArea.ForceEnd();
+                record["hazardEnded"] = true;
             }
 
             int destroyed = 0;

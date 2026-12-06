@@ -111,6 +111,37 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
 - **Not changed.** Engagement and attacks of opportunity use the same distance (`IsReach`), so rising out of an
   enemy's reach may provoke as leaving a threatened area does. That is native behaviour and is not altered.
 
+## Combat (Sprint 2): movement cost and ground hazards
+
+- **One combat signal.** The keys and the public `TryTakeOff` / `TrySetAltitude` use the same classification
+  (`FlightInput.CurrentCombatMode`).
+  - Out of combat (`Player.IsInCombat` false): changes are free.
+  - Native turn-based combat (`CombatController.IsInTurnBasedCombat()`): each change needs the unit's own live turn,
+    in status preparing or acting, and remaining movement that covers it. A missing budget is a refusal, never free
+    altitude.
+  - Real-time combat: discretionary flight is refused.
+- **Cost (experimental rule).** The engine budgets turn-based movement in seconds. A move action is 3 s and a
+  standard action spent moving another 3 s (`TurnController.GetRemainingTime()`). A change of `m` metres spends
+  `m / CurrentSpeedMps` seconds, added to `CombatState.Cooldown.MoveAction` as `TurnController.TickMovement` does,
+  and the displayed distance is refreshed (`ActionsState.UpdateMoveDistance`).
+- **What is charged.** A command landing in turn-based combat carries a `DescentCharge` bound to the ordering unit
+  and its turn (the live `TurnController`; `CombatController.StartTurn` constructs one per turn). The controller
+  settles it exactly once, when its own restore write puts the ground value in the carrier: in the command, or on a
+  later frame after a write that threw (stored then threw, or threw before storing). It is spent only while that same
+  turn of that same unit is current; completed after the turn ended, it charges no turn (`Forfeited`, reported as a
+  `charge-forfeited` event). The write counts only if no other writer called the setter during it and the carrier
+  then reads back the ground value; a store the gate withheld (a nested copy-back) is a takeover, not a descent. A
+  prevented descent (another writer, the entity gone) cancels it. Until the outcome is
+  known the command reports `Pending`, not done. Emergency release (the switch to real time, disable, unload, the
+  API's `Land`) is free.
+- **Ground hazards.** Area-effect membership (`AreaEffectEntityData.ShouldUnitBeInside`) uses a cylinder 100 m tall,
+  so a raised unit is "inside" every floor effect below it. `GroundHazardGuard` (a postfix) answers "outside" for a
+  unit Flight holds airborne, but only for the area blueprints named in `GroundHazards` (pinned by GUID from the
+  installed game). The unit then never enters, or leaves on the next membership update, so the area's enter, round
+  and buff components skip it. Other area effects and grounded units are unchanged. The Sprint 02 claim is
+  membership; immunity from the hazard's gameplay effect is claimed only where a run recorded the effect evaluated
+  for the grounded control and not for the flyer.
+
 ## Rejected or deferred alternatives
 
 - **View-only offset** (moving the model without the entity): rejected; gameplay position would disagree with the
