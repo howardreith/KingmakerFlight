@@ -19,7 +19,7 @@ namespace KingmakerFlight.Native
 
     /// <summary>
     /// The hover stance (<see cref="HoverPose"/>) on the native humanoid rig: presentation only. For each unit Flight holds
-    /// airborne whose character avatar has the named leg bones (Pelvis, L_/R_Up_leg, L_/R_leg, L_/R_foot, both leg chains
+    /// airborne whose character avatar (possibly on the view's own object) has the named leg bones (Pelvis, L_/R_Up_leg, L_/R_leg, L_/R_foot, both leg chains
     /// under the pelvis), the thigh and lower leg are turned so the knee and foot sit at the stance's targets, blending in
     /// over the first 0.3 s of flight; when the animation crouches the hips so low that the hanging feet would sink below
     /// the unit's own height, the pelvis bone is raised by the shortfall (at most 0.8 m).
@@ -289,9 +289,11 @@ namespace KingmakerFlight.Native
             {
                 var rig = new Rig { View = view, AirborneSince = airborneSince, BuiltFrame = Time.frameCount };
                 rig.Avatar = view.CharacterAvatar != null ? view.CharacterAvatar.transform : null;
-                if (rig.Avatar == null || rig.Avatar == view.transform)
+                // The avatar may live on the view's own object (run 20261206T195639Z); only bones strictly below it are ever
+                // written, never the view or avatar root.
+                if (rig.Avatar == null)
                 {
-                    rig.Unsupported = "no character avatar separate from the view";
+                    rig.Unsupported = "no character avatar";
                     return rig;
                 }
 
