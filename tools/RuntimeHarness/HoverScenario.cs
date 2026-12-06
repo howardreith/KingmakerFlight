@@ -343,7 +343,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return EndTurn(turn);
             JObject written = clips;
             Check("hover: the six review clips were recorded without a capture error, with the body's leg mesh visible to the camera and every leg joint projected inside the crop in every captured frame", new[] { "01-grounded-idle", "02-hover-idle", "03-hover-pose-off", "04-hover-travel", "05-hover-attack", "06-landing-grounded" }
-                .All(n => (long?)written[n]?["bytes"] > 0 && (int?)written[n]?["frames"] >= 5 && written[n]?["failure"]?.Type == JTokenType.Null
+                .All(n => (long?)written[n]?["bytes"] > 0 && (int?)written[n]?["frames"] >= 5 && string.IsNullOrEmpty((string)written[n]?["failure"])
                     && (int?)written[n]?["frames"] == (int?)written[n]?["samples"] && (int?)written[n]?["visibleFrames"] == (int?)written[n]?["samples"]
                     && (int?)written[n]?["legsInCropFrames"] == (int?)written[n]?["samples"]), written);
         }
