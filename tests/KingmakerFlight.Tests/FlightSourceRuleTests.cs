@@ -254,6 +254,31 @@ namespace KingmakerFlight.Tests
             Assert.True(land.Charge.State != DescentChargeState.Settled, "not settled: " + land.Charge.State);
         }
 
+        public static void ASourceCheckFromInsideFlightsOwnWriteLeavesTheRecordAndIsHandledNext()
+        {
+            // Codex round 9: another writer's hook on the carrier setter loses the Wings and runs a source check during
+            // Flight's own takeoff write.
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            bool armed = true;
+            System.Action<string, float> observe = body.SetterHook;
+            body.SetterHook = (id, metres) =>
+            {
+                observe(id, metres);
+                if (armed && metres > 0f)
+                {
+                    armed = false;
+                    controls.OnSourceCheck((unit, source) => false);
+                }
+            };
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, Player(Wings));
+            Assert.True(takeoff.Accepted, "the takeoff completes: " + takeoff);
+            Assert.Equal(1, controls.Controller.OwnedCount, "the record survives the nested check");
+            controls.OnSourceCheck((unit, source) => false); // the next check finds the loss again
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "then released onto the ground");
+        }
+
         public static void AnAchievedPaidLandingStaysLandedWhenTheSourceEndsDuringItsPlacement()
         {
             var events = new List<FlightEvent>();

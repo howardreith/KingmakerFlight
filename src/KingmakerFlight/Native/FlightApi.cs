@@ -139,6 +139,10 @@ namespace KingmakerFlight.Native
         /// <summary>The last resolution, one line per recognized source: "guid|name|signatures(;)|verdict".</summary>
         public static string[] FlightSourcesReport() => FlightSourceRegistry.Report;
 
+        /// <summary>Each recognized source's declared toggle, as "buffGuid|abilityGuid" (empty ability: no associated toggle).</summary>
+        public static string[] FlightSourceToggles() =>
+            System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(FlightSources.Supported, s => s.BuffGuid + "|" + (s.AbilityGuid ?? "")));
+
         /// <summary>The unit's active, unsuppressed recognized flight source buff (its blueprint name), or null.</summary>
         /// <remarks>A read-only query: it never throws and never takes the fault-release path (failures are skipped per candidate).</remarks>
         public static string ActiveFlightSource(UnitEntityData unit) => FlightSourceRegistry.ActiveSource(unit)?.Blueprint.name;

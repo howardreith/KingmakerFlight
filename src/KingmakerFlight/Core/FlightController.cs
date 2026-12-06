@@ -312,17 +312,22 @@ namespace KingmakerFlight.Core
         {
             SelfWrite outer = selfWrite; // restored afterwards, should a foreign call during the write reach this controller
             selfWrite = new SelfWrite(body.Id, Bits(value));
+            writesInProgress++;
             try
             {
                 body.WriteCarrier(value);
             }
             finally
             {
+                writesInProgress--;
                 selfWrite = outer;
             }
         }
 
         private static int Bits(float value) => BitConverter.ToInt32(BitConverter.GetBytes(value), 0);
+
+        /// <summary>Flight's own carrier writes under way (a source check reached from inside one is deferred).</summary>
+        private int writesInProgress;
 
         /// <summary>The exact IEEE-754 bits of a carrier value.</summary>
         public static int FloatBits(float value) => Bits(value);
@@ -425,6 +430,10 @@ namespace KingmakerFlight.Core
         public bool OnSourceLost(string unitId)
         {
             if (unitId == null || !owned.TryGetValue(unitId, out FlightRecord record) || record.Source == null) return false;
+            // Reached from inside one of Flight's own carrier writes (another writer's hook on the setter running a source
+            // check): nothing is changed now, so the outer operation completes on a record that still exists; the source is
+            // still recorded, so the next check finds the loss again and handles it then.
+            if (writesInProgress > 0) return true;
             record.Source = null; // handled once
             if (!record.Releasing.HasValue) return TryRelease(record, ReleaseReason.SourceLost) == ReleaseOutcome.Pending;
             // A pending paid landing is decided inside Release, after its existence and native-writer checks and before any

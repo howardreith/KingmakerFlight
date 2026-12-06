@@ -1781,7 +1781,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             for ($i = 0; $i -lt $script:WingsSourceGuids.Count; $i++) {
                 if ($i -eq $skip) { continue }
                 $g = $script:WingsSourceGuids[$i]
-                $list += [pscustomobject]@{ guid = $g; name = $script:WingsSourceNames[$g]; surveyName = $script:WingsSourceNames[$g]; surveyType = 'BlueprintBuff'; surveyExactType = $true; verdict = 'ok'; independentMatch = $true
+                $list += [pscustomobject]@{ guid = $g; name = $script:WingsSourceNames[$g]; surveyName = $script:WingsSourceNames[$g]; surveyType = 'BlueprintBuff'; surveyExactType = $true; toggle = $(if ($g -ceq $script:MutagenGuid) { 'none' } else { 'ok' }); verdict = 'ok'; independentMatch = $true
                     signatures = @($script:WingsGraph); independentSignatures = @($script:WingsGraph); objectsWithGuid = 1; canonicalObject = $true }
             }
             return $list
@@ -1793,7 +1793,8 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
                 sourceSurvey = [pscustomobject]@{ blueprintsScanned = $scanned; candidateFacts = 14; candidateNames = @($script:WingsSourceGuids | ForEach-Object { $script:WingsSourceNames[$_] })
                     candidateRows = @($script:WingsSourceGuids | ForEach-Object { [pscustomobject]@{ name = $script:WingsSourceNames[$_]; guid = $_; type = 'BlueprintBuff' } })
                     flyer = [pscustomobject]@{ race = 'HumanRace'; classes = @('FighterClass 1'); features = @(); buffs = @(); activatable = @() }
-                    registry = [pscustomobject]@{ ready = $true; crossChecked = 14; flyerActiveSource = 'none'; sources = @($sources) } } }
+                    registry = [pscustomobject]@{ ready = $true; crossChecked = 14; flyerActiveSource = 'none'; sources = @($sources) }
+                    airborne = [pscustomobject]@{ guid = '70cffb448c132fa409e49156d013b175'; units = 67; complete = $true }; abilitiesNamedFly = @('FlyTest', 'FlyTrampleTest') } }
         }
         $good = Get-RunVerdict 's03-source-survey' (New-Survey (New-Sources)) $ok $clean
         Assert-That $good.passed "the complete observation failed: $($good.problems -join '; ')"
@@ -1828,6 +1829,16 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             $lookup = New-Survey (New-Sources); $lookup.sourceSurvey.registry.flyerActiveSource = $observed
             Assert-That (-not (Get-RunVerdict 's03-source-survey' $lookup $ok $clean).passed) "a flyer active-source observation of '$observed' passed"
         }
+        $swapped = New-Sources; $swapped[3].toggle = 'applies BuffWingsDraconicBlue'
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $swapped) $ok $clean).passed) 'a toggle applying another row''s buff passed'
+        $incomplete = New-Survey (New-Sources); $incomplete.sourceSurvey.airborne.complete = $false
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $incomplete $ok $clean).passed) 'an incomplete Airborne scan passed'
+        $moreFly = New-Survey (New-Sources); $moreFly.sourceSurvey.abilitiesNamedFly = @('FlyTest', 'FlyTrampleTest', 'FeatheredFly')
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $moreFly $ok $clean).passed) 'a Fly inventory beyond the published one passed'
+        $levelled = New-Survey (New-Sources); $levelled.sourceSurvey.flyer.classes = @('FighterClass 5')
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $levelled $ok $clean).passed) 'a flyer other than Fighter 1 passed'
+        $winged = New-Survey (New-Sources); $winged.sourceSurvey.flyer.activatable = @('AbilityWingsDraconicRed')
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $winged $ok $clean).passed) 'a fixture flyer with Wings passed'
         $noRows = New-Survey (New-Sources); $noRows.sourceSurvey.PSObject.Properties.Remove('candidateRows')
         Assert-That (-not (Get-RunVerdict 's03-source-survey' $noRows $ok $clean).passed) 'a survey without candidate rows passed'
         $fewRows = New-Survey (New-Sources); $fewRows.sourceSurvey.candidateFacts = 21
