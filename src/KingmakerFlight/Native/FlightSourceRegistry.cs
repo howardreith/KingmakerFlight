@@ -81,6 +81,9 @@ namespace KingmakerFlight.Native
         {
             if (blueprint != null && !string.Equals(blueprint.AssetGuid, source.BuffGuid, StringComparison.OrdinalIgnoreCase))
                 return source.BuffName + ": the library holds " + blueprint.name + " (" + blueprint.AssetGuid + ") under " + source.BuffGuid;
+            // Exactly the vanilla buff type: a subclass sharing the short name could behave differently.
+            if (blueprint != null && blueprint.GetType() != typeof(BlueprintBuff) && blueprint.GetType().Name == nameof(BlueprintBuff))
+                return source.BuffName + ": the library holds a " + blueprint.GetType().FullName + ", not the game's BlueprintBuff";
             return FlightSources.Mismatch(source, blueprint?.name, blueprint?.GetType().Name, signatures);
         }
 

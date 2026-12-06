@@ -48,8 +48,9 @@ Angel, Demon, Devil, the ten Draconic colours, and the mutagen.
 - Each feature adds its `AbilityWings*` activatable ability (`AddFacts`).
 - `BuffWingsMutagen` excludes the others: every `AbilityWings*` carries `RestrictionHasFact(BuffWingsMutagen, Not)`.
 
-**Start, end and dispel.** Everything in this section is read from the blueprint fields. None of it has been observed
-in play yet; PR S03-2 traces toggling, loss, suppression and dispel natively.
+**Start, end and dispel.** Everything in this section is read from the blueprint fields by this survey, which observes
+no play. PR S03-2's native run `20261206T203012Z` observed `BuffWingsDraconicRed` in play: permanent while toggled on,
+a free landing when toggled off mid-air, and untouched by Dispel Magic.
 
 The 13 toggled buffs and the mutagen's differ:
 - **Toggled buffs (13):** each is applied by its activatable ability, described below.
