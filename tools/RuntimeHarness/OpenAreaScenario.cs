@@ -105,7 +105,12 @@ namespace KingmakerFlight.RuntimeHarness
                 Vector3 bestSpot = Vector3.zero;
                 yield return FindOpenSpot(flyer.Position, enter.Area.IsIndoor, (spot, measured, json) => { bestSpot = spot; best = measured; bestJson = json; });
                 entry["spot"] = bestJson;
+                // Bystanders are cleared below, so the spot is first judged without them.
+                int? bystanders = best?.OthersNearby;
+                if (best != null) best.OthersNearby = 0;
                 string reason = OpenAreaChecks.Disqualification(best);
+                if (best != null) best.OthersNearby = bystanders;
+                if (reason == null && surveyAll) reason = bystanders > 0 ? bystanders + " other units nearby (cleared only in the scenario runs)" : null;
                 if (reason == null && !surveyAll)
                 {
                     // Bystanders near the spot are taken out of play, then the spot is measured again: it qualifies only
