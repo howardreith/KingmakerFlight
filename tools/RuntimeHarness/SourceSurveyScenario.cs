@@ -82,13 +82,38 @@ namespace KingmakerFlight.RuntimeHarness
             evidence.WriteJson("source-survey.json", survey);
             stages.Add(new JObject { ["label"] = "source-survey", ["counts"] = new JObject { ["scanned"] = scanned, ["facts"] = facts.Count, ["unitsWithAirborne"] = airborneUnitCount } });
 
-            Check("source survey: the installed blueprint library was enumerated", scanned > 1000, new JObject { ["scanned"] = scanned });
+            // The product's resolution, cross-checked against this survey's own enumeration: every source the product reports
+            // must be a buff the survey found under that GUID with exactly the three vanilla Wings component types.
+            bool sourcesReady = product.FlightSourcesReady;
+            string[] report = product.FlightSourcesReport() ?? new string[0];
+            var reported = new JArray();
+            int crossChecked = 0;
+            foreach (string line in report)
+            {
+                string[] parts = line.Split('|');
+                string guid = parts.Length > 0 ? parts[0] : null;
+                JToken found = facts.FirstOrDefault(f => string.Equals((string)f["guid"], guid, StringComparison.OrdinalIgnoreCase));
+                string[] types = found == null ? new string[0] : found["components"].Select(c => (string)c["type"]).OrderBy(t => t, StringComparer.Ordinal).ToArray();
+                bool independent = found != null && (string)found["type"] == "BlueprintBuff"
+                    && types.SequenceEqual(new[] { "ACBonusAgainstAttacks", "AddConditionImmunity", "BuffDescriptorImmunity" });
+                if (independent && parts.Length == 4 && parts[3] == "ok") crossChecked++;
+                reported.Add(new JObject
+                {
+                    ["guid"] = guid, ["name"] = parts.Length > 1 ? parts[1] : null,
+                    ["signatures"] = new JArray(parts.Length > 2 && parts[2].Length > 0 ? parts[2].Split(';') : new string[0]),
+                    ["verdict"] = parts.Length > 3 ? parts[3] : null, ["surveyType"] = (string)found?["type"], ["surveyComponents"] = new JArray(types),
+                    ["independentMatch"] = independent,
+                });
+            }
+
+            var registry = new JObject { ["ready"] = sourcesReady, ["status"] = product.FlightSourcesStatus, ["flyerActiveSource"] = product.ActiveFlightSource(flyer), ["sources"] = reported, ["crossChecked"] = crossChecked };
+            result["sourceSurvey"] = new JObject { ["blueprintsScanned"] = scanned, ["candidateFacts"] = facts.Count, ["registry"] = registry };
+            Check("source survey: the installed blueprint library was enumerated", scanned >= 50000, new JObject { ["scanned"] = scanned });
             Check("source survey: candidate flight and wings facts recorded with their components", facts.Count > 0,
                 new JObject { ["facts"] = facts.Count, ["names"] = new JArray(facts.Select(f => f["name"])) });
             Check("source survey: the flyer's race, classes, features, buffs and activatable abilities recorded", flyerFacts["race"] != null, flyerFacts);
-            bool sourcesReady = product.FlightSourcesReady;
-            var registry = new JObject { ["ready"] = sourcesReady, ["status"] = product.FlightSourcesStatus, ["flyerActiveSource"] = product.ActiveFlightSource(flyer) };
-            Check("source survey: the product resolved every recognized Wings source by identity and exact component graph", sourcesReady, registry);
+            Check("source survey: the product resolved every recognized Wings source by identity and exact component graph, each confirmed by the survey's own enumeration",
+                sourcesReady && report.Length == 14 && crossChecked == 14, registry);
             for (float w = 0f; w < 15f && flyer.View != null && flyer.View.MovementAgent.IsReallyMoving; w += 0.1f) yield return Seconds(0.1f);
             yield return Seconds(1f);
         }

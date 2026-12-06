@@ -1393,6 +1393,40 @@ function Get-OptionalValue($object, [string[]] $Path) {
 $script:RequiredElevationStills = @('01-before.png', '02-elevated.png', '03-elevated-6m.png', '04-restored.png')
 $script:RequiredControlsStills = @('b01-before.png', 'b02-takeoff.png', 'b03-readout.png', 'b04-after-airborne-move.png', 'b05-landed.png')
 
+# The installed Wings sources (Core/FlightSources.cs), held independently by the runner: the survey verdict needs the
+# structured observation for every one of them, not just passing check labels.
+$script:WingsSourceGuids = @(
+    'd596694ff285f3f429528547f441b1c0', '3c958be25ab34dc448569331488bee27', '38431e32f0e210342968d3a997eb233e',
+    'ddfe6e85e1eed7a40aa911280373c228', '800cde038f9e6304d95365edc60ab0a4', '7f5acae38fc1e0f4c9325d8a4f4f81fc',
+    '482ee5d001527204bb86e34240e2ce65', 'a25d6fc69cba80548832afc6c4787379', '984064a3dd0f25444ad143b8a33d7d92',
+    'a4ccc396e60a00f44907e95bc8bf463f', '08ae1c01155a2184db869e9ebedc758d', '5a791c1b0bacee3459d7f5137fa0bd5f',
+    '381a168acd79cd54baf87a17ca861d9b', 'e4979934bdb39d842b28bee614606823')
+$script:WingsGraph = @(
+    'ACBonusAgainstAttacks:Dodge:+3:melee-only:value-simple-0:touch-allowed:all-attacks:no-armor-check:shield-allowed',
+    'AddConditionImmunity:DifficultTerrain',
+    'BuffDescriptorImmunity:Ground:no-fact-check:no-ignore-feature')
+
+function Get-SourceSurveyProblems($Result) {
+    $survey = Get-OptionalValue $Result @('sourceSurvey')
+    if (-not $survey) { return @('source survey observation missing') }
+    $problems = @()
+    $scanned = Get-OptionalValue $survey @('blueprintsScanned')
+    if (-not ($scanned -is [ValueType]) -or [long]$scanned -lt 50000) { $problems += "source survey scanned too few blueprints ($scanned)" }
+    $sources = @(Get-OptionalValue $survey @('registry', 'sources') | Where-Object { $null -ne $_ })
+    if ($sources.Count -ne $script:WingsSourceGuids.Count) { $problems += "source survey reports $($sources.Count) sources, expected $($script:WingsSourceGuids.Count)" }
+    foreach ($guid in $script:WingsSourceGuids) {
+        $entry = @($sources | Where-Object { [string](Get-OptionalValue $_ @('guid')) -eq $guid })
+        if ($entry.Count -ne 1) { $problems += "source survey: $guid not reported exactly once"; continue }
+        $e = $entry[0]
+        if ([string](Get-OptionalValue $e @('verdict')) -ne 'ok') { $problems += "source survey: $guid verdict '$(Get-OptionalValue $e @('verdict'))'" }
+        if ((Get-OptionalValue $e @('independentMatch')) -ne $true) { $problems += "source survey: $guid not confirmed by the survey's own enumeration" }
+        $sigs = @(Get-OptionalValue $e @('signatures') | ForEach-Object { [string]$_ } | Sort-Object)
+        $expected = @($script:WingsGraph | Sort-Object)
+        if (($sigs -join '|') -ne ($expected -join '|')) { $problems += "source survey: $guid graph differs ($($sigs -join '; '))" }
+    }
+    return $problems
+}
+
 # Checks each scenario must record as passed (name prefix -> how many entries at least). Absence fails like failure.
 $script:RequiredChecks = @{
     's01a-elevation' = [ordered]@{
@@ -1701,6 +1735,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             # observations by checks).
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
+            if ($Scenario -eq 's03-source-survey') { $problems += @(Get-SourceSurveyProblems $Result) }
         }
         elseif ($Scenario -eq 's01a-deadline') {
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }

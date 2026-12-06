@@ -1769,6 +1769,41 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         $interrupt = New-UnloadInterrupt; $interrupt.checks = @($interrupt.checks | Where-Object { $_.name -notlike 'unload-interrupt setup: the registered unload callback refused*' })
         Assert-That (-not (Get-RunVerdict 's01a-unload-interrupt' $interrupt $ok $clean).passed) 'an interrupted unload without the observed refusal passed'
     }
+
+    Test-Case 'the source-survey verdict needs the structured observation of all 14 Wings sources' {
+        param($lab)
+        $clean = [pscustomobject]@{ clean = $true }
+        $ok = [pscustomobject]@{ terminated = $false; exit_code = 0; contention = $null }
+        $req = $script:RequiredChecks['s03-source-survey']
+        $checks = @($req.Keys | ForEach-Object { [pscustomobject]@{ name = "$_ (detail)"; passed = $true } })
+        function New-Sources([int] $skip = -1) {
+            $list = @()
+            for ($i = 0; $i -lt $script:WingsSourceGuids.Count; $i++) {
+                if ($i -eq $skip) { continue }
+                $list += [pscustomobject]@{ guid = $script:WingsSourceGuids[$i]; verdict = 'ok'; independentMatch = $true; signatures = @($script:WingsGraph) }
+            }
+            return $list
+        }
+        function New-Survey($sources, $scanned = 81301) {
+            $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence
+ative\player.log'
+                savePath = 'D:\Labuntime-profiles\Saved Games'; areaCache = 'D:\Labuntime-profiles\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+            [pscustomobject]@{ status = 'passed'; checks = $checks; teardown = [pscustomobject]@{ grounded = $true }; isolation = $isolation
+                sourceSurvey = [pscustomobject]@{ blueprintsScanned = $scanned; registry = [pscustomobject]@{ sources = @($sources) } } }
+        }
+        $good = Get-RunVerdict 's03-source-survey' (New-Survey (New-Sources)) $ok $clean
+        Assert-That $good.passed "the complete observation failed: $($good.problems -join '; ')"
+        $labelsOnly = New-Survey (New-Sources); $labelsOnly.PSObject.Properties.Remove('sourceSurvey')
+        Assert-That ((Get-RunVerdict 's03-source-survey' $labelsOnly $ok $clean).problems -contains 'source survey observation missing') 'passing labels without the observation passed'
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey (New-Sources 3)) $ok $clean).passed) 'a missing source passed'
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey (New-Sources) 1000) $ok $clean).passed) 'a tiny scan passed'
+        $wrongGraph = New-Sources; $wrongGraph[0].signatures = @($script:WingsGraph[0], $script:WingsGraph[1])
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $wrongGraph) $ok $clean).passed) 'a different graph passed'
+        $unconfirmed = New-Sources; $unconfirmed[5].independentMatch = $false
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $unconfirmed) $ok $clean).passed) 'a source the survey did not confirm passed'
+        $refused = New-Sources; $refused[2].verdict = 'BuffWingsDevil: component graph differs'
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $refused) $ok $clean).passed) 'a mismatched source passed'
+    }
 }
 finally {
     Remove-FakeLab

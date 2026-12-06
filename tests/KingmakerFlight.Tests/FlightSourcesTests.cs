@@ -22,6 +22,14 @@ namespace KingmakerFlight.Tests
             Assert.True(FlightSources.Supported.Single(s => s.BuffName == "BuffWingsMutagen").AbilityGuid == null, "the mutagen's wings have no toggle of their own");
         }
 
+        public static void TheAllowlistAndGraphCannotBeChangedByCallers()
+        {
+            Assert.True(!(FlightSources.Supported is FlightSource[]), "the source list is not its backing array");
+            Assert.True(!(FlightSources.Supported is IList<FlightSource> list) || list.IsReadOnly, "the source list is read-only");
+            Assert.True(!(FlightSources.WingsGraph is string[]), "the graph is not its backing array");
+            Assert.True(!(FlightSources.WingsGraph is IList<string> graph) || graph.IsReadOnly, "the graph is read-only");
+        }
+
         public static void AnExactlyMatchingWingsBuffIsASource()
         {
             Assert.Null(FlightSources.Mismatch(Red, "BuffWingsDraconicRed", "BlueprintBuff", Graph()), "exact identity and graph");
