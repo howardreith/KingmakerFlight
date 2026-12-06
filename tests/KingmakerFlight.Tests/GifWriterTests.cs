@@ -139,5 +139,43 @@ namespace KingmakerFlight.Tests
             int white = 5 * 42 + 6 * 6 + 5;
             Assert.True(GifWriter.Palette[white * 3] == 255 && GifWriter.Palette[white * 3 + 1] == 255 && GifWriter.Palette[white * 3 + 2] == 255, "index 251 is white");
         }
+
+        /// <summary>A de Bruijn sequence over 256 symbols of order 2: every adjacent pair occurs once.</summary>
+        private static List<byte> DeBruijn256()
+        {
+            var sequence = new List<byte>();
+            var a = new int[3 * 256];
+            void Db(int t, int p)
+            {
+                if (t > 2)
+                {
+                    if (2 % p == 0) for (int j = 1; j <= p; j++) sequence.Add((byte)a[j]);
+                    return;
+                }
+
+                a[t] = a[t - p];
+                Db(t + 1, p);
+                for (int j = a[t - p] + 1; j < 256; j++)
+                {
+                    a[t] = j;
+                    Db(t + 1, t);
+                }
+            }
+
+            Db(1, 1);
+            return sequence;
+        }
+
+        public static void TheEndCodeIsWideEnoughAfterAFinalCodeThatWidensTheDecoder()
+        {
+            // Codex round 6: unique adjacent pairs, a table reset, and a final code that takes the decoder to 10 bits.
+            List<byte> pairs = DeBruijn256();
+            for (int length = 3800; length <= 4400; length++)
+            {
+                byte[] input = pairs.GetRange(0, length).ToArray();
+                byte[] decoded = Lzw(GifWriter.Lzw(input), 8, input.Length);
+                Assert.True(decoded != null && System.Linq.Enumerable.SequenceEqual(decoded, input), "round trip at " + length + " pixels");
+            }
+        }
     }
 }

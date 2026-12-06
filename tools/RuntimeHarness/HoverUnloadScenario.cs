@@ -16,14 +16,14 @@ namespace KingmakerFlight.RuntimeHarness
     /// S03-3 native scenario "s03-hover-unload" (Pro rereview of ba35ea8): a posed flyer unloads with no animation tick in
     /// between, and the product's own unload restores the stance's still-owned leg rotations synchronously. The flyer's
     /// animators are disabled, and a controlled animator (a probe just before the stance) sets each leg bone to a known
-    /// rotation every frame, so the stance's base is known exactly. At the end of a frame all four bones must differ from
+    /// rotation every frame, so the stance's base is known exactly. At the end of a frame all six bones (thighs, lower legs, feet) must differ from
     /// those rotations and be owned by the stance; one lower leg is then changed by "another writer", and the registered
-    /// unload callback runs in that same frame. Afterwards the other three are back at the known rotations exactly, the
+    /// unload callback runs in that same frame. Afterwards the other five are back at the known rotations exactly, the
     /// changed one keeps its value, and no rig is tracked.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
-        private static readonly string[] UnloadLegBones = { "L_Up_leg", "L_leg", "R_Up_leg", "R_leg" };
+        private static readonly string[] UnloadLegBones = { "L_Up_leg", "L_leg", "R_Up_leg", "R_leg", "L_foot", "R_foot" }; // all six the stance writes
 
         private IEnumerator HoverUnload(UnitEntityData flyer)
         {
@@ -131,9 +131,9 @@ namespace KingmakerFlight.RuntimeHarness
             // lower leg, and any bone another writer rewrote after the stance this frame) is left exactly as it was.
             // All four were the stance's at the end of the frame; after the injected change the other three must return to this
             // frame's pre-stance rotations exactly, and the changed lower leg must keep its value.
-            bool ownedRestored = new[] { 0, 2, 3 }.All(i => Same(after[i], baseRotations[i]));
+            bool ownedRestored = Enumerable.Range(0, bones.Length).Where(i => i != 1).All(i => Same(after[i], baseRotations[i]));
             bool foreignKept = !Owned(ownership, UnloadLegBones[1]) && Same(after[1], foreign);
-            Check("hover unload: the product's unload, with no animation tick after the stance was applied, restored the three still-owned leg rotations to the controlled animator's rotations exactly, kept the separately changed one, and tracks no rig",
+            Check("hover unload: the product's unload, with no animation tick after the stance was applied, restored the five still-owned leg and foot rotations to the controlled animator's rotations exactly, kept the separately changed one, and tracks no rig",
                 animators.Count > 0 && posedDiffers && allOwned && unloadFirstReturned == true && (int)unload["frameAfter"] == (int)unload["frameBefore"]
                 && ownedRestored && foreignKept && product.HoverPoseRigs == 0, json);
         }

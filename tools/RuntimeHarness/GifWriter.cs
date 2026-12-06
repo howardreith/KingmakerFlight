@@ -124,6 +124,9 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             Emit(prefix, codeSize);
+            // The decoder adds one more table entry on reading this final code (unless it is the first after a clear) and
+            // widens when its table reaches a power of two, so the end code must already be that wide (Codex round 6).
+            if (next != 258 && next == (1 << codeSize) && codeSize < 12) codeSize++;
             Emit(end, codeSize);
             if (bitCount > 0) output.Add((byte)(bitBuffer & 0xFF));
             return output;

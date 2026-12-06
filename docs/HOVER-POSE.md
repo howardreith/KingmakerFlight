@@ -65,8 +65,7 @@ Mechanics with the stance on and off:
   0.5 m value).
 - **Reach:** the engine's own `IsReach` in both directions is true and equal at 0.5 m and at 1.5 m.
 - **Movement:** a 1 m climb charged 0.492 s both ways, by the product and by the engine's own move cooldown.
-- **Attack:** the window's only attack rule, a hit. The turn-based command ended with the result `Interrupt`, as every
-  native attack has.
+- **Attack:** the window's only attack rule, a hit. This command's recorded result was `Interrupt`.
 
 **`20261206T225214Z-s03-hover-unload`: 5/5.** The flyer's animators were disabled. A controlled animator set known leg
 rotations just before the stance every frame. At the end of a frame:
