@@ -88,7 +88,7 @@ What happens when the source is lost is a separate decision, made in PR 2 and li
 | Armor and load restrictions | None | Vanilla Wings have none. Wings of Air's armor gate is a different, unrecognized source |
 | Vertical movement cost | Charged on the unit's own turn; refused if unaffordable or out of turn | Unchanged |
 | Duration and termination | Landing is a player command; automatic landings are free | PR 2: takeoff needs an active source, and losing it releases the unit for free without overwriting another height writer |
-| Fly spell: no concentration, gradual descent on expiry or dispel | Not applicable | Not applicable to Wings (no duration, not a spell). A later Fly source would need it |
+| Fly spell: no concentration, gradual descent on expiry or dispel | Not applicable | Not applicable to the 13 toggled Wings (no duration, not a spell; PR S03-2 observed the duration and dispel natively for `BuffWingsDraconicRed`). The mutagen's duration and ending were not traced. A later Fly source would need it |
 | Hovering, maneuverability, Fly skill | Not represented | Still not represented: a documented simplification, not a substitute skill |
 | Ground hazards | The airborne flyer is excluded from the pinned Grease area | Natively, the Wings buff already grants `Ground` immunity and `DifficultTerrain` immunity whether airborne or not. Altitude doesn't change that |
 | Melee defence | Reach by mechanics distance (airborne) | Natively, +3 dodge AC against melee comes from the buff, whatever the altitude |

@@ -1395,12 +1395,15 @@ $script:RequiredControlsStills = @('b01-before.png', 'b02-takeoff.png', 'b03-rea
 
 # The installed Wings sources (Core/FlightSources.cs), held independently by the runner: the survey verdict needs the
 # structured observation for every one of them, not just passing check labels.
-$script:WingsSourceGuids = @(
-    'd596694ff285f3f429528547f441b1c0', '3c958be25ab34dc448569331488bee27', '38431e32f0e210342968d3a997eb233e',
-    'ddfe6e85e1eed7a40aa911280373c228', '800cde038f9e6304d95365edc60ab0a4', '7f5acae38fc1e0f4c9325d8a4f4f81fc',
-    '482ee5d001527204bb86e34240e2ce65', 'a25d6fc69cba80548832afc6c4787379', '984064a3dd0f25444ad143b8a33d7d92',
-    'a4ccc396e60a00f44907e95bc8bf463f', '08ae1c01155a2184db869e9ebedc758d', '5a791c1b0bacee3459d7f5137fa0bd5f',
-    '381a168acd79cd54baf87a17ca861d9b', 'e4979934bdb39d842b28bee614606823')
+$script:WingsSourceNames = [ordered]@{
+    'd596694ff285f3f429528547f441b1c0' = 'BuffWingsAngel'; '3c958be25ab34dc448569331488bee27' = 'BuffWingsDemon'
+    '38431e32f0e210342968d3a997eb233e' = 'BuffWingsDevil'; 'ddfe6e85e1eed7a40aa911280373c228' = 'BuffWingsDraconicBlack'
+    '800cde038f9e6304d95365edc60ab0a4' = 'BuffWingsDraconicBlue'; '7f5acae38fc1e0f4c9325d8a4f4f81fc' = 'BuffWingsDraconicBrass'
+    '482ee5d001527204bb86e34240e2ce65' = 'BuffWingsDraconicBronze'; 'a25d6fc69cba80548832afc6c4787379' = 'BuffWingsDraconicCopper'
+    '984064a3dd0f25444ad143b8a33d7d92' = 'BuffWingsDraconicGold'; 'a4ccc396e60a00f44907e95bc8bf463f' = 'BuffWingsDraconicGreen'
+    '08ae1c01155a2184db869e9ebedc758d' = 'BuffWingsDraconicRed'; '5a791c1b0bacee3459d7f5137fa0bd5f' = 'BuffWingsDraconicSilver'
+    '381a168acd79cd54baf87a17ca861d9b' = 'BuffWingsDraconicWhite'; 'e4979934bdb39d842b28bee614606823' = 'BuffWingsMutagen' }
+$script:WingsSourceGuids = @($script:WingsSourceNames.Keys)
 $script:WingsGraph = @(
     'ACBonusAgainstAttacks:Dodge:+3:melee-only:value-simple-0:touch-allowed:all-attacks:no-armor-check:shield-allowed',
     'AddConditionImmunity:DifficultTerrain',
@@ -1418,14 +1421,30 @@ function Get-SourceSurveyProblems($Result) {
         $entry = @($sources | Where-Object { [string](Get-OptionalValue $_ @('guid')) -eq $guid })
         if ($entry.Count -ne 1) { $problems += "source survey: $guid not reported exactly once"; continue }
         $e = $entry[0]
+        $expectedName = $script:WingsSourceNames[$guid]
         if ([string](Get-OptionalValue $e @('verdict')) -ne 'ok') { $problems += "source survey: $guid verdict '$(Get-OptionalValue $e @('verdict'))'" }
-        if ((Get-OptionalValue $e @('independentMatch')) -ne $true) { $problems += "source survey: $guid not confirmed by the survey's own enumeration" }
-        if ((Get-OptionalValue $e @('objectsWithGuid')) -ne 1 -or (Get-OptionalValue $e @('canonicalObject')) -ne $true) { $problems += "source survey: $guid is not exactly one canonical object" }
-        $expected = @($script:WingsGraph | Sort-Object)
-        $sigs = @(Get-OptionalValue $e @('signatures') | ForEach-Object { [string]$_ } | Sort-Object)
-        if (($sigs -join '|') -ne ($expected -join '|')) { $problems += "source survey: $guid product graph differs ($($sigs -join '; '))" }
-        $own = @(Get-OptionalValue $e @('independentSignatures') | ForEach-Object { [string]$_ } | Sort-Object)
-        if (($own -join '|') -ne ($expected -join '|')) { $problems += "source survey: $guid graph from the survey's own fields differs ($($own -join '; '))" }
+        foreach ($field in @('name', 'surveyName')) {
+            $value = Get-OptionalValue $e @($field)
+            if (-not ($value -is [string]) -or $value -cne $expectedName) { $problems += "source survey: $guid $field is '$value', expected $expectedName" }
+        }
+        # Exact types, not PowerShell's coercions: a Boolean true, an integer count of 1.
+        foreach ($flag in @('independentMatch', 'canonicalObject')) {
+            $value = Get-OptionalValue $e @($flag)
+            if (-not ($value -is [bool]) -or -not $value) { $problems += "source survey: $guid $flag is not the Boolean true" }
+        }
+        $count = Get-OptionalValue $e @('objectsWithGuid')
+        if (-not ($count -is [int] -or $count -is [long]) -or $count -ne 1) { $problems += "source survey: $guid is not exactly one canonical object ($count)" }
+        foreach ($field in @('signatures', 'independentSignatures')) {
+            $raw = Get-OptionalValue $e @($field)
+            $list = @($raw)
+            if (-not ($raw -is [array]) -or $list.Count -ne $script:WingsGraph.Count -or @($list | Where-Object { -not ($_ -is [string]) }).Count -gt 0) {
+                $problems += "source survey: $guid $field is not an array of $($script:WingsGraph.Count) strings"; continue
+            }
+            $sorted = @($list | Sort-Object); $expected = @($script:WingsGraph | Sort-Object)
+            for ($i = 0; $i -lt $expected.Count; $i++) {
+                if ($sorted[$i] -cne $expected[$i]) { $problems += "source survey: $guid $field differs ($($sorted -join '; '))"; break }
+            }
+        }
     }
     return $problems
 }
