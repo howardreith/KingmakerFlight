@@ -235,6 +235,7 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 start = enemy.Position;
             bool afterClimb = phase == EncounterPhase.High;
             int refusalsBefore = product.AttackRefusals;
+            int? aiCorrectedBefore = product.AiScoresCorrected;
             float waited = 0f;
             const float Limit = 25f;
             // Every command the enemy's AI starts in the turn (type, target, AI action, result): what it chose.
@@ -300,6 +301,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["refusals"] = new JArray(refusals.Select(r => new JObject { ["targetId"] = r.TargetId, ["command"] = r.CommandId, ["player"] = r.PlayerIssued, ["reason"] = r.Reason })),
                 ["playerMessage"] = product.PlayerMessage,
                 ["commands"] = commands,
+                ["aiScoresCorrected"] = product.AiScoresCorrected - aiCorrectedBefore,
             });
             if (!ended) yield return EndTurn(turn);
         }

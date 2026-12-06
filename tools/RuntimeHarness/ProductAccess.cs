@@ -77,6 +77,9 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Attacks the product refused for vertical reach since load.</summary>
         public int AttackRefusals => (int)api.GetProperty("AttackRefusals").GetValue(null, null);
 
+        /// <summary>AI path scores the reach guard measured with the mechanics distance (null on a product without it).</summary>
+        public int? AiScoresCorrected => (int?)api.GetProperty("AiScoresCorrected")?.GetValue(null, null);
+
         public string LastAttackRefusal => (string)api.GetProperty("LastAttackRefusal").GetValue(null, null);
 
         public bool GroundHazardGuardReady => (bool)api.GetProperty("GroundHazardGuardReady").GetValue(null, null);
