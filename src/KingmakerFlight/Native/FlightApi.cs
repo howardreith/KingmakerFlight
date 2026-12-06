@@ -153,11 +153,23 @@ namespace KingmakerFlight.Native
         /// <summary>Whether Flight holds the unit airborne now.</summary>
         internal static bool IsHeldAirborne(UnitEntityData unit) => unit != null && (Controller?.IsAirborne(unit.UniqueId) ?? false);
 
-        /// <summary>Null on success, otherwise why nothing was changed. Refused while flight is unavailable.</summary>
+        /// <summary>
+        /// Null on success, otherwise why nothing was changed. Refused while flight is unavailable, and, as for the player
+        /// controls, without an active flight source unless the developer override is on; the flight is tied to the exact
+        /// source instance it took off on.
+        /// </summary>
         public static string TryTakeOff(UnitEntityData unit, float altitude) =>
-            Guarded(() => !Active ? "flight is disabled"
-                : Unavailability() ?? (unit == null ? "no unit"
-                    : CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude, () => Controller.TryTakeOff(new UnitFlightBody(unit), altitude), out float _)));
+            Guarded(() =>
+            {
+                if (!Active) return "flight is disabled";
+                string unavailable = Unavailability();
+                if (unavailable != null) return unavailable;
+                if (unit == null) return "no unit";
+                string source = FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit));
+                if (source == null && !AllowUnsourcedFlight) return FlightControls.NoSource;
+                return CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude,
+                    () => Controller.TryTakeOff(new UnitFlightBody(unit), altitude, source), out float _);
+            });
 
         /// <summary>
         /// The reach guard's question for one attack (see AttackReach): null to let the engine approach, otherwise why it
@@ -293,6 +305,9 @@ namespace KingmakerFlight.Native
 
         /// <summary>The token of the exact source buff instance a held flight took off on ("BuffName#n"), or null.</summary>
         public static string SourcedFlightOf(UnitEntityData unit) => unit == null ? null : Controls?.SourceOf(unit.UniqueId);
+
+        /// <summary>The unit's current flight's unique serial (each takeoff gets a new one), or -1 when not held.</summary>
+        public static long FlightSerialOf(UnitEntityData unit) => unit == null ? -1 : Controller?.Find(unit.UniqueId)?.Serial ?? -1;
 
         // Whether a held unit's recorded source (that exact Wings buff instance) is still active (the source-loss check).
         private static bool SourceActive(string unitId, string source) =>
