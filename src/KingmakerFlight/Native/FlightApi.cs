@@ -150,6 +150,9 @@ namespace KingmakerFlight.Native
         /// <summary>AI path scores the reach guard measured with the mechanics distance (a unit Flight holds airborne).</summary>
         public static int AiScoresCorrected => ReachGuard.AiScoresCorrected;
 
+        /// <summary>AI attack options the reach guard scored 0: the height alone keeps the target out of the action's range.</summary>
+        public static int AiOptionsExcluded => ReachGuard.AiOptionsExcluded;
+
         private static readonly LinkedList<string> refusalLog = new LinkedList<string>();
 
         /// <summary>

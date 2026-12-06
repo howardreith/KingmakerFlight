@@ -33,7 +33,10 @@ namespace KingmakerFlight.Native
     /// as 1.5 m) but the 3D check scores it as worthless, so the enemy's AI never chose the flyer (runs 20261206T005857Z
     /// and 20261206T012606Z: the warrior walked to a grounded ally 10 m and 17 m away instead). A transpiler replaces
     /// that one distance with the engine's mechanics distance, only when Flight holds the AI unit or its target airborne.
-    /// All other AI scoring is unchanged.
+    /// When the height alone keeps the target beyond the action's range (the attack the guard would refuse), the option is
+    /// scored 0, as the engine scores an option it has no path for: the 1e-5 factor alone left the impossible attack able
+    /// to outscore every real option, so a grounded warrior under a flyer at 5 m chose it, was refused, and ended its turn,
+    /// round after round (runs 20261206T033905Z and 20261206T034840Z). All other AI scoring is unchanged.
     /// </para>
     /// </summary>
     internal static class ReachGuard
@@ -56,6 +59,9 @@ namespace KingmakerFlight.Native
 
         /// <summary>AI path scores measured with the mechanics distance because Flight held a participant airborne.</summary>
         public static int AiScoresCorrected { get; private set; }
+
+        /// <summary>AI attack options scored 0 because the height alone keeps the target out of the action's range.</summary>
+        public static int AiOptionsExcluded { get; private set; }
 
         internal static void Install(string harmonyId)
         {
@@ -148,6 +154,16 @@ namespace KingmakerFlight.Native
                 UnitEntityData target = context?.Target?.Unit;
                 if (actor == null || target == null || !FlightApi.HoldsAirborne(actor, target)) return vanilla;
                 AiScoresCorrected++;
+                // The height alone keeps the target beyond the action's range from any ground point (the guard would
+                // refuse the attack): the option is impossible, scored 0 as the engine scores an option with no path.
+                // Otherwise the 1e-5 factor leaves it able to outscore every real option and the AI picks it, is
+                // refused, and ends its turn (runs 20261206T033905Z and T034840Z: three such turns in a row).
+                if (FlightApi.AttackReachRefusal(actor, target, delta.y, context.ActionRangeWithCorpulence) != null)
+                {
+                    AiOptionsExcluded++;
+                    context.CurrentScore = 0f;
+                }
+
                 return GeometryUtils.MechanicsDistance(delta, Vector3.zero);
             }
             catch (Exception)
