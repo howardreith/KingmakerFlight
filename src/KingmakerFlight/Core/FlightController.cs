@@ -546,11 +546,22 @@ namespace KingmakerFlight.Core
                     return ReleaseOutcome.Pending;
                 }
 
+                // The write returned, but it took effect only if no other writer called the setter during it (otherwise the
+                // store gate may have withheld Flight's store, as for a nested copy-back) and the carrier now holds the
+                // ground value. Anything else is another writer's height: left as it is, nothing placed, nothing charged.
+                float stored = body.NativeHeight;
+                if (record.ForeignWriteSeen.HasValue || stored != record.Baseline)
+                {
+                    Forget(record);
+                    Raise(body.Id, "released", record.Altitude, reason + "; another writer wrote during Flight's restore (" + record.ForeignDetail(stored) + "), nothing placed");
+                    return ReleaseOutcome.Yielded;
+                }
+
                 record.Altitude = record.Baseline;
                 record.UnknownWrite = null;
                 record.ObservedBeforeRestore = null;
                 record.PlacementPending = true;
-                SettleCharge(record); // the descent is achieved: the carrier holds the ground value Flight wrote
+                SettleCharge(record); // the descent is achieved: Flight's own ground write took effect
             }
 
             if (!body.CanPlace)

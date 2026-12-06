@@ -129,7 +129,9 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   settles it exactly once, when its own restore write puts the ground value in the carrier: in the command, or on a
   later frame after a write that threw (stored then threw, or threw before storing). It is spent only while that same
   turn of that same unit is current; completed after the turn ended, it charges no turn (`Forfeited`, reported as a
-  `charge-forfeited` event). A prevented descent (another writer, the entity gone) cancels it. Until the outcome is
+  `charge-forfeited` event). The write counts only if no other writer called the setter during it and the carrier
+  then reads back the ground value; a store the gate withheld (a nested copy-back) is a takeover, not a descent. A
+  prevented descent (another writer, the entity gone) cancels it. Until the outcome is
   known the command reports `Pending`, not done. Emergency release (the switch to real time, disable, unload, the
   API's `Land`) is free.
 - **Ground hazards.** Area-effect membership (`AreaEffectEntityData.ShouldUnitBeInside`) uses a cylinder 100 m tall,

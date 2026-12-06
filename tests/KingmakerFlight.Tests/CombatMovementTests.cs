@@ -280,6 +280,37 @@ namespace KingmakerFlight.Tests
             Assert.Equal(DescentChargeState.Cancelled, land.Charge.State, "cancelled");
         }
 
+        public static void APaidLandingWhoseStoreAnotherWriterSuppressesChargesNothing()
+        {
+            // Pro's reproducer through the player's paid command: while Flight lands from 3 m, a second setter callback,
+            // running before Flight's store, copies the marked 3 m back; the store gate withholds Flight's zero, and
+            // nothing throws.
+            FlightControls controls = NewControls();
+            var budget = new FakeBudget();
+            FakeBody body = Airborne(controls, budget);
+            int marked3 = FlightController.FloatBits(FlightController.CarrierValue(3f));
+            int placements = body.Placements, writes = body.Writes;
+            body.BeforeSetterStore = () => body.HookedAssignment(body.NativeHeight);
+
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget));
+
+            Assert.True(!land.Accepted, "the landing is refused: " + land);
+            Assert.Equal(1, budget.Spent.Count, "no movement spent for a landing that did not happen");
+            Assert.Equal(0f, land.SpentSeconds, "nothing reported as charged");
+            Assert.Near(5f, budget.Remaining, "the allowance is untouched after the takeoff");
+            Assert.Equal(marked3, FlightController.FloatBits(body.NativeHeight), "the foreign 3 m value is preserved");
+            Assert.Equal(1, body.StoresWithheld, "Flight's ground store was withheld");
+            Assert.Equal(writes, body.Writes, "Flight stored nothing");
+            Assert.Equal(placements, body.Placements, "no Flight placement");
+            Assert.Equal(0, controls.Controller.OwnedCount, "relinquished");
+            Assert.Equal(DescentChargeState.Cancelled, land.Charge.State, "the charge is cancelled, not settled");
+            controls.Controller.Tick();
+            controls.Controller.ReleaseAll(ReleaseReason.Unloaded);
+            Assert.Equal(1, budget.Spent.Count, "no delayed charge");
+            Assert.Equal(marked3, FlightController.FloatBits(body.NativeHeight), "still the foreign value");
+            Assert.Equal(placements, body.Placements, "still no placement");
+        }
+
         public static void AnEmergencyReleaseInTurnBasedCombatIsFreeEvenAfterAWriteFault()
         {
             FlightControls controls = NewControls();
