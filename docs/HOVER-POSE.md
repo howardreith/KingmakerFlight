@@ -15,8 +15,8 @@ its animation, so attacks and casting look as they normally do.
 The stance is presentation only:
 - `HoverPoseOverlay` runs in `LateUpdate` at execution order 32000, after animation.
 - It writes only the rotations of the two thigh, two lower-leg and two foot bones under the character avatar. Each is
-  first brought to its reference rotation, the animator's pose when the stance began, so the legs' twist and the ankles
-  don't follow a walk or run cycle. The thigh and lower leg are then aimed at the stance's targets. The pelvis, the
+  first brought to its reference orientation in the character's own frame (the animator's pose when the stance began),
+  so neither the legs' twist nor the ankles follow a walk or run cycle or the pelvis's sway. The thigh and lower leg are then aimed at the stance's targets. The pelvis, the
   upper body and anything it holds keep exactly the animation's pose.
 - If an animation crouches the hips so low that the relaxed legs would hang below the unit's own height, the legs fold up
   instead, by as little as reaches the target of the feet 5 cm above that height. The fold stops at full: the target is

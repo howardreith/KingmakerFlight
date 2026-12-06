@@ -202,12 +202,13 @@ namespace KingmakerFlight.Native
         {
             if (weight <= 0f) return;
             Transform thigh = leg.Thigh.Transform, calf = leg.Calf.Transform, foot = leg.Foot;
-            // Each leg bone (the foot included) is first brought to its reference rotation, the animator's pose when the rig
-            // was built, so the leg's twist and the ankle no longer follow a walk or run cycle (Codex round 5); the thigh and
-            // lower leg are then aimed at the stance's targets.
-            thigh.localRotation = Quaternion.Slerp(thigh.localRotation, leg.Thigh.Reference, weight);
-            calf.localRotation = Quaternion.Slerp(calf.localRotation, leg.Calf.Reference, weight);
-            foot.localRotation = Quaternion.Slerp(foot.localRotation, leg.FootBone.Reference, weight);
+            // Each leg bone is first brought to its reference orientation in the character's own frame (the animator's pose
+            // when the rig was built), so neither the leg's twist nor the ankle follows a walk or run cycle, nor the pelvis's
+            // own sway (run 20261206T224607Z: a pelvis-relative reference left the feet turning 25 degrees in travel); the
+            // thigh and lower leg are then aimed at the stance's targets, and the foot is set last.
+            Quaternion frame = character.rotation;
+            thigh.rotation = Quaternion.Slerp(thigh.rotation, frame * leg.Thigh.Reference, weight);
+            calf.rotation = Quaternion.Slerp(calf.rotation, frame * leg.Calf.Reference, weight);
             Vector3 hip = thigh.position;
             float thighLength = Vector3.Distance(hip, calf.position);
             float shinLength = Vector3.Distance(calf.position, foot.position);
@@ -218,6 +219,7 @@ namespace KingmakerFlight.Native
             Vector3 shinDirection = (V(targets.Foot) - V(targets.Knee)).normalized;
             Vector3 footTarget = Vector3.Lerp(foot.position, calf.position + shinDirection * shinLength, weight);
             calf.rotation = Quaternion.FromToRotation(foot.position - calf.position, footTarget - calf.position) * calf.rotation;
+            foot.rotation = Quaternion.Slerp(foot.rotation, frame * leg.FootBone.Reference, weight);
         }
 
         private static PoseVector P(Vector3 v) => new PoseVector(v.x, v.y, v.z);
@@ -230,16 +232,19 @@ namespace KingmakerFlight.Native
         /// <summary>One written bone (rotation only): the animator's last rotation (base) and the overlay's last write.</summary>
         private sealed class Bone
         {
-            public Bone(Transform transform)
+            public Bone(Transform transform, Transform character)
             {
                 Transform = transform;
                 BaseRotation = transform.localRotation;
-                Reference = transform.localRotation;
+                Reference = Quaternion.Inverse(character.rotation) * transform.rotation;
             }
 
             public Transform Transform { get; }
 
-            /// <summary>The animator's rotation when the rig was built: the stance's fixed twist and ankle reference.</summary>
+            /// <summary>
+            /// The bone's orientation in the character's frame when the rig was built (the animator's pose then): the stance's
+            /// fixed twist and ankle reference.
+            /// </summary>
             public Quaternion Reference { get; }
             public Quaternion BaseRotation;
             public Quaternion WrittenRotation;
@@ -392,7 +397,7 @@ namespace KingmakerFlight.Native
                     return rig;
                 }
 
-                Leg left = BuildLeg(rig.Avatar, pelvis, "L_"), right = BuildLeg(rig.Avatar, pelvis, "R_");
+                Leg left = BuildLeg(rig.Avatar, pelvis, "L_", view.transform), right = BuildLeg(rig.Avatar, pelvis, "R_", view.transform);
                 if (left == null || right == null)
                 {
                     rig.Unsupported = "the avatar has no unique, active L_/R_Up_leg, L_/R_leg and L_/R_foot chains under its Pelvis";
@@ -422,13 +427,13 @@ namespace KingmakerFlight.Native
                 return rig;
             }
 
-            private static Leg BuildLeg(Transform root, Transform pelvis, string prefix)
+            private static Leg BuildLeg(Transform root, Transform pelvis, string prefix, Transform character)
             {
                 Transform thigh = Find(root, prefix + "Up_leg"), calf = Find(root, prefix + "leg"), foot = Find(root, prefix + "foot");
                 if (thigh == null || calf == null || foot == null) return null;
                 if (thigh == pelvis || !thigh.IsChildOf(pelvis) || calf == thigh || !calf.IsChildOf(thigh) || foot == calf || !foot.IsChildOf(calf)) return null;
                 if (!thigh.gameObject.activeInHierarchy || !calf.gameObject.activeInHierarchy || !foot.gameObject.activeInHierarchy) return null;
-                return new Leg { Thigh = new Bone(thigh), Calf = new Bone(calf), FootBone = new Bone(foot), Foot = foot };
+                return new Leg { Thigh = new Bone(thigh, character), Calf = new Bone(calf, character), FootBone = new Bone(foot, character), Foot = foot };
             }
 
             /// <summary>
