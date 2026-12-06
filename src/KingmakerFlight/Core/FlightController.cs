@@ -125,6 +125,12 @@ namespace KingmakerFlight.Core
         public bool PlacementPending { get; internal set; }
 
         /// <summary>
+        /// The movement charge of the ordinary paid landing this release carries out, if any: settled once when this
+        /// controller's restore write completes, cancelled if the record ends without it.
+        /// </summary>
+        public DescentCharge Charge { get; internal set; }
+
+        /// <summary>
         /// Whether the carrier holds exactly the value it last verifiably held from this controller (the last completed
         /// write, or the value of ours observed just before a restore attempt), or (only while a write's outcome is
         /// unknown) the value of that write. The carrier is a float field that reads back the exact value written, so any
@@ -325,7 +331,7 @@ namespace KingmakerFlight.Core
         /// </summary>
         private string RelinquishDuringWrite(FlightRecord record, string operation)
         {
-            owned.Remove(record.Body.Id);
+            Forget(record);
             float native = record.Body.NativeHeight;
             Raise(record.Body.Id, "released", record.Altitude, ReleaseReason.ForeignWriter + " wrote during Flight's " + operation + ": " + record.ForeignDetail(native) + "; nothing placed");
             return "another writer took the unit's height during the " + operation + "; left unchanged";
@@ -367,10 +373,14 @@ namespace KingmakerFlight.Core
         /// now. False when the unit was not airborne; when a step failed (the record stays and later frames finish it);
         /// or when another writer had taken the carrier (its height and placement are left as they are and ownership is
         /// relinquished) or the entity was gone.
+        /// A <paramref name="charge"/> (an ordinary paid descent) stays with the record until its outcome is known: it is
+        /// settled exactly once when this controller's restore write completes, now or on a later frame after a write that
+        /// threw, and cancelled if another writer takes the height or the entity goes first.
         /// </summary>
-        public bool Land(IFlightBody body)
+        public bool Land(IFlightBody body, DescentCharge charge = null)
         {
             if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return false;
+            record.Charge = charge;
             return Release(record, ReleaseReason.Landed) == ReleaseOutcome.Restored;
         }
 
@@ -446,7 +456,7 @@ namespace KingmakerFlight.Core
         {
             if (!record.Body.Exists)
             {
-                owned.Remove(record.Body.Id);
+                Forget(record);
                 Raise(record.Body.Id, "released", record.Altitude, ReleaseReason.BodyInvalid + "; entity gone, nothing written");
                 return false;
             }
@@ -455,7 +465,7 @@ namespace KingmakerFlight.Core
             {
                 // A native writer acts on the unit: it owns the carrier whatever value it holds (possibly exactly ours), so
                 // nothing is written or placed, even on a view loss or a fault.
-                owned.Remove(record.Body.Id);
+                Forget(record);
                 Raise(record.Body.Id, "released", record.Altitude, ReleaseReason.ForeignWriter + " active: a native writer is acting on the unit's height, left unchanged");
                 return false;
             }
@@ -478,7 +488,7 @@ namespace KingmakerFlight.Core
             if (!record.HoldsOurValue(native))
             {
                 // Another writer (for example a jump/flight ability or a pit) took the carrier: never fight it.
-                owned.Remove(record.Body.Id);
+                Forget(record);
                 Raise(record.Body.Id, "released", record.Altitude, ReleaseReason.ForeignWriter + " wrote " + record.ForeignDetail(native));
                 return false;
             }
@@ -498,7 +508,7 @@ namespace KingmakerFlight.Core
             IFlightBody body = record.Body;
             if (!body.Exists)
             {
-                owned.Remove(body.Id);
+                Forget(record);
                 Raise(body.Id, "released", record.Altitude, reason + "; entity gone, nothing written");
                 return ReleaseOutcome.Dropped;
             }
@@ -507,7 +517,7 @@ namespace KingmakerFlight.Core
             {
                 // A native writer acting on the unit has taken over, whatever value the carrier holds: neither the carrier
                 // nor the placement is touched (as for a foreign value).
-                owned.Remove(body.Id);
+                Forget(record);
                 Raise(body.Id, "released", record.Altitude, reason + "; a native writer is acting on the unit's height, left unchanged");
                 return ReleaseOutcome.Yielded;
             }
@@ -517,7 +527,7 @@ namespace KingmakerFlight.Core
                 float native = body.NativeHeight;
                 if (!record.HoldsOurValue(native))
                 {
-                    owned.Remove(body.Id);
+                    Forget(record);
                     Raise(body.Id, "released", record.Altitude, reason + "; carrier held by another writer (" + record.ForeignDetail(native) + "), left unchanged");
                     return ReleaseOutcome.Yielded;
                 }
@@ -540,6 +550,7 @@ namespace KingmakerFlight.Core
                 record.UnknownWrite = null;
                 record.ObservedBeforeRestore = null;
                 record.PlacementPending = true;
+                SettleCharge(record); // the descent is achieved: the carrier holds the ground value Flight wrote
             }
 
             if (!body.CanPlace)
@@ -553,7 +564,7 @@ namespace KingmakerFlight.Core
             {
                 // Another writer took the carrier while placement was pending (a different value, or an observed write of
                 // any value, the baseline included): its value and placement are its own.
-                owned.Remove(body.Id);
+                Forget(record);
                 Raise(body.Id, "released", record.Altitude, reason + "; carrier taken by another writer (" + record.ForeignDetail(current) + ") before placement, left unchanged");
                 return ReleaseOutcome.Yielded;
             }
@@ -568,7 +579,7 @@ namespace KingmakerFlight.Core
                 return ReleaseOutcome.Pending;
             }
 
-            owned.Remove(body.Id);
+            Forget(record);
             Raise(body.Id, "released", record.Altitude, reason.ToString());
             return ReleaseOutcome.Restored;
         }
@@ -606,6 +617,32 @@ namespace KingmakerFlight.Core
             }
 
             return true;
+        }
+
+        /// <summary>Removes a finished record; a landing charge still pending (the descent did not happen) is cancelled.</summary>
+        private void Forget(FlightRecord record)
+        {
+            owned.Remove(record.Body.Id);
+            record.Charge?.Cancel();
+        }
+
+        /// <summary>Settles the record's landing charge once; a failure to spend is reported, never retried.</summary>
+        private void SettleCharge(FlightRecord record)
+        {
+            DescentCharge charge = record.Charge;
+            if (charge == null) return;
+            try
+            {
+                charge.Settle();
+            }
+            catch (Exception exception)
+            {
+                RaiseSafely(record.Body.Id, "charge-failed", record.Altitude, "the landing's movement could not be spent: " + exception.Message);
+                return;
+            }
+
+            if (charge.State == DescentChargeState.Forfeited)
+                RaiseSafely(record.Body.Id, "charge-forfeited", record.Altitude, "the descent completed after the turn that ordered it ended; no turn was charged");
         }
 
         private string OutsideLimits(float altitude) =>

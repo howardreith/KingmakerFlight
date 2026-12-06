@@ -98,6 +98,11 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   outscore every real option: in runs `20261206T033905Z` and `20261206T034840Z` a warrior under a flyer at 5 m chose it,
   was refused, and ended its turn without acting, three rounds in a row, with a grounded ally in reach. The refusal
   above remains the backstop.
+  - Scope: `AiBrainController.SelectAction` (the only caller) runs `ScorePath` for every unit-targeted AI action in
+    turn-based combat, spells and touches included. Both changes apply only to an option the pinned engine carries out
+    as a `UnitAttack`: a `BlueprintAiAttack` (whose `CreateCommand` casts an available auto-use ability instead) with no
+    magus spell queued before the attack (`UnitAttack.CreateAttackCommand`). Every other action keeps the engine's
+    distance and score (`FlightApi.AiOtherActionsUnchanged` counts them).
 - **Ranged.** Range uses the same distance. Line of sight is 2D (`LineOfSightGeometry.HasObstacle`): only the
   attacker's eye height is compared with blocker heights, and the target's height is ignored. A ranged attack on a
   flyer therefore works wherever one on a grounded unit at the same map position would. The engine caches line of
@@ -119,9 +124,14 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   standard action spent moving another 3 s (`TurnController.GetRemainingTime()`). A change of `m` metres spends
   `m / CurrentSpeedMps` seconds, added to `CombatState.Cooldown.MoveAction` as `TurnController.TickMovement` does,
   and the displayed distance is refreshed (`ActionsState.UpdateMoveDistance`).
-- **What is charged.** A command landing is charged once, only for a descent that happened: landed, or the carrier
-  restored with its placement still pending. A failed write or a takeover charges nothing. Emergency release (the
-  switch to real time, disable, unload, the API's `Land`) is free.
+- **What is charged.** A command landing in turn-based combat carries a `DescentCharge` bound to the ordering unit
+  and its turn (the live `TurnController`; `CombatController.StartTurn` constructs one per turn). The controller
+  settles it exactly once, when its own restore write puts the ground value in the carrier: in the command, or on a
+  later frame after a write that threw (stored then threw, or threw before storing). It is spent only while that same
+  turn of that same unit is current; completed after the turn ended, it charges no turn (`Forfeited`, reported as a
+  `charge-forfeited` event). A prevented descent (another writer, the entity gone) cancels it. Until the outcome is
+  known the command reports `Pending`, not done. Emergency release (the switch to real time, disable, unload, the
+  API's `Land`) is free.
 - **Ground hazards.** Area-effect membership (`AreaEffectEntityData.ShouldUnitBeInside`) uses a cylinder 100 m tall,
   so a raised unit is "inside" every floor effect below it. `GroundHazardGuard` (a postfix) answers "outside" for a
   unit Flight holds airborne, but only for the area blueprints named in `GroundHazards` (pinned by GUID from the

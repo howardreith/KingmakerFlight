@@ -124,7 +124,7 @@ namespace KingmakerFlight.Native
         private static string Describe(ControlResult result)
         {
             if (!result.Accepted) return "cannot " + (result.Action == "altitude" ? "change altitude" : result.Action) + ": " + result.Refusal + ".";
-            if (result.Action == "land") return result.Altitude.HasValue ? "landing..." : "landed.";
+            if (result.Action == "land") return result.Pending ? "landing..." : "landed.";
             return "flying at " + result.Altitude.GetValueOrDefault().ToString("0.0") + " m.";
         }
 

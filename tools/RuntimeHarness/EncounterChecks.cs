@@ -27,10 +27,50 @@ namespace KingmakerFlight.RuntimeHarness
 
         public float? InitiatorY;
         public float? TargetY;
+
+        /// <summary>Each unit's height above the ground directly below it when the rule fired (position minus a ground raycast).</summary>
+        public float? InitiatorAboveGround;
+        public float? TargetAboveGround;
+
         public int Frame;
 
-        /// <summary>A record with everything a legality verdict needs.</summary>
-        public bool Complete => InitiatorId != null && TargetId != null && Ranged.HasValue && MechanicsDistance.HasValue && ReachRadius.HasValue;
+        /// <summary>
+        /// The diagnostic reads that threw while this event was recorded (null when none did). The event was received
+        /// and is kept: an observer failure leaves the record incomplete, never absent.
+        /// </summary>
+        public string ObservationError;
+
+        /// <summary>Both units of the event are known.</summary>
+        public bool IdentityKnown => InitiatorId != null && TargetId != null;
+
+        /// <summary>A record with everything a legality verdict needs, every read having succeeded.</summary>
+        public bool Complete => ObservationError == null && IdentityKnown && Ranged.HasValue && MechanicsDistance.HasValue && ReachRadius.HasValue
+            && SightClear.HasValue && InitiatorAboveGround.HasValue && TargetAboveGround.HasValue;
+    }
+
+    /// <summary>
+    /// The diagnostic reads for one observed event, each isolated: a read that throws leaves its field null and is named
+    /// in <see cref="Errors"/>, so the event is still recorded (as incomplete) instead of being lost.
+    /// </summary>
+    public sealed class ObservationReads
+    {
+        private readonly List<string> errors = new List<string>();
+
+        public T Read<T>(string field, Func<T> read)
+        {
+            try
+            {
+                return read();
+            }
+            catch (Exception exception)
+            {
+                errors.Add(field + ": " + exception.GetType().Name + ": " + exception.Message);
+                return default(T);
+            }
+        }
+
+        /// <summary>The failed reads, or null when every read succeeded.</summary>
+        public string Errors => errors.Count == 0 ? null : string.Join("; ", errors.ToArray());
     }
 
     /// <summary>One attack the product refused for vertical reach, identified by both units and the command.</summary>
@@ -52,6 +92,10 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>Whether the attempt is meant to use a ranged weapon (true) or a melee weapon (false).</summary>
         public bool ExpectRanged;
+
+        /// <summary>The airborne flyer taking part (attacker or target) and its intended height above the ground.</summary>
+        public string FlyerId;
+        public float? FlyerAltitude;
 
         public bool Finished;
         public string Result;
@@ -81,26 +125,54 @@ namespace KingmakerFlight.RuntimeHarness
             attempt?.Refusals?.Where(r => r != null && r.AttackerId == attempt.AttackerId && r.TargetId == attempt.TargetId && r.CommandId == attempt.CommandId)
             ?? Enumerable.Empty<RefusalRecord>();
 
+        /// <summary>How far the flyer's measured height at the event may be from its intended altitude (surveyed level ground).</summary>
+        public const float AltitudeTolerance = 0.25f;
+
+        /// <summary>The named flyer's height above the ground at the event, when it is one of the two units.</summary>
+        public static float? FlyerAboveGround(AttackRuleRecord rule, string flyerId) =>
+            rule == null || flyerId == null ? null : rule.InitiatorId == flyerId ? rule.InitiatorAboveGround : rule.TargetId == flyerId ? rule.TargetAboveGround : null;
+
         /// <summary>
-        /// A legal attack was made: the command finished, at least one complete attack rule of this attacker on this
-        /// target fired with the expected weapon kind and within the weapon's reach by the engine's distance, and the
-        /// product refused nothing for this command. Hit or miss does not matter.
+        /// One rule shows a legal attack of the expected kind at the intended height: complete; the expected weapon kind;
+        /// within the weapon's reach by the engine's distance; clear native sight for a ranged attack; and the named
+        /// flyer, one of the two units, measured within <see cref="AltitudeTolerance"/> of its intended altitude at the
+        /// event.
+        /// </summary>
+        public static bool Legal(AttackRuleRecord rule, bool expectRanged, string flyerId, float? flyerAltitude)
+        {
+            if (rule == null || !rule.Complete || rule.Ranged != expectRanged || rule.MechanicsDistance.Value > rule.ReachRadius.Value + 1e-3f) return false;
+            if (expectRanged && rule.SightClear != true) return false;
+            float? height = FlyerAboveGround(rule, flyerId);
+            return flyerAltitude.HasValue && height.HasValue && Math.Abs(height.Value - flyerAltitude.Value) <= AltitudeTolerance;
+        }
+
+        /// <summary>
+        /// A legal attack was made: the command finished, at least one attack rule of this attacker on this target is
+        /// <see cref="Legal"/> at the attempt's intended flyer altitude, and the product refused nothing for this
+        /// command. Hit or miss does not matter. An incomplete record proves nothing.
         /// </summary>
         public static bool AttackMade(AttackAttempt attempt)
         {
             if (attempt == null || !attempt.Finished || MatchingRefusals(attempt).Any()) return false;
-            return Matching(attempt).Any(r => r.Complete && r.Ranged == attempt.ExpectRanged && r.MechanicsDistance.Value <= r.ReachRadius.Value + 1e-3f);
+            return Matching(attempt).Any(r => Legal(r, attempt.ExpectRanged, attempt.FlyerId, attempt.FlyerAltitude));
         }
 
         /// <summary>
+        /// Every attack event in the window was observed well enough to identify both units: only then can the absence
+        /// of a pair's attack be concluded. An event whose units could not be read might have been that attack.
+        /// </summary>
+        public static bool EveryEventIdentified(IEnumerable<AttackRuleRecord> rules) => rules != null && rules.All(r => r != null && r.IdentityKnown);
+
+        /// <summary>
         /// A melee attack the product refused: one refusal for this attacker, target and command, no attack rule of
-        /// this pair, the command ended interrupted, and the attacker never moved further than the tolerance (sampled
+        /// this pair, every attack event during the command identified (an unreadable event could have been this
+        /// pair's), the command ended interrupted, and the attacker never moved further than the tolerance (sampled
         /// every frame of the command). A missing displacement measurement is not a pass.
         /// </summary>
         public static bool MeleeRefused(AttackAttempt attempt, float tolerance)
         {
             if (attempt == null || attempt.ExpectRanged || !attempt.Finished || attempt.Result != "Interrupt") return false;
-            if (MatchingRefusals(attempt).Count() != 1 || Matching(attempt).Any()) return false;
+            if (MatchingRefusals(attempt).Count() != 1 || Matching(attempt).Any() || !EveryEventIdentified(attempt.Rules)) return false;
             return attempt.MaxHorizontalDisplacement.HasValue && attempt.MaxHorizontalDisplacement.Value < tolerance;
         }
     }
