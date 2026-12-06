@@ -136,7 +136,10 @@ namespace KingmakerFlight.RuntimeHarness
             offSummary["positionsSame"] = positionsSame;
             Check("hover: switching the stance off changes the legs but not the entity, view, carrier or owned altitude",
                 off.Count >= 5 && positionsSame && carriers.Count == 1 && carriers[0] == (FlightBits(HoverAltitude) ^ 1) /* the product's marked carrier: the lowest bit flipped */
-                && off.All(x => F(x["ownedAltitude"]) == HoverAltitude) && MinOf(idle, "feetClearance") > MinOf(off, "feetClearance") + 0.03f, offSummary);
+                && off.All(x => F(x["ownedAltitude"]) == HoverAltitude) // The legs differ (run 20261206T213023Z: the feet's height gain alone, 2.8 cm, varies with the idle breathing): knees
+                // bent at least 10 degrees beyond any stance-off frame, feet trailing at least 10 cm further back, and the feet no lower.
+                && MinOf(idle, "kneeBendDegrees") >= MaxOf(off, "kneeBendDegrees") + 10f && MaxOf(idle, "footForward") <= MinOf(off, "footForward") - 0.1f
+                && MinOf(idle, "feetClearance") >= MaxOf(off, "feetClearance"), offSummary);
             yield return Seconds(0.5f);
 
             // 5. Horizontal travel at 0.5 m: the legs hold the stance instead of walking.
