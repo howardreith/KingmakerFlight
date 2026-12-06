@@ -175,7 +175,7 @@ namespace KingmakerFlight.RuntimeHarness
                         float budgetBefore = flyer.CombatState.Cooldown.MoveAction;
                         tbMove = new MoveRecord
                         {
-                            Dispatched = true, InCombatAtDispatch = Game.Instance.Player.IsInCombat,
+                            Dispatched = true, InCombatAtDispatch = Game.Instance.Player.IsInCombat, ControlLockedAtDispatch = Game.Instance.CutsceneLock,
                             TurnBasedAtDispatch = CombatController.IsInTurnBasedCombat() && CurrentTurn == turn && turn.Unit == flyer,
                             Commanded = HorizontalDistance(tbStart, tbDestination),
                         };
@@ -205,16 +205,29 @@ namespace KingmakerFlight.RuntimeHarness
                 postMove = new MoveRecord { Dispatched = false, InCombatAtDispatch = Game.Instance.Player.IsInCombat };
                 if (combatEnded)
                 {
-                    // Issued only once combat has ended: the claim is control after combat. The game's own end-of-combat
-                    // handling runs on the following frames; run 20261206T162857Z issued the order at once and it ended
-                    // "Interrupt" 0.15 m short, with Flight owning nothing. The order now waits 2 s, and every frame of it
-                    // records the flyer's commands and the units near it.
-                    yield return Seconds(2f);
+                    // Issued only once combat has ended and the game has handed control back: in runs
+                    // 20261206T162857Z, T163455Z and T164350Z a ThornRiverCamp cutscene took the controls a few seconds
+                    // after combat ended (CommandLockControls, which interrupts every unit command), so the order ended
+                    // "Interrupt" short of its destination with Flight owning nothing. The order now waits at least 2 s
+                    // and until no cutscene has held the controls for 3 s (at most 40 s), and records that wait.
+                    float settled = 0f, lockedSeconds = 0f, waitedForControl = 0f;
+                    bool lockSeen = false;
+                    while (waitedForControl < 40f && (waitedForControl < 2f || settled < 3f))
+                    {
+                        bool locked = Game.Instance.CutsceneLock;
+                        lockSeen |= locked;
+                        if (locked) { lockedSeconds += 0.1f; settled = 0f; } else settled += 0.1f;
+                        waitedForControl += 0.1f;
+                        yield return new WaitForSecondsRealtime(0.1f);
+                    }
+
+                    flyer4["controlWait"] = new JObject { ["seconds"] = waitedForControl, ["cutsceneLockSeen"] = lockSeen, ["lockedSeconds"] = lockedSeconds, ["unlockedFor"] = settled };
                     Vector3 start = flyer.Position;
                     Vector3 destination = ObstacleAnalyzer.GetNearestNode(start + flyer.View.transform.right * 2f).clampedPosition;
                     var order = new UnitMoveTo(destination, MoveApproach);
                     postMove.Dispatched = true;
                     postMove.InCombatAtDispatch = Game.Instance.Player.IsInCombat;
+                    postMove.ControlLockedAtDispatch = Game.Instance.CutsceneLock;
                     postMove.TurnBasedAtDispatch = CombatController.IsInTurnBasedCombat();
                     postMove.Commanded = HorizontalDistance(start, destination);
                     var trace = new JArray();
@@ -233,7 +246,7 @@ namespace KingmakerFlight.RuntimeHarness
                     JObject after = NativeProbe.Unit(flyer, product);
                     FinishMove(postMove, order, flyer, start, destination, after);
                     flyer4["move"] = MoveJson(postMove, after);
-                    flyer4["move"]["settleSeconds"] = 2f;
+                    flyer4["move"]["controlLockedAtDispatch"] = postMove.ControlLockedAtDispatch;
                     flyer4["move"]["frames"] = trace;
                     flyer4["move"]["interruptedBy"] = interrupts;
                 }

@@ -158,7 +158,7 @@ namespace KingmakerFlight.Tests
 
         private static MoveRecord Move(bool inCombat, float commanded = 2f, float travelled = 2f, float toDestination = 0.1f) => new MoveRecord
         {
-            Dispatched = true, InCombatAtDispatch = inCombat, TurnBasedAtDispatch = inCombat, Commanded = commanded, Travelled = travelled,
+            Dispatched = true, InCombatAtDispatch = inCombat, TurnBasedAtDispatch = inCombat, ControlLockedAtDispatch = false, Commanded = commanded, Travelled = travelled,
             Finished = true, Result = "Success", DistanceToDestination = toDestination, Grounded = true, OwnedRecords = 0, OwnedAltitude = null,
         };
 
@@ -201,6 +201,12 @@ namespace KingmakerFlight.Tests
             realTime.TurnBasedAtDispatch = false;
             Assert.True(!EncounterCompletionChecks.MoveArrived(realTime, true, 0.45f), "in combat but not on the flyer's turn-based turn");
             Assert.True(EncounterCompletionChecks.MoveArrived(Move(true), true, 0.45f), "in turn-based combat as claimed");
+            MoveRecord locked = Move(false);
+            locked.ControlLockedAtDispatch = true;
+            Assert.True(!EncounterCompletionChecks.MoveArrived(locked, false, 0.45f), "issued while a cutscene held the controls");
+            MoveRecord unknownLock = Move(false);
+            unknownLock.ControlLockedAtDispatch = null;
+            Assert.True(!EncounterCompletionChecks.MoveArrived(unknownLock, false, 0.45f), "the control lock was not read");
         }
 
         public static void AnAttackCountsOnlyWhenTheCommandCompletedWithItsRuleInsideIt()

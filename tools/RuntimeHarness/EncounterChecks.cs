@@ -299,6 +299,9 @@ namespace KingmakerFlight.RuntimeHarness
         public bool? InCombatAtDispatch;
         public bool? TurnBasedAtDispatch;
 
+        /// <summary>A cutscene held the game's controls (Game.CutsceneLock) when the order was issued.</summary>
+        public bool? ControlLockedAtDispatch;
+
         /// <summary>Horizontal distance from the start to the commanded destination (after snapping to the navigation grid).</summary>
         public float? Commanded;
 
@@ -457,12 +460,14 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>
         /// A move order arrived as claimed: issued, in the stated combat state at dispatch (in turn-based combat, or out of
         /// combat), commanded at least <see cref="MinMoveDistance"/> from the start and travelled that far, finished
-        /// successfully within the arrival tolerance of its destination, on the ground, with Flight owning nothing.
+        /// successfully within the arrival tolerance of its destination, on the ground, with Flight owning nothing. The
+        /// controls must have been the player's at dispatch (no cutscene lock).
         /// </summary>
         public static bool MoveArrived(MoveRecord move, bool inTurnBasedCombat, float arrivalTolerance)
         {
             if (move == null || !move.Dispatched) return false;
-            bool state = inTurnBasedCombat ? move.InCombatAtDispatch == true && move.TurnBasedAtDispatch == true : move.InCombatAtDispatch == false;
+            bool state = (inTurnBasedCombat ? move.InCombatAtDispatch == true && move.TurnBasedAtDispatch == true : move.InCombatAtDispatch == false)
+                && move.ControlLockedAtDispatch == false;
             return state && move.Commanded.HasValue && move.Commanded.Value >= MinMoveDistance && move.Travelled.HasValue && move.Travelled.Value >= MinMoveDistance
                 && move.Finished && move.Result == "Success" && move.DistanceToDestination.HasValue && move.DistanceToDestination.Value <= arrivalTolerance
                 && move.Grounded && move.OwnedRecords == 0 && !move.OwnedAltitude.HasValue;
