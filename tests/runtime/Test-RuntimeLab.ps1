@@ -1781,7 +1781,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             for ($i = 0; $i -lt $script:WingsSourceGuids.Count; $i++) {
                 if ($i -eq $skip) { continue }
                 $g = $script:WingsSourceGuids[$i]
-                $list += [pscustomobject]@{ guid = $g; name = $script:WingsSourceNames[$g]; surveyName = $script:WingsSourceNames[$g]; surveyType = 'BlueprintBuff'; verdict = 'ok'; independentMatch = $true
+                $list += [pscustomobject]@{ guid = $g; name = $script:WingsSourceNames[$g]; surveyName = $script:WingsSourceNames[$g]; surveyType = 'BlueprintBuff'; surveyExactType = $true; verdict = 'ok'; independentMatch = $true
                     signatures = @($script:WingsGraph); independentSignatures = @($script:WingsGraph); objectsWithGuid = 1; canonicalObject = $true }
             }
             return $list
@@ -1813,6 +1813,10 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         $wrapped = New-Sources; $wrapped[10].canonicalObject = @($true); $wrapped[11].objectsWithGuid = @(1)
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $wrapped) $ok $clean).passed) 'one-element arrays passed as a flag and a count'
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey (New-Sources) 49999.9) $ok $clean).passed) 'a fractional scan count passed'
+        $subclass = New-Sources; $subclass[5].surveyExactType = $false
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $subclass) $ok $clean).passed) 'a same-named subclass of BlueprintBuff passed'
+        $nullRow = New-Survey (New-Sources); $nullRow.sourceSurvey.registry.sources = @($nullRow.sourceSurvey.registry.sources) + @($null)
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $nullRow $ok $clean).passed) 'an extra null source row passed'
         $wrongType = New-Sources; $wrongType[12].surveyType = 'BlueprintFeature'
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $wrongType) $ok $clean).passed) 'a row the survey saw as another type passed'
         $notReady = New-Survey (New-Sources); $notReady.sourceSurvey.registry.ready = $false

@@ -1428,7 +1428,10 @@ function Get-SourceSurveyProblems($Result) {
     if (-not ($ready -is [bool]) -or -not $ready) { $problems += 'source survey: the product did not report every source resolved (ready is not the Boolean true)' }
     $crossChecked = Get-RawProperty $registry 'crossChecked'
     if (-not ($crossChecked -is [int] -or $crossChecked -is [long]) -or $crossChecked -ne $script:WingsSourceGuids.Count) { $problems += "source survey: crossChecked is '$crossChecked', expected $($script:WingsSourceGuids.Count)" }
-    $sources = @(Get-OptionalValue $survey @('registry', 'sources') | Where-Object { $null -ne $_ })
+    $rawValue = Get-RawProperty $registry 'sources'
+    $rawSources = if ($null -eq $rawValue) { @() } else { @($rawValue | ForEach-Object { $_ }) }
+    if (@($rawSources | Where-Object { $null -eq $_ }).Count -gt 0) { $problems += 'source survey: a source row is null' }
+    $sources = @($rawSources | Where-Object { $null -ne $_ })
     if ($sources.Count -ne $script:WingsSourceGuids.Count) { $problems += "source survey reports $($sources.Count) sources, expected $($script:WingsSourceGuids.Count)" }
     foreach ($guid in $script:WingsSourceGuids) {
         $entry = @($sources | Where-Object { $g = Get-RawProperty $_ 'guid'; $g -is [string] -and $g -ceq $guid })
@@ -1443,6 +1446,8 @@ function Get-SourceSurveyProblems($Result) {
         }
         $type = Get-RawProperty $e 'surveyType'
         if (-not ($type -is [string]) -or $type -cne 'BlueprintBuff') { $problems += "source survey: $guid surveyType is '$type', not BlueprintBuff" }
+        $exact = Get-RawProperty $e 'surveyExactType'
+        if (-not ($exact -is [bool]) -or -not $exact) { $problems += "source survey: $guid is not the game's exact BlueprintBuff type (surveyExactType '$exact')" }
         # Exact types as parsed, not PowerShell's coercions or array unwrapping: a Boolean true, an integer count of 1.
         foreach ($flag in @('independentMatch', 'canonicalObject')) {
             $value = Get-RawProperty $e $flag
