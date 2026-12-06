@@ -92,6 +92,20 @@ namespace KingmakerFlight.Tests
             Assert.Equal(HoverPose.FoldedThighForwardDegrees, HoverPose.FoldedThighForward(0.45f, 0.45f), "equal lengths keep the full fold");
         }
 
+        public static void UnusualProportionsTrailAtEveryFold()
+        {
+            var hip = new PoseVector(0.1f, 1.4f, 0f);
+            foreach (float[] lengths in new[] { new[] { 0.55f, 0.14f }, new[] { 0.50f, 0.40f }, new[] { 0.45f, 0.45f } })
+                foreach (float fold in new[] { 0f, 0.25f, 0.5f, 0.75f, 1f })
+                {
+                    LegTargets t = HoverPose.Targets(hip, Up, Forward, Right, lengths[0], lengths[1], 1f, fold);
+                    Assert.True(t.Foot.Z <= hip.Z - HoverPose.MinFoldedTrail + 1e-4f,
+                        "the foot trails the hip (" + lengths[0] + "/" + lengths[1] + " at fold " + fold + "): " + (t.Foot.Z - hip.Z));
+                }
+
+            Assert.Equal(HoverPose.ThighForwardDegrees, HoverPose.ThighForwardAt(0f, 0.45f, 0.45f), "equal legs keep the relaxed tilt");
+        }
+
         public static void FoldingRaisesTheFeet()
         {
             var hip = new PoseVector(0.1f, 2f, 0f);

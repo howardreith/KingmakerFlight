@@ -170,7 +170,14 @@ namespace KingmakerFlight.RuntimeHarness
             stages.Add(new JObject { ["label"] = "hover-travel", ["summary"] = travelSummary });
             // Each direction separately, on the frames captured while that move ran: the stance (bent knees, trailing feet)
             // held throughout, both moves succeeded and the flyer came back.
-            Func<List<JObject>, bool> stanceHeld = leg => leg.Count >= 5 && leg.All(x => (bool?)x["valid"] == true && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f
+            // Only frames that show horizontal motion (the flyer moved at least 1 cm since the previous captured frame) are
+            // credited, at least five per direction, and the stance must hold on all of that direction's frames.
+            Func<List<JObject>, int> moving = leg => Enumerable.Range(1, Math.Max(0, leg.Count - 1)).Count(i =>
+                leg[i]["entityX"] != null && leg[i - 1]["entityX"] != null
+                && Math.Sqrt(Math.Pow((float)leg[i]["entityX"] - (float)leg[i - 1]["entityX"], 2) + Math.Pow((float)leg[i]["entityZ"] - (float)leg[i - 1]["entityZ"], 2)) >= 0.01);
+            travelSummary["movingSamplesOut"] = moving(travelOut);
+            travelSummary["movingSamplesBack"] = moving(travelBack);
+            Func<List<JObject>, bool> stanceHeld = leg => moving(leg) >= 5 && leg.All(x => (bool?)x["valid"] == true && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f
                 && F(x["feetClearance"]) >= FeetClearMinimum && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.05f));
             Check("hover: travelling 3 m out and back at 0.5 m the legs keep the stance in each direction (bent, trailing, feet clear, no walk cycle in position, roll or ankle) and the flyer stays at 0.5 m",
                 move.IsFinished && back.IsFinished && move.Result.ToString() == "Success" && back.Result.ToString() == "Success" && outward >= 2f && returned <= 0.5f
@@ -337,8 +344,8 @@ namespace KingmakerFlight.RuntimeHarness
                 && (long)neutral["poseAtReachOnHigh"]["rigFrames"] > (long)neutral["poseAtReachOnLow"]["rigFrames"]
                 && new[] { "poseAtReachOffLow", "poseAtReachOffHigh" }.All(k => st(k).Contains("enabled=False") && !((string)neutral[k]["ownership"] ?? "").Contains(":owned"))
                 && (long)neutral["poseAtReachOffHigh"]["rigFrames"] == (long)neutral["poseAtReachOffLow"]["rigFrames"]
-                && new[] { "poseAtReachOnLow", "poseAtReachOffLow" }.All(k => (float?)neutral[k]["ownedAltitude"] == HoverAltitude)
-                && new[] { "poseAtReachOnHigh", "poseAtReachOffHigh" }.All(k => (float?)neutral[k]["ownedAltitude"] == HoverAltitude + 1f);
+                && new[] { "poseAtReachOnLow", "poseAtReachOffLow" }.All(k => (float?)neutral[k]["ownedAltitude"] == HoverAltitude && Near((float?)neutral[k]["entityAboveGround"], HoverAltitude, 0.02f))
+                && new[] { "poseAtReachOnHigh", "poseAtReachOffHigh" }.All(k => (float?)neutral[k]["ownedAltitude"] == HoverAltitude + 1f && Near((float?)neutral[k]["entityAboveGround"], HoverAltitude + 1f, 0.02f)); // the entity measured at the claimed height
             neutral["stanceToggled"] = stanceToggled;
             neutral["reachDistanceWithStance"] = reachOn;
             neutral["reachDistanceWithoutStance"] = reachOff;

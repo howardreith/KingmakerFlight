@@ -81,8 +81,7 @@ namespace KingmakerFlight.Core
         {
             float k = fold <= 0f ? 0f : fold >= 1f ? 1f : fold;
             PoseVector down = up * -1f;
-            float thighFolded = FoldedThighForward(thighLength, shinLength);
-            PoseVector thighDirection = Direction(down, forward, right, ThighForwardDegrees + (thighFolded - ThighForwardDegrees) * k, side * SpreadDegrees);
+            PoseVector thighDirection = Direction(down, forward, right, ThighForwardAt(k, thighLength, shinLength), side * SpreadDegrees);
             PoseVector knee = hip + thighDirection * thighLength;
             PoseVector shinDirection = Direction(down, forward, right, -(ShinBackDegrees + (FoldedShinBackDegrees - ShinBackDegrees) * k), side * SpreadDegrees);
             return new LegTargets(knee, knee + shinDirection * shinLength);
@@ -96,12 +95,22 @@ namespace KingmakerFlight.Core
         /// when a long thigh over a short shin would otherwise bring the feet ahead of the hips (the knee's forward reach
         /// may not exceed the shin's backward reach less <see cref="MinFoldedTrail"/>), below the relaxed tilt if need be.
         /// </summary>
-        public static float FoldedThighForward(float thighLength, float shinLength)
+        public static float FoldedThighForward(float thighLength, float shinLength) => ThighForwardAt(1f, thighLength, shinLength);
+
+        /// <summary>
+        /// The thigh's forward tilt at a fold (0 relaxed, 1 full) for these bone lengths: the stance's tilt for that fold,
+        /// capped at every fold so the knee's forward reach never exceeds the shin's backward reach less
+        /// <see cref="MinFoldedTrail"/> (Codex round 7: a 0.55 m thigh over a 0.14 m shin put the relaxed foot 7 cm ahead).
+        /// </summary>
+        public static float ThighForwardAt(float fold, float thighLength, float shinLength)
         {
-            if (thighLength <= 1e-4f) return FoldedThighForwardDegrees;
-            double back = shinLength * Math.Sin(FoldedShinBackDegrees * Math.PI / 180.0) - MinFoldedTrail;
+            float k = fold <= 0f ? 0f : fold >= 1f ? 1f : fold;
+            double wanted = ThighForwardDegrees + (FoldedThighForwardDegrees - ThighForwardDegrees) * k;
+            if (thighLength <= 1e-4f) return (float)wanted;
+            double shinBack = ShinBackDegrees + (FoldedShinBackDegrees - ShinBackDegrees) * k;
+            double back = shinLength * Math.Sin(shinBack * Math.PI / 180.0) - MinFoldedTrail;
             double limit = back <= 0 ? 0 : back >= thighLength ? 90 : Math.Asin(back / thighLength) * 180.0 / Math.PI;
-            return (float)Math.Max(0.0, Math.Min(FoldedThighForwardDegrees, limit)); // below the relaxed tilt when the proportions need it
+            return (float)Math.Max(0.0, Math.Min(wanted, limit));
         }
 
         /// <summary>

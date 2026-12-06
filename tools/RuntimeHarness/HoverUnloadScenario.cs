@@ -97,6 +97,9 @@ namespace KingmakerFlight.RuntimeHarness
             Quaternion foreign = bones[1].localRotation; // as stored (run 20261206T231420Z: the assigned value reads back normalised)
             string ownership = product.HoverPoseBoneOwnership(flyer);
             json["ownershipBeforeUnload"] = ownership;
+            // The injected value is distinct from both the base and the posed rotation, and the product sees it as changed.
+            bool foreignDistinct = !Same(foreign, baseRotations[1]) && !Same(foreign, posed[1]) && (ownership ?? "").Split(',').Contains(UnloadLegBones[1] + ":changed");
+            json["foreignDistinct"] = foreignDistinct;
             Quaternion[] beforeUnload = bones.Select(b => b.localRotation).ToArray();
             var unload = new JObject { ["callback"] = product.UnloadCallbackName, ["rigsBefore"] = product.HoverPoseRigs, ["frameBefore"] = Time.frameCount };
             json["unloadCall"] = unload;
@@ -135,7 +138,7 @@ namespace KingmakerFlight.RuntimeHarness
             bool foreignKept = !Owned(ownership, UnloadLegBones[1]) && Same(after[1], foreign);
             Check("hover unload: the product's unload, with no animation tick after the stance was applied, restored the five still-owned leg and foot rotations to the controlled animator's rotations exactly, kept the separately changed one, and tracks no rig",
                 animators.Count > 0 && posedDiffers && allOwned && unloadFirstReturned == true && (int)unload["frameAfter"] == (int)unload["frameBefore"]
-                && ownedRestored && foreignKept && product.HoverPoseRigs == 0, json);
+                && foreignDistinct && ownedRestored && foreignKept && product.HoverPoseRigs == 0, json);
         }
 
         /// <summary>
