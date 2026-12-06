@@ -1470,6 +1470,7 @@ $script:RequiredChecks = @{
         'encounter: the flyer climbs to 5 m on its turn' = 1; 'encounter: each enemy completed its own turns after the climb' = 1
         'encounter: each enemy acted after the climb' = 1; 'encounter: an enemy attack was observed after the climb' = 1
         'encounter: landing by the controls command restored the ground' = 1; 'encounter: after landing, a turn-based move order on a forced path arrives on the ground in combat' = 1; 'encounter: after landing, once combat ended, an ordinary move order arrives' = 1
+        'encounter: at 5 m, on its own turn, the flyer travelled horizontally with its displayed and mechanical heights at 5 m throughout' = 1
     }
     's02-reach-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -1509,6 +1510,7 @@ $script:RequiredChecks = @{
         'encounter: the flyer climbs to 5 m on its turn' = 1; 'encounter: each enemy completed its own turns after the climb' = 1
         'encounter: each enemy acted after the climb' = 1; 'encounter: an enemy attack was observed after the climb' = 1
         'encounter: landing by the controls command restored the ground' = 1; 'encounter: after landing, a turn-based move order on a forced path arrives on the ground in combat' = 1; 'encounter: after landing, once combat ended, an ordinary move order arrives' = 1
+        'encounter: at 5 m, on its own turn, the flyer travelled horizontally with its displayed and mechanical heights at 5 m throughout' = 1
     }
     's01b-controls' = [ordered]@{
         'product carrier write hook ready' = 1

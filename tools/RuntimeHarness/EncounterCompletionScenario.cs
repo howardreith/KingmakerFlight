@@ -205,19 +205,34 @@ namespace KingmakerFlight.RuntimeHarness
                 postMove = new MoveRecord { Dispatched = false, InCombatAtDispatch = Game.Instance.Player.IsInCombat };
                 if (combatEnded)
                 {
-                    // Issued only once combat has ended: the claim is control after combat.
+                    // Issued only once combat has ended: the claim is control after combat. The game's own end-of-combat
+                    // handling runs on the following frames; run 20261206T162857Z issued the order at once and it ended
+                    // "Interrupt" 0.15 m short, with Flight owning nothing. The order now waits 2 s, and every frame of it
+                    // records the flyer's commands and the units near it.
+                    yield return Seconds(2f);
                     Vector3 start = flyer.Position;
                     Vector3 destination = ObstacleAnalyzer.GetNearestNode(start + flyer.View.transform.right * 2f).clampedPosition;
                     var order = new UnitMoveTo(destination, MoveApproach);
                     postMove.Dispatched = true;
+                    postMove.InCombatAtDispatch = Game.Instance.Player.IsInCombat;
                     postMove.TurnBasedAtDispatch = CombatController.IsInTurnBasedCombat();
                     postMove.Commanded = HorizontalDistance(start, destination);
+                    var trace = new JArray();
                     flyer.Commands.Run(order);
-                    for (float w = 0f; w < 8f && !order.IsFinished; w += Time.unscaledDeltaTime) yield return null;
+                    float w = 0f;
+                    for (; w < 8f && !order.IsFinished; w += Time.unscaledDeltaTime)
+                    {
+                        if (trace.Count < 400) trace.Add(MoveFrame(flyer, order, w));
+                        yield return null;
+                    }
+
+                    trace.Add(MoveFrame(flyer, order, w));
                     yield return Seconds(0.5f);
                     JObject after = NativeProbe.Unit(flyer, product);
                     FinishMove(postMove, order, flyer, start, destination, after);
                     flyer4["move"] = MoveJson(postMove, after);
+                    flyer4["move"]["settleSeconds"] = 2f;
+                    flyer4["move"]["frames"] = trace;
                 }
                 else
                 {
@@ -232,7 +247,7 @@ namespace KingmakerFlight.RuntimeHarness
             bool heights = EncounterCompletionChecks.HeightsThroughAttack(samples, flyerRule, flyer.UniqueId, melee.UniqueId, false,
                 F(flyerRuleJson?["initiatorGround"]), F(flyerRuleJson?["initiatorViewY"]), ReachAltitudeIn, MinHeightSamples);
             bool inWindow = EncounterCompletionChecks.AttackCompletedInWindow((bool?)flyer1["completed"] == true, (int?)flyer1["matchesInWindow"] ?? 0, (int?)flyer1["matchesAfterCompletion"] ?? 1);
-            Check("encounter: the flyer's melee attack at 3 m completed with its rule inside the command, and its displayed and mechanical heights agree through it",
+            Check("encounter: the flyer's melee attack at 3 m is made and its displayed and mechanical heights agree through it (the command completed, with its rule inside the command)",
                 inWindow && heights && EncounterCompletionChecks.AttackLegal(flyerRule), flyer1);
             Check("encounter: at 3 m the warrior's own AI attacked the airborne flyer, legally (melee, in reach, flyer measured at 3 m)",
                 EncounterCompletionChecks.AiAttackedFlyerInReach(enemyTurns, melee.UniqueId, flyer.UniqueId, ReachAltitudeIn), enemyJson);
@@ -252,9 +267,9 @@ namespace KingmakerFlight.RuntimeHarness
                 EncounterCompletionChecks.LandedAndReleased(landing != null && landing.Accepted,
                     ScenarioChecks.Grounded(F(flyer3["afterLanding"]?["flyHeight"]), F(flyer3["afterLanding"]?["entityAboveSurface"])),
                     (float?)flyer3["ownedAltitudeAtLanding"], (int?)flyer3["ownedRecordsAtLanding"]), flyer3);
-            Check("encounter: after landing, on the flyer's turn in turn-based combat, a move order on a forced path travels and arrives on the ground",
+            Check("encounter: after landing, a turn-based move order on a forced path arrives on the ground in combat (issued on the flyer's turn, at least 1 m commanded and travelled)",
                 EncounterCompletionChecks.MoveArrived(tbMove, true, MoveArrivalTolerance), flyer4["turnBasedMove"]);
-            Check("encounter: after landing, once combat ended, an ordinary move order travels and arrives on the ground",
+            Check("encounter: after landing, once combat ended, an ordinary move order arrives on the ground (issued only after combat ended, at least 1 m commanded and travelled)",
                 EncounterCompletionChecks.MoveArrived(postMove, false, MoveArrivalTolerance), flyer4["move"]);
         }
 
@@ -457,6 +472,16 @@ namespace KingmakerFlight.RuntimeHarness
             into["move"] = json;
             observed(move, samples);
         }
+
+        /// <summary>One frame of a move order: its state, the unit's commands, and any unit within 4 m (diagnostics only).</summary>
+        private static JObject MoveFrame(UnitEntityData unit, UnitMoveTo order, float t) => new JObject
+        {
+            ["t"] = Math.Round(t, 3), ["frame"] = Time.frameCount, ["finished"] = order.IsFinished, ["result"] = order.Result.ToString(),
+            ["position"] = NativeProbe.V(unit.Position), ["moving"] = unit.View != null && unit.View.MovementAgent.IsReallyMoving,
+            ["commands"] = new JArray(unit.Commands.Raw.Where(c => c != null).Select(c => c.GetType().Name + (c == order ? "*" : "") + (c.IsFinished ? ":" + c.Result : ""))),
+            ["near"] = new JArray(Game.Instance.State.Units.Where(u => u != null && u != unit && !u.Destroyed && u.IsInGame && HorizontalDistance(u.Position, unit.Position) < 4f)
+                .Select(u => u.CharacterName + "@" + HorizontalDistance(u.Position, unit.Position).ToString("0.00"))),
+        };
 
         /// <summary>Completes a ground move's record from the order and the unit's state when it ended.</summary>
         private void FinishMove(MoveRecord move, UnitMoveTo order, UnitEntityData unit, Vector3 start, Vector3 destination, JObject after)
