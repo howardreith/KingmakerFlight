@@ -65,6 +65,11 @@ namespace KingmakerFlight.RuntimeHarness
                 product.FlightSourcesReady && product.HoverPoseEnabled && !product.AllowUnsourcedFlight && wings != null && product.ActiveFlightSource(flyer) == PlayBuff, setup);
             if (wings == null) yield break;
 
+            // Reveal the fog of war around the flyer for the clips, as a cutscene does (runs 20261206T203606Z and 204146Z:
+            // the unrevealed fog hid the flyer and blacked out the clips recorded without camera follow).
+            Transform revealPoint = flyer.View.transform;
+            Kingmaker.Designers.GameHelper.AddFogOfWarRevealPoint(revealPoint);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("removeFogRevealPoint", () => Kingmaker.Designers.GameHelper.RemoveFogOfWarRevealPoint(revealPoint)));
             JObject camera = FrameCamera(flyer);
             setup["camera"] = camera;
             yield return Seconds(1.5f);
@@ -428,6 +433,7 @@ namespace KingmakerFlight.RuntimeHarness
                 s["viewY"] = unit.View.transform.position.y;
                 s["viewZ"] = unit.View.transform.position.z;
                 s["carrierBits"] = FlightBits(unit.FlyHeight);
+                s["poseStatus"] = product.HoverPoseStatus(unit);
                 // Rendered: a visible skinned body mesh (the body itself, not only an attachment such as the wings).
                 s["visible"] = unit.View.GetComponentsInChildren<SkinnedMeshRenderer>().Any(renderer => renderer.enabled && renderer.isVisible
                     && renderer.bones != null && renderer.bones.Any(b => b != null && (b.name == "L_leg" || b.name == "R_leg")));

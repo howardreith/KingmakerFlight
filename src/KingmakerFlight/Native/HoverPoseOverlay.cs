@@ -311,6 +311,7 @@ namespace KingmakerFlight.Native
                 {
                     PhysicsCheckedFrame = Time.frameCount;
                     if (PhysicalBelow(pelvis, View.transform) != null) return false;
+                    Colliders = CollidersBelow(pelvis);
                 }
 
                 return true;
@@ -391,10 +392,12 @@ namespace KingmakerFlight.Native
             }
 
             /// <summary>
-            /// Simulated physics on the root or anywhere below it, which the overlay's writes would push: every rigidbody and
-            /// joint, and every collider attached to a rigidbody (one above the pelvis would take it into a compound body), as
-            /// "transform:Type" entries (up to eight); null when there is none. Types are matched by name so the product
-            /// needs no physics-module reference.
+            /// Simulated physics on the root or anywhere below it, which the overlay's writes would push: every joint, every
+            /// rigidbody the physics engine moves (not kinematic), and every collider attached to such a rigidbody (one above
+            /// the pelvis would take it into a compound body), as "transform:Type" entries (up to eight); null when there is
+            /// none. A kinematic rigidbody follows its transform, as the animator already moves it every frame (run
+            /// 20261206T204146Z: the drawn weapon in the hand, which is under the pelvis). Types are matched by name so the
+            /// product needs no physics-module reference.
             /// </summary>
             private static string PhysicalBelow(Transform root, Transform view)
             {
@@ -404,7 +407,8 @@ namespace KingmakerFlight.Native
                 {
                     if (component == null) continue;
                     string kind = PhysicsKind(component.GetType());
-                    if (kind != "Body" && !(kind == "Collider" && AttachedToBody(component))) continue;
+                    bool simulated = kind == "Joint" || (kind == "Body" && !Kinematic(component)) || (kind == "Collider" && AttachedToSimulatedBody(component));
+                    if (!simulated) continue;
                     total++;
                     if (found.Count < 8) found.Add(component.transform.name + ":" + component.GetType().Name);
                 }
@@ -413,29 +417,41 @@ namespace KingmakerFlight.Native
             }
 
             /// <summary>
-            /// The plain colliders (attached to no rigidbody) below the pelvis, which the animator already moves with the bones every
+            /// The colliders and kinematic rigidbodies below the pelvis, which the animator already moves with the bones every
             /// frame and the stance moves with them: their count and layers, for the record (run 20261206T203606Z: the
             /// fixture's six cape colliders on its legs, torso and pelvis).
             /// </summary>
             private static string CollidersBelow(Transform root)
             {
-                int count = 0;
+                int count = 0, bodies = 0;
                 var layers = new SortedSet<string>(StringComparer.Ordinal);
                 foreach (Component component in root.GetComponentsInChildren<Component>(true))
                 {
-                    if (component == null || PhysicsKind(component.GetType()) != "Collider") continue;
+                    if (component == null) continue;
+                    string kind = PhysicsKind(component.GetType());
+                    if (kind == "Body") bodies++;
+                    if (kind != "Collider") continue;
                     count++;
                     string layer = LayerMask.LayerToName(component.gameObject.layer);
                     layers.Add(string.IsNullOrEmpty(layer) ? component.gameObject.layer.ToString() : layer);
                 }
 
-                return count == 0 ? "none" : count + " on layers " + string.Join("/", layers);
+                return (count == 0 ? "none" : count + " on layers " + string.Join("/", layers)) + "; kinematic bodies " + bodies;
             }
 
-            private static bool AttachedToBody(Component collider)
+            private static bool AttachedToSimulatedBody(Component collider)
             {
                 object body = collider.GetType().GetProperty("attachedRigidbody")?.GetValue(collider, null);
-                return body is UnityEngine.Object o ? o != null : body != null;
+                return body is Component rigidbody && rigidbody != null && !Kinematic(rigidbody);
+            }
+
+            /// <summary>A rigidbody that follows its transform (kinematic); a 2D body counts when it is not dynamic.</summary>
+            private static bool Kinematic(Component rigidbody)
+            {
+                Type type = rigidbody.GetType();
+                if (type.GetProperty("isKinematic")?.GetValue(rigidbody, null) is bool kinematic) return kinematic;
+                object bodyType = type.GetProperty("bodyType")?.GetValue(rigidbody, null);
+                return bodyType != null && bodyType.ToString() != "Dynamic";
             }
 
             private static string PhysicsKind(Type type)
@@ -443,7 +459,8 @@ namespace KingmakerFlight.Native
                 for (; type != null && type != typeof(Component); type = type.BaseType)
                 {
                     if (type.Name == "Collider" || type.Name == "Collider2D") return "Collider";
-                    if (type.Name == "Rigidbody" || type.Name == "Rigidbody2D" || type.Name == "Joint" || type.Name == "Joint2D") return "Body";
+                    if (type.Name == "Rigidbody" || type.Name == "Rigidbody2D") return "Body";
+                    if (type.Name == "Joint" || type.Name == "Joint2D") return "Joint";
                 }
 
                 return null;
