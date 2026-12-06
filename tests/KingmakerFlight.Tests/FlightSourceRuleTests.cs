@@ -202,6 +202,43 @@ namespace KingmakerFlight.Tests
             Assert.True(events[events.Count - 1].Detail.EndsWith("Landed"), "completed as Landed: " + events[events.Count - 1].Detail);
         }
 
+        public static void AConfirmedGroundStoreSettlesAndPlacesWithoutAnotherWriteWhenTheSourceEnds()
+        {
+            var events = new List<FlightEvent>();
+            FlightControls controls = NewControls(events);
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.FailWritesAfterEffect = 1; // the ground store reaches the carrier, then the write throws
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            body.FailWrites = 99; // every later setter call throws
+            int writes = body.Writes;
+            controls.OnSourceCheck((id, source) => false);
+            Assert.Equal(DescentChargeState.Settled, land.Charge.State, "settled as soon as the store is confirmed");
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "placed without another carrier write");
+            Assert.Equal(writes, body.Writes, "no further write");
+            Assert.Equal(2, budget.Spent.Count, "charged once");
+            Assert.True(events[events.Count - 1].Detail.EndsWith("Landed"), "completed as Landed: " + events[events.Count - 1].Detail);
+        }
+
+        public static void AVanishedUnitIsReleasedEvenWhileItsLostSourceLandingIsUndecided()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.FailWritesAfterEffect = 1;
+            controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            body.FailReads = 1; // undecided
+            controls.OnSourceCheck((id, source) => false);
+            body.Exists = false; // the unit vanishes while the carrier stays unreadable
+            body.FailReads = 99;
+            controls.Controller.Tick();
+            Assert.Equal(0, controls.Controller.OwnedCount, "forgotten, not held pending");
+            Assert.True(controls.Controller.ReleaseAll(ReleaseReason.Unloaded) == 0, "unload is not refused");
+        }
+
         public static void AnAchievedPaidLandingStaysLandedWhenTheSourceEndsDuringItsPlacement()
         {
             var events = new List<FlightEvent>();
