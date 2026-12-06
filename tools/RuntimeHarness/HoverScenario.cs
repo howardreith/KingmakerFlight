@@ -1,0 +1,372 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Classes;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.PubSubSystem;
+using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.ActivatableAbilities;
+using Kingmaker.UnitLogic.Commands;
+using Kingmaker.Utility;
+using Kingmaker.View;
+using Newtonsoft.Json.Linq;
+using TurnBased.Controllers;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// S03-3 native scenario ("s03-hover", run as "s03-hover-open" in the qualified open area): the hover stance, seen and
+    /// measured. The test flyer gets the vanilla Wings (as in s03-source-play), the camera is brought close beside it, and
+    /// six short clips are recorded as GIFs for visual review: grounded idle; hover idle at the lowest airborne altitude
+    /// (0.5 m); the same hover with the stance switched off (comparison); horizontal travel at 0.5 m; an attack in native
+    /// turn-based combat; and the landing back to the grounded stance. Every phase samples the rendered legs after the
+    /// stance is applied (end of frame): feet clearance above the ground, knee bend, whether the feet trail the hips,
+    /// whether the legs cycle during travel, and the entity, view, carrier and owned altitude. With the stance on and off
+    /// the scenario compares the mechanical height, the reach distance to the target and the movement charged for a 1 m
+    /// climb: the stance must change none of them.
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private const float HoverAltitude = 0.5f;
+        private const float FeetClearMinimum = 0.3f;
+
+        private IEnumerator Hover(UnitEntityData flyer, UnitEntityData ally)
+        {
+            for (float w = 0f; w < 15f && flyer.View != null && flyer.View.MovementAgent.IsReallyMoving; w += 0.1f) yield return Seconds(0.1f);
+            var setup = new JObject
+            {
+                ["sourcesReady"] = product.FlightSourcesReady, ["poseEnabled"] = product.HoverPoseEnabled, ["allowUnsourcedFlight"] = product.AllowUnsourcedFlight,
+                ["flyerHadWingsAbility"] = flyer.Descriptor.ActivatableAbilities.Enumerable.Any(a => a.Blueprint.name == PlayAbility),
+            };
+            stages.Add(new JObject { ["label"] = "hover-setup", ["setup"] = setup });
+
+            // The vanilla Wings, granted inside the isolated copy (teardown removes this exact fact), toggled on.
+            BlueprintFeature feature = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintFeature>().FirstOrDefault(b => b.name == PlayFeature);
+            Feature granted = feature == null || (bool)setup["flyerHadWingsAbility"] ? null : flyer.Descriptor.Progression.Features.AddFeature(feature, null);
+            ActivatableAbility wings = granted == null ? null : flyer.Descriptor.ActivatableAbilities.Enumerable.FirstOrDefault(a => a.Blueprint.name == PlayAbility);
+            if (granted != null)
+            {
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("removeGrantedWingsFeature", () =>
+                {
+                    if (wings != null && flyer.Descriptor.ActivatableAbilities.Enumerable.Contains(wings)) wings.IsOn = false;
+                    flyer.Descriptor.Progression.Features.RemoveFact(granted);
+                }));
+            }
+
+            if (wings != null) wings.IsOn = true;
+            yield return Seconds(1f);
+            setup["source"] = product.ActiveFlightSource(flyer);
+            Check("hover setup: Wings active and recognized, the stance enabled, the developer override off",
+                product.FlightSourcesReady && product.HoverPoseEnabled && !product.AllowUnsourcedFlight && wings != null && product.ActiveFlightSource(flyer) == PlayBuff, setup);
+            if (wings == null) yield break;
+
+            JObject camera = FrameCamera(flyer);
+            setup["camera"] = camera;
+            yield return Seconds(1.5f);
+
+            var clips = new JObject();
+            stages.Add(new JObject { ["label"] = "hover-clips", ["clips"] = clips });
+
+            // 1. Grounded idle: the ordinary stance, for comparison.
+            var grounded = new List<JObject>();
+            yield return Clip("01-grounded-idle", 2.5f, flyer, grounded, clips);
+            float groundedClearance = MinOf(grounded, "feetClearance");
+            stages.Add(new JObject { ["label"] = "hover-grounded", ["summary"] = Summary(grounded) });
+
+            // 2. Up to the lowest airborne altitude by the player's commands: takeoff to 3 m, then down in 1 m steps to 0.5 m.
+            var climb = new JObject();
+            Outcome(flyer, "ascend", climb, "takeoff");
+            yield return Seconds(1f);
+            for (int i = 0; i < 3 && product.OwnedAltitude(flyer) > HoverAltitude; i++)
+            {
+                Outcome(flyer, "descend", climb, "descend" + (i + 1));
+                yield return Seconds(0.7f);
+            }
+
+            FrameCamera(flyer);
+            yield return Seconds(1f);
+            climb["ownedAltitude"] = product.OwnedAltitude(flyer);
+            climb["flyer"] = NativeProbe.Unit(flyer, product);
+            Check("hover: the flyer is held at the lowest airborne altitude (0.5 m) by the player's commands",
+                product.OwnedAltitude(flyer) == HoverAltitude && Near(F(climb["flyer"]["entityAboveSurface"]), HoverAltitude, 0.02f), climb);
+
+            // 3. Hover idle with the stance.
+            var idle = new List<JObject>();
+            long framesBefore = product.HoverPoseFrames;
+            yield return Clip("02-hover-idle", 3f, flyer, idle, clips);
+            JObject idleSummary = Summary(idle);
+            idleSummary["groundedFeetClearance"] = groundedClearance;
+            idleSummary["poseFramesDuringClip"] = product.HoverPoseFrames - framesBefore;
+            idleSummary["poseStatus"] = product.HoverPoseStatus(flyer);
+            stages.Add(new JObject { ["label"] = "hover-idle", ["summary"] = idleSummary });
+            Check("hover: at 0.5 m the feet hang visibly clear of the floor with relaxed knees and trailing feet, every sampled frame",
+                idle.Count >= 10 && idle.All(s => (bool?)s["valid"] == true) && MinOf(idle, "feetClearance") >= FeetClearMinimum
+                && MinOf(idle, "feetClearance") >= groundedClearance + 0.25f && MinOf(idle, "kneeBendDegrees") >= 25f && MaxOf(idle, "footForward") < 0f
+                && (long)idleSummary["poseFramesDuringClip"] > 0, idleSummary);
+            Check("hover: the stance moves no mechanical height (entity at 0.5 m above the ground, view on the entity, carrier and owned altitude unchanged)",
+                idle.All(s => Near(F(s["entityAboveGround"]), HoverAltitude, 0.02f) && F(s["viewEntityDelta"]) < 0.001f && F(s["ownedAltitude"]) == HoverAltitude), idleSummary);
+
+            // 4. The same hover with the stance switched off: the mechanics are identical, only the legs differ.
+            product.HoverPoseEnabled = false;
+            var off = new List<JObject>();
+            yield return Clip("03-hover-pose-off", 2f, flyer, off, clips);
+            product.HoverPoseEnabled = true;
+            JObject offSummary = Summary(off);
+            stages.Add(new JObject { ["label"] = "hover-pose-off", ["summary"] = offSummary });
+            float onEntity = AverageOf(idle, "entityY"), offEntity = AverageOf(off, "entityY");
+            offSummary["entityYWithStance"] = onEntity;
+            offSummary["entityYWithoutStance"] = offEntity;
+            Check("hover: switching the stance off changes the legs but not the entity, view, carrier or owned altitude",
+                off.Count >= 5 && Math.Abs(onEntity - offEntity) < 0.001f && off.All(s => F(s["viewEntityDelta"]) < 0.001f && F(s["ownedAltitude"]) == HoverAltitude)
+                && MinOf(idle, "feetClearance") > MinOf(off, "feetClearance") + 0.03f, offSummary);
+            yield return Seconds(0.5f);
+
+            // 5. Horizontal travel at 0.5 m: the legs hold the stance instead of walking.
+            var travel = new List<JObject>();
+            Vector3 start = flyer.Position;
+            Vector3 target = ObstacleAnalyzer.GetNearestNode(start + flyer.View.transform.right * 4f).clampedPosition;
+            var move = new UnitMoveTo(target, 0.3f);
+            flyer.Commands.Run(move);
+            yield return Clip("04-hover-travel", 6f, flyer, travel, clips, () => move.IsFinished, true);
+            JObject travelSummary = Summary(travel);
+            travelSummary["travelled"] = HorizontalDistance(start, flyer.Position);
+            travelSummary["result"] = move.Result.ToString();
+            stages.Add(new JObject { ["label"] = "hover-travel", ["summary"] = travelSummary });
+            Check("hover: travelling at 0.5 m the legs keep the stance (feet clear, no walk cycle) and the flyer stays at 0.5 m",
+                travel.Count >= 10 && HorizontalDistance(start, flyer.Position) >= 2f && travel.All(s => (bool?)s["valid"] == true)
+                && MinOf(travel, "feetClearance") >= FeetClearMinimum && (float)travelSummary["footLocalSpread"] < 0.06f
+                && travel.All(s => F(s["ownedAltitude"]) == HoverAltitude && Near(F(s["entityAboveGround"]), HoverAltitude, 0.05f)), travelSummary);
+
+            // 6. Combat: an attack at 0.5 m, and the stance's mechanical neutrality for reach and movement cost.
+            yield return HoverCombat(flyer, clips);
+        }
+
+        private IEnumerator HoverCombat(UnitEntityData flyer, JObject clips)
+        {
+            var combat = new JObject();
+            stages.Add(new JObject { ["label"] = "hover-combat", ["combat"] = combat });
+            UnitEntityData target = SpawnEnemy(MeleeEnemyName, flyer.Position + flyer.View.transform.forward * 1.3f);
+            Check("hover combat setup: a kobold warrior spawned beside the flyer", target != null, combat);
+            if (target == null) yield break;
+            target.IsBrainActive = false; // a still target: the attack and the stance are what is observed
+            RaiseHitPoints(target);
+            RaiseHitPoints(flyer);
+            attackLog = new AttackLog();
+            EventBus.Subscribe(attackLog);
+            EnableTurnBased();
+            StartCombat(target, flyer);
+            var wait = new JArray();
+            combat["turnBasedWait"] = wait;
+            yield return WaitForTurnBased(45f, wait);
+            Check("hover combat setup: native turn-based combat started with the flyer still at 0.5 m", TurnBasedReady() && product.OwnedAltitude(flyer) == HoverAltitude, combat);
+            if (!TurnBasedReady()) yield break;
+
+            TurnController turn = null;
+            for (int attempt = 0; attempt < 6; attempt++)
+            {
+                TurnController found = null;
+                yield return NextActingTurn(turn, 20f, t => found = t);
+                if (found == null) break;
+                turn = found;
+                if (turn.Unit == flyer) break;
+                yield return EndTurn(turn);
+            }
+
+            if (turn?.Unit != flyer) { Check("hover combat: the flyer's turn came", false, combat); yield break; }
+            FrameCamera(flyer);
+            yield return Seconds(1f);
+
+            // Reach and movement cost with the stance on, then off: identical.
+            var neutral = new JObject();
+            combat["neutrality"] = neutral;
+            float reachOn = GeometryUtils.MechanicsDistance(flyer.Position, target.Position);
+            CommandOutcome climbOn = Outcome(flyer, "ascend", neutral, "climbWithStance");
+            yield return Seconds(0.7f);
+            Outcome(flyer, "descend", neutral, "descendWithStance");
+            yield return Seconds(0.7f);
+            product.HoverPoseEnabled = false;
+            yield return Seconds(0.3f);
+            float reachOff = GeometryUtils.MechanicsDistance(flyer.Position, target.Position);
+            CommandOutcome climbOff = Outcome(flyer, "ascend", neutral, "climbWithoutStance");
+            yield return Seconds(0.7f);
+            Outcome(flyer, "descend", neutral, "descendWithoutStance");
+            yield return Seconds(0.7f);
+            product.HoverPoseEnabled = true;
+            yield return Seconds(0.3f);
+            neutral["reachDistanceWithStance"] = reachOn;
+            neutral["reachDistanceWithoutStance"] = reachOff;
+            Check("hover combat: the stance changes neither the reach distance to the target nor the movement charged for a 1 m climb",
+                climbOn != null && climbOn.Accepted && climbOff != null && climbOff.Accepted && Math.Abs(climbOn.SpentSeconds - climbOff.SpentSeconds) < 1e-5f
+                && climbOn.SpentSeconds > 0f && Math.Abs(reachOn - reachOff) < 1e-4f && product.OwnedAltitude(flyer) == HoverAltitude, neutral);
+
+            // The attack, recorded.
+            var attack = new List<JObject>();
+            int rulesBefore = attackLog.Records.Count;
+            var command = new UnitAttack(target);
+            flyer.Commands.Run(command);
+            yield return Clip("05-hover-attack", 6f, flyer, attack, clips, () => command.IsFinished);
+            yield return Clip("05-hover-attack", 1f, flyer, attack, clips, null, false, true);
+            JObject attackSummary = Summary(attack);
+            List<AttackRuleRecord> rules = attackLog.Records.Skip(rulesBefore).Where(r => r.InitiatorId == flyer.UniqueId && r.TargetId == target.UniqueId).ToList();
+            attackSummary["finished"] = command.IsFinished;
+            attackSummary["rules"] = rules.Count;
+            attackSummary["hit"] = rules.FirstOrDefault()?.Hit;
+            attackSummary["mechanicsDistance"] = rules.FirstOrDefault()?.MechanicsDistance;
+            stages.Add(new JObject { ["label"] = "hover-attack", ["summary"] = attackSummary });
+            Check("hover combat: the flyer's attack at 0.5 m completes with its rule while the legs keep the stance",
+                command.IsFinished && rules.Count >= 1 && attack.Count >= 10 && attack.All(s => (bool?)s["valid"] == true) && MinOf(attack, "feetClearance") >= FeetClearMinimum, attackSummary);
+            yield return EndTurn(turn);
+
+            // The landing, recorded: back to the grounded stance.
+            for (int attempt = 0; attempt < 6; attempt++)
+            {
+                TurnController found = null;
+                yield return NextActingTurn(turn, 20f, t => found = t);
+                if (found == null) break;
+                turn = found;
+                if (turn.Unit == flyer) break;
+                yield return EndTurn(turn);
+            }
+
+            if (turn?.Unit != flyer) { Check("hover combat: the flyer's next turn came", false, combat); yield break; }
+            var landing = new List<JObject>();
+            var landed = new JObject();
+            combat["landing"] = landed;
+            Outcome(flyer, "land", landed, "land");
+            yield return Clip("06-landing-grounded", 3f, flyer, landing, clips);
+            JObject landingSummary = Summary(landing.Skip(Math.Max(0, landing.Count - 8)).ToList());
+            landingSummary["poseStatus"] = product.HoverPoseStatus(flyer);
+            landingSummary["after"] = NativeProbe.Unit(flyer, product);
+            stages.Add(new JObject { ["label"] = "hover-landing", ["summary"] = landingSummary });
+            List<JObject> lastFrames = landing.Skip(Math.Max(0, landing.Count - 8)).ToList();
+            Check("hover: after landing the flyer is on the ground in the ordinary stance (no stance applied, feet back at the floor)",
+                LandedState(flyer) && product.HoverPoseStatus(flyer) == "not posed" && lastFrames.Count > 0 && MaxOf(lastFrames, "feetClearance") < 0.2f, landingSummary);
+            yield return EndTurn(turn);
+            JObject written = clips;
+            Check("hover: the six review clips were recorded", new[] { "01-grounded-idle", "02-hover-idle", "03-hover-pose-off", "04-hover-travel", "05-hover-attack", "06-landing-grounded" }
+                .All(n => (long?)written[n]?["bytes"] > 0 && (int?)written[n]?["frames"] >= 5), written);
+        }
+
+        /// <summary>Brings the camera close beside the flyer (zoomed in, looking across its facing).</summary>
+        private static JObject FrameCamera(UnitEntityData unit)
+        {
+            var json = new JObject();
+            try
+            {
+                CameraRig rig = Game.Instance.UI.GetCameraRig();
+                if (rig == null) { json["rig"] = false; return json; }
+                rig.ScrollToImmediately(unit.Position);
+                float yaw = unit.View.transform.eulerAngles.y;
+                rig.SetRotation(yaw + 90f);
+                rig.CameraZoom?.ForceSetZoomValue(0f);
+                json["rig"] = true;
+                json["yaw"] = yaw;
+                json["zoom"] = rig.CameraZoom?.CurrentNormalizePosition;
+                if (rig.Camera != null) json["cameraDistance"] = Vector3.Distance(rig.Camera.transform.position, unit.Position);
+            }
+            catch (Exception exception)
+            {
+                json["error"] = exception.GetType().Name + ": " + exception.Message;
+            }
+
+            return json;
+        }
+
+        /// <summary>Records one clip (or appends to it) while sampling the legs every captured frame; saves it at the end.</summary>
+        private IEnumerator Clip(string name, float seconds, UnitEntityData unit, List<JObject> samples, JObject clips, Func<bool> stop = null, bool follow = false, bool append = false)
+        {
+            if (!clipRecorders.TryGetValue(name, out ClipRecorder recorder) || !append)
+            {
+                recorder = new ClipRecorder(480, 0.55f);
+                clipRecorders[name] = recorder;
+            }
+
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end && (stop == null || !stop()))
+            {
+                if (follow) Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(unit.Position);
+                yield return recorder.Capture(); // waits for the end of the frame: the stance has been applied
+                samples.Add(LegSample(unit));
+                yield return null;
+                yield return null;
+            }
+
+            string path = Path.Combine(evidence.Directory, "clips", name + ".gif");
+            long bytes = recorder.Save(path);
+            clips[name] = new JObject { ["file"] = "clips/" + name + ".gif", ["frames"] = recorder.FrameCount, ["bytes"] = bytes, ["failure"] = recorder.Failure, ["samples"] = samples.Count };
+        }
+
+        private readonly Dictionary<string, ClipRecorder> clipRecorders = new Dictionary<string, ClipRecorder>(StringComparer.Ordinal);
+
+        /// <summary>The rendered legs and the unit's mechanical state, sampled at the end of a frame.</summary>
+        private JObject LegSample(UnitEntityData unit)
+        {
+            var s = new JObject { ["t"] = Math.Round(Time.realtimeSinceStartup, 3), ["valid"] = false };
+            try
+            {
+                Transform root = unit.View.CharacterAvatar != null ? unit.View.CharacterAvatar.transform : unit.View.transform;
+                Transform pelvis = Bone(root, "Pelvis"), lt = Bone(root, "L_Up_leg"), lc = Bone(root, "L_leg"), lf = Bone(root, "L_foot");
+                Transform rt = Bone(root, "R_Up_leg"), rc = Bone(root, "R_leg"), rf = Bone(root, "R_foot");
+                float? ground = NativeProbe.GroundBelow(unit.Position);
+                s["entityY"] = unit.Position.y;
+                s["viewEntityDelta"] = Math.Abs(unit.View.transform.position.y - unit.Position.y);
+                s["carrier"] = unit.FlyHeight;
+                s["ownedAltitude"] = product.OwnedAltitude(unit);
+                if (ground.HasValue) s["entityAboveGround"] = unit.Position.y - ground.Value;
+                if (pelvis == null || lt == null || lc == null || lf == null || rt == null || rc == null || rf == null || !ground.HasValue) return s;
+                Transform t = unit.View.transform;
+                s["feetClearance"] = Math.Min(lf.position.y, rf.position.y) - ground.Value;
+                s["kneeBendDegrees"] = Math.Min(Vector3.Angle(lc.position - lt.position, lf.position - lc.position), Vector3.Angle(rc.position - rt.position, rf.position - rc.position));
+                s["footForward"] = Math.Max(Vector3.Dot(lf.position - lt.position, t.forward), Vector3.Dot(rf.position - rt.position, t.forward));
+                Vector3 l = t.InverseTransformVector(lf.position - pelvis.position), r = t.InverseTransformVector(rf.position - pelvis.position);
+                s["leftFootLocal"] = NativeProbe.V(l);
+                s["rightFootLocal"] = NativeProbe.V(r);
+                s["valid"] = true;
+            }
+            catch (Exception exception)
+            {
+                s["error"] = exception.GetType().Name + ": " + exception.Message;
+            }
+
+            return s;
+        }
+
+        private static Transform Bone(Transform root, string name)
+        {
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
+            return null;
+        }
+
+        private static float MinOf(List<JObject> samples, string key) => samples.Where(s => s[key] != null && s[key].Type != JTokenType.Null).Select(s => (float)s[key]).DefaultIfEmpty(float.NaN).Min();
+
+        private static float MaxOf(List<JObject> samples, string key) => samples.Where(s => s[key] != null && s[key].Type != JTokenType.Null).Select(s => (float)s[key]).DefaultIfEmpty(float.NaN).Max();
+
+        private static float AverageOf(List<JObject> samples, string key) => samples.Where(s => s[key] != null && s[key].Type != JTokenType.Null).Select(s => (float)s[key]).DefaultIfEmpty(float.NaN).Average();
+
+        /// <summary>Per-phase summary; footLocalSpread is the largest movement of either foot relative to the pelvis.</summary>
+        private static JObject Summary(List<JObject> samples)
+        {
+            float spread = 0f;
+            foreach (string side in new[] { "leftFootLocal", "rightFootLocal" })
+            {
+                List<Vector3> points = samples.Where(s => s[side] != null).Select(s => new Vector3((float)s[side][0], (float)s[side][1], (float)s[side][2])).ToList();
+                for (int i = 0; i < points.Count; i++)
+                    for (int j = i + 1; j < points.Count; j++) spread = Math.Max(spread, Vector3.Distance(points[i], points[j]));
+            }
+
+            return new JObject
+            {
+                ["samples"] = samples.Count, ["valid"] = samples.Count(s => (bool?)s["valid"] == true),
+                ["feetClearanceMin"] = MinOf(samples, "feetClearance"), ["feetClearanceMax"] = MaxOf(samples, "feetClearance"),
+                ["kneeBendMin"] = MinOf(samples, "kneeBendDegrees"), ["footForwardMax"] = MaxOf(samples, "footForward"),
+                ["entityAboveGroundMin"] = MinOf(samples, "entityAboveGround"), ["entityAboveGroundMax"] = MaxOf(samples, "entityAboveGround"),
+                ["viewEntityDeltaMax"] = MaxOf(samples, "viewEntityDelta"), ["footLocalSpread"] = spread,
+            };
+        }
+    }
+}

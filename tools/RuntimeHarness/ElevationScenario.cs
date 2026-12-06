@@ -196,6 +196,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s03-hover")
+            {
+                yield return Hover(flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s02-encounter")
             {
                 yield return EncounterCompletion(flyer, ally);

@@ -1520,6 +1520,29 @@ $script:RequiredChecks = @{
         'reach: the ranged fighter''s ranged attack on the flyer at 5 m is made' = 1; 'reach: the flyer stayed airborne' = 1
         'reach: the player''s display tells why the party flyer''s melee attack stopped' = 1; 'reach: the enemy''s refused attack is not shown to the player' = 1
     }
+    's03-hover' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'hover setup: Wings active and recognized, the stance enabled' = 1
+        'hover: the flyer is held at the lowest airborne altitude' = 1
+        'hover: at 0.5 m the feet hang visibly clear of the floor' = 1; 'hover: the stance moves no mechanical height' = 1
+        'hover: switching the stance off changes the legs but not the entity' = 1
+        'hover: travelling at 0.5 m the legs keep the stance' = 1
+        'hover combat setup: a kobold warrior spawned beside the flyer' = 1; 'hover combat setup: native turn-based combat started' = 1
+        'hover combat: the stance changes neither the reach distance' = 1; 'hover combat: the flyer''s attack at 0.5 m completes' = 1
+        'hover: after landing the flyer is on the ground in the ordinary stance' = 1; 'hover: the six review clips were recorded' = 1
+    }
+    's03-hover-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'hover setup: Wings active and recognized, the stance enabled' = 1
+        'hover: the flyer is held at the lowest airborne altitude' = 1
+        'hover: at 0.5 m the feet hang visibly clear of the floor' = 1; 'hover: the stance moves no mechanical height' = 1
+        'hover: switching the stance off changes the legs but not the entity' = 1
+        'hover: travelling at 0.5 m the legs keep the stance' = 1
+        'hover combat setup: a kobold warrior spawned beside the flyer' = 1; 'hover combat setup: native turn-based combat started' = 1
+        'hover combat: the stance changes neither the reach distance' = 1; 'hover combat: the flyer''s attack at 0.5 m completes' = 1
+        'hover: after landing the flyer is on the ground in the ordinary stance' = 1; 'hover: the six review clips were recorded' = 1
+    }
     's03-source-play' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'source play setup: the Wings sources resolved, the developer override is off' = 1

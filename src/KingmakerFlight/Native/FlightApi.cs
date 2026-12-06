@@ -49,6 +49,7 @@ namespace KingmakerFlight.Native
                 var gameObject = new GameObject("KingmakerFlight");
                 UnityEngine.Object.DontDestroyOnLoad(gameObject);
                 host = gameObject.AddComponent<FlightHost>();
+                gameObject.AddComponent<HoverPoseHost>();
             }
 
             Active = true;
@@ -275,6 +276,27 @@ namespace KingmakerFlight.Native
         /// Sprint 03 scenarios and ordinary play leave it off, so a takeoff needs active Wings.
         /// </summary>
         public static bool AllowUnsourcedFlight { get; set; }
+
+        /// <summary>The controller, for the hover stance (it reads which units are airborne; it never changes them).</summary>
+        internal static FlightController ControllerForPose => Controller;
+
+        /// <summary>
+        /// Whether the hover stance is shown on airborne humanoids (default true). Presentation only: switching it changes
+        /// no position, carrier, reach or cost (the native scenario compares both settings).
+        /// </summary>
+        public static bool HoverPoseEnabled
+        {
+            get => HoverPoseOverlay.Enabled;
+            set => HoverPoseOverlay.Enabled = value;
+        }
+
+        /// <summary>The hover stance's state for a unit: frames posed, or why its body is unsupported.</summary>
+        public static string HoverPoseStatus(UnitEntityData unit) => HoverPoseOverlay.Status(unit);
+
+        /// <summary>Hover stance frames applied since load, and the last failure (diagnostics).</summary>
+        public static long HoverPoseFrames => HoverPoseOverlay.FramesApplied;
+
+        public static string HoverPoseFailure => HoverPoseOverlay.LastFailure;
 
         /// <summary>The flight source each sourced flight took off with (unit id -> buff name).</summary>
         public static string SourcedFlightOf(UnitEntityData unit) => unit == null ? null : Controls?.SourceOf(unit.UniqueId);
