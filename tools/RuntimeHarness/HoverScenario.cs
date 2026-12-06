@@ -127,18 +127,25 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.5f);
 
             // 5. Horizontal travel at 0.5 m: the legs hold the stance instead of walking.
+            // Out 3 m and back to the qualified spot (run 20261206T193547Z: a 4 m leg ended under trees, which hid the
+            // flyer in the later clips).
             var travel = new List<JObject>();
             Vector3 start = flyer.Position;
-            Vector3 target = ObstacleAnalyzer.GetNearestNode(start + flyer.View.transform.right * 4f).clampedPosition;
+            Vector3 target = ObstacleAnalyzer.GetNearestNode(start + flyer.View.transform.right * 3f).clampedPosition;
             var move = new UnitMoveTo(target, 0.3f);
             flyer.Commands.Run(move);
             yield return Clip("04-hover-travel", 6f, flyer, travel, clips, () => move.IsFinished, true);
+            float outward = HorizontalDistance(start, flyer.Position);
+            var back = new UnitMoveTo(ObstacleAnalyzer.GetNearestNode(start).clampedPosition, 0.3f);
+            flyer.Commands.Run(back);
+            yield return Clip("04-hover-travel", 6f, flyer, travel, clips, () => back.IsFinished, true, true);
             JObject travelSummary = Summary(travel);
-            travelSummary["travelled"] = HorizontalDistance(start, flyer.Position);
-            travelSummary["result"] = move.Result.ToString();
+            travelSummary["travelled"] = outward;
+            travelSummary["returnedTo"] = HorizontalDistance(start, flyer.Position);
+            travelSummary["result"] = move.Result + "/" + back.Result;
             stages.Add(new JObject { ["label"] = "hover-travel", ["summary"] = travelSummary });
             Check("hover: travelling at 0.5 m the legs keep the stance (feet clear, no walk cycle) and the flyer stays at 0.5 m",
-                travel.Count >= 10 && HorizontalDistance(start, flyer.Position) >= 2f && travel.All(s => (bool?)s["valid"] == true)
+                travel.Count >= 10 && outward >= 2f && travel.All(s => (bool?)s["valid"] == true)
                 && MinOf(travel, "feetClearance") >= FeetClearMinimum && (float)travelSummary["footLocalSpread"] < 0.06f
                 && travel.All(s => F(s["ownedAltitude"]) == HoverAltitude && Near(F(s["entityAboveGround"]), HoverAltitude, 0.05f)), travelSummary);
 
@@ -182,29 +189,8 @@ namespace KingmakerFlight.RuntimeHarness
             if (turn?.Unit != flyer) { Check("hover combat: the flyer's turn came", false, combat); yield break; }
             FrameCamera(flyer);
             yield return Seconds(1f);
-
-            // Reach and movement cost with the stance on, then off: identical.
-            var neutral = new JObject();
-            combat["neutrality"] = neutral;
-            float reachOn = GeometryUtils.MechanicsDistance(flyer.Position, target.Position);
-            CommandOutcome climbOn = Outcome(flyer, "ascend", neutral, "climbWithStance");
-            yield return Seconds(0.7f);
-            Outcome(flyer, "descend", neutral, "descendWithStance");
-            yield return Seconds(0.7f);
-            product.HoverPoseEnabled = false;
-            yield return Seconds(0.3f);
-            float reachOff = GeometryUtils.MechanicsDistance(flyer.Position, target.Position);
-            CommandOutcome climbOff = Outcome(flyer, "ascend", neutral, "climbWithoutStance");
-            yield return Seconds(0.7f);
-            Outcome(flyer, "descend", neutral, "descendWithoutStance");
-            yield return Seconds(0.7f);
-            product.HoverPoseEnabled = true;
-            yield return Seconds(0.3f);
-            neutral["reachDistanceWithStance"] = reachOn;
-            neutral["reachDistanceWithoutStance"] = reachOff;
-            Check("hover combat: the stance changes neither the reach distance to the target nor the movement charged for a 1 m climb",
-                climbOn != null && climbOn.Accepted && climbOff != null && climbOff.Accepted && Math.Abs(climbOn.SpentSeconds - climbOff.SpentSeconds) < 1e-5f
-                && climbOn.SpentSeconds > 0f && Math.Abs(reachOn - reachOff) < 1e-4f && product.OwnedAltitude(flyer) == HoverAltitude, neutral);
+            // The attack is the turn's first action (as in the S02 runs; run 20261206T193547Z issued it after four paid
+            // altitude changes and it never started); reach and cost are compared on the next turn, before the landing.
 
             // The attack, recorded.
             var attack = new List<JObject>();
@@ -243,6 +229,31 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             if (turn?.Unit != flyer) { Check("hover combat: the flyer's next turn came", false, combat); yield break; }
+            FrameCamera(flyer);
+            yield return Seconds(1f);
+            // Reach and movement cost with the stance on, then off: identical.
+            var neutral = new JObject();
+            combat["neutrality"] = neutral;
+            float reachOn = GeometryUtils.MechanicsDistance(flyer.Position, target.Position);
+            CommandOutcome climbOn = Outcome(flyer, "ascend", neutral, "climbWithStance");
+            yield return Seconds(0.7f);
+            Outcome(flyer, "descend", neutral, "descendWithStance");
+            yield return Seconds(0.7f);
+            product.HoverPoseEnabled = false;
+            yield return Seconds(0.3f);
+            float reachOff = GeometryUtils.MechanicsDistance(flyer.Position, target.Position);
+            CommandOutcome climbOff = Outcome(flyer, "ascend", neutral, "climbWithoutStance");
+            yield return Seconds(0.7f);
+            Outcome(flyer, "descend", neutral, "descendWithoutStance");
+            yield return Seconds(0.7f);
+            product.HoverPoseEnabled = true;
+            yield return Seconds(0.3f);
+            neutral["reachDistanceWithStance"] = reachOn;
+            neutral["reachDistanceWithoutStance"] = reachOff;
+            Check("hover combat: the stance changes neither the reach distance to the target nor the movement charged for a 1 m climb",
+                climbOn != null && climbOn.Accepted && climbOff != null && climbOff.Accepted && Math.Abs(climbOn.SpentSeconds - climbOff.SpentSeconds) < 1e-5f
+                && climbOn.SpentSeconds > 0f && Math.Abs(reachOn - reachOff) < 1e-4f && product.OwnedAltitude(flyer) == HoverAltitude, neutral);
+
             var landing = new List<JObject>();
             var landed = new JObject();
             combat["landing"] = landed;
@@ -387,6 +398,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["kneeBendMin"] = MinOf(samples, "kneeBendDegrees"), ["footForwardMax"] = MaxOf(samples, "footForward"),
                 ["entityAboveGroundMin"] = MinOf(samples, "entityAboveGround"), ["entityAboveGroundMax"] = MaxOf(samples, "entityAboveGround"),
                 ["viewEntityDeltaMax"] = MaxOf(samples, "viewEntityDelta"), ["footLocalSpread"] = spread,
+                ["pelvisAboveEntityMin"] = MinOf(samples, "pelvisAboveEntity"), ["pelvisAboveEntityMax"] = MaxOf(samples, "pelvisAboveEntity"),
             };
         }
     }

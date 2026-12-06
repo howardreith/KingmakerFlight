@@ -62,6 +62,24 @@ namespace KingmakerFlight.Core
         /// <summary>Seconds over which the stance blends in after takeoff.</summary>
         public const float BlendInSeconds = 0.3f;
 
+        /// <summary>The posed feet are kept at least this far above the unit's own position (its mechanical height).</summary>
+        public const float MinFootAboveRoot = 0.05f;
+
+        /// <summary>The most the pelvis is raised to keep the feet clear (a deep animated crouch).</summary>
+        public const float MaxPelvisLift = 0.8f;
+
+        /// <summary>
+        /// How far to raise the pelvis (presentation only) so the lower posed foot sits at least <see cref="MinFootAboveRoot"/>
+        /// above the unit's own position: zero while the animation already holds the hips high enough, at most
+        /// <see cref="MaxPelvisLift"/>. Run 20261206T193547Z: in turn-based combat the animated combat stance lowered the
+        /// hips to 0.37 m above the unit, so the hanging legs reached 0.06 m from the floor at 0.5 m altitude.
+        /// </summary>
+        public static float PelvisLift(float rootHeight, float lowerFootTargetHeight)
+        {
+            float deficit = rootHeight + MinFootAboveRoot - lowerFootTargetHeight;
+            return deficit <= 0f ? 0f : Math.Min(deficit, MaxPelvisLift);
+        }
+
         /// <summary>
         /// The knee and foot targets for one leg. <paramref name="side"/> is +1 for the leg on the character's right, -1
         /// for the left; the axes are the character's own (unit length, mutually perpendicular).

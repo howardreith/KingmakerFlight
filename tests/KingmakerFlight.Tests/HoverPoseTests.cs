@@ -47,6 +47,19 @@ namespace KingmakerFlight.Tests
             Assert.True(t.Foot.Z < 0f, "parted along the character's right axis");
         }
 
+        public static void APelvisHighEnoughIsNotRaised()
+        {
+            Assert.Equal(0f, HoverPose.PelvisLift(1.35f, 1.48f), "the feet already hang above the unit");
+            Assert.Equal(0f, HoverPose.PelvisLift(1.35f, 1.41f), "just above the margin");
+        }
+
+        public static void ACrouchedPelvisIsRaisedByTheShortfallUpToTheLimit()
+        {
+            // Run 20261206T193547Z: unit at y 1.35 (0.5 m above ground 0.85), feet would hang at 0.91.
+            Assert.Near(0.49f, HoverPose.PelvisLift(1.35f, 0.91f), "raised so the feet sit 5 cm above the unit");
+            Assert.Equal(HoverPose.MaxPelvisLift, HoverPose.PelvisLift(1.35f, -1f), "never more than the limit");
+        }
+
         public static void TheStanceBlendsInOverItsFirstThreeTenthsOfASecond()
         {
             Assert.Equal(0f, HoverPose.Weight(0f), "not at takeoff");

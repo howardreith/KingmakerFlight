@@ -24,8 +24,10 @@ namespace KingmakerFlight.Native
     /// <summary>
     /// The hover stance (<see cref="HoverPose"/>) on the native humanoid rig: presentation only. For each unit Flight holds
     /// airborne whose avatar has the named leg bones (Pelvis, L_/R_Up_leg, L_/R_leg, L_/R_foot), the thigh and lower leg
-    /// are turned so the knee and foot sit at the stance's targets, blending in over the first 0.3 s of flight. Nothing
-    /// else is written: not the entity, its position, the view's transform or the carrier, so mechanical height, reach and
+    /// are turned so the knee and foot sit at the stance's targets, blending in over the first 0.3 s of flight; when the
+    /// animation crouches the hips so low that the hanging feet would sink below the unit's own height, the pelvis bone is
+    /// raised by the shortfall (at most 0.8 m). Nothing else is written: not the entity, its position, the view's
+    /// transform or the carrier, so mechanical height, reach and
     /// movement cost are unchanged. Once the unit lands, nothing is written and the animator's next frame restores the
     /// legs. A rig without the bones (a non-humanoid body) is left as it is and recorded as unsupported.
     /// </summary>
@@ -65,6 +67,11 @@ namespace KingmakerFlight.Native
                 if (rig.Unsupported != null || !Enabled) continue;
                 float weight = HoverPose.Weight(Time.time - rig.AirborneSince);
                 Transform t = view.transform;
+                // Keep the hanging feet clear of the unit's own height whatever the animation does with the hips (a combat
+                // crouch): raise the pelvis bone, a visual-only write under the avatar, by the shortfall.
+                float lift = HoverPose.PelvisLift(body.Unit.Position.y, Math.Min(FootTargetY(rig.Left, t), FootTargetY(rig.Right, t))) * weight;
+                if (lift > 0f) rig.Pelvis.position += t.up * lift;
+                rig.LastLift = lift;
                 PoseLeg(rig.Left, t, weight);
                 PoseLeg(rig.Right, t, weight);
                 rig.Frames++;
@@ -83,7 +90,16 @@ namespace KingmakerFlight.Native
         internal static string Status(UnitEntityData unit)
         {
             if (unit == null || !rigs.TryGetValue(unit.UniqueId, out Rig rig)) return "not posed";
-            return rig.Unsupported != null ? "unsupported: " + rig.Unsupported : "posed frames=" + rig.Frames + "; enabled=" + Enabled;
+            return rig.Unsupported != null ? "unsupported: " + rig.Unsupported : "posed frames=" + rig.Frames + "; enabled=" + Enabled + "; pelvisLift=" + rig.LastLift.ToString("0.000");
+        }
+
+        /// <summary>Where the stance would put this leg's foot, from where its hip is now.</summary>
+        private static float FootTargetY(Leg leg, Transform character)
+        {
+            Vector3 hip = leg.Thigh.position;
+            LegTargets targets = HoverPose.Targets(P(hip), P(character.up), P(character.forward), P(character.right),
+                Vector3.Distance(hip, leg.Calf.position), Vector3.Distance(leg.Calf.position, leg.Foot.position), leg.Side);
+            return targets.Foot.Y;
         }
 
         private static void PoseLeg(Leg leg, Transform character, float weight)
@@ -116,6 +132,8 @@ namespace KingmakerFlight.Native
         private sealed class Rig
         {
             public UnitEntityView View;
+            public Transform Pelvis;
+            public float LastLift;
             public Leg Left;
             public Leg Right;
             public float AirborneSince;
@@ -144,6 +162,7 @@ namespace KingmakerFlight.Native
                     return rig;
                 }
 
+                rig.Pelvis = pelvis;
                 rig.Left = left;
                 rig.Right = right;
                 return rig;
