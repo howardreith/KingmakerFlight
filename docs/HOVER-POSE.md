@@ -18,15 +18,17 @@ The stance is presentation only:
 - If an animation crouches the hips so low that the hanging feet would sink below the unit's own height, it raises the
   `Pelvis` bone, by at most 0.8 m, so the feet stay at least 5 cm above that height. The turn-based combat stance does
   this.
-- It never writes the entity, its position, the view or avatar root, the carrier, or any bone carrying a collider or
-  rigidbody. Mechanical height, reach, area membership and movement cost therefore come from the entity exactly as
-  before.
-- Each bone keeps the animator's last pose. If the animator skipped a frame (culled or paused), the bone is reset to that
-  pose before the stance is applied again, so nothing compounds. Bones still holding the stance's writes are restored
-  when the stance stops.
+- It never writes the entity, its position, the view or avatar root, or the carrier. A body with any collider, rigidbody
+  or joint under its pelvis is not posed at all (rechecked every second), because a pelvis lift or leg turn would move
+  it. Mechanical height, reach, area membership and movement cost therefore come from the entity exactly as before.
+- Each bone keeps the animator's last pose, rotation and position separately. If the animator skipped a frame (culled or
+  paused), a channel still holding the stance's write is reset to that pose before the stance is applied again, so
+  nothing compounds. Channels still holding the stance's writes are restored when the stance stops, and a failure part
+  way through a frame undoes that frame's writes.
 
-Supported bodies have a character avatar with unique `Pelvis`, `L_/R_Up_leg`, `L_/R_leg` and `L_/R_foot` bones, both
-leg chains under the pelvis. Any other body is left alone and reported as unsupported.
+Supported bodies have a character avatar with unique, active `Pelvis`, `L_/R_Up_leg`, `L_/R_leg` and `L_/R_foot` bones,
+each leg a chain under the pelvis. The chain is rechecked every frame. Any other body is left alone and reported as
+unsupported.
 
 ## Native evidence
 

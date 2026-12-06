@@ -143,19 +143,27 @@ namespace KingmakerFlight.RuntimeHarness
             var move = new UnitMoveTo(target, 0.3f);
             flyer.Commands.Run(move);
             yield return Clip("04-hover-travel", 6f, flyer, travel, clips, () => move.IsFinished, true);
+            List<JObject> travelOut = travel.ToList(); // captured while the outward move ran
             float outward = HorizontalDistance(start, flyer.Position);
             var back = new UnitMoveTo(ObstacleAnalyzer.GetNearestNode(start).clampedPosition, 0.3f);
             flyer.Commands.Run(back);
             yield return Clip("04-hover-travel", 6f, flyer, travel, clips, () => back.IsFinished, true, true);
+            List<JObject> travelBack = travel.Skip(travelOut.Count).ToList(); // captured while the return move ran
             JObject travelSummary = Summary(travel);
+            float returned = HorizontalDistance(start, flyer.Position);
             travelSummary["travelled"] = outward;
-            travelSummary["returnedTo"] = HorizontalDistance(start, flyer.Position);
+            travelSummary["returnedTo"] = returned;
             travelSummary["result"] = move.Result + "/" + back.Result;
+            travelSummary["samplesOut"] = travelOut.Count;
+            travelSummary["samplesBack"] = travelBack.Count;
             stages.Add(new JObject { ["label"] = "hover-travel", ["summary"] = travelSummary });
-            Check("hover: travelling at 0.5 m the legs keep the stance (feet clear, no walk cycle) and the flyer stays at 0.5 m",
-                travel.Count >= 10 && outward >= 2f && travel.All(s => (bool?)s["valid"] == true)
-                && MinOf(travel, "feetClearance") >= FeetClearMinimum && (float)travelSummary["footLocalSpread"] < 0.06f
-                && travel.All(s => F(s["ownedAltitude"]) == HoverAltitude && Near(F(s["entityAboveGround"]), HoverAltitude, 0.05f)), travelSummary);
+            // Each direction separately, on the frames captured while that move ran: the stance (bent knees, trailing feet)
+            // held throughout, both moves succeeded and the flyer came back.
+            Func<List<JObject>, bool> stanceHeld = leg => leg.Count >= 5 && leg.All(x => (bool?)x["valid"] == true && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f
+                && F(x["feetClearance"]) >= FeetClearMinimum && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.05f));
+            Check("hover: travelling 3 m out and back at 0.5 m the legs keep the stance in each direction (bent, trailing, feet clear, no walk cycle) and the flyer stays at 0.5 m",
+                move.IsFinished && back.IsFinished && move.Result.ToString() == "Success" && back.Result.ToString() == "Success" && outward >= 2f && returned <= 0.5f
+                && stanceHeld(travelOut) && stanceHeld(travelBack) && (float)travelSummary["footLocalSpread"] < 0.06f, travelSummary);
 
             // 6. Combat: an attack at 0.5 m, and the stance's mechanical neutrality for reach and movement cost.
             yield return HoverCombat(flyer, clips);
@@ -204,10 +212,21 @@ namespace KingmakerFlight.RuntimeHarness
             var attack = new List<JObject>();
             int rulesBefore = attackLog.Records.Count;
             var command = new UnitAttack(target);
+            Func<int> rulesSoFar = () => attackLog.Records.Skip(rulesBefore).Count(r => r.InitiatorId == flyer.UniqueId && r.TargetId == target.UniqueId);
+            // Each sample says whether the attack had started and whether its rule (the strike) had fired when it was captured.
+            Action<JObject> phase = x =>
+            {
+                x["attackStarted"] = command.IsStarted;
+                x["attackFinished"] = command.IsFinished;
+                x["attackRulesSoFar"] = rulesSoFar();
+            };
             flyer.Commands.Run(command);
-            yield return Clip("05-hover-attack", 6f, flyer, attack, clips, () => command.IsFinished);
-            List<JObject> during = attack.ToList(); // only the frames captured while the attack ran
-            yield return Clip("05-hover-attack", 1f, flyer, attack, clips, null, false, true);
+            yield return Clip("05-hover-attack", 6f, flyer, attack, clips, () => command.IsFinished, false, false, phase);
+            yield return Clip("05-hover-attack", 1f, flyer, attack, clips, null, false, true, phase);
+            // The attack's own frames: captured after it started, up to and including the first one after its rule fired.
+            List<JObject> swing = attack.Where(x => (bool?)x["attackStarted"] == true && (int?)x["attackRulesSoFar"] == 0 && (bool?)x["attackFinished"] != true).ToList();
+            JObject strike = attack.FirstOrDefault(x => (int?)x["attackRulesSoFar"] >= 1);
+            List<JObject> during = strike == null ? swing : swing.Concat(new[] { strike }).ToList();
             JObject attackSummary = Summary(attack);
             List<AttackRuleRecord> rules = attackLog.Records.Skip(rulesBefore).Where(r => r.InitiatorId == flyer.UniqueId && r.TargetId == target.UniqueId).ToList();
             attackSummary["finished"] = command.IsFinished;
@@ -220,11 +239,13 @@ namespace KingmakerFlight.RuntimeHarness
             attackSummary["pelvisAboveEntityMax"] = MaxOf(attack, "pelvisAboveEntity");
             attackSummary["rules"] = rules.Count;
             attackSummary["samplesDuringAttack"] = during.Count;
+            attackSummary["samplesBeforeStrike"] = swing.Count;
+            attackSummary["strikeSample"] = strike;
             attackSummary["hit"] = rules.FirstOrDefault()?.Hit;
             attackSummary["mechanicsDistance"] = rules.FirstOrDefault()?.MechanicsDistance;
             stages.Add(new JObject { ["label"] = "hover-attack", ["summary"] = attackSummary });
-            Check("hover combat: the flyer's attack at 0.5 m completes with its rule while the legs keep the stance",
-                command.IsFinished && command.IsStarted && rules.Count >= 1 && during.Count >= 5
+            Check("hover combat: the flyer's attack at 0.5 m completes with its rule while the legs keep the stance (every frame of the swing and the first frame after the strike)",
+                command.IsFinished && command.IsStarted && rules.Count >= 1 && swing.Count >= 3 && strike != null && (bool?)strike["attackStarted"] == true
                 && during.All(x => (bool?)x["valid"] == true && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.02f)
                     && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f && F(x["feetClearance"]) >= FeetClearMinimum), attackSummary);
             yield return EndTurn(turn);
@@ -247,19 +268,24 @@ namespace KingmakerFlight.RuntimeHarness
             var neutral = new JObject();
             combat["neutrality"] = neutral;
             float reachOn = GeometryUtils.MechanicsDistance(flyer.Position, target.Position);
+            // The engine's own reach decision (IsReach, both ways) at 0.5 m and, after the climb, at 1.5 m: nearer the limit.
+            neutral["reachWithStanceLow"] = NativeProbe.Reach(flyer, target);
             float cooldownBeforeOn = flyer.CombatState.Cooldown.MoveAction;
             CommandOutcome climbOn = Outcome(flyer, "ascend", neutral, "climbWithStance");
             float debitOn = flyer.CombatState.Cooldown.MoveAction - cooldownBeforeOn;
             yield return Seconds(0.7f);
+            neutral["reachWithStanceHigh"] = NativeProbe.Reach(flyer, target);
             Outcome(flyer, "descend", neutral, "descendWithStance");
             yield return Seconds(0.7f);
             product.HoverPoseEnabled = false;
             yield return Seconds(0.3f);
             float reachOff = GeometryUtils.MechanicsDistance(flyer.Position, target.Position);
+            neutral["reachWithoutStanceLow"] = NativeProbe.Reach(flyer, target);
             float cooldownBeforeOff = flyer.CombatState.Cooldown.MoveAction;
             CommandOutcome climbOff = Outcome(flyer, "ascend", neutral, "climbWithoutStance");
             float debitOff = flyer.CombatState.Cooldown.MoveAction - cooldownBeforeOff;
             yield return Seconds(0.7f);
+            neutral["reachWithoutStanceHigh"] = NativeProbe.Reach(flyer, target);
             Outcome(flyer, "descend", neutral, "descendWithoutStance");
             yield return Seconds(0.7f);
             product.HoverPoseEnabled = true;
@@ -268,7 +294,10 @@ namespace KingmakerFlight.RuntimeHarness
             neutral["reachDistanceWithoutStance"] = reachOff;
             neutral["engineDebitWithStance"] = debitOn;
             neutral["engineDebitWithoutStance"] = debitOff;
-            Check("hover combat: the stance changes neither the reach distance to the target nor the movement charged for a 1 m climb",
+            bool reachSame = new[] { "Low", "High" }.All(h => SameReach(neutral["reachWithStance" + h], neutral["reachWithoutStance" + h]));
+            neutral["reachDecisionsSame"] = reachSame;
+            Check("hover combat: the stance changes neither the engine's reach decision (both ways, at 0.5 m and 1.5 m) nor the distance, nor the movement charged for a 1 m climb",
+                reachSame &&
                 climbOn != null && climbOn.Accepted && climbOff != null && climbOff.Accepted
                 && climbOn.AltitudeBefore == HoverAltitude && climbOn.AltitudeAfter == HoverAltitude + 1f && climbOff.AltitudeBefore == HoverAltitude && climbOff.AltitudeAfter == HoverAltitude + 1f
                 && climbOn.SpentSeconds > 0f && Math.Abs(climbOn.SpentSeconds - climbOff.SpentSeconds) < 1e-5f && Math.Abs(debitOn - debitOff) < 1e-5f && Math.Abs(debitOn - climbOn.SpentSeconds) < 1e-4f
@@ -289,8 +318,23 @@ namespace KingmakerFlight.RuntimeHarness
                 && lastFrames.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= -0.05f && F(x["feetClearance"]) < 0.2f && F(x["footForward"]) > -0.05f), landingSummary);
             yield return EndTurn(turn);
             JObject written = clips;
-            Check("hover: the six review clips were recorded, the flyer rendered in every captured frame", new[] { "01-grounded-idle", "02-hover-idle", "03-hover-pose-off", "04-hover-travel", "05-hover-attack", "06-landing-grounded" }
-                .All(n => (long?)written[n]?["bytes"] > 0 && (int?)written[n]?["frames"] >= 5 && (int?)written[n]?["visibleFrames"] == (int?)written[n]?["samples"]), written);
+            Check("hover: the six review clips were recorded, the flyer's body rendered and its legs inside the crop in every captured frame", new[] { "01-grounded-idle", "02-hover-idle", "03-hover-pose-off", "04-hover-travel", "05-hover-attack", "06-landing-grounded" }
+                .All(n => (long?)written[n]?["bytes"] > 0 && (int?)written[n]?["frames"] >= 5 && (int?)written[n]?["visibleFrames"] == (int?)written[n]?["samples"]
+                    && (int?)written[n]?["legsInCropFrames"] == (int?)written[n]?["samples"]), written);
+        }
+
+        /// <summary>The same native reach answer: IsReach both ways, distance and limit equal.</summary>
+        private static bool SameReach(JToken on, JToken off)
+        {
+            if (on == null || off == null) return false;
+            foreach (string way in new[] { "attackerToTarget", "targetToAttacker" })
+            {
+                JToken a = on[way], b = off[way];
+                if (a?["isReach"] == null || b?["isReach"] == null || (bool)a["isReach"] != (bool)b["isReach"]) return false;
+                if (Math.Abs((float)a["distanceTo"] - (float)b["distanceTo"]) > 1e-4f || Math.Abs((float)a["reachLimit"] - (float)b["reachLimit"]) > 1e-4f) return false;
+            }
+
+            return Math.Abs((float)on["mechanicsDistance"] - (float)off["mechanicsDistance"]) < 1e-4f;
         }
 
         /// <summary>Brings the camera close beside the flyer (zoomed in, looking across its facing).</summary>
@@ -319,7 +363,7 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>Records one clip (or appends to it) while sampling the legs every captured frame; saves it at the end.</summary>
-        private IEnumerator Clip(string name, float seconds, UnitEntityData unit, List<JObject> samples, JObject clips, Func<bool> stop = null, bool follow = false, bool append = false)
+        private IEnumerator Clip(string name, float seconds, UnitEntityData unit, List<JObject> samples, JObject clips, Func<bool> stop = null, bool follow = false, bool append = false, Action<JObject> annotate = null)
         {
             if (!clipRecorders.TryGetValue(name, out ClipRecorder recorder) || !append)
             {
@@ -332,8 +376,14 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 if (follow) Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(unit.Position);
                 int before = recorder.FrameCount;
-                yield return recorder.Capture(() => ScreenCentre(unit)); // waits for the end of the frame: the stance has been applied
-                if (recorder.FrameCount > before) samples.Add(LegSample(unit)); // one sample per captured frame
+                Rect? crop = null;
+                yield return recorder.Capture(() => ScreenCentre(unit), r => crop = r); // waits for the end of the frame: the stance has been applied
+                if (recorder.FrameCount > before)
+                {
+                    JObject sample = LegSample(unit, crop); // one sample per captured frame
+                    annotate?.Invoke(sample);
+                    samples.Add(sample);
+                }
                 yield return null;
                 yield return null;
             }
@@ -344,6 +394,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 ["file"] = "clips/" + name + ".gif", ["frames"] = recorder.FrameCount, ["bytes"] = bytes, ["failure"] = recorder.Failure,
                 ["samples"] = samples.Count, ["visibleFrames"] = samples.Count(x => (bool?)x["visible"] == true),
+                ["legsInCropFrames"] = samples.Count(x => (bool?)x["legsInCrop"] == true),
             };
         }
 
@@ -360,7 +411,7 @@ namespace KingmakerFlight.RuntimeHarness
         private readonly Dictionary<string, ClipRecorder> clipRecorders = new Dictionary<string, ClipRecorder>(StringComparer.Ordinal);
 
         /// <summary>The rendered legs and the unit's mechanical state, sampled at the end of a frame.</summary>
-        private JObject LegSample(UnitEntityData unit)
+        private JObject LegSample(UnitEntityData unit, Rect? crop = null)
         {
             var s = new JObject { ["t"] = Math.Round(Time.realtimeSinceStartup, 3), ["valid"] = false };
             try
@@ -377,7 +428,9 @@ namespace KingmakerFlight.RuntimeHarness
                 s["viewY"] = unit.View.transform.position.y;
                 s["viewZ"] = unit.View.transform.position.z;
                 s["carrierBits"] = FlightBits(unit.FlyHeight);
-                s["visible"] = unit.View.GetComponentsInChildren<Renderer>().Any(renderer => renderer.enabled && renderer.isVisible);
+                // Rendered: a visible skinned body mesh (the body itself, not only an attachment such as the wings).
+                s["visible"] = unit.View.GetComponentsInChildren<SkinnedMeshRenderer>().Any(renderer => renderer.enabled && renderer.isVisible
+                    && renderer.bones != null && renderer.bones.Any(b => b != null && (b.name == "L_leg" || b.name == "R_leg")));
                 Transform pelvisBone = Bone(root, "Pelvis");
                 if (pelvisBone != null) s["pelvisAboveEntity"] = pelvisBone.position.y - unit.Position.y;
                 s["viewEntityDelta"] = Math.Abs(unit.View.transform.position.y - unit.Position.y);
@@ -385,6 +438,19 @@ namespace KingmakerFlight.RuntimeHarness
                 s["ownedAltitude"] = product.OwnedAltitude(unit);
                 if (ground.HasValue) s["entityAboveGround"] = unit.Position.y - ground.Value;
                 if (pelvis == null || lt == null || lc == null || lf == null || rt == null || rc == null || rf == null || !ground.HasValue) return s;
+                // The overlay's own chain rule: thigh under the pelvis, lower leg under the thigh, foot under the lower leg.
+                bool chains = pelvis != root && lt.IsChildOf(pelvis) && lc.IsChildOf(lt) && lf.IsChildOf(lc) && rt.IsChildOf(pelvis) && rc.IsChildOf(rt) && rf.IsChildOf(rc)
+                    && lt != pelvis && rt != pelvis && lc != lt && rc != rt && lf != lc && rf != rc;
+                s["chains"] = chains;
+                if (!chains) return s;
+                // The sampled legs are in the recorded crop: hips, knees and feet all project inside it.
+                Camera camera = Game.Instance.UI.GetCameraRig()?.Camera;
+                if (crop.HasValue && camera != null)
+                    s["legsInCrop"] = new[] { lt, lc, lf, rt, rc, rf }.All(b =>
+                    {
+                        Vector3 p = camera.WorldToScreenPoint(b.position);
+                        return p.z > 0f && crop.Value.Contains(new Vector2(p.x / Screen.width, p.y / Screen.height));
+                    });
                 Transform t = unit.View.transform;
                 s["feetClearance"] = Math.Min(lf.position.y, rf.position.y) - ground.Value;
                 s["kneeBendDegrees"] = Math.Min(Vector3.Angle(lc.position - lt.position, lf.position - lc.position), Vector3.Angle(rc.position - rt.position, rf.position - rc.position));

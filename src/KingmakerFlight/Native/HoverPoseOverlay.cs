@@ -25,7 +25,7 @@ namespace KingmakerFlight.Native
     /// the unit's own height, the pelvis bone is raised by the shortfall (at most 0.8 m).
     /// <para>
     /// Only those bones under the avatar are written: never the entity, its position, the view's transform, the avatar's
-    /// root or the carrier, and never a bone that carries a collider or rigidbody, so mechanical height, reach and movement
+    /// root or the carrier, and never a body with any collider, rigidbody or joint under the pelvis, so height, reach and movement
     /// cost cannot change. Each bone keeps the animator's last pose: if a bone still holds the overlay's own write when the
     /// next frame starts (the animator did not run, for example while culled or paused), it is put back to that pose before
     /// the stance is applied again, so nothing compounds; when the stance stops (landing, switched off, rig replaced),
@@ -119,7 +119,7 @@ namespace KingmakerFlight.Native
             {
                 rig.Failure = exception.GetType().Name + ": " + exception.Message;
                 LastFailure = rig.Failure;
-                rig.Restore();
+                rig.Revert(); // writes made before the failure were never recorded; the frame's base undoes them all
             }
         }
 
@@ -181,41 +181,51 @@ namespace KingmakerFlight.Native
             public Vector3 BasePosition;
             public Quaternion WrittenRotation;
             public Vector3 WrittenPosition;
-            public bool Written;
+            public bool RotationWritten;
+            public bool PositionWritten;
 
-            /// <summary>The bone still holds the overlay's last write: the animator did not rewrite it this frame.</summary>
-            public bool HoldsOwnWrite => Written && Transform.localRotation == WrittenRotation && Transform.localPosition == WrittenPosition;
-
+            /// <summary>
+            /// Each channel separately: one still holding the overlay's last write (the animator did not rewrite it) goes back
+            /// to the animator's pose; one the animator rewrote becomes the new base. An animation that drives only the
+            /// position therefore never makes the overlay's own rotation the base, and vice versa.
+            /// </summary>
             public void Begin()
             {
-                if (HoldsOwnWrite)
-                {
-                    Transform.localRotation = BaseRotation;
-                    Transform.localPosition = BasePosition;
-                }
-                else
-                {
-                    BaseRotation = Transform.localRotation;
-                    BasePosition = Transform.localPosition;
-                }
+                if (RotationWritten && Transform.localRotation == WrittenRotation) Transform.localRotation = BaseRotation;
+                else BaseRotation = Transform.localRotation;
+                if (PositionWritten && Transform.localPosition == WrittenPosition) Transform.localPosition = BasePosition;
+                else BasePosition = Transform.localPosition;
+                RotationWritten = PositionWritten = false;
             }
 
+            /// <summary>Records the channels the overlay changed this frame.</summary>
             public void End()
             {
                 WrittenRotation = Transform.localRotation;
                 WrittenPosition = Transform.localPosition;
-                Written = true;
+                RotationWritten = WrittenRotation != BaseRotation;
+                PositionWritten = WrittenPosition != BasePosition;
             }
 
+            /// <summary>Within the frame that began: every write since <see cref="Begin"/> is the overlay's, so all are undone.</summary>
+            public void Revert()
+            {
+                if (Transform == null) return;
+                Transform.localRotation = BaseRotation;
+                Transform.localPosition = BasePosition;
+                RotationWritten = PositionWritten = false;
+            }
+
+            /// <summary>After the stance stops: only channels still holding the overlay's last write are put back.</summary>
             public void Restore()
             {
-                if (Transform != null && HoldsOwnWrite)
+                if (Transform != null)
                 {
-                    Transform.localRotation = BaseRotation;
-                    Transform.localPosition = BasePosition;
+                    if (RotationWritten && Transform.localRotation == WrittenRotation) Transform.localRotation = BaseRotation;
+                    if (PositionWritten && Transform.localPosition == WrittenPosition) Transform.localPosition = BasePosition;
                 }
 
-                Written = false;
+                RotationWritten = PositionWritten = false;
             }
         }
 
@@ -263,6 +273,16 @@ namespace KingmakerFlight.Native
                 foreach (Bone bone in Bones) bone.End();
             }
 
+            public void Revert()
+            {
+                if (Unsupported != null || Pelvis == null) return;
+                foreach (Bone bone in Bones)
+                {
+                    try { bone.Revert(); }
+                    catch (Exception) { /* a destroyed bone has nothing left to restore */ }
+                }
+            }
+
             public void Restore()
             {
                 if (Unsupported != null || Pelvis == null) return;
@@ -273,17 +293,38 @@ namespace KingmakerFlight.Native
                 }
             }
 
-            /// <summary>The same view and avatar, every bone alive and still in its chain.</summary>
+            /// <summary>
+            /// The same view and avatar; every bone alive, active and still in its chain (pelvis under the avatar, thigh under
+            /// the pelvis, lower leg under the thigh, foot under the lower leg); and, rechecked every 60 frames, still no
+            /// physics anywhere the overlay's writes move.
+            /// </summary>
             public bool StillValid(UnitEntityView view)
             {
                 if (View != view) return false;
                 Transform avatar = view.CharacterAvatar != null ? view.CharacterAvatar.transform : null;
                 if (avatar != Avatar) return false;
                 if (Unsupported != null) return true;
-                return Pelvis.Transform != null && Left.Thigh.Transform != null && Left.Calf.Transform != null && Left.Foot != null
-                    && Right.Thigh.Transform != null && Right.Calf.Transform != null && Right.Foot != null
-                    && Left.Thigh.Transform.IsChildOf(Pelvis.Transform) && Right.Thigh.Transform.IsChildOf(Pelvis.Transform);
+                Transform pelvis = Pelvis.Transform;
+                if (pelvis == null || !pelvis.gameObject.activeInHierarchy || pelvis == avatar || !pelvis.IsChildOf(avatar)) return false;
+                if (!LegValid(Left, pelvis) || !LegValid(Right, pelvis)) return false;
+                if (Time.frameCount - PhysicsCheckedFrame >= RetryFrames)
+                {
+                    PhysicsCheckedFrame = Time.frameCount;
+                    if (PhysicalBelow(pelvis) != null) return false;
+                }
+
+                return true;
             }
+
+            private static bool LegValid(Leg leg, Transform pelvis)
+            {
+                Transform thigh = leg.Thigh.Transform, calf = leg.Calf.Transform, foot = leg.Foot;
+                return thigh != null && calf != null && foot != null
+                    && thigh.gameObject.activeInHierarchy && calf.gameObject.activeInHierarchy && foot.gameObject.activeInHierarchy
+                    && thigh != pelvis && thigh.IsChildOf(pelvis) && calf != thigh && calf.IsChildOf(thigh) && foot != calf && foot.IsChildOf(calf);
+            }
+
+            public int PhysicsCheckedFrame;
 
             public static Rig Build(UnitEntityView view, float airborneSince)
             {
@@ -298,11 +339,22 @@ namespace KingmakerFlight.Native
                 }
 
                 Transform pelvis = Find(rig.Avatar, "Pelvis");
-                if (pelvis == null || pelvis == view.transform || pelvis == rig.Avatar || Physical(pelvis))
+                if (pelvis == null || pelvis == view.transform || pelvis == rig.Avatar || !pelvis.gameObject.activeInHierarchy)
                 {
-                    rig.Unsupported = "the avatar has no unique, purely visual Pelvis bone";
+                    rig.Unsupported = "the avatar has no unique, active Pelvis bone";
                     return rig;
                 }
+
+                // A pelvis lift moves everything below the pelvis, and a leg turn everything below that leg: nothing there
+                // may carry physics.
+                string physical = PhysicalBelow(pelvis);
+                if (physical != null)
+                {
+                    rig.Unsupported = "physics under the Pelvis (" + physical + ")";
+                    return rig;
+                }
+
+                rig.PhysicsCheckedFrame = Time.frameCount;
 
                 Leg left = BuildLeg(rig.Avatar, pelvis, "L_"), right = BuildLeg(rig.Avatar, pelvis, "R_");
                 if (left == null || right == null)
@@ -331,24 +383,26 @@ namespace KingmakerFlight.Native
                 Transform thigh = Find(root, prefix + "Up_leg"), calf = Find(root, prefix + "leg"), foot = Find(root, prefix + "foot");
                 if (thigh == null || calf == null || foot == null) return null;
                 if (thigh == pelvis || !thigh.IsChildOf(pelvis) || calf == thigh || !calf.IsChildOf(thigh) || foot == calf || !foot.IsChildOf(calf)) return null;
-                if (Physical(thigh) || Physical(calf)) return null;
+                if (!thigh.gameObject.activeInHierarchy || !calf.gameObject.activeInHierarchy || !foot.gameObject.activeInHierarchy) return null;
                 return new Leg { Thigh = new Bone(thigh), Calf = new Bone(calf), Foot = foot };
             }
 
             /// <summary>
-            /// A transform that carries physics (any collider or rigidbody, matched by type name so the product needs no
-            /// physics-module reference) is never written.
+            /// The first physics component (any collider, rigidbody or joint, active or not, matched by type name so the
+            /// product needs no physics-module reference) on the root or anywhere below it, as "transform:Type"; null when
+            /// there is none.
             /// </summary>
-            private static bool Physical(Transform t)
+            private static string PhysicalBelow(Transform root)
             {
-                foreach (Component component in t.GetComponents<Component>())
+                foreach (Component component in root.GetComponentsInChildren<Component>(true))
                 {
                     if (component == null) continue;
                     for (Type type = component.GetType(); type != null && type != typeof(Component); type = type.BaseType)
-                        if (type.Name == "Collider" || type.Name == "Collider2D" || type.Name == "Rigidbody" || type.Name == "Rigidbody2D") return true;
+                        if (type.Name == "Collider" || type.Name == "Collider2D" || type.Name == "Rigidbody" || type.Name == "Rigidbody2D" || type.Name == "Joint" || type.Name == "Joint2D")
+                            return component.transform.name + ":" + component.GetType().Name;
                 }
 
-                return false;
+                return null;
             }
 
             /// <summary>The one transform with this exact name under the root, or null when there is none or more than one.</summary>
