@@ -121,6 +121,9 @@ namespace KingmakerFlight.RuntimeHarness
             // must be a buff the survey found under that GUID whose own dumped fields give the same signatures.
             var reported = new JArray();
             int crossChecked = 0;
+            // The product's declared toggle for each source: "buffGuid|abilityGuid".
+            var toggles = (product.FlightSourceToggles() ?? new string[0]).Select(t => t.Split('|')).Where(t => t.Length == 2)
+                .GroupBy(t => t[0], StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First()[1], StringComparer.OrdinalIgnoreCase);
             foreach (string line in report)
             {
                 string[] parts = line.Split('|');
@@ -140,6 +143,7 @@ namespace KingmakerFlight.RuntimeHarness
                     ["signatures"] = new JArray(parts.Length > 2 && parts[2].Length > 0 ? parts[2].Split(';') : new string[0]),
                     ["verdict"] = parts.Length > 3 ? parts[3] : null, ["surveyType"] = (string)found?["type"], ["surveyComponents"] = new JArray(types),
                     ["surveyExactType"] = (bool?)found?["exactBuffType"] == true, ["surveyTypeFullName"] = (string)found?["typeFullName"],
+                    ["toggle"] = ToggleObservation(guid, toggles),
                     ["independentSignatures"] = new JArray(ownSignatures),
                     ["objectsWithGuid"] = holdersOfGuid, ["canonicalObject"] = found != null, ["surveyName"] = (string)found?["name"],
                     ["independentMatch"] = independent,
@@ -152,6 +156,8 @@ namespace KingmakerFlight.RuntimeHarness
                 ["blueprintsScanned"] = scanned, ["candidateFacts"] = facts.Count, ["candidateNames"] = new JArray(facts.Select(f => f["name"])),
                 ["candidateRows"] = new JArray(facts.Select(f => new JObject { ["name"] = f["name"], ["guid"] = f["guid"], ["type"] = f["type"] })),
                 ["flyer"] = flyerFacts, ["registry"] = registry,
+                ["airborne"] = new JObject { ["guid"] = airborne?.AssetGuid, ["units"] = airborneUnitCount, ["complete"] = airborne != null && addFactsReadFailures == 0 },
+                ["abilitiesNamedFly"] = new JArray(abilitiesNamedFly),
             };
             Check("source survey: the installed blueprint library was enumerated", scanned >= 50000, new JObject { ["scanned"] = scanned });
             Check("source survey: candidate flight and wings facts recorded with their components", facts.Count > 0,
@@ -227,6 +233,29 @@ namespace KingmakerFlight.RuntimeHarness
             typeof(Kingmaker.Designers.Mechanics.Facts.ACBonusAgainstAttacks), typeof(Kingmaker.UnitLogic.FactLogic.AddConditionImmunity),
             typeof(Kingmaker.UnitLogic.FactLogic.BuffDescriptorImmunity),
         };
+
+        /// <summary>
+        /// The declared toggle of one source, verified independently: "none" when the product declares no toggle; "ok" when
+        /// the declared ability is the library's activatable ability under that GUID and applies exactly the canonical buff
+        /// of this row; otherwise what differs.
+        /// </summary>
+        private static string ToggleObservation(string buffGuid, Dictionary<string, string> toggles)
+        {
+            if (buffGuid == null || !toggles.TryGetValue(buffGuid, out string abilityGuid)) return "not declared";
+            if (abilityGuid.Length == 0) return "none";
+            try
+            {
+                var ability = ResourcesLibrary.TryGetBlueprint(abilityGuid) as Kingmaker.UnitLogic.ActivatableAbilities.BlueprintActivatableAbility;
+                if (ability == null) return "no activatable ability under " + abilityGuid;
+                if (!string.Equals(ability.AssetGuid, abilityGuid, StringComparison.OrdinalIgnoreCase)) return "the library holds " + ability.AssetGuid;
+                BlueprintScriptableObject buff = ResourcesLibrary.TryGetBlueprint(buffGuid);
+                return buff != null && ReferenceEquals(ability.Buff, buff) ? "ok" : "applies " + (ability.Buff?.name ?? "nothing");
+            }
+            catch (Exception exception)
+            {
+                return "read failed: " + exception.GetType().Name;
+            }
+        }
 
         /// <summary>The Airborne feature the source ledger names (pinned by GUID).</summary>
         private const string AirborneGuid = "70cffb448c132fa409e49156d013b175";

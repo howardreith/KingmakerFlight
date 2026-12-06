@@ -91,6 +91,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string[] FlightSourcesReport() => (string[])api.GetMethod("FlightSourcesReport").Invoke(null, null);
 
+        public string[] FlightSourceToggles() => (string[])api.GetMethod("FlightSourceToggles").Invoke(null, null);
+
         public string ActiveFlightSource(UnitEntityData unit) => (string)Call("ActiveFlightSource", unit);
 
         public string ActiveFlightSourceObservation(UnitEntityData unit) => (string)Call("ActiveFlightSourceObservation", unit);
