@@ -36,6 +36,8 @@ namespace KingmakerFlight.RuntimeHarness
             var airborneUnits = new JArray();
             int scanned = 0, airborneUnitCount = 0, addFactsReadFailures = 0;
             var airborneFacts = new List<BlueprintFeature>();
+            var ruledOutFound = new List<string>();
+            var togglesByBuff = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             var abilitiesNamedFly = new List<string>();
             var unreadableUnits = new List<string>();
             // The product's resolution is read in the same frame as this survey's own scan, so both observe the same objects;
@@ -58,6 +60,14 @@ namespace KingmakerFlight.RuntimeHarness
                 string name = blueprint.name ?? "";
                 // Every ability with Fly in its name, before the candidate filters (the published inventory).
                 if (blueprint is BlueprintAbility && name.IndexOf("Fly", StringComparison.OrdinalIgnoreCase) >= 0) abilitiesNamedFly.Add(name);
+                // Every blueprint whose name is exactly one the ledger rules out (any type).
+                if (RuledOutNames.Contains(name)) ruledOutFound.Add(name + " (" + blueprint.GetType().Name + ")");
+                // Every activatable ability, by the buff it applies (to verify the toggles, and that none toggles the mutagen).
+                if (blueprint is Kingmaker.UnitLogic.ActivatableAbilities.BlueprintActivatableAbility toggleAbility)
+                {
+                    string applied = SafeText(() => toggleAbility.Buff?.AssetGuid);
+                    if (applied != null && reportedGuids.Contains(applied)) { if (!togglesByBuff.TryGetValue(applied, out List<string> list)) togglesByBuff[applied] = list = new List<string>(); list.Add(toggleAbility.AssetGuid); }
+                }
                 if (assetGuid != null && string.Equals(assetGuid, AirborneGuid, StringComparison.OrdinalIgnoreCase)) airborneFacts.Add(blueprint as BlueprintFeature);
                 if (!(blueprint is BlueprintUnitFact fact)) continue;
                 if (!SourceNameParts.Any(p => name.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0)) continue;
@@ -144,6 +154,7 @@ namespace KingmakerFlight.RuntimeHarness
                     ["verdict"] = parts.Length > 3 ? parts[3] : null, ["surveyType"] = (string)found?["type"], ["surveyComponents"] = new JArray(types),
                     ["surveyExactType"] = (bool?)found?["exactBuffType"] == true, ["surveyTypeFullName"] = (string)found?["typeFullName"],
                     ["toggle"] = ToggleObservation(guid, toggles),
+                    ["abilitiesApplyingBuff"] = guid != null && togglesByBuff.TryGetValue(guid, out List<string> applying) ? applying.Count : 0,
                     ["independentSignatures"] = new JArray(ownSignatures),
                     ["objectsWithGuid"] = holdersOfGuid, ["canonicalObject"] = found != null, ["surveyName"] = (string)found?["name"],
                     ["independentMatch"] = independent,
@@ -155,6 +166,8 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 ["blueprintsScanned"] = scanned, ["candidateFacts"] = facts.Count, ["candidateNames"] = new JArray(facts.Select(f => f["name"])),
                 ["candidateRows"] = new JArray(facts.Select(f => new JObject { ["name"] = f["name"], ["guid"] = f["guid"], ["type"] = f["type"] })),
+                ["candidateDetails"] = facts, // the full fields and components the ledger cites, in the receipt the verdict checks
+                ["ruledOutNamesFound"] = new JArray(ruledOutFound),
                 ["flyer"] = flyerFacts, ["registry"] = registry,
                 ["airborne"] = new JObject { ["guid"] = airborne?.AssetGuid, ["units"] = airborneUnitCount, ["complete"] = airborne != null && addFactsReadFailures == 0 },
                 ["abilitiesNamedFly"] = new JArray(abilitiesNamedFly),
@@ -256,6 +269,9 @@ namespace KingmakerFlight.RuntimeHarness
                 return "read failed: " + exception.GetType().Name;
             }
         }
+
+        /// <summary>The exact blueprint names the source ledger says do not exist.</summary>
+        private static readonly HashSet<string> RuledOutNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Fly", "Flight", "Flying", "Levitate", "Overland", "Hover" };
 
         /// <summary>The Airborne feature the source ledger names (pinned by GUID).</summary>
         private const string AirborneGuid = "70cffb448c132fa409e49156d013b175";

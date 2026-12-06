@@ -1467,23 +1467,40 @@ function Get-SourceSurveyProblems($Result) {
     }
     # The full row list reconciles with the full name list, in order.
     if ($rows -is [System.Collections.IList] -and $names -is [System.Collections.IList]) {
-        $rowNames = @(foreach ($row in $rows) { [string](Get-RawProperty $row 'name') })
-        if (($rowNames -join "`n") -cne (@($names) -join "`n")) { $problems += 'source survey: the candidate rows do not match the candidate names' }
+        if ($rows.Count -ne $names.Count) { $problems += 'source survey: the candidate rows do not match the candidate names' }
+        else { for ($i = 0; $i -lt $rows.Count; $i++) { $n = $names[$i]; if (-not ($n -is [string]) -or (Get-RawProperty $rows[$i] 'name') -cne $n) { $problems += "source survey: candidate row $i does not match name $i"; break } } }
+        $guids = @(foreach ($row in $rows) { [string](Get-RawProperty $row 'guid') })
+        if (@($guids | Sort-Object -Unique).Count -ne $guids.Count) { $problems += 'source survey: a candidate GUID appears in more than one row' }
     }
     # The fixture's flyer: the Human test fighter, Fighter 1, with no Wings buff or toggle.
     if ($flyerRace -cne 'HumanRace') { $problems += "source survey: the flyer's race '$flyerRace' is not the fixture's HumanRace" }
+    if ((Get-RawProperty $flyer 'name') -cne 'Flight Tester') { $problems += "source survey: the flyer '$(Get-RawProperty $flyer 'name')' is not the fixture's Flight Tester" }
     $classes = Get-RawProperty $flyer 'classes'
     if (-not ($classes -is [System.Collections.IList]) -or (@($classes) -join ',') -cne 'FighterClass 1') { $problems += "source survey: the flyer's classes '$(@($classes) -join ',')' are not the fixture's FighterClass 1" }
-    foreach ($list in @('buffs', 'activatable')) {
+    foreach ($list in @('buffs', 'activatable', 'features')) {
         $value = Get-RawProperty $flyer $list
         if ($value -is [System.Collections.IList] -and @($value | Where-Object { ([string]$_) -match 'Wings' }).Count -gt 0) { $problems += "source survey: the fixture flyer already has Wings ($list)" }
     }
     # The published Airborne count and Fly inventory come from this receipt: a complete scan of the pinned feature, and
     # exactly the two abilities the ledger names.
     $airborne = Get-RawProperty $survey 'airborne'
-    if ((Get-RawProperty $airborne 'guid') -cne '70cffb448c132fa409e49156d013b175' -or (Get-RawProperty $airborne 'complete') -ne $true -or -not ((Get-RawProperty $airborne 'units') -is [int] -or (Get-RawProperty $airborne 'units') -is [long])) { $problems += 'source survey: the Airborne count is not a complete scan of the pinned feature' }
+    $complete = Get-RawProperty $airborne 'complete'; $units = Get-RawProperty $airborne 'units'
+    if ((Get-RawProperty $airborne 'guid') -cne '70cffb448c132fa409e49156d013b175' -or -not ($complete -is [bool]) -or -not $complete -or -not ($units -is [int] -or $units -is [long]) -or $units -ne 67) { $problems += "source survey: the Airborne count is not a complete scan of the pinned feature finding the published 67 (complete '$complete', units '$units')" }
     $fly = Get-RawProperty $survey 'abilitiesNamedFly'
-    if (-not ($fly -is [System.Collections.IList]) -or (@($fly | Sort-Object) -join ',') -cne 'FlyTest,FlyTrampleTest') { $problems += "source survey: the Fly inventory '$(@($fly) -join ',')' is not the published FlyTest, FlyTrampleTest" }
+    $flyOk = $fly -is [System.Collections.IList] -and $fly.Count -eq 2
+    if ($flyOk) { $flyNames = @(foreach ($f in $fly) { if ($f -is [string]) { $f } }); $flyOk = $flyNames.Count -eq 2 -and (@($flyNames | Sort-Object) -join '|') -ceq 'FlyTest|FlyTrampleTest' }
+    if (-not $flyOk) { $problems += 'source survey: the Fly inventory is not exactly the two strings FlyTest and FlyTrampleTest' }
+    $ruledOut = Get-RawProperty $survey 'ruledOutNamesFound'
+    if (-not ($ruledOut -is [System.Collections.IList]) -or $ruledOut.Count -ne 0) { $problems += "source survey: blueprints with a name the ledger rules out were found or not recorded ('$(@($ruledOut) -join ',')')" }
+    # The detailed candidate facts (fields and components) are in this same receipt and match the rows.
+    $details = Get-RawProperty $survey 'candidateDetails'
+    if (-not ($details -is [System.Collections.IList]) -or $details.Count -ne $candidates) { $problems += 'source survey: the detailed candidate facts are missing or do not match the count' }
+    else {
+        for ($i = 0; $i -lt $details.Count; $i++) {
+            $d = $details[$i]
+            if (-not ($d -is [System.Management.Automation.PSCustomObject]) -or -not ((Get-RawProperty $d 'components') -is [System.Collections.IList]) -or -not ($rows -is [System.Collections.IList]) -or $i -ge $rows.Count -or (Get-RawProperty $d 'name') -cne (Get-RawProperty $rows[$i] 'name')) { $problems += "source survey: detailed candidate $i lacks its components or does not match its row"; break }
+        }
+    }
     # The stock fixture has no Wings: its active-source lookup must have completed and found none.
     $flyerSource = Get-RawProperty $registry 'flyerActiveSource'
     if (-not ($flyerSource -is [string]) -or $flyerSource -cne 'none') { $problems += "source survey: the flyer's active-source lookup reported '$flyerSource', expected a completed lookup with none" }
@@ -1505,6 +1522,9 @@ function Get-SourceSurveyProblems($Result) {
         $toggle = Get-RawProperty $e 'toggle'
         $expectedToggle = if ($guid -ceq $script:MutagenGuid) { 'none' } else { 'ok' }
         if (-not ($toggle -is [string]) -or $toggle -cne $expectedToggle) { $problems += "source survey: $guid toggle '$toggle', expected '$expectedToggle'" }
+        $applying = Get-RawProperty $e 'abilitiesApplyingBuff'
+        if ($guid -ceq $script:MutagenGuid -and (-not ($applying -is [int] -or $applying -is [long]) -or $applying -ne 0)) { $problems += "source survey: $applying activatable abilities apply the mutagen buff (none expected)" }
+        if ($guid -cne $script:MutagenGuid -and (-not ($applying -is [int] -or $applying -is [long]) -or $applying -lt 1)) { $problems += "source survey: no activatable ability was found applying $guid" }
         # Exact types as parsed, not PowerShell's coercions or array unwrapping: a Boolean true, an integer count of 1.
         foreach ($flag in @('independentMatch', 'canonicalObject')) {
             $value = Get-RawProperty $e $flag
