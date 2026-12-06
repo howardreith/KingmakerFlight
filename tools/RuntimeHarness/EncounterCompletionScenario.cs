@@ -35,10 +35,16 @@ namespace KingmakerFlight.RuntimeHarness
     /// what it did (attacked, with each attack's legality from the weapon, target, distance, range and sight at the
     /// attack; repositioned; refused; or nothing), and the product's refusals of that enemy's attacks. Each turn's baselines
     /// are taken before the turn starts, because the AI decides in the turn's first frame.</item>
+    /// <item>On its first turn at 5 m the flyer travels about 2.5 m horizontally (a native move order on a forced path),
+    /// with ground, entity, view and owned altitude sampled every frame: displayed and mechanical height during airborne
+    /// travel.</item>
     /// <item>Once each enemy has acted at 5 m, or has had <see cref="MaxHighTurns"/> turns there, the flyer lands by the
-    /// controls command. On its next turn a native
-    /// move order with a forced path (the engine follows it instead of the on-screen preview) must arrive on the ground
-    /// in combat. After combat ends, an ordinary move order must arrive too.</item>
+    /// controls command; its release is judged at that observation. On its next turn a native move order with a forced
+    /// path (the engine follows it instead of the on-screen preview) must travel at least 1 m and arrive on the ground in
+    /// turn-based combat. The enemies are then removed; only once combat has ended is an ordinary move order issued, and
+    /// it must travel and arrive too.</item>
+    /// <item>The flyer's own attack counts only if the command completes within its wait and the matching rule fires
+    /// inside the command; "after" samples start at completion.</item>
     /// </list>
     /// </summary>
     internal sealed partial class ElevationScenario
@@ -47,6 +53,7 @@ namespace KingmakerFlight.RuntimeHarness
         private const float MoveApproach = 0.3f;
         private const float MoveArrivalTolerance = MoveApproach + 0.15f;
         private const int MaxHighTurns = 3;
+        private const int MinTravelSamples = 10;
 
         private IEnumerator EncounterCompletion(UnitEntityData flyer, UnitEntityData ally)
         {
@@ -100,9 +107,9 @@ namespace KingmakerFlight.RuntimeHarness
             AttackRuleRecord flyerRule = null;
             JObject flyerRuleJson = null;
             CommandOutcome landing = null;
-            bool moveFinished = false, moveGrounded = false, tbFinished = false, tbGrounded = false;
-            string moveResult = null, tbResult = null;
-            float? moveDistance = null, tbDistance = null;
+            MoveRecord tbMove = null, postMove = null, airMove = null;
+            List<HeightSample> airSamples = null;
+            var flyer5 = new JObject();
             string phase = EncounterPhase.Low;
             bool attacked = false, done = false;
             string[] enemyIds = { melee.UniqueId, ranged.UniqueId };
@@ -141,11 +148,20 @@ namespace KingmakerFlight.RuntimeHarness
                         flyer2["measured"] = F(NativeProbe.Unit(flyer, product)["entityAboveSurface"]);
                         if (product.OwnedAltitude(flyer) == ReachAltitudeOut) phase = EncounterPhase.High;
                     }
+                    else if (phase == EncounterPhase.High && airMove == null)
+                    {
+                        // Horizontal travel while airborne at 5 m, on the flyer's own turn, sampled every frame (charter
+                        // M1: displayed and mechanical height during airborne travel).
+                        yield return AirborneLeg(flyer, turn, flyer5, (m, s) => { airMove = m; airSamples = s; });
+                    }
                     else if (phase == EncounterPhase.High && EncounterCompletionChecks.HighPhaseDone(enemyTurns, enemyIds, MaxHighTurns))
                     {
                         landing = Outcome(flyer, "land", flyer3, "landing");
                         yield return Seconds(1f);
+                        // Release is judged here, at the landing observation, before any later move or teardown.
                         flyer3["afterLanding"] = NativeProbe.Unit(flyer, product);
+                        flyer3["ownedAltitudeAtLanding"] = product.OwnedAltitude(flyer);
+                        flyer3["ownedRecordsAtLanding"] = product.OwnedCount;
                         phase = EncounterPhase.Landed;
                     }
                     else if (phase == EncounterPhase.Landed)
@@ -157,20 +173,20 @@ namespace KingmakerFlight.RuntimeHarness
                         Vector3 tbDestination = ObstacleAnalyzer.GetNearestNode(tbStart - flyer.View.transform.right * 2f).clampedPosition;
                         var tbOrder = new UnitMoveTo(tbDestination, MoveApproach) { ForcedPath = new ForcedPath(new List<Vector3> { tbStart, tbDestination }) };
                         float budgetBefore = flyer.CombatState.Cooldown.MoveAction;
+                        tbMove = new MoveRecord
+                        {
+                            Dispatched = true, InCombatAtDispatch = Game.Instance.Player.IsInCombat,
+                            TurnBasedAtDispatch = CombatController.IsInTurnBasedCombat() && CurrentTurn == turn && turn.Unit == flyer,
+                            Commanded = HorizontalDistance(tbStart, tbDestination),
+                        };
                         flyer.Commands.Run(tbOrder);
                         for (float w = 0f; w < 8f && !tbOrder.IsFinished; w += Time.unscaledDeltaTime) yield return null;
                         yield return Seconds(0.5f);
                         JObject tbAfter = NativeProbe.Unit(flyer, product);
-                        tbFinished = tbOrder.IsFinished;
-                        tbResult = tbOrder.Result.ToString();
-                        tbDistance = HorizontalDistance(flyer.Position, tbDestination);
-                        tbGrounded = ScenarioChecks.Grounded(F(tbAfter["flyHeight"]), F(tbAfter["entityAboveSurface"]));
-                        flyer4["turnBasedMove"] = new JObject
-                        {
-                            ["finished"] = tbFinished, ["result"] = tbResult, ["distanceToDestination"] = tbDistance, ["commanded"] = HorizontalDistance(tbStart, tbDestination),
-                            ["arrivalTolerance"] = MoveArrivalTolerance, ["travelled"] = HorizontalDistance(tbStart, flyer.Position), ["inCombat"] = Game.Instance.Player.IsInCombat,
-                            ["moveCooldownBefore"] = budgetBefore, ["moveCooldownAfter"] = flyer.CombatState.Cooldown.MoveAction, ["after"] = tbAfter,
-                        };
+                        FinishMove(tbMove, tbOrder, flyer, tbStart, tbDestination, tbAfter);
+                        flyer4["turnBasedMove"] = MoveJson(tbMove, tbAfter);
+                        flyer4["turnBasedMove"]["moveCooldownBefore"] = budgetBefore;
+                        flyer4["turnBasedMove"]["moveCooldownAfter"] = flyer.CombatState.Cooldown.MoveAction;
                         done = true;
                     }
                 }
@@ -183,36 +199,43 @@ namespace KingmakerFlight.RuntimeHarness
             if (done)
             {
                 foreach (UnitEntityData enemy in encounterUnits.Where(u => u != null && !u.Destroyed)) enemy.Destroy();
-                for (float w = 0f; w < 10f && Game.Instance.Player.IsInCombat; w += 0.1f) yield return new WaitForSecondsRealtime(0.1f);
-                flyer4["combatEndedBeforeMove"] = !Game.Instance.Player.IsInCombat;
-                Vector3 start = flyer.Position;
-                Vector3 destination = ObstacleAnalyzer.GetNearestNode(start + flyer.View.transform.right * 2f).clampedPosition;
-                var order = new UnitMoveTo(destination, MoveApproach);
-                flyer.Commands.Run(order);
-                for (float w = 0f; w < 8f && !order.IsFinished; w += Time.unscaledDeltaTime) yield return null;
-                yield return Seconds(0.5f);
-                JObject after = NativeProbe.Unit(flyer, product);
-                moveFinished = order.IsFinished;
-                moveResult = order.Result.ToString();
-                moveDistance = HorizontalDistance(flyer.Position, destination);
-                moveGrounded = ScenarioChecks.Grounded(F(after["flyHeight"]), F(after["entityAboveSurface"]));
-                flyer4["move"] = new JObject
+                for (float w = 0f; w < 15f && Game.Instance.Player.IsInCombat; w += 0.1f) yield return new WaitForSecondsRealtime(0.1f);
+                bool combatEnded = !Game.Instance.Player.IsInCombat;
+                flyer4["combatEndedBeforeMove"] = combatEnded;
+                postMove = new MoveRecord { Dispatched = false, InCombatAtDispatch = Game.Instance.Player.IsInCombat };
+                if (combatEnded)
                 {
-                    ["finished"] = moveFinished, ["result"] = moveResult, ["distanceToDestination"] = moveDistance, ["commanded"] = HorizontalDistance(start, destination),
-                    ["arrivalTolerance"] = MoveArrivalTolerance, ["travelled"] = HorizontalDistance(start, flyer.Position), ["after"] = after,
-                };
+                    // Issued only once combat has ended: the claim is control after combat.
+                    Vector3 start = flyer.Position;
+                    Vector3 destination = ObstacleAnalyzer.GetNearestNode(start + flyer.View.transform.right * 2f).clampedPosition;
+                    var order = new UnitMoveTo(destination, MoveApproach);
+                    postMove.Dispatched = true;
+                    postMove.TurnBasedAtDispatch = CombatController.IsInTurnBasedCombat();
+                    postMove.Commanded = HorizontalDistance(start, destination);
+                    flyer.Commands.Run(order);
+                    for (float w = 0f; w < 8f && !order.IsFinished; w += Time.unscaledDeltaTime) yield return null;
+                    yield return Seconds(0.5f);
+                    JObject after = NativeProbe.Unit(flyer, product);
+                    FinishMove(postMove, order, flyer, start, destination, after);
+                    flyer4["move"] = MoveJson(postMove, after);
+                }
+                else
+                {
+                    flyer4["move"] = new JObject { ["dispatched"] = false, ["reason"] = "combat had not ended within 15 s of removing the enemies" };
+                }
             }
 
             stages.Add(new JObject { ["label"] = "encounter-enemy-turns", ["turns"] = enemyJson });
-            stages.Add(new JObject { ["label"] = "encounter-flyer", ["attack"] = flyer1, ["climb"] = flyer2, ["landing"] = flyer3, ["afterLanding"] = flyer4, ["phaseReached"] = phase });
+            stages.Add(new JObject { ["label"] = "encounter-flyer", ["attack"] = flyer1, ["climb"] = flyer2, ["airborneTravel"] = flyer5, ["landing"] = flyer3, ["afterLanding"] = flyer4, ["phaseReached"] = phase });
             evidence.WriteJson("encounter-attacks.json", new JArray(attackLog.Attacks));
 
             bool heights = EncounterCompletionChecks.HeightsThroughAttack(samples, flyerRule, flyer.UniqueId, melee.UniqueId, false,
                 F(flyerRuleJson?["initiatorGround"]), F(flyerRuleJson?["initiatorViewY"]), ReachAltitudeIn, MinHeightSamples);
-            Check("encounter: the flyer's melee attack at 3 m is made and its displayed and mechanical heights agree through it",
-                heights && EncounterCompletionChecks.AttackLegal(flyerRule), flyer1);
-            Check("encounter: at 3 m the warrior's own AI attacked the airborne flyer, legally (melee, in reach)",
-                EncounterCompletionChecks.AiAttackedFlyerInReach(enemyTurns, melee.UniqueId, flyer.UniqueId), enemyJson);
+            bool inWindow = EncounterCompletionChecks.AttackCompletedInWindow((bool?)flyer1["completed"] == true, (int?)flyer1["matchesInWindow"] ?? 0, (int?)flyer1["matchesAfterCompletion"] ?? 1);
+            Check("encounter: the flyer's melee attack at 3 m completed with its rule inside the command, and its displayed and mechanical heights agree through it",
+                inWindow && heights && EncounterCompletionChecks.AttackLegal(flyerRule), flyer1);
+            Check("encounter: at 3 m the warrior's own AI attacked the airborne flyer, legally (melee, in reach, flyer measured at 3 m)",
+                EncounterCompletionChecks.AiAttackedFlyerInReach(enemyTurns, melee.UniqueId, flyer.UniqueId, ReachAltitudeIn), enemyJson);
             Check("encounter: the flyer climbs to 5 m on its turn by the controls command",
                 (bool?)flyer2["climbTo4"]?["accepted"] == true && (bool?)flyer2["climbTo5"]?["accepted"] == true && (float?)flyer2["ownedAltitude"] == ReachAltitudeOut
                 && Near(F(flyer2["measured"]), ReachAltitudeOut, 0.05f), flyer2);
@@ -223,14 +246,16 @@ namespace KingmakerFlight.RuntimeHarness
             Check("encounter: each enemy acted after the climb (attacked or repositioned)", EncounterCompletionChecks.EachEnemyActedAfterClimb(enemyTurns, enemyIds), enemyJson);
             Check("encounter: an enemy attack was observed after the climb and every enemy attack was legal when made",
                 EncounterCompletionChecks.ObservedAttacksLegal(enemyTurns), enemyJson);
-            Check("encounter: landing by the controls command restored the ground and released the flyer",
-                landing != null && landing.Accepted && ScenarioChecks.Grounded(F(flyer3["afterLanding"]?["flyHeight"]), F(flyer3["afterLanding"]?["entityAboveSurface"]))
-                && (int?)product.OwnedCount == 0, flyer3);
-            Check("encounter: after landing, a turn-based move order on a forced path arrives on the ground in combat",
-                EncounterCompletionChecks.OrdinaryMoveArrived(tbFinished, tbResult, tbDistance, MoveArrivalTolerance, tbGrounded, product.OwnedCount)
-                && (bool?)flyer4["turnBasedMove"]?["inCombat"] == true, flyer4["turnBasedMove"]);
-            Check("encounter: after landing, once combat ended, an ordinary move order arrives on the ground",
-                EncounterCompletionChecks.OrdinaryMoveArrived(moveFinished, moveResult, moveDistance, MoveArrivalTolerance, moveGrounded, product.OwnedCount), flyer4["move"]);
+            Check("encounter: at 5 m, on its own turn, the flyer travelled horizontally with its displayed and mechanical heights at 5 m throughout",
+                EncounterCompletionChecks.AirborneTravel(airMove, airSamples, ReachAltitudeOut, MinTravelSamples), flyer5);
+            Check("encounter: landing by the controls command restored the ground and released the flyer (judged at the landing)",
+                EncounterCompletionChecks.LandedAndReleased(landing != null && landing.Accepted,
+                    ScenarioChecks.Grounded(F(flyer3["afterLanding"]?["flyHeight"]), F(flyer3["afterLanding"]?["entityAboveSurface"])),
+                    (float?)flyer3["ownedAltitudeAtLanding"], (int?)flyer3["ownedRecordsAtLanding"]), flyer3);
+            Check("encounter: after landing, on the flyer's turn in turn-based combat, a move order on a forced path travels and arrives on the ground",
+                EncounterCompletionChecks.MoveArrived(tbMove, true, MoveArrivalTolerance), flyer4["turnBasedMove"]);
+            Check("encounter: after landing, once combat ended, an ordinary move order travels and arrives on the ground",
+                EncounterCompletionChecks.MoveArrived(postMove, false, MoveArrivalTolerance), flyer4["move"]);
         }
 
         /// <summary>
@@ -286,6 +311,7 @@ namespace KingmakerFlight.RuntimeHarness
                 Moved = HorizontalDistance(start, enemy.Position),
                 Attacks = attackLog.Records.Skip(ruleIndex).Where(r => r.InitiatorId == enemy.UniqueId).ToList(),
                 Refusals = refusals,
+                UnidentifiedEvents = attackLog.Records.Skip(ruleIndex).Count(r => !r.IdentityKnown),
             };
             into.Add(record);
             json.Add(new JObject
@@ -303,8 +329,10 @@ namespace KingmakerFlight.RuntimeHarness
                 ["attacks"] = new JArray(record.Attacks.Select(a => new JObject
                 {
                     ["targetId"] = a.TargetId, ["ranged"] = a.Ranged, ["hit"] = a.Hit, ["mechanicsDistance"] = a.MechanicsDistance,
-                    ["reachRadius"] = a.ReachRadius, ["sightClear"] = a.SightClear, ["legal"] = EncounterCompletionChecks.AttackLegal(a),
+                    ["reachRadius"] = a.ReachRadius, ["sightClear"] = a.SightClear, ["targetAboveGround"] = a.TargetAboveGround,
+                    ["complete"] = a.Complete, ["observationError"] = a.ObservationError, ["legal"] = EncounterCompletionChecks.AttackLegal(a),
                 })),
+                ["unidentifiedEvents"] = record.UnidentifiedEvents,
                 ["unreachableMarked"] = enemy.CombatState.AIData.UnreachableUnits.Contains(flyer),
                 ["refusals"] = new JArray(refusals.Select(r => new JObject { ["targetId"] = r.TargetId, ["command"] = r.CommandId, ["player"] = r.PlayerIssued, ["reason"] = r.Reason })),
                 ["fromAlly"] = ally == null ? (float?)null : HorizontalDistance(enemy.Position, ally.Position),
@@ -335,26 +363,37 @@ namespace KingmakerFlight.RuntimeHarness
             int ruleIndex = attackLog.Records.Count;
             var command = new UnitAttack(target);
             attacker.Commands.Run(command);
-            for (float w = 0f; w < 10f && !command.IsFinished; w += Time.unscaledDeltaTime)
+            bool completed = false;
+            for (float w = 0f; w < 10f; w += Time.unscaledDeltaTime)
             {
+                if (command.IsFinished)
+                {
+                    completed = true;
+                    break;
+                }
+
                 samples.Add(SampleHeights(attacker, "during"));
                 yield return null;
             }
 
+            // The matching window is frozen here, at completion: a rule arriving later is reported, not matched. After a
+            // timeout the following frames are not "after" samples.
+            int windowEnd = attackLog.Records.Count;
             for (int i = 0; i < 10; i++)
             {
-                samples.Add(SampleHeights(attacker, "after"));
+                samples.Add(SampleHeights(attacker, completed ? "after" : "timed-out"));
                 yield return null;
             }
 
-            int match = -1;
-            for (int i = ruleIndex; i < attackLog.Records.Count; i++)
-            {
-                if (attackLog.Records[i].InitiatorId == attacker.UniqueId && attackLog.Records[i].TargetId == target.UniqueId) { match = i; break; }
-            }
-
+            Func<int, bool> pair = i => attackLog.Records[i].InitiatorId == attacker.UniqueId && attackLog.Records[i].TargetId == target.UniqueId;
+            List<int> inWindow = Enumerable.Range(ruleIndex, windowEnd - ruleIndex).Where(pair).ToList();
+            int late = Enumerable.Range(windowEnd, attackLog.Records.Count - windowEnd).Count(pair);
+            int match = inWindow.Count > 0 ? inWindow[0] : -1;
             AttackRuleRecord rule = match >= 0 ? attackLog.Records[match] : null;
             JObject ruleJson = match >= 0 ? attackLog.Attacks[match] : null;
+            into["completed"] = completed;
+            into["matchesInWindow"] = inWindow.Count;
+            into["matchesAfterCompletion"] = late;
             into["result"] = command.Result.ToString();
             into["rule"] = ruleJson;
             into["samples"] = new JObject
@@ -362,6 +401,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["before"] = samples.Count(s => s.Phase == "before"),
                 ["during"] = samples.Count(s => s.Phase == "during"),
                 ["after"] = samples.Count(s => s.Phase == "after"),
+                ["timedOut"] = samples.Count(s => s.Phase == "timed-out"),
                 ["invalid"] = samples.Count(s => !s.Ground.HasValue),
                 ["maxEntityAboveGroundError"] = samples.Where(s => s.Ground.HasValue).Select(s => Math.Abs(s.EntityY.Value - s.Ground.Value - ReachAltitudeIn)).DefaultIfEmpty(-1f).Max(),
                 ["maxViewEntityDelta"] = samples.Where(s => s.ViewY.HasValue).Select(s => Math.Abs(s.ViewY.Value - s.EntityY.Value)).DefaultIfEmpty(-1f).Max(),
@@ -369,6 +409,74 @@ namespace KingmakerFlight.RuntimeHarness
             observed(samples, rule, ruleJson);
             Heal(encounterUnits.Concat(Game.Instance.Player.Party));
         }
+
+        /// <summary>
+        /// A short horizontal leg while airborne, on the flyer's own turn in turn-based combat: a native move order on a
+        /// forced two-point path over the ground (in turn-based combat the engine follows the command's forced path, not
+        /// the on-screen preview), away from the warrior, with ground, entity, view and owned altitude sampled every frame
+        /// until it ends.
+        /// </summary>
+        private IEnumerator AirborneLeg(UnitEntityData flyer, TurnController turn, JObject into, Action<MoveRecord, List<HeightSample>> observed)
+        {
+            Vector3 start = ObstacleAnalyzer.GetNearestNode(flyer.Position).clampedPosition;
+            Vector3 destination = ObstacleAnalyzer.GetNearestNode(start - flyer.View.transform.right * 2.5f).clampedPosition;
+            var order = new UnitMoveTo(destination, MoveApproach) { ForcedPath = new ForcedPath(new List<Vector3> { start, destination }) };
+            float budgetBefore = flyer.CombatState.Cooldown.MoveAction;
+            var move = new MoveRecord
+            {
+                Dispatched = true, InCombatAtDispatch = Game.Instance.Player.IsInCombat,
+                TurnBasedAtDispatch = CombatController.IsInTurnBasedCombat() && CurrentTurn == turn && turn.Unit == flyer,
+                Commanded = HorizontalDistance(start, destination),
+            };
+            var samples = new List<HeightSample>();
+            flyer.Commands.Run(order);
+            for (float w = 0f; w < 8f && !order.IsFinished; w += Time.unscaledDeltaTime)
+            {
+                samples.Add(SampleHeights(flyer, "travel"));
+                yield return null;
+            }
+
+            samples.Add(SampleHeights(flyer, "travel"));
+            yield return Seconds(0.5f);
+            JObject after = NativeProbe.Unit(flyer, product);
+            move.Finished = order.IsFinished;
+            move.Result = order.Result.ToString();
+            move.Travelled = HorizontalDistance(start, flyer.Position);
+            move.DistanceToDestination = HorizontalDistance(flyer.Position, destination);
+            move.Grounded = ScenarioChecks.Grounded(F(after["flyHeight"]), F(after["entityAboveSurface"]));
+            move.OwnedRecords = product.OwnedCount;
+            move.OwnedAltitude = product.OwnedAltitude(flyer);
+            JObject json = MoveJson(move, after);
+            json["moveCooldownBefore"] = budgetBefore;
+            json["moveCooldownAfter"] = flyer.CombatState.Cooldown.MoveAction;
+            json["samples"] = samples.Count;
+            json["invalidSamples"] = samples.Count(s => !s.Ground.HasValue || !s.ViewY.HasValue || !s.EntityY.HasValue);
+            json["maxEntityAboveGroundError"] = samples.Where(s => s.Ground.HasValue && s.EntityY.HasValue).Select(s => Math.Abs(s.EntityY.Value - s.Ground.Value - ReachAltitudeOut)).DefaultIfEmpty(-1f).Max();
+            json["maxViewEntityDelta"] = samples.Where(s => s.ViewY.HasValue && s.EntityY.HasValue).Select(s => Math.Abs(s.ViewY.Value - s.EntityY.Value)).DefaultIfEmpty(-1f).Max();
+            json["ownedThroughout"] = samples.All(s => s.OwnedAltitude == ReachAltitudeOut);
+            into["move"] = json;
+            observed(move, samples);
+        }
+
+        /// <summary>Completes a ground move's record from the order and the unit's state when it ended.</summary>
+        private void FinishMove(MoveRecord move, UnitMoveTo order, UnitEntityData unit, Vector3 start, Vector3 destination, JObject after)
+        {
+            move.Finished = order.IsFinished;
+            move.Result = order.Result.ToString();
+            move.Travelled = HorizontalDistance(start, unit.Position);
+            move.DistanceToDestination = HorizontalDistance(unit.Position, destination);
+            move.Grounded = ScenarioChecks.Grounded(F(after["flyHeight"]), F(after["entityAboveSurface"]));
+            move.OwnedRecords = product.OwnedCount;
+            move.OwnedAltitude = product.OwnedAltitude(unit);
+        }
+
+        private static JObject MoveJson(MoveRecord move, JObject after) => new JObject
+        {
+            ["dispatched"] = move.Dispatched, ["inCombatAtDispatch"] = move.InCombatAtDispatch, ["turnBasedAtDispatch"] = move.TurnBasedAtDispatch,
+            ["commanded"] = move.Commanded, ["travelled"] = move.Travelled, ["finished"] = move.Finished, ["result"] = move.Result,
+            ["distanceToDestination"] = move.DistanceToDestination, ["arrivalTolerance"] = MoveArrivalTolerance, ["grounded"] = move.Grounded,
+            ["ownedRecords"] = move.OwnedRecords, ["ownedAltitude"] = move.OwnedAltitude, ["after"] = after,
+        };
 
         private HeightSample SampleHeights(UnitEntityData unit, string phase) => new HeightSample
         {

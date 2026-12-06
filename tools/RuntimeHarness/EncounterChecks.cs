@@ -281,6 +281,40 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>The product's refusals of this enemy's attacks during the turn.</summary>
         public List<RefusalRecord> Refusals = new List<RefusalRecord>();
+
+        /// <summary>
+        /// Attack events received during the turn whose units could not be read: any of them may have been this enemy's
+        /// attack, so the turn cannot support a claim about all of its attacks or the absence of one.
+        /// </summary>
+        public int UnidentifiedEvents;
+    }
+
+    /// <summary>One move order of the encounter, as dispatched and as it ended.</summary>
+    public sealed class MoveRecord
+    {
+        /// <summary>The order was issued (a precondition, such as combat ending, may have stopped it).</summary>
+        public bool Dispatched;
+
+        /// <summary>The party was in combat, and in turn-based combat, when the order was issued.</summary>
+        public bool? InCombatAtDispatch;
+        public bool? TurnBasedAtDispatch;
+
+        /// <summary>Horizontal distance from the start to the commanded destination (after snapping to the navigation grid).</summary>
+        public float? Commanded;
+
+        /// <summary>Horizontal distance from the start to where the unit ended.</summary>
+        public float? Travelled;
+
+        public bool Finished;
+        public string Result;
+        public float? DistanceToDestination;
+
+        /// <summary>The unit was on the ground (carrier 0, entity on its surface) when the order ended.</summary>
+        public bool Grounded;
+
+        /// <summary>Flight's owned records and this unit's owned altitude when the order ended.</summary>
+        public int? OwnedRecords;
+        public float? OwnedAltitude;
     }
 
     /// <summary>Verdicts for s02-encounter.</summary>
@@ -370,10 +404,12 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>
         /// At least one enemy attack was observed after the climb, and every enemy attack in the scenario was legal when
-        /// made. An empty collection is not evidence of an attack.
+        /// made. An empty collection is not evidence of an attack, and a turn with an unidentified attack event cannot
+        /// show that all attacks were legal (an incomplete record of an identified attack is itself not legal).
         /// </summary>
         public static bool ObservedAttacksLegal(IList<EnemyTurnRecord> turns) =>
-            turns != null && turns.Any(t => t.AfterClimb && t.Attacks.Count > 0) && turns.SelectMany(t => t.Attacks).All(AttackLegal);
+            turns != null && turns.Any(t => t.AfterClimb && t.Attacks.Count > 0) && turns.All(t => t.UnidentifiedEvents == 0)
+            && turns.SelectMany(t => t.Attacks).All(AttackLegal);
 
         /// <summary>
         /// An ordinary move after landing: the order finished successfully, the unit ended within the commanded arrival
@@ -383,9 +419,10 @@ namespace KingmakerFlight.RuntimeHarness
         /// The enemy's own AI attacked the airborne flyer with a melee weapon while the flyer was at 3 m, and the attack
         /// was legal (complete rule, distance within the weapon's reach).
         /// </summary>
-        public static bool AiAttackedFlyerInReach(IList<EnemyTurnRecord> turns, string enemyId, string flyerId) =>
+        public static bool AiAttackedFlyerInReach(IList<EnemyTurnRecord> turns, string enemyId, string flyerId, float flyerAltitude) =>
             turns != null && turns.Any(t => t.UnitId == enemyId && t.Phase == EncounterPhase.Low
-                && t.Attacks.Any(a => a.InitiatorId == enemyId && a.TargetId == flyerId && a.Ranged == false && AttackLegal(a)));
+                && t.Attacks.Any(a => a.InitiatorId == enemyId && a.TargetId == flyerId && a.Ranged == false && AttackLegal(a)
+                    && EncounterChecks.FlyerAboveGround(a, flyerId) is float h && Math.Abs(h - flyerAltitude) <= EncounterChecks.AltitudeTolerance));
 
         /// <summary>
         /// With the flyer beyond its reach, the enemy had at least one turn, every such turn ended by itself, and no
@@ -395,11 +432,60 @@ namespace KingmakerFlight.RuntimeHarness
         {
             if (turns == null) return false;
             List<EnemyTurnRecord> high = turns.Where(t => t.UnitId == enemyId && t.Phase == EncounterPhase.High).ToList();
-            return high.Count > 0 && high.All(t => t.EndedByItself && !t.WatchdogIntervened && !t.Attacks.Any(a => a.TargetId == flyerId && a.Ranged != true));
+            return high.Count > 0 && high.All(t => t.EndedByItself && !t.WatchdogIntervened && t.UnidentifiedEvents == 0 && !t.Attacks.Any(a => a.TargetId == flyerId && a.Ranged != true));
         }
 
-        public static bool OrdinaryMoveArrived(bool finished, string result, float? distanceToDestination, float arrivalTolerance, bool grounded, int? ownedRecords) =>
-            finished && result == "Success" && distanceToDestination.HasValue && distanceToDestination.Value <= arrivalTolerance && grounded && ownedRecords == 0;
+        /// <summary>
+        /// The harness's attack command ended within its wait and its matching attack rule fired inside the command's
+        /// window (from issue to completion): a timed-out command, no matching rule in the window, or a matching rule
+        /// that arrived only after completion is a failure.
+        /// </summary>
+        public static bool AttackCompletedInWindow(bool completed, int matchesInWindow, int matchesAfterCompletion) =>
+            completed && matchesInWindow >= 1 && matchesAfterCompletion == 0;
+
+        /// <summary>
+        /// Landing by the controls command, judged at the landing observation itself (before any later move or the
+        /// enemies' removal): accepted, the flyer on the ground, and Flight owning neither this flyer's altitude nor any
+        /// record.
+        /// </summary>
+        public static bool LandedAndReleased(bool accepted, bool grounded, float? ownedAltitudeAtLanding, int? ownedRecordsAtLanding) =>
+            accepted && grounded && !ownedAltitudeAtLanding.HasValue && ownedRecordsAtLanding == 0;
+
+        /// <summary>The least commanded displacement and travel a move must show to count as one (a snapped-in-place destination does not).</summary>
+        public const float MinMoveDistance = 1f;
+
+        /// <summary>
+        /// A move order arrived as claimed: issued, in the stated combat state at dispatch (in turn-based combat, or out of
+        /// combat), commanded at least <see cref="MinMoveDistance"/> from the start and travelled that far, finished
+        /// successfully within the arrival tolerance of its destination, on the ground, with Flight owning nothing.
+        /// </summary>
+        public static bool MoveArrived(MoveRecord move, bool inTurnBasedCombat, float arrivalTolerance)
+        {
+            if (move == null || !move.Dispatched) return false;
+            bool state = inTurnBasedCombat ? move.InCombatAtDispatch == true && move.TurnBasedAtDispatch == true : move.InCombatAtDispatch == false;
+            return state && move.Commanded.HasValue && move.Commanded.Value >= MinMoveDistance && move.Travelled.HasValue && move.Travelled.Value >= MinMoveDistance
+                && move.Finished && move.Result == "Success" && move.DistanceToDestination.HasValue && move.DistanceToDestination.Value <= arrivalTolerance
+                && move.Grounded && move.OwnedRecords == 0 && !move.OwnedAltitude.HasValue;
+        }
+
+        /// <summary>How far displayed and mechanical heights may differ from the intended altitude while the flyer travels.</summary>
+        public const float TravelHeightTolerance = 0.1f;
+
+        /// <summary>
+        /// Horizontal travel while airborne: a move order on the flyer's turn in turn-based combat that finished
+        /// successfully after at least <see cref="MinMoveDistance"/> of travel, and every sample of the move (at least
+        /// <paramref name="minSamples"/>) valid, with the entity at the intended height above the ground found under it,
+        /// the view (what is displayed) at the entity's height, and the product owning the intended altitude, each within
+        /// <see cref="TravelHeightTolerance"/>.
+        /// </summary>
+        public static bool AirborneTravel(MoveRecord move, IList<HeightSample> samples, float intended, int minSamples)
+        {
+            if (move == null || !move.Dispatched || move.InCombatAtDispatch != true || move.TurnBasedAtDispatch != true) return false;
+            if (!move.Finished || move.Result != "Success" || !move.Travelled.HasValue || move.Travelled.Value < MinMoveDistance) return false;
+            if (move.OwnedAltitude != intended || samples == null || samples.Count < minSamples) return false;
+            return samples.All(s => Valid(s) && Math.Abs(s.EntityY.Value - s.Ground.Value - intended) <= TravelHeightTolerance
+                && Math.Abs(s.ViewY.Value - s.EntityY.Value) <= TravelHeightTolerance && s.OwnedAltitude == intended);
+        }
     }
 
     /// <summary>The six named reach cases of s02-reach.</summary>

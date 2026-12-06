@@ -9,6 +9,7 @@ namespace KingmakerFlight.Tests
         private static AttackRuleRecord FlyerRule() => new AttackRuleRecord
         {
             InitiatorId = "flyer", TargetId = "warrior", Ranged = false, Hit = false, MechanicsDistance = 1.5f, ReachRadius = 1.61f, SightClear = true, InitiatorY = 4.408f,
+            InitiatorAboveGround = 3f, TargetAboveGround = 0f,
         };
 
         private static List<HeightSample> Samples(int perPhase, float entityY = 4.408f, float? ground = 1.408f)
@@ -22,27 +23,28 @@ namespace KingmakerFlight.Tests
         private static EnemyTurnRecord WarriorTurn(string phase, params AttackRuleRecord[] attacks) =>
             new EnemyTurnRecord { UnitId = "warrior", Role = "melee", Phase = phase, AfterClimb = phase == EncounterPhase.High, EndedByItself = true, Moved = 0f, Attacks = new List<AttackRuleRecord>(attacks) };
 
-        private static AttackRuleRecord WarriorOnFlyer(float distance = 1.5f, bool? ranged = false) => new AttackRuleRecord
+        private static AttackRuleRecord WarriorOnFlyer(float distance = 1.5f, bool? ranged = false, float? flyerHeight = 3f) => new AttackRuleRecord
         {
             InitiatorId = "warrior", TargetId = "flyer", Ranged = ranged, Hit = false, MechanicsDistance = distance, ReachRadius = 1.61f, SightClear = true,
+            InitiatorAboveGround = 0f, TargetAboveGround = flyerHeight,
         };
 
         public static void TheWarriorsOwnLegalMeleeAttackOnTheFlyerAtThreeMetresCounts()
         {
             var turns = new List<EnemyTurnRecord> { WarriorTurn(EncounterPhase.Low, WarriorOnFlyer()) };
-            Assert.True(EncounterCompletionChecks.AiAttackedFlyerInReach(turns, "warrior", "flyer"), "a missed legal melee attack is still the AI's attack");
+            Assert.True(EncounterCompletionChecks.AiAttackedFlyerInReach(turns, "warrior", "flyer", 3f), "a missed legal melee attack is still the AI's attack");
         }
 
         public static void AnAiAttackOnTheFlyerNeedsTheLowPhaseMeleeAndLegality()
         {
-            Assert.True(!EncounterCompletionChecks.AiAttackedFlyerInReach(new List<EnemyTurnRecord> { WarriorTurn(EncounterPhase.Low) }, "warrior", "flyer"), "no attack");
-            Assert.True(!EncounterCompletionChecks.AiAttackedFlyerInReach(new List<EnemyTurnRecord> { WarriorTurn(EncounterPhase.High, WarriorOnFlyer()) }, "warrior", "flyer"), "not at 3 m");
-            Assert.True(!EncounterCompletionChecks.AiAttackedFlyerInReach(new List<EnemyTurnRecord> { WarriorTurn(EncounterPhase.Low, WarriorOnFlyer(ranged: true)) }, "warrior", "flyer"), "a ranged attack");
-            Assert.True(!EncounterCompletionChecks.AiAttackedFlyerInReach(new List<EnemyTurnRecord> { WarriorTurn(EncounterPhase.Low, WarriorOnFlyer(distance: 2.5f)) }, "warrior", "flyer"), "beyond reach");
+            Assert.True(!EncounterCompletionChecks.AiAttackedFlyerInReach(new List<EnemyTurnRecord> { WarriorTurn(EncounterPhase.Low) }, "warrior", "flyer", 3f), "no attack");
+            Assert.True(!EncounterCompletionChecks.AiAttackedFlyerInReach(new List<EnemyTurnRecord> { WarriorTurn(EncounterPhase.High, WarriorOnFlyer()) }, "warrior", "flyer", 3f), "not at 3 m");
+            Assert.True(!EncounterCompletionChecks.AiAttackedFlyerInReach(new List<EnemyTurnRecord> { WarriorTurn(EncounterPhase.Low, WarriorOnFlyer(ranged: true)) }, "warrior", "flyer", 3f), "a ranged attack");
+            Assert.True(!EncounterCompletionChecks.AiAttackedFlyerInReach(new List<EnemyTurnRecord> { WarriorTurn(EncounterPhase.Low, WarriorOnFlyer(distance: 2.5f)) }, "warrior", "flyer", 3f), "beyond reach");
             AttackRuleRecord onAlly = WarriorOnFlyer();
             onAlly.TargetId = "ally";
-            Assert.True(!EncounterCompletionChecks.AiAttackedFlyerInReach(new List<EnemyTurnRecord> { WarriorTurn(EncounterPhase.Low, onAlly) }, "warrior", "flyer"), "another target");
-            Assert.True(!EncounterCompletionChecks.AiAttackedFlyerInReach(null, "warrior", "flyer"), "nothing recorded");
+            Assert.True(!EncounterCompletionChecks.AiAttackedFlyerInReach(new List<EnemyTurnRecord> { WarriorTurn(EncounterPhase.Low, onAlly) }, "warrior", "flyer", 3f), "another target");
+            Assert.True(!EncounterCompletionChecks.AiAttackedFlyerInReach(null, "warrior", "flyer", 3f), "nothing recorded");
         }
 
         public static void BeyondReachTheWarriorMakesNoMeleeAttackOnTheFlyerAndEndsItsTurns()
@@ -84,7 +86,7 @@ namespace KingmakerFlight.Tests
             new EnemyTurnRecord { UnitId = id, Role = id, AfterClimb = afterClimb, EndedByItself = true, Moved = moved, Attacks = new List<AttackRuleRecord>(attacks) };
 
         private static AttackRuleRecord Shot(float distance, float radius, bool sight) =>
-            new AttackRuleRecord { InitiatorId = "ranged", TargetId = "flyer", Ranged = true, MechanicsDistance = distance, ReachRadius = radius, SightClear = sight };
+            new AttackRuleRecord { InitiatorId = "ranged", TargetId = "flyer", Ranged = true, MechanicsDistance = distance, ReachRadius = radius, SightClear = sight, InitiatorAboveGround = 0f, TargetAboveGround = 5f };
 
         public static void AbsentEnemyEventsAreNotEvidence()
         {
@@ -154,14 +156,123 @@ namespace KingmakerFlight.Tests
             Assert.True(!EncounterCompletionChecks.ObservedAttacksLegal(turns), "one illegal attack fails the set");
         }
 
+        private static MoveRecord Move(bool inCombat, float commanded = 2f, float travelled = 2f, float toDestination = 0.1f) => new MoveRecord
+        {
+            Dispatched = true, InCombatAtDispatch = inCombat, TurnBasedAtDispatch = inCombat, Commanded = commanded, Travelled = travelled,
+            Finished = true, Result = "Success", DistanceToDestination = toDestination, Grounded = true, OwnedRecords = 0, OwnedAltitude = null,
+        };
+
         public static void AnInterruptedOrShortGroundMoveIsNotArrival()
         {
-            Assert.True(EncounterCompletionChecks.OrdinaryMoveArrived(true, "Success", 0.2f, 0.45f, true, 0), "arrived on the ground");
-            Assert.True(!EncounterCompletionChecks.OrdinaryMoveArrived(true, "Interrupt", 0.2f, 0.45f, true, 0), "interrupted");
-            Assert.True(!EncounterCompletionChecks.OrdinaryMoveArrived(false, "None", 0.9f, 0.45f, true, 0), "timed out after about 1 m of 2 m");
-            Assert.True(!EncounterCompletionChecks.OrdinaryMoveArrived(true, "Success", 0.9f, 0.45f, true, 0), "stopped short of the destination");
-            Assert.True(!EncounterCompletionChecks.OrdinaryMoveArrived(true, "Success", 0.2f, 0.45f, false, 0), "not grounded");
-            Assert.True(!EncounterCompletionChecks.OrdinaryMoveArrived(true, "Success", null, 0.45f, true, 0), "arrival not measured");
+            Assert.True(EncounterCompletionChecks.MoveArrived(Move(false), false, 0.45f), "arrived on the ground after combat");
+            MoveRecord interrupted = Move(false);
+            interrupted.Result = "Interrupt";
+            Assert.True(!EncounterCompletionChecks.MoveArrived(interrupted, false, 0.45f), "interrupted");
+            MoveRecord timedOut = Move(false, travelled: 1.1f, toDestination: 0.9f);
+            timedOut.Finished = false;
+            timedOut.Result = "None";
+            Assert.True(!EncounterCompletionChecks.MoveArrived(timedOut, false, 0.45f), "timed out after about 1 m of 2 m");
+            Assert.True(!EncounterCompletionChecks.MoveArrived(Move(false, toDestination: 0.9f), false, 0.45f), "stopped short of the destination");
+            MoveRecord airborne = Move(false);
+            airborne.Grounded = false;
+            Assert.True(!EncounterCompletionChecks.MoveArrived(airborne, false, 0.45f), "not grounded");
+            MoveRecord unmeasured = Move(false);
+            unmeasured.DistanceToDestination = null;
+            Assert.True(!EncounterCompletionChecks.MoveArrived(unmeasured, false, 0.45f), "arrival not measured");
+            MoveRecord stillOwned = Move(false);
+            stillOwned.OwnedAltitude = 3f;
+            Assert.True(!EncounterCompletionChecks.MoveArrived(stillOwned, false, 0.45f), "Flight still owns the unit");
+        }
+
+        public static void ADestinationSnappedToTheStartIsNotAMove()
+        {
+            Assert.True(!EncounterCompletionChecks.MoveArrived(Move(false, commanded: 0.05f, travelled: 0.02f, toDestination: 0.03f), false, 0.45f), "a zero-length destination 'arrives' at once");
+            Assert.True(!EncounterCompletionChecks.MoveArrived(Move(true, commanded: 0.05f, travelled: 0.02f, toDestination: 0.03f), true, 0.45f), "the same in combat");
+            Assert.True(!EncounterCompletionChecks.MoveArrived(Move(false, commanded: 2f, travelled: 0.3f, toDestination: 0.3f), false, 0.45f), "commanded 2 m but barely moved");
+        }
+
+        public static void TheCombatStateAtDispatchMustBeTheOneClaimed()
+        {
+            MoveRecord notDispatched = new MoveRecord { Dispatched = false, InCombatAtDispatch = true };
+            Assert.True(!EncounterCompletionChecks.MoveArrived(notDispatched, false, 0.45f), "the combat-exit wait expired: no postcombat move was issued");
+            Assert.True(!EncounterCompletionChecks.MoveArrived(Move(true), false, 0.45f), "a 'postcombat' move issued while combat continued");
+            Assert.True(!EncounterCompletionChecks.MoveArrived(Move(false), true, 0.45f), "an 'in-combat' move issued out of combat");
+            MoveRecord realTime = Move(true);
+            realTime.TurnBasedAtDispatch = false;
+            Assert.True(!EncounterCompletionChecks.MoveArrived(realTime, true, 0.45f), "in combat but not on the flyer's turn-based turn");
+            Assert.True(EncounterCompletionChecks.MoveArrived(Move(true), true, 0.45f), "in turn-based combat as claimed");
+        }
+
+        public static void AnAttackCountsOnlyWhenTheCommandCompletedWithItsRuleInsideIt()
+        {
+            Assert.True(EncounterCompletionChecks.AttackCompletedInWindow(true, 1, 0), "completed, rule inside the command");
+            Assert.True(!EncounterCompletionChecks.AttackCompletedInWindow(false, 1, 0), "a real hit followed by a stuck command (timeout)");
+            Assert.True(!EncounterCompletionChecks.AttackCompletedInWindow(true, 0, 1), "the rule arrived only after completion");
+            Assert.True(!EncounterCompletionChecks.AttackCompletedInWindow(true, 1, 1), "a further matching rule after completion");
+            Assert.True(!EncounterCompletionChecks.AttackCompletedInWindow(true, 0, 0), "no rule at all");
+            List<HeightSample> timedOut = Samples(6);
+            timedOut.RemoveAll(s => s.Phase == "after");
+            Assert.True(!EncounterCompletionChecks.HeightsThroughAttack(timedOut, FlyerRule(), "flyer", "warrior", false, 1.408f, 4.408f, 3f, 5), "frames after a timeout are not 'after' samples");
+        }
+
+        public static void ReleaseIsJudgedAtTheLandingObservation()
+        {
+            Assert.True(EncounterCompletionChecks.LandedAndReleased(true, true, null, 0), "grounded and released at the landing");
+            Assert.True(!EncounterCompletionChecks.LandedAndReleased(true, true, 3f, 1), "still owned at the landing (a later count of 0 must not stand in)");
+            Assert.True(!EncounterCompletionChecks.LandedAndReleased(true, true, null, null), "ownership not measured at the landing");
+            Assert.True(!EncounterCompletionChecks.LandedAndReleased(true, false, null, 0), "not grounded");
+            Assert.True(!EncounterCompletionChecks.LandedAndReleased(false, true, null, 0), "the command was refused");
+        }
+
+        public static void AnUnidentifiedAttackEventBlocksClaimsAboutAllAttacks()
+        {
+            EnemyTurnRecord shot = Turn("ranged", true, 0f, Shot(8f, 31f, true));
+            shot.UnidentifiedEvents = 1;
+            Assert.True(!EncounterCompletionChecks.ObservedAttacksLegal(new List<EnemyTurnRecord> { shot }), "an unreadable event may have been an illegal attack");
+            EnemyTurnRecord high = WarriorTurn(EncounterPhase.High);
+            high.UnidentifiedEvents = 1;
+            Assert.True(!EncounterCompletionChecks.NoMeleeOnFlyerBeyondReach(new List<EnemyTurnRecord> { high }, "warrior", "flyer"), "an unreadable event may have been the melee attack");
+            AttackRuleRecord incomplete = Shot(8f, 31f, true);
+            incomplete.ObservationError = "sightClear: InvalidOperationException: unavailable";
+            Assert.True(!EncounterCompletionChecks.ObservedAttacksLegal(new List<EnemyTurnRecord> { Turn("ranged", true, 0f, incomplete) }), "an incomplete record is not a legal attack");
+        }
+
+        public static void TheAiAttackAtThreeMetresNeedsTheFlyerMeasuredAtThreeMetres()
+        {
+            Assert.True(!EncounterCompletionChecks.AiAttackedFlyerInReach(new List<EnemyTurnRecord> { WarriorTurn(EncounterPhase.Low, WarriorOnFlyer(flyerHeight: 0f)) }, "warrior", "flyer", 3f), "the flyer was on the ground at the event");
+            Assert.True(!EncounterCompletionChecks.AiAttackedFlyerInReach(new List<EnemyTurnRecord> { WarriorTurn(EncounterPhase.Low, WarriorOnFlyer(flyerHeight: null)) }, "warrior", "flyer", 3f), "height not measured");
+        }
+
+        private static List<HeightSample> Travel(int count, float aboveGround = 5f, float viewDelta = 0f, float? owned = 5f)
+        {
+            var list = new List<HeightSample>();
+            for (int i = 0; i < count; i++) list.Add(new HeightSample { Phase = "travel", Ground = 1f + 0.01f * i, EntityY = 1f + 0.01f * i + aboveGround, ViewY = 1f + 0.01f * i + aboveGround + viewDelta, OwnedAltitude = owned });
+            return list;
+        }
+
+        private static MoveRecord AirMove(float travelled = 2.4f) => new MoveRecord
+        {
+            Dispatched = true, InCombatAtDispatch = true, TurnBasedAtDispatch = true, Commanded = 2.5f, Travelled = travelled, Finished = true, Result = "Success",
+            DistanceToDestination = 0.1f, Grounded = false, OwnedRecords = 1, OwnedAltitude = 5f,
+        };
+
+        public static void AirborneTravelNeedsBothHeightsThroughoutAMeaningfulMove()
+        {
+            Assert.True(EncounterCompletionChecks.AirborneTravel(AirMove(), Travel(30), 5f, 10), "displayed and mechanical heights at 5 m over 2.4 m of travel");
+            Assert.True(!EncounterCompletionChecks.AirborneTravel(AirMove(), Travel(30, viewDelta: 0.3f), 5f, 10), "the view lagged the entity");
+            Assert.True(!EncounterCompletionChecks.AirborneTravel(AirMove(), Travel(30, aboveGround: 4.6f), 5f, 10), "the entity sank");
+            Assert.True(!EncounterCompletionChecks.AirborneTravel(AirMove(), Travel(30, owned: null), 5f, 10), "ownership lost during travel");
+            Assert.True(!EncounterCompletionChecks.AirborneTravel(AirMove(travelled: 0.2f), Travel(30), 5f, 10), "no meaningful travel");
+            Assert.True(!EncounterCompletionChecks.AirborneTravel(AirMove(), Travel(4), 5f, 10), "too few samples");
+            List<HeightSample> gap = Travel(30);
+            gap[12].ViewY = null;
+            Assert.True(!EncounterCompletionChecks.AirborneTravel(AirMove(), gap, 5f, 10), "a frame without the view's height");
+            MoveRecord landedAfter = AirMove();
+            landedAfter.OwnedAltitude = null;
+            Assert.True(!EncounterCompletionChecks.AirborneTravel(landedAfter, Travel(30), 5f, 10), "not still airborne at 5 m when the move ended");
+            MoveRecord outOfCombat = AirMove();
+            outOfCombat.InCombatAtDispatch = false;
+            Assert.True(!EncounterCompletionChecks.AirborneTravel(outOfCombat, Travel(30), 5f, 10), "not on the flyer's turn in combat");
         }
     }
 }
