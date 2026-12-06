@@ -1,0 +1,283 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Area;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.EntitySystem.Persistence;
+using Kingmaker.GameModes;
+using Kingmaker.View;
+using Newtonsoft.Json.Linq;
+using Pathfinding;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// A qualified open area for the S02 scenarios (charter M1). The fixture save starts indoors (the prologue throne
+    /// room), so the "-open" variants load an outdoor area of the installed game through its own area transition
+    /// (Game.LoadArea, no autosave), then search around the party for a spot that qualifies by
+    /// <see cref="OpenAreaChecks"/>, and move the flyer and the grounded ally there (a test-only teleport inside the
+    /// disposable scene). "s02-open-survey" measures every candidate and records the result; nothing is spawned.
+    /// The candidates are outdoor enter points from the s02-survey record (run 20261205T211640Z), tried in order.
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private const string OpenSuffix = "-open";
+
+        private static readonly string[][] OpenAreaCandidates =
+        {
+            new[] { "TechnicLeagueSE01_Enter", "b87b76a28a2310f49b75cf1a3885113a" },
+            new[] { "SE_TutorialEncounter_Enter", "62d101788f3e85145a2a2aa6114d1070" },
+            new[] { "ThornRiverCamp_Enter", "1ab738bc965352a479b68d1bd325c810" },
+            new[] { "NettlesCrossing_Enter", "1bdd5112ad847fb4f9414a79ffb917b5" },
+            new[] { "TradingPostRegionLair01_Enter", "48ad9104ccc7a524aa55b2ec7bf7ca43" },
+            new[] { "StagLordOldCamp_Enter", "871d6748f3404dd47bb16667a4915f4a" },
+        };
+
+        private const float FootprintRadius = 11f;
+        private const float FootprintSpacing = 2f;
+        private const float ColumnRadius = 3f;
+        private const float HostileRadius = 40f;
+        private const float SpotSearchRadius = 30f;
+        private const float SpotSearchStep = 5f;
+
+        /// <summary>The qualified spot the open variants use (set by <see cref="EnterOpenArea"/>).</summary>
+        private Vector3? openSpot;
+
+        private static bool IsOpenVariant(string scenario) => scenario != null && scenario.EndsWith(OpenSuffix, StringComparison.Ordinal);
+
+        private static string BaseScenario(string scenario) => IsOpenVariant(scenario) ? scenario.Substring(0, scenario.Length - OpenSuffix.Length) : scenario;
+
+        /// <summary>
+        /// Loads the candidates in order until one has a qualified spot, then places the flyer and the ally there.
+        /// Records every candidate tried. Reports the outcome as the check every open variant requires.
+        /// </summary>
+        private IEnumerator EnterOpenArea(UnitEntityData flyer, UnitEntityData ally, bool surveyAll)
+        {
+            var tried = new JArray();
+            JObject chosen = null;
+            foreach (string[] candidate in OpenAreaCandidates)
+            {
+                var entry = new JObject { ["enterPoint"] = candidate[0], ["guid"] = candidate[1] };
+                tried.Add(entry);
+                BlueprintAreaEnterPoint enter = ResourcesLibrary.TryGetBlueprint<BlueprintAreaEnterPoint>(candidate[1]);
+                if (enter == null || enter.Area == null)
+                {
+                    entry["outcome"] = "enter point not found";
+                    continue;
+                }
+
+                entry["area"] = enter.Area.name;
+                if (Game.Instance.CurrentMode != GameModeType.Default)
+                {
+                    entry["outcome"] = "not attempted: the game is not in ordinary play (" + Game.Instance.CurrentMode + ")";
+                    break;
+                }
+
+                evidence.Event("open-area-load", new JObject { ["enterPoint"] = candidate[0], ["area"] = enter.Area.name });
+                Game.Instance.LoadArea(enter, AutoSaveMode.None);
+                bool loaded = false;
+                yield return WaitForArea(enter.Area, 180f, ok => loaded = ok);
+                entry["loaded"] = loaded;
+                entry["loadedArea"] = Game.Instance.CurrentlyLoadedArea?.name;
+                if (!loaded)
+                {
+                    entry["outcome"] = "did not reach ordinary play in the area";
+                    break; // a load that never settles leaves nothing safe to try next
+                }
+
+                OpenAreaRecord best = null;
+                JObject bestJson = null;
+                Vector3 bestSpot = Vector3.zero;
+                yield return FindOpenSpot(flyer.Position, enter.Area.IsIndoor, (spot, measured, json) => { bestSpot = spot; best = measured; bestJson = json; });
+                entry["spot"] = bestJson;
+                string reason = OpenAreaChecks.Disqualification(best);
+                entry["qualified"] = reason == null;
+                entry["outcome"] = reason ?? "qualified";
+                if (reason == null && chosen == null)
+                {
+                    chosen = entry;
+                    openSpot = bestSpot;
+                    if (!surveyAll) break;
+                }
+            }
+
+            var record = new JObject { ["candidates"] = tried, ["chosen"] = chosen?["enterPoint"], ["thresholds"] = new JObject
+            {
+                ["footprintRadius"] = FootprintRadius, ["spacing"] = FootprintSpacing, ["maxGroundSpan"] = OpenAreaChecks.MaxGroundSpan,
+                ["maxNeighbourStep"] = OpenAreaChecks.MaxNeighbourStep, ["columnRadius"] = ColumnRadius, ["minColumnClearance"] = OpenAreaChecks.MinColumnClearance,
+                ["hostileRadius"] = HostileRadius,
+            } };
+            evidence.WriteJson("open-area.json", record);
+            stages.Add(new JObject { ["label"] = "open-area", ["openArea"] = record });
+
+            if (!surveyAll && chosen != null && openSpot.HasValue)
+            {
+                // Return to the qualified area if a later candidate was loaded (survey only), then place the pair.
+                Vector3 spot = openSpot.Value;
+                flyer.Translocate(spot, null);
+                Vector3 beside = ObstacleAnalyzer.GetNearestNode(spot - Vector3.right * 1.5f).clampedPosition;
+                ally.Translocate(beside, null);
+                flyer.Commands.InterruptAll();
+                ally.Commands.InterruptAll();
+                Focus(flyer);
+                yield return Seconds(2f);
+                record["placed"] = new JObject
+                {
+                    ["flyer"] = NativeProbe.Unit(flyer, product), ["ally"] = NativeProbe.Unit(ally, product),
+                    ["flyerFromSpot"] = HorizontalDistance(flyer.Position, spot), ["partyInArea"] = new JArray(Game.Instance.Player.Party.Where(u => u.IsInGame).Select(u => u.CharacterName)),
+                };
+            }
+
+            Check("open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no enemy nearby)",
+                chosen != null, record);
+        }
+
+        private IEnumerator OpenSurvey(UnitEntityData flyer, UnitEntityData ally)
+        {
+            yield return EnterOpenArea(flyer, ally, true);
+        }
+
+        private static IEnumerator WaitForArea(BlueprintArea area, float timeout, Action<bool> done)
+        {
+            float start = Time.realtimeSinceStartup;
+            yield return new WaitForSecondsRealtime(1f);
+            float ordinarySince = -1f;
+            while (Time.realtimeSinceStartup - start < timeout)
+            {
+                bool ordinary = Game.Instance.CurrentlyLoadedArea == area && Game.Instance.Player?.MainCharacter.Value?.View != null && LoadingProcess.Instance != null
+                    && !LoadingProcess.Instance.IsLoadingInProcess && !LoadingProcess.Instance.IsLoadingScreenActive && Game.Instance.CurrentMode == GameModeType.Default;
+                if (!ordinary) ordinarySince = -1f;
+                else if (ordinarySince < 0f) ordinarySince = Time.realtimeSinceStartup;
+                else if (Time.realtimeSinceStartup - ordinarySince >= 4f)
+                {
+                    done(true);
+                    yield break;
+                }
+
+                if (Game.Instance.IsPaused && Game.Instance.CurrentMode == GameModeType.Default) Game.Instance.IsPaused = false;
+                yield return null;
+            }
+
+            done(false);
+        }
+
+        /// <summary>
+        /// Searches a grid of spots around the party (one spot per frame) and reports the qualified spot nearest the
+        /// party, or the best-measured unqualified one (the fewest problems) when none qualifies.
+        /// </summary>
+        private IEnumerator FindOpenSpot(Vector3 party, bool indoor, Action<Vector3, OpenAreaRecord, JObject> found)
+        {
+            List<UnitEntityData> enemies = Game.Instance.State.Units.Where(u => u != null && !u.Destroyed && u.IsInGame && u.IsPlayersEnemy && !u.Descriptor.State.IsDead).ToList();
+            OpenAreaRecord bestRecord = null;
+            Vector3 bestSpot = party;
+            float bestScore = float.MaxValue;
+            int steps = Mathf.RoundToInt(SpotSearchRadius / SpotSearchStep);
+            for (int i = -steps; i <= steps; i++)
+            {
+                for (int k = -steps; k <= steps; k++)
+                {
+                    Vector3 offset = new Vector3(i * SpotSearchStep, 0f, k * SpotSearchStep);
+                    if (offset.magnitude > SpotSearchRadius) continue;
+                    NNInfo near = ObstacleAnalyzer.GetNearestNode(party + offset);
+                    if (near.node == null || !near.node.Walkable) continue;
+                    Vector3 spot = near.clampedPosition;
+                    OpenAreaRecord record = MeasureFootprint(spot, indoor, enemies);
+                    bool qualified = OpenAreaChecks.Qualified(record);
+                    // Qualified spots rank by distance from the party; unqualified ones behind them by how far off they are.
+                    float score = qualified ? HorizontalDistance(party, spot) : 1000f + Penalty(record);
+                    if (score < bestScore)
+                    {
+                        bestScore = score;
+                        bestRecord = record;
+                        bestSpot = spot;
+                    }
+
+                    yield return null;
+                }
+            }
+
+            JObject json = bestRecord == null ? null : new JObject
+            {
+                ["position"] = new JArray(bestSpot.x, bestSpot.y, bestSpot.z), ["fromParty"] = HorizontalDistance(party, bestSpot),
+                ["indoor"] = bestRecord.Indoor, ["ordinaryPlay"] = bestRecord.OrdinaryPlay, ["samples"] = bestRecord.Samples, ["expected"] = bestRecord.Expected,
+                ["missingGround"] = bestRecord.MissingGround, ["unwalkable"] = bestRecord.Unwalkable, ["groundSpan"] = bestRecord.GroundSpan,
+                ["maxNeighbourStep"] = bestRecord.MaxNeighbourStep, ["minColumnClearance"] = bestRecord.MinColumnClearance, ["hostilesNearby"] = bestRecord.HostilesNearby,
+                ["enemiesInArea"] = enemies.Count, ["disqualification"] = OpenAreaChecks.Disqualification(bestRecord),
+            };
+            found(bestSpot, bestRecord, json);
+        }
+
+        private static float Penalty(OpenAreaRecord r) =>
+            (r.Indoor == true ? 100f : 0f) + r.MissingGround * 10f + r.Unwalkable * 5f + Math.Max(0f, (r.GroundSpan ?? 99f) - OpenAreaChecks.MaxGroundSpan) * 10f
+            + Math.Max(0f, (r.MaxNeighbourStep ?? 9f) - OpenAreaChecks.MaxNeighbourStep) * 20f + Math.Max(0f, OpenAreaChecks.MinColumnClearance - (r.MinColumnClearance ?? 0f)) * 2f
+            + (r.HostilesNearby ?? 50) * 10f;
+
+        /// <summary>
+        /// The footprint at a spot: a circle of samples 2 m apart. Each sample needs ground (the engine's placement mask),
+        /// and a walkable navigation point at the sample. Samples over the flyer's column also measure the first non-unit
+        /// collider straight up.
+        /// </summary>
+        private static OpenAreaRecord MeasureFootprint(Vector3 spot, bool indoor, List<UnitEntityData> enemies)
+        {
+            int n = Mathf.FloorToInt(FootprintRadius / FootprintSpacing);
+            var grounds = new Dictionary<(int, int), float>();
+            var record = new OpenAreaRecord
+            {
+                Area = Game.Instance.CurrentlyLoadedArea?.name,
+                Indoor = indoor,
+                OrdinaryPlay = Game.Instance.CurrentMode == GameModeType.Default,
+            };
+            float? minClearance = null;
+            for (int x = -n; x <= n; x++)
+            {
+                for (int z = -n; z <= n; z++)
+                {
+                    Vector3 offset = new Vector3(x * FootprintSpacing, 0f, z * FootprintSpacing);
+                    if (offset.magnitude > FootprintRadius) continue;
+                    record.Expected++;
+                    Vector3 p = spot + offset;
+                    float? ground = Physics.Raycast(p + Vector3.up * 4f, Vector3.down, out RaycastHit hit, 12f, NativeProbe.GroundMask) ? hit.point.y : (float?)null;
+                    record.Samples++;
+                    if (!ground.HasValue)
+                    {
+                        record.MissingGround++;
+                        continue;
+                    }
+
+                    grounds[(x, z)] = ground.Value;
+                    NNInfo node = ObstacleAnalyzer.GetNearestNode(new Vector3(p.x, ground.Value, p.z));
+                    Vector3 c = node.clampedPosition;
+                    if (node.node == null || !node.node.Walkable || new Vector2(c.x - p.x, c.z - p.z).magnitude > 0.3f) record.Unwalkable++;
+                    if (offset.magnitude <= ColumnRadius)
+                    {
+                        Vector3 floor = new Vector3(p.x, ground.Value + 0.2f, p.z);
+                        float clearance = Physics.RaycastAll(floor, Vector3.up, 60f, ~0, QueryTriggerInteraction.Ignore)
+                            .Where(h => h.collider.GetComponentInParent<UnitEntityView>() == null).Select(h => h.distance + 0.2f).DefaultIfEmpty(60f).Min();
+                        minClearance = minClearance.HasValue ? Math.Min(minClearance.Value, clearance) : clearance;
+                    }
+                }
+            }
+
+            if (grounds.Count > 0)
+            {
+                record.GroundSpan = grounds.Values.Max() - grounds.Values.Min();
+                float step = 0f;
+                foreach (KeyValuePair<(int, int), float> g in grounds)
+                {
+                    if (grounds.TryGetValue((g.Key.Item1 + 1, g.Key.Item2), out float right)) step = Math.Max(step, Math.Abs(right - g.Value));
+                    if (grounds.TryGetValue((g.Key.Item1, g.Key.Item2 + 1), out float up)) step = Math.Max(step, Math.Abs(up - g.Value));
+                }
+
+                record.MaxNeighbourStep = step;
+            }
+
+            record.MinColumnClearance = minClearance;
+            record.HostilesNearby = enemies.Count(u => HorizontalDistance(u.Position, spot) <= HostileRadius);
+            return record;
+        }
+    }
+}

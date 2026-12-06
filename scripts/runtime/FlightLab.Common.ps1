@@ -1469,6 +1469,43 @@ $script:RequiredChecks = @{
         'encounter: each enemy acted after the climb' = 1; 'encounter: an enemy attack was observed after the climb' = 1
         'encounter: landing by the controls command restored the ground' = 1; 'encounter: after landing, once combat ended, an ordinary move order arrives' = 1
     }
+    's02-reach-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'product attack reach guard ready' = 1; 'reach setup: kobold melee warrior and ranged fighter spawned' = 1
+        'reach setup: native turn-based combat started with the flyer still airborne at 3 m' = 1
+        'reach: the flyer at 3 m makes its melee attack' = 1; 'reach: the grounded warrior makes its melee attack on the flyer at 3 m' = 1
+        'reach: the ranged fighter makes its ranged attack on the flyer at 3 m' = 1; 'reach: the climb to 5 m on the flyer''s own turn' = 1
+        'reach: the flyer''s melee attack from 5 m is refused' = 1; 'reach: the grounded warrior''s melee attack on the flyer at 5 m is refused' = 1
+        'reach: the ranged fighter''s ranged attack on the flyer at 5 m is made' = 1; 'reach: the flyer stayed airborne' = 1
+        'reach: the player''s display tells why the party flyer''s melee attack stopped' = 1; 'reach: the enemy''s refused attack is not shown to the player' = 1
+    }
+    's02-open-survey' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+    }
+    's02-movement-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'product ground-hazard guard ready' = 1; 'movement setup: kobold enemies spawned' = 1
+        'movement setup: native turn-based combat started with the flyer grounded' = 1
+        'movement: takeoff to 3 m in combat spends 3 m of movement' = 1; 'movement: climbing 1 m spends 1 m of movement' = 1
+        'movement: descending 1 m spends 1 m of movement' = 1; 'movement: a climb the remaining movement does not cover is refused while airborne' = 1
+        'movement: a climb on another unit''s turn is refused while airborne' = 1
+        'movement: an ordinary landing on a fresh own turn spends 3 m of movement' = 1
+        'hazard: the pinned Grease area holds the grounded ally and excludes the airborne flyer' = 1
+        'hazard: after the ordinary landing the flyer is inside the hazard' = 1
+    }
+    's02-encounter-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'product attack reach guard ready' = 1; 'encounter setup: kobold melee warrior and ranged fighter spawned' = 1
+        'encounter setup: native turn-based combat started with the flyer airborne at 3 m and enemy AI active' = 1
+        'encounter: the flyer''s melee attack at 3 m is made and its displayed and mechanical heights agree' = 1
+        'encounter: the flyer climbs to 5 m on its turn' = 1; 'encounter: each enemy completed its own turns after the climb' = 1
+        'encounter: each enemy acted after the climb' = 1; 'encounter: an enemy attack was observed after the climb' = 1
+        'encounter: landing by the controls command restored the ground' = 1; 'encounter: after landing, once combat ended, an ordinary move order arrives' = 1
+    }
     's01b-controls' = [ordered]@{
         'product carrier write hook ready' = 1
         'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'controls setup: only the flyer is selected' = 1

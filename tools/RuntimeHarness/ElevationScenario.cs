@@ -145,25 +145,40 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            if (request.Scenario == "s02-survey")
+            if (request.Scenario == "s02-open-survey")
+            {
+                yield return OpenSurvey(flyer, ally);
+                yield break;
+            }
+
+            // The "-open" variants run the same scenario in a qualified open area (OpenAreaScenario).
+            string scenario = BaseScenario(request.Scenario);
+            if (IsOpenVariant(request.Scenario))
+            {
+                yield return EnterOpenArea(flyer, ally, false);
+                if (!openSpot.HasValue) yield break;
+                result["openEnvironment"] = Environment(flyer, ally);
+            }
+
+            if (scenario == "s02-survey")
             {
                 yield return Survey(flyer, ally);
                 yield break;
             }
 
-            if (request.Scenario == "s02-reach")
+            if (scenario == "s02-reach")
             {
                 yield return Reach(flyer, ally);
                 yield break;
             }
 
-            if (request.Scenario == "s02-movement")
+            if (scenario == "s02-movement")
             {
                 yield return Movement(flyer, ally);
                 yield break;
             }
 
-            if (request.Scenario == "s02-encounter")
+            if (scenario == "s02-encounter")
             {
                 yield return EncounterCompletion(flyer, ally);
                 yield break;
