@@ -1781,7 +1781,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             for ($i = 0; $i -lt $script:WingsSourceGuids.Count; $i++) {
                 if ($i -eq $skip) { continue }
                 $g = $script:WingsSourceGuids[$i]
-                $list += [pscustomobject]@{ guid = $g; name = $script:WingsSourceNames[$g]; surveyName = $script:WingsSourceNames[$g]; surveyType = 'BlueprintBuff'; surveyExactType = $true; toggle = $(if ($g -ceq $script:MutagenGuid) { 'none' } else { 'ok' }); verdict = 'ok'; independentMatch = $true
+                $list += [pscustomobject]@{ guid = $g; name = $script:WingsSourceNames[$g]; surveyName = $script:WingsSourceNames[$g]; surveyType = 'BlueprintBuff'; surveyExactType = $true; toggle = $(if ($g -ceq $script:MutagenGuid) { 'none' } else { 'ok' }); abilitiesApplyingBuff = $(if ($g -ceq $script:MutagenGuid) { 0 } else { 1 }); verdict = 'ok'; independentMatch = $true
                     signatures = @($script:WingsGraph); independentSignatures = @($script:WingsGraph); objectsWithGuid = 1; canonicalObject = $true }
             }
             return $list
@@ -1792,7 +1792,9 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             [pscustomobject]@{ status = 'passed'; checks = $checks; teardown = [pscustomobject]@{ grounded = $true }; isolation = $isolation
                 sourceSurvey = [pscustomobject]@{ blueprintsScanned = $scanned; candidateFacts = 14; candidateNames = @($script:WingsSourceGuids | ForEach-Object { $script:WingsSourceNames[$_] })
                     candidateRows = @($script:WingsSourceGuids | ForEach-Object { [pscustomobject]@{ name = $script:WingsSourceNames[$_]; guid = $_; type = 'BlueprintBuff' } })
-                    flyer = [pscustomobject]@{ race = 'HumanRace'; classes = @('FighterClass 1'); features = @(); buffs = @(); activatable = @() }
+                    candidateDetails = @($script:WingsSourceGuids | ForEach-Object { [pscustomobject]@{ name = $script:WingsSourceNames[$_]; guid = $_; components = @() } })
+                    ruledOutNamesFound = @()
+                    flyer = [pscustomobject]@{ name = 'Flight Tester'; race = 'HumanRace'; classes = @('FighterClass 1'); features = @(); buffs = @(); activatable = @() }
                     registry = [pscustomobject]@{ ready = $true; crossChecked = 14; flyerActiveSource = 'none'; sources = @($sources) }
                     airborne = [pscustomobject]@{ guid = '70cffb448c132fa409e49156d013b175'; units = 67; complete = $true }; abilitiesNamedFly = @('FlyTest', 'FlyTrampleTest') } }
         }
@@ -1829,6 +1831,24 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             $lookup = New-Survey (New-Sources); $lookup.sourceSurvey.registry.flyerActiveSource = $observed
             Assert-That (-not (Get-RunVerdict 's03-source-survey' $lookup $ok $clean).passed) "a flyer active-source observation of '$observed' passed"
         }
+        $flightSpell = New-Survey (New-Sources); $flightSpell.sourceSurvey.ruledOutNamesFound = @('Flight (BlueprintAbility)')
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $flightSpell $ok $clean).passed) 'a blueprint named Flight passed'
+        $zeroAirborne = New-Survey (New-Sources); $zeroAirborne.sourceSurvey.airborne.units = 0
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $zeroAirborne $ok $clean).passed) 'an Airborne count other than the published 67 passed'
+        $stringComplete = New-Survey (New-Sources); $stringComplete.sourceSurvey.airborne.complete = 'True'
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $stringComplete $ok $clean).passed) 'a string completeness flag passed'
+        $joinedFly = New-Survey (New-Sources); $joinedFly.sourceSurvey.abilitiesNamedFly = @('FlyTest,FlyTrampleTest')
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $joinedFly $ok $clean).passed) 'one joined Fly string passed'
+        $mutagenToggle = New-Sources; $mutagenToggle[13].abilitiesApplyingBuff = 1
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $mutagenToggle) $ok $clean).passed) 'an ability toggling the mutagen buff passed'
+        $otherTester = New-Survey (New-Sources); $otherTester.sourceSurvey.flyer.name = 'Valerie'
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $otherTester $ok $clean).passed) 'a flyer other than Flight Tester passed'
+        $wingFeature = New-Survey (New-Sources); $wingFeature.sourceSurvey.flyer.features = @('FeatureWingsDraconicRed')
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $wingFeature $ok $clean).passed) 'a flyer with a Wings feature passed'
+        $dupGuid = New-Survey (New-Sources); $dupGuid.sourceSurvey.candidateRows[1].guid = $dupGuid.sourceSurvey.candidateRows[0].guid
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $dupGuid $ok $clean).passed) 'a duplicate candidate GUID passed'
+        $noDetails = New-Survey (New-Sources); $noDetails.sourceSurvey.PSObject.Properties.Remove('candidateDetails')
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $noDetails $ok $clean).passed) 'a survey without its detailed candidates passed'
         $swapped = New-Sources; $swapped[3].toggle = 'applies BuffWingsDraconicBlue'
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $swapped) $ok $clean).passed) 'a toggle applying another row''s buff passed'
         $incomplete = New-Survey (New-Sources); $incomplete.sourceSurvey.airborne.complete = $false
