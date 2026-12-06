@@ -150,6 +150,9 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var combat = new JObject();
             stages.Add(new JObject { ["label"] = "hover-combat", ["combat"] = combat });
+            // Turn-based first: an enemy spawned beside the party may start combat on sight, and real-time combat would land
+            // every flyer (s02 encounter, run 20261205T213308Z).
+            EnableTurnBased();
             UnitEntityData target = SpawnEnemy(MeleeEnemyName, flyer.Position + flyer.View.transform.forward * 1.3f);
             Check("hover combat setup: a kobold warrior spawned beside the flyer", target != null, combat);
             if (target == null) yield break;
@@ -158,7 +161,6 @@ namespace KingmakerFlight.RuntimeHarness
             RaiseHitPoints(flyer);
             attackLog = new AttackLog();
             EventBus.Subscribe(attackLog);
-            EnableTurnBased();
             StartCombat(target, flyer);
             var wait = new JArray();
             combat["turnBasedWait"] = wait;
