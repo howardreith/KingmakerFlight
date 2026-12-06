@@ -109,6 +109,17 @@ namespace KingmakerFlight.Native
             : !GroundHazardGuard.Ready ? "flight is unavailable: ground hazards cannot be told apart (" + GroundHazardGuard.Status + ")"
             : null;
 
+        /// <summary>
+        /// Whether every recognized flight source (the installed Wings buffs, see FlightSources) resolved by identity and
+        /// exact component graph. Resolved on first use, once the blueprint library is loaded.
+        /// </summary>
+        public static bool FlightSourcesReady => Guarded(() => FlightSourceRegistry.Resolve());
+
+        public static string FlightSourcesStatus => FlightSourceRegistry.Status;
+
+        /// <summary>The unit's active, unsuppressed recognized flight source buff (its blueprint name), or null.</summary>
+        public static string ActiveFlightSource(UnitEntityData unit) => Guarded(() => FlightSourceRegistry.ActiveSource(unit)?.Blueprint.name);
+
         /// <summary>Whether the ground-hazard guard is installed (see GroundHazardGuard).</summary>
         public static bool GroundHazardGuardReady => GroundHazardGuard.Ready;
 

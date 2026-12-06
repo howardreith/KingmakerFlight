@@ -28,6 +28,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         private IEnumerator SourceSurvey(UnitEntityData flyer)
         {
+            // The party may still be walking just after the fixture loads (run 20261206T181703Z: teardown found the flyer
+            // moving, 0.17 m above its surface); the survey changes nothing, so it lets the unit come to rest first.
+            for (float w = 0f; w < 15f && flyer.View != null && flyer.View.MovementAgent.IsReallyMoving; w += 0.1f) yield return Seconds(0.1f);
             var facts = new JArray();
             var airborneUnits = new JArray();
             int scanned = 0, airborneUnitCount = 0;
@@ -83,7 +86,11 @@ namespace KingmakerFlight.RuntimeHarness
             Check("source survey: candidate flight and wings facts recorded with their components", facts.Count > 0,
                 new JObject { ["facts"] = facts.Count, ["names"] = new JArray(facts.Select(f => f["name"])) });
             Check("source survey: the flyer's race, classes, features, buffs and activatable abilities recorded", flyerFacts["race"] != null, flyerFacts);
-            yield return Seconds(0.5f);
+            bool sourcesReady = product.FlightSourcesReady;
+            var registry = new JObject { ["ready"] = sourcesReady, ["status"] = product.FlightSourcesStatus, ["flyerActiveSource"] = product.ActiveFlightSource(flyer) };
+            Check("source survey: the product resolved every recognized Wings source by identity and exact component graph", sourcesReady, registry);
+            for (float w = 0f; w < 15f && flyer.View != null && flyer.View.MovementAgent.IsReallyMoving; w += 0.1f) yield return Seconds(0.1f);
+            yield return Seconds(1f);
         }
 
         private static JObject DescribeFact(BlueprintUnitFact fact)

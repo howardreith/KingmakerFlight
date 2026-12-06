@@ -1487,6 +1487,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'source survey: the installed blueprint library was enumerated' = 1; 'source survey: candidate flight and wings facts recorded' = 1
         'source survey: the flyer''s race, classes, features, buffs and activatable abilities recorded' = 1
+        'source survey: the product resolved every recognized Wings source' = 1
     }
     's02-open-survey' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -1694,9 +1695,10 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -like 's02-*') {
-            # S02 encounter scenarios: their own required checks, a grounded teardown and no failed window input; no
-            # elevation stills or writer-stage certification (each scenario certifies its own observations by checks).
+        elseif ($Scenario -like 's02-*' -or $Scenario -like 's03-*') {
+            # S02 encounter and S03 source/hover scenarios: their own required checks, a grounded teardown and no failed
+            # window input; no elevation stills or writer-stage certification (each scenario certifies its own
+            # observations by checks).
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
