@@ -149,6 +149,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (request.Scenario == "s03-source-play")
+            {
+                yield return SourcePlay(flyer, ally);
+                yield break;
+            }
+
             if (request.Scenario == "s03-source-survey")
             {
                 yield return SourceSurvey(flyer);
