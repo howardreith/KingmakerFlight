@@ -225,7 +225,8 @@ namespace KingmakerFlight.RuntimeHarness
             dispel["measuredAboveSurface"] = heights;
             heights.Add(F(NativeProbe.Unit(flyer, product)["entityAboveSurface"]));
             // The game's own dispel rule, observed: which buffs each cast's RuleDispelMagic tried, and whether it succeeded.
-            var dispelLog = new DispelLog();
+            // The flyer's measured height at the moment each dispel rule resolves (not only at the sampled checkpoints).
+            var dispelLog = new DispelLog { HeightNow = () => F(NativeProbe.Unit(flyer, product)["entityAboveSurface"]) };
             EventBus.Subscribe(dispelLog);
             scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("unsubscribeDispelLog", () => EventBus.Unsubscribe(dispelLog)));
             // Every spell cast by anyone while the dispels resolve (a rule's own context is the dispelled buff's, so the
@@ -252,12 +253,13 @@ namespace KingmakerFlight.RuntimeHarness
                     ["byCaster"] = r.Initiator == ally, ["buffContextAbility"] = r.Ability, ["reasonAbility"] = r.ReasonAbility,
                     ["reasonAbilityIsThisCast"] = ourCast != null && r.ReasonAbilityData != null && ReferenceEquals(r.ReasonAbilityData, ourCast.SpellData),
                     ["reasonContextIsThisCast"] = ourCast != null && r.ReasonContext != null && ReferenceEquals(r.ReasonContext, ourCast.Context),
+                    ["flyerAboveSurfaceAtRule"] = r.FlyerAboveSurface,
                 }));
                 // Credited only when the window's only cast was the caster's Dispel Magic, a dispel rule by that caster
                 // succeeded on the exact control buff, and it is gone (run 20261206T212135Z: the rule's context ability is
                 // the dispelled buff's, MageArmor).
                 cast["removedByThisCast"] = (string)cast["result"] == "cast" && presentBefore && !presentAfter
-                    && onlyOurDispel && rules.Any(r => r.Buff == control && r.Success && r.Initiator == ally && TracedTo(r, ourCast));
+                    && onlyOurDispel && rules.Any(r => r.Buff == control && r.Success && r.Initiator == ally && TracedTo(r, ourCast) && Near(r.FlyerAboveSurface, 3f, 0.05f));
                 cast["sameWingsPresent"] = wingsBefore != null && flyer.Descriptor.Buffs.Enumerable.Contains(wingsBefore);
                 heights.Add(F(NativeProbe.Unit(flyer, product)["entityAboveSurface"]));
                 attempts.Add(cast);
@@ -267,6 +269,8 @@ namespace KingmakerFlight.RuntimeHarness
             EventBus.Unsubscribe(castLog);
             dispel["dispelRuleOnWings"] = dispelLog.Entries.Any(r => r.Buff == wingsBefore);
             string[] flyerEvents = NewEvents(dispelCursor).Where(e => e.Contains(flyer.UniqueId)).ToArray();
+            bool eventWindowComplete = product.EventsRecorded - dispelCursor <= product.RecentEvents().Length; // not clipped by the 200-event buffer
+            dispel["eventWindowComplete"] = eventWindowComplete;
             dispel["flightBefore"] = flightBefore;
             dispel["flightAfter"] = product.SourcedFlightOf(flyer);
             dispel["flyerEventsDuringDispel"] = new JArray(flyerEvents);
@@ -274,7 +278,7 @@ namespace KingmakerFlight.RuntimeHarness
             heights.Add(F(NativeProbe.Unit(flyer, product)["entityAboveSurface"]));
             bool heldAirborne = heights.Count >= 3 && heights.All(h => Near((float?)h, 3f, 0.05f));
             bool sameFlight = third != null && third.Accepted && flightSerial > 0 && product.FlightSerialOf(flyer) == flightSerial
-                && flightBefore != null && flightBefore == product.SourcedFlightOf(flyer) && flyerEvents.Length == 0;
+                && flightBefore != null && flightBefore == product.SourcedFlightOf(flyer) && flyerEvents.Length == 0 && eventWindowComplete;
             bool controlRemoved = control != null && attempts.Any(a => (bool?)a["removedByThisCast"] == true);
             bool sameWings = wingsBefore != null && flyer.Descriptor.Buffs.Enumerable.Contains(wingsBefore) && attempts.All(a => (bool?)a["sameWingsPresent"] == true);
             dispel["after"] = new JObject
@@ -402,7 +406,10 @@ namespace KingmakerFlight.RuntimeHarness
                 public string ReasonAbility; // the rule's reason: the ability that caused it
                 public object ReasonAbilityData;
                 public object ReasonContext;
+                public float? FlyerAboveSurface; // measured when the rule resolved
             }
+
+            public Func<float?> HeightNow;
 
             public readonly System.Collections.Generic.List<Entry> Entries = new System.Collections.Generic.List<Entry>();
 
@@ -422,6 +429,7 @@ namespace KingmakerFlight.RuntimeHarness
                     entry.ReasonAbilityData = evt.Reason?.Ability;
                     entry.ReasonAbility = evt.Reason?.Ability?.Blueprint?.name;
                     entry.ReasonContext = evt.Reason?.Context;
+                    entry.FlyerAboveSurface = HeightNow?.Invoke();
                 }
                 catch (Exception)
                 {
