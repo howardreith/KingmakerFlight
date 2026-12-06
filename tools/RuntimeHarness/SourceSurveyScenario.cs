@@ -127,7 +127,7 @@ namespace KingmakerFlight.RuntimeHarness
                     ["signatures"] = new JArray(parts.Length > 2 && parts[2].Length > 0 ? parts[2].Split(';') : new string[0]),
                     ["verdict"] = parts.Length > 3 ? parts[3] : null, ["surveyType"] = (string)found?["type"], ["surveyComponents"] = new JArray(types),
                     ["independentSignatures"] = new JArray(ownSignatures),
-                    ["objectsWithGuid"] = holdersOfGuid, ["canonicalObject"] = found != null,
+                    ["objectsWithGuid"] = holdersOfGuid, ["canonicalObject"] = found != null, ["surveyName"] = (string)found?["name"],
                     ["independentMatch"] = independent,
                 });
             }
