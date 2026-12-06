@@ -11,7 +11,7 @@ The evidence is the read-only native survey `s03-source-survey`.
 - Run `20261206T182529Z`, on head `f7dff35` (product DLL `2f256e64…`), passed 7/7. The product resolved all 14
   Wings sources by identity and exact graph. The flyer had no active source.
 
-## Finding: no Fly spell was found by name; the installed flight source is Wings
+## Finding: no Fly spell was found by name; the source Flight recognizes is Wings
 
 | Candidate | What the installed game has | Disposition |
 |---|---|---|
@@ -20,7 +20,7 @@ The evidence is the read-only native survey `s03-source-survey`.
 | `UnitEntityData.FlyHeight` | A shared height used by jumps, pits and Flight | Height, not a source |
 | `Airborne` (feature `70cffb44…`) | Attack and damage bonuses with conditions; carried by 67 creature units | A creature trait, not a humanoid source |
 | `WingsAngel`, `WingsAngelBlack`, `WingsDiabolic`, `WingsMovanicDeva` | Creature wing buffs. All four add `SpellImmunityToSpellDescriptor`, and `WingsDiabolic` also adds `AddConditionImmunity` | Creature wings with a different graph; not recognized |
-| **`BuffWings*` (13) + `BuffWingsMutagen`** | Toggled by `AbilityWings*`, granted by `FeatureWings*` and the mutagen | **The installed flight source** |
+| **`BuffWings*` (13) + `BuffWingsMutagen`** | Toggled by `AbilityWings*`, granted by `FeatureWings*` and the mutagen | **The flight source Flight recognizes** |
 | Gunslinger lab's Wings of Air (`KMG.ElementalRaces.Feats.WingsOfAir.Buff`) | Same three-component graph as the vanilla Wings | Another mod's identity: not a Flight dependency and not recognized |
 
 ## The Wings source

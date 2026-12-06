@@ -1420,6 +1420,7 @@ function Get-SourceSurveyProblems($Result) {
         $e = $entry[0]
         if ([string](Get-OptionalValue $e @('verdict')) -ne 'ok') { $problems += "source survey: $guid verdict '$(Get-OptionalValue $e @('verdict'))'" }
         if ((Get-OptionalValue $e @('independentMatch')) -ne $true) { $problems += "source survey: $guid not confirmed by the survey's own enumeration" }
+        if ((Get-OptionalValue $e @('objectsWithGuid')) -ne 1 -or (Get-OptionalValue $e @('canonicalObject')) -ne $true) { $problems += "source survey: $guid is not exactly one canonical object" }
         $expected = @($script:WingsGraph | Sort-Object)
         $sigs = @(Get-OptionalValue $e @('signatures') | ForEach-Object { [string]$_ } | Sort-Object)
         if (($sigs -join '|') -ne ($expected -join '|')) { $problems += "source survey: $guid product graph differs ($($sigs -join '; '))" }
