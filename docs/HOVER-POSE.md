@@ -40,45 +40,55 @@ unsupported.
 
 ## Native evidence
 
-Run `20261206T213446Z-s03-hover-open`, on head `edfe6eb` (product DLL `a7a893a2…`), in ThornRiverCamp at the qualified
-open spot, passed 16/16 with a clean verdict. The flyer is a Human Fighter with the vanilla `FeatureWingsDraconicRed`,
-granted in the isolated copy. Everything was measured on every captured frame after the stance was applied, and each
-clip's per-frame record is saved beside it in the run's evidence.
+The runs below are on product DLL `9b46abdd…`, built from `ed00507`. Head `cb4c8ce` changes only the unload scenario's
+harness, not the DLL. Every run was in the isolated copy, with a clean verdict.
+
+**`20261206T222919Z-s03-hover-open`: 16/16, ThornRiverCamp at the qualified open spot.**
+- **Setup:** the flyer is a Human Fighter with the vanilla `FeatureWingsDraconicRed`, granted in the isolated copy.
+- **Measurements:** everything was measured on every captured frame after the stance was applied. Each clip's per-frame
+  record is saved beside it in the run's evidence.
 
 | Phase | Feet above the floor | Knee bend | Feet relative to hips | Legs relative to pelvis |
 |---|---|---|---|---|
-| Grounded idle | 0.098 m | 23° | — | — |
-| Hover idle at 0.5 m, stance on | 0.649–0.653 m | 45° | trailing by 0.111 m | still to 0.002 m |
-| Hover idle at 0.5 m, stance off | 0.601 m | 17° | 0.085 m ahead | — |
-| Travel 2.99 m out and back (to 0.039 m) at 0.5 m | 0.55–0.65 m, each direction | 45° | trailing | at most 0.059 m: no walk cycle |
-| Attack at 0.5 m (21 swing frames and the first frame after the strike) | 0.45–0.55 m | 45° or more (legs folded up to full in the lunge) | trailing | — |
-| After landing | 0.099 m | — | not trailing | stance released (`not posed`) |
-
-The stance's status lists two cape colliders on the `ClothCollider` layer in the legs, which move with them. Nothing
-else is written.
+| Grounded idle | 0.098 m | — | — | — |
+| Hover idle at 0.5 m, stance on | 0.633–0.640 m | 45° | trailing by 0.111 m | still to 0.004 m |
+| Hover idle at 0.5 m, stance off | 0.599–0.602 m | 27° or more | up to 0.127 m ahead | — |
+| Travel 2.99 m away from the camera and back (to 0.045 m) at 0.5 m | 0.55–0.65 m, each direction | 45° | trailing | at most 0.059 m: no walk cycle |
+| Attack, side-on, at 0.5 m (15 sampled swing frames and the first frame after the strike) | 0.52–0.57 m | 45° or more (legs fold in the lunge) | trailing | — |
+| After landing | 0.100–0.101 m | — | not trailing | stance released (`not posed`) |
 
 Mechanics with the stance on and off:
-- **Stance state:** confirmed for the flyer at each measurement: posed and advancing (161 frames) while on, frozen (0
-  frames) while off.
+- **Stance state:** this flyer's own rig is posed, owns all four leg rotations, and advances (56 frames) while on. While
+  off it is frozen, with nothing owned. Ownership is read at the end of the frame.
 - **Height and position:** entity and view positions identical, and the carrier's exact bits identical (the marked
   0.5 m value).
-- **Reach:** the engine's own `IsReach` in both directions is true, with distance 1.30 m against a limit of 1.61 m, at
-  0.5 m and at 1.5 m, both ways. At this horizontal spacing the engine's mechanics distance doesn't change with the
-  1 m climb.
+- **Reach:** the engine's own `IsReach` in both directions is true and equal at 0.5 m and at 1.5 m.
 - **Movement:** a 1 m climb charged 0.492 s both ways, by the product and by the engine's own move cooldown.
+- **Attack:** the window's only attack rule, a hit. The turn-based command ended with the result `Interrupt`, as every
+  native attack has.
 
-The attack was the window's only attack rule, and it hit.
+**`20261206T223341Z-s03-hover-unload`: 5/5.** The flyer's animators were disabled. A controlled animator set known leg
+rotations just before the stance every frame. At the end of a frame:
+- all four bones differed from the known rotations and were owned by the stance;
+- one lower leg was then changed by "another writer";
+- the registered unload ran in that same frame.
+
+Afterwards the other three were back at the known rotations exactly, the changed one kept its value, and no rig was
+tracked.
 
 Earlier runs on this PR record the problems found on the way:
 - the stance refused for the cape colliders (`203111Z`, `203606Z`);
 - the drawn weapon switching the stance off mid-attack (`204146Z`);
 - the camera drifting off the flyer (`203606Z`–`204806Z`);
 - checks the runner still required by their old names (`205246Z`);
-- after the pelvis lift was replaced by the leg fold, two over-strict harness tests (`212243Z`, `213023Z`).
+- over-strict harness tests after the leg fold (`212243Z`, `213023Z`);
+- a mid-frame ownership reading (`221428Z`);
+- unload checks that read a base when no single reading is every bone's base (`215738Z`, `221349Z`, `222839Z`). With
+  the animators disabled, some leg bones are still rewritten each frame by another writer and one is not.
 
 ## Review clips
 
-From run `20261206T213446Z`, in `docs/evidence/s03/`. Each is cropped to half the screen around the flyer from the game's camera, kept on the flyer and zoomed
+From run `20261206T222919Z`, in `docs/evidence/s03/`. Each is cropped to half the screen around the flyer from the game's camera, kept on the flyer and zoomed
 fully in at its fixed angle. Baron, grounded, stands beside the flyer for comparison.
 
 | Clip | Shows |
@@ -86,8 +96,8 @@ fully in at its fixed angle. Baron, grounded, stands beside the flyer for compar
 | `01-grounded-idle.gif` | The ordinary standing stance |
 | `02-hover-idle.gif` | The stance at the lowest airborne height (0.5 m) |
 | `03-hover-pose-off.gif` | The same hover without the stance (straight, standing legs), for comparison |
-| `04-hover-travel.gif` | 3 m out and back at 0.5 m: legs held, no running in place |
-| `05-hover-attack.gif` | An attack in native turn-based combat: the upper body animates; in the lunge the legs fold up to keep the feet clear |
+| `04-hover-travel.gif` | 3 m away from the camera and back at 0.5 m: legs held, no running in place |
+| `05-hover-attack.gif` | A side-on attack in native turn-based combat: the upper body animates; in the lunge the legs fold up to keep the feet clear |
 | `06-landing-grounded.gif` | Landing and the return to the grounded stance |
 
 ## Limits
