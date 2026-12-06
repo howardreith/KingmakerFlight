@@ -18,10 +18,11 @@ The stance is presentation only:
 - If an animation crouches the hips so low that the hanging feet would sink below the unit's own height, it raises the
   `Pelvis` bone, by at most 0.8 m, so the feet stay at least 5 cm above that height. The turn-based combat stance does
   this.
-- It never writes the entity, its position, the view or avatar root, or the carrier. A body with any rigidbody or joint, or
-  any collider other than a cloth simulation's own, under its pelvis is not posed at all (rechecked every second),
-  because a pelvis lift or leg turn would move it. The fixture's cape colliders on its legs are cloth colliders: they
-  only shape the cape's drape, and the animator moves them every frame anyway. Mechanical height, reach, area membership and movement cost therefore come from the entity exactly as before.
+- It never writes the entity, its position, the view or avatar root, or the carrier. A body with any rigidbody or joint
+  (simulated physics) under its pelvis is not posed at all (rechecked every second), because a pelvis lift or leg turn
+  would push it. Plain colliders on the bones (the fixture has six cape colliders on its legs, torso and pelvis) move
+  with the stance exactly as they move with every animation frame; their count and layers are reported in the stance's
+  status. Mechanical height, reach, area membership and movement cost therefore come from the entity exactly as before.
 - Each bone keeps the animator's last pose, rotation and position separately. If the animator skipped a frame (culled or
   paused), a channel still holding the stance's write is reset to that pose before the stance is applied again, so
   nothing compounds. Channels still holding the stance's writes are restored when the stance stops, and a failure part

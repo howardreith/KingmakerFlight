@@ -367,7 +367,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             if (!clipRecorders.TryGetValue(name, out ClipRecorder recorder) || !append)
             {
-                recorder = new ClipRecorder(480, 0.4f);
+                recorder = new ClipRecorder(480, 0.5f); // run 20261206T203606Z: a foot left a 0.4 crop during the attack
                 clipRecorders[name] = recorder;
             }
 
