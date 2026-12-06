@@ -77,6 +77,21 @@ namespace KingmakerFlight.Tests
             Assert.Near(0.45f, (t.Foot - t.Knee).Length, "lower leg length kept");
         }
 
+        public static void ALongThighOverAShortShinStillTrailsAtFullFold()
+        {
+            // Codex round 4: a 0.50 m thigh over a 0.40 m shin put the foot about 4 cm ahead of the hip at 60 degrees.
+            var hip = new PoseVector(0.1f, 1.4f, 0f);
+            foreach (float[] lengths in new[] { new[] { 0.50f, 0.40f }, new[] { 0.55f, 0.35f }, new[] { 0.40f, 0.50f } })
+            {
+                LegTargets t = HoverPose.Targets(hip, Up, Forward, Right, lengths[0], lengths[1], 1f, 1f);
+                Assert.True(t.Foot.Z <= hip.Z - HoverPose.MinFoldedTrail + 1e-4f, "the foot trails the hip (" + lengths[0] + "/" + lengths[1] + "): " + (t.Foot.Z - hip.Z));
+                Assert.Near(lengths[0], (t.Knee - hip).Length, "thigh length kept");
+                Assert.Near(lengths[1], (t.Foot - t.Knee).Length, "shin length kept");
+            }
+
+            Assert.Equal(HoverPose.FoldedThighForwardDegrees, HoverPose.FoldedThighForward(0.45f, 0.45f), "equal lengths keep the full fold");
+        }
+
         public static void FoldingRaisesTheFeet()
         {
             var hip = new PoseVector(0.1f, 2f, 0f);

@@ -17,14 +17,18 @@ The stance is presentation only:
 - It writes only the rotations of the two thigh and two lower-leg bones under the character avatar. The pelvis, the upper
   body and anything it holds keep exactly the animation's pose.
 - If an animation crouches the hips so low that the relaxed legs would hang below the unit's own height, the legs fold up
-  instead, by as little as keeps the feet 5 cm above that height. At full fold the thighs tilt 60° forward and the lower
-  legs 80° back (knees bent 140°), and the feet still trail. The turn-based combat stance needs this. An earlier version
+  instead, by as little as reaches the target of the feet 5 cm above that height. The fold stops at full: the target is
+  not guaranteed in a crouch deeper than full fold can answer. At full fold the lower legs tilt 80° back and the thighs up
+  to 60° forward (knees bent up to 140°); the thigh tilt is capped from the measured bone lengths so the feet always
+  trail the hips by at least 2 cm. The turn-based combat stance needs this. An earlier version
   raised the pelvis, which moved the whole upper body and a held weapon's collider with it.
 - It never writes the entity, its position, the view or avatar root, or the carrier. Both legs are checked every frame
   before writing: a body with any joint, rigidbody, or collider other than one on the game's cosmetic `ClothCollider`
   layer anywhere in a leg is not posed. The fixture's legs carry four cape colliders on that layer, reported in the
   stance's status. Mechanical height, reach, area membership and movement cost therefore come from the entity exactly as
   before.
+- On unload, the product restores every still-owned leg rotation and forgets every rig synchronously, before its host is
+  destroyed, so a paused or culled animator needs no further tick. A rotation another writer changed since is kept.
 - Each written bone keeps the animator's last rotation, compared exactly. If the animator skipped a frame (culled or
   paused), a bone still holding the stance's write is reset to that rotation before the stance is applied again, so
   nothing compounds. Bones still holding the stance's writes are restored when the stance stops, and a failure part way

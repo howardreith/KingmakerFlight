@@ -81,15 +81,33 @@ namespace KingmakerFlight.Core
         {
             float k = fold <= 0f ? 0f : fold >= 1f ? 1f : fold;
             PoseVector down = up * -1f;
-            PoseVector thighDirection = Direction(down, forward, right, ThighForwardDegrees + (FoldedThighForwardDegrees - ThighForwardDegrees) * k, side * SpreadDegrees);
+            float thighFolded = FoldedThighForward(thighLength, shinLength);
+            PoseVector thighDirection = Direction(down, forward, right, ThighForwardDegrees + (thighFolded - ThighForwardDegrees) * k, side * SpreadDegrees);
             PoseVector knee = hip + thighDirection * thighLength;
             PoseVector shinDirection = Direction(down, forward, right, -(ShinBackDegrees + (FoldedShinBackDegrees - ShinBackDegrees) * k), side * SpreadDegrees);
             return new LegTargets(knee, knee + shinDirection * shinLength);
         }
 
+        /// <summary>How far the feet trail the hips, at least, at full fold (metres).</summary>
+        public const float MinFoldedTrail = 0.02f;
+
         /// <summary>
-        /// The least fold (0 to 1) that keeps the lower posed foot at least <see cref="MinFootAboveRoot"/> above the unit's
-        /// own height, given the lower foot's target height at a fold; 1 when even full fold falls short. Zero while the
+        /// The thigh's forward tilt at full fold for these bone lengths: <see cref="FoldedThighForwardDegrees"/>, reduced
+        /// when a long thigh over a short shin would otherwise bring the feet ahead of the hips (the knee's forward reach
+        /// may not exceed the shin's backward reach less <see cref="MinFoldedTrail"/>); never below the relaxed tilt.
+        /// </summary>
+        public static float FoldedThighForward(float thighLength, float shinLength)
+        {
+            if (thighLength <= 1e-4f) return FoldedThighForwardDegrees;
+            double back = shinLength * Math.Sin(FoldedShinBackDegrees * Math.PI / 180.0) - MinFoldedTrail;
+            double limit = back <= 0 ? 0 : back >= thighLength ? 90 : Math.Asin(back / thighLength) * 180.0 / Math.PI;
+            return (float)Math.Max(ThighForwardDegrees, Math.Min(FoldedThighForwardDegrees, limit));
+        }
+
+        /// <summary>
+        /// The least fold (0 to 1) that reaches the target of the lower posed foot at least <see cref="MinFootAboveRoot"/>
+        /// above the unit's own height, given the lower foot's target height at a fold; 1 when even full fold falls short (a
+        /// target, not a guarantee). Zero while the
         /// animation holds the hips high enough. Run 20261206T193547Z: in turn-based combat the animated combat stance
         /// lowered the hips so far that the relaxed legs reached 0.06 m from the floor at 0.5 m altitude. The fold replaces
         /// the earlier pelvis lift, which moved the whole upper body and a held weapon's collider with it (Codex round 3).

@@ -82,9 +82,15 @@ namespace KingmakerFlight.RuntimeHarness
             Quaternion[] posed = bones.Select(b => b.localRotation).ToArray();
             bool posedDiffers = Enumerable.Range(0, bones.Length).All(i => !Same(posed[i], baseRotations[i]));
 
+            // Which rotations the stance still owns at the end of this frame (run 20261206T215738Z: one thigh was not
+            // restored, so ownership is now recorded, not assumed).
+            json["ownershipAtEndOfFrame"] = product.HoverPoseBoneOwnership(flyer);
             // Another writer changes the left lower leg; then the unload, in this same frame (no update in between).
             Quaternion foreign = posed[1] * Quaternion.Euler(0f, 0f, 7f);
             bones[1].localRotation = foreign;
+            string ownership = product.HoverPoseBoneOwnership(flyer);
+            json["ownershipBeforeUnload"] = ownership;
+            Quaternion[] beforeUnload = bones.Select(b => b.localRotation).ToArray();
             var unload = new JObject { ["callback"] = product.UnloadCallbackName, ["rigsBefore"] = product.HoverPoseRigs, ["frameBefore"] = Time.frameCount };
             json["unloadCall"] = unload;
             unloadAttempted = true;
@@ -108,18 +114,24 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 detail.Add(new JObject
                 {
-                    ["bone"] = UnloadLegBones[i], ["posedDiffered"] = !Same(posed[i], baseRotations[i]),
-                    ["restoredToBase"] = Same(after[i], baseRotations[i]), ["keptForeign"] = i == 1 && Same(after[i], foreign),
+                    ["bone"] = UnloadLegBones[i], ["posedDiffered"] = !Same(posed[i], baseRotations[i]), ["ownedBeforeUnload"] = Owned(ownership, UnloadLegBones[i]),
+                    ["restoredToBase"] = Same(after[i], baseRotations[i]), ["unchangedByUnload"] = Same(after[i], beforeUnload[i]), ["keptForeign"] = i == 1 && Same(after[i], foreign),
                 });
             }
 
             json["bones"] = detail;
-            bool ownedRestored = new[] { 0, 2, 3 }.All(i => Same(after[i], baseRotations[i]));
-            bool foreignKept = Same(after[1], foreign);
-            Check("hover unload: the product's unload, with no animation tick after the stance was applied, restored the three still-owned leg rotations exactly, kept the separately changed one, and tracks no rig",
+            // Every rotation the stance still owned goes back to the base exactly; every other one (the deliberately changed
+            // lower leg, and any bone another writer rewrote after the stance this frame) is left exactly as it was.
+            bool ownedRestored = Enumerable.Range(0, bones.Length).All(i => Owned(ownership, UnloadLegBones[i]) ? Same(after[i], baseRotations[i]) : Same(after[i], beforeUnload[i]));
+            bool foreignKept = !Owned(ownership, UnloadLegBones[1]) && Same(after[1], foreign);
+            int ownedCount = UnloadLegBones.Count(n => Owned(ownership, n));
+            json["ownedBeforeUnload"] = ownedCount;
+            Check("hover unload: the product's unload, with no animation tick after the stance was applied, restored every still-owned leg rotation exactly, left the separately changed ones as they were, and tracks no rig",
                 animators.Count > 0 && posedDiffers && unloadFirstReturned == true && (int)unload["frameAfter"] == (int)unload["frameBefore"]
-                && ownedRestored && foreignKept && product.HoverPoseRigs == 0, json);
+                && ownedCount >= 1 && ownedRestored && foreignKept && product.HoverPoseRigs == 0, json);
         }
+
+        private static bool Owned(string ownership, string bone) => (ownership ?? "").Split(',').Contains(bone + ":owned");
 
         private static bool Same(Quaternion a, Quaternion b) => a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;
     }

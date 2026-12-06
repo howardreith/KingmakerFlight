@@ -112,6 +112,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public int HoverPoseRigs => (int)api.GetProperty("HoverPoseRigs").GetValue(null, null);
 
+        public string HoverPoseBoneOwnership(UnitEntityData unit) => (string)Call("HoverPoseBoneOwnership", unit);
+
 
         /// <summary>The product's developer override (see FlightApi.AllowUnsourcedFlight).</summary>
         public bool AllowUnsourcedFlight

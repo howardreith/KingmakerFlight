@@ -187,7 +187,9 @@ namespace KingmakerFlight.RuntimeHarness
             // Turn-based first: an enemy spawned beside the party may start combat on sight, and real-time combat would land
             // every flyer (s02 encounter, run 20261205T213308Z).
             EnableTurnBased();
-            UnitEntityData target = SpawnEnemy(MeleeEnemyName, flyer.Position + AwayFromCamera(flyer) * 1.3f); // the flyer lunges away from the camera
+            // To the camera's right: the flyer attacks side-on, so the folded legs show in profile (run 20261206T215602Z: lunging
+            // away from the camera, the wings hid the upper legs).
+            UnitEntityData target = SpawnEnemy(MeleeEnemyName, flyer.Position + Vector3.Cross(Vector3.up, AwayFromCamera(flyer)) * 1.3f);
             Check("hover combat setup: a kobold warrior spawned beside the flyer", target != null, combat);
             if (target == null) yield break;
             target.IsBrainActive = false; // a still target: the attack and the stance are what is observed
@@ -321,9 +323,15 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.3f);
             neutral["poseFramesDuringOn"] = framesOnEnd - framesOnStart;
             neutral["poseFramesDuringOff"] = framesOffEnd - framesOffStart;
+            // This flyer's own rig: posed with no failure and advancing between the two on-measurements, its leg rotations
+            // held by the stance; frozen between the two off-measurements, with no write outstanding.
+            Func<string, string> st = k => (string)neutral[k]["status"] ?? "";
             bool stanceToggled = framesOnEnd > framesOnStart && framesOffEnd == framesOffStart
-                && new[] { "poseAtReachOnLow", "poseAtReachOnHigh" }.All(k => ((string)neutral[k]["status"]).StartsWith("posed", StringComparison.Ordinal) && ((string)neutral[k]["status"]).Contains("enabled=True"))
-                && new[] { "poseAtReachOffLow", "poseAtReachOffHigh" }.All(k => ((string)neutral[k]["status"]).Contains("enabled=False"))
+                && new[] { "poseAtReachOnLow", "poseAtReachOnHigh" }.All(k => st(k).StartsWith("posed", StringComparison.Ordinal) && st(k).Contains("enabled=True") && !st(k).Contains("failed")
+                    && ((string)neutral[k]["ownership"] ?? "").Contains(":owned"))
+                && (long)neutral["poseAtReachOnHigh"]["rigFrames"] > (long)neutral["poseAtReachOnLow"]["rigFrames"]
+                && new[] { "poseAtReachOffLow", "poseAtReachOffHigh" }.All(k => st(k).Contains("enabled=False") && !((string)neutral[k]["ownership"] ?? "").Contains(":owned"))
+                && (long)neutral["poseAtReachOffHigh"]["rigFrames"] == (long)neutral["poseAtReachOffLow"]["rigFrames"]
                 && new[] { "poseAtReachOnLow", "poseAtReachOffLow" }.All(k => (float?)neutral[k]["ownedAltitude"] == HoverAltitude)
                 && new[] { "poseAtReachOnHigh", "poseAtReachOffHigh" }.All(k => (float?)neutral[k]["ownedAltitude"] == HoverAltitude + 1f);
             neutral["stanceToggled"] = stanceToggled;
@@ -363,9 +371,19 @@ namespace KingmakerFlight.RuntimeHarness
 
         private JObject PoseState(UnitEntityData unit) => new JObject
         {
-            ["status"] = product.HoverPoseStatus(unit), ["frames"] = product.HoverPoseFrames, ["ownedAltitude"] = product.OwnedAltitude(unit),
+            ["status"] = product.HoverPoseStatus(unit), ["frames"] = product.HoverPoseFrames, ["rigFrames"] = RigFrames(product.HoverPoseStatus(unit)),
+            ["ownership"] = product.HoverPoseBoneOwnership(unit), ["ownedAltitude"] = product.OwnedAltitude(unit),
             ["entityAboveGround"] = NativeProbe.GroundBelow(unit.Position) is float g ? unit.Position.y - g : (float?)null,
         };
+
+        /// <summary>This flyer's own posed-frame count from its stance status ("posed frames=N; ..."), or -1.</summary>
+        private static long RigFrames(string status)
+        {
+            const string prefix = "posed frames=";
+            if (status == null || !status.StartsWith(prefix, StringComparison.Ordinal)) return -1;
+            int end = status.IndexOf(';');
+            return long.TryParse(end < 0 ? status.Substring(prefix.Length) : status.Substring(prefix.Length, end - prefix.Length), out long n) ? n : -1;
+        }
 
         /// <summary>The same native reach answer: IsReach both ways, distance and limit equal.</summary>
         private static bool SameReach(JToken on, JToken off)

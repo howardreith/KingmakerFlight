@@ -89,6 +89,23 @@ namespace KingmakerFlight.Native
             }
         }
 
+        /// <summary>
+        /// Diagnostics for one unit's written bones: each as "name:owned" (still holding the overlay's last write),
+        /// "name:changed" (rewritten since by someone else) or "name:base" (no write outstanding).
+        /// </summary>
+        internal static string BoneOwnership(UnitEntityData unit)
+        {
+            if (unit == null || !rigs.TryGetValue(unit.UniqueId, out Rig rig) || rig.Unsupported != null || rig.Left == null) return "";
+            var parts = new List<string>();
+            foreach (Bone bone in new[] { rig.Left.Thigh, rig.Left.Calf, rig.Right.Thigh, rig.Right.Calf })
+            {
+                string state = bone.Transform == null ? "gone" : !bone.Written ? "base" : Same(bone.Transform.localRotation, bone.WrittenRotation) ? "owned" : "changed";
+                parts.Add((bone.Transform != null ? bone.Transform.name : "?") + ":" + state);
+            }
+
+            return string.Join(",", parts.ToArray());
+        }
+
         /// <summary>Rigs currently tracked (diagnostics; zero after <see cref="RestoreAll"/>).</summary>
         internal static int TrackedRigs => rigs.Count;
 
@@ -115,7 +132,12 @@ namespace KingmakerFlight.Native
             {
                 rig.Restore();
                 float since = rig.AirborneSince;
-                rig = new Rig { View = view, AirborneSince = since, BuiltFrame = Time.frameCount, Unsupported = invalid, Avatar = rig.Avatar };
+                Transform avatarNow = view.CharacterAvatar != null ? view.CharacterAvatar.transform : null;
+                // A new view or avatar is built against at once; a broken chain or physics in a leg waits for the retry,
+                // recorded against the current view and avatar (so the retry is not reset every frame).
+                rig = rig.View != view || rig.Avatar != avatarNow
+                    ? Rig.Build(view, since)
+                    : new Rig { View = view, AirborneSince = since, BuiltFrame = Time.frameCount, Unsupported = invalid, Avatar = avatarNow };
                 rigs[body.Id] = rig;
             }
 

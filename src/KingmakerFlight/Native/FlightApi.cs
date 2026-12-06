@@ -326,6 +326,9 @@ namespace KingmakerFlight.Native
         /// <summary>Hover stance frames applied since load, and the last failure (diagnostics).</summary>
         public static long HoverPoseFrames => HoverPoseOverlay.FramesApplied;
 
+        /// <summary>Per-bone ownership of a unit's hover stance writes ("name:owned|changed|base", comma-separated).</summary>
+        public static string HoverPoseBoneOwnership(UnitEntityData unit) => HoverPoseOverlay.BoneOwnership(unit);
+
         /// <summary>Rigs the hover stance tracks (zero once the product has unloaded).</summary>
         public static int HoverPoseRigs => HoverPoseOverlay.TrackedRigs;
 
