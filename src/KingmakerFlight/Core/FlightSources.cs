@@ -30,8 +30,9 @@ namespace KingmakerFlight.Core
     /// debug ability built on the one-shot AbilityCustomFly jump); a spell under an unrelated name would not be found that
     /// way. The persistent flight facts found are the Wings buffs: 13 toggled by an activatable ability in the Wings group
     /// (ActivationType Immediately, IsOnByDefault, DeactivateImmediately) that a Wings feature grants, plus the mutagen's,
-    /// which has no toggle of its own. Each buff is marked a class feature and applied with no duration of its own; it is
-    /// not expected to be dispellable (S03-2 tests this natively; nothing here assumes it). Each has exactly the same three-component
+    /// which has no toggle of its own. Each of the 13 toggled buffs is marked a class feature and applied with no duration of
+    /// its own, and is not expected to be dispellable (S03-2 tests this natively; nothing here assumes it); the mutagen's
+    /// duration and dispel behaviour were not traced. All 14 have exactly the same three-component
     /// graph: +3 dodge AC against melee, immunity to difficult terrain and immunity to Ground-descriptor effects.
     /// <para>
     /// A buff counts as a source only by identity: its GUID, the canonical blueprint object it resolves to, and that
