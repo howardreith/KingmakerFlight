@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 
 namespace KingmakerFlight.Core
@@ -63,15 +64,17 @@ namespace KingmakerFlight.Core
         /// The exact component graph of every Wings buff, one signature per component (built by the native layer from the
         /// component's public fields, see Native.FlightSourceRegistry).
         /// </summary>
-        public static readonly IReadOnlyList<string> WingsGraph = new[]
+        public static readonly IReadOnlyList<string> WingsGraph = new ReadOnlyCollection<string>(new[]
         {
             "ACBonusAgainstAttacks:Dodge:+3:melee-only:value-simple-0:touch-allowed:all-attacks:no-armor-check:shield-allowed",
             "AddConditionImmunity:DifficultTerrain",
             "BuffDescriptorImmunity:Ground:no-fact-check:no-ignore-feature",
-        };
+        });
 
-        /// <summary>The recognized sources, the Wings family of the installed game.</summary>
-        public static IReadOnlyList<FlightSource> Supported => wings;
+        private static readonly ReadOnlyCollection<FlightSource> supported = new ReadOnlyCollection<FlightSource>(wings);
+
+        /// <summary>The recognized sources, the Wings family of the installed game (a read-only view; the list cannot be changed).</summary>
+        public static IReadOnlyList<FlightSource> Supported => supported;
 
         public static FlightSource ByBuffGuid(string guid) =>
             guid == null ? null : wings.FirstOrDefault(s => string.Equals(s.BuffGuid, guid, StringComparison.OrdinalIgnoreCase));

@@ -89,6 +89,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string FlightSourcesStatus => (string)api.GetProperty("FlightSourcesStatus").GetValue(null, null);
 
+        public string[] FlightSourcesReport() => (string[])api.GetMethod("FlightSourcesReport").Invoke(null, null);
+
         public string ActiveFlightSource(UnitEntityData unit) => (string)Call("ActiveFlightSource", unit);
 
         public string SourcedFlightOf(UnitEntityData unit) => (string)Call("SourcedFlightOf", unit);

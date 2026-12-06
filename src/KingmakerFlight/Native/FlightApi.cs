@@ -117,6 +117,9 @@ namespace KingmakerFlight.Native
 
         public static string FlightSourcesStatus => FlightSourceRegistry.Status;
 
+        /// <summary>The last resolution, one line per recognized source: "guid|name|signatures(;)|verdict".</summary>
+        public static string[] FlightSourcesReport() => FlightSourceRegistry.Report;
+
         /// <summary>The unit's active, unsuppressed recognized flight source buff (its blueprint name), or null.</summary>
         public static string ActiveFlightSource(UnitEntityData unit) => Guarded(() => FlightSourceRegistry.ActiveSource(unit)?.Blueprint.name);
 

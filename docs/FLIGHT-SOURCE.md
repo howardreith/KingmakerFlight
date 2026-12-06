@@ -15,11 +15,11 @@ The evidence is the read-only native survey `s03-source-survey`.
 
 | Candidate | What the installed game has | Disposition |
 |---|---|---|
-| Fly spell | No blueprint. The only abilities named Fly are `FlyTest` (a debug ability using the one-shot `AbilityCustomFly` jump) and `FlyTrampleTest` | Not available. Adding one would be new content, not an existing source |
+| Fly spell | No blueprint named Fly, Flight, Flying, Levitate, Overland or Hover. The only abilities named Fly are `FlyTest` (a debug ability using the one-shot `AbilityCustomFly` jump) and `FlyTrampleTest`. An offline name search of the blueprint asset agrees | Not found by name. The search is by name: a spell under an unrelated internal name, or one that grants Wings through its actions, would not be found. No evidence of one was seen |
 | `UnitCondition`, unit parts, creature flags | No flying, airborne or levitation state | No native carrier |
 | `UnitEntityData.FlyHeight` | A shared height used by jumps, pits and Flight | Height, not a source |
 | `Airborne` (feature `70cffb44…`) | Attack and damage bonuses with conditions; carried by 67 creature units | A creature trait, not a humanoid source |
-| `WingsAngel`, `WingsAngelBlack`, `WingsDiabolic`, `WingsMovanicDeva` | Creature wing buffs; three also add spell-descriptor immunity | Creature wings with a different graph; not recognized |
+| `WingsAngel`, `WingsAngelBlack`, `WingsDiabolic`, `WingsMovanicDeva` | Creature wing buffs. All four add `SpellImmunityToSpellDescriptor`, and `WingsDiabolic` also adds `AddConditionImmunity` | Creature wings with a different graph; not recognized |
 | **`BuffWings*` (13) + `BuffWingsMutagen`** | Toggled by `AbilityWings*`, granted by `FeatureWings*` and the mutagen | **The installed flight source** |
 | Gunslinger lab's Wings of Air (`KMG.ElementalRaces.Feats.WingsOfAir.Buff`) | Same three-component graph as the vanilla Wings | Another mod's identity: not a Flight dependency and not recognized |
 
@@ -48,7 +48,15 @@ Angel, Demon, Devil, the ten Draconic colours, and the mutagen.
 - Each feature adds its `AbilityWings*` activatable ability (`AddFacts`).
 - `BuffWingsMutagen` excludes the others: every `AbilityWings*` carries `RestrictionHasFact(BuffWingsMutagen, Not)`.
 
-**Start.** The activatable ability has the following settings:
+**Start, end and dispel.** Everything in this section is read from the blueprint fields. None of it has been observed
+in play yet; PR S03-2 traces toggling, loss, suppression and dispel natively.
+
+The 13 toggled buffs and the mutagen's differ:
+- **Toggled buffs (13):** each is applied by its activatable ability, described below.
+- **`BuffWingsMutagen`:** has no toggle of its own. What applies and ends it (the alchemist's mutagen) was not traced by
+  this survey.
+
+**Start (toggled buffs).** The activatable ability has the following settings:
 - Group `Wings`.
 - `ActivationType Immediately`, so it is toggled with no action cost or animation.
 - `IsOnByDefault` and `DeactivateImmediately`.
@@ -57,8 +65,8 @@ Angel, Demon, Devil, the ten Draconic colours, and the mutagen.
 Toggling it applies the buff. The buff is marked `IsClassFeature` with `Stacking Replace`, and its wing visual is a
 start effect.
 
-**End.**
-- The buff lasts while the ability is on: no duration, so no expiry.
+**End (toggled buffs, from the fields).**
+- The ability applies the buff with no duration of its own, so the buff should last while the ability is on.
 - It is a class feature, not a spell effect, so a native dispel is not expected to remove it. PR 2 verifies this
   natively rather than assuming it.
 - It ends when the ability is toggled off, when its feature is lost, or when the native suppression system suppresses
