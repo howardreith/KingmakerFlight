@@ -65,32 +65,48 @@ namespace KingmakerFlight.Core
         /// <summary>The posed feet are kept at least this far above the unit's own position (its mechanical height).</summary>
         public const float MinFootAboveRoot = 0.05f;
 
-        /// <summary>The most the pelvis is raised to keep the feet clear (a deep animated crouch).</summary>
-        public const float MaxPelvisLift = 0.8f;
+        /// <summary>Forward tilt of the thigh at full fold, in degrees.</summary>
+        public const float FoldedThighForwardDegrees = 60f;
 
-        /// <summary>
-        /// How far to raise the pelvis (presentation only) so the lower posed foot sits at least <see cref="MinFootAboveRoot"/>
-        /// above the unit's own position: zero while the animation already holds the hips high enough, at most
-        /// <see cref="MaxPelvisLift"/>. Run 20261206T193547Z: in turn-based combat the animated combat stance lowered the
-        /// hips to 0.37 m above the unit, so the hanging legs reached 0.06 m from the floor at 0.5 m altitude.
-        /// </summary>
-        public static float PelvisLift(float rootHeight, float lowerFootTargetHeight)
-        {
-            float deficit = rootHeight + MinFootAboveRoot - lowerFootTargetHeight;
-            return deficit <= 0f ? 0f : Math.Min(deficit, MaxPelvisLift);
-        }
+        /// <summary>Backward tilt of the lower leg at full fold, in degrees (knee bend 140°; the foot still trails the hip).</summary>
+        public const float FoldedShinBackDegrees = 80f;
 
         /// <summary>
         /// The knee and foot targets for one leg. <paramref name="side"/> is +1 for the leg on the character's right, -1
-        /// for the left; the axes are the character's own (unit length, mutually perpendicular).
+        /// for the left; the axes are the character's own (unit length, mutually perpendicular). <paramref name="fold"/>
+        /// (0 to 1) draws the legs up from the relaxed stance toward the folded one: thigh further forward, lower leg
+        /// further back.
         /// </summary>
-        public static LegTargets Targets(PoseVector hip, PoseVector up, PoseVector forward, PoseVector right, float thighLength, float shinLength, float side)
+        public static LegTargets Targets(PoseVector hip, PoseVector up, PoseVector forward, PoseVector right, float thighLength, float shinLength, float side, float fold = 0f)
         {
+            float k = fold <= 0f ? 0f : fold >= 1f ? 1f : fold;
             PoseVector down = up * -1f;
-            PoseVector thighDirection = Direction(down, forward, right, ThighForwardDegrees, side * SpreadDegrees);
+            PoseVector thighDirection = Direction(down, forward, right, ThighForwardDegrees + (FoldedThighForwardDegrees - ThighForwardDegrees) * k, side * SpreadDegrees);
             PoseVector knee = hip + thighDirection * thighLength;
-            PoseVector shinDirection = Direction(down, forward, right, -ShinBackDegrees, side * SpreadDegrees);
+            PoseVector shinDirection = Direction(down, forward, right, -(ShinBackDegrees + (FoldedShinBackDegrees - ShinBackDegrees) * k), side * SpreadDegrees);
             return new LegTargets(knee, knee + shinDirection * shinLength);
+        }
+
+        /// <summary>
+        /// The least fold (0 to 1) that keeps the lower posed foot at least <see cref="MinFootAboveRoot"/> above the unit's
+        /// own height, given the lower foot's target height at a fold; 1 when even full fold falls short. Zero while the
+        /// animation holds the hips high enough. Run 20261206T193547Z: in turn-based combat the animated combat stance
+        /// lowered the hips so far that the relaxed legs reached 0.06 m from the floor at 0.5 m altitude. The fold replaces
+        /// the earlier pelvis lift, which moved the whole upper body and a held weapon's collider with it (Codex round 3).
+        /// </summary>
+        public static float Fold(Func<float, float> lowerFootHeightAtFold, float rootHeight)
+        {
+            float wanted = rootHeight + MinFootAboveRoot;
+            if (lowerFootHeightAtFold(0f) >= wanted) return 0f;
+            if (lowerFootHeightAtFold(1f) < wanted) return 1f;
+            float low = 0f, high = 1f;
+            for (int i = 0; i < 20; i++)
+            {
+                float mid = (low + high) * 0.5f;
+                if (lowerFootHeightAtFold(mid) >= wanted) high = mid; else low = mid;
+            }
+
+            return high;
         }
 
         /// <summary>The blend weight of the stance a given time after takeoff (0 to 1).</summary>

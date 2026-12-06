@@ -14,20 +14,21 @@ its animation, so attacks and casting look as they normally do.
 
 The stance is presentation only:
 - `HoverPoseOverlay` runs in `LateUpdate` at execution order 32000, after animation.
-- It turns only the thigh and lower-leg bones under the character avatar.
-- If an animation crouches the hips so low that the hanging feet would sink below the unit's own height, it raises the
-  `Pelvis` bone, by at most 0.8 m, so the feet stay at least 5 cm above that height. The turn-based combat stance does
-  this.
-- It never writes the entity, its position, the view or avatar root, or the carrier. A body with simulated physics under its
-  pelvis (a joint, a rigidbody the physics engine moves, or a collider attached to one) is not posed at all (rechecked
-  every second), because a pelvis lift or leg turn would push it. Plain colliders and kinematic rigidbodies on the bones
-  follow their transforms. The fixture has six cape colliders on the `ClothCollider` layer on its legs, torso and pelvis,
-  and in combat a drawn weapon in the hand. They move with the stance exactly as they move with every animation frame,
-  and their count, layers and kinematic bodies are reported in the stance's status. Mechanical height, reach, area membership and movement cost therefore come from the entity exactly as before.
-- Each bone keeps the animator's last pose, rotation and position separately. If the animator skipped a frame (culled or
-  paused), a channel still holding the stance's write is reset to that pose before the stance is applied again, so
-  nothing compounds. Channels still holding the stance's writes are restored when the stance stops, and a failure part
-  way through a frame undoes that frame's writes.
+- It writes only the rotations of the two thigh and two lower-leg bones under the character avatar. The pelvis, the upper
+  body and anything it holds keep exactly the animation's pose.
+- If an animation crouches the hips so low that the relaxed legs would hang below the unit's own height, the legs fold up
+  instead, by as little as keeps the feet 5 cm above that height. At full fold the thighs tilt 60° forward and the lower
+  legs 80° back (knees bent 140°), and the feet still trail. The turn-based combat stance needs this. An earlier version
+  raised the pelvis, which moved the whole upper body and a held weapon's collider with it.
+- It never writes the entity, its position, the view or avatar root, or the carrier. Both legs are checked every frame
+  before writing: a body with any joint, rigidbody, or collider other than one on the game's cosmetic `ClothCollider`
+  layer anywhere in a leg is not posed. The fixture's legs carry four cape colliders on that layer, reported in the
+  stance's status. Mechanical height, reach, area membership and movement cost therefore come from the entity exactly as
+  before.
+- Each written bone keeps the animator's last rotation, compared exactly. If the animator skipped a frame (culled or
+  paused), a bone still holding the stance's write is reset to that rotation before the stance is applied again, so
+  nothing compounds. Bones still holding the stance's writes are restored when the stance stops, and a failure part way
+  through a frame undoes that frame's writes.
 
 Supported bodies have a character avatar with unique, active `Pelvis`, `L_/R_Up_leg`, `L_/R_leg` and `L_/R_foot` bones,
 each leg a chain under the pelvis. The chain is rechecked every frame. Any other body is left alone and reported as

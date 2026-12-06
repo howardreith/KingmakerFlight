@@ -47,17 +47,46 @@ namespace KingmakerFlight.Tests
             Assert.True(t.Foot.Z < 0f, "parted along the character's right axis");
         }
 
-        public static void APelvisHighEnoughIsNotRaised()
+        private static float LowerFootAt(PoseVector hip, float fold) =>
+            HoverPose.Targets(hip, Up, Forward, Right, 0.45f, 0.45f, 1f, fold).Foot.Y;
+
+        public static void HipsHighEnoughNeedNoFold()
         {
-            Assert.Equal(0f, HoverPose.PelvisLift(1.35f, 1.48f), "the feet already hang above the unit");
-            Assert.Equal(0f, HoverPose.PelvisLift(1.35f, 1.41f), "just above the margin");
+            // Unit at y 1.35; the relaxed legs from a hip at 2.25 hang well above it.
+            var hip = new PoseVector(0.1f, 2.25f, 0f);
+            Assert.Equal(0f, HoverPose.Fold(k => LowerFootAt(hip, k), 1.35f), "no fold");
         }
 
-        public static void ACrouchedPelvisIsRaisedByTheShortfallUpToTheLimit()
+        public static void CrouchedHipsFoldTheLegsJustEnoughToKeepTheFeetAboveTheUnit()
         {
-            // Run 20261206T193547Z: unit at y 1.35 (0.5 m above ground 0.85), feet would hang at 0.91.
-            Assert.Near(0.49f, HoverPose.PelvisLift(1.35f, 0.91f), "raised so the feet sit 5 cm above the unit");
-            Assert.Equal(HoverPose.MaxPelvisLift, HoverPose.PelvisLift(1.35f, -1f), "never more than the limit");
+            // Run 20261206T193547Z: the combat crouch put the relaxed feet below the unit at 0.5 m altitude.
+            var hip = new PoseVector(0.1f, 1.95f, 0f);
+            float fold = HoverPose.Fold(k => LowerFootAt(hip, k), 1.35f);
+            Assert.True(fold > 0f && fold < 1f, "a partial fold: " + fold);
+            Assert.True(LowerFootAt(hip, fold) >= 1.35f + HoverPose.MinFootAboveRoot - 1e-4f, "the feet sit at the margin");
+            Assert.True(LowerFootAt(hip, fold - 0.01f) < 1.35f + HoverPose.MinFootAboveRoot, "and no more fold than that");
+        }
+
+        public static void FullFoldIsTheLimitAndTheFeetStillTrail()
+        {
+            var hip = new PoseVector(0.1f, 1.40f, 0f);
+            Assert.Equal(1f, HoverPose.Fold(k => LowerFootAt(hip, k), 1.35f), "never past full fold");
+            LegTargets t = HoverPose.Targets(hip, Up, Forward, Right, 0.45f, 0.45f, 1f, 1f);
+            Assert.True(t.Foot.Z < hip.Z, "the foot still trails the hip at full fold");
+            Assert.Near(0.45f, (t.Knee - hip).Length, "thigh length kept");
+            Assert.Near(0.45f, (t.Foot - t.Knee).Length, "lower leg length kept");
+        }
+
+        public static void FoldingRaisesTheFeet()
+        {
+            var hip = new PoseVector(0.1f, 2f, 0f);
+            float previous = float.MinValue;
+            for (int i = 0; i <= 10; i++)
+            {
+                float y = LowerFootAt(hip, i / 10f);
+                Assert.True(y > previous, "the foot rises as the fold grows");
+                previous = y;
+            }
         }
 
         public static void TheStanceBlendsInOverItsFirstThreeTenthsOfASecond()

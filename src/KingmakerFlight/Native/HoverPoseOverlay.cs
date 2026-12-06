@@ -19,24 +19,33 @@ namespace KingmakerFlight.Native
 
     /// <summary>
     /// The hover stance (<see cref="HoverPose"/>) on the native humanoid rig: presentation only. For each unit Flight holds
-    /// airborne whose character avatar (possibly on the view's own object) has the named leg bones (Pelvis, L_/R_Up_leg, L_/R_leg, L_/R_foot, both leg chains
-    /// under the pelvis), the thigh and lower leg are turned so the knee and foot sit at the stance's targets, blending in
-    /// over the first 0.3 s of flight; when the animation crouches the hips so low that the hanging feet would sink below
-    /// the unit's own height, the pelvis bone is raised by the shortfall (at most 0.8 m).
+    /// airborne whose character avatar (possibly on the view's own object) has the named leg bones (Pelvis, L_/R_Up_leg,
+    /// L_/R_leg, L_/R_foot, each leg a chain under the pelvis), the thigh and lower leg are turned so the knee and foot sit
+    /// at the stance's targets, blending in over the first 0.3 s of flight. When the animation crouches the hips so low
+    /// that the relaxed legs would hang below the unit's own height, the legs fold up instead (<see cref="HoverPose.Fold"/>).
     /// <para>
-    /// Only those bones under the avatar are written: never the entity, its position, the view's transform, the avatar's
-    /// root or the carrier, and never a body with any collider, rigidbody or joint under the pelvis, so height, reach and movement
-    /// cost cannot change. Each bone keeps the animator's last pose: if a bone still holds the overlay's own write when the
-    /// next frame starts (the animator did not run, for example while culled or paused), it is put back to that pose before
-    /// the stance is applied again, so nothing compounds; when the stance stops (landing, switched off, rig replaced),
-    /// bones still holding the overlay's writes are restored the same way. A rig whose avatar changes or whose bones die is
-    /// rebuilt; an unsupported body is left alone and looked at again later; a failure is isolated to its unit and
-    /// reported.
+    /// Only the rotations of the two thigh and two lower-leg bones are written: never the pelvis, the upper body or anything
+    /// it holds, the entity, its position, the view's transform, the avatar's root or the carrier. Both leg subtrees are
+    /// checked every frame before writing: a body with any joint, rigidbody, or collider other than one on the game's
+    /// cosmetic <c>ClothCollider</c> layer anywhere in a leg is not posed. Height, reach and movement cost therefore come
+    /// from the entity exactly as before.
+    /// </para>
+    /// <para>
+    /// Each written bone keeps the animator's last rotation (compared exactly, component by component): one still holding
+    /// the overlay's write when the next frame starts (the animator did not run, for example while culled or paused) is put
+    /// back to that rotation before the stance is applied again, so nothing compounds; a failure part way through a frame
+    /// reverts that frame's writes; when the stance stops (landing, switched off, rig replaced), bones still holding the
+    /// overlay's writes are restored. A rig whose avatar changes or whose chain breaks is rebuilt; an unsupported body is
+    /// left alone and looked at again later; a failure is isolated to its unit and reported.
     /// </para>
     /// </summary>
     internal static class HoverPoseOverlay
     {
         private const int RetryFrames = 60;
+
+        /// <summary>The game's layer for colliders that only cloth simulation uses (the fixture's cape colliders on its legs).</summary>
+        private const string CosmeticColliderLayer = "ClothCollider";
+
         private static readonly Dictionary<string, Rig> rigs = new Dictionary<string, Rig>(StringComparer.Ordinal);
 
         /// <summary>The stance is shown (default). Off, airborne units keep the animator's legs (for comparison).</summary>
@@ -83,10 +92,13 @@ namespace KingmakerFlight.Native
         private static void ApplyTo(UnitFlightBody body, UnitEntityView view)
         {
             rigs.TryGetValue(body.Id, out Rig rig);
-            if (rig != null && !rig.StillValid(view))
+            string invalid = rig?.Invalid(view);
+            if (rig != null && invalid != null)
             {
                 rig.Restore();
-                rig = null;
+                float since = rig.AirborneSince;
+                rig = new Rig { View = view, AirborneSince = since, BuiltFrame = Time.frameCount, Unsupported = invalid, Avatar = rig.Avatar };
+                rigs[body.Id] = rig;
             }
 
             if (rig == null || (rig.Unsupported != null && Time.frameCount - rig.BuiltFrame >= RetryFrames))
@@ -103,13 +115,12 @@ namespace KingmakerFlight.Native
             {
                 float weight = HoverPose.Weight(Time.time - rig.AirborneSince);
                 Transform t = view.transform;
-                // Keep the hanging feet clear of the unit's own height whatever the animation does with the hips (a combat
-                // crouch): raise the pelvis bone, a visual-only write under the avatar, by the shortfall.
-                float lift = HoverPose.PelvisLift(body.Unit.Position.y, Math.Min(FootTargetY(rig.Left, t), FootTargetY(rig.Right, t))) * weight;
-                if (lift > 0f) rig.Pelvis.Transform.position += t.up * lift;
-                rig.LastLift = lift;
-                PoseLeg(rig.Left, t, weight);
-                PoseLeg(rig.Right, t, weight);
+                // Keep the feet clear of the unit's own height whatever the animation does with the hips (a combat crouch):
+                // fold the legs up by as little as that takes.
+                float fold = HoverPose.Fold(k => Math.Min(FootTargetY(rig.Left, t, k), FootTargetY(rig.Right, t, k)), body.Unit.Position.y);
+                rig.LastFold = fold * weight;
+                PoseLeg(rig.Left, t, weight, fold);
+                PoseLeg(rig.Right, t, weight, fold);
                 rig.EndFrame();
                 rig.Frames++;
                 FramesApplied++;
@@ -129,31 +140,32 @@ namespace KingmakerFlight.Native
             catch (Exception) { return new FlightRecord[0]; }
         }
 
-        /// <summary>Diagnostics for one unit: frames posed and the pelvis lift, or why it is unsupported or failed.</summary>
+        /// <summary>Diagnostics for one unit: frames posed and the fold, or why it is unsupported or failed.</summary>
         internal static string Status(UnitEntityData unit)
         {
             if (unit == null || !rigs.TryGetValue(unit.UniqueId, out Rig rig)) return "not posed";
             if (rig.Unsupported != null) return "unsupported: " + rig.Unsupported;
-            return "posed frames=" + rig.Frames + "; enabled=" + Enabled + "; pelvisLift=" + rig.LastLift.ToString("0.000") + "; colliders moved with the bones=" + rig.Colliders + (rig.Failure == null ? "" : "; failed: " + rig.Failure);
+            return "posed frames=" + rig.Frames + "; enabled=" + Enabled + "; fold=" + rig.LastFold.ToString("0.000") + "; leg colliders=" + rig.LegColliders
+                + (rig.Failure == null ? "" : "; failed: " + rig.Failure);
         }
 
-        /// <summary>Where the stance would put this leg's foot, from where its hip is now.</summary>
-        private static float FootTargetY(Leg leg, Transform character)
+        /// <summary>Where the stance at this fold would put this leg's foot, from where its hip is now.</summary>
+        private static float FootTargetY(Leg leg, Transform character, float fold)
         {
             Vector3 hip = leg.Thigh.Transform.position;
             LegTargets targets = HoverPose.Targets(P(hip), P(character.up), P(character.forward), P(character.right),
-                Vector3.Distance(hip, leg.Calf.Transform.position), Vector3.Distance(leg.Calf.Transform.position, leg.Foot.position), leg.Side);
+                Vector3.Distance(hip, leg.Calf.Transform.position), Vector3.Distance(leg.Calf.Transform.position, leg.Foot.position), leg.Side, fold);
             return targets.Foot.Y;
         }
 
-        private static void PoseLeg(Leg leg, Transform character, float weight)
+        private static void PoseLeg(Leg leg, Transform character, float weight, float fold)
         {
             if (weight <= 0f) return;
             Transform thigh = leg.Thigh.Transform, calf = leg.Calf.Transform, foot = leg.Foot;
             Vector3 hip = thigh.position;
             float thighLength = Vector3.Distance(hip, calf.position);
             float shinLength = Vector3.Distance(calf.position, foot.position);
-            LegTargets targets = HoverPose.Targets(P(hip), P(character.up), P(character.forward), P(character.right), thighLength, shinLength, leg.Side);
+            LegTargets targets = HoverPose.Targets(P(hip), P(character.up), P(character.forward), P(character.right), thighLength, shinLength, leg.Side, fold);
             Vector3 knee = Vector3.Lerp(calf.position, V(targets.Knee), weight);
             thigh.rotation = Quaternion.FromToRotation(calf.position - hip, knee - hip) * thigh.rotation;
             // The foot target follows from where the knee now is, at the stance's lower-leg direction.
@@ -166,45 +178,39 @@ namespace KingmakerFlight.Native
 
         private static Vector3 V(PoseVector v) => new Vector3(v.X, v.Y, v.Z);
 
-        /// <summary>One written bone: the animator's last pose (base) and the overlay's last write.</summary>
+        /// <summary>Exact equality, component by component (Unity's == on quaternions is approximate).</summary>
+        private static bool Same(Quaternion a, Quaternion b) => a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;
+
+        /// <summary>One written bone (rotation only): the animator's last rotation (base) and the overlay's last write.</summary>
         private sealed class Bone
         {
             public Bone(Transform transform)
             {
                 Transform = transform;
                 BaseRotation = transform.localRotation;
-                BasePosition = transform.localPosition;
             }
 
             public Transform Transform { get; }
             public Quaternion BaseRotation;
-            public Vector3 BasePosition;
             public Quaternion WrittenRotation;
-            public Vector3 WrittenPosition;
-            public bool RotationWritten;
-            public bool PositionWritten;
+            public bool Written;
 
             /// <summary>
-            /// Each channel separately: one still holding the overlay's last write (the animator did not rewrite it) goes back
-            /// to the animator's pose; one the animator rewrote becomes the new base. An animation that drives only the
-            /// position therefore never makes the overlay's own rotation the base, and vice versa.
+            /// A rotation still holding the overlay's last write (the animator did not rewrite it) goes back to the base; one
+            /// the animator rewrote becomes the new base.
             /// </summary>
             public void Begin()
             {
-                if (RotationWritten && Transform.localRotation == WrittenRotation) Transform.localRotation = BaseRotation;
+                if (Written && Same(Transform.localRotation, WrittenRotation)) Transform.localRotation = BaseRotation;
                 else BaseRotation = Transform.localRotation;
-                if (PositionWritten && Transform.localPosition == WrittenPosition) Transform.localPosition = BasePosition;
-                else BasePosition = Transform.localPosition;
-                RotationWritten = PositionWritten = false;
+                Written = false;
             }
 
-            /// <summary>Records the channels the overlay changed this frame.</summary>
+            /// <summary>Records the overlay's write this frame (a write that left the rotation unchanged is not one).</summary>
             public void End()
             {
                 WrittenRotation = Transform.localRotation;
-                WrittenPosition = Transform.localPosition;
-                RotationWritten = WrittenRotation != BaseRotation;
-                PositionWritten = WrittenPosition != BasePosition;
+                Written = !Same(WrittenRotation, BaseRotation);
             }
 
             /// <summary>Within the frame that began: every write since <see cref="Begin"/> is the overlay's, so all are undone.</summary>
@@ -212,20 +218,14 @@ namespace KingmakerFlight.Native
             {
                 if (Transform == null) return;
                 Transform.localRotation = BaseRotation;
-                Transform.localPosition = BasePosition;
-                RotationWritten = PositionWritten = false;
+                Written = false;
             }
 
-            /// <summary>After the stance stops: only channels still holding the overlay's last write are put back.</summary>
+            /// <summary>After the stance stops: only a rotation still holding the overlay's last write is put back.</summary>
             public void Restore()
             {
-                if (Transform != null)
-                {
-                    if (RotationWritten && Transform.localRotation == WrittenRotation) Transform.localRotation = BaseRotation;
-                    if (PositionWritten && Transform.localPosition == WrittenPosition) Transform.localPosition = BasePosition;
-                }
-
-                RotationWritten = PositionWritten = false;
+                if (Transform != null && Written && Same(Transform.localRotation, WrittenRotation)) Transform.localRotation = BaseRotation;
+                Written = false;
             }
         }
 
@@ -241,8 +241,8 @@ namespace KingmakerFlight.Native
         {
             public UnitEntityView View;
             public Transform Avatar;
-            public Bone Pelvis;
-            public float LastLift;
+            public Transform Pelvis;
+            public float LastFold;
             public Leg Left;
             public Leg Right;
             public float AirborneSince;
@@ -250,12 +250,12 @@ namespace KingmakerFlight.Native
             public long Frames;
             public string Unsupported;
             public string Failure;
+            public string LegColliders;
 
             private IEnumerable<Bone> Bones
             {
                 get
                 {
-                    yield return Pelvis;
                     yield return Left.Thigh;
                     yield return Left.Calf;
                     yield return Right.Thigh;
@@ -275,7 +275,7 @@ namespace KingmakerFlight.Native
 
             public void Revert()
             {
-                if (Unsupported != null || Pelvis == null) return;
+                if (Unsupported != null || Left == null) return;
                 foreach (Bone bone in Bones)
                 {
                     try { bone.Revert(); }
@@ -285,7 +285,7 @@ namespace KingmakerFlight.Native
 
             public void Restore()
             {
-                if (Unsupported != null || Pelvis == null) return;
+                if (Unsupported != null || Left == null) return;
                 foreach (Bone bone in Bones)
                 {
                     try { bone.Restore(); }
@@ -294,27 +294,22 @@ namespace KingmakerFlight.Native
             }
 
             /// <summary>
-            /// The same view and avatar; every bone alive, active and still in its chain (pelvis under the avatar, thigh under
-            /// the pelvis, lower leg under the thigh, foot under the lower leg); and, rechecked every 60 frames, still no
-            /// physics anywhere the overlay's writes move.
+            /// Null while the rig may be written this frame: the same view and avatar; every bone alive, active and still in
+            /// its chain (pelvis under the avatar, thigh under the pelvis, lower leg under the thigh, foot under the lower
+            /// leg); and nothing in either leg that the stance's writes would move other than cosmetic colliders. Otherwise
+            /// the reason (an unsupported body is valid as long as its view and avatar stay).
             /// </summary>
-            public bool StillValid(UnitEntityView view)
+            public string Invalid(UnitEntityView view)
             {
-                if (View != view) return false;
+                if (View != view) return "the view changed";
                 Transform avatar = view.CharacterAvatar != null ? view.CharacterAvatar.transform : null;
-                if (avatar != Avatar) return false;
-                if (Unsupported != null) return true;
-                Transform pelvis = Pelvis.Transform;
-                if (pelvis == null || !pelvis.gameObject.activeInHierarchy || pelvis == avatar || !pelvis.IsChildOf(avatar)) return false;
-                if (!LegValid(Left, pelvis) || !LegValid(Right, pelvis)) return false;
-                if (Time.frameCount - PhysicsCheckedFrame >= RetryFrames)
-                {
-                    PhysicsCheckedFrame = Time.frameCount;
-                    if (PhysicalBelow(pelvis, View.transform) != null) return false;
-                    Colliders = CollidersBelow(pelvis);
-                }
-
-                return true;
+                if (avatar != Avatar) return "the avatar changed";
+                if (Unsupported != null) return null;
+                if (Pelvis == null || !Pelvis.gameObject.activeInHierarchy || Pelvis == avatar || !Pelvis.IsChildOf(avatar)) return "the Pelvis left the avatar";
+                if (!LegValid(Left, Pelvis) || !LegValid(Right, Pelvis)) return "a leg chain broke";
+                string physics = LegPhysics(Left, Right, out string colliders);
+                LegColliders = colliders;
+                return physics == null ? null : "physics in a leg (" + physics + ")";
             }
 
             private static bool LegValid(Leg leg, Transform pelvis)
@@ -325,16 +320,12 @@ namespace KingmakerFlight.Native
                     && thigh != pelvis && thigh.IsChildOf(pelvis) && calf != thigh && calf.IsChildOf(thigh) && foot != calf && foot.IsChildOf(calf);
             }
 
-            public int PhysicsCheckedFrame;
-
-            public string Colliders;
-
             public static Rig Build(UnitEntityView view, float airborneSince)
             {
                 var rig = new Rig { View = view, AirborneSince = airborneSince, BuiltFrame = Time.frameCount };
                 rig.Avatar = view.CharacterAvatar != null ? view.CharacterAvatar.transform : null;
-                // The avatar may live on the view's own object (run 20261206T195639Z); only bones strictly below it are ever
-                // written, never the view or avatar root.
+                // The avatar may live on the view's own object (run 20261206T195639Z); only leg bones strictly below the
+                // pelvis are ever written.
                 if (rig.Avatar == null)
                 {
                     rig.Unsupported = "no character avatar";
@@ -348,22 +339,17 @@ namespace KingmakerFlight.Native
                     return rig;
                 }
 
-                // A pelvis lift moves everything below the pelvis, and a leg turn everything below that leg: nothing there
-                // may carry physics.
-                string physical = PhysicalBelow(pelvis, view.transform);
-                if (physical != null)
-                {
-                    rig.Unsupported = "simulated physics under the Pelvis (" + physical + ")";
-                    return rig;
-                }
-
-                rig.PhysicsCheckedFrame = Time.frameCount;
-                rig.Colliders = CollidersBelow(pelvis);
-
                 Leg left = BuildLeg(rig.Avatar, pelvis, "L_"), right = BuildLeg(rig.Avatar, pelvis, "R_");
                 if (left == null || right == null)
                 {
-                    rig.Unsupported = "the avatar has no unique L_/R_Up_leg, L_/R_leg and L_/R_foot chains under its Pelvis";
+                    rig.Unsupported = "the avatar has no unique, active L_/R_Up_leg, L_/R_leg and L_/R_foot chains under its Pelvis";
+                    return rig;
+                }
+
+                string physics = LegPhysics(left, right, out string colliders);
+                if (physics != null)
+                {
+                    rig.Unsupported = "physics in a leg (" + physics + ")";
                     return rig;
                 }
 
@@ -376,9 +362,10 @@ namespace KingmakerFlight.Native
                     return rig;
                 }
 
-                rig.Pelvis = new Bone(pelvis);
+                rig.Pelvis = pelvis;
                 rig.Left = left;
                 rig.Right = right;
+                rig.LegColliders = colliders;
                 return rig;
             }
 
@@ -392,66 +379,42 @@ namespace KingmakerFlight.Native
             }
 
             /// <summary>
-            /// Simulated physics on the root or anywhere below it, which the overlay's writes would push: every joint, every
-            /// rigidbody the physics engine moves (not kinematic), and every collider attached to such a rigidbody (one above
-            /// the pelvis would take it into a compound body), as "transform:Type" entries (up to eight); null when there is
-            /// none. A kinematic rigidbody follows its transform, as the animator already moves it every frame (run
-            /// 20261206T204146Z: the drawn weapon in the hand, which is under the pelvis). Types are matched by name so the
-            /// product needs no physics-module reference.
+            /// Anything in either leg (each thigh and everything below it) that the stance's writes would move, other than a
+            /// cosmetic collider, as "transform:Type" entries (up to eight); null when there is none. Every joint and
+            /// rigidbody counts, and every collider not on the cosmetic layer or attached to a rigidbody. Types are matched
+            /// by name so the product needs no physics-module reference. <paramref name="colliders"/> reports the cosmetic
+            /// colliders that do move with the legs.
             /// </summary>
-            private static string PhysicalBelow(Transform root, Transform view)
+            private static string LegPhysics(Leg left, Leg right, out string colliders)
             {
                 var found = new List<string>();
-                int total = 0;
-                foreach (Component component in root.GetComponentsInChildren<Component>(true))
+                int total = 0, cosmetic = 0;
+                foreach (Leg leg in new[] { left, right })
                 {
-                    if (component == null) continue;
-                    string kind = PhysicsKind(component.GetType());
-                    bool simulated = kind == "Joint" || (kind == "Body" && !Kinematic(component)) || (kind == "Collider" && AttachedToSimulatedBody(component));
-                    if (!simulated) continue;
-                    total++;
-                    if (found.Count < 8) found.Add(component.transform.name + ":" + component.GetType().Name);
+                    foreach (Component component in leg.Thigh.Transform.GetComponentsInChildren<Component>(true))
+                    {
+                        if (component == null) continue;
+                        string kind = PhysicsKind(component.GetType());
+                        if (kind == null) continue;
+                        if (kind == "Collider" && LayerMask.LayerToName(component.gameObject.layer) == CosmeticColliderLayer && !AttachedToBody(component))
+                        {
+                            cosmetic++;
+                            continue;
+                        }
+
+                        total++;
+                        if (found.Count < 8) found.Add(component.transform.name + ":" + component.GetType().Name);
+                    }
                 }
 
+                colliders = cosmetic + " on " + CosmeticColliderLayer;
                 return total == 0 ? null : string.Join(", ", found.ToArray()) + (total > found.Count ? " and " + (total - found.Count) + " more" : "");
             }
 
-            /// <summary>
-            /// The colliders and kinematic rigidbodies below the pelvis, which the animator already moves with the bones every
-            /// frame and the stance moves with them: their count and layers, for the record (run 20261206T203606Z: the
-            /// fixture's six cape colliders on its legs, torso and pelvis).
-            /// </summary>
-            private static string CollidersBelow(Transform root)
-            {
-                int count = 0, bodies = 0;
-                var layers = new SortedSet<string>(StringComparer.Ordinal);
-                foreach (Component component in root.GetComponentsInChildren<Component>(true))
-                {
-                    if (component == null) continue;
-                    string kind = PhysicsKind(component.GetType());
-                    if (kind == "Body") bodies++;
-                    if (kind != "Collider") continue;
-                    count++;
-                    string layer = LayerMask.LayerToName(component.gameObject.layer);
-                    layers.Add(string.IsNullOrEmpty(layer) ? component.gameObject.layer.ToString() : layer);
-                }
-
-                return (count == 0 ? "none" : count + " on layers " + string.Join("/", layers)) + "; kinematic bodies " + bodies;
-            }
-
-            private static bool AttachedToSimulatedBody(Component collider)
+            private static bool AttachedToBody(Component collider)
             {
                 object body = collider.GetType().GetProperty("attachedRigidbody")?.GetValue(collider, null);
-                return body is Component rigidbody && rigidbody != null && !Kinematic(rigidbody);
-            }
-
-            /// <summary>A rigidbody that follows its transform (kinematic); a 2D body counts when it is not dynamic.</summary>
-            private static bool Kinematic(Component rigidbody)
-            {
-                Type type = rigidbody.GetType();
-                if (type.GetProperty("isKinematic")?.GetValue(rigidbody, null) is bool kinematic) return kinematic;
-                object bodyType = type.GetProperty("bodyType")?.GetValue(rigidbody, null);
-                return bodyType != null && bodyType.ToString() != "Dynamic";
+                return body is Component rigidbody && rigidbody != null;
             }
 
             private static string PhysicsKind(Type type)
@@ -459,8 +422,7 @@ namespace KingmakerFlight.Native
                 for (; type != null && type != typeof(Component); type = type.BaseType)
                 {
                     if (type.Name == "Collider" || type.Name == "Collider2D") return "Collider";
-                    if (type.Name == "Rigidbody" || type.Name == "Rigidbody2D") return "Body";
-                    if (type.Name == "Joint" || type.Name == "Joint2D") return "Joint";
+                    if (type.Name == "Rigidbody" || type.Name == "Rigidbody2D" || type.Name == "Joint" || type.Name == "Joint2D") return "Body";
                 }
 
                 return null;

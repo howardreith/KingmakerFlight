@@ -249,8 +249,8 @@ namespace KingmakerFlight.RuntimeHarness
             attackSummary["hit"] = rules.FirstOrDefault()?.Hit;
             attackSummary["mechanicsDistance"] = rules.FirstOrDefault()?.MechanicsDistance;
             stages.Add(new JObject { ["label"] = "hover-attack", ["summary"] = attackSummary });
-            Check("hover combat: the flyer's attack at 0.5 m completes with its rule while the legs keep the stance (every frame of the swing and the first frame after the strike)",
-                command.IsFinished && command.IsStarted && rules.Count >= 1 && swing.Count >= 3 && strike != null && (bool?)strike["attackStarted"] == true
+            Check("hover combat: the flyer's attack at 0.5 m completes with its rule while the legs keep the stance (the window's only attack rule; every captured frame of the swing and the first captured frame after the rule)",
+                command.IsFinished && command.IsStarted && rules.Count == 1 && attackLog.Records.Count - rulesBefore == 1 && swing.Count >= 3 && strike != null && (bool?)strike["attackStarted"] == true
                 && during.All(x => (bool?)x["valid"] == true && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.02f)
                     && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f && F(x["feetClearance"]) >= FeetClearMinimum), attackSummary);
             yield return EndTurn(turn);
@@ -272,6 +272,11 @@ namespace KingmakerFlight.RuntimeHarness
             // Reach and movement cost with the stance on, then off: identical.
             var neutral = new JObject();
             combat["neutrality"] = neutral;
+            // Each measurement records the flyer's own stance state and altitude: with the stance on it must be posed and
+            // advancing, with it off its frame count must not move (a rig gone unsupported would otherwise make on and off
+            // equal).
+            long framesOnStart = product.HoverPoseFrames;
+            neutral["poseAtReachOnLow"] = PoseState(flyer);
             float reachOn = GeometryUtils.MechanicsDistance(flyer.Position, target.Position);
             // The engine's own reach decision (IsReach, both ways) at 0.5 m and, after the climb, at 1.5 m.
             neutral["reachWithStanceLow"] = NativeProbe.Reach(flyer, target);
@@ -280,10 +285,14 @@ namespace KingmakerFlight.RuntimeHarness
             float debitOn = flyer.CombatState.Cooldown.MoveAction - cooldownBeforeOn;
             yield return Seconds(0.7f);
             neutral["reachWithStanceHigh"] = NativeProbe.Reach(flyer, target);
+            neutral["poseAtReachOnHigh"] = PoseState(flyer);
             Outcome(flyer, "descend", neutral, "descendWithStance");
             yield return Seconds(0.7f);
+            long framesOnEnd = product.HoverPoseFrames;
             product.HoverPoseEnabled = false;
             yield return Seconds(0.3f);
+            long framesOffStart = product.HoverPoseFrames;
+            neutral["poseAtReachOffLow"] = PoseState(flyer);
             float reachOff = GeometryUtils.MechanicsDistance(flyer.Position, target.Position);
             neutral["reachWithoutStanceLow"] = NativeProbe.Reach(flyer, target);
             float cooldownBeforeOff = flyer.CombatState.Cooldown.MoveAction;
@@ -291,10 +300,20 @@ namespace KingmakerFlight.RuntimeHarness
             float debitOff = flyer.CombatState.Cooldown.MoveAction - cooldownBeforeOff;
             yield return Seconds(0.7f);
             neutral["reachWithoutStanceHigh"] = NativeProbe.Reach(flyer, target);
+            neutral["poseAtReachOffHigh"] = PoseState(flyer);
             Outcome(flyer, "descend", neutral, "descendWithoutStance");
             yield return Seconds(0.7f);
+            long framesOffEnd = product.HoverPoseFrames;
             product.HoverPoseEnabled = true;
             yield return Seconds(0.3f);
+            neutral["poseFramesDuringOn"] = framesOnEnd - framesOnStart;
+            neutral["poseFramesDuringOff"] = framesOffEnd - framesOffStart;
+            bool stanceToggled = framesOnEnd > framesOnStart && framesOffEnd == framesOffStart
+                && new[] { "poseAtReachOnLow", "poseAtReachOnHigh" }.All(k => ((string)neutral[k]["status"]).StartsWith("posed", StringComparison.Ordinal) && ((string)neutral[k]["status"]).Contains("enabled=True"))
+                && new[] { "poseAtReachOffLow", "poseAtReachOffHigh" }.All(k => ((string)neutral[k]["status"]).Contains("enabled=False"))
+                && new[] { "poseAtReachOnLow", "poseAtReachOffLow" }.All(k => (float?)neutral[k]["ownedAltitude"] == HoverAltitude)
+                && new[] { "poseAtReachOnHigh", "poseAtReachOffHigh" }.All(k => (float?)neutral[k]["ownedAltitude"] == HoverAltitude + 1f);
+            neutral["stanceToggled"] = stanceToggled;
             neutral["reachDistanceWithStance"] = reachOn;
             neutral["reachDistanceWithoutStance"] = reachOff;
             neutral["engineDebitWithStance"] = debitOn;
@@ -302,7 +321,7 @@ namespace KingmakerFlight.RuntimeHarness
             bool reachSame = new[] { "Low", "High" }.All(h => SameReach(neutral["reachWithStance" + h], neutral["reachWithoutStance" + h]));
             neutral["reachDecisionsSame"] = reachSame;
             Check("hover combat: the stance changes neither the engine's reach decision (both ways, at 0.5 m and 1.5 m) nor the distance, nor the movement charged for a 1 m climb",
-                reachSame &&
+                reachSame && stanceToggled &&
                 climbOn != null && climbOn.Accepted && climbOff != null && climbOff.Accepted
                 && climbOn.AltitudeBefore == HoverAltitude && climbOn.AltitudeAfter == HoverAltitude + 1f && climbOff.AltitudeBefore == HoverAltitude && climbOff.AltitudeAfter == HoverAltitude + 1f
                 && climbOn.SpentSeconds > 0f && Math.Abs(climbOn.SpentSeconds - climbOff.SpentSeconds) < 1e-5f && Math.Abs(debitOn - debitOff) < 1e-5f && Math.Abs(debitOn - climbOn.SpentSeconds) < 1e-4f
@@ -323,10 +342,17 @@ namespace KingmakerFlight.RuntimeHarness
                 && lastFrames.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= -0.05f && F(x["feetClearance"]) < 0.2f && F(x["footForward"]) > -0.05f), landingSummary);
             yield return EndTurn(turn);
             JObject written = clips;
-            Check("hover: the six review clips were recorded, the flyer's body rendered and its legs inside the crop in every captured frame", new[] { "01-grounded-idle", "02-hover-idle", "03-hover-pose-off", "04-hover-travel", "05-hover-attack", "06-landing-grounded" }
-                .All(n => (long?)written[n]?["bytes"] > 0 && (int?)written[n]?["frames"] >= 5 && (int?)written[n]?["visibleFrames"] == (int?)written[n]?["samples"]
+            Check("hover: the six review clips were recorded without a capture error, with the body's leg mesh visible to the camera and every leg joint projected inside the crop in every captured frame", new[] { "01-grounded-idle", "02-hover-idle", "03-hover-pose-off", "04-hover-travel", "05-hover-attack", "06-landing-grounded" }
+                .All(n => (long?)written[n]?["bytes"] > 0 && (int?)written[n]?["frames"] >= 5 && written[n]?["failure"]?.Type == JTokenType.Null
+                    && (int?)written[n]?["frames"] == (int?)written[n]?["samples"] && (int?)written[n]?["visibleFrames"] == (int?)written[n]?["samples"]
                     && (int?)written[n]?["legsInCropFrames"] == (int?)written[n]?["samples"]), written);
         }
+
+        private JObject PoseState(UnitEntityData unit) => new JObject
+        {
+            ["status"] = product.HoverPoseStatus(unit), ["frames"] = product.HoverPoseFrames, ["ownedAltitude"] = product.OwnedAltitude(unit),
+            ["entityAboveGround"] = NativeProbe.GroundBelow(unit.Position) is float g ? unit.Position.y - g : (float?)null,
+        };
 
         /// <summary>The same native reach answer: IsReach both ways, distance and limit equal.</summary>
         private static bool SameReach(JToken on, JToken off)
