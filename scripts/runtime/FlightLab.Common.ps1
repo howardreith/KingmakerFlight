@@ -1423,14 +1423,20 @@ function Get-SourceSurveyProblems($Result) {
     $problems = @()
     $scanned = Get-RawProperty $survey 'blueprintsScanned'
     if (-not ($scanned -is [int] -or $scanned -is [long]) -or $scanned -lt 50000) { $problems += "source survey scanned too few blueprints ($scanned)" }
+    $registry = Get-OptionalValue $survey @('registry')
+    $ready = Get-RawProperty $registry 'ready'
+    if (-not ($ready -is [bool]) -or -not $ready) { $problems += 'source survey: the product did not report every source resolved (ready is not the Boolean true)' }
+    $crossChecked = Get-RawProperty $registry 'crossChecked'
+    if (-not ($crossChecked -is [int] -or $crossChecked -is [long]) -or $crossChecked -ne $script:WingsSourceGuids.Count) { $problems += "source survey: crossChecked is '$crossChecked', expected $($script:WingsSourceGuids.Count)" }
     $sources = @(Get-OptionalValue $survey @('registry', 'sources') | Where-Object { $null -ne $_ })
     if ($sources.Count -ne $script:WingsSourceGuids.Count) { $problems += "source survey reports $($sources.Count) sources, expected $($script:WingsSourceGuids.Count)" }
     foreach ($guid in $script:WingsSourceGuids) {
-        $entry = @($sources | Where-Object { [string](Get-OptionalValue $_ @('guid')) -eq $guid })
-        if ($entry.Count -ne 1) { $problems += "source survey: $guid not reported exactly once"; continue }
+        $entry = @($sources | Where-Object { $g = Get-RawProperty $_ 'guid'; $g -is [string] -and $g -ceq $guid })
+        if ($entry.Count -ne 1) { $problems += "source survey: $guid not reported exactly once as a string GUID"; continue }
         $e = $entry[0]
         $expectedName = $script:WingsSourceNames[$guid]
-        if ([string](Get-OptionalValue $e @('verdict')) -ne 'ok') { $problems += "source survey: $guid verdict '$(Get-OptionalValue $e @('verdict'))'" }
+        $verdict = Get-RawProperty $e 'verdict'
+        if (-not ($verdict -is [string]) -or $verdict -cne 'ok') { $problems += "source survey: $guid verdict '$verdict'" }
         foreach ($field in @('name', 'surveyName')) {
             $value = Get-RawProperty $e $field
             if (-not ($value -is [string]) -or $value -cne $expectedName) { $problems += "source survey: $guid $field is '$value', expected $expectedName" }

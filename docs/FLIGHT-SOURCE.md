@@ -69,9 +69,8 @@ start effect.
 - The ability applies the buff with no duration of its own, so the buff should last while the ability is on.
 - It is a class feature, not a spell effect, so a native dispel is not expected to remove it. PR 2 verifies this
   natively rather than assuming it.
-- It ends when the ability is toggled off or its feature is lost. While the native suppression system suppresses it,
-  it stays installed but is not an eligible source (Flight ignores suppressed buffs); whether suppression ever removes
-  it was not traced.
+- It ends when the ability is toggled off or its feature is lost. A buff that is present but flagged as suppressed is not
+  an eligible source; what suppression does to the buff otherwise was not traced.
 
 **Rules consequence.** If the native trace in PR 2 confirms the fields above, the PF1 Fly spell rules don't apply to
 this source:
@@ -89,7 +88,7 @@ What happens when the source is lost is a separate decision, made in PR 2 and li
 | Armor and load restrictions | None | Vanilla Wings have none. Wings of Air's armor gate is a different, unrecognized source |
 | Vertical movement cost | Charged on the unit's own turn; refused if unaffordable or out of turn | Unchanged |
 | Duration and termination | Landing is a player command; automatic landings are free | PR 2: takeoff needs an active source, and losing it releases the unit for free without overwriting another height writer |
-| Fly spell: no concentration, gradual descent on expiry or dispel | Not applicable | Not applicable to the 13 toggled Wings (no duration, not a spell; PR S03-2 observed the duration and dispel natively for `BuffWingsDraconicRed`). The mutagen's duration and ending were not traced. A later Fly source would need it |
+| Fly spell: no concentration, gradual descent on expiry or dispel | Not applicable | Not applicable to the 13 toggled Wings: this survey reads no duration and no spell origin from their blueprint fields; PR S03-2's native run `20261206T195306Z` observed `BuffWingsDraconicRed` permanent while toggled on and surviving Dispel Magic. The mutagen's duration and ending were not traced. A later Fly source would need it |
 | Hovering, maneuverability, Fly skill | Not represented | Still not represented: a documented simplification, not a substitute skill |
 | Ground hazards | The airborne flyer is excluded from the pinned Grease area | Natively, the Wings buff already grants `Ground` immunity and `DifficultTerrain` immunity whether airborne or not. Altitude doesn't change that |
 | Melee defence | Reach by mechanics distance (airborne) | Natively, +3 dodge AC against melee comes from the buff, whatever the altitude |
