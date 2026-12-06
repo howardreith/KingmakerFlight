@@ -1526,8 +1526,8 @@ $script:RequiredChecks = @{
         'source play: toggling the Wings ability on applies BuffWingsDraconicRed' = 1; 'source play: the Wings buff has no duration' = 1
         'source play: takeoff through the player controls' = 1; 'source play: climb through the player controls' = 1
         'source play: descend through the player controls' = 1; 'source play: land through the player controls' = 1
-        'source play: toggling the Wings off in flight lands the flyer' = 1; 'source play: after the lost-source landing the flyer moves on the ground' = 1
-        'source play: Dispel Magic on the airborne flyer leaves the Wings' = 1; 'source play: the granted Wings and the control buff were removed' = 1
+        'source play: toggling the Wings off during a sourced flight lands the flyer' = 1; 'source play: after the lost-source landing the flyer walks at least 1 m' = 1
+        'source play: Dispel Magic on the airborne flyer removed the Mage Armor control' = 1; 'source play: the granted Wings feature added its activatable ability' = 1
     }
     's03-source-survey' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

@@ -121,11 +121,8 @@ namespace KingmakerFlight.Core
         /// <summary>The refusal of a takeoff without an active flight source.</summary>
         public const string NoSource = "no flight source: this character needs active wings to fly";
 
-        // Units that took off with a flight source, and that source: they are released when it ends (OnSourceCheck).
-        private readonly System.Collections.Generic.Dictionary<string, string> sourced = new System.Collections.Generic.Dictionary<string, string>(StringComparer.Ordinal);
-
-        /// <summary>The flight source each sourced flight took off with.</summary>
-        public System.Collections.Generic.IReadOnlyDictionary<string, string> SourcedFlights => sourced;
+        /// <summary>The flight source a held flight took off with (on the controller's own record), or null.</summary>
+        public string SourceOf(string unitId) => Controller.Find(unitId)?.Source;
 
         public ControlResult Execute(IFlightBody body, FlightCommand command, ControlContext context)
         {
@@ -177,8 +174,7 @@ namespace KingmakerFlight.Core
             {
                 if (command == FlightCommand.Descend) return Result("the unit is not flying");
                 if (context.SourceRequired && context.Source == null) return Result(NoSource);
-                string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, TakeoffAltitude, () => Controller.TryTakeOff(body, TakeoffAltitude), out float takeoffSpent);
-                if (refusal == null && context.Source != null) sourced[body.Id] = context.Source;
+                string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, TakeoffAltitude, () => Controller.TryTakeOff(body, TakeoffAltitude, context.Source), out float takeoffSpent);
                 return Result(refusal, takeoffSpent);
             }
 
@@ -196,30 +192,24 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>
-        /// The defined outcome of losing the flight source (Sprint 03): each flight that took off with a source and is still
-        /// held is released as soon as <paramref name="activeSource"/> reports no active source for it. The release is
-        /// free (not a paid descent), restores the ground through the controller's ordinary release (retried until the
-        /// placement completes, so the unit is never stranded), and never writes over another writer's height (it yields,
-        /// as every release does). Flights that ended otherwise are forgotten. Returns the releases still pending.
+        /// The defined outcome of losing the flight source (Sprint 03), run before the controller's per-frame upkeep. For
+        /// every held record that took off on a source, <paramref name="sourceActive"/> is asked whether that exact source
+        /// (the one recorded at takeoff, not any other Wings the unit may also have) is still active; when it is not, or
+        /// cannot be confirmed, <see cref="FlightController.OnSourceLost"/> releases the flight or turns its pending
+        /// landing into a free SourceLost release. Returns the releases still pending.
         /// </summary>
-        public int OnSourceCheck(Func<string, string> activeSource)
+        public int OnSourceCheck(Func<string, string, bool> sourceActive)
         {
-            if (sourced.Count == 0) return 0;
             int pending = 0;
-            foreach (string id in new System.Collections.Generic.List<string>(sourced.Keys))
+            foreach (FlightRecord record in new System.Collections.Generic.List<FlightRecord>(Controller.Owned))
             {
-                if (!Controller.IsAirborne(id))
-                {
-                    sourced.Remove(id);
-                    continue;
-                }
-
-                string current;
-                try { current = activeSource?.Invoke(id); }
-                catch (Exception) { current = null; } // the source cannot be confirmed: flight cannot continue on it
-                if (current != null) continue;
-                sourced.Remove(id);
-                if (Controller.Release(id, ReleaseReason.SourceLost)) pending++;
+                string source = record.Source;
+                if (source == null || record.ForeignWriteSeen.HasValue) continue;
+                bool active;
+                try { active = sourceActive != null && sourceActive(record.Body.Id, source); }
+                catch (Exception) { active = false; } // the source cannot be confirmed: flight cannot continue on it
+                if (active) continue;
+                if (Controller.OnSourceLost(record.Body.Id)) pending++;
             }
 
             return pending;

@@ -134,6 +134,12 @@ namespace KingmakerFlight.Core
         public DescentCharge Charge { get; internal set; }
 
         /// <summary>
+        /// The flight source this flight took off with (its Wings buff), or null for an unsourced developer flight. It
+        /// belongs to this record, so it ends with this flight.
+        /// </summary>
+        public string Source { get; internal set; }
+
+        /// <summary>
         /// Whether the carrier holds exactly the value it last verifiably held from this controller (the last completed
         /// write, or the value of ours observed just before a restore attempt), or (only while a write's outcome is
         /// unknown) the value of that write. The carrier is a float field that reads back the exact value written, so any
@@ -341,7 +347,10 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>Raises a grounded unit. Returns null on success, otherwise why it was refused (nothing written).</summary>
-        public string TryTakeOff(IFlightBody body, float altitude)
+        public string TryTakeOff(IFlightBody body, float altitude) => TryTakeOff(body, altitude, null);
+
+        /// <summary>A takeoff on a flight source (recorded on the flight; see <see cref="OnSourceLost"/>).</summary>
+        public string TryTakeOff(IFlightBody body, float altitude, string source)
         {
             if (body == null || !body.Exists || !body.CanPlace) return "the unit is not in the loaded scene";
             if (owned.TryGetValue(body.Id, out FlightRecord existing))
@@ -353,7 +362,7 @@ namespace KingmakerFlight.Core
             // The carrier reads back exactly what was written: any value but an exact zero, however small, is another
             // writer's height (and NaN is never ground).
             if (!(baseline == 0f)) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
-            var record = new FlightRecord(body, baseline);
+            var record = new FlightRecord(body, baseline) { Source = source };
             owned[body.Id] = record;
             if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "takeoff");
             Raise(body.Id, "takeoff", altitude, null);
@@ -396,6 +405,22 @@ namespace KingmakerFlight.Core
         {
             if (unitId == null || !owned.TryGetValue(unitId, out FlightRecord record) || record.Releasing.HasValue) return false;
             return TryRelease(record, reason) == ReleaseOutcome.Pending;
+        }
+
+        /// <summary>
+        /// The flight's source has ended (Sprint 03). A held flight is released as <see cref="ReleaseReason.SourceLost"/>.
+        /// A release already under way (a pending landing) continues as the same release, relabelled SourceLost, and any
+        /// landing charge not yet settled is cancelled: a descent the source no longer pays for is free. Either way the
+        /// controller's ordinary restore and foreign-writer rules apply. Returns true while the release is pending.
+        /// </summary>
+        public bool OnSourceLost(string unitId)
+        {
+            if (unitId == null || !owned.TryGetValue(unitId, out FlightRecord record) || record.Source == null) return false;
+            record.Source = null; // handled once
+            if (!record.Releasing.HasValue) return TryRelease(record, ReleaseReason.SourceLost) == ReleaseOutcome.Pending;
+            record.Charge?.Cancel();
+            if (record.Releasing.Value == ReleaseReason.Landed) record.Releasing = ReleaseReason.SourceLost;
+            return true;
         }
 
         /// <summary>Per-frame upkeep: finishes pending releases, drops vanished units and yields to foreign writers.</summary>

@@ -277,12 +277,11 @@ namespace KingmakerFlight.Native
         public static bool AllowUnsourcedFlight { get; set; }
 
         /// <summary>The flight source each sourced flight took off with (unit id -> buff name).</summary>
-        public static string SourcedFlightOf(UnitEntityData unit) =>
-            unit != null && Controls != null && Controls.SourcedFlights.TryGetValue(unit.UniqueId, out string source) ? source : null;
+        public static string SourcedFlightOf(UnitEntityData unit) => unit == null ? null : Controls?.SourceOf(unit.UniqueId);
 
-        // The active source of a held unit, by id (the source-loss check).
-        private static string SourceOf(string unitId) =>
-            Controller?.Find(unitId)?.Body is UnitFlightBody body ? FlightSourceRegistry.ActiveSource(body.Unit)?.Blueprint.name : null;
+        // Whether a held unit's recorded source (that exact Wings buff) is still active (the source-loss check).
+        private static bool SourceActive(string unitId, string source) =>
+            Controller?.Find(unitId)?.Body is UnitFlightBody body && FlightSourceRegistry.IsActive(body.Unit, source);
 
         /// <summary>
         /// The structured outcome of one control command for reflection callers ("ascend", "descend" or "land"): the
@@ -359,9 +358,11 @@ namespace KingmakerFlight.Native
 
         internal static void Tick() => Guarded(() =>
         {
-            Controller?.Tick();
-            int pending = Controls?.OnSourceCheck(SourceOf) ?? 0;
+            // The source check runs before the controller's upkeep, so a lost source is seen before a pending landing is
+            // retried (and charged) or a lost view chooses another release reason.
+            int pending = Controls?.OnSourceCheck(SourceActive) ?? 0;
             if (pending > 0) Main.Log(pending + " landing(s) after a lost flight source could not complete yet; retrying every frame.");
+            Controller?.Tick();
             return true;
         });
 

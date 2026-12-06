@@ -40,7 +40,7 @@ namespace KingmakerFlight.Tests
             Assert.True(body.Grounded && body.Writes == 0, "nothing written");
             ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, Player(Wings));
             Assert.True(takeoff.Accepted && controls.Controller.IsAirborne("valerie"), "with active wings: " + takeoff);
-            Assert.Equal(Wings, controls.SourcedFlights["valerie"], "the flight is recorded against its source");
+            Assert.Equal(Wings, controls.SourceOf("valerie"), "the flight is recorded against its source");
         }
 
         public static void TheDeveloperOverrideTakesOffWithoutASourceAndIsNeverReleasedForOne()
@@ -49,8 +49,8 @@ namespace KingmakerFlight.Tests
             FakeBody body = Hooked(controls);
             ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, new ControlContext { PartyControllable = true, SourceRequired = false });
             Assert.True(takeoff.Accepted, "developer override: " + takeoff);
-            Assert.True(!controls.SourcedFlights.ContainsKey("valerie"), "an unsourced flight is not a sourced one");
-            Assert.Equal(0, controls.OnSourceCheck(id => null), "nothing to release");
+            Assert.Null(controls.SourceOf("valerie"), "an unsourced flight is not a sourced one");
+            Assert.Equal(0, controls.OnSourceCheck((id, source) => false), "nothing to release");
             Assert.True(controls.Controller.IsAirborne("valerie"), "the developer flight stays up");
             Assert.True(controls.Execute(body, FlightCommand.Ascend, Player(null)).Accepted, "altitude changes need no source");
         }
@@ -62,13 +62,13 @@ namespace KingmakerFlight.Tests
             FakeBody body = Hooked(controls);
             var budget = new FakeBudget();
             Assert.True(controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings)).Accepted, "paid takeoff with wings");
-            Assert.Equal(0, controls.OnSourceCheck(id => Wings), "the source is still active");
+            Assert.Equal(0, controls.OnSourceCheck((id, source) => source == Wings), "the source is still active");
             Assert.True(controls.Controller.IsAirborne("valerie"), "still flying");
-            Assert.Equal(0, controls.OnSourceCheck(id => null), "released now, nothing pending");
+            Assert.Equal(0, controls.OnSourceCheck((id, source) => false), "released now, nothing pending");
             Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "on the ground and released");
             Assert.Equal(1, budget.Spent.Count, "only the takeoff was charged; losing the source is free");
             Assert.Contains("SourceLost", events[events.Count - 1].Detail, "recorded as a lost source");
-            Assert.True(!controls.SourcedFlights.ContainsKey("valerie"), "forgotten");
+            Assert.Null(controls.SourceOf("valerie"), "forgotten");
         }
 
         public static void LosingTheSourceNeverWritesOverAnotherWritersHeight()
@@ -78,7 +78,7 @@ namespace KingmakerFlight.Tests
             controls.Execute(body, FlightCommand.Ascend, Player(Wings));
             int placements = body.Placements;
             body.HookedAssignment(2f); // another writer (a pit, a jump) takes the height first
-            controls.OnSourceCheck(id => null);
+            controls.OnSourceCheck((id, source) => false);
             controls.Controller.Tick(); // the observed takeover is relinquished by the controller's next tick
             Assert.Equal(2f, body.NativeHeight, "the other writer's height stands");
             Assert.Equal(placements, body.Placements, "no placement over it");
@@ -91,7 +91,7 @@ namespace KingmakerFlight.Tests
             FakeBody body = Hooked(controls);
             controls.Execute(body, FlightCommand.Ascend, Player(Wings));
             body.FailWrites = 2;
-            Assert.Equal(1, controls.OnSourceCheck(id => null), "the release is pending, not abandoned");
+            Assert.Equal(1, controls.OnSourceCheck((id, source) => false), "the release is pending, not abandoned");
             controls.Controller.Tick();
             Assert.True(!body.Grounded, "still retrying after a second failure");
             controls.Controller.Tick();
@@ -103,8 +103,64 @@ namespace KingmakerFlight.Tests
             FlightControls controls = NewControls();
             FakeBody body = Hooked(controls);
             controls.Execute(body, FlightCommand.Ascend, Player(Wings));
-            controls.OnSourceCheck(id => { throw new System.InvalidOperationException("buff collection unavailable"); });
+            controls.OnSourceCheck((id, source) => { throw new System.InvalidOperationException("buff collection unavailable"); });
             Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "released when the source cannot be read");
+        }
+
+        public static void APendingPaidLandingWhoseSourceEndsIsFreeAndBecomesASourceLostRelease()
+        {
+            var events = new List<FlightEvent>();
+            FlightControls controls = NewControls(events);
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.FailWrites = 1; // the paid landing's first restore write fails: the landing stays pending
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            Assert.True(land.Pending && land.Charge.State == DescentChargeState.Pending, "pending, charge unsettled: " + land);
+            controls.OnSourceCheck((id, source) => false); // the Wings end before the retry
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the release still completes");
+            Assert.Equal(DescentChargeState.Cancelled, land.Charge.State, "the unsettled charge was cancelled");
+            Assert.Equal(1, budget.Spent.Count, "only the takeoff was charged");
+            Assert.Contains("SourceLost", events[events.Count - 1].Detail, "completed as a SourceLost release");
+        }
+
+        public static void AnotherWingsBuffDoesNotMaskTheLossOfTheRecordedSource()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            controls.Execute(body, FlightCommand.Ascend, Player(Wings));
+            // The unit also has other Wings, but the red Wings it took off on have ended.
+            controls.OnSourceCheck((id, source) => source == "BuffWingsAngel");
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "released: only the recorded source counts");
+        }
+
+        public static void ALostViewAndALostSourceInTheSameTickAreRecordedAsTheLostSource()
+        {
+            var events = new List<FlightEvent>();
+            FlightControls controls = NewControls(events);
+            FakeBody body = Hooked(controls);
+            controls.Execute(body, FlightCommand.Ascend, Player(Wings));
+            body.HasView = false;
+            controls.OnSourceCheck((id, source) => false); // the source check runs before upkeep
+            controls.Controller.Tick();
+            Assert.True(events.Exists(e => e.Detail != null && e.Detail.Contains("SourceLost")), "recorded as SourceLost, not ViewLost");
+            body.HasView = true;
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "placed once the view returns");
+        }
+
+        public static void AnUnsourcedFlightAfterASourcedOneDoesNotInheritItsSource()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            controls.Execute(body, FlightCommand.Ascend, Player(Wings));
+            controls.Execute(body, FlightCommand.Land, Player(Wings));
+            Assert.True(body.Grounded, "landed");
+            ControlResult developer = controls.Execute(body, FlightCommand.Ascend, new ControlContext { PartyControllable = true, SourceRequired = false });
+            Assert.True(developer.Accepted && controls.SourceOf("valerie") == null, "a new, unsourced flight");
+            controls.OnSourceCheck((id, source) => false);
+            Assert.True(controls.Controller.IsAirborne("valerie"), "not released for the previous flight's source");
         }
 
         public static void AFlightThatEndedOtherwiseIsForgotten()
@@ -115,9 +171,9 @@ namespace KingmakerFlight.Tests
             controls.Execute(body, FlightCommand.Ascend, Player(Wings));
             Assert.True(controls.Execute(body, FlightCommand.Land, Player(Wings)).Accepted, "landed by the player");
             int count = events.Count;
-            Assert.Equal(0, controls.OnSourceCheck(id => null), "nothing to release");
+            Assert.Equal(0, controls.OnSourceCheck((id, source) => false), "nothing to release");
             Assert.Equal(count, events.Count, "no further event");
-            Assert.True(!controls.SourcedFlights.ContainsKey("valerie"), "forgotten");
+            Assert.Null(controls.SourceOf("valerie"), "forgotten");
         }
     }
 }

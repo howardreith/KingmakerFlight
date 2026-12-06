@@ -121,6 +121,39 @@ namespace KingmakerFlight.Native
             return null;
         }
 
+        /// <summary>Whether the named recognized source buff, that exact one, is active and valid on the unit now.</summary>
+        public static bool IsActive(UnitEntityData unit, string buffName)
+        {
+            Buff active = null;
+            if (unit == null || buffName == null || ResourcesLibrary.LibraryObject == null) return false;
+            foreach (Buff buff in SafeBuffs(unit))
+            {
+                try
+                {
+                    BlueprintBuff blueprint = buff?.Blueprint;
+                    if (blueprint == null || blueprint.name != buffName) continue;
+                    FlightSource source = FlightSources.ByBuffGuid(blueprint.AssetGuid);
+                    if (source == null || source.BuffName != buffName || !buff.Active || buff.IsSuppressed) continue;
+                    BlueprintScriptableObject current = ResourcesLibrary.TryGetBlueprint(source.BuffGuid);
+                    if (!ReferenceEquals(current, blueprint) || Identify(source, current, Signatures(blueprint)) != null) continue;
+                    active = buff;
+                    break;
+                }
+                catch (Exception exception)
+                {
+                    Fail(exception);
+                }
+            }
+
+            return active != null;
+        }
+
+        private static List<Buff> SafeBuffs(UnitEntityData unit)
+        {
+            try { return unit.Descriptor.Buffs.Enumerable.ToList(); }
+            catch (Exception exception) { Fail(exception); return new List<Buff>(); }
+        }
+
         private static void Fail(Exception exception)
         {
             CandidateFailures++;
