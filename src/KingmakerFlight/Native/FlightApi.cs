@@ -239,9 +239,9 @@ namespace KingmakerFlight.Native
         public static int CarrierStoresWithheld => Controller?.CarrierStoresWithheld ?? 0;
 
         public static string TrySetAltitude(UnitEntityData unit, float altitude) =>
-            Guarded(() => !Active ? "flight is disabled" : unit == null ? "no unit"
+            Guarded(() => CheckSourcesThen() ?? (!Active ? "flight is disabled" : unit == null ? "no unit"
                 : CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude - (Controller.OwnedAltitude(unit.UniqueId) ?? altitude),
-                    () => Controller.TrySetAltitude(Find(unit), altitude), out float _));
+                    () => Controller.TrySetAltitude(Find(unit), altitude), out float _)));
 
         /// <summary>True when the landing completed now; false if the unit was not airborne or the landing is pending.</summary>
         public static bool Land(UnitEntityData unit) => Guarded(() => Controller != null && unit != null && Controller.Land(Find(unit)));
@@ -382,6 +382,13 @@ namespace KingmakerFlight.Native
         /// The source-loss check (FlightControls.OnSourceCheck), run before anything that can retry a pending landing: the
         /// frame tick, every release-all (disable, unload, fault) and the combat-mode outcomes. Never throws.
         /// </summary>
+        /// <summary>Runs the source check (a lost source is handled before an altitude change can spend movement); returns null.</summary>
+        private static string CheckSourcesThen()
+        {
+            CheckSources();
+            return null;
+        }
+
         private static void CheckSources()
         {
             try

@@ -125,6 +125,25 @@ namespace KingmakerFlight.Tests
             Assert.Contains("SourceLost", events[events.Count - 1].Detail, "completed as a SourceLost release");
         }
 
+        public static void AnAchievedPaidLandingStaysLandedWhenTheSourceEndsDuringItsPlacement()
+        {
+            var events = new List<FlightEvent>();
+            FlightControls controls = NewControls(events);
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.HasView = false; // the carrier is restored (the descent is achieved and charged); the placement waits
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            Assert.Equal(DescentChargeState.Settled, land.Charge.State, "the achieved descent was charged");
+            controls.OnSourceCheck((id, source) => false);
+            body.HasView = true;
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "placed");
+            Assert.Equal(DescentChargeState.Settled, land.Charge.State, "still the paid landing");
+            Assert.Equal(2, budget.Spent.Count, "charged once");
+            Assert.True(events[events.Count - 1].Detail.EndsWith("Landed"), "completed as Landed, not SourceLost: " + events[events.Count - 1].Detail);
+        }
+
         public static void AnotherWingsBuffDoesNotMaskTheLossOfTheRecordedSource()
         {
             FlightControls controls = NewControls();
