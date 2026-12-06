@@ -94,14 +94,14 @@ namespace KingmakerFlight.Core
         /// <summary>
         /// The thigh's forward tilt at full fold for these bone lengths: <see cref="FoldedThighForwardDegrees"/>, reduced
         /// when a long thigh over a short shin would otherwise bring the feet ahead of the hips (the knee's forward reach
-        /// may not exceed the shin's backward reach less <see cref="MinFoldedTrail"/>); never below the relaxed tilt.
+        /// may not exceed the shin's backward reach less <see cref="MinFoldedTrail"/>), below the relaxed tilt if need be.
         /// </summary>
         public static float FoldedThighForward(float thighLength, float shinLength)
         {
             if (thighLength <= 1e-4f) return FoldedThighForwardDegrees;
             double back = shinLength * Math.Sin(FoldedShinBackDegrees * Math.PI / 180.0) - MinFoldedTrail;
             double limit = back <= 0 ? 0 : back >= thighLength ? 90 : Math.Asin(back / thighLength) * 180.0 / Math.PI;
-            return (float)Math.Max(ThighForwardDegrees, Math.Min(FoldedThighForwardDegrees, limit));
+            return (float)Math.Max(0.0, Math.Min(FoldedThighForwardDegrees, limit)); // below the relaxed tilt when the proportions need it
         }
 
         /// <summary>

@@ -1589,7 +1589,7 @@ $script:RequiredChecks = @{
         'hover: switching the stance off changes the legs but not the entity' = 1
         'hover: travelling 3 m out and back at 0.5 m the legs keep the stance in each direction' = 1
         'hover combat setup: a kobold warrior spawned beside the flyer' = 1; 'hover combat setup: native turn-based combat started' = 1
-        'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m completes' = 1
+        'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m is observed' = 1
         'hover: after landing the flyer is on the ground in the ordinary stance' = 1; 'hover: the six review clips were recorded' = 1
     }
     's03-hover-open' = [ordered]@{
@@ -1601,7 +1601,7 @@ $script:RequiredChecks = @{
         'hover: switching the stance off changes the legs but not the entity' = 1
         'hover: travelling 3 m out and back at 0.5 m the legs keep the stance in each direction' = 1
         'hover combat setup: a kobold warrior spawned beside the flyer' = 1; 'hover combat setup: native turn-based combat started' = 1
-        'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m completes' = 1
+        'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m is observed' = 1
         'hover: after landing the flyer is on the ground in the ordinary stance' = 1; 'hover: the six review clips were recorded' = 1
     }
     's03-hover-unload' = [ordered]@{

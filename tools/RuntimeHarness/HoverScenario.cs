@@ -266,7 +266,7 @@ namespace KingmakerFlight.RuntimeHarness
             attackSummary["hit"] = rules.FirstOrDefault()?.Hit;
             attackSummary["mechanicsDistance"] = rules.FirstOrDefault()?.MechanicsDistance;
             stages.Add(new JObject { ["label"] = "hover-attack", ["summary"] = attackSummary });
-            Check("hover combat: the flyer's attack at 0.5 m completes with its rule while the legs keep the stance (credit bounded to the issued command: its only rule, the sampled swing frames and the first frame captured after the rule while it ran)",
+            Check("hover combat: the flyer's attack at 0.5 m is observed with its rule while the legs keep the stance (credit bounded to the issued command: its only rule, the sampled swing frames and the first frame captured after the rule while it ran; turn-based attacks end with the result Interrupt)",
                 command.IsFinished && command.IsStarted && rules.Count == 1 && credit.Credited, attackSummary);
             yield return EndTurn(turn);
 
@@ -291,6 +291,7 @@ namespace KingmakerFlight.RuntimeHarness
             // advancing, with it off its frame count must not move (a rig gone unsupported would otherwise make on and off
             // equal).
             long framesOnStart = product.HoverPoseFrames;
+            yield return new WaitForEndOfFrame(); // ownership is read after the stance ran this frame (run 20261206T221428Z read it mid-frame)
             neutral["poseAtReachOnLow"] = PoseState(flyer);
             float reachOn = GeometryUtils.MechanicsDistance(flyer.Position, target.Position);
             // The engine's own reach decision (IsReach, both ways) at 0.5 m and, after the climb, at 1.5 m.
@@ -300,6 +301,7 @@ namespace KingmakerFlight.RuntimeHarness
             float debitOn = flyer.CombatState.Cooldown.MoveAction - cooldownBeforeOn;
             yield return Seconds(0.7f);
             neutral["reachWithStanceHigh"] = NativeProbe.Reach(flyer, target);
+            yield return new WaitForEndOfFrame(); // ownership is read after the stance ran this frame (run 20261206T221428Z read it mid-frame)
             neutral["poseAtReachOnHigh"] = PoseState(flyer);
             Outcome(flyer, "descend", neutral, "descendWithStance");
             yield return Seconds(0.7f);
@@ -307,6 +309,7 @@ namespace KingmakerFlight.RuntimeHarness
             product.HoverPoseEnabled = false;
             yield return Seconds(0.3f);
             long framesOffStart = product.HoverPoseFrames;
+            yield return new WaitForEndOfFrame(); // ownership is read after the stance ran this frame (run 20261206T221428Z read it mid-frame)
             neutral["poseAtReachOffLow"] = PoseState(flyer);
             float reachOff = GeometryUtils.MechanicsDistance(flyer.Position, target.Position);
             neutral["reachWithoutStanceLow"] = NativeProbe.Reach(flyer, target);
@@ -315,6 +318,7 @@ namespace KingmakerFlight.RuntimeHarness
             float debitOff = flyer.CombatState.Cooldown.MoveAction - cooldownBeforeOff;
             yield return Seconds(0.7f);
             neutral["reachWithoutStanceHigh"] = NativeProbe.Reach(flyer, target);
+            yield return new WaitForEndOfFrame(); // ownership is read after the stance ran this frame (run 20261206T221428Z read it mid-frame)
             neutral["poseAtReachOffHigh"] = PoseState(flyer);
             Outcome(flyer, "descend", neutral, "descendWithoutStance");
             yield return Seconds(0.7f);
@@ -363,7 +367,7 @@ namespace KingmakerFlight.RuntimeHarness
                 && lastFrames.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= -0.05f && F(x["feetClearance"]) < 0.2f && F(x["footForward"]) > -0.05f), landingSummary);
             yield return EndTurn(turn);
             JObject written = clips;
-            Check("hover: the six review clips were recorded without a capture error, with the body's leg mesh visible to the camera and every leg joint projected inside the crop in every captured frame", new[] { "01-grounded-idle", "02-hover-idle", "03-hover-pose-off", "04-hover-travel", "05-hover-attack", "06-landing-grounded" }
+            Check("hover: the six review clips were recorded without a capture error, with the leg mesh's renderer visibility flag set and every leg joint projected inside the crop in every captured frame (occlusion is judged by viewing the clips)", new[] { "01-grounded-idle", "02-hover-idle", "03-hover-pose-off", "04-hover-travel", "05-hover-attack", "06-landing-grounded" }
                 .All(n => (long?)written[n]?["bytes"] > 0 && (int?)written[n]?["frames"] >= 5 && string.IsNullOrEmpty((string)written[n]?["failure"])
                     && (int?)written[n]?["frames"] == (int?)written[n]?["samples"] && (int?)written[n]?["visibleFrames"] == (int?)written[n]?["samples"]
                     && (int?)written[n]?["legsInCropFrames"] == (int?)written[n]?["samples"]), written);

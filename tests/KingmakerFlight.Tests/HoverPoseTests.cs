@@ -81,7 +81,7 @@ namespace KingmakerFlight.Tests
         {
             // Codex round 4: a 0.50 m thigh over a 0.40 m shin put the foot about 4 cm ahead of the hip at 60 degrees.
             var hip = new PoseVector(0.1f, 1.4f, 0f);
-            foreach (float[] lengths in new[] { new[] { 0.50f, 0.40f }, new[] { 0.55f, 0.35f }, new[] { 0.40f, 0.50f } })
+            foreach (float[] lengths in new[] { new[] { 0.50f, 0.40f }, new[] { 0.55f, 0.35f }, new[] { 0.40f, 0.50f }, new[] { 0.55f, 0.14f } })
             {
                 LegTargets t = HoverPose.Targets(hip, Up, Forward, Right, lengths[0], lengths[1], 1f, 1f);
                 Assert.True(t.Foot.Z <= hip.Z - HoverPose.MinFoldedTrail + 1e-4f, "the foot trails the hip (" + lengths[0] + "/" + lengths[1] + "): " + (t.Foot.Z - hip.Z));

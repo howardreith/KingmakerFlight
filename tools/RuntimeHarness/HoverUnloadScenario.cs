@@ -71,20 +71,23 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            // The base: one frame with the stance off puts the owned rotations back and writes nothing.
-            product.HoverPoseEnabled = false;
+            // The pre-stance rotations of this frame, captured just before the stance runs (execution order 31999): with the
+            // animators disabled another writer still sets a thigh every frame (runs 20261206T215738Z and 221349Z), so the
+            // stance's base is this frame's pre-stance value, not one recorded earlier.
+            var probe = flyer.View.gameObject.AddComponent<PreStanceProbe>();
+            probe.Bones = bones;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("removePreStanceProbe", () => { if (probe != null) UnityEngine.Object.Destroy(probe); }));
             yield return null;
-            yield return new WaitForEndOfFrame();
-            Quaternion[] baseRotations = bones.Select(b => b.localRotation).ToArray();
-            product.HoverPoseEnabled = true;
-            yield return null;
-            yield return new WaitForEndOfFrame(); // the stance has been applied again this frame
+            yield return new WaitForEndOfFrame(); // the probe ran, then the stance, this frame
+            bool probedThisFrame = probe.Frame == Time.frameCount && probe.Rotations != null;
+            Quaternion[] baseRotations = probedThisFrame ? (Quaternion[])probe.Rotations.Clone() : bones.Select(b => b.localRotation).ToArray();
             Quaternion[] posed = bones.Select(b => b.localRotation).ToArray();
-            bool posedDiffers = Enumerable.Range(0, bones.Length).All(i => !Same(posed[i], baseRotations[i]));
-
-            // Which rotations the stance still owns at the end of this frame (run 20261206T215738Z: one thigh was not
-            // restored, so ownership is now recorded, not assumed).
+            // Independently of the product's bookkeeping: the stance changed every one of the four this frame.
+            bool posedDiffers = probedThisFrame && Enumerable.Range(0, bones.Length).All(i => !Same(posed[i], baseRotations[i]));
+            json["probedThisFrame"] = probedThisFrame;
             json["ownershipAtEndOfFrame"] = product.HoverPoseBoneOwnership(flyer);
+            bool allOwned = UnloadLegBones.All(n => Owned((string)json["ownershipAtEndOfFrame"], n));
+
             // Another writer changes the left lower leg; then the unload, in this same frame (no update in between).
             Quaternion foreign = posed[1] * Quaternion.Euler(0f, 0f, 7f);
             bones[1].localRotation = foreign;
@@ -122,13 +125,30 @@ namespace KingmakerFlight.RuntimeHarness
             json["bones"] = detail;
             // Every rotation the stance still owned goes back to the base exactly; every other one (the deliberately changed
             // lower leg, and any bone another writer rewrote after the stance this frame) is left exactly as it was.
-            bool ownedRestored = Enumerable.Range(0, bones.Length).All(i => Owned(ownership, UnloadLegBones[i]) ? Same(after[i], baseRotations[i]) : Same(after[i], beforeUnload[i]));
+            // All four were the stance's at the end of the frame; after the injected change the other three must return to this
+            // frame's pre-stance rotations exactly, and the changed lower leg must keep its value.
+            bool ownedRestored = new[] { 0, 2, 3 }.All(i => Same(after[i], baseRotations[i]));
             bool foreignKept = !Owned(ownership, UnloadLegBones[1]) && Same(after[1], foreign);
-            int ownedCount = UnloadLegBones.Count(n => Owned(ownership, n));
-            json["ownedBeforeUnload"] = ownedCount;
-            Check("hover unload: the product's unload, with no animation tick after the stance was applied, restored every still-owned leg rotation exactly, left the separately changed ones as they were, and tracks no rig",
-                animators.Count > 0 && posedDiffers && unloadFirstReturned == true && (int)unload["frameAfter"] == (int)unload["frameBefore"]
-                && ownedCount >= 1 && ownedRestored && foreignKept && product.HoverPoseRigs == 0, json);
+            Check("hover unload: the product's unload, with no animation tick after the stance was applied, restored the three still-owned leg rotations to this frame's pre-stance values exactly, kept the separately changed one, and tracks no rig",
+                animators.Count > 0 && posedDiffers && allOwned && unloadFirstReturned == true && (int)unload["frameAfter"] == (int)unload["frameBefore"]
+                && ownedRestored && foreignKept && product.HoverPoseRigs == 0, json);
+        }
+
+        /// <summary>Captures the legs' local rotations each frame just before the hover stance runs (execution order 32000).</summary>
+        [DefaultExecutionOrder(31999)]
+        private sealed class PreStanceProbe : MonoBehaviour
+        {
+            public Transform[] Bones;
+            public Quaternion[] Rotations;
+            public int Frame = -1;
+
+            private void LateUpdate()
+            {
+                if (Bones == null) return;
+                if (Rotations == null || Rotations.Length != Bones.Length) Rotations = new Quaternion[Bones.Length];
+                for (int i = 0; i < Bones.Length; i++) if (Bones[i] != null) Rotations[i] = Bones[i].localRotation;
+                Frame = Time.frameCount;
+            }
         }
 
         private static bool Owned(string ownership, string bone) => (ownership ?? "").Split(',').Contains(bone + ":owned");
