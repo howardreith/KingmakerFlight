@@ -1790,7 +1790,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
                 savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
             [pscustomobject]@{ status = 'passed'; checks = $checks; teardown = [pscustomobject]@{ grounded = $true }; isolation = $isolation
-                sourceSurvey = [pscustomobject]@{ blueprintsScanned = $scanned; registry = [pscustomobject]@{ sources = @($sources) } } }
+                sourceSurvey = [pscustomobject]@{ blueprintsScanned = $scanned; registry = [pscustomobject]@{ ready = $true; crossChecked = 14; sources = @($sources) } } }
         }
         $good = Get-RunVerdict 's03-source-survey' (New-Survey (New-Sources)) $ok $clean
         Assert-That $good.passed "the complete observation failed: $($good.problems -join '; ')"
@@ -1815,6 +1815,12 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey (New-Sources) 49999.9) $ok $clean).passed) 'a fractional scan count passed'
         $wrongType = New-Sources; $wrongType[12].surveyType = 'BlueprintFeature'
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $wrongType) $ok $clean).passed) 'a row the survey saw as another type passed'
+        $notReady = New-Survey (New-Sources); $notReady.sourceSurvey.registry.ready = $false
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $notReady $ok $clean).passed) 'a receipt saying resolution failed passed'
+        $noCross = New-Survey (New-Sources); $noCross.sourceSurvey.registry.crossChecked = 0
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $noCross $ok $clean).passed) 'a receipt with nothing cross-checked passed'
+        $wrappedGuid = New-Sources; $wrappedGuid[13].guid = @($wrappedGuid[13].guid); $wrappedGuid[2].verdict = @('ok')
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $wrappedGuid) $ok $clean).passed) 'one-element guid and verdict arrays passed'
         $duplicated = New-Sources; $duplicated[4].objectsWithGuid = 2
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $duplicated) $ok $clean).passed) 'a GUID held by two objects passed'
         $unconfirmed = New-Sources; $unconfirmed[5].independentMatch = $false

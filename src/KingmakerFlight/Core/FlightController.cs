@@ -418,8 +418,14 @@ namespace KingmakerFlight.Core
             if (unitId == null || !owned.TryGetValue(unitId, out FlightRecord record) || record.Source == null) return false;
             record.Source = null; // handled once
             if (!record.Releasing.HasValue) return TryRelease(record, ReleaseReason.SourceLost) == ReleaseOutcome.Pending;
-            record.Charge?.Cancel();
-            if (record.Releasing.Value == ReleaseReason.Landed) record.Releasing = ReleaseReason.SourceLost;
+            // A landing whose descent Flight already achieved (carrier restored, charge settled, only placement left) stays
+            // the paid Landed release; one still unachieved becomes the free SourceLost release.
+            if (record.Releasing.Value == ReleaseReason.Landed && !record.PlacementPending)
+            {
+                record.Charge?.Cancel();
+                record.Releasing = ReleaseReason.SourceLost;
+            }
+
             return true;
         }
 
