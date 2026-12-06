@@ -125,6 +125,24 @@ namespace KingmakerFlight.Tests
             Assert.Contains("SourceLost", events[events.Count - 1].Detail, "completed as a SourceLost release");
         }
 
+        public static void ALandingWhoseGroundStoreTookEffectBeforeItsWriteThrewStaysPaidWhenTheSourceEnds()
+        {
+            var events = new List<FlightEvent>();
+            FlightControls controls = NewControls(events);
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.FailWritesAfterEffect = 1; // the ground store reaches the carrier, then the write throws: still pending
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            Assert.True(land.Pending, "pending after the throwing write: " + land);
+            controls.OnSourceCheck((id, source) => false); // the Wings end before the retry
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the release completes");
+            Assert.Equal(DescentChargeState.Settled, land.Charge.State, "the achieved descent is charged once");
+            Assert.Equal(2, budget.Spent.Count, "takeoff and landing charged");
+            Assert.True(events[events.Count - 1].Detail.EndsWith("Landed"), "completed as Landed: " + events[events.Count - 1].Detail);
+        }
+
         public static void AnAchievedPaidLandingStaysLandedWhenTheSourceEndsDuringItsPlacement()
         {
             var events = new List<FlightEvent>();

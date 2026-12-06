@@ -191,11 +191,15 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 if (created[0] != null && flyer.Descriptor.Buffs.Enumerable.Contains(created[0])) created[0].Remove();
             }));
-            dispel["mageArmorCast"] = Cast(ally, flyer, "MageArmor");
-            for (float w = 0f; w < 2f && created[0] == null; w += Time.unscaledDeltaTime)
+            JObject armorCast = Cast(ally, flyer, "MageArmor");
+            dispel["mageArmorCast"] = armorCast;
+            bool armorCastSucceeded = (string)armorCast["result"] == "cast";
+            for (float w = 0f; armorCastSucceeded && w < 2f && created[0] == null; w += Time.unscaledDeltaTime)
             {
-                // The instance this cast applied: new since the snapshot, and cast by the scenario's caster.
-                created[0] = flyer.Descriptor.Buffs.Enumerable.FirstOrDefault(b => b.Blueprint.name == "MageArmorBuff" && !armorBefore.Contains(b) && b.Context?.MaybeCaster == ally);
+                // The instance this successful cast applied: new since the snapshot, cast by the scenario's caster from the
+                // Mage Armor ability.
+                created[0] = flyer.Descriptor.Buffs.Enumerable.FirstOrDefault(b => b.Blueprint.name == "MageArmorBuff" && !armorBefore.Contains(b)
+                    && b.Context?.MaybeCaster == ally && b.Context?.SourceAbility?.name == "MageArmor");
                 if (created[0] == null) yield return null;
             }
 
@@ -208,6 +212,9 @@ namespace KingmakerFlight.RuntimeHarness
             };
             var attempts = new JArray();
             dispel["dispelAttempts"] = attempts;
+            // The same flight throughout: its source token, and no event for the flyer while the casts resolve.
+            string flightBefore = product.SourcedFlightOf(flyer);
+            long dispelCursor = product.EventsRecorded;
             // The game's own dispel rule, observed: which buffs each cast's RuleDispelMagic tried, and whether it succeeded.
             var dispelLog = new DispelLog();
             EventBus.Subscribe(dispelLog);
@@ -221,15 +228,22 @@ namespace KingmakerFlight.RuntimeHarness
                 bool presentAfter = flyer.Descriptor.Buffs.Enumerable.Contains(control);
                 var rules = dispelLog.Entries.Skip(rulesBefore).ToList();
                 cast["controlStillPresent"] = presentAfter;
-                cast["dispelRules"] = new JArray(rules.Select(r => new JObject { ["buff"] = r.Key?.Blueprint.name, ["isControl"] = r.Key == control, ["isWings"] = r.Key == wingsBefore, ["success"] = r.Value }));
-                // Credited only when this cast's own dispel rule succeeded on the exact control buff and it is gone.
-                cast["removedByThisCast"] = (string)cast["result"] == "cast" && presentBefore && !presentAfter && rules.Any(r => r.Key == control && r.Value);
+                cast["dispelRules"] = new JArray(rules.Select(r => new JObject { ["buff"] = r.Buff?.Blueprint.name, ["isControl"] = r.Buff == control, ["isWings"] = r.Buff == wingsBefore, ["success"] = r.Success, ["byCaster"] = r.Initiator == ally, ["ability"] = r.Ability }));
+                // Credited only when this cast's own dispel rule (the scenario's caster, Dispel Magic) succeeded on the exact
+                // control buff and it is gone.
+                cast["removedByThisCast"] = (string)cast["result"] == "cast" && presentBefore && !presentAfter
+                    && rules.Any(r => r.Buff == control && r.Success && r.Initiator == ally && r.Ability == "DispelMagicTarget");
                 cast["sameWingsPresent"] = wingsBefore != null && flyer.Descriptor.Buffs.Enumerable.Contains(wingsBefore);
                 attempts.Add(cast);
             }
 
             EventBus.Unsubscribe(dispelLog);
-            dispel["dispelRuleOnWings"] = dispelLog.Entries.Any(r => r.Key == wingsBefore);
+            dispel["dispelRuleOnWings"] = dispelLog.Entries.Any(r => r.Buff == wingsBefore);
+            string[] flyerEvents = NewEvents(dispelCursor).Where(e => e.Contains(flyer.UniqueId)).ToArray();
+            dispel["flightBefore"] = flightBefore;
+            dispel["flightAfter"] = product.SourcedFlightOf(flyer);
+            dispel["flyerEventsDuringDispel"] = new JArray(flyerEvents);
+            bool sameFlight = flightBefore != null && flightBefore == product.SourcedFlightOf(flyer) && flyerEvents.Length == 0;
             bool controlRemoved = control != null && attempts.Any(a => (bool?)a["removedByThisCast"] == true);
             bool sameWings = wingsBefore != null && flyer.Descriptor.Buffs.Enumerable.Contains(wingsBefore) && attempts.All(a => (bool?)a["sameWingsPresent"] == true);
             dispel["after"] = new JObject
@@ -237,9 +251,9 @@ namespace KingmakerFlight.RuntimeHarness
                 ["controlRemoved"] = controlRemoved, ["sameWings"] = sameWings, ["source"] = product.ActiveFlightSource(flyer),
                 ["ownedAltitude"] = product.OwnedAltitude(flyer), ["flyer"] = NativeProbe.Unit(flyer, product),
             };
-            Check("source play: Dispel Magic on the airborne flyer removed the Mage Armor control but left the same Wings buff (not from a spell) and the flight",
+            Check("source play: Dispel Magic on the airborne flyer removed the Mage Armor control but left the same Wings buff (not from a spell; no dispel rule on it) and the same flight",
                 third != null && third.Accepted && control != null && controlRemoved && wingsBefore != null && wingsBefore.IsFromSpell == false
-                && sameWings && !(bool)dispel["dispelRuleOnWings"] && product.ActiveFlightSource(flyer) == PlayBuff && product.OwnedAltitude(flyer) == 3f, dispel);
+                && sameWings && sameFlight && !(bool)dispel["dispelRuleOnWings"] && product.ActiveFlightSource(flyer) == PlayBuff && product.OwnedAltitude(flyer) == 3f, dispel);
 
             // Land; the common teardown removes the granted feature and any control buff left.
             Outcome(flyer, "land", dispel, "landAtEnd");
@@ -341,10 +355,18 @@ namespace KingmakerFlight.RuntimeHarness
             return events.Skip(Math.Max(0, events.Length - (int)Math.Min(recorded, events.Length))).ToArray();
         }
 
-        /// <summary>Every RuleDispelMagic the game triggers: the buff it tried and whether the dispel succeeded.</summary>
+        /// <summary>Every RuleDispelMagic the game triggers: the buff it tried, whether it succeeded, who cast it and with what.</summary>
         private sealed class DispelLog : IGlobalRulebookHandler<RuleDispelMagic>
         {
-            public readonly System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<Buff, bool>> Entries = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<Buff, bool>>();
+            public sealed class Entry
+            {
+                public Buff Buff;
+                public bool Success;
+                public UnitEntityData Initiator;
+                public string Ability;
+            }
+
+            public readonly System.Collections.Generic.List<Entry> Entries = new System.Collections.Generic.List<Entry>();
 
             public void OnEventAboutToTrigger(RuleDispelMagic evt)
             {
@@ -352,8 +374,20 @@ namespace KingmakerFlight.RuntimeHarness
 
             public void OnEventDidTrigger(RuleDispelMagic evt)
             {
-                try { Entries.Add(new System.Collections.Generic.KeyValuePair<Buff, bool>(evt.Buff, evt.Success)); }
-                catch (Exception) { Entries.Add(new System.Collections.Generic.KeyValuePair<Buff, bool>(null, false)); }
+                var entry = new Entry();
+                try
+                {
+                    entry.Buff = evt.Buff;
+                    entry.Success = evt.Success;
+                    entry.Initiator = evt.Initiator;
+                    entry.Ability = evt.Context?.SourceAbility?.name;
+                }
+                catch (Exception)
+                {
+                    entry.Success = false;
+                }
+
+                Entries.Add(entry);
             }
         }
 
