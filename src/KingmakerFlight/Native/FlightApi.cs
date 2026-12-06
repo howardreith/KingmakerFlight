@@ -106,12 +106,28 @@ namespace KingmakerFlight.Native
         private static string Unavailability() =>
             !CarrierWriteHook.Ready ? "flight is unavailable: carrier writes cannot be attributed (" + CarrierWriteHook.Status + ")"
             : !ReachGuard.Ready ? "flight is unavailable: attack reach cannot be enforced (" + ReachGuard.Status + ")"
+            : !GroundHazardGuard.Ready ? "flight is unavailable: ground hazards cannot be told apart (" + GroundHazardGuard.Status + ")"
             : null;
+
+        /// <summary>Whether the ground-hazard guard is installed (see GroundHazardGuard).</summary>
+        public static bool GroundHazardGuardReady => GroundHazardGuard.Ready;
+
+        public static string GroundHazardGuardStatus => GroundHazardGuard.Status;
+
+        /// <summary>Area-membership answers the guard turned from inside to outside for an airborne unit.</summary>
+        public static int GroundHazardExclusions => GroundHazardGuard.Exclusions;
+
+        /// <summary>The ground-hazard area blueprints the guard names.</summary>
+        public static string[] GroundHazardGuids => System.Linq.Enumerable.ToArray(GroundHazards.Guids);
+
+        /// <summary>Whether Flight holds the unit airborne now.</summary>
+        internal static bool IsHeldAirborne(UnitEntityData unit) => unit != null && (Controller?.IsAirborne(unit.UniqueId) ?? false);
 
         /// <summary>Null on success, otherwise why nothing was changed. Refused while flight is unavailable.</summary>
         public static string TryTakeOff(UnitEntityData unit, float altitude) =>
             Guarded(() => !Active ? "flight is disabled"
-                : Unavailability() ?? (unit == null ? "no unit" : Controller.TryTakeOff(new UnitFlightBody(unit), altitude)));
+                : Unavailability() ?? (unit == null ? "no unit"
+                    : CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude, () => Controller.TryTakeOff(new UnitFlightBody(unit), altitude), out float _)));
 
         /// <summary>
         /// The reach guard's question for one attack (see AttackReach): null to let the engine approach, otherwise why it
@@ -190,7 +206,9 @@ namespace KingmakerFlight.Native
         public static int CarrierStoresWithheld => Controller?.CarrierStoresWithheld ?? 0;
 
         public static string TrySetAltitude(UnitEntityData unit, float altitude) =>
-            Guarded(() => !Active ? "flight is disabled" : unit == null ? "no unit" : Controller.TrySetAltitude(Find(unit), altitude));
+            Guarded(() => !Active ? "flight is disabled" : unit == null ? "no unit"
+                : CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude - (Controller.OwnedAltitude(unit.UniqueId) ?? altitude),
+                    () => Controller.TrySetAltitude(Find(unit), altitude), out float _));
 
         /// <summary>True when the landing completed now; false if the unit was not airborne or the landing is pending.</summary>
         public static bool Land(UnitEntityData unit) => Guarded(() => Controller != null && unit != null && Controller.Land(Find(unit)));
@@ -206,7 +224,45 @@ namespace KingmakerFlight.Native
                 : command != FlightCommand.Land && Unavailability() != null
                 ? new ControlResult(command.ToString().ToLowerInvariant(), Unavailability(), null)
                 : Controls.Execute(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), command,
-                    new ControlContext { PartyControllable = FlightInput.PartyControllable(unit), InCombat = FlightInput.InCombat() }));
+                    Context(unit)));
+
+        /// <summary>
+        /// The command context from one reading of the game: out of combat, real-time combat, or the game's native
+        /// turn-based combat (CombatController.IsInTurnBasedCombat), with the live turn's movement budget in the last case.
+        /// </summary>
+        private static ControlContext Context(UnitEntityData unit)
+        {
+            CombatMode mode = FlightInput.CurrentCombatMode();
+            return new ControlContext
+            {
+                PartyControllable = FlightInput.PartyControllable(unit),
+                InCombat = mode != CombatMode.OutOfCombat,
+                TurnBased = mode == CombatMode.TurnBased,
+                Budget = mode == CombatMode.TurnBased ? new TurnBudget() : null,
+            };
+        }
+
+        /// <summary>
+        /// The structured outcome of one control command for reflection callers ("ascend", "descend" or "land"): the
+        /// boxed ControlResult (Action, Accepted, Refusal, AltitudeBefore, Altitude, SpentSeconds, Mode; ToString is the
+        /// text the player sees).
+        /// </summary>
+        public static object CommandOutcome(UnitEntityData unit, string command)
+        {
+            FlightCommand? parsed = Parse(command);
+            return parsed.HasValue ? Execute(unit, parsed.Value) : new ControlResult(command ?? "", "unknown command " + command, null);
+        }
+
+        private static FlightCommand? Parse(string command)
+        {
+            switch (command)
+            {
+                case "ascend": return FlightCommand.Ascend;
+                case "descend": return FlightCommand.Descend;
+                case "land": return FlightCommand.Land;
+                default: return null;
+            }
+        }
 
         /// <summary>Text form of <see cref="Execute"/> for reflection callers: "ascend", "descend" or "land".</summary>
         public static string Command(UnitEntityData unit, string command)
@@ -234,7 +290,7 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static void OnCombatStarted() => Guarded(() =>
         {
-            int pending = Controls?.OnCombatStarted(FlightInput.TurnBasedSetting()) ?? 0;
+            int pending = Controls?.OnCombatStarted(FlightInput.CurrentCombatMode() == CombatMode.TurnBased) ?? 0;
             if (pending > 0) Main.Log(pending + " landing(s) at combat start could not complete yet; retrying every frame.");
             return true;
         });

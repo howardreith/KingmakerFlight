@@ -26,6 +26,8 @@ namespace KingmakerFlight
             Log("Carrier write hook: " + CarrierWriteHook.Status + ".");
             ReachGuard.Install(modEntry.Info.Id);
             Log("Attack reach guard: " + ReachGuard.Status + ".");
+            GroundHazardGuard.Install(modEntry.Info.Id);
+            Log("Ground hazard guard: " + GroundHazardGuard.Status + ".");
             modEntry.OnToggle = OnToggle;
             modEntry.OnUnload = OnUnload;
             Enable(); // UMM also calls OnToggle(true) for an enabled mod; Enable is idempotent.
@@ -65,7 +67,9 @@ namespace KingmakerFlight
                     Log((removed ? "Carrier write hook " : "Unload refused: carrier write hook ") + CarrierWriteHook.Status + ".");
                     bool guardRemoved = ReachGuard.Remove();
                     Log((guardRemoved ? "Attack reach guard " : "Unload refused: attack reach guard ") + ReachGuard.Status + ".");
-                    return removed && guardRemoved;
+                    bool hazardRemoved = GroundHazardGuard.Remove();
+                    Log((hazardRemoved ? "Ground hazard guard " : "Unload refused: ground hazard guard ") + GroundHazardGuard.Status + ".");
+                    return removed && guardRemoved && hazardRemoved;
                 });
             return done;
         }

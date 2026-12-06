@@ -172,6 +172,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s02-movement")
+            {
+                yield return Movement(flyer, ally);
+                yield break;
+            }
+
             if (request.Scenario == "s01b-controls")
             {
                 yield return Controls(flyer, ally);

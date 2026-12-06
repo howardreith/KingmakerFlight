@@ -24,14 +24,20 @@ Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod
 - Controllable party members only. Tested natively with one humanoid (the fixture's main character) in one open area.
 - **Combat: turn-based only.** The supported combat mode is the game's native turn-based combat. A character flying
   when turn-based combat starts stays airborne. When real-time combat starts, every flying character lands, and so does
-  every flyer if combat switches from turn-based to real time. In this build the flight keys are still refused during
-  combat; altitude changes in combat, with their movement cost, are the next piece of work.
+  every flyer if combat switches from turn-based to real time. In real-time combat the flight keys are refused.
+- **Altitude costs movement in turn-based combat.** On the character's own turn, PageUp (take off or climb), PageDown
+  (descend) and End (land) each spend movement, a metre of movement for each metre of height, from the same budget the
+  character walks with. If the remaining movement does not cover the change, or it is another character's turn, the
+  key is refused and nothing changes. Out of combat altitude changes are free. Automatic landings (when combat switches
+  to real time, when Flight is disabled or unloaded) are never charged.
+- **Ground hazards.** A character Flight holds in the air is not inside the named ground hazard (Grease) below it; after
+  landing, it is. Other area effects are unchanged.
 - **Reach.** Height counts toward reach as the game already measures it: a height difference up to 1.5 m counts as
   nothing, and above that as half its size. A melee attack that height alone keeps out of reach is refused at once,
   before the attacker moves, whether the flying character attacks or is attacked. When you order such an attack,
   Flight's display says why ("attack refused, target is beyond vertical reach"). Ranged attacks work as usual when range
   and sight permit. This is tested on level ground only.
-- No movement cost, airspace ceiling or obstacle rules yet: movement keeps the ground route's constraints.
+- No airspace ceiling or obstacle rules yet: movement keeps the ground route's constraints.
 - **Land before saving.** The game saves each character's height with the character, but Flight does not save that
   it owns that height. A save made while a character flies reloads with the character still raised, at a height
   Flight does not own: PageUp refuses to take off over it, PageDown and End have nothing of Flight's to change, and

@@ -85,11 +85,15 @@ namespace KingmakerFlight.Native
 
         internal static bool InCombat() => Game.Instance?.Player?.IsInCombat ?? false;
 
-        /// <summary>The game's turn-based setting (the mode its combat runs in); false when it cannot be read.</summary>
-        internal static bool TurnBasedSetting()
+        /// <summary>
+        /// The combat situation from one native signal: not in combat (Player.IsInCombat false), the game's native
+        /// turn-based combat (CombatController.IsInTurnBasedCombat), or real-time combat otherwise.
+        /// </summary>
+        internal static CombatMode CurrentCombatMode()
         {
-            try { return Kingmaker.UI.SettingsUI.SettingsRoot.Instance?.EnableTurnBasedMode?.CurrentValue ?? false; }
-            catch (Exception) { return false; }
+            if (!InCombat()) return CombatMode.OutOfCombat;
+            try { return TurnBased.Controllers.CombatController.IsInTurnBasedCombat() ? CombatMode.TurnBased : CombatMode.RealTime; }
+            catch (Exception) { return CombatMode.RealTime; }
         }
 
         internal static bool PartyControllable(UnitEntityData unit) =>
