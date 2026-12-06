@@ -93,8 +93,8 @@ namespace KingmakerFlight.RuntimeHarness
             bool allOwned = UnloadLegBones.All(n => Owned((string)json["ownershipAtEndOfFrame"], n));
 
             // Another writer changes the left lower leg; then the unload, in this same frame (no update in between).
-            Quaternion foreign = posed[1] * Quaternion.Euler(0f, 0f, 7f);
-            bones[1].localRotation = foreign;
+            bones[1].localRotation = posed[1] * Quaternion.Euler(0f, 0f, 7f);
+            Quaternion foreign = bones[1].localRotation; // as stored (run 20261206T231420Z: the assigned value reads back normalised)
             string ownership = product.HoverPoseBoneOwnership(flyer);
             json["ownershipBeforeUnload"] = ownership;
             Quaternion[] beforeUnload = bones.Select(b => b.localRotation).ToArray();
