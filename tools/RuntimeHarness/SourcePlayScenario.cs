@@ -77,11 +77,15 @@ namespace KingmakerFlight.RuntimeHarness
                 && !(bool)setup["flyerHadWingsAbility"], setup);
 
             // 1. No source: the player's takeoff is refused and nothing is written.
-            var noSource = new JObject();
+            // Grounded before, and no carrier setter call at all during the command (not merely restored afterwards).
+            var noSource = new JObject { ["groundedBefore"] = LandedState(flyer) };
+            int setterCallsBefore = product.CarrierHookCalls;
             CommandOutcome refused = Outcome(flyer, "ascend", noSource, "ascend");
+            noSource["carrierSetterCalls"] = product.CarrierHookCalls - setterCallsBefore;
             noSource["after"] = NativeProbe.Unit(flyer, product);
-            Check("source play: without Wings the player's takeoff is refused and nothing changes",
-                refused != null && !refused.Accepted && (refused.Refusal ?? "").Contains("no flight source") && LandedState(flyer), noSource);
+            Check("source play: without Wings the player's takeoff is refused and nothing changes (no carrier write at all)",
+                (bool)noSource["groundedBefore"] && refused != null && !refused.Accepted && (refused.Refusal ?? "").Contains("no flight source")
+                && (int)noSource["carrierSetterCalls"] == 0 && LandedState(flyer), noSource);
 
             // 2. Test setup: the vanilla Wings feature, granted inside the isolated copy; teardown removes this exact fact.
             var grant = new JObject();
