@@ -245,7 +245,11 @@ namespace KingmakerFlight.Native
                     () => Controller.TrySetAltitude(Find(unit), altitude), out float _)));
 
         /// <summary>True when the landing completed now; false if the unit was not airborne or the landing is pending.</summary>
-        public static bool Land(UnitEntityData unit) => Guarded(() => Controller != null && unit != null && Controller.Land(Find(unit)));
+        public static bool Land(UnitEntityData unit) => Guarded(() =>
+        {
+            CheckSources(); // a lost source releases the unit as SourceLost before this landing could be recorded as Landed
+            return Controller != null && unit != null && Controller.Land(Find(unit));
+        });
 
         /// <summary>
         /// One player control command for a unit, as the keys issue it (the harness calls <see cref="Command"/> to exercise

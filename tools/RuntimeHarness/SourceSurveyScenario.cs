@@ -118,7 +118,7 @@ namespace KingmakerFlight.RuntimeHarness
                 string[] types = found == null ? new string[0] : found["components"].Select(c => (string)c["type"]).OrderBy(t => t, StringComparer.Ordinal).ToArray();
                 string[] productSignatures = parts.Length > 2 && parts[2].Length > 0 ? parts[2].Split(';') : new string[0];
                 string[] ownSignatures = found == null ? new string[0] : found["components"].Select(IndependentSignature).ToArray();
-                bool independent = found != null && (string)found["type"] == "BlueprintBuff"
+                bool independent = found != null && (string)found["type"] == "BlueprintBuff" && (bool?)found["exactBuffType"] == true
                     && ownSignatures.OrderBy(t => t, StringComparer.Ordinal).SequenceEqual(productSignatures.OrderBy(t => t, StringComparer.Ordinal));
                 if (independent && parts.Length == 4 && parts[3] == "ok") crossChecked++;
                 reported.Add(new JObject
@@ -126,6 +126,7 @@ namespace KingmakerFlight.RuntimeHarness
                     ["guid"] = guid, ["name"] = parts.Length > 1 ? parts[1] : null,
                     ["signatures"] = new JArray(parts.Length > 2 && parts[2].Length > 0 ? parts[2].Split(';') : new string[0]),
                     ["verdict"] = parts.Length > 3 ? parts[3] : null, ["surveyType"] = (string)found?["type"], ["surveyComponents"] = new JArray(types),
+                    ["surveyExactType"] = (bool?)found?["exactBuffType"] == true, ["surveyTypeFullName"] = (string)found?["typeFullName"],
                     ["independentSignatures"] = new JArray(ownSignatures),
                     ["objectsWithGuid"] = holdersOfGuid, ["canonicalObject"] = found != null, ["surveyName"] = (string)found?["name"],
                     ["independentMatch"] = independent,
@@ -151,6 +152,8 @@ namespace KingmakerFlight.RuntimeHarness
                 ["name"] = fact.name,
                 ["guid"] = fact.AssetGuid,
                 ["type"] = fact.GetType().Name,
+                ["typeFullName"] = fact.GetType().FullName + ", " + fact.GetType().Assembly.GetName().Name,
+                ["exactBuffType"] = fact.GetType() == typeof(BlueprintBuff), // not a subclass that shares the short name
                 ["displayName"] = SafeText(() => fact.Name),
                 ["description"] = SafeText(() => fact.Description),
                 ["fields"] = DumpFields(fact, 2),
@@ -172,6 +175,10 @@ namespace KingmakerFlight.RuntimeHarness
         {
             string type = (string)component["type"];
             JToken f = component["fields"];
+            // Every field the signature reads must have been dumped with its expected JSON type (IgnoreFeature an explicit
+            // null or a blueprint); otherwise the signature names the gap and matches no graph.
+            string missing = MissingField(type, f);
+            if (missing != null) return type + ":unobserved-" + missing;
             switch (type)
             {
                 case "ACBonusAgainstAttacks":
@@ -191,6 +198,42 @@ namespace KingmakerFlight.RuntimeHarness
                 default:
                     return type;
             }
+        }
+
+        private static string MissingField(string type, JToken f)
+        {
+            if (!(f is JObject fields)) return "fields";
+            string[][] required;
+            switch (type)
+            {
+                case "ACBonusAgainstAttacks":
+                    required = new[]
+                    {
+                        new[] { "ArmorClassBonus", "Integer" }, new[] { "AgainstMeleeOnly", "Boolean" }, new[] { "AgainstRangedOnly", "Boolean" },
+                        new[] { "Descriptor", "String" }, new[] { "Value", "ObjectOrNull" }, new[] { "NotTouch", "Boolean" },
+                        new[] { "OnlyAttacksOfOpportunity", "Boolean" }, new[] { "CheckArmorCategory", "Boolean" }, new[] { "NoShield", "Boolean" },
+                    };
+                    break;
+                case "AddConditionImmunity":
+                    required = new[] { new[] { "Condition", "String" } };
+                    break;
+                case "BuffDescriptorImmunity":
+                    required = new[] { new[] { "Descriptor", "String" }, new[] { "CheckFact", "Boolean" }, new[] { "IgnoreFeature", "ObjectOrNull" } };
+                    break;
+                default:
+                    return null;
+            }
+
+            foreach (string[] field in required)
+            {
+                if (!fields.TryGetValue(field[0], out JToken token)) return field[0];
+                bool ok = field[1] == "ObjectOrNull" ? token.Type == JTokenType.Object || token.Type == JTokenType.Null : token.Type.ToString() == field[1];
+                if (!ok) return field[0];
+            }
+
+            if (type == "ACBonusAgainstAttacks" && fields["Value"].Type == JTokenType.Object
+                && !(fields["Value"]["ValueType"]?.Type == JTokenType.String && fields["Value"]["Value"]?.Type == JTokenType.Integer)) return "Value";
+            return null;
         }
 
         private static string SafeText(Func<string> read)

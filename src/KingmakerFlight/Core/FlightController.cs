@@ -418,15 +418,24 @@ namespace KingmakerFlight.Core
             if (unitId == null || !owned.TryGetValue(unitId, out FlightRecord record) || record.Source == null) return false;
             record.Source = null; // handled once
             if (!record.Releasing.HasValue) return TryRelease(record, ReleaseReason.SourceLost) == ReleaseOutcome.Pending;
-            // A landing whose descent Flight already achieved (carrier restored, charge settled, only placement left) stays
-            // the paid Landed release; one still unachieved becomes the free SourceLost release.
-            if (record.Releasing.Value == ReleaseReason.Landed && !record.PlacementPending)
+            // A landing whose descent Flight already achieved stays the paid Landed release: the carrier restored and only
+            // placement left, or a restore write that threw after its ground store took effect (the carrier holds the
+            // ground value). One still unachieved becomes the free SourceLost release.
+            if (record.Releasing.Value == ReleaseReason.Landed && !record.PlacementPending && !GroundStoreTookEffect(record))
             {
                 record.Charge?.Cancel();
                 record.Releasing = ReleaseReason.SourceLost;
             }
 
             return true;
+        }
+
+        /// <summary>An outstanding uncertain restore whose ground store reached the carrier (a later restore settles it once).</summary>
+        private static bool GroundStoreTookEffect(FlightRecord record)
+        {
+            if (!record.UnknownWrite.HasValue || record.UnknownWrite.Value != record.Baseline) return false;
+            try { return record.Body.NativeHeight == record.Baseline; }
+            catch (Exception) { return false; }
         }
 
         /// <summary>Per-frame upkeep: finishes pending releases, drops vanished units and yields to foreign writers.</summary>
