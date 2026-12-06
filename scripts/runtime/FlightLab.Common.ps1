@@ -1483,6 +1483,11 @@ $script:RequiredChecks = @{
         'reach: the ranged fighter''s ranged attack on the flyer at 5 m is made' = 1; 'reach: the flyer stayed airborne' = 1
         'reach: the player''s display tells why the party flyer''s melee attack stopped' = 1; 'reach: the enemy''s refused attack is not shown to the player' = 1
     }
+    's03-source-survey' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'source survey: the installed blueprint library was enumerated' = 1; 'source survey: candidate flight and wings facts recorded' = 1
+        'source survey: the flyer''s race, classes, features, buffs and activatable abilities recorded' = 1
+    }
     's02-open-survey' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
