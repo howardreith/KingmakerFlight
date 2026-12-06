@@ -254,7 +254,7 @@ namespace KingmakerFlight.Tests
             Assert.True(land.Charge.State != DescentChargeState.Settled, "not settled: " + land.Charge.State);
         }
 
-        public static void ASourceCheckFromInsideFlightsOwnWriteLeavesTheRecordAndIsHandledNext()
+        public static void ASourceCheckFromInsideFlightsOwnWriteIsLatchedAndEndsTheFlightAfterTheWrite()
         {
             // Codex round 9: another writer's hook on the carrier setter loses the Wings and runs a source check during
             // Flight's own takeoff write.
@@ -272,11 +272,50 @@ namespace KingmakerFlight.Tests
                 }
             };
             ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, Player(Wings));
-            Assert.True(takeoff.Accepted, "the takeoff completes: " + takeoff);
-            Assert.Equal(1, controls.Controller.OwnedCount, "the record survives the nested check");
-            controls.OnSourceCheck((unit, source) => false); // the next check finds the loss again
+            // The loss is latched during the write (the record is never removed mid-write) and consumed as the takeoff
+            // completes: the command is refused and the unit released onto the ground, with nothing left held.
+            Assert.True(!takeoff.Accepted, "the takeoff is refused: " + takeoff);
             controls.Controller.Tick();
-            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "then released onto the ground");
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "released onto the ground, nothing held");
+        }
+
+        public static void ASourceCheckDuringTheTakeoffsPlacementRefusesTheTakeoffWithoutChargeAndReleasesIt()
+        {
+            // Codex round 10: a hook on placement loses the Wings and runs a source check during the takeoff.
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            bool armed = true;
+            body.OnPlace = () =>
+            {
+                if (!armed) return;
+                armed = false;
+                controls.OnSourceCheck((unit, source) => false);
+            };
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            Assert.True(!takeoff.Accepted, "the takeoff is refused: " + takeoff);
+            Assert.Equal(0, budget.Spent.Count, "and not charged");
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the unit is back on the ground, nothing held");
+        }
+
+        public static void ALatchedLossIsConsumedEvenIfTheSameWingsRecoverBeforeTheNextCheck()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            controls.Execute(body, FlightCommand.Ascend, Player(Wings));
+            bool armed = true;
+            System.Action<string, float> observe = body.SetterHook;
+            body.SetterHook = (id, metres) =>
+            {
+                observe(id, metres);
+                if (armed) { armed = false; controls.OnSourceCheck((unit, source) => false); }
+            };
+            ControlResult climb = controls.Execute(body, FlightCommand.Ascend, Player(Wings)); // the loss is seen during this write
+            Assert.True(!climb.Accepted, "the climb is refused: " + climb);
+            controls.OnSourceCheck((unit, source) => true); // the same Wings report active again
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the latched loss still ended the flight");
         }
 
         public static void AnAchievedPaidLandingStaysLandedWhenTheSourceEndsDuringItsPlacement()

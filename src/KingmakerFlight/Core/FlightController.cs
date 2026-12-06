@@ -74,6 +74,9 @@ namespace KingmakerFlight.Core
     {
         private static long nextSerial;
 
+        /// <summary>The flight's source ended during one of Flight's own operations: consumed before this record acts again.</summary>
+        public bool SourceLossLatched { get; internal set; }
+
         /// <summary>A pending paid landing's source ended while the carrier could not be read: paid or free is decided next.</summary>
         public bool LostSourceUndecided { get; internal set; }
 
@@ -312,22 +315,33 @@ namespace KingmakerFlight.Core
         {
             SelfWrite outer = selfWrite; // restored afterwards, should a foreign call during the write reach this controller
             selfWrite = new SelfWrite(body.Id, Bits(value));
-            writesInProgress++;
+            operationDepth++;
             try
             {
                 body.WriteCarrier(value);
             }
             finally
             {
-                writesInProgress--;
+                operationDepth--;
                 selfWrite = outer;
             }
         }
 
         private static int Bits(float value) => BitConverter.ToInt32(BitConverter.GetBytes(value), 0);
 
-        /// <summary>Flight's own carrier writes under way (a source check reached from inside one is deferred).</summary>
-        private int writesInProgress;
+        /// <summary>
+        /// Flight's own operations under way (a takeoff, altitude change, landing, release pass or carrier write): a source
+        /// loss reached from inside one, through another writer's hook, is latched on the flight's record and consumed before
+        /// that record can complete a command, retry or settle a charge.
+        /// </summary>
+        private int operationDepth;
+
+        private T Guard<T>(Func<T> operation)
+        {
+            operationDepth++;
+            try { return operation(); }
+            finally { operationDepth--; }
+        }
 
         /// <summary>The exact IEEE-754 bits of a carrier value.</summary>
         public static int FloatBits(float value) => Bits(value);
@@ -364,7 +378,9 @@ namespace KingmakerFlight.Core
         public string TryTakeOff(IFlightBody body, float altitude) => TryTakeOff(body, altitude, null);
 
         /// <summary>A takeoff on a flight source (recorded on the flight; see <see cref="OnSourceLost"/>).</summary>
-        public string TryTakeOff(IFlightBody body, float altitude, string source)
+        public string TryTakeOff(IFlightBody body, float altitude, string source) => Guard(() => TakeOff(body, altitude, source));
+
+        private string TakeOff(IFlightBody body, float altitude, string source)
         {
             if (body == null || !body.Exists || !body.CanPlace) return "the unit is not in the loaded scene";
             if (owned.TryGetValue(body.Id, out FlightRecord existing))
@@ -380,17 +396,42 @@ namespace KingmakerFlight.Core
             owned[body.Id] = record;
             if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "takeoff");
             Raise(body.Id, "takeoff", altitude, null);
+            if (record.SourceLossLatched)
+            {
+                // The source ended during this takeoff: the flight is released for free, and the command is refused (so it
+                // is never charged).
+                HandleSourceLost(record);
+                return SourceEndedDuring;
+            }
+
             return null;
         }
 
+        /// <summary>The refusal of a command during which the flight's source ended.</summary>
+        public const string SourceEndedDuring = "the flight source ended during the command; the unit is released";
+
         /// <summary>Changes an owned unit's altitude within limits. Returns null on success, otherwise the refusal.</summary>
-        public string TrySetAltitude(IFlightBody body, float altitude)
+        public string TrySetAltitude(IFlightBody body, float altitude) => Guard(() => SetAltitude(body, altitude));
+
+        private string SetAltitude(IFlightBody body, float altitude)
         {
             if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return "the unit is not airborne";
+            if (record.SourceLossLatched)
+            {
+                HandleSourceLost(record);
+                return SourceEndedDuring;
+            }
+
             if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
             if (!Verify(record)) return "the unit's flight was released";
             if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "altitude change");
             Raise(body.Id, "altitude", altitude, null);
+            if (record.SourceLossLatched)
+            {
+                HandleSourceLost(record);
+                return SourceEndedDuring;
+            }
+
             return null;
         }
 
@@ -403,12 +444,18 @@ namespace KingmakerFlight.Core
         /// settled exactly once when this controller's restore write completes, now or on a later frame after a write that
         /// threw, and cancelled if another writer takes the height or the entity goes first.
         /// </summary>
-        public bool Land(IFlightBody body, DescentCharge charge = null)
+        public bool Land(IFlightBody body, DescentCharge charge = null) => Guard(() =>
         {
             if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return false;
+            if (record.SourceLossLatched)
+            {
+                HandleSourceLost(record); // the free SourceLost release; this landing is not charged
+                return false;
+            }
+
             record.Charge = charge;
             return Release(record, ReleaseReason.Landed) == ReleaseOutcome.Restored;
-        }
+        });
 
         /// <summary>
         /// Releases one owned unit for the given reason (for example its flight source ended): restores its carrier and
@@ -430,10 +477,20 @@ namespace KingmakerFlight.Core
         public bool OnSourceLost(string unitId)
         {
             if (unitId == null || !owned.TryGetValue(unitId, out FlightRecord record) || record.Source == null) return false;
-            // Reached from inside one of Flight's own carrier writes (another writer's hook on the setter running a source
-            // check): nothing is changed now, so the outer operation completes on a record that still exists; the source is
-            // still recorded, so the next check finds the loss again and handles it then.
-            if (writesInProgress > 0) return true;
+            // Reached from inside one of Flight's own operations (another writer's hook running a source check): latched on
+            // the record and consumed before the record completes a command, retries or settles a charge.
+            if (operationDepth > 0)
+            {
+                record.SourceLossLatched = true;
+                return true;
+            }
+
+            return Guard(() => HandleSourceLost(record));
+        }
+
+        private bool HandleSourceLost(FlightRecord record)
+        {
+            record.SourceLossLatched = false;
             record.Source = null; // handled once
             if (!record.Releasing.HasValue) return TryRelease(record, ReleaseReason.SourceLost) == ReleaseOutcome.Pending;
             // A pending paid landing is decided inside Release, after its existence and native-writer checks and before any
@@ -461,11 +518,23 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>Per-frame upkeep: finishes pending releases, drops vanished units and yields to foreign writers.</summary>
-        public void Tick()
+        public void Tick() => Guard(() =>
+        {
+            TickRecords();
+            return true;
+        });
+
+        private void TickRecords()
         {
             if (owned.Count == 0) return;
             foreach (FlightRecord record in Snapshot())
             {
+                if (record.SourceLossLatched && !record.Releasing.HasValue)
+                {
+                    HandleSourceLost(record); // consumed before anything else touches this flight
+                    continue;
+                }
+
                 if (record.Releasing.HasValue)
                 {
                     TryRelease(record, record.Releasing.Value);
@@ -498,7 +567,7 @@ namespace KingmakerFlight.Core
         /// Releases every owned unit (disable, unload, area change, fault). Each record is handled independently; returns
         /// how many could not be completed now (their records stay, and later ticks retry them).
         /// </summary>
-        public int ReleaseAll(ReleaseReason reason)
+        public int ReleaseAll(ReleaseReason reason) => Guard(() =>
         {
             int unresolved = 0;
             foreach (FlightRecord record in Snapshot())
@@ -507,7 +576,7 @@ namespace KingmakerFlight.Core
             }
 
             return unresolved;
-        }
+        });
 
         /// <summary>
         /// One record's release, isolated from the others: a fault (for example a carrier read that throws) leaves the
@@ -596,6 +665,14 @@ namespace KingmakerFlight.Core
                 Forget(record);
                 Raise(body.Id, "released", record.Altitude, reason + "; a native writer is acting on the unit's height, left unchanged");
                 return ReleaseOutcome.Yielded;
+            }
+
+            if (record.SourceLossLatched)
+            {
+                // A source loss latched during an operation is consumed before this retry can restore or charge.
+                record.SourceLossLatched = false;
+                record.Source = null;
+                if (reason == ReleaseReason.Landed && !record.PlacementPending) record.LostSourceUndecided = true;
             }
 
             if (record.LostSourceUndecided && reason == ReleaseReason.Landed && !record.PlacementPending)
