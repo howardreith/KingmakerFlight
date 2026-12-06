@@ -24,7 +24,7 @@ namespace KingmakerFlight.Native
     /// at the stance's targets, blending in over the first 0.3 s of flight. When the animation crouches the hips so low
     /// that the relaxed legs would hang below the unit's own height, the legs fold up instead (<see cref="HoverPose.Fold"/>).
     /// <para>
-    /// Only the rotations of the two thigh and two lower-leg bones are written: never the pelvis, the upper body or anything
+    /// Only the rotations of the two thigh, two lower-leg and two foot bones are written: never the pelvis, the upper body or anything
     /// it holds, the entity, its position, the view's transform, the avatar's root or the carrier. Both leg subtrees are
     /// checked every frame before writing: a body with any joint, rigidbody, or collider other than one on the game's
     /// cosmetic <c>ClothCollider</c> layer anywhere in a leg is not posed. Height, reach and movement cost therefore come
@@ -97,7 +97,7 @@ namespace KingmakerFlight.Native
         {
             if (unit == null || !rigs.TryGetValue(unit.UniqueId, out Rig rig) || rig.Unsupported != null || rig.Left == null) return "";
             var parts = new List<string>();
-            foreach (Bone bone in new[] { rig.Left.Thigh, rig.Left.Calf, rig.Right.Thigh, rig.Right.Calf })
+            foreach (Bone bone in new[] { rig.Left.Thigh, rig.Left.Calf, rig.Left.FootBone, rig.Right.Thigh, rig.Right.Calf, rig.Right.FootBone })
             {
                 string state = bone.Transform == null ? "gone" : !bone.Written ? "base" : Same(bone.Transform.localRotation, bone.WrittenRotation) ? "owned" : "changed";
                 parts.Add((bone.Transform != null ? bone.Transform.name : "?") + ":" + state);
@@ -202,6 +202,12 @@ namespace KingmakerFlight.Native
         {
             if (weight <= 0f) return;
             Transform thigh = leg.Thigh.Transform, calf = leg.Calf.Transform, foot = leg.Foot;
+            // Each leg bone (the foot included) is first brought to its reference rotation, the animator's pose when the rig
+            // was built, so the leg's twist and the ankle no longer follow a walk or run cycle (Codex round 5); the thigh and
+            // lower leg are then aimed at the stance's targets.
+            thigh.localRotation = Quaternion.Slerp(thigh.localRotation, leg.Thigh.Reference, weight);
+            calf.localRotation = Quaternion.Slerp(calf.localRotation, leg.Calf.Reference, weight);
+            foot.localRotation = Quaternion.Slerp(foot.localRotation, leg.FootBone.Reference, weight);
             Vector3 hip = thigh.position;
             float thighLength = Vector3.Distance(hip, calf.position);
             float shinLength = Vector3.Distance(calf.position, foot.position);
@@ -228,9 +234,13 @@ namespace KingmakerFlight.Native
             {
                 Transform = transform;
                 BaseRotation = transform.localRotation;
+                Reference = transform.localRotation;
             }
 
             public Transform Transform { get; }
+
+            /// <summary>The animator's rotation when the rig was built: the stance's fixed twist and ankle reference.</summary>
+            public Quaternion Reference { get; }
             public Quaternion BaseRotation;
             public Quaternion WrittenRotation;
             public bool Written;
@@ -273,6 +283,7 @@ namespace KingmakerFlight.Native
         {
             public Bone Thigh;
             public Bone Calf;
+            public Bone FootBone;
             public Transform Foot;
             public float Side;
         }
@@ -298,8 +309,10 @@ namespace KingmakerFlight.Native
                 {
                     yield return Left.Thigh;
                     yield return Left.Calf;
+                    yield return Left.FootBone;
                     yield return Right.Thigh;
                     yield return Right.Calf;
+                    yield return Right.FootBone;
                 }
             }
 
@@ -415,7 +428,7 @@ namespace KingmakerFlight.Native
                 if (thigh == null || calf == null || foot == null) return null;
                 if (thigh == pelvis || !thigh.IsChildOf(pelvis) || calf == thigh || !calf.IsChildOf(thigh) || foot == calf || !foot.IsChildOf(calf)) return null;
                 if (!thigh.gameObject.activeInHierarchy || !calf.gameObject.activeInHierarchy || !foot.gameObject.activeInHierarchy) return null;
-                return new Leg { Thigh = new Bone(thigh), Calf = new Bone(calf), Foot = foot };
+                return new Leg { Thigh = new Bone(thigh), Calf = new Bone(calf), FootBone = new Bone(foot), Foot = foot };
             }
 
             /// <summary>

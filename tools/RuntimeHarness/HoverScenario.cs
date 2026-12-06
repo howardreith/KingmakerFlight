@@ -172,9 +172,10 @@ namespace KingmakerFlight.RuntimeHarness
             // held throughout, both moves succeeded and the flyer came back.
             Func<List<JObject>, bool> stanceHeld = leg => leg.Count >= 5 && leg.All(x => (bool?)x["valid"] == true && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f
                 && F(x["feetClearance"]) >= FeetClearMinimum && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.05f));
-            Check("hover: travelling 3 m out and back at 0.5 m the legs keep the stance in each direction (bent, trailing, feet clear, no walk cycle) and the flyer stays at 0.5 m",
+            Check("hover: travelling 3 m out and back at 0.5 m the legs keep the stance in each direction (bent, trailing, feet clear, no walk cycle in position or foot orientation) and the flyer stays at 0.5 m",
                 move.IsFinished && back.IsFinished && move.Result.ToString() == "Success" && back.Result.ToString() == "Success" && outward >= 2f && returned <= 0.5f
-                && stanceHeld(travelOut) && stanceHeld(travelBack) && (float)travelSummary["footLocalSpread"] < 0.06f, travelSummary);
+                && stanceHeld(travelOut) && stanceHeld(travelBack) && (float)travelSummary["footLocalSpread"] < 0.06f
+                && (float)travelSummary["footTurnSpreadDegrees"] < 10f, travelSummary); // the feet's orientation held too, not only their positions
 
             // 6. Combat: an attack at 0.5 m, and the stance's mechanical neutrality for reach and movement cost.
             yield return HoverCombat(flyer, clips);
@@ -537,6 +538,10 @@ namespace KingmakerFlight.RuntimeHarness
                 Vector3 l = t.InverseTransformVector(lf.position - pelvis.position), r = t.InverseTransformVector(rf.position - pelvis.position);
                 s["leftFootLocal"] = NativeProbe.V(l);
                 s["rightFootLocal"] = NativeProbe.V(r);
+                // Each foot's orientation in the character's frame (the ankle's pitch and the leg's twist show here).
+                Quaternion lq = Quaternion.Inverse(t.rotation) * lf.rotation, rq = Quaternion.Inverse(t.rotation) * rf.rotation;
+                s["leftFootTurn"] = new JArray(lq.x, lq.y, lq.z, lq.w);
+                s["rightFootTurn"] = new JArray(rq.x, rq.y, rq.z, rq.w);
                 s["valid"] = true;
             }
             catch (Exception exception)
@@ -574,9 +579,17 @@ namespace KingmakerFlight.RuntimeHarness
                     for (int j = i + 1; j < points.Count; j++) spread = Math.Max(spread, Vector3.Distance(points[i], points[j]));
             }
 
+            float turn = 0f;
+            foreach (string side in new[] { "leftFootTurn", "rightFootTurn" })
+            {
+                List<Quaternion> turns = samples.Where(s => s[side] != null).Select(s => new Quaternion((float)s[side][0], (float)s[side][1], (float)s[side][2], (float)s[side][3])).ToList();
+                for (int i = 0; i < turns.Count; i++)
+                    for (int j = i + 1; j < turns.Count; j++) turn = Math.Max(turn, Quaternion.Angle(turns[i], turns[j]));
+            }
+
             return new JObject
             {
-                ["samples"] = samples.Count, ["valid"] = samples.Count(s => (bool?)s["valid"] == true),
+                ["samples"] = samples.Count, ["valid"] = samples.Count(s => (bool?)s["valid"] == true), ["footTurnSpreadDegrees"] = turn,
                 ["feetClearanceMin"] = MinOf(samples, "feetClearance"), ["feetClearanceMax"] = MaxOf(samples, "feetClearance"),
                 ["kneeBendMin"] = MinOf(samples, "kneeBendDegrees"), ["footForwardMax"] = MaxOf(samples, "footForward"),
                 ["entityAboveGroundMin"] = MinOf(samples, "entityAboveGround"), ["entityAboveGroundMax"] = MaxOf(samples, "entityAboveGround"),
