@@ -163,7 +163,9 @@ namespace KingmakerFlight.RuntimeHarness
             string[] newEvents = events.Skip(Math.Max(0, events.Length - (int)Math.Min(recorded, events.Length))).ToArray();
             lost["eventsSinceToggle"] = recorded;
             lost["newEvents"] = new JArray(newEvents);
-            bool completedSourceLost = newEvents.Any(e => e.Contains(" released " + flyer.UniqueId + " ") && e.Contains("SourceLost"));
+            // Flight's own completed restore: the release event whose detail is exactly "SourceLost" (a yielded or pending
+            // release carries more detail).
+            bool completedSourceLost = newEvents.Any(e => e.Contains(" released " + flyer.UniqueId + " ") && e.EndsWith("(SourceLost)", StringComparison.Ordinal));
             Check("source play: toggling the Wings off during a sourced flight lands the flyer (a new completed SourceLost release, grounded, nothing owned)",
                 again != null && again.Accepted && sourcedBefore && !HasBuff(flyer, PlayBuff) && completedSourceLost && LandedState(flyer), lost);
             yield return SourcePlayGroundMove(flyer, lost);
@@ -176,14 +178,21 @@ namespace KingmakerFlight.RuntimeHarness
             CommandOutcome third = Outcome(flyer, "ascend", dispel, "takeoff");
             yield return Seconds(1f);
             var armorBefore = new System.Collections.Generic.HashSet<Buff>(flyer.Descriptor.Buffs.Enumerable.Where(b => b.Blueprint.name == "MageArmorBuff"));
-            // Registered before the cast and any wait: teardown removes only Mage Armor instances the scenario created.
+            // The exact instance the cast creates, captured on the first frame it appears; teardown removes only that one
+            // (the cleanup is registered before the cast and reads the holder, so an early exit is covered too).
+            var created = new Buff[1];
             scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("removeControlMageArmor", () =>
             {
-                foreach (Buff created in flyer.Descriptor.Buffs.Enumerable.Where(b => b.Blueprint.name == "MageArmorBuff" && !armorBefore.Contains(b)).ToList()) created.Remove();
+                if (created[0] != null && flyer.Descriptor.Buffs.Enumerable.Contains(created[0])) created[0].Remove();
             }));
             dispel["mageArmorCast"] = Cast(ally, flyer, "MageArmor");
-            yield return Seconds(2f);
-            Buff control = flyer.Descriptor.Buffs.Enumerable.FirstOrDefault(b => b.Blueprint.name == "MageArmorBuff" && !armorBefore.Contains(b));
+            for (float w = 0f; w < 2f && created[0] == null; w += Time.unscaledDeltaTime)
+            {
+                created[0] = flyer.Descriptor.Buffs.Enumerable.FirstOrDefault(b => b.Blueprint.name == "MageArmorBuff" && !armorBefore.Contains(b));
+                if (created[0] == null) yield return null;
+            }
+
+            Buff control = created[0];
             Buff wingsBefore = FindBuff(flyer, PlayBuff);
             dispel["before"] = new JObject
             {
@@ -230,20 +239,27 @@ namespace KingmakerFlight.RuntimeHarness
             flyer.Commands.Run(move);
             float maxCarrier = 0f, maxAboveGround = 0f;
             int frames = 0, withoutGround = 0;
+            bool finishedInLoop = false;
             void Sample()
             {
                 maxCarrier = Math.Max(maxCarrier, Math.Abs(flyer.FlyHeight));
                 float? ground = NativeProbe.GroundBelow(flyer.Position);
-                if (ground.HasValue) maxAboveGround = Math.Max(maxAboveGround, flyer.Position.y - ground.Value);
+                if (ground.HasValue) maxAboveGround = Math.Max(maxAboveGround, Math.Abs(flyer.Position.y - ground.Value)); // either side of the ground
                 else withoutGround++;
                 frames++;
             }
 
-            // Every frame of the move, the completion frame included, and once more after the settling wait.
+            // Every frame of the move, the completion frame included (it must be observed inside the loop), and once more
+            // after the settling wait.
             for (float w = 0f; w < 8f; w += Time.unscaledDeltaTime)
             {
                 Sample();
-                if (move.IsFinished) break;
+                if (move.IsFinished)
+                {
+                    finishedInLoop = true;
+                    break;
+                }
+
                 yield return null;
             }
 
@@ -254,11 +270,11 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 ["finished"] = move.IsFinished, ["result"] = move.Result.ToString(), ["commanded"] = HorizontalDistance(start, target), ["travelled"] = travelled,
                 ["toDestination"] = HorizontalDistance(flyer.Position, target), ["frames"] = frames, ["framesWithoutGround"] = withoutGround,
-                ["maxCarrier"] = maxCarrier, ["maxAboveGround"] = maxAboveGround, ["after"] = NativeProbe.Unit(flyer, product),
+                ["maxCarrier"] = maxCarrier, ["maxAbsAboveGround"] = maxAboveGround, ["finishedInLoop"] = finishedInLoop, ["after"] = NativeProbe.Unit(flyer, product),
             };
             into["groundMove"] = moved;
             Check("source play: after the lost-source landing the flyer walks at least 1 m on the ground (carrier 0 and on the ground every frame, arrived)",
-                move.IsFinished && move.Result == UnitCommand.ResultType.Success && travelled >= 1f && HorizontalDistance(flyer.Position, target) <= 0.45f
+                finishedInLoop && move.Result == UnitCommand.ResultType.Success && travelled >= 1f && HorizontalDistance(flyer.Position, target) <= 0.45f
                 && frames > 0 && withoutGround == 0 && maxCarrier == 0f && maxAboveGround < 0.2f && LandedState(flyer), moved);
         }
 

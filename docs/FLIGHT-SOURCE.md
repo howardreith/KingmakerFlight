@@ -69,8 +69,9 @@ start effect.
 - The ability applies the buff with no duration of its own, so the buff should last while the ability is on.
 - It is a class feature, not a spell effect, so a native dispel is not expected to remove it. PR 2 verifies this
   natively rather than assuming it.
-- It ends when the ability is toggled off, when its feature is lost, or when the native suppression system suppresses
-  it.
+- It ends when the ability is toggled off or its feature is lost. While the native suppression system suppresses it,
+  it stays installed but is not an eligible source (Flight ignores suppressed buffs); whether suppression ever removes
+  it was not traced.
 
 **Rules consequence.** If the native trace in PR 2 confirms the fields above, the PF1 Fly spell rules don't apply to
 this source:
