@@ -33,7 +33,7 @@ namespace KingmakerFlight.Core
     /// which has no toggle of its own. Each of the 13 toggled buffs is marked a class feature and applied with no duration of
     /// its own, and is not expected to be dispellable (S03-2 tests this natively; nothing here assumes it); the mutagen's
     /// duration and dispel behaviour were not traced. All 14 have exactly the same three-component
-    /// graph: +3 dodge AC against melee, immunity to difficult terrain and immunity to Ground-descriptor effects.
+    /// graph: +3 dodge AC against melee, immunity to difficult terrain and immunity to buffs with the Ground descriptor.
     /// <para>
     /// A buff counts as a source only by identity: its GUID, the canonical blueprint object it resolves to, and that
     /// object's exact component graph (<see cref="WingsGraph"/>). A similar name, a copied GUID on another object or a

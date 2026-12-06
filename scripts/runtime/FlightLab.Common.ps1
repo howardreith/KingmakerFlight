@@ -1441,8 +1441,19 @@ function Get-SourceSurveyProblems($Result) {
     }
     $candidates = Get-RawProperty $survey 'candidateFacts'
     if (-not ($candidates -is [int] -or $candidates -is [long]) -or $candidates -lt $script:WingsSourceGuids.Count) { $problems += "source survey: candidate facts '$candidates' were not recorded (at least $($script:WingsSourceGuids.Count) expected)" }
-    $flyerRace = Get-RawProperty (Get-RawProperty $survey 'flyer') 'race'
+    $flyer = Get-RawProperty $survey 'flyer'
+    $flyerRace = Get-RawProperty $flyer 'race'
     if (-not ($flyerRace -is [string]) -or [string]::IsNullOrEmpty($flyerRace)) { $problems += 'source survey: the flyer observation (race) was not recorded' }
+    foreach ($list in @('classes', 'features', 'buffs', 'activatable')) {
+        $value = Get-RawProperty $flyer $list
+        if ($null -eq $value -or $value -is [string] -or -not ($value -is [System.Collections.IList])) { $problems += "source survey: the flyer's $list were not recorded" }
+    }
+    $names = Get-RawProperty $survey 'candidateNames'
+    if ($null -eq $names -or -not ($names -is [System.Collections.IList])) { $problems += 'source survey: the candidate fact names were not recorded' }
+    else { foreach ($guid in $script:WingsSourceGuids) { if (-not (@($names) -ccontains $script:WingsSourceNames[$guid])) { $problems += "source survey: candidate $($script:WingsSourceNames[$guid]) was not recorded" } } }
+    # The stock fixture has no Wings: its active-source lookup must have completed and found none.
+    $flyerSource = Get-RawProperty $registry 'flyerActiveSource'
+    if (-not ($flyerSource -is [string]) -or $flyerSource -cne 'none') { $problems += "source survey: the flyer's active-source lookup reported '$flyerSource', expected a completed lookup with none" }
     foreach ($guid in $script:WingsSourceGuids) {
         $entry = @($sources | Where-Object { $g = Get-RawProperty $_ 'guid'; $g -is [string] -and $g -ceq $guid })
         if ($entry.Count -ne 1) { $problems += "source survey: $guid not reported exactly once as a string GUID"; continue }

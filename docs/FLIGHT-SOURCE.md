@@ -18,9 +18,9 @@ The evidence is the read-only native survey `s03-source-survey`.
 | Fly spell | No blueprint named Fly, Flight, Flying, Levitate, Overland or Hover. The only abilities named Fly are `FlyTest` (a debug ability using the one-shot `AbilityCustomFly` jump) and `FlyTrampleTest`. An offline name search of the blueprint asset agrees | Not found by name. The search is by name: a spell under an unrelated internal name, or one that grants Wings through its actions, would not be found. No evidence of one was seen |
 | `UnitCondition`, unit parts, creature flags | No flying, airborne or levitation state | No native carrier |
 | `UnitEntityData.FlyHeight` | A shared height used by jumps, pits and Flight | Height, not a source |
-| `Airborne` (feature `70cffb44…`) | Attack and damage bonuses with conditions; carried by 67 creature units | A creature trait, not a humanoid source |
+| `Airborne` (the one feature by that name, `70cffb44…`) | Attack and damage bonuses with conditions; granted directly (`AddFacts`) by 67 creature unit blueprints; the survey records any unit whose `AddFacts` could not be read | A creature trait, not a humanoid source |
 | `WingsAngel`, `WingsAngelBlack`, `WingsDiabolic`, `WingsMovanicDeva` | Creature wing buffs. All four add `SpellImmunityToSpellDescriptor`, and `WingsDiabolic` also adds `AddConditionImmunity` | Creature wings with a different graph; not recognized |
-| **`BuffWings*` (13) + `BuffWingsMutagen`** | Toggled by `AbilityWings*`, granted by `FeatureWings*` and the mutagen | **The flight source Flight recognizes** |
+| **`BuffWings*` (13) + `BuffWingsMutagen`** | The 13 are toggled by `AbilityWings*`, which `FeatureWings*` grant; `BuffWingsMutagen` has no toggle, and its grant and removal were not traced | **The flight source Flight recognizes** |
 | Gunslinger lab's Wings of Air (`KMG.ElementalRaces.Feats.WingsOfAir.Buff`) | Same three-component graph as the vanilla Wings | Another mod's identity: not a Flight dependency and not recognized |
 
 ## The Wings source
@@ -59,8 +59,8 @@ That example establishes neither the duration nor the dispel outcome for the oth
 
 The 13 toggled buffs and the mutagen's differ:
 - **Toggled buffs (13):** each is applied by its activatable ability, described below.
-- **`BuffWingsMutagen`:** has no toggle of its own. What applies and ends it (the alchemist's mutagen) was not traced by
-  this survey.
+- **`BuffWingsMutagen`:** has no toggle of its own; its grant and removal were not traced by this survey (by name it
+  belongs to the alchemist's Wings discovery).
 
 **Start (toggled buffs).** The activatable ability has the following settings:
 - Group `Wings`.
@@ -96,7 +96,7 @@ What happens when the source is lost is a separate decision, made in PR 2 and li
 | Duration and termination | Landing is a player command; automatic landings are free | PR 2: takeoff needs an active source, and losing it releases the unit for free without overwriting another height writer |
 | Fly spell: no concentration, gradual descent on expiry or dispel | Not applicable | Not applicable to the 13 toggled Wings as read from their fields (no duration, no spell origin). PR S03-2 played only `BuffWingsDraconicRed`: permanent while toggled on, and that instance survived one isolated Dispel Magic cast that removed the control buff. Neither establishes these properties for all fourteen. The mutagen's grant and lifetime were not traced. A later Fly source would need it |
 | Hovering, maneuverability, Fly skill | Not represented | Still not represented: a documented simplification, not a substitute skill |
-| Ground hazards | The airborne flyer is excluded from the pinned Grease area | Natively, the Wings buff already grants `Ground` immunity and `DifficultTerrain` immunity whether airborne or not. Altitude doesn't change that |
+| Ground hazards | The airborne flyer is excluded from the pinned Grease area (Sprint 01–02, separate from the source) | The Wings graph carries `BuffDescriptorImmunity(Ground)`, immunity to buffs with the `Ground` descriptor, and `AddConditionImmunity(DifficultTerrain)`, whether airborne or not. A Ground-tagged effect that deals damage without applying a buff is outside this evidence |
 | Melee defence | Reach by mechanics distance (airborne) | Natively, +3 dodge AC against melee comes from the buff, whatever the altitude |
 
 ## Scope

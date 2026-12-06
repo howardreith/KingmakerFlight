@@ -93,6 +93,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string ActiveFlightSource(UnitEntityData unit) => (string)Call("ActiveFlightSource", unit);
 
+        public string ActiveFlightSourceObservation(UnitEntityData unit) => (string)Call("ActiveFlightSourceObservation", unit);
+
         public string SourcedFlightOf(UnitEntityData unit) => (string)Call("SourcedFlightOf", unit);
 
         public long FlightSerialOf(UnitEntityData unit) => (long)Call("FlightSerialOf", unit);

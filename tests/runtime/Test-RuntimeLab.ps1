@@ -1790,7 +1790,9 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
                 savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
             [pscustomobject]@{ status = 'passed'; checks = $checks; teardown = [pscustomobject]@{ grounded = $true }; isolation = $isolation
-                sourceSurvey = [pscustomobject]@{ blueprintsScanned = $scanned; candidateFacts = 21; flyer = [pscustomobject]@{ race = 'Human' }; registry = [pscustomobject]@{ ready = $true; crossChecked = 14; sources = @($sources) } } }
+                sourceSurvey = [pscustomobject]@{ blueprintsScanned = $scanned; candidateFacts = 21; candidateNames = @($script:WingsSourceGuids | ForEach-Object { $script:WingsSourceNames[$_] })
+                    flyer = [pscustomobject]@{ race = 'Human'; classes = @('FighterClass 1'); features = @(); buffs = @(); activatable = @() }
+                    registry = [pscustomobject]@{ ready = $true; crossChecked = 14; flyerActiveSource = 'none'; sources = @($sources) } } }
         }
         $good = Get-RunVerdict 's03-source-survey' (New-Survey (New-Sources)) $ok $clean
         Assert-That $good.passed "the complete observation failed: $($good.problems -join '; ')"
@@ -1821,6 +1823,14 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That (-not (Get-RunVerdict 's03-source-survey' $noCandidates $ok $clean).passed) 'a survey without its candidate observation passed'
         $noFlyer = New-Survey (New-Sources); $noFlyer.sourceSurvey.PSObject.Properties.Remove('flyer')
         Assert-That (-not (Get-RunVerdict 's03-source-survey' $noFlyer $ok $clean).passed) 'a survey without its flyer observation passed'
+        foreach ($observed in @($null, 'BuffWingsDraconicRed', 'lookup failed')) {
+            $lookup = New-Survey (New-Sources); $lookup.sourceSurvey.registry.flyerActiveSource = $observed
+            Assert-That (-not (Get-RunVerdict 's03-source-survey' $lookup $ok $clean).passed) "a flyer active-source observation of '$observed' passed"
+        }
+        $noFeatures = New-Survey (New-Sources); $noFeatures.sourceSurvey.flyer.PSObject.Properties.Remove('features')
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $noFeatures $ok $clean).passed) 'a flyer observation without features passed'
+        $missingName = New-Survey (New-Sources); $missingName.sourceSurvey.candidateNames = @($missingName.sourceSurvey.candidateNames | Select-Object -Skip 1)
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $missingName $ok $clean).passed) 'candidate names missing a Wings buff passed'
         $subclass = New-Sources; $subclass[5].surveyExactType = $false
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $subclass) $ok $clean).passed) 'a same-named subclass of BlueprintBuff passed'
         $nullRow = New-Survey (New-Sources); $nullRow.sourceSurvey.registry.sources = @($nullRow.sourceSurvey.registry.sources) + @($null)
