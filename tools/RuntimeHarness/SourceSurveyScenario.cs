@@ -154,7 +154,8 @@ namespace KingmakerFlight.RuntimeHarness
                 ["displayName"] = SafeText(() => fact.Name),
                 ["description"] = SafeText(() => fact.Description),
                 ["fields"] = DumpFields(fact, 2),
-                ["components"] = new JArray(fact.ComponentsArray.Where(c => c != null).Select(c => new JObject
+                // Every component slot, a null one included (as "null", which no graph accepts).
+                ["components"] = new JArray(fact.ComponentsArray.Select(c => c == null ? new JObject { ["type"] = "null", ["fields"] = new JObject() } : new JObject
                 {
                     ["type"] = c.GetType().Name,
                     ["fields"] = DumpFields(c, 2),
