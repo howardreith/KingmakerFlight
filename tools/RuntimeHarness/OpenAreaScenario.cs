@@ -29,11 +29,13 @@ namespace KingmakerFlight.RuntimeHarness
 
         private static readonly string[][] OpenAreaCandidates =
         {
-            new[] { "TechnicLeagueSE01_Enter", "b87b76a28a2310f49b75cf1a3885113a" },
+            // Run 20261206T004247Z: TechnicLeagueSE01 opens a story dialog on arrival (dropped); the tutorial encounter
+            // arrives paused; the others reach ordinary play.
             new[] { "SE_TutorialEncounter_Enter", "62d101788f3e85145a2a2aa6114d1070" },
-            new[] { "ThornRiverCamp_Enter", "1ab738bc965352a479b68d1bd325c810" },
             new[] { "NettlesCrossing_Enter", "1bdd5112ad847fb4f9414a79ffb917b5" },
             new[] { "TradingPostRegionLair01_Enter", "48ad9104ccc7a524aa55b2ec7bf7ca43" },
+            new[] { "ThornRiverCamp_Enter", "1ab738bc965352a479b68d1bd325c810" },
+            new[] { "RadishPatch_Enter", "da26327d04fe8754498dbf2ac0985447" },
             new[] { "StagLordOldCamp_Enter", "871d6748f3404dd47bb16667a4915f4a" },
         };
 
@@ -41,7 +43,7 @@ namespace KingmakerFlight.RuntimeHarness
         private const float FootprintSpacing = 2f;
         private const float ColumnRadius = 3f;
         private const float HostileRadius = 40f;
-        private const float SpotSearchRadius = 30f;
+        private const float SpotSearchRadius = 45f;
         private const float SpotSearchStep = 5f;
 
         /// <summary>The qualified spot the open variants use (set by <see cref="EnterOpenArea"/>).</summary>
@@ -71,22 +73,23 @@ namespace KingmakerFlight.RuntimeHarness
                 }
 
                 entry["area"] = enter.Area.name;
-                if (Game.Instance.CurrentMode != GameModeType.Default)
-                {
-                    entry["outcome"] = "not attempted: the game is not in ordinary play (" + Game.Instance.CurrentMode + ")";
-                    break;
-                }
+                entry["modeBefore"] = Game.Instance.CurrentMode.ToString();
 
                 evidence.Event("open-area-load", new JObject { ["enterPoint"] = candidate[0], ["area"] = enter.Area.name });
                 Game.Instance.LoadArea(enter, AutoSaveMode.None);
                 bool loaded = false;
-                yield return WaitForArea(enter.Area, 180f, ok => loaded = ok);
+                var states = new JArray();
+                entry["states"] = states;
+                yield return WaitForArea(enter.Area, 90f, states, ok => loaded = ok);
                 entry["loaded"] = loaded;
                 entry["loadedArea"] = Game.Instance.CurrentlyLoadedArea?.name;
                 if (!loaded)
                 {
-                    entry["outcome"] = "did not reach ordinary play in the area";
-                    break; // a load that never settles leaves nothing safe to try next
+                    // The game's own area actions call LoadArea from dialogs and cutscenes too, so the next candidate is
+                    // still tried; a load still in progress is not interrupted.
+                    entry["outcome"] = "did not reach ordinary play in the area (" + Game.Instance.CurrentMode + ")";
+                    if (LoadingProcess.Instance == null || LoadingProcess.Instance.IsLoadingInProcess) break;
+                    continue;
                 }
 
                 OpenAreaRecord best = null;
@@ -108,7 +111,8 @@ namespace KingmakerFlight.RuntimeHarness
             var record = new JObject { ["candidates"] = tried, ["chosen"] = chosen?["enterPoint"], ["thresholds"] = new JObject
             {
                 ["footprintRadius"] = FootprintRadius, ["spacing"] = FootprintSpacing, ["maxGroundSpan"] = OpenAreaChecks.MaxGroundSpan,
-                ["maxNeighbourStep"] = OpenAreaChecks.MaxNeighbourStep, ["columnRadius"] = ColumnRadius, ["minColumnClearance"] = OpenAreaChecks.MinColumnClearance,
+                ["maxNeighbourStep"] = OpenAreaChecks.MaxNeighbourStep, ["maxUnwalkableFraction"] = OpenAreaChecks.MaxUnwalkableFraction, ["coreRadius"] = ColumnRadius,
+                ["maxCoreSpan"] = OpenAreaChecks.MaxCoreSpan, ["columnRadius"] = ColumnRadius, ["minColumnClearance"] = OpenAreaChecks.MinColumnClearance,
                 ["hostileRadius"] = HostileRadius,
             } };
             evidence.WriteJson("open-area.json", record);
@@ -141,13 +145,27 @@ namespace KingmakerFlight.RuntimeHarness
             yield return EnterOpenArea(flyer, ally, true);
         }
 
-        private static IEnumerator WaitForArea(BlueprintArea area, float timeout, Action<bool> done)
+        private static IEnumerator WaitForArea(BlueprintArea area, float timeout, JArray states, Action<bool> done)
         {
             float start = Time.realtimeSinceStartup;
             yield return new WaitForSecondsRealtime(1f);
             float ordinarySince = -1f;
+            float nextState = 0f;
             while (Time.realtimeSinceStartup - start < timeout)
             {
+                float elapsed = Time.realtimeSinceStartup - start;
+                if (elapsed >= nextState)
+                {
+                    nextState = elapsed + 3f;
+                    states.Add(new JObject
+                    {
+                        ["t"] = Math.Round(elapsed, 1), ["area"] = Game.Instance.CurrentlyLoadedArea?.name, ["mode"] = Game.Instance.CurrentMode.ToString(),
+                        ["loading"] = LoadingProcess.Instance?.IsLoadingInProcess, ["loadingScreen"] = LoadingProcess.Instance?.IsLoadingScreenActive,
+                        ["mainView"] = Game.Instance.Player?.MainCharacter.Value?.View != null, ["paused"] = Game.Instance.IsPaused,
+                        ["dialog"] = Game.Instance.DialogController?.Dialog?.name,
+                    });
+                }
+
                 bool ordinary = Game.Instance.CurrentlyLoadedArea == area && Game.Instance.Player?.MainCharacter.Value?.View != null && LoadingProcess.Instance != null
                     && !LoadingProcess.Instance.IsLoadingInProcess && !LoadingProcess.Instance.IsLoadingScreenActive && Game.Instance.CurrentMode == GameModeType.Default;
                 if (!ordinary) ordinarySince = -1f;
@@ -158,7 +176,8 @@ namespace KingmakerFlight.RuntimeHarness
                     yield break;
                 }
 
-                if (Game.Instance.IsPaused && Game.Instance.CurrentMode == GameModeType.Default) Game.Instance.IsPaused = false;
+                // Arrival may pause the game (the tutorial encounter does); the harness resumes it.
+                if (Game.Instance.IsPaused && (Game.Instance.CurrentMode == GameModeType.Default || Game.Instance.CurrentMode == GameModeType.Pause)) Game.Instance.IsPaused = false;
                 yield return null;
             }
 
@@ -205,14 +224,15 @@ namespace KingmakerFlight.RuntimeHarness
                 ["position"] = new JArray(bestSpot.x, bestSpot.y, bestSpot.z), ["fromParty"] = HorizontalDistance(party, bestSpot),
                 ["indoor"] = bestRecord.Indoor, ["ordinaryPlay"] = bestRecord.OrdinaryPlay, ["samples"] = bestRecord.Samples, ["expected"] = bestRecord.Expected,
                 ["missingGround"] = bestRecord.MissingGround, ["unwalkable"] = bestRecord.Unwalkable, ["groundSpan"] = bestRecord.GroundSpan,
-                ["maxNeighbourStep"] = bestRecord.MaxNeighbourStep, ["minColumnClearance"] = bestRecord.MinColumnClearance, ["hostilesNearby"] = bestRecord.HostilesNearby,
+                ["maxNeighbourStep"] = bestRecord.MaxNeighbourStep, ["coreSamples"] = bestRecord.CoreSamples, ["coreUnwalkable"] = bestRecord.CoreUnwalkable,
+                ["coreSpan"] = bestRecord.CoreSpan, ["minColumnClearance"] = bestRecord.MinColumnClearance, ["hostilesNearby"] = bestRecord.HostilesNearby,
                 ["enemiesInArea"] = enemies.Count, ["disqualification"] = OpenAreaChecks.Disqualification(bestRecord),
             };
             found(bestSpot, bestRecord, json);
         }
 
         private static float Penalty(OpenAreaRecord r) =>
-            (r.Indoor == true ? 100f : 0f) + r.MissingGround * 10f + r.Unwalkable * 5f + Math.Max(0f, (r.GroundSpan ?? 99f) - OpenAreaChecks.MaxGroundSpan) * 10f
+            (r.Indoor == true ? 100f : 0f) + r.MissingGround * 10f + r.Unwalkable * 2f + r.CoreUnwalkable * 20f + Math.Max(0f, (r.CoreSpan ?? 9f) - OpenAreaChecks.MaxCoreSpan) * 50f + Math.Max(0f, (r.GroundSpan ?? 99f) - OpenAreaChecks.MaxGroundSpan) * 10f
             + Math.Max(0f, (r.MaxNeighbourStep ?? 9f) - OpenAreaChecks.MaxNeighbourStep) * 20f + Math.Max(0f, OpenAreaChecks.MinColumnClearance - (r.MinColumnClearance ?? 0f)) * 2f
             + (r.HostilesNearby ?? 50) * 10f;
 
@@ -232,6 +252,7 @@ namespace KingmakerFlight.RuntimeHarness
                 OrdinaryPlay = Game.Instance.CurrentMode == GameModeType.Default,
             };
             float? minClearance = null;
+            var coreGrounds = new List<float>();
             for (int x = -n; x <= n; x++)
             {
                 for (int z = -n; z <= n; z++)
@@ -251,9 +272,13 @@ namespace KingmakerFlight.RuntimeHarness
                     grounds[(x, z)] = ground.Value;
                     NNInfo node = ObstacleAnalyzer.GetNearestNode(new Vector3(p.x, ground.Value, p.z));
                     Vector3 c = node.clampedPosition;
-                    if (node.node == null || !node.node.Walkable || new Vector2(c.x - p.x, c.z - p.z).magnitude > 0.3f) record.Unwalkable++;
+                    bool walkable = node.node != null && node.node.Walkable && new Vector2(c.x - p.x, c.z - p.z).magnitude <= 0.3f;
+                    if (!walkable) record.Unwalkable++;
                     if (offset.magnitude <= ColumnRadius)
                     {
+                        record.CoreSamples++;
+                        if (!walkable) record.CoreUnwalkable++;
+                        coreGrounds.Add(ground.Value);
                         Vector3 floor = new Vector3(p.x, ground.Value + 0.2f, p.z);
                         float clearance = Physics.RaycastAll(floor, Vector3.up, 60f, ~0, QueryTriggerInteraction.Ignore)
                             .Where(h => h.collider.GetComponentInParent<UnitEntityView>() == null).Select(h => h.distance + 0.2f).DefaultIfEmpty(60f).Min();
@@ -276,6 +301,7 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             record.MinColumnClearance = minClearance;
+            if (coreGrounds.Count > 0) record.CoreSpan = coreGrounds.Max() - coreGrounds.Min();
             record.HostilesNearby = enemies.Count(u => HorizontalDistance(u.Position, spot) <= HostileRadius);
             return record;
         }
