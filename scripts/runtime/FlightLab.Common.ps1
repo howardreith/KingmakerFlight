@@ -1561,9 +1561,9 @@ $script:RequiredChecks = @{
         'hover: the flyer is held at the lowest airborne altitude' = 1
         'hover: at 0.5 m the feet hang visibly clear of the floor' = 1; 'hover: the stance moves no mechanical height' = 1
         'hover: switching the stance off changes the legs but not the entity' = 1
-        'hover: travelling at 0.5 m the legs keep the stance' = 1
+        'hover: travelling 3 m out and back at 0.5 m the legs keep the stance in each direction' = 1
         'hover combat setup: a kobold warrior spawned beside the flyer' = 1; 'hover combat setup: native turn-based combat started' = 1
-        'hover combat: the stance changes neither the reach distance' = 1; 'hover combat: the flyer''s attack at 0.5 m completes' = 1
+        'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m completes' = 1
         'hover: after landing the flyer is on the ground in the ordinary stance' = 1; 'hover: the six review clips were recorded' = 1
     }
     's03-hover-open' = [ordered]@{
@@ -1573,9 +1573,9 @@ $script:RequiredChecks = @{
         'hover: the flyer is held at the lowest airborne altitude' = 1
         'hover: at 0.5 m the feet hang visibly clear of the floor' = 1; 'hover: the stance moves no mechanical height' = 1
         'hover: switching the stance off changes the legs but not the entity' = 1
-        'hover: travelling at 0.5 m the legs keep the stance' = 1
+        'hover: travelling 3 m out and back at 0.5 m the legs keep the stance in each direction' = 1
         'hover combat setup: a kobold warrior spawned beside the flyer' = 1; 'hover combat setup: native turn-based combat started' = 1
-        'hover combat: the stance changes neither the reach distance' = 1; 'hover combat: the flyer''s attack at 0.5 m completes' = 1
+        'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m completes' = 1
         'hover: after landing the flyer is on the ground in the ordinary stance' = 1; 'hover: the six review clips were recorded' = 1
     }
     's03-source-play' = [ordered]@{
