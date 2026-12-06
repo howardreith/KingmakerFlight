@@ -40,13 +40,19 @@ namespace KingmakerFlight.RuntimeHarness
         private AttackLog attackLog;
 
         /// <summary>
-        /// Every RuleAttackWithWeapon that fires (any initiator). A record is added only once it is complete, with the
-        /// weapon's kind, the engine's distance, the weapon's reach and the engine's sight test at that moment.
+        /// Every RuleAttackWithWeapon that fires (any initiator). Every received event is recorded, with the weapon's kind,
+        /// the engine's distance, the weapon's reach, the engine's sight test and each unit's height above the ground at
+        /// that moment. Each read is isolated (<see cref="ObservationReads"/>): one that throws leaves its field null and
+        /// marks the record incomplete (ObservationError), so an observer failure can never pass for "no attack" or for a
+        /// legal one.
         /// </summary>
         private sealed class AttackLog : IGlobalRulebookHandler<RuleAttackWithWeapon>
         {
             public readonly List<JObject> Attacks = new List<JObject>();
             public readonly List<AttackRuleRecord> Records = new List<AttackRuleRecord>();
+
+            /// <summary>Events received, counted before any read.</summary>
+            public int Received { get; private set; }
 
             public void OnEventAboutToTrigger(RuleAttackWithWeapon evt)
             {
@@ -54,48 +60,60 @@ namespace KingmakerFlight.RuntimeHarness
 
             public void OnEventDidTrigger(RuleAttackWithWeapon evt)
             {
-                try
+                Received++;
+                var reads = new ObservationReads();
+                var record = new AttackRuleRecord { Frame = Time.frameCount };
+                UnitEntityData initiator = reads.Read("initiator", () => evt.Initiator);
+                UnitEntityData target = reads.Read("target", () => evt.Target);
+                bool both = initiator != null && target != null;
+                record.InitiatorId = reads.Read("initiatorId", () => initiator?.UniqueId);
+                record.TargetId = reads.Read("targetId", () => target?.UniqueId);
+                record.Ranged = reads.Read("ranged", () => evt.Weapon?.Blueprint.IsRanged);
+                record.Hit = reads.Read("hit", () => evt.AttackRoll?.IsHit);
+                record.MechanicsDistance = reads.Read("mechanicsDistance", () => both ? GeometryUtils.MechanicsDistance(initiator.Position, target.Position) : (float?)null);
+                record.ReachRadius = reads.Read("reachRadius", () => ReachRadius(evt));
+                record.SightClear = reads.Read("sightClear", () => both ? !LineOfSightGeometry.Instance.HasObstacle(initiator.EyePosition, target.Position) : (bool?)null);
+                record.InitiatorY = reads.Read("initiatorY", () => initiator?.Position.y);
+                record.TargetY = reads.Read("targetY", () => target?.Position.y);
+                float? initiatorGround = reads.Read("initiatorGround", () => initiator != null ? NativeProbe.GroundBelow(initiator.Position) : null);
+                float? targetGround = reads.Read("targetGround", () => target != null ? NativeProbe.GroundBelow(target.Position) : null);
+                record.InitiatorAboveGround = record.InitiatorY - initiatorGround;
+                record.TargetAboveGround = record.TargetY - targetGround;
+                string weapon = reads.Read("weapon", () => evt.Weapon?.Blueprint.name);
+                float? initiatorFlyHeight = reads.Read("initiatorFlyHeight", () => initiator?.FlyHeight);
+                float? targetFlyHeight = reads.Read("targetFlyHeight", () => target?.FlyHeight);
+                float? initiatorViewY = reads.Read("initiatorViewY", () => initiator?.View != null ? initiator.View.transform.position.y : (float?)null);
+                float? targetViewY = reads.Read("targetViewY", () => target?.View != null ? target.View.transform.position.y : (float?)null);
+                string initiatorName = reads.Read("initiatorName", () => initiator?.CharacterName);
+                string targetName = reads.Read("targetName", () => target?.CharacterName);
+                record.ObservationError = reads.Errors;
+                Records.Add(record);
+                Attacks.Add(new JObject
                 {
-                    UnitEntityData initiator = evt.Initiator, target = evt.Target;
-                    var record = new AttackRuleRecord
-                    {
-                        InitiatorId = initiator?.UniqueId,
-                        TargetId = target?.UniqueId,
-                        Ranged = evt.Weapon?.Blueprint.IsRanged,
-                        Hit = evt.AttackRoll?.IsHit,
-                        MechanicsDistance = initiator != null && target != null ? GeometryUtils.MechanicsDistance(initiator.Position, target.Position) : (float?)null,
-                        ReachRadius = ReachRadius(evt),
-                        SightClear = initiator != null && target != null ? !LineOfSightGeometry.Instance.HasObstacle(initiator.EyePosition, target.Position) : (bool?)null,
-                        InitiatorY = initiator?.Position.y,
-                        TargetY = target?.Position.y,
-                        Frame = Time.frameCount,
-                    };
-                    var json = new JObject
-                    {
-                        ["initiator"] = initiator?.CharacterName,
-                        ["initiatorId"] = record.InitiatorId,
-                        ["target"] = target?.CharacterName,
-                        ["targetId"] = record.TargetId,
-                        ["weapon"] = evt.Weapon?.Blueprint.name,
-                        ["ranged"] = record.Ranged,
-                        ["hit"] = record.Hit,
-                        ["mechanicsDistance"] = record.MechanicsDistance,
-                        ["reachRadius"] = record.ReachRadius,
-                        ["sightClear"] = record.SightClear,
-                        ["initiatorY"] = record.InitiatorY,
-                        ["targetY"] = record.TargetY,
-                        ["initiatorFlyHeight"] = initiator?.FlyHeight,
-                        ["targetFlyHeight"] = target?.FlyHeight,
-                        ["initiatorViewY"] = initiator?.View != null ? initiator.View.transform.position.y : (float?)null,
-                        ["initiatorGround"] = initiator != null ? NativeProbe.GroundBelow(initiator.Position) : null,
-                        ["frame"] = record.Frame,
-                    };
-                    Records.Add(record);
-                    Attacks.Add(json);
-                }
-                catch (Exception)
-                {
-                }
+                    ["initiator"] = initiatorName,
+                    ["initiatorId"] = record.InitiatorId,
+                    ["target"] = targetName,
+                    ["targetId"] = record.TargetId,
+                    ["weapon"] = weapon,
+                    ["ranged"] = record.Ranged,
+                    ["hit"] = record.Hit,
+                    ["mechanicsDistance"] = record.MechanicsDistance,
+                    ["reachRadius"] = record.ReachRadius,
+                    ["sightClear"] = record.SightClear,
+                    ["initiatorY"] = record.InitiatorY,
+                    ["targetY"] = record.TargetY,
+                    ["initiatorFlyHeight"] = initiatorFlyHeight,
+                    ["targetFlyHeight"] = targetFlyHeight,
+                    ["initiatorViewY"] = initiatorViewY,
+                    ["targetViewY"] = targetViewY,
+                    ["initiatorGround"] = initiatorGround,
+                    ["targetGround"] = targetGround,
+                    ["initiatorAboveGround"] = record.InitiatorAboveGround,
+                    ["targetAboveGround"] = record.TargetAboveGround,
+                    ["complete"] = record.Complete,
+                    ["observationError"] = record.ObservationError,
+                    ["frame"] = record.Frame,
+                });
             }
 
             /// <summary>
@@ -258,7 +276,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// One attack command issued by the harness and observed to its end. The record keeps the attack rules and the
         /// product's refusals seen while it ran, and the attacker's horizontal displacement sampled every frame.
         /// </summary>
-        private IEnumerator Attack(UnitEntityData attacker, UnitEntityData target, bool expectRanged, string label, JObject into, Action<AttackAttempt> observed = null)
+        private IEnumerator Attack(UnitEntityData attacker, UnitEntityData target, bool expectRanged, string label, JObject into, Action<AttackAttempt> observed, UnitEntityData flyer, float flyerAltitude)
         {
             int ruleIndex = attackLog.Records.Count;
             int refusalCount = product.AttackRefusalLog.Length;
@@ -287,6 +305,8 @@ namespace KingmakerFlight.RuntimeHarness
                 TargetId = target.UniqueId,
                 CommandId = commandId,
                 ExpectRanged = expectRanged,
+                FlyerId = flyer?.UniqueId,
+                FlyerAltitude = flyerAltitude,
                 Finished = command.IsFinished,
                 Result = command.Result.ToString(),
                 Rules = attackLog.Records.Skip(ruleIndex).ToList(),
@@ -301,6 +321,9 @@ namespace KingmakerFlight.RuntimeHarness
                 ["targetId"] = attempt.TargetId,
                 ["commandId"] = commandId,
                 ["expectRanged"] = expectRanged,
+                ["flyerId"] = attempt.FlyerId,
+                ["intendedFlyerAltitude"] = flyerAltitude,
+                ["eventsReceived"] = attackLog.Received,
                 ["attackerFlyHeight"] = attacker.FlyHeight,
                 ["targetFlyHeight"] = target.FlyHeight,
                 ["heightDifference"] = target.Position.y - attacker.Position.y,
@@ -327,6 +350,8 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 EventBus.Unsubscribe(attackLog);
                 record["attackRulesRecorded"] = attackLog.Attacks.Count;
+                record["attackEventsReceived"] = attackLog.Received;
+                record["attackRecordsIncomplete"] = attackLog.Records.Count(r => !r.Complete);
             }
 
             int destroyed = 0;

@@ -110,7 +110,8 @@ namespace KingmakerFlight.RuntimeHarness
                     UnitEntityData target = role == ReachRole.Flyer ? melee : flyer;
                     bool expectRanged = role == ReachRole.Ranged;
                     AttackAttempt attempt = null;
-                    yield return Attack(attacker, target, expectRanged, next.Value.ToString(), cases, a => attempt = a);
+                    float intended = progress.Raised ? ReachAltitudeOut : ReachAltitudeIn;
+                    yield return Attack(attacker, target, expectRanged, next.Value.ToString(), cases, a => attempt = a, flyer, intended);
                     attempts[next.Value] = attempt;
                     progress.Record(next.Value);
                 }
