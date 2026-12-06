@@ -30,11 +30,12 @@ namespace KingmakerFlight.RuntimeHarness
         private static readonly string[][] OpenAreaCandidates =
         {
             // Run 20261206T004247Z: TechnicLeagueSE01 opens a story dialog on arrival (dropped); the tutorial encounter
-            // arrives paused; the others reach ordinary play.
+            // arrives paused; the others reach ordinary play. ThornRiverCamp first: it had the qualified spot in run
+            // 20261206T005014Z (the camp NPC near that spot disqualifies it now, so the search reaches further).
+            new[] { "ThornRiverCamp_Enter", "1ab738bc965352a479b68d1bd325c810" },
             new[] { "SE_TutorialEncounter_Enter", "62d101788f3e85145a2a2aa6114d1070" },
             new[] { "NettlesCrossing_Enter", "1bdd5112ad847fb4f9414a79ffb917b5" },
             new[] { "TradingPostRegionLair01_Enter", "48ad9104ccc7a524aa55b2ec7bf7ca43" },
-            new[] { "ThornRiverCamp_Enter", "1ab738bc965352a479b68d1bd325c810" },
             new[] { "RadishPatch_Enter", "da26327d04fe8754498dbf2ac0985447" },
             new[] { "StagLordOldCamp_Enter", "871d6748f3404dd47bb16667a4915f4a" },
         };
@@ -43,7 +44,7 @@ namespace KingmakerFlight.RuntimeHarness
         private const float FootprintSpacing = 2f;
         private const float ColumnRadius = 3f;
         private const float HostileRadius = 40f;
-        private const float SpotSearchRadius = 45f;
+        private const float SpotSearchRadius = 80f;
         private const float SpotSearchStep = 5f;
 
         /// <summary>The qualified spot the open variants use (set by <see cref="EnterOpenArea"/>).</summary>
@@ -197,6 +198,7 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 bestSpot = party;
             float bestScore = float.MaxValue;
             int steps = Mathf.RoundToInt(SpotSearchRadius / SpotSearchStep);
+            int searched = 0;
             for (int i = -steps; i <= steps; i++)
             {
                 for (int k = -steps; k <= steps; k++)
@@ -217,7 +219,7 @@ namespace KingmakerFlight.RuntimeHarness
                         bestSpot = spot;
                     }
 
-                    yield return null;
+                    if (++searched % 4 == 0) yield return null;
                 }
             }
 
