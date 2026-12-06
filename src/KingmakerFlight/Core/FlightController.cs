@@ -430,10 +430,14 @@ namespace KingmakerFlight.Core
             return true;
         }
 
-        /// <summary>An outstanding uncertain restore whose ground store reached the carrier (a later restore settles it once).</summary>
+        /// <summary>
+        /// An outstanding uncertain restore whose own ground store reached the carrier (a later restore settles it once): only
+        /// Flight's confirmed ownership counts. A ground value another writer stored (any observed foreign write) is not
+        /// Flight's, and the release then yields to it as usual.
+        /// </summary>
         private static bool GroundStoreTookEffect(FlightRecord record)
         {
-            if (!record.UnknownWrite.HasValue || record.UnknownWrite.Value != record.Baseline) return false;
+            if (!record.UnknownWrite.HasValue || record.UnknownWrite.Value != record.Baseline || record.ForeignWriteSeen.HasValue) return false;
             try { return record.Body.NativeHeight == record.Baseline; }
             catch (Exception) { return false; }
         }
