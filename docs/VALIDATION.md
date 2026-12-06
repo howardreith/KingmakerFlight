@@ -175,6 +175,21 @@ identity, restoration) into the gate log.
   within 0.15 m of the carrier height, carrier unchanged, owned throughout, stopped near its target), descent to the
   0.5 m minimum and the refusal below it, landing and a grounded move afterwards; stills `b01-before` ... `b05-landed`
   are required. Combat restriction and non-party refusal are offline-tested only.
+- **S02 encounter scenarios** (Sprint 2, native turn-based combat). `s02-survey` is read-only: it records the
+  loaded area and how open it is around the party, the turn-based setting, the party's weapons and speeds, and the
+  identities of the candidate enemy and ground-hazard blueprints. `s02-reach` spawns a kobold melee warrior 1.2 m from
+  the flyer and a kobold ranged fighter about 9 m away, with their AI paused so the harness issues each attack on the
+  attacker's own turn. The flyer takes off to 3 m before combat; turn-based combat must start with it still airborne.
+  Six named cases run in any initiative order (`ReachProgress`): the three low cases at 3 m, then the flyer's climb to
+  5 m on its own turn (accepted and measured), then the three high cases.
+  - **Made:** the command finished and a complete attack rule of that attacker on that target fired, with the expected
+    weapon kind and within the weapon's reach by the engine's distance. A miss on the dice is still an attack.
+  - **Refused:** exactly one product refusal for that attacker, target and command object, no attack rule of the pair,
+    the command interrupted, and under 0.1 m of horizontal movement sampled every frame of the command.
+  - **Expected outcomes:** at 3 m all three attacks are made; at 5 m both melee attacks are refused and the ranged
+    attack is still made. The party flyer's refusal must appear on the player's display; the enemy's must not.
+
+  The encounter (enemies, raised hit points, the turn-based setting) is removed at teardown.
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.

@@ -1434,6 +1434,36 @@ $script:RequiredChecks = @{
         'product loaded and enabled' = 1; 'fixture: two melee-armed pregenerated characters' = 1; 'fixture: new game entered ordinary play' = 1
         'fixture: two melee-armed humanoids in the party' = 1; 'fixture: one manual save written inside the run profile' = 1
     }
+    's02-survey' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'survey: area recorded' = 1; 'survey: turn-based setting readable' = 1
+        'survey: kobold melee and ranged candidates found' = 1; 'survey: a cylinder ground-hazard area candidate found' = 1
+    }
+    's02-reach' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'product attack reach guard ready' = 1; 'reach setup: kobold melee warrior and ranged fighter spawned' = 1
+        'reach setup: native turn-based combat started with the flyer still airborne at 3 m' = 1
+        'reach: the flyer at 3 m makes its melee attack' = 1; 'reach: the grounded warrior makes its melee attack on the flyer at 3 m' = 1
+        'reach: the ranged fighter makes its ranged attack on the flyer at 3 m' = 1; 'reach: the climb to 5 m on the flyer''s own turn' = 1
+        'reach: the flyer''s melee attack from 5 m is refused' = 1; 'reach: the grounded warrior''s melee attack on the flyer at 5 m is refused' = 1
+        'reach: the ranged fighter''s ranged attack on the flyer at 5 m is made' = 1; 'reach: the flyer stayed airborne' = 1
+        'reach: the player''s display tells why the party flyer''s melee attack stopped' = 1; 'reach: the enemy''s refused attack is not shown to the player' = 1
+    }
+    's02-reach-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'product attack reach guard ready' = 1; 'reach setup: kobold melee warrior and ranged fighter spawned' = 1
+        'reach setup: native turn-based combat started with the flyer still airborne at 3 m' = 1
+        'reach: the flyer at 3 m makes its melee attack' = 1; 'reach: the grounded warrior makes its melee attack on the flyer at 3 m' = 1
+        'reach: the ranged fighter makes its ranged attack on the flyer at 3 m' = 1; 'reach: the climb to 5 m on the flyer''s own turn' = 1
+        'reach: the flyer''s melee attack from 5 m is refused' = 1; 'reach: the grounded warrior''s melee attack on the flyer at 5 m is refused' = 1
+        'reach: the ranged fighter''s ranged attack on the flyer at 5 m is made' = 1; 'reach: the flyer stayed airborne' = 1
+        'reach: the player''s display tells why the party flyer''s melee attack stopped' = 1; 'reach: the enemy''s refused attack is not shown to the player' = 1
+    }
+    's02-open-survey' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+    }
     's01b-controls' = [ordered]@{
         'product carrier write hook ready' = 1
         'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'controls setup: only the flyer is selected' = 1
@@ -1608,6 +1638,12 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
         }
         elseif ($Scenario -eq 's00-make-fixture') {
             # A tool run: it needs its own checks and a grounded teardown, not the elevation evidence.
+            if ($status -ne 'passed') { $problems += "scenario status '$status'" }
+            if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
+        }
+        elseif ($Scenario -like 's02-*') {
+            # S02 encounter scenarios: their own required checks, a grounded teardown and no failed window input; no
+            # elevation stills or writer-stage certification (each scenario certifies its own observations by checks).
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }

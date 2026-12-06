@@ -1,0 +1,256 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>One attack rule (RuleAttackWithWeapon) as it fired, with the geometry the engine used at that moment.</summary>
+    public sealed class AttackRuleRecord
+    {
+        public string InitiatorId;
+        public string TargetId;
+
+        /// <summary>The weapon's kind; null when the event carried no weapon (an incomplete record).</summary>
+        public bool? Ranged;
+
+        /// <summary>The attack roll's outcome; a miss on the dice is still an attack.</summary>
+        public bool? Hit;
+
+        /// <summary>GeometryUtils.MechanicsDistance between the two units when the rule fired.</summary>
+        public float? MechanicsDistance;
+
+        /// <summary>The command's approach radius for this weapon (both corpulences plus the weapon's attack range).</summary>
+        public float? ReachRadius;
+
+        /// <summary>The engine's own sight test from the attacker's eye to the target (no blocker).</summary>
+        public bool? SightClear;
+
+        public float? InitiatorY;
+        public float? TargetY;
+        public int Frame;
+
+        /// <summary>A record with everything a legality verdict needs.</summary>
+        public bool Complete => InitiatorId != null && TargetId != null && Ranged.HasValue && MechanicsDistance.HasValue && ReachRadius.HasValue;
+    }
+
+    /// <summary>One attack the product refused for vertical reach, identified by both units and the command.</summary>
+    public sealed class RefusalRecord
+    {
+        public string AttackerId;
+        public string TargetId;
+        public int CommandId;
+        public bool PlayerIssued;
+        public string Reason;
+    }
+
+    /// <summary>One attack command the harness issued, with everything observed while it ran.</summary>
+    public sealed class AttackAttempt
+    {
+        public string AttackerId;
+        public string TargetId;
+        public int CommandId;
+
+        /// <summary>Whether the attempt is meant to use a ranged weapon (true) or a melee weapon (false).</summary>
+        public bool ExpectRanged;
+
+        public bool Finished;
+        public string Result;
+
+        /// <summary>Attack rules that fired while the command ran.</summary>
+        public List<AttackRuleRecord> Rules = new List<AttackRuleRecord>();
+
+        /// <summary>Reach refusals recorded while the command ran (any attacker).</summary>
+        public List<RefusalRecord> Refusals = new List<RefusalRecord>();
+
+        /// <summary>The attacker's largest horizontal distance from its start position, sampled every frame of the command.</summary>
+        public float? MaxHorizontalDisplacement;
+    }
+
+    /// <summary>
+    /// Verdicts for the S02 encounter scenarios, kept free of game types so the offline suite can show that incomplete
+    /// or unrelated evidence is rejected. Every verdict requires a measurement; a missing one is unproven, never a pass.
+    /// </summary>
+    public static class EncounterChecks
+    {
+        /// <summary>The rules that belong to this attempt: the same attacker and target.</summary>
+        public static IEnumerable<AttackRuleRecord> Matching(AttackAttempt attempt) =>
+            attempt?.Rules?.Where(r => r != null && r.InitiatorId == attempt.AttackerId && r.TargetId == attempt.TargetId) ?? Enumerable.Empty<AttackRuleRecord>();
+
+        /// <summary>The product's refusals that belong to this attempt: the same attacker, target and command.</summary>
+        public static IEnumerable<RefusalRecord> MatchingRefusals(AttackAttempt attempt) =>
+            attempt?.Refusals?.Where(r => r != null && r.AttackerId == attempt.AttackerId && r.TargetId == attempt.TargetId && r.CommandId == attempt.CommandId)
+            ?? Enumerable.Empty<RefusalRecord>();
+
+        /// <summary>
+        /// A legal attack was made: the command finished, at least one complete attack rule of this attacker on this
+        /// target fired with the expected weapon kind and within the weapon's reach by the engine's distance, and the
+        /// product refused nothing for this command. Hit or miss does not matter.
+        /// </summary>
+        public static bool AttackMade(AttackAttempt attempt)
+        {
+            if (attempt == null || !attempt.Finished || MatchingRefusals(attempt).Any()) return false;
+            return Matching(attempt).Any(r => r.Complete && r.Ranged == attempt.ExpectRanged && r.MechanicsDistance.Value <= r.ReachRadius.Value + 1e-3f);
+        }
+
+        /// <summary>
+        /// A melee attack the product refused: one refusal for this attacker, target and command, no attack rule of
+        /// this pair, the command ended interrupted, and the attacker never moved further than the tolerance (sampled
+        /// every frame of the command). A missing displacement measurement is not a pass.
+        /// </summary>
+        public static bool MeleeRefused(AttackAttempt attempt, float tolerance)
+        {
+            if (attempt == null || attempt.ExpectRanged || !attempt.Finished || attempt.Result != "Interrupt") return false;
+            if (MatchingRefusals(attempt).Count() != 1 || Matching(attempt).Any()) return false;
+            return attempt.MaxHorizontalDisplacement.HasValue && attempt.MaxHorizontalDisplacement.Value < tolerance;
+        }
+    }
+
+    /// <summary>The six named reach cases of s02-reach.</summary>
+    public enum ReachCase
+    {
+        FlyerMeleeLow,
+        WarriorMeleeLow,
+        RangedLow,
+        FlyerMeleeHigh,
+        WarriorMeleeHigh,
+        RangedHigh,
+    }
+
+    public enum ReachRole
+    {
+        Flyer,
+        Warrior,
+        Ranged,
+        Other,
+    }
+
+    /// <summary>
+    /// The progression of s02-reach whatever the initiative order. At the low altitude each attacker makes its case on
+    /// its own turn. The flyer climbs only on its own turn after all three low cases are recorded, and the high cases
+    /// count only once that climb was accepted and measured. The scenario is complete only when all six named cases are
+    /// recorded; other recorded data never stands in for a case.
+    /// </summary>
+    public sealed class ReachProgress
+    {
+        private readonly HashSet<ReachCase> recorded = new HashSet<ReachCase>();
+
+        /// <summary>The climb to the high altitude was accepted and measured.</summary>
+        public bool Raised { get; private set; }
+
+        public bool LowComplete => recorded.Contains(ReachCase.FlyerMeleeLow) && recorded.Contains(ReachCase.WarriorMeleeLow) && recorded.Contains(ReachCase.RangedLow);
+
+        public bool Complete => Enum.GetValues(typeof(ReachCase)).Cast<ReachCase>().All(recorded.Contains);
+
+        public bool Has(ReachCase reachCase) => recorded.Contains(reachCase);
+
+        /// <summary>Whether the flyer must climb now, on its own turn, before its high case.</summary>
+        public bool ClimbDue(ReachRole role) => role == ReachRole.Flyer && LowComplete && !Raised;
+
+        /// <summary>The case this unit makes on its turn now, or null when it has nothing to do yet.</summary>
+        public ReachCase? Next(ReachRole role)
+        {
+            if (!LowComplete)
+            {
+                ReachCase low = role == ReachRole.Flyer ? ReachCase.FlyerMeleeLow : role == ReachRole.Warrior ? ReachCase.WarriorMeleeLow : ReachCase.RangedLow;
+                return role != ReachRole.Other && !recorded.Contains(low) ? low : (ReachCase?)null;
+            }
+
+            if (!Raised) return role == ReachRole.Flyer ? ReachCase.FlyerMeleeHigh : (ReachCase?)null; // the flyer climbs first
+            ReachCase high = role == ReachRole.Flyer ? ReachCase.FlyerMeleeHigh : role == ReachRole.Warrior ? ReachCase.WarriorMeleeHigh : ReachCase.RangedHigh;
+            return role != ReachRole.Other && !recorded.Contains(high) ? high : (ReachCase?)null;
+        }
+
+        /// <summary>Records the accepted, measured climb (only after the low cases).</summary>
+        public void MarkRaised()
+        {
+            if (!LowComplete) throw new InvalidOperationException("the climb comes after the three low cases");
+            Raised = true;
+        }
+
+        /// <summary>Records a case that was attempted (its verdict is decided separately). High cases need the climb.</summary>
+        public void Record(ReachCase reachCase)
+        {
+            bool high = reachCase >= ReachCase.FlyerMeleeHigh;
+            if (high && !Raised) throw new InvalidOperationException("a high case before the accepted climb");
+            if (!high && Raised) throw new InvalidOperationException("a low case after the climb");
+            recorded.Add(reachCase);
+        }
+    }
+
+    /// <summary>One candidate spot for the encounter in a loaded area, as the harness measured it.</summary>
+    public sealed class OpenAreaRecord
+    {
+        public string Area;
+        public bool? Indoor;
+
+        /// <summary>The game stayed in ordinary play (no dialog, cutscene or loading) after the area loaded.</summary>
+        public bool OrdinaryPlay;
+
+        /// <summary>Footprint samples measured, of those expected (a circle around the spot).</summary>
+        public int Samples;
+        public int Expected;
+        public int MissingGround;
+
+        /// <summary>Samples whose nearest walkable navigation point is not at the sample (a wall, water, a cliff).</summary>
+        public int Unwalkable;
+
+        public float? GroundSpan;
+
+        /// <summary>The largest ground step between neighbouring samples (2 m apart).</summary>
+        public float? MaxNeighbourStep;
+
+        /// <summary>The core: the samples within 3 m of the spot, where the flyer and the melee warrior stand.</summary>
+        public int CoreSamples;
+        public int CoreUnwalkable;
+        public float? CoreSpan;
+
+        /// <summary>The lowest overhead clearance over the flyer's column (the samples within 3 m of the spot).</summary>
+        public float? MinColumnClearance;
+
+        /// <summary>Living enemies of the party within the hostile radius, before anything is spawned.</summary>
+        public int? HostilesNearby;
+
+        /// <summary>
+        /// Any other living unit (not in the party) within the same radius: a neutral NPC there may join the combat
+        /// (run 20261206T005857Z: a camp NPC was attacked by the spawned ranged enemy).
+        /// </summary>
+        public int? OthersNearby;
+    }
+
+    /// <summary>
+    /// What "a qualified open area" means for the S02 scenarios: outdoors and in ordinary play; a fully measured
+    /// footprint (radius 11 m, every encounter unit inside it) with ground everywhere, gentle natural terrain (span and
+    /// neighbour step) and almost all of it walkable; a level, fully walkable core within 3 m of the spot, where the flyer
+    /// and the melee warrior stand and the reach rule is claimed (level terrain only); open sky over the flyer's column
+    /// well above its highest test altitude; and no enemy or other non-party unit nearby before the encounter is spawned.
+    /// </summary>
+    public static class OpenAreaChecks
+    {
+        public const float MaxGroundSpan = 1.5f;
+        public const float MaxNeighbourStep = 0.5f;
+        public const float MaxUnwalkableFraction = 0.05f;
+        public const float MaxCoreSpan = 0.3f;
+        public const float MinColumnClearance = 10f;
+
+        public static string Disqualification(OpenAreaRecord r)
+        {
+            if (r == null) return "not measured";
+            if (r.Indoor != false) return r.Indoor == true ? "indoor" : "indoor flag unknown";
+            if (!r.OrdinaryPlay) return "not in ordinary play after loading";
+            if (r.Expected <= 0 || r.Samples < r.Expected) return "footprint not fully measured";
+            if (r.MissingGround > 0) return "ground missing under " + r.MissingGround + " samples";
+            if (r.CoreSamples <= 0) return "core not measured";
+            if (r.CoreUnwalkable > 0) return r.CoreUnwalkable + " core samples not walkable";
+            if (r.Unwalkable > MaxUnwalkableFraction * r.Expected) return r.Unwalkable + " samples not walkable (more than " + MaxUnwalkableFraction * 100f + "%)";
+            if (!r.CoreSpan.HasValue || r.CoreSpan.Value > MaxCoreSpan) return "core span unmeasured or above " + MaxCoreSpan + " m";
+            if (!r.GroundSpan.HasValue || r.GroundSpan.Value > MaxGroundSpan) return "ground span unmeasured or above " + MaxGroundSpan + " m";
+            if (!r.MaxNeighbourStep.HasValue || r.MaxNeighbourStep.Value > MaxNeighbourStep) return "neighbour step unmeasured or above " + MaxNeighbourStep + " m";
+            if (!r.MinColumnClearance.HasValue || r.MinColumnClearance.Value < MinColumnClearance) return "overhead clearance unmeasured or below " + MinColumnClearance + " m";
+            if (!r.HostilesNearby.HasValue || r.HostilesNearby.Value > 0) return r.HostilesNearby.HasValue ? r.HostilesNearby + " enemies nearby" : "enemies nearby unknown";
+            if (!r.OthersNearby.HasValue || r.OthersNearby.Value > 0) return r.OthersNearby.HasValue ? r.OthersNearby + " other units nearby" : "other units nearby unknown";
+            return null;
+        }
+
+        public static bool Qualified(OpenAreaRecord r) => Disqualification(r) == null;
+    }
+}

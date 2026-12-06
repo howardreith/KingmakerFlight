@@ -145,6 +145,33 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (request.Scenario == "s02-open-survey")
+            {
+                yield return OpenSurvey(flyer, ally);
+                yield break;
+            }
+
+            // The "-open" variants run the same scenario in a qualified open area (OpenAreaScenario).
+            string scenario = BaseScenario(request.Scenario);
+            if (IsOpenVariant(request.Scenario))
+            {
+                yield return EnterOpenArea(flyer, ally, false);
+                if (!openSpot.HasValue) yield break;
+                result["openEnvironment"] = Environment(flyer, ally);
+            }
+
+            if (scenario == "s02-survey")
+            {
+                yield return Survey(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s02-reach")
+            {
+                yield return Reach(flyer, ally);
+                yield break;
+            }
+
             if (request.Scenario == "s01b-controls")
             {
                 yield return Controls(flyer, ally);
@@ -404,6 +431,10 @@ namespace KingmakerFlight.RuntimeHarness
             Attempt(record, "removeHarnessPitPart", () => record["harnessPitPartRemoved"] = RemoveHarnessPitPart());
             // The product's release of the participant is always attempted (a no-op when the product holds nothing; after
             // the product was unloaded it has no controller and returns false).
+            // The S02 encounter (spawned enemies, raised hit points, the turn-based setting) is removed before the
+            // product's landing, so combat ends and the landing is an ordinary one.
+            Attempt(record, "removeEncounter", () => record["encounter"] = RemoveEncounter());
+            Attempt(record, "restoreBystanders", () => record["bystandersRestored"] = RestoreBystanders());
             if (product != null && flyer != null) Attempt(record, "productLanding", () => record["productLanded"] = product.Land(flyer));
             record["unloaded"] = unloaded;
             record["unloadAttempted"] = unloadAttempted;
