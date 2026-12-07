@@ -24,10 +24,14 @@ namespace KingmakerFlight.Tests
         public bool CanPlace => Exists && InScene && HasView;
         private float nativeHeight;
 
+        /// <summary>Runs inside every carrier read, before it returns (a getter hook of another component).</summary>
+        public System.Action OnRead { get; set; }
+
         public float NativeHeight
         {
             get
             {
+                OnRead?.Invoke();
                 if (FailReads > 0)
                 {
                     FailReads--;

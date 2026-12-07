@@ -354,7 +354,27 @@ namespace KingmakerFlight.Core
         /// (another writer's hook calling back into Flight), so it can never act on, or consume the latch of, a flight the
         /// outer operation is still completing.
         /// </summary>
-        private T Command<T>(Func<T> operation, T refused) => operationDepth > 0 ? refused : Guard(operation);
+        private T Command<T>(Func<T> operation, T refused)
+        {
+            if (operationDepth > 0) return refused;
+            T result = Guard(operation);
+            // A release pass requested from inside the operation (another writer's hook disabling or unloading Flight) runs
+            // now that it has unwound.
+            if (queuedRelease.HasValue)
+            {
+                ReleaseReason reason = queuedRelease.Value;
+                queuedRelease = null;
+                Guard(() => ReleaseRecords(reason));
+            }
+
+            return result;
+        }
+
+        /// <summary>A release pass requested while an operation was under way, run when it unwinds.</summary>
+        private ReleaseReason? queuedRelease;
+
+        /// <summary>One of Flight's operations is under way (a command issued now would be refused).</summary>
+        public bool Busy => operationDepth > 0;
 
         /// <summary>The refusal of a command issued from inside another Flight operation.</summary>
         public const string NestedCommand = "another Flight operation is in progress";
@@ -408,6 +428,7 @@ namespace KingmakerFlight.Core
             // The carrier reads back exactly what was written: any value but an exact zero, however small, is another
             // writer's height (and NaN is never ground).
             if (!(baseline == 0f)) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
+            if (queuedRelease.HasValue) return ReleasedDuring; // Flight was disabled or unloaded while this takeoff was preparing
             var record = new FlightRecord(body, baseline) { Source = source };
             owned[body.Id] = record;
             if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "takeoff");
@@ -518,8 +539,24 @@ namespace KingmakerFlight.Core
 
         private bool HandleSourceLost(FlightRecord record)
         {
+            // A loss latched earlier keeps its first observation: consumed here instead of a new reading.
+            bool latched = record.SourceLossLatched;
+            bool? observed = record.LatchedGroundStore;
             record.SourceLossLatched = false;
             record.Source = null; // handled once
+            if (latched && record.Releasing == ReleaseReason.Landed && !record.PlacementPending)
+            {
+                if (observed == false)
+                {
+                    record.Charge?.Cancel();
+                    record.Releasing = ReleaseReason.SourceLost;
+                    return TryRelease(record, ReleaseReason.SourceLost) == ReleaseOutcome.Pending;
+                }
+
+                if (observed == null) record.LostSourceUndecided = true;
+                return TryRelease(record, ReleaseReason.Landed) == ReleaseOutcome.Pending;
+            }
+
             if (!record.Releasing.HasValue) return TryRelease(record, ReleaseReason.SourceLost) == ReleaseOutcome.Pending;
             // A pending paid landing is decided inside Release, after its existence and native-writer checks and before any
             // restore or charge: paid if Flight's own ground store already took effect, free (SourceLost) if not, pending
@@ -595,7 +632,9 @@ namespace KingmakerFlight.Core
         /// Releases every owned unit (disable, unload, area change, fault). Each record is handled independently; returns
         /// how many could not be completed now (their records stay, and later ticks retry them).
         /// </summary>
-        public int ReleaseAll(ReleaseReason reason) => Command(() =>
+        public int ReleaseAll(ReleaseReason reason) => operationDepth > 0 ? QueueReleaseAll(reason) : Command(() => ReleaseRecords(reason), 0);
+
+        private int ReleaseRecords(ReleaseReason reason)
         {
             int unresolved = 0;
             foreach (FlightRecord record in Snapshot())
@@ -604,7 +643,7 @@ namespace KingmakerFlight.Core
             }
 
             return unresolved;
-        }, QueueReleaseAll(reason));
+        }
 
         /// <summary>
         /// A release pass requested from inside another Flight operation (another writer's hook disabling Flight): every held
@@ -614,7 +653,9 @@ namespace KingmakerFlight.Core
         private int QueueReleaseAll(ReleaseReason reason)
         {
             foreach (FlightRecord record in Snapshot()) if (!record.Releasing.HasValue) record.Releasing = reason;
-            return owned.Count;
+            if (!queuedRelease.HasValue) queuedRelease = reason;
+            // At least one pending: the operation under way may be creating a flight (an unload asked now must wait for it).
+            return Math.Max(1, owned.Count);
         }
 
         /// <summary>
@@ -797,7 +838,9 @@ namespace KingmakerFlight.Core
                     // had already taken effect when the loss was seen; otherwise it is the free SourceLost release.
                     record.SourceLossLatched = false;
                     record.Source = null;
-                    if (reason == ReleaseReason.Landed && record.LatchedGroundStore != true)
+                    // Unknown at the observation: the verified readback above (Flight's own ground store, no foreign write)
+                    // resolves it as taken effect.
+                    if (reason == ReleaseReason.Landed && record.LatchedGroundStore == false)
                     {
                         record.Charge?.Cancel();
                         reason = ReleaseReason.SourceLost;

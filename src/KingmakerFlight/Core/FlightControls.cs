@@ -149,6 +149,8 @@ namespace KingmakerFlight.Core
                 // descent on the unit's own turn, paid from its movement. The charge goes with the landing and is settled
                 // exactly once, against this turn only, when Flight's restore write puts the ground value in the carrier:
                 // now, or on a later frame after a write that threw. A prevented descent cancels it.
+                // Issued from inside another Flight operation (another writer's hook): refused, never reported as pending.
+                if (Controller.Busy) return Result(FlightController.NestedCommand);
                 DescentCharge charge = null;
                 if (mode == CombatMode.TurnBased)
                 {

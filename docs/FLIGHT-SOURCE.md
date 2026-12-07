@@ -25,7 +25,7 @@ The evidence is the read-only native survey `s03-source-survey`.
 | `UnitEntityData.FlyHeight` | A shared height used by jumps, pits and Flight | Height, not a source |
 | `Airborne` (feature `70cffb44…`, pinned by GUID) | Attack and damage bonuses with conditions; granted directly (`AddFacts`) by 67 creature unit blueprints, a complete scan (no unreadable `AddFacts`; receipt `20261207T005655Z`, count and completeness checked by its verdict) | A creature trait, not a humanoid source |
 | `WingsAngel`, `WingsAngelBlack`, `WingsDiabolic`, `WingsMovanicDeva` | Creature wing buffs. All four add `SpellImmunityToSpellDescriptor`, and `WingsDiabolic` also adds `AddConditionImmunity` | Creature wings with a different graph; not recognized |
-| **`BuffWings*` (13) + `BuffWingsMutagen`** | The 13 are toggled by `AbilityWings*`, which `FeatureWings*` grant; `BuffWingsMutagen` has no toggle, and its grant and removal were not traced | **The flight source Flight recognizes** |
+| **`BuffWings*` (13) + `BuffWingsMutagen`** | The 13 are toggled by `AbilityWings*`, which `FeatureWings*` grant; no activatable ability applies `BuffWingsMutagen` through its own buff slot (indirect grants were not traced), and its grant and removal were not traced | **The flight source Flight recognizes** |
 | Gunslinger lab's Wings of Air (`KMG.ElementalRaces.Feats.WingsOfAir.Buff`) | Same three-component graph as the vanilla Wings | Another mod's identity: not a Flight dependency and not recognized |
 
 ## The Wings source
@@ -64,7 +64,8 @@ That example establishes neither the duration nor the dispel outcome for the oth
 
 The 13 toggled buffs and the mutagen's differ:
 - **Toggled buffs (13):** each is applied by its activatable ability, described below.
-- **`BuffWingsMutagen`:** has no toggle of its own; its grant and removal were not traced by this survey (by name it
+- **`BuffWingsMutagen`:** no activatable ability applies it through its own buff slot (the survey reads that slot only;
+  indirect grants were not traced); its grant and removal were not traced by this survey (by name it
   belongs to the alchemist's Wings discovery).
 
 **Start (toggled buffs).** The activatable ability has the following settings:
