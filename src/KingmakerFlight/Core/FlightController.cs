@@ -943,13 +943,16 @@ namespace KingmakerFlight.Core
 
                 // A paid landing whose source is found gone at the write boundary (a hook in the carrier read may have ended
                 // it without calling Flight; Codex round 16) is the free SourceLost release: its charge is cancelled.
+                // A retry after a restore write that threw: if that write had stored ground (the carrier holds exactly Flight's
+                // ground value), the descent was achieved, whatever is found next (Codex rounds 17 and 20).
+                bool storedEarlier = reason == ReleaseReason.Landed && record.UnknownWrite.HasValue && record.UnknownWrite.Value == record.Baseline
+                    && native == record.Baseline;
                 bool achievedEarlier = false;
                 if (reason == ReleaseReason.Landed && !record.SourceLossLatched && SourceGone(record))
                 {
                     record.Source = null;
-                    // A retry after a restore write that threw: if that write had stored ground (the carrier holds exactly
-                    // Flight's ground value), the descent was achieved and stays paid (Codex round 17); otherwise free.
-                    if (record.UnknownWrite.HasValue && record.UnknownWrite.Value == record.Baseline && native == record.Baseline)
+                    // Found gone now: an achieved descent stays paid; otherwise the landing is free.
+                    if (storedEarlier)
                     {
                         achievedEarlier = true;
                     }
@@ -964,6 +967,7 @@ namespace KingmakerFlight.Core
 
                 // A disable or unload requested during that lookup (Codex round 19): unless Flight's ground store had already
                 // taken effect, the landing becomes that free release (its charge cancelled) and is reported as refused.
+                if (reason == ReleaseReason.Landed && queuedRelease.HasValue && storedEarlier) achievedEarlier = true;
                 if (reason == ReleaseReason.Landed && queuedRelease.HasValue && !achievedEarlier)
                 {
                     record.Charge?.Cancel();
