@@ -1439,6 +1439,17 @@ function Get-RawProperty($Object, [string] $Name) {
 # A Wings component's signature, rebuilt from the receipt's own typed fields (the same rule as the survey's).
 function Get-WingsComponentSignature($Component) {
     $t = Get-RawProperty $Component 'type'; $f = Get-RawProperty $Component 'fields'
+    # The same strictness as the survey: the game's exact component type, and every field read with its exact type.
+    if ((Get-RawProperty $Component 'exactVanillaType') -ne $true -or -not ((Get-RawProperty $Component 'exactVanillaType') -is [bool])) { return "${t}:not-the-game's-type" }
+    $typed = @{ 'ACBonusAgainstAttacks' = @{ ArmorClassBonus = 'int'; AgainstMeleeOnly = 'bool'; AgainstRangedOnly = 'bool'; Descriptor = 'string'; NotTouch = 'bool'; OnlyAttacksOfOpportunity = 'bool'; CheckArmorCategory = 'bool'; NoShield = 'bool' }
+        'AddConditionImmunity' = @{ Condition = 'string' }; 'BuffDescriptorImmunity' = @{ Descriptor = 'string'; CheckFact = 'bool' } }
+    if ($typed.ContainsKey([string]$t)) {
+        foreach ($entry in $typed[[string]$t].GetEnumerator()) {
+            $value = Get-RawProperty $f $entry.Key
+            $ok = switch ($entry.Value) { 'int' { $value -is [int] -or $value -is [long] } 'bool' { $value -is [bool] } 'string' { $value -is [string] } }
+            if (-not $ok) { return "${t}:unobserved-$($entry.Key)" }
+        }
+    }
     $flag = { param($name, $yes, $no) if ((Get-RawProperty $f $name) -eq $true) { $yes } else { $no } }
     if ($t -ceq 'ACBonusAgainstAttacks') {
         $bonus = Get-RawProperty $f 'ArmorClassBonus'; $v = Get-RawProperty $f 'Value'
@@ -1589,6 +1600,10 @@ function Get-SourceSurveyProblems($Result) {
         $toggle = Get-RawProperty $e 'toggle'
         $expectedToggle = if ($guid -ceq $script:MutagenGuid) { 'none' } else { 'ok' }
         if (-not ($toggle -is [string]) -or $toggle -cne $expectedToggle) { $problems += "source survey: $guid toggle '$toggle', expected '$expectedToggle'" }
+        if ($guid -ceq $script:MutagenGuid) {
+            # No toggle identity for the mutagen: the field present and explicitly null.
+            if ($null -eq $e.PSObject.Properties['toggleAbility'] -or $null -ne (Get-RawProperty $e 'toggleAbility')) { $problems += 'source survey: the mutagen row reports a toggle identity (or omits the field)' }
+        }
         if ($guid -cne $script:MutagenGuid) {
             $identity = Get-RawProperty $e 'toggleAbility'
             $pin = $script:WingsToggles[$guid] -split '\|'
@@ -1597,9 +1612,17 @@ function Get-SourceSurveyProblems($Result) {
             # The toggle's activation settings the ledger cites, from its own detail in this receipt.
             $ad = @(foreach ($x in $wingsDetails) { if ($x -is [System.Management.Automation.PSCustomObject] -and (Get-RawProperty $x 'guid') -ceq $pin[1]) { $x } })
             $af = if ($ad.Count -eq 1 -and (Get-RawProperty $ad[0] 'name') -ceq $pin[0] -and (Get-RawProperty $ad[0] 'type') -ceq 'BlueprintActivatableAbility') { Get-RawProperty $ad[0] 'fields' } else { $null }
-            $settingsOk = $null -ne $af -and (Get-RawProperty $af 'Group') -ceq 'Wings' -and (Get-RawProperty $af 'ActivationType') -ceq 'Immediately' -and (Get-RawProperty $af 'IsOnByDefault') -eq $true -and (Get-RawProperty $af 'DeactivateImmediately') -eq $true
-            if ($settingsOk) { foreach ($off in @('OnlyInCombat', 'DeactivateIfCombatEnded', 'DeactivateIfOwnerDisabled', 'DeactivateIfOwnerUnconscious')) { if ((Get-RawProperty $af $off) -ne $false) { $settingsOk = $false } } }
-            if ($settingsOk) { $settingsOk = (Get-RawProperty (Get-RawProperty $af 'Buff') 'guid') -ceq $guid }
+            $str = { param($o, $n, $v) $x = Get-RawProperty $o $n; $x -is [string] -and $x -ceq $v }
+            $bool = { param($o, $n, $v) $x = Get-RawProperty $o $n; $x -is [bool] -and $x -eq $v }
+            $settingsOk = $null -ne $af -and (& $str $af 'Group' 'Wings') -and (& $str $af 'ActivationType' 'Immediately') -and (& $bool $af 'IsOnByDefault' $true) -and (& $bool $af 'DeactivateImmediately' $true)
+            if ($settingsOk) { foreach ($off in @('OnlyInCombat', 'DeactivateIfCombatEnded', 'DeactivateIfOwnerDisabled', 'DeactivateIfOwnerUnconscious')) { if (-not (& $bool $af $off $false)) { $settingsOk = $false } } }
+            if ($settingsOk) { $settingsOk = & $str (Get-RawProperty $af 'Buff') 'guid' $guid }
+            # The mutagen lockout the ledger cites: RestrictionHasFact(BuffWingsMutagen, Not) on the toggle.
+            if ($settingsOk) {
+                $acomps = Get-RawProperty $ad[0] 'components'
+                $restriction = @(foreach ($c in @(if ($acomps -is [System.Collections.IList]) { $acomps })) { if ((Get-RawProperty $c 'type') -ceq 'RestrictionHasFact' -and (& $str (Get-RawProperty (Get-RawProperty $c 'fields') 'Feature') 'guid' $script:MutagenGuid) -and (& $bool (Get-RawProperty $c 'fields') 'Not' $true)) { $c } })
+                if ($restriction.Count -ne 1) { $problems += "source survey: $($pin[0]) does not carry RestrictionHasFact(BuffWingsMutagen, Not)" }
+            }
             if (-not $settingsOk) { $problems += "source survey: $($pin[0])'s recorded activation settings are not the ledger's (Wings group, Immediately, on by default, deactivate immediately, no combat or owner conditions, applying its buff)" }
         }
         $applying = Get-RawProperty $e 'abilitiesApplyingBuff'
