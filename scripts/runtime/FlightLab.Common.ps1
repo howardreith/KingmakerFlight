@@ -1766,6 +1766,7 @@ $script:RequiredChecks = @{
     's03-hover-unload' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'hover unload setup: the flyer took off on its Wings (override off, flight bound to the Red Wings instance) and the stance is posed' = 1
+        'hover unload: a controlled landing (the probe''s known rotations as the stance''s base, no animator rewriting the legs) released the stance' = 1
         'hover unload: the product''s unload, with no animation tick after the stance was applied' = 1
     }
     's03-source-play' = [ordered]@{

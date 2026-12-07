@@ -87,6 +87,66 @@ namespace KingmakerFlight.RuntimeHarness
             probe.Known = bones.Select(b => b.localRotation * Quaternion.Euler(0f, 0f, 3f)).ToArray(); // distinct from any posed value
             probe.Bones = bones;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("removePreStanceProbe", () => { if (probe != null) UnityEngine.Object.Destroy(probe); }));
+
+            // A controlled landing first (Codex round 23: after an ordinary landing the animator rewrites the legs, which would
+            // hide a rotation the release left behind). With the probe's known rotations as the stance's base, the probe stops
+            // writing once the stance is seen posed and only records what each bone holds just before the stance runs. On
+            // the frame the landing releases the rig, a bone nobody rewrote since the stance's last write must be back at its
+            // known base exactly, and a bone another writer rewrote must keep that value; at least one bone must be the former.
+            yield return null;
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            var controlled = new JObject();
+            json["controlledLanding"] = controlled;
+            bool posedBeforeLanding = probe.Frame == Time.frameCount && Enumerable.Range(0, bones.Length).All(i => !Same(bones[i].localRotation, probe.Known[i]));
+            controlled["posedBeforeLanding"] = posedBeforeLanding;
+            probe.Write = false;
+            Quaternion[] lastEnd = bones.Select(b => b.localRotation).ToArray();
+            yield return null;
+            CommandOutcome controlledLand = Outcome(flyer, "land", controlled, "land");
+            int releaseFrame = -1;
+            Quaternion[] atRelease = null, seenAtRelease = null;
+            for (float end = Time.realtimeSinceStartup + 5f; Time.realtimeSinceStartup < end;)
+            {
+                yield return new WaitForEndOfFrame();
+                Quaternion[] current = bones.Select(b => b.localRotation).ToArray();
+                if (product.HoverPoseStatus(flyer) == "not posed")
+                {
+                    releaseFrame = Time.frameCount;
+                    atRelease = current;
+                    seenAtRelease = probe.Frame == releaseFrame && probe.Seen != null ? (Quaternion[])probe.Seen.Clone() : null;
+                    break;
+                }
+
+                lastEnd = current;
+                yield return null;
+            }
+
+            var releaseDetail = new JArray();
+            int staleRestored = 0;
+            bool releaseCorrect = atRelease != null && seenAtRelease != null;
+            for (int i = 0; releaseCorrect && i < bones.Length; i++)
+            {
+                bool untouched = Same(seenAtRelease[i], lastEnd[i]); // still the stance's last write when the release ran
+                bool ok = untouched ? Same(atRelease[i], probe.Known[i]) : Same(atRelease[i], seenAtRelease[i]);
+                if (untouched && ok) staleRestored++;
+                releaseCorrect &= ok;
+                releaseDetail.Add(new JObject { ["bone"] = UnloadLegBones[i], ["untouchedSinceStance"] = untouched, ["correct"] = ok });
+            }
+
+            controlled["releaseFrame"] = releaseFrame;
+            controlled["bones"] = releaseDetail;
+            controlled["restoredUntouched"] = staleRestored;
+            controlled["rigsAfter"] = product.HoverPoseRigs;
+            Check("hover unload: a controlled landing (the probe's known rotations as the stance's base, no animator rewriting the legs) released the stance with every rotation it still held back at the base exactly on the release frame, and every rewritten one kept",
+                animators.Count > 0 && posedBeforeLanding && controlledLand != null && controlledLand.Accepted && releaseFrame > 0 && releaseCorrect && staleRestored >= 1
+                && product.HoverPoseRigs == 0, controlled);
+
+            // Airborne again for the unload, the probe writing its known rotations again.
+            probe.Write = true;
+            CommandOutcome takeoffAgain = Outcome(flyer, "ascend", json, "takeoffAgain");
+            yield return Seconds(1.5f);
+            json["statusAirborneAgain"] = product.HoverPoseStatus(flyer);
             yield return null;
             yield return null;
             yield return new WaitForEndOfFrame(); // the probe set the known rotations, then the stance ran, this frame
@@ -159,12 +219,21 @@ namespace KingmakerFlight.RuntimeHarness
             public Quaternion[] Known;
             public int Frame = -1;
 
+            /// <summary>Off: the probe only records (<see cref="Seen"/>) what each bone holds just before the stance.</summary>
+            public bool Write = true;
+            public Quaternion[] Seen;
+
             private void LateUpdate()
             {
                 if (Bones == null || Known == null) return;
-                for (int i = 0; i < Bones.Length; i++) if (Bones[i] != null) Bones[i].localRotation = Known[i];
-                // Read back, so the comparison uses the stored value exactly.
-                for (int i = 0; i < Bones.Length; i++) if (Bones[i] != null) Known[i] = Bones[i].localRotation;
+                if (Write)
+                {
+                    for (int i = 0; i < Bones.Length; i++) if (Bones[i] != null) Bones[i].localRotation = Known[i];
+                    // Read back, so the comparison uses the stored value exactly.
+                    for (int i = 0; i < Bones.Length; i++) if (Bones[i] != null) Known[i] = Bones[i].localRotation;
+                }
+
+                Seen = Bones.Select(b => b != null ? b.localRotation : Quaternion.identity).ToArray();
                 Frame = Time.frameCount;
             }
         }
