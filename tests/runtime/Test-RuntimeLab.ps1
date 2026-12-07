@@ -1781,19 +1781,25 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             for ($i = 0; $i -lt $script:WingsSourceGuids.Count; $i++) {
                 if ($i -eq $skip) { continue }
                 $g = $script:WingsSourceGuids[$i]
-                $list += [pscustomobject]@{ guid = $g; name = $script:WingsSourceNames[$g]; surveyName = $script:WingsSourceNames[$g]; surveyType = 'BlueprintBuff'; surveyExactType = $true; toggle = $(if ($g -ceq $script:MutagenGuid) { 'none' } else { 'ok' }); abilitiesApplyingBuff = $(if ($g -ceq $script:MutagenGuid) { 0 } else { 1 }); verdict = 'ok'; independentMatch = $true
+                $list += [pscustomobject]@{ guid = $g; name = $script:WingsSourceNames[$g]; surveyName = $script:WingsSourceNames[$g]; surveyType = 'BlueprintBuff'; surveyExactType = $true; toggle = $(if ($g -ceq $script:MutagenGuid) { 'none' } else { 'ok' }); toggleAbility = $(if ($g -ceq $script:MutagenGuid) { $null } else { $pin = $script:WingsToggles[$g] -split '\|'; [pscustomobject]@{ name = $pin[0]; guid = $pin[1]; applies = $g } }); abilitiesApplyingBuff = $(if ($g -ceq $script:MutagenGuid) { 0 } else { 1 }); verdict = 'ok'; independentMatch = $true
                     signatures = @($script:WingsGraph); independentSignatures = @($script:WingsGraph); objectsWithGuid = 1; canonicalObject = $true }
             }
             return $list
         }
         function New-Survey($sources, $scanned = 81301) {
-            $graphComponents = @('ACBonusAgainstAttacks', 'AddConditionImmunity', 'BuffDescriptorImmunity' | ForEach-Object { [pscustomobject]@{ type = $_; fields = [pscustomobject]@{} } })
+            $graphComponents = @(
+                [pscustomobject]@{ type = 'ACBonusAgainstAttacks'; fields = [pscustomobject]@{ ArmorClassBonus = 3; AgainstMeleeOnly = $true; AgainstRangedOnly = $false; Descriptor = 'Dodge'; Value = [pscustomobject]@{ ValueType = 'Simple'; Value = 0 }; NotTouch = $false; OnlyAttacksOfOpportunity = $false; CheckArmorCategory = $false; NoShield = $false } },
+                [pscustomobject]@{ type = 'AddConditionImmunity'; fields = [pscustomobject]@{ Condition = 'DifficultTerrain' } },
+                [pscustomobject]@{ type = 'BuffDescriptorImmunity'; fields = [pscustomobject]@{ Descriptor = 'Ground'; CheckFact = $false; IgnoreFeature = $null } })
+            # 56 candidates: the 14 Wings and 42 other facts.
+            $candidateList = @($script:WingsSourceGuids | ForEach-Object { [pscustomobject]@{ name = $script:WingsSourceNames[$_]; guid = $_; type = 'BlueprintBuff'; wings = $true } })
+            for ($k = 0; $k -lt 42; $k++) { $candidateList += [pscustomobject]@{ name = "OtherFact$k"; guid = ('{0:x32}' -f $k); type = 'BlueprintFeature'; wings = $false } }
             $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
                 savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
             [pscustomobject]@{ status = 'passed'; checks = $checks; teardown = [pscustomobject]@{ grounded = $true }; isolation = $isolation
-                sourceSurvey = [pscustomobject]@{ blueprintsScanned = $scanned; candidateFacts = 14; candidateNames = @($script:WingsSourceGuids | ForEach-Object { $script:WingsSourceNames[$_] })
-                    candidateRows = @($script:WingsSourceGuids | ForEach-Object { [pscustomobject]@{ name = $script:WingsSourceNames[$_]; guid = $_; type = 'BlueprintBuff' } })
-                    candidateDetails = @($script:WingsSourceGuids | ForEach-Object { [pscustomobject]@{ name = $script:WingsSourceNames[$_]; guid = $_; type = 'BlueprintBuff'; fields = [pscustomobject]@{}; components = $graphComponents } })
+                sourceSurvey = [pscustomobject]@{ blueprintsScanned = $scanned; candidateFacts = 56; candidateNames = @($candidateList | ForEach-Object { $_.name })
+                    candidateRows = @($candidateList | ForEach-Object { [pscustomobject]@{ name = $_.name; guid = $_.guid; type = $_.type } })
+                    candidateDetails = @($candidateList | ForEach-Object { [pscustomobject]@{ name = $_.name; guid = $_.guid; type = $_.type; fields = [pscustomobject]@{}; components = $(if ($_.wings) { ,$graphComponents } else { ,([object[]]::new(0)) }) } })
                     toggleScanReadFailures = 0
                     ruledOutNamesFound = @()
                     flyer = [pscustomobject]@{ name = 'Flight Tester'; race = 'HumanRace'; classes = @('FighterClass 1'); features = @(); buffs = @(); activatable = @() }
@@ -1833,6 +1839,12 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             $lookup = New-Survey (New-Sources); $lookup.sourceSurvey.registry.flyerActiveSource = $observed
             Assert-That (-not (Get-RunVerdict 's03-source-survey' $lookup $ok $clean).passed) "a flyer active-source observation of '$observed' passed"
         }
+        $renamed = New-Sources; $renamed[3].toggleAbility = [pscustomobject]@{ name = 'AbilityWingsOther'; guid = $renamed[3].toggleAbility.guid; applies = $renamed[3].guid }
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $renamed) $ok $clean).passed) 'a toggle other than the pinned ability passed'
+        $noField = New-Survey (New-Sources); $noField.sourceSurvey.candidateDetails[1].components = @($noField.sourceSurvey.candidateDetails[1].components | ForEach-Object { if ($_.type -eq 'AddConditionImmunity') { [pscustomobject]@{ type = $_.type; fields = [pscustomobject]@{} } } else { $_ } })
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $noField $ok $clean).passed) 'a Wings detail without a signature field passed'
+        $fewer = New-Survey (New-Sources); $fewer.sourceSurvey.candidateFacts = 55
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $fewer $ok $clean).passed) 'a candidate count other than the published 56 passed'
         $partial = New-Survey (New-Sources) 50000
         Assert-That (-not (Get-RunVerdict 's03-source-survey' $partial $ok $clean).passed) 'a partial blueprint scan passed'
         $unreadToggles = New-Survey (New-Sources); $unreadToggles.sourceSurvey.toggleScanReadFailures = 1
