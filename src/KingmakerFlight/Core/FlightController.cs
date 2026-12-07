@@ -494,8 +494,14 @@ namespace KingmakerFlight.Core
                 return SourceEndedDuring;
             }
 
-            // A write by another writer, or a disable or unload, during that last lookup (Codex round 17): refused, never
-            // charged.
+            // A write by another writer, a disable or unload, or a source loss latched by a nested check, during that last
+            // lookup (Codex rounds 17 and 18): refused, never charged.
+            if (record.SourceLossLatched)
+            {
+                HandleSourceLost(record);
+                return SourceEndedDuring;
+            }
+
             if (record.ForeignWriteSeen.HasValue) return RelinquishDuringWrite(record, "takeoff");
             if (record.Releasing.HasValue)
             {
@@ -553,8 +559,14 @@ namespace KingmakerFlight.Core
                 return SourceEndedDuring;
             }
 
-            // A write by another writer, or a disable or unload, during that last lookup (Codex round 17): refused, never
-            // charged.
+            // A write by another writer, a disable or unload, or a source loss latched by a nested check, during that last
+            // lookup (Codex rounds 17 and 18): refused, never charged.
+            if (record.SourceLossLatched)
+            {
+                HandleSourceLost(record);
+                return SourceEndedDuring;
+            }
+
             if (record.ForeignWriteSeen.HasValue) return RelinquishDuringWrite(record, "altitude change");
             if (record.Releasing.HasValue)
             {
@@ -574,33 +586,44 @@ namespace KingmakerFlight.Core
         /// settled exactly once when this controller's restore write completes, now or on a later frame after a write that
         /// threw, and cancelled if another writer takes the height or the entity goes first.
         /// </summary>
-        public bool Land(IFlightBody body, DescentCharge charge = null) => Land(body, charge, out bool _);
+        public bool Land(IFlightBody body, DescentCharge charge = null) => Land(body, charge, out string _);
 
         /// <summary>
-        /// As <see cref="Land(IFlightBody, DescentCharge)"/>; <paramref name="sourceLost"/> is true when the landing was
-        /// turned into the free SourceLost release (the charge is then cancelled and the caller reports no charge).
+        /// As <see cref="Land(IFlightBody, DescentCharge)"/>; <paramref name="freeRelease"/> is the refusal to report when the
+        /// landing was turned into a free release (<see cref="SourceEndedDuring"/> or <see cref="ReleasedDuring"/>): the
+        /// charge is then cancelled and the caller reports no charge. Null for the ordinary landing.
         /// </summary>
-        public bool Land(IFlightBody body, DescentCharge charge, out bool sourceLost)
+        public bool Land(IFlightBody body, DescentCharge charge, out string freeRelease)
         {
-            bool lost = false;
+            string lost = null;
             bool restored = Command(() =>
             {
                 landTurnedFree = false;
                 if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return false;
                 if (record.SourceLossLatched || SourceGone(record))
                 {
-                    lost = true;
+                    lost = SourceEndedDuring;
                     charge?.Cancel();
                     HandleSourceLost(record); // the free SourceLost release; this landing is not charged
                     return false;
                 }
 
+                // A disable or unload requested during that lookup (Codex round 18): its own free release lands the unit,
+                // and this landing is refused before the charge is attached.
+                if (record.Releasing.HasValue)
+                {
+                    lost = ReleasedDuring;
+                    charge?.Cancel();
+                    TryRelease(record, record.Releasing.Value);
+                    return false;
+                }
+
                 record.Charge = charge;
                 bool done = Release(record, ReleaseReason.Landed) == ReleaseOutcome.Restored;
-                lost = landTurnedFree;
+                if (landTurnedFree) lost = SourceEndedDuring;
                 return done;
             }, false);
-            sourceLost = lost;
+            freeRelease = lost;
             return restored;
         }
 
