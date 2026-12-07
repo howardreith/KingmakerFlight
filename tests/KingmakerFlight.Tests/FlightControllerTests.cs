@@ -24,10 +24,14 @@ namespace KingmakerFlight.Tests
         public bool CanPlace => Exists && InScene && HasView;
         private float nativeHeight;
 
+        /// <summary>Runs inside every carrier read, before it returns (a getter hook of another component).</summary>
+        public System.Action OnRead { get; set; }
+
         public float NativeHeight
         {
             get
             {
+                OnRead?.Invoke();
                 if (FailReads > 0)
                 {
                     FailReads--;
@@ -111,9 +115,13 @@ namespace KingmakerFlight.Tests
         /// <summary>Runs once inside the next controller write, after the value is stored (a setter postfix of another component).</summary>
         public System.Action AfterSetterCall { get; set; }
 
+        /// <summary>Runs inside every placement, before it takes effect (a placement hook of another component).</summary>
+        public System.Action OnPlace { get; set; }
+
         public void Place()
         {
             if (!CanPlace) throw new System.InvalidOperationException("no view");
+            OnPlace?.Invoke();
             if (FailPlacements > 0)
             {
                 FailPlacements--;

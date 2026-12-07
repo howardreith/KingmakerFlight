@@ -15,6 +15,14 @@ namespace KingmakerFlight.Native
     public static class FlightApi
     {
         private const int EventCapacity = 200;
+
+        private static long eventsRecorded;
+
+        /// <summary>Events recorded since load (a monotonic cursor: RecentEvents keeps only the last 200).</summary>
+        public static long EventsRecorded
+        {
+            get { lock (events) return eventsRecorded; }
+        }
         private static readonly LinkedList<string> events = new LinkedList<string>();
         private static FlightHost host;
 
@@ -41,6 +49,7 @@ namespace KingmakerFlight.Native
             {
                 Controller = new FlightController(limits);
                 Controller.Changed += Record;
+                Controller.SourceStillActive = (body, source) => body is UnitFlightBody unit && FlightSourceRegistry.IsActive(unit.Unit, source);
                 Controls = new FlightControls(Controller, takeoffAltitude, step);
             }
 
@@ -64,6 +73,8 @@ namespace KingmakerFlight.Native
         /// <summary>Tears down after a final release attempt; refused (false) while any release is still pending.</summary>
         internal static bool Shutdown()
         {
+            // Never from inside one of Flight's own operations (another writer's hook): refused until it unwinds.
+            if ((Controller != null && Controller.Busy) || commandsPreparing > 0) return false;
             if (ReleaseAll(ReleaseReason.Unloaded) > 0) return false;
             if (host != null) UnityEngine.Object.Destroy(host.gameObject);
             host = null;
@@ -163,11 +174,35 @@ namespace KingmakerFlight.Native
         /// <summary>Whether Flight holds the unit airborne now.</summary>
         internal static bool IsHeldAirborne(UnitEntityData unit) => unit != null && (Controller?.IsAirborne(unit.UniqueId) ?? false);
 
-        /// <summary>Null on success, otherwise why nothing was changed. Refused while flight is unavailable.</summary>
+        /// <summary>
+        /// Null on success, otherwise why nothing was changed. Refused while flight is unavailable, and, as for the player
+        /// controls, without an active flight source unless the developer override is on; the flight is tied to the exact
+        /// source instance it took off on.
+        /// </summary>
         public static string TryTakeOff(UnitEntityData unit, float altitude) =>
-            Guarded(() => !Active ? "flight is disabled"
-                : Unavailability() ?? (unit == null ? "no unit"
-                    : CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude, () => Controller.TryTakeOff(new UnitFlightBody(unit), altitude), out float _)));
+            Guarded(() =>
+            {
+                if (!Active) return "flight is disabled";
+                FlightController controller = Controller;
+                // As for the player commands: an unload during the preparation is refused, and a disable during it (from a
+                // hook in a lookup below; Codex round 16) refuses the takeoff before anything is written.
+                commandsPreparing++;
+                try
+                {
+                    string unavailable = Unavailability();
+                    if (unavailable != null) return unavailable;
+                    if (unit == null) return "no unit";
+                    string source = FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit));
+                    if (source == null && !AllowUnsourcedFlight) return FlightControls.NoSource;
+                    return CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude,
+                        () => !Active || !ReferenceEquals(controller, Controller) ? "flight was disabled while the takeoff was prepared"
+                            : controller.TryTakeOff(new UnitFlightBody(unit), altitude, source), out float _);
+                }
+                finally
+                {
+                    commandsPreparing--;
+                }
+            });
 
         /// <summary>
         /// The reach guard's question for one attack (see AttackReach): null to let the engine approach, otherwise why it
@@ -230,7 +265,7 @@ namespace KingmakerFlight.Native
         internal static void ObserveCarrierWrite(UnitEntityData unit, float value)
         {
             FlightController controller = Controller;
-            if (controller == null || unit == null || controller.OwnedCount == 0) return;
+            if (controller == null || unit == null || !controller.ObservesWrites) return;
             controller.ObserveCarrierWrite(unit.UniqueId, value);
         }
 
@@ -238,7 +273,7 @@ namespace KingmakerFlight.Native
         internal static bool AllowCarrierStore(UnitEntityData unit, float value)
         {
             FlightController controller = Controller;
-            if (controller == null || unit == null || controller.OwnedCount == 0) return true;
+            if (controller == null || unit == null || !controller.ObservesWrites) return true;
             return controller.AllowCarrierStore(unit.UniqueId, value);
         }
 
@@ -249,12 +284,16 @@ namespace KingmakerFlight.Native
         public static int CarrierStoresWithheld => Controller?.CarrierStoresWithheld ?? 0;
 
         public static string TrySetAltitude(UnitEntityData unit, float altitude) =>
-            Guarded(() => !Active ? "flight is disabled" : unit == null ? "no unit"
+            Guarded(() => CheckSourcesThen() ?? (!Active ? "flight is disabled" : unit == null ? "no unit"
                 : CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude - (Controller.OwnedAltitude(unit.UniqueId) ?? altitude),
-                    () => Controller.TrySetAltitude(Find(unit), altitude), out float _));
+                    () => Controller.TrySetAltitude(Find(unit), altitude), out float _)));
 
         /// <summary>True when the landing completed now; false if the unit was not airborne or the landing is pending.</summary>
-        public static bool Land(UnitEntityData unit) => Guarded(() => Controller != null && unit != null && Controller.Land(Find(unit)));
+        public static bool Land(UnitEntityData unit) => Guarded(() =>
+        {
+            CheckSources(); // a lost source releases the unit as SourceLost before this landing could be recorded as Landed
+            return Controller != null && unit != null && Controller.Land(Find(unit));
+        });
 
         /// <summary>
         /// One player control command for a unit, as the keys issue it (the harness calls <see cref="Command"/> to exercise
@@ -262,12 +301,31 @@ namespace KingmakerFlight.Native
         /// restores) while flight is unavailable, as <see cref="TryTakeOff"/> is.
         /// </summary>
         internal static ControlResult Execute(UnitEntityData unit, FlightCommand command) =>
-            Guarded(() => !Active || Controls == null
-                ? new ControlResult(command.ToString().ToLowerInvariant(), "flight is disabled", null)
-                : command != FlightCommand.Land && Unavailability() != null
-                ? new ControlResult(command.ToString().ToLowerInvariant(), Unavailability(), null)
-                : Controls.Execute(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), command,
-                    Context(unit)));
+            Guarded(() =>
+            {
+                // The command's whole preparation is inside a lifecycle guard: an unload requested from a hook during it is
+                // refused, and a disable during it refuses the command.
+                commandsPreparing++;
+                try
+                {
+                    // A lost source is handled before any command acts on the flight (a landing ordered after the Wings went
+                    // off is then the free SourceLost release, not a paid descent).
+                    CheckSources();
+                    if (!Active || Controls == null) return new ControlResult(command.ToString().ToLowerInvariant(), "flight is disabled", null);
+                    if (command != FlightCommand.Land && Unavailability() != null) return new ControlResult(command.ToString().ToLowerInvariant(), Unavailability(), null);
+                    FlightControls controls = Controls;
+                    ControlContext context = Context(unit);
+                    if (!Active || !ReferenceEquals(controls, Controls)) return new ControlResult(command.ToString().ToLowerInvariant(), "flight was disabled while the command was prepared", null);
+                    return controls.Execute(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), command, context);
+                }
+                finally
+                {
+                    commandsPreparing--;
+                }
+            });
+
+        /// <summary>Player commands being prepared or executed (an unload is refused meanwhile).</summary>
+        private static int commandsPreparing;
 
         /// <summary>
         /// The command context from one reading of the game: out of combat, real-time combat, or the game's native
@@ -282,8 +340,27 @@ namespace KingmakerFlight.Native
                 InCombat = mode != CombatMode.OutOfCombat,
                 TurnBased = mode == CombatMode.TurnBased,
                 Budget = mode == CombatMode.TurnBased ? new TurnBudget() : null,
+                Source = FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit)),
+                SourceRequired = !AllowUnsourcedFlight,
             };
         }
+
+        /// <summary>
+        /// Developer override, off by default and never set by the product itself: lets the player controls take off
+        /// without a flight source. The native test scenarios of Sprints 01-02 set it for their wingless test flyer; the
+        /// Sprint 03 scenarios and ordinary play leave it off, so a takeoff needs active Wings.
+        /// </summary>
+        public static bool AllowUnsourcedFlight { get; set; }
+
+        /// <summary>The token of the exact source buff instance a held flight took off on ("BuffName#n"), or null.</summary>
+        public static string SourcedFlightOf(UnitEntityData unit) => unit == null ? null : Controls?.SourceOf(unit.UniqueId);
+
+        /// <summary>The unit's current flight's unique serial (each takeoff gets a new one), or -1 when not held.</summary>
+        public static long FlightSerialOf(UnitEntityData unit) => unit == null ? -1 : Controller?.Find(unit.UniqueId)?.Serial ?? -1;
+
+        // Whether a held unit's recorded source (that exact Wings buff instance) is still active (the source-loss check).
+        private static bool SourceActive(string unitId, string source) =>
+            Controller?.Find(unitId)?.Body is UnitFlightBody body && FlightSourceRegistry.IsActive(body.Unit, source);
 
         /// <summary>
         /// The structured outcome of one control command for reflection callers ("ascend", "descend" or "land"): the
@@ -333,6 +410,7 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static void OnCombatStarted() => Guarded(() =>
         {
+            CheckSources();
             int pending = Controls?.OnCombatStarted(FlightInput.CurrentCombatMode() == CombatMode.TurnBased) ?? 0;
             if (pending > 0) Main.Log(pending + " landing(s) at combat start could not complete yet; retrying every frame.");
             return true;
@@ -341,6 +419,7 @@ namespace KingmakerFlight.Native
         /// <summary>The defined outcome of a combat-mode switch: to real time during combat, every flyer lands.</summary>
         internal static void OnCombatModeChanged(bool turnBased) => Guarded(() =>
         {
+            CheckSources();
             int pending = Controls?.OnCombatModeChanged(turnBased, FlightInput.InCombat()) ?? 0;
             if (pending > 0) Main.Log(pending + " landing(s) after the switch to real time could not complete yet; retrying every frame.");
             return true;
@@ -360,13 +439,41 @@ namespace KingmakerFlight.Native
 
         internal static void Tick() => Guarded(() =>
         {
+            // The source check runs before the controller's upkeep, so a lost source is seen before a pending landing is
+            // retried (and charged) or a lost view chooses another release reason.
+            CheckSources();
             Controller?.Tick();
             return true;
         });
 
+        /// <summary>
+        /// The source-loss check (FlightControls.OnSourceCheck), run before anything that can retry a pending landing: the
+        /// frame tick, every release-all (disable, unload, fault) and the combat-mode outcomes. Never throws.
+        /// </summary>
+        /// <summary>Runs the source check (a lost source is handled before an altitude change can spend movement); returns null.</summary>
+        private static string CheckSourcesThen()
+        {
+            CheckSources();
+            return null;
+        }
+
+        private static void CheckSources()
+        {
+            try
+            {
+                int pending = Controls?.OnSourceCheck(SourceActive) ?? 0;
+                if (pending > 0) Main.Log(pending + " landing(s) after a lost flight source could not complete yet; retrying every frame.");
+            }
+            catch (Exception exception)
+            {
+                Main.Log("Flight source check failed: " + exception.Message);
+            }
+        }
+
         internal static int ReleaseAll(ReleaseReason reason)
         {
             if (Controller == null) return 0;
+            CheckSources();
             int pending = Controller.ReleaseAll(reason);
             if (pending > 0) Main.Log(pending + " release(s) could not complete yet (" + reason + "); retrying every frame.");
             return pending;
@@ -398,6 +505,7 @@ namespace KingmakerFlight.Native
             lock (events)
             {
                 events.AddLast(line);
+                eventsRecorded++;
                 while (events.Count > EventCapacity) events.RemoveFirst();
             }
         }

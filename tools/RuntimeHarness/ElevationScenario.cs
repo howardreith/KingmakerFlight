@@ -96,6 +96,13 @@ namespace KingmakerFlight.RuntimeHarness
             Check("product loaded and enabled", product.Active, null);
             result["product"]["carrierHook"] = new JObject { ["ready"] = product.CarrierHookReady, ["status"] = product.CarrierHookStatus };
             Check("product carrier write hook ready: setter prefix and store gate installed with inlining disabled", product.CarrierHookReady, result["product"]["carrierHook"]);
+            // The Sprint 01-02 scenarios fly a wingless test character through the player controls: they use the product's
+            // developer override. Sprint 03 scenarios leave it off, so a takeoff needs an active flight source.
+            // Every pre-Sprint-03 scenario uses the override (its wingless flyer takes off through the controls or the public
+            // TryTakeOff, which now applies the same source rule); teardown restores it.
+            originalAllowUnsourced = product.AllowUnsourcedFlight;
+            product.AllowUnsourcedFlight = !request.Scenario.StartsWith("s03-", StringComparison.Ordinal);
+            result["product"]["allowUnsourcedFlight"] = product.AllowUnsourcedFlight;
             if (request.Scenario == "s00-make-fixture")
             {
                 // Fixture tool: no fixture is loaded; a new vanilla game is started and saved inside the run profile.
@@ -142,6 +149,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (request.Scenario == "s01a-unload-interrupt")
             {
                 yield return AbortAfterRefusedUnload(flyer);
+                yield break;
+            }
+
+            if (request.Scenario == "s03-source-play")
+            {
+                yield return SourcePlay(flyer, ally);
                 yield break;
             }
 
@@ -432,12 +445,21 @@ namespace KingmakerFlight.RuntimeHarness
         /// carrier write, pause, loader toggle, patches), waits a bounded time for pending releases, and then measures the
         /// outcome (carrier, height above the surface, entity/view separation, product records).
         /// </summary>
+        private bool? originalAllowUnsourced;
+
+        /// <summary>Cleanups a scenario registers for what it created (exact instances); teardown runs each one, in order.</summary>
+        private readonly List<KeyValuePair<string, Action>> scenarioCleanups = new List<KeyValuePair<string, Action>>();
+
         public IEnumerator Teardown()
         {
             var record = new JObject();
             result["teardown"] = record;
             try { record["before"] = flyer != null ? (JToken)NativeProbe.Unit(flyer, product) : "no flyer selected"; }
             catch (Exception exception) { record["preObservation"] = "failed: " + exception.Message; }
+
+            foreach (KeyValuePair<string, Action> cleanup in scenarioCleanups) Attempt(record, cleanup.Key, cleanup.Value);
+            if (product != null && originalAllowUnsourced.HasValue)
+                Attempt(record, "restoreAllowUnsourcedFlight", () => { product.AllowUnsourcedFlight = originalAllowUnsourced.Value; record["allowUnsourcedFlightRestored"] = originalAllowUnsourced.Value; });
 
             Attempt(record, "removeHarnessPatches", () =>
             {

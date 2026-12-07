@@ -30,6 +30,15 @@ namespace KingmakerFlight.Core
         /// <summary>The acting unit's movement budget in turn-based combat; null outside it (no cost applies).</summary>
         public IMovementBudget Budget;
 
+        /// <summary>The unit's active, unsuppressed flight source (its Wings buff), or null.</summary>
+        public string Source;
+
+        /// <summary>
+        /// A takeoff needs a flight source (the player's controls). False only under the developer override the native
+        /// test scenarios of Sprints 01-02 use for a unit without wings.
+        /// </summary>
+        public bool SourceRequired;
+
         /// <summary>The combat situation these fields describe.</summary>
         public CombatMode Mode => !InCombat ? CombatMode.OutOfCombat : TurnBased ? CombatMode.TurnBased : CombatMode.RealTime;
     }
@@ -109,6 +118,12 @@ namespace KingmakerFlight.Core
 
         private const string EndedByAnotherEffect = "another effect holds the unit's height; flight control has ended";
 
+        /// <summary>The refusal of a takeoff without an active flight source.</summary>
+        public const string NoSource = "no flight source: this character needs active wings to fly";
+
+        /// <summary>The flight source a held flight took off with (on the controller's own record), or null.</summary>
+        public string SourceOf(string unitId) => Controller.Find(unitId)?.Source;
+
         public ControlResult Execute(IFlightBody body, FlightCommand command, ControlContext context)
         {
             if (body == null) return new ControlResult(Name(command, false), "no unit selected", null);
@@ -134,6 +149,8 @@ namespace KingmakerFlight.Core
                 // descent on the unit's own turn, paid from its movement. The charge goes with the landing and is settled
                 // exactly once, against this turn only, when Flight's restore write puts the ground value in the carrier:
                 // now, or on a later frame after a write that threw. A prevented descent cancels it.
+                // Issued from inside another Flight operation (another writer's hook): refused, never reported as pending.
+                if (Controller.Busy) return Result(FlightController.NestedCommand);
                 DescentCharge charge = null;
                 if (mode == CombatMode.TurnBased)
                 {
@@ -142,7 +159,15 @@ namespace KingmakerFlight.Core
                     charge = new DescentCharge(context.Budget, body.Id, CombatMovement.CostSeconds(current.Value, context.Budget.SpeedMetresPerSecond(body.Id)));
                 }
 
-                bool done = Controller.Land(body, charge);
+                bool done = Controller.Land(body, charge, out string freeRelease);
+                // The source had ended, or Flight was disabled: the landing is a free release (finishing now or on later
+                // frames), never reported as a charged or pending paid landing.
+                if (freeRelease != null)
+                {
+                    charge?.Cancel();
+                    return new ControlResult(action, freeRelease, Controller.OwnedAltitude(body.Id), current, 0f, mode, false, charge);
+                }
+
                 float spent = charge?.SpentSeconds ?? 0f;
                 if (done) return new ControlResult(action, null, Controller.OwnedAltitude(body.Id), current, spent, mode, false, charge);
                 // Not restored by Flight: either the landing is still finishing (the record stays and later frames finish
@@ -158,7 +183,8 @@ namespace KingmakerFlight.Core
             if (!airborne)
             {
                 if (command == FlightCommand.Descend) return Result("the unit is not flying");
-                string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, TakeoffAltitude, () => Controller.TryTakeOff(body, TakeoffAltitude), out float takeoffSpent);
+                if (context.SourceRequired && context.Source == null) return Result(NoSource);
+                string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, TakeoffAltitude, () => Controller.TryTakeOff(body, TakeoffAltitude, context.Source), out float takeoffSpent);
                 return Result(refusal, takeoffSpent);
             }
 
@@ -173,6 +199,30 @@ namespace KingmakerFlight.Core
 
             string change = CombatMovement.Apply(mode, context.Budget, body.Id, target - current.Value, () => Controller.TrySetAltitude(body, target), out float stepSpent);
             return Result(change, stepSpent);
+        }
+
+        /// <summary>
+        /// The defined outcome of losing the flight source (Sprint 03), run before the controller's per-frame upkeep. For
+        /// every held record that took off on a source, <paramref name="sourceActive"/> is asked whether that exact source
+        /// (the one recorded at takeoff, not any other Wings the unit may also have) is still active; when it is not, or
+        /// cannot be confirmed, <see cref="FlightController.OnSourceLost"/> releases the flight or turns its pending
+        /// landing into a free SourceLost release. Returns the releases still pending.
+        /// </summary>
+        public int OnSourceCheck(Func<string, string, bool> sourceActive)
+        {
+            int pending = 0;
+            foreach (FlightRecord record in new System.Collections.Generic.List<FlightRecord>(Controller.Owned))
+            {
+                string source = record.Source;
+                if (source == null || record.ForeignWriteSeen.HasValue) continue;
+                bool active;
+                try { active = sourceActive != null && sourceActive(record.Body.Id, source); }
+                catch (Exception) { active = false; } // the source cannot be confirmed: flight cannot continue on it
+                if (active) continue;
+                if (Controller.OnSourceLost(record.Body.Id, record.Serial)) pending++;
+            }
+
+            return pending;
         }
 
         /// <summary>The defined combat outcome of this build: every airborne unit is landed. Returns pending landings.</summary>

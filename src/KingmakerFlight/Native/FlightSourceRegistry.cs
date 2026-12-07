@@ -124,6 +124,60 @@ namespace KingmakerFlight.Native
             return null;
         }
 
+        // Opaque tokens for the exact buff instances flights took off on ("BuffName#n" -> that instance, weakly held).
+        private static readonly Dictionary<string, WeakReference> tokens = new Dictionary<string, WeakReference>(StringComparer.Ordinal);
+        private static long nextToken;
+
+        /// <summary>
+        /// The opaque token of this exact buff instance (the same token every time for the same instance). A flight records
+        /// it at takeoff, so a later instance of the same blueprint never counts as the source it took off on.
+        /// </summary>
+        public static string TokenFor(Buff buff)
+        {
+            if (buff == null) return null;
+            var dead = new List<string>();
+            string existing = null;
+            foreach (KeyValuePair<string, WeakReference> entry in tokens)
+            {
+                object target = entry.Value.Target;
+                if (target == null) dead.Add(entry.Key);
+                else if (ReferenceEquals(target, buff)) existing = entry.Key;
+            }
+
+            foreach (string key in dead) tokens.Remove(key);
+            if (existing != null) return existing;
+            string token = buff.Blueprint.name + "#" + (++nextToken);
+            tokens[token] = new WeakReference(buff);
+            return token;
+        }
+
+        /// <summary>Whether the exact buff instance behind the token is still on the unit, active, unsuppressed and valid.</summary>
+        public static bool IsActive(UnitEntityData unit, string token)
+        {
+            if (unit == null || token == null || ResourcesLibrary.LibraryObject == null) return false;
+            if (!tokens.TryGetValue(token, out WeakReference reference) || !(reference.Target is Buff buff)) return false;
+            try
+            {
+                if (!SafeBuffs(unit).Contains(buff)) return false;
+                BlueprintBuff blueprint = buff.Blueprint;
+                FlightSource source = FlightSources.ByBuffGuid(blueprint?.AssetGuid);
+                if (source == null || !buff.Active || buff.IsSuppressed) return false;
+                BlueprintScriptableObject current = ResourcesLibrary.TryGetBlueprint(source.BuffGuid);
+                return ReferenceEquals(current, blueprint) && Identify(source, current, Signatures(blueprint)) == null;
+            }
+            catch (Exception exception)
+            {
+                Fail(exception);
+                return false;
+            }
+        }
+
+        private static List<Buff> SafeBuffs(UnitEntityData unit)
+        {
+            try { return unit.Descriptor.Buffs.Enumerable.ToList(); }
+            catch (Exception exception) { Fail(exception); return new List<Buff>(); }
+        }
+
         private static void Fail(Exception exception)
         {
             CandidateFailures++;
