@@ -200,13 +200,12 @@ namespace KingmakerFlight.Tests
             var body = new FakeBody("valerie");
             var other = new FakeBody("linzi");
             Assert.True(controls.ExecuteTo(body, 3f, Out()).Accepted && controls.ExecuteTo(other, 3f, Out()).Accepted, "two flyers");
-            bool armed = false, fired = false;
-            body.SetterHook = (id, value) => { if (value == 0f && !fired) armed = true; }; // only the first restore's read fails
+            bool armed = false;
+            body.SetterHook = (id, value) => { if (value == 0f) armed = true; }; // the read after every ground write fails
             body.OnRead = () =>
             {
                 if (!armed) return;
                 armed = false;
-                fired = true;
                 throw new System.InvalidOperationException("read after restore failed");
             };
             ControlResult land = controls.ExecuteTo(body, null, Out());
@@ -216,6 +215,7 @@ namespace KingmakerFlight.Tests
             FlightRecord left = controls.Controller.Find("valerie");
             Assert.True(left == null, "the retries finished the landing: " + (left == null ? "" : "releasing=" + left.Releasing + " pending=" + left.PlacementPending + " carrier=" + body.NativeHeight + " placements=" + body.Placements + " writes=" + body.Writes));
             Assert.Near(0f, body.NativeHeight, "grounded");
+            Assert.Equal(1, body.Placements - 1, "placed once on the ground, without writing again");
         }
 
         public static void ASourceWithoutADisplayNameIsMadeReadable()

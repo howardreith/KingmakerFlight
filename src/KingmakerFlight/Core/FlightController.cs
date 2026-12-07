@@ -1108,6 +1108,11 @@ namespace KingmakerFlight.Core
                     return ReleaseOutcome.Yielded;
                 }
 
+                // A retry that finds Flight's earlier, unconfirmed ground write in effect (the carrier holds exactly that
+                // ground value and no other writer was seen) does not write again (Codex round 7: a read that fails after
+                // every write would otherwise loop): the release, paid or free, proceeds to placement.
+                if (record.UnknownWrite.HasValue && record.UnknownWrite.Value == record.Baseline && native == record.Baseline) achievedEarlier = true;
+
                 if (achievedEarlier)
                 {
                     // An earlier restore write stored ground and then threw: the descent was achieved before the loss was
@@ -1185,7 +1190,15 @@ namespace KingmakerFlight.Core
                 return ReleaseOutcome.Pending;
             }
 
-            float current = body.NativeHeight;
+            float current;
+            try { current = body.NativeHeight; }
+            catch (Exception exception)
+            {
+                // Unreadable before placement (Codex round 7): pending, with the restore (and any settled charge) kept.
+                if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier read before placement failed: " + exception.Message);
+                return ReleaseOutcome.Pending;
+            }
+
             if (current != record.Altitude || record.ForeignWriteSeen.HasValue)
             {
                 // Another writer took the carrier while placement was pending (a different value, or an observed write of
