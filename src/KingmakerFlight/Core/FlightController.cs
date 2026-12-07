@@ -268,6 +268,14 @@ namespace KingmakerFlight.Core
         // The single setter invocation this controller is making now: its unit and exact bits, until the hook reports it.
         private SelfWrite selfWrite;
 
+        /// <summary>The unit a takeoff is preparing, watched for any carrier write until it is owned or refused.</summary>
+        private string takeoffCandidate;
+
+        private bool candidateWritten;
+
+        /// <summary>Set when a landing in the current command was turned into the free SourceLost release.</summary>
+        private bool landTurnedFree;
+
         /// <summary>
         /// Reports a carrier write, as the native setter hook sees every call to it. Exactly one report is this
         /// controller's own: the first call, during its own write, on the same unit with exactly the bits it is writing.
@@ -290,6 +298,8 @@ namespace KingmakerFlight.Core
             // Another writer's call on the unit Flight is writing now: its bits decide whether Flight's own store, still to
             // come in this invocation, may proceed (AllowCarrierStore).
             if (selfWrite != null && string.Equals(selfWrite.UnitId, unitId, StringComparison.Ordinal)) selfWrite.ForeignBits = Bits(value);
+            // A write on the unit a takeoff is preparing (not yet owned): that takeoff's carrier check no longer holds.
+            if (takeoffCandidate != null && string.Equals(takeoffCandidate, unitId, StringComparison.Ordinal)) candidateWritten = true;
             if (!owned.TryGetValue(unitId, out FlightRecord record)) return;
             ForeignWritesObserved++;
             if (!record.ForeignWriteSeen.HasValue) record.ForeignWriteSeen = value;
@@ -439,22 +449,32 @@ namespace KingmakerFlight.Core
                 return existing.ForeignWriteSeen.HasValue ? "another writer holds the unit's height; Flight's control is ending"
                     : existing.Releasing.HasValue ? "the unit's previous landing has not finished" : "the unit is already airborne";
             if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
-            if (body.NativeWriterActive) return "a native writer (a pit or a flight ability) is acting on the unit's height";
-            float baseline = body.NativeHeight;
-            // The carrier reads back exactly what was written: any value but an exact zero, however small, is another
-            // writer's height (and NaN is never ground).
-            if (!(baseline == 0f)) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
-            if (queuedRelease.HasValue) return ReleasedDuring; // Flight was disabled or unloaded while this takeoff was preparing
-            // The exact source this takeoff was granted for, re-checked now that preparation (and any hook in it) is over.
-            if (source != null && SourceStillActive != null && !SafeSourceCheck(body, source)) return SourceEndedDuring;
-            // A disable or unload requested during that last lookup (Pro rereview of bf341e0) is honoured before the flight is
-            // created or anything is written.
-            if (queuedRelease.HasValue) return ReleasedDuring;
-            // The carrier and native-writer checks are re-read after that lookup: a hook in it may have written a height or
-            // started a native writer on this not yet owned unit (Codex round 15).
-            if (body.NativeWriterActive) return "a native writer started acting on the unit's height during the takeoff";
-            float after = body.NativeHeight;
-            if (!(after == 0f)) return "another writer took the unit's height during the takeoff (" + after.ToString("0.###") + " m)";
+            float baseline;
+            // From the first carrier read until the flight is owned, any write on this unit is observed (Codex rounds 15
+            // and 16): a hook in any of the reads or lookups below that writes a height stops the takeoff.
+            takeoffCandidate = body.Id;
+            candidateWritten = false;
+            try
+            {
+                if (body.NativeWriterActive) return "a native writer (a pit or a flight ability) is acting on the unit's height";
+                baseline = body.NativeHeight;
+                // The carrier reads back exactly what was written: any value but an exact zero, however small, is another
+                // writer's height (and NaN is never ground).
+                if (!(baseline == 0f)) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
+                // The exact source this takeoff was granted for, re-checked after the carrier read (and any hook in it).
+                if (source != null && SourceStillActive != null && !SafeSourceCheck(body, source)) return SourceEndedDuring;
+                // A native writer started by a hook in that lookup.
+                if (body.NativeWriterActive) return "a native writer started acting on the unit's height during the takeoff";
+                // After the last external call: a write observed on the unit, or a disable or unload requested during any of
+                // them (Pro rereview of bf341e0), is honoured before the flight is created or anything is written.
+                if (candidateWritten) return "another writer wrote the unit's height during the takeoff; left unchanged";
+                if (queuedRelease.HasValue) return ReleasedDuring;
+            }
+            finally
+            {
+                takeoffCandidate = null;
+            }
+
             var record = new FlightRecord(body, baseline) { Source = source };
             owned[body.Id] = record;
             if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "takeoff");
@@ -466,10 +486,10 @@ namespace KingmakerFlight.Core
                 return ReleasedDuring;
             }
 
-            if (record.SourceLossLatched)
+            if (record.SourceLossLatched || SourceGone(record))
             {
-                // The source ended during this takeoff: the flight is released for free, and the command is refused (so it
-                // is never charged).
+                // The source ended during this takeoff (latched by a source check, or found gone now, after the write): the
+                // flight is released for free, and the command is refused (so it is never charged).
                 HandleSourceLost(record);
                 return SourceEndedDuring;
             }
@@ -499,6 +519,14 @@ namespace KingmakerFlight.Core
 
             if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
             if (!Verify(record)) return "the unit's flight was released";
+            // Re-checked at the write boundary: a hook in the carrier read may have ended the source without calling Flight
+            // (Codex round 16).
+            if (SourceGone(record))
+            {
+                HandleSourceLost(record);
+                return SourceEndedDuring;
+            }
+
             if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "altitude change");
             Raise(body.Id, "altitude", altitude, null);
             if (record.Releasing.HasValue)
@@ -507,7 +535,8 @@ namespace KingmakerFlight.Core
                 return ReleasedDuring;
             }
 
-            if (record.SourceLossLatched)
+            // And at the charge boundary: the caller charges only a null result.
+            if (record.SourceLossLatched || SourceGone(record))
             {
                 HandleSourceLost(record);
                 return SourceEndedDuring;
@@ -525,18 +554,35 @@ namespace KingmakerFlight.Core
         /// settled exactly once when this controller's restore write completes, now or on a later frame after a write that
         /// threw, and cancelled if another writer takes the height or the entity goes first.
         /// </summary>
-        public bool Land(IFlightBody body, DescentCharge charge = null) => Command(() =>
-        {
-            if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return false;
-            if (record.SourceLossLatched || SourceGone(record))
-            {
-                HandleSourceLost(record); // the free SourceLost release; this landing is not charged
-                return false;
-            }
+        public bool Land(IFlightBody body, DescentCharge charge = null) => Land(body, charge, out bool _);
 
-            record.Charge = charge;
-            return Release(record, ReleaseReason.Landed) == ReleaseOutcome.Restored;
-        }, false);
+        /// <summary>
+        /// As <see cref="Land(IFlightBody, DescentCharge)"/>; <paramref name="sourceLost"/> is true when the landing was
+        /// turned into the free SourceLost release (the charge is then cancelled and the caller reports no charge).
+        /// </summary>
+        public bool Land(IFlightBody body, DescentCharge charge, out bool sourceLost)
+        {
+            bool lost = false;
+            bool restored = Command(() =>
+            {
+                landTurnedFree = false;
+                if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return false;
+                if (record.SourceLossLatched || SourceGone(record))
+                {
+                    lost = true;
+                    charge?.Cancel();
+                    HandleSourceLost(record); // the free SourceLost release; this landing is not charged
+                    return false;
+                }
+
+                record.Charge = charge;
+                bool done = Release(record, ReleaseReason.Landed) == ReleaseOutcome.Restored;
+                lost = landTurnedFree;
+                return done;
+            }, false);
+            sourceLost = lost;
+            return restored;
+        }
 
         /// <summary>
         /// The flight's source has ended (Sprint 03). A held flight is released as <see cref="ReleaseReason.SourceLost"/>.
@@ -801,6 +847,7 @@ namespace KingmakerFlight.Core
                         record.Charge?.Cancel();
                         reason = ReleaseReason.SourceLost;
                         record.Releasing = reason;
+                        landTurnedFree = true;
                     }
                     else
                     {
@@ -822,6 +869,7 @@ namespace KingmakerFlight.Core
                     record.Charge?.Cancel(); // a descent the source no longer pays for is free
                     reason = ReleaseReason.SourceLost;
                     record.Releasing = reason;
+                    landTurnedFree = true;
                 }
                 else
                 {
@@ -843,6 +891,17 @@ namespace KingmakerFlight.Core
                     Forget(record);
                     Raise(body.Id, "released", record.Altitude, reason + "; carrier held by another writer (" + record.ForeignDetail(native) + "), left unchanged");
                     return ReleaseOutcome.Yielded;
+                }
+
+                // A paid landing whose source is found gone at the write boundary (a hook in the carrier read may have ended
+                // it without calling Flight; Codex round 16) is the free SourceLost release: its charge is cancelled.
+                if (reason == ReleaseReason.Landed && !record.SourceLossLatched && SourceGone(record))
+                {
+                    record.Charge?.Cancel();
+                    record.Source = null;
+                    reason = ReleaseReason.SourceLost;
+                    record.Releasing = reason;
+                    landTurnedFree = true;
                 }
 
                 // The carrier verifiably holds a value of ours now: if the restore write throws, the carrier holds either
@@ -887,6 +946,7 @@ namespace KingmakerFlight.Core
                         record.Charge?.Cancel();
                         reason = ReleaseReason.SourceLost;
                         record.Releasing = reason;
+                        landTurnedFree = true;
                     }
                 }
 
