@@ -376,6 +376,10 @@ namespace KingmakerFlight.Core
         /// </summary>
         public Func<IFlightBody, string, bool> SourceStillActive { get; set; }
 
+        /// <summary>The held flight's exact source is known and no longer active (re-checked inside a guarded command).</summary>
+        private bool SourceGone(FlightRecord record) =>
+            record.Source != null && SourceStillActive != null && !SafeSourceCheck(record.Body, record.Source);
+
         private bool SafeSourceCheck(IFlightBody body, string source)
         {
             try { return SourceStillActive(body, source); }
@@ -446,6 +450,11 @@ namespace KingmakerFlight.Core
             // A disable or unload requested during that last lookup (Pro rereview of bf341e0) is honoured before the flight is
             // created or anything is written.
             if (queuedRelease.HasValue) return ReleasedDuring;
+            // The carrier and native-writer checks are re-read after that lookup: a hook in it may have written a height or
+            // started a native writer on this not yet owned unit (Codex round 15).
+            if (body.NativeWriterActive) return "a native writer started acting on the unit's height during the takeoff";
+            float after = body.NativeHeight;
+            if (!(after == 0f)) return "another writer took the unit's height during the takeoff (" + after.ToString("0.###") + " m)";
             var record = new FlightRecord(body, baseline) { Source = source };
             owned[body.Id] = record;
             if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "takeoff");
@@ -480,7 +489,9 @@ namespace KingmakerFlight.Core
         private string SetAltitude(IFlightBody body, float altitude)
         {
             if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return "the unit is not airborne";
-            if (record.SourceLossLatched)
+            // A latched loss, or the exact source no longer active after the command's preparation: the free release, and
+            // this altitude change is refused (never charged).
+            if (record.SourceLossLatched || SourceGone(record))
             {
                 HandleSourceLost(record);
                 return SourceEndedDuring;
@@ -517,7 +528,7 @@ namespace KingmakerFlight.Core
         public bool Land(IFlightBody body, DescentCharge charge = null) => Command(() =>
         {
             if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return false;
-            if (record.SourceLossLatched)
+            if (record.SourceLossLatched || SourceGone(record))
             {
                 HandleSourceLost(record); // the free SourceLost release; this landing is not charged
                 return false;
@@ -533,9 +544,16 @@ namespace KingmakerFlight.Core
         /// landing charge not yet settled is cancelled: a descent the source no longer pays for is free. Either way the
         /// controller's ordinary restore and foreign-writer rules apply. Returns true while the release is pending.
         /// </summary>
-        public bool OnSourceLost(string unitId)
+        public bool OnSourceLost(string unitId) => OnSourceLost(unitId, null);
+
+        /// <summary>
+        /// As <see cref="OnSourceLost(string)"/>, applied only to the flight with this serial (a check that examined one
+        /// flight must not release a replacement that took off meanwhile).
+        /// </summary>
+        public bool OnSourceLost(string unitId, long? flight)
         {
             if (unitId == null || !owned.TryGetValue(unitId, out FlightRecord record) || record.Source == null) return false;
+            if (flight.HasValue && record.Serial != flight.Value) return false;
             // Reached from inside one of Flight's own operations (another writer's hook running a source check): latched on
             // the record and consumed before the record completes a command, retries or settles a charge.
             if (operationDepth > 0)

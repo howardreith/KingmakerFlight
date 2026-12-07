@@ -75,7 +75,7 @@ namespace KingmakerFlight.Native
         internal static bool Shutdown()
         {
             // Never from inside one of Flight's own operations (another writer's hook): refused until it unwinds.
-            if (Controller != null && Controller.Busy) return false;
+            if ((Controller != null && Controller.Busy) || commandsPreparing > 0) return false;
             if (ReleaseAll(ReleaseReason.Unloaded) > 0) return false;
             // The stance's own cleanup runs in LateUpdate, which a destroyed host never reaches (and a paused or culled
             // animator need not tick again): restore the still-owned leg rotations and forget every rig now.
@@ -295,13 +295,29 @@ namespace KingmakerFlight.Native
         internal static ControlResult Execute(UnitEntityData unit, FlightCommand command) =>
             Guarded(() =>
             {
-                // A lost source is handled before any command acts on the flight (a landing ordered after the Wings went
-                // off is then the free SourceLost release, not a paid descent).
-                CheckSources();
-                if (!Active || Controls == null) return new ControlResult(command.ToString().ToLowerInvariant(), "flight is disabled", null);
-                if (command != FlightCommand.Land && Unavailability() != null) return new ControlResult(command.ToString().ToLowerInvariant(), Unavailability(), null);
-                return Controls.Execute(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), command, Context(unit));
+                // The command's whole preparation is inside a lifecycle guard: an unload requested from a hook during it is
+                // refused, and a disable during it refuses the command.
+                commandsPreparing++;
+                try
+                {
+                    // A lost source is handled before any command acts on the flight (a landing ordered after the Wings went
+                    // off is then the free SourceLost release, not a paid descent).
+                    CheckSources();
+                    if (!Active || Controls == null) return new ControlResult(command.ToString().ToLowerInvariant(), "flight is disabled", null);
+                    if (command != FlightCommand.Land && Unavailability() != null) return new ControlResult(command.ToString().ToLowerInvariant(), Unavailability(), null);
+                    FlightControls controls = Controls;
+                    ControlContext context = Context(unit);
+                    if (!Active || !ReferenceEquals(controls, Controls)) return new ControlResult(command.ToString().ToLowerInvariant(), "flight was disabled while the command was prepared", null);
+                    return controls.Execute(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), command, context);
+                }
+                finally
+                {
+                    commandsPreparing--;
+                }
             });
+
+        /// <summary>Player commands being prepared or executed (an unload is refused meanwhile).</summary>
+        private static int commandsPreparing;
 
         /// <summary>
         /// The command context from one reading of the game: out of combat, real-time combat, or the game's native

@@ -50,6 +50,13 @@ namespace KingmakerFlight.RuntimeHarness
 
         private IEnumerator SourcePlay(UnitEntityData flyer, UnitEntityData ally)
         {
+            // Out of combat from scenario entry: the combat state is snapshotted at every phase and sampled every frame.
+            var combatStates = new JObject();
+            stages.Add(new JObject { ["label"] = "source-play-combat-state", ["inCombat"] = combatStates });
+            combatStates["start"] = Game.Instance.Player.IsInCombat;
+            var watcherObject = new GameObject("FlightHarnessCombatWatch");
+            var watcher = watcherObject.AddComponent<CombatWatch>();
+            scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("removeCombatWatch", () => { if (watcherObject != null) UnityEngine.Object.Destroy(watcherObject); }));
             for (float w = 0f; w < 15f && flyer.View != null && flyer.View.MovementAgent.IsReallyMoving; w += 0.1f) yield return Seconds(0.1f);
             bool foreground = false;
             for (int attempt = 0; attempt < 20 && !foreground; attempt++)
@@ -76,15 +83,7 @@ namespace KingmakerFlight.RuntimeHarness
                 product.FlightSourcesReady && !product.AllowUnsourcedFlight && product.ActiveFlightSource(flyer) == null && !HasBuff(flyer, "MageArmorBuff")
                 && !(bool)setup["flyerHadWingsAbility"], setup);
 
-            // Out of combat throughout (the controls, the lost-source landing, the walk and the dispel are the out-of-combat
-            // paths): the combat state is recorded at every phase.
-            var combatStates = new JObject();
-            stages.Add(new JObject { ["label"] = "source-play-combat-state", ["inCombat"] = combatStates });
-            combatStates["start"] = Game.Instance.Player.IsInCombat;
-            // And every frame in between: a watcher records any frame in combat (combat starting and ending between snapshots).
-            var watcherObject = new GameObject("FlightHarnessCombatWatch");
-            var watcher = watcherObject.AddComponent<CombatWatch>();
-            scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("removeCombatWatch", () => { if (watcherObject != null) UnityEngine.Object.Destroy(watcherObject); }));
+            combatStates["afterSetup"] = Game.Instance.Player.IsInCombat;
 
             // 1. No source: the player's takeoff is refused and nothing is written.
             // Grounded before, and no carrier setter call at all during the command (not merely restored afterwards).
@@ -315,7 +314,7 @@ namespace KingmakerFlight.RuntimeHarness
             combatStates["afterDispel"] = Game.Instance.Player.IsInCombat;
             var combat = new JObject { ["snapshots"] = combatStates, ["framesWatched"] = watcher.Frames, ["framesInCombat"] = watcher.FramesInCombat };
             Check("source play: the whole scenario ran out of combat (five phase snapshots and every frame sampled out of combat)",
-                combatStates.Count == 5 && combatStates.Properties().All(p => (bool?)p.Value == false) && watcher.Frames > 100 && watcher.FramesInCombat == 0, combat);
+                combatStates.Count == 6 && combatStates.Properties().All(p => (bool?)p.Value == false) && watcher.Frames > 100 && watcher.FramesInCombat == 0, combat);
         }
 
         /// <summary>After the lost-source landing: a walk of at least 1 m, with carrier and ground clearance on every frame.</summary>
