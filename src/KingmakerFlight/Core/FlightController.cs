@@ -370,6 +370,18 @@ namespace KingmakerFlight.Core
             return result;
         }
 
+        /// <summary>
+        /// Whether a flight source token is still active for a unit (set by the native layer); a takeoff re-checks its exact
+        /// source before the first write.
+        /// </summary>
+        public Func<IFlightBody, string, bool> SourceStillActive { get; set; }
+
+        private bool SafeSourceCheck(IFlightBody body, string source)
+        {
+            try { return SourceStillActive(body, source); }
+            catch (Exception) { return false; } // unconfirmable: not active
+        }
+
         /// <summary>A release pass requested while an operation was under way, run when it unwinds.</summary>
         private ReleaseReason? queuedRelease;
 
@@ -429,6 +441,8 @@ namespace KingmakerFlight.Core
             // writer's height (and NaN is never ground).
             if (!(baseline == 0f)) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
             if (queuedRelease.HasValue) return ReleasedDuring; // Flight was disabled or unloaded while this takeoff was preparing
+            // The exact source this takeoff was granted for, re-checked now that preparation (and any hook in it) is over.
+            if (source != null && SourceStillActive != null && !SafeSourceCheck(body, source)) return SourceEndedDuring;
             var record = new FlightRecord(body, baseline) { Source = source };
             owned[body.Id] = record;
             if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "takeoff");
@@ -553,7 +567,8 @@ namespace KingmakerFlight.Core
                     return TryRelease(record, ReleaseReason.SourceLost) == ReleaseOutcome.Pending;
                 }
 
-                if (observed == null) record.LostSourceUndecided = true;
+                // Taken effect or unknown: decided from the carrier, and a confirmed store goes to placement without a write.
+                record.LostSourceUndecided = true;
                 return TryRelease(record, ReleaseReason.Landed) == ReleaseOutcome.Pending;
             }
 
@@ -578,8 +593,12 @@ namespace KingmakerFlight.Core
         private static bool? GroundStoreTookEffect(FlightRecord record)
         {
             if (!record.UnknownWrite.HasValue || record.UnknownWrite.Value != record.Baseline || record.ForeignWriteSeen.HasValue) return false;
-            try { return record.Body.NativeHeight == record.Baseline; }
+            float height;
+            try { height = record.Body.NativeHeight; }
             catch (Exception) { return null; } // unreadable: undecided, not free
+            // Attribution rechecked after the read: a getter hook that wrote the ground value itself is another writer's.
+            if (record.ForeignWriteSeen.HasValue) return false;
+            return height == record.Baseline;
         }
 
         /// <summary>Per-frame upkeep: finishes pending releases, drops vanished units and yields to foreign writers.</summary>
@@ -762,8 +781,10 @@ namespace KingmakerFlight.Core
                         reason = ReleaseReason.SourceLost;
                         record.Releasing = reason;
                     }
-                    else if (!record.LatchedGroundStore.HasValue)
+                    else
                     {
+                        // Unknown at the observation, or known taken effect: the carrier decides now (confirmed: placement
+                        // and settlement with no further write).
                         record.LostSourceUndecided = true;
                     }
                 }

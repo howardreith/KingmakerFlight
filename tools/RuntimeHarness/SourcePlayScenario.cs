@@ -314,7 +314,7 @@ namespace KingmakerFlight.RuntimeHarness
             dispel["groundedAtEnd"] = LandedState(flyer);
             combatStates["afterDispel"] = Game.Instance.Player.IsInCombat;
             var combat = new JObject { ["snapshots"] = combatStates, ["framesWatched"] = watcher.Frames, ["framesInCombat"] = watcher.FramesInCombat };
-            Check("source play: the whole scenario ran out of combat (controls, lost-source landing, walk, dispel; every frame watched)",
+            Check("source play: the whole scenario ran out of combat (five phase snapshots and every frame sampled out of combat)",
                 combatStates.Count == 5 && combatStates.Properties().All(p => (bool?)p.Value == false) && watcher.Frames > 100 && watcher.FramesInCombat == 0, combat);
         }
 
