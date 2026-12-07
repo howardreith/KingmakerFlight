@@ -474,7 +474,10 @@ namespace KingmakerFlight.Native
                 // Bone identity first (Codex round 18: a rebuild that moves an outgoing knee must read as the bones changing,
                 // not as a moving segment).
                 if (!SameBones(avatar)) return "the avatar's leg bones changed";
-                bool leftMoved = !RigidLengths(Left), rightMoved = !RigidLengths(Right);
+                // A previously valid leg that loses its uniform scale is a moving segment too (Codex round 25): suppressed for
+                // that leg for the flight, so an animated scale cannot drop and reacquire the stance at every retry. A brief
+                // return to uniform scale, or a replacement of the other leg only, does not restart it.
+                bool leftMoved = !UniformChain(Left.Foot) || !RigidLengths(Left), rightMoved = !UniformChain(Right.Foot) || !RigidLengths(Right);
                 if (leftMoved || rightMoved)
                 {
                     // The moved leg's bones, by name: the suppression covers that leg only (Codex round 19).
@@ -532,7 +535,7 @@ namespace KingmakerFlight.Native
             /// retry, unless the view or avatar is replaced (Codex rounds 15 and 16: a retry could pose a moving spacer near
             /// a peak of its motion, then be rejected again).
             /// </summary>
-            public const string OffsetsMoved = "a leg segment moved against its bone or changed length (an animated spacer or scale)";
+            public const string OffsetsMoved = "a leg segment moved against its bone, changed length or lost its uniform scale (an animated spacer or scale)";
 
             /// <summary>Set on a rejection that is not retried during this flight (for the same chain).</summary>
             public bool SuppressedForFlight;
@@ -568,7 +571,7 @@ namespace KingmakerFlight.Native
             private static bool LegValid(Leg leg, Transform pelvis)
             {
                 Transform thigh = leg.Thigh.Transform, calf = leg.Calf.Transform, foot = leg.Foot;
-                return thigh != null && calf != null && foot != null && UniformChain(foot)
+                return thigh != null && calf != null && foot != null
                     && thigh.gameObject.activeInHierarchy && calf.gameObject.activeInHierarchy && foot.gameObject.activeInHierarchy
                     && thigh != pelvis && thigh.IsChildOf(pelvis) && calf != thigh && calf.IsChildOf(thigh) && foot != calf && foot.IsChildOf(calf);
             }

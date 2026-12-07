@@ -107,9 +107,27 @@ namespace KingmakerFlight.RuntimeHarness
                 && blendFrames >= 20 && consecutive && largestStep <= 30f && weightRose && takeoffBlend.DurationMatched, climb);
 
             // 3. Hover idle with the stance.
+            // The stance-on and stance-off clips are compared with the animator's own rotations on the same frame (Codex round
+            // 25, and the owner's review: a comparison with a different clip depends on the idle animation standing still). A
+            // recorder just before the stance (execution order 31999) keeps each leg bone's rotation as that frame's animation
+            // left it; at the end of the frame the stance must differ from it on all six bones with the stance on, and match
+            // it exactly on all six with the stance off. A missing or stale record fails the frame.
+            Transform offAvatar = flyer.View.CharacterAvatar != null ? flyer.View.CharacterAvatar.transform : null;
+            Transform[] offBones = new[] { "L_Up_leg", "L_leg", "L_foot", "R_Up_leg", "R_leg", "R_foot" }.Select(n => offAvatar == null ? null : Bone(offAvatar, n)).ToArray();
+            var offRecorder = flyer.View.gameObject.AddComponent<PreStanceRecorder>();
+            offRecorder.Bones = offBones;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("removeStanceOffRecorder", () => { if (offRecorder != null) UnityEngine.Object.Destroy(offRecorder); }));
+            Action<JObject> againstAnimator = x =>
+            {
+                bool current = offRecorder != null && offRecorder.Frame == Time.frameCount && offRecorder.Seen != null && offBones.All(b => b != null);
+                x["animatorRecordCurrent"] = current;
+                x["bonesMatchingAnimator"] = current ? new JArray(Enumerable.Range(0, offBones.Length).Where(k => SameRotation(offBones[k].localRotation, offRecorder.Seen[k])).Select(k => offBones[k].name)) : null;
+                x["legsMatchAnimator"] = current && Enumerable.Range(0, offBones.Length).All(k => SameRotation(offBones[k].localRotation, offRecorder.Seen[k]));
+                x["legsDifferFromAnimator"] = current && Enumerable.Range(0, offBones.Length).All(k => !SameRotation(offBones[k].localRotation, offRecorder.Seen[k]));
+            };
             var idle = new List<JObject>();
             long framesBefore = product.HoverPoseFrames;
-            yield return Clip("02-hover-idle", 3f, flyer, idle, clips);
+            yield return Clip("02-hover-idle", 3f, flyer, idle, clips, annotate: againstAnimator);
             JObject idleSummary = Summary(idle);
             idleSummary["groundedFeetClearance"] = groundedClearance;
             idleSummary["poseFramesDuringClip"] = product.HoverPoseFrames - framesBefore;
@@ -125,7 +143,8 @@ namespace KingmakerFlight.RuntimeHarness
             // 4. The same hover with the stance switched off: the mechanics are identical, only the legs differ.
             product.HoverPoseEnabled = false;
             var off = new List<JObject>();
-            yield return Clip("03-hover-pose-off", 2f, flyer, off, clips);
+            yield return Clip("03-hover-pose-off", 2f, flyer, off, clips, annotate: againstAnimator);
+            UnityEngine.Object.Destroy(offRecorder);
             // Switched back on, the stance blends in again from the animated legs, measured from the last frame with it off
             // (Codex round 23: a fixed wait would hide a snap).
             var reenableBlend = new BlendMeasure();
@@ -145,11 +164,21 @@ namespace KingmakerFlight.RuntimeHarness
             var carriers = idle.Concat(off).Select(x => (int?)x["carrierBits"]).Distinct().ToList();
             offSummary["carrierBitsSeen"] = new JArray(carriers);
             offSummary["positionsSame"] = positionsSame;
-            Check("hover: switching the stance off changes the legs but not the entity, view, carrier or owned altitude, and switched back on it blends in again (every consecutive frame from the last frame off, at most 30 degrees between frames, the weight rising from under half through intermediate values to full over 0.3 s of game time)",
+            offSummary["stanceOnFramesDifferingFromAnimator"] = idle.Count(x => (bool?)x["legsDifferFromAnimator"] == true);
+            offSummary["stanceOnFrames"] = idle.Count;
+            offSummary["stanceOffFramesMatchingAnimator"] = off.Count(x => (bool?)x["legsMatchAnimator"] == true);
+            offSummary["stanceOffFrames"] = off.Count;
+            // The earlier comparison with the most extreme stance-off frame, now a record only (it failed with the idle's
+            // fidget in runs 20261207T031501Z and 071132Z): knee bend and trailing feet with the stance on and off.
+            offSummary["kneeBendStanceOnLowest"] = MinOf(idle, "kneeBendDegrees");
+            offSummary["kneeBendStanceOffHighest"] = MaxOf(off, "kneeBendDegrees");
+            offSummary["footForwardStanceOnHighest"] = MaxOf(idle, "footForward");
+            offSummary["footForwardStanceOffLowest"] = MinOf(off, "footForward");
+            Check("hover: switching the stance off changes the legs but not the entity, view, carrier or owned altitude (every leg rotation differing from the animator's own on each stance-on frame, and equal to it on each stance-off frame), and switched back on it blends in again (every consecutive frame from the last frame off, at most 30 degrees between frames, the weight rising from under half through intermediate values to full over 0.3 s of game time)",
                 off.Count >= 5 && positionsSame && carriers.Count == 1 && carriers[0] == (FlightBits(HoverAltitude) ^ 1) /* the product's marked carrier: the lowest bit flipped */
-                && off.All(x => F(x["ownedAltitude"]) == HoverAltitude) // The legs differ (run 20261206T213023Z: the feet's height gain alone, 2.8 cm, varies with the idle breathing): knees
-                // bent at least 10 degrees beyond any stance-off frame, feet trailing at least 10 cm further back, and the feet no lower.
-                && MinOf(idle, "kneeBendDegrees") >= MaxOf(off, "kneeBendDegrees") + 10f && MaxOf(idle, "footForward") <= MinOf(off, "footForward") - 0.1f
+                && off.All(x => F(x["ownedAltitude"]) == HoverAltitude)
+                // The legs: the stance's on every stance-on frame and the animator's, exactly, on every stance-off frame.
+                && idle.Count >= 10 && idle.All(x => (bool?)x["legsDifferFromAnimator"] == true) && off.All(x => (bool?)x["legsMatchAnimator"] == true)
                 && MinOf(idle, "feetClearance") >= MaxOf(off, "feetClearance")
                 && reenableBlend.Frames >= 20 && reenableBlend.Consecutive && reenableBlend.LargestStep <= 30f && reenableBlend.WeightRose && reenableBlend.DurationMatched, offSummary);
             yield return Seconds(0.5f);
