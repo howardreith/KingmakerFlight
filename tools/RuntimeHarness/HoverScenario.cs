@@ -153,12 +153,12 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 target = ObstacleAnalyzer.GetNearestNode(start + away * 3f).clampedPosition;
             var move = new UnitMoveTo(target, 0.3f);
             flyer.Commands.Run(move);
-            yield return Clip("04-hover-travel", 6f, flyer, travel, clips, () => move.IsFinished, true, false, x => x["moveActive"] = move.IsStarted && !move.IsFinished);
+            yield return Clip("04-hover-travel", 6f, flyer, travel, clips, () => move.IsFinished, true, false, x => x["moveActive"] = !move.IsFinished);
             List<JObject> travelOut = travel.ToList(); // captured while the outward move ran
             float outward = HorizontalDistance(start, flyer.Position);
             var back = new UnitMoveTo(ObstacleAnalyzer.GetNearestNode(start).clampedPosition, 0.3f);
             flyer.Commands.Run(back);
-            yield return Clip("04-hover-travel", 6f, flyer, travel, clips, () => back.IsFinished, true, true, x => x["moveActive"] = back.IsStarted && !back.IsFinished);
+            yield return Clip("04-hover-travel", 6f, flyer, travel, clips, () => back.IsFinished, true, true, x => x["moveActive"] = !back.IsFinished);
             List<JObject> travelBack = travel.Skip(travelOut.Count).ToList(); // captured while the return move ran
             JObject travelSummary = Summary(travel);
             float returned = HorizontalDistance(start, flyer.Position);
@@ -170,7 +170,8 @@ namespace KingmakerFlight.RuntimeHarness
             stages.Add(new JObject { ["label"] = "hover-travel", ["summary"] = travelSummary });
             // Each direction separately, on the frames captured while that move ran: the stance (bent knees, trailing feet)
             // held throughout, both moves succeeded and the flyer came back.
-            // Only frames that show horizontal motion (the flyer moved at least 1 cm since the previous captured frame) are
+            // Only frames captured while the issued move had not finished (UnitMoveTo never reports IsStarted here: run
+            // 20261207T001647Z) and that show horizontal motion (the flyer moved at least 1 cm since the previous captured frame) are
             // credited, at least five per direction, and the stance must hold on all of that direction's frames.
             Func<List<JObject>, int> moving = leg => Enumerable.Range(1, Math.Max(0, leg.Count - 1)).Count(i =>
                 (bool?)leg[i]["moveActive"] == true && leg[i]["entityX"] != null && leg[i - 1]["entityX"] != null
