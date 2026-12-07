@@ -147,20 +147,17 @@ namespace KingmakerFlight.RuntimeHarness
                 animators.Count > 0 && posedBeforeLanding && controlledLand != null && controlledLand.Accepted && releaseFrame > 0 && releaseCorrect && staleRestored >= 1
                 && product.HoverPoseRigs == 0, controlled);
 
-            // Airborne again for the unload. The known rotations are re-based on the game's own leg pose (recorded for one frame
-            // with the probe neither writing nor holding), turned 3 degrees so they differ from any posed value: run
-            // 20261207T065633Z based them on the posed stance, and the second flight's rig, built from that, was refused by
-            // the product's own half-turn check.
-            yield return null;
-            yield return new WaitForEndOfFrame();
-            bool rebased = probe.Frame == Time.frameCount && probe.Seen != null;
-            json["knownRebased"] = rebased;
-            if (rebased) probe.Known = probe.Seen.Select(q => q * Quaternion.Euler(0f, 0f, 3f)).ToArray();
-            probe.Write = true;
-            yield return null;
+            // Airborne again for the unload, set up as the first flight was: the animators back on and the probe idle, so the
+            // new rig is built from the game's animated legs; then the animators off again and the known rotations taken from
+            // the posed legs, turned 3 degrees (runs 20261207T065633Z and 070051Z: a rig built from the probe's stance-shaped
+            // rotations was refused by the product's own half-turn check).
+            foreach (Behaviour animator in animators) if (animator != null) animator.enabled = true;
             CommandOutcome takeoffAgain = Outcome(flyer, "ascend", json, "takeoffAgain");
             yield return Seconds(1.5f);
             json["statusAirborneAgain"] = product.HoverPoseStatus(flyer);
+            foreach (Behaviour animator in animators) if (animator != null) animator.enabled = false;
+            probe.Known = bones.Select(b => b.localRotation * Quaternion.Euler(0f, 0f, 3f)).ToArray();
+            probe.Write = true;
             yield return null;
             yield return null;
             yield return new WaitForEndOfFrame(); // the probe set the known rotations, then the stance ran, this frame

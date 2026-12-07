@@ -132,3 +132,6 @@ fully in at its fixed angle. Baron, grounded, stands beside the flyer for compar
 - A rig whose reference leg bones point more than 135° from their stance targets, at any fold, is not supported. There
   the aim's shortest arc would be ambiguous. Standing reference poses are far inside that bound. Each frame's own
   corrections are checked too, before any write: past 150°, the stance is released and the rig rebuilt at the retry.
+  The references are taken from the animated pose when the rig is built, so a rig built from a deeply bent pose
+  can be refused (run `20261207T065633Z`: references taken from the posed stance itself were refused). The legs
+  then stay animated, and the rig is retried every 60 frames.
