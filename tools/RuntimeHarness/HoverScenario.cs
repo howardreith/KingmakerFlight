@@ -180,8 +180,8 @@ namespace KingmakerFlight.RuntimeHarness
             travelSummary["movingSamplesBack"] = moving(travelBack);
             Func<List<JObject>, bool> stanceHeld = leg => moving(leg) >= 5 && AppliedEveryFrame(leg) && leg.All(x => (bool?)x["valid"] == true && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f
                 && F(x["feetClearance"]) >= FeetClearMinimum && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.05f));
-            Check("hover: travelling 3 m out and back at 0.5 m the legs keep the stance in each direction (bent, trailing, feet clear, no walk cycle in position, roll or ankle) and the flyer stays at 0.5 m",
-                move.IsFinished && back.IsFinished && move.Result.ToString() == "Success" && back.Result.ToString() == "Success" && outward >= 2f && returned <= 0.5f
+            Check("hover: travelling 3 m (to 0.25 m) out and back at 0.5 m the legs keep the stance in each direction (bent, trailing, feet clear, no walk cycle in position, roll or ankle) and the flyer stays at 0.5 m",
+                move.IsFinished && back.IsFinished && move.Result.ToString() == "Success" && back.Result.ToString() == "Success" && Near(outward, 3f, 0.25f) && returned <= 0.5f
                 && stanceHeld(travelOut) && stanceHeld(travelBack) && (float)travelSummary["footFromHipSpread"] < 0.03f // the walk-cycle measure: feet fixed under their hips (run 20261207T002531Z: pelvis-relative 6.7 cm was the pelvis's sway)
                 && (float)travelSummary["footTurnSpreadDegrees"] < 10f && (float)travelSummary["legTurnSpreadDegrees"] < 10f, travelSummary); // every leg bone's orientation held, roll included
 

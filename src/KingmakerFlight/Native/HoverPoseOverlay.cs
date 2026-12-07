@@ -109,6 +109,9 @@ namespace KingmakerFlight.Native
         /// <summary>Rigs currently tracked (diagnostics; zero after <see cref="RestoreAll"/>).</summary>
         internal static int TrackedRigs => rigs.Count;
 
+        /// <summary>Frames a newly built rig must pass every check before it writes.</summary>
+        private const int StableFramesRequired = 10;
+
         /// <summary>
         /// Restores every tracked rig's still-owned leg rotations (a rotation another writer changed since is kept) and
         /// forgets all rigs, synchronously; safe to call again. Used on unload, before the host is destroyed.
@@ -159,11 +162,22 @@ namespace KingmakerFlight.Native
             }
 
             if (rig.Unsupported != null) return;
+            // A built rig writes only after it has passed every check, its segment offsets against those at build included,
+            // on StableFramesRequired later frames (Codex round 15: a continuously animated spacer would otherwise be posed
+            // at full weight on every retry, then rejected the next frame). Its blend then runs from the first write.
+            if (rig.StableFrames < StableFramesRequired && Time.frameCount > rig.BuiltFrame)
+            {
+                rig.StableFrames++;
+                return;
+            }
+
+            if (rig.StableFrames < StableFramesRequired) return;
             rig.BeginFrame(); // the animator's pose for this frame (or the last one, if it did not run)
             if (!Enabled) return;
             try
             {
-                float weight = HoverPose.Weight(Time.time - rig.AirborneSince);
+                if (!rig.WritingSince.HasValue) rig.WritingSince = Time.time;
+                float weight = Math.Min(HoverPose.Weight(Time.time - rig.AirborneSince), HoverPose.Weight(Time.time - rig.WritingSince.Value));
                 Transform t = view.transform;
                 // Keep the feet clear of the unit's own height whatever the animation does with the hips (a combat crouch):
                 // fold the legs up by as little as that takes.
@@ -234,31 +248,37 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>
-        /// The aim correction taking one direction to another, blended by <paramref name="weight"/>: the shortest arc,
-        /// slerped from identity, except near a half-turn, where the arc's axis is undetermined. There the leg turns about
-        /// the character's right axis (the knee's bend axis) by an explicit angle, unwrapped against the previous frame's
-        /// angle (<paramref name="lastAngle"/>) so it stays on one branch through the half-turn, and that angle is scaled by
-        /// the weight directly (a quaternion slerp would take the short way and flip the branch; Codex rounds 13 and 14).
+        /// The aim correction taking one direction to another, blended by <paramref name="weight"/>, by a single construction
+        /// at every angle (Codex rounds 12 to 15: a switch between constructions at a cutoff twisted the leg, even at full
+        /// weight). The leg turns about the knee's bend axis (the character's right axis, made perpendicular to the bone) by
+        /// the signed angle to the target's projection on the bend plane, then by the remaining out-of-plane arc (under a
+        /// quarter-turn, so never ambiguous). Both depend continuously on the bone and the target; the only wrap, at a
+        /// half-turn in the bend plane, is unwrapped against the previous frame's angle (<paramref name="lastAngle"/>), and
+        /// the angle is scaled by the weight directly, so a blend never flips branch. At full weight every representative of
+        /// the angle is the same rotation, so it is kept within a half-turn there.
         /// </summary>
         private static Quaternion BlendedAim(Vector3 from, Vector3 to, Vector3 bendAxis, float weight, ref float? lastAngle)
         {
             Vector3 axis = Vector3.ProjectOnPlane(bendAxis, from).normalized;
-            if (Vector3.Dot(from.normalized, to.normalized) > -0.98f || axis.sqrMagnitude < 0.5f)
+            Vector3 inPlane = axis.sqrMagnitude < 0.5f ? Vector3.zero : Vector3.ProjectOnPlane(to, axis);
+            if (inPlane.sqrMagnitude < 1e-10f)
             {
+                // Degenerate geometry (the bone or the target along the character's right axis, never the leg's stance).
                 lastAngle = null;
                 return Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(from, to), weight);
             }
 
-            float angle = Vector3.SignedAngle(from, Vector3.ProjectOnPlane(to, axis), axis);
+            float angle = Vector3.SignedAngle(from, inPlane, axis);
             if (lastAngle.HasValue)
             {
                 while (angle - lastAngle.Value > 180f) angle -= 360f;
                 while (angle - lastAngle.Value < -180f) angle += 360f;
             }
 
+            if (weight >= 1f) angle = Mathf.DeltaAngle(0f, angle);
             lastAngle = angle;
             Quaternion bend = Quaternion.AngleAxis(angle, axis);
-            Quaternion rest = Quaternion.FromToRotation(bend * from, to); // the small out-of-plane remainder
+            Quaternion rest = Quaternion.FromToRotation(bend * from, to); // the out-of-plane remainder
             return Quaternion.Slerp(Quaternion.identity, rest, weight) * Quaternion.AngleAxis(angle * weight, axis);
         }
 
@@ -426,24 +446,55 @@ namespace KingmakerFlight.Native
                 if (Pelvis == null || !Pelvis.gameObject.activeInHierarchy || Pelvis == avatar || !Pelvis.IsChildOf(avatar)) return "the Pelvis left the avatar";
                 if (!LegValid(Left, Pelvis) || !LegValid(Right, Pelvis)) return "a leg chain broke";
                 if (!Disjoint(Left, Right)) return "the leg chains overlap";
-                if (avatar.hierarchyCount != HierarchyCount)
-                {
-                    // The avatar's hierarchy changed (a body rebuild may add a second leg chain beside the cached one; Codex
-                    // round 14): the cached bones must still be the unique bones of their names.
-                    if (Find(avatar, "Pelvis") != Pelvis || !SameBones(avatar, Left, "L_") || !SameBones(avatar, Right, "R_")) return "the avatar's leg bones changed";
-                    HierarchyCount = avatar.hierarchyCount;
-                }
+                // Every frame, in one traversal, the cached bones must still be the unique bones of their seven names (a body
+                // rebuild may add a competing chain, rename or replace bones, whatever the transform count; Codex rounds 14
+                // and 15).
+                if (!SameBones(avatar)) return "the avatar's leg bones changed";
 
                 string physics = LegPhysics(Left, Right, out string colliders);
                 LegColliders = colliders;
                 return physics == null ? null : "physics in a leg (" + physics + ")";
             }
 
-            /// <summary>The avatar's transform count when the bones were last resolved by name.</summary>
-            public int HierarchyCount;
+            private static readonly string[] BoneNames = { "Pelvis", "L_Up_leg", "L_leg", "L_foot", "R_Up_leg", "R_leg", "R_foot" };
+            private readonly Transform[] found = new Transform[7];
+            private readonly int[] counts = new int[7];
+            private readonly Stack<Transform> walk = new Stack<Transform>();
 
-            private static bool SameBones(Transform avatar, Leg leg, string prefix) =>
-                Find(avatar, prefix + "Up_leg") == leg.Thigh.Transform && Find(avatar, prefix + "leg") == leg.Calf.Transform && Find(avatar, prefix + "foot") == leg.Foot;
+            /// <summary>Each of the seven names occurs exactly once under the avatar, on the cached bone.</summary>
+            private bool SameBones(Transform avatar)
+            {
+                Array.Clear(found, 0, 7);
+                Array.Clear(counts, 0, 7);
+                walk.Clear();
+                walk.Push(avatar);
+                while (walk.Count > 0)
+                {
+                    Transform current = walk.Pop();
+                    int index = Array.IndexOf(BoneNames, current.name);
+                    if (index >= 0)
+                    {
+                        found[index] = current;
+                        counts[index]++;
+                    }
+
+                    for (int i = 0; i < current.childCount; i++) walk.Push(current.GetChild(i));
+                }
+
+                Transform[] expected = { Pelvis, Left.Thigh.Transform, Left.Calf.Transform, Left.Foot, Right.Thigh.Transform, Right.Calf.Transform, Right.Foot };
+                for (int i = 0; i < 7; i++)
+                {
+                    if (counts[i] != 1 || found[i] != expected[i]) return false;
+                }
+
+                return true;
+            }
+
+            /// <summary>Frames this rig has passed every check since it was built (its offsets confirmed stable).</summary>
+            public int StableFrames;
+
+            /// <summary>When this rig first wrote the stance (its blend runs from then, as well as from the takeoff).</summary>
+            public float? WritingSince;
 
             private static bool LegValid(Leg leg, Transform pelvis)
             {
@@ -499,7 +550,6 @@ namespace KingmakerFlight.Native
                 rig.Left = left;
                 rig.Right = right;
                 rig.LegColliders = colliders;
-                rig.HierarchyCount = rig.Avatar.hierarchyCount;
                 return rig;
             }
 
