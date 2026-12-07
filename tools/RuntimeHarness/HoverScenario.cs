@@ -151,6 +151,10 @@ namespace KingmakerFlight.RuntimeHarness
 
             // 4. The same hover with the stance switched off: the mechanics are identical, only the legs differ.
             product.HoverPoseEnabled = false;
+            // The release frame itself is not captured (Codex round 28): the disabled stance finishes one full frame before
+            // the clip, so every captured frame is the animator's own.
+            yield return null;
+            yield return null;
             var off = new List<JObject>();
             yield return Clip("03-hover-pose-off", 2f, flyer, off, clips, annotate: againstAnimator);
             UnityEngine.Object.Destroy(offRecorder);

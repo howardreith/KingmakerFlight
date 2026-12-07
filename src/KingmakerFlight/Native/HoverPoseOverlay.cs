@@ -145,17 +145,20 @@ namespace KingmakerFlight.Native
                 Transform avatarNow = view.CharacterAvatar != null ? view.CharacterAvatar.transform : null;
                 // A new view or avatar is built against at once; a broken chain or physics in a leg waits for the retry,
                 // recorded against the current view and avatar (so the retry is not reset every frame).
-                // A flight-long suppression survives a view or avatar rebuild while any suppressed bone is still the same
-                // transform under the new avatar (Codex round 27: a rebuild that carries the affected leg over must not clear
-                // it); it clears when those bones are replaced or the flight ends.
-                bool carried = rig.SuppressedForFlight && rig.SuppressedBoneSurvives(avatarNow);
-                rig = (rig.View != view || rig.Avatar != avatarNow) && !carried
+                // A flight-long suppression, new or existing, survives a view or avatar rebuild while any suppressed bone is
+                // still the same transform under the new avatar, by identity (Codex rounds 27 and 28: a rebuild that carries
+                // the affected leg over, even with duplicate names for a while, must not clear it); it clears when those bones
+                // are replaced or the flight ends.
+                List<KeyValuePair<string, Transform>> suppress = invalid == Rig.OffsetsMoved ? rig.MovedBones : rig.SuppressedForFlight ? rig.SuppressedBones : null;
+                bool sameBody = rig.View == view && rig.Avatar == avatarNow;
+                bool keep = suppress != null && (sameBody || Rig.AnySurvives(suppress, avatarNow));
+                rig = !sameBody && !keep
                     ? Rig.Build(view, Time.time)
                     : new Rig
                     {
-                        View = view, BlendStart = Time.time, BuiltFrame = Time.frameCount, Unsupported = carried ? Rig.OffsetsMoved : invalid, Avatar = avatarNow,
-                        SuppressedForFlight = carried || invalid == Rig.OffsetsMoved,
-                        SuppressedBones = carried ? rig.SuppressedBones : invalid == Rig.OffsetsMoved ? rig.MovedBones : null,
+                        View = view, BlendStart = Time.time, BuiltFrame = Time.frameCount, Unsupported = keep ? Rig.OffsetsMoved : invalid, Avatar = avatarNow,
+                        SuppressedForFlight = keep,
+                        SuppressedBones = keep ? suppress : null,
                     };
                 rig.Flight = flight;
                 rigs[body.Id] = rig;
@@ -469,16 +472,12 @@ namespace KingmakerFlight.Native
             /// </summary>
             public string Invalid(UnitEntityView view)
             {
-                if (View != view) return "the view changed";
-                Transform avatar = view.CharacterAvatar != null ? view.CharacterAvatar.transform : null;
-                if (avatar != Avatar) return "the avatar changed";
-                if (Unsupported != null) return null;
                 // A previously valid leg that loses its uniform scale is a moving segment too (Codex round 25): suppressed for
                 // that leg for the flight, so an animated scale cannot drop and reacquire the stance at every retry. A brief
                 // return to uniform scale, or a replacement of the other leg only, does not restart it. It is checked on each
-                // leg whose own chain survives before any rebuild reason (Codex round 26: the other leg replaced on the same
-                // frame must not turn the scale loss into an ordinary retry).
-                bool leftScaleLost = ScaleLost(Left), rightScaleLost = ScaleLost(Right);
+                // leg whose own chain survives before any rebuild reason, a view or avatar swap included (Codex rounds 26 and
+                // 28: a replacement on the same frame must not turn the scale loss into an ordinary retry).
+                bool leftScaleLost = Unsupported == null && ScaleLost(Left), rightScaleLost = Unsupported == null && ScaleLost(Right);
                 if (leftScaleLost || rightScaleLost)
                 {
                     // Both reasons on each surviving leg (Codex round 27: a spacer moving in the other leg on the same frame
@@ -489,6 +488,11 @@ namespace KingmakerFlight.Native
                     if (rightMovedToo) MovedBones.AddRange(LegBones(Right, "R_"));
                     return OffsetsMoved;
                 }
+
+                if (View != view) return "the view changed";
+                Transform avatar = view.CharacterAvatar != null ? view.CharacterAvatar.transform : null;
+                if (avatar != Avatar) return "the avatar changed";
+                if (Unsupported != null) return null;
 
                 if (Pelvis == null || !Pelvis.gameObject.activeInHierarchy || Pelvis == avatar || !Pelvis.IsChildOf(avatar)) return "the Pelvis left the avatar";
                 if (!LegValid(Left, Pelvis) || !LegValid(Right, Pelvis)) return "a leg chain broke";
@@ -596,13 +600,13 @@ namespace KingmakerFlight.Native
             /// <summary>The leg's own chain is intact, and its foot is no longer uniformly scaled.</summary>
             private static bool ScaleLost(Leg leg) => Intact(leg) && !UniformChain(leg.Foot);
 
-            /// <summary>Some suppressed bone is still the same transform, resolved by its name, under the given avatar.</summary>
-            public bool SuppressedBoneSurvives(Transform avatar)
+            /// <summary>Some of the bones is still the same transform (by identity, whatever its name's uniqueness) under the avatar.</summary>
+            public static bool AnySurvives(List<KeyValuePair<string, Transform>> bones, Transform avatar)
             {
-                if (SuppressedBones == null || avatar == null) return false;
-                foreach (KeyValuePair<string, Transform> bone in SuppressedBones)
+                if (bones == null || avatar == null) return false;
+                foreach (KeyValuePair<string, Transform> bone in bones)
                 {
-                    if (bone.Value != null && Find(avatar, bone.Key) == bone.Value) return true;
+                    if (bone.Value != null && bone.Value != avatar && bone.Value.IsChildOf(avatar)) return true;
                 }
 
                 return false;

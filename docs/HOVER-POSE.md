@@ -150,7 +150,7 @@ fully in at its fixed angle. Baron, grounded, stands beside the flyer for compar
   between thigh and lower leg, or lower leg and foot, or an animated scale) is not supported. The stance is released once the movement passes 1% of
   a segment and stays off for the rest of
   that flight, unless that leg's bones are replaced (a spacer removed between the same named bones keeps it off; a view or
-  avatar rebuild that carries any of those bones over keeps it off too). A slowly moving spacer can therefore show the stance briefly, once per flight, before it is released. The
+  avatar rebuild that carries any of those bones over keeps it off too, judged by the bones' identity). A slowly moving spacer can therefore show the stance briefly, once per flight, before it is released. The
   fixture has no such spacer.
 - A rig whose reference leg bones point more than 135° from their stance targets, at any fold, is not supported. There
   the aim's shortest arc would be ambiguous. Standing reference poses are far inside that bound. Each frame's own
