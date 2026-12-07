@@ -524,6 +524,65 @@ namespace KingmakerFlight.Tests
             Assert.Equal(0, controls.Controller.OwnedCount, "relinquished");
         }
 
+        public static void ADisableDuringTheLandingsSourceLookupIsFree()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            bool disabled = false;
+            controls.Controller.SourceStillActive = (b, source) =>
+            {
+                if (!disabled) { disabled = true; controls.Controller.ReleaseAll(ReleaseReason.Disabled); }
+                return true;
+            };
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            controls.Controller.Tick();
+            Assert.True(disabled && !land.Accepted && land.SpentSeconds == 0f, "refused, not paid: " + land);
+            Assert.Equal(1, budget.Spent.Count, "only the takeoff charged");
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the disable's release grounded the unit");
+        }
+
+        public static void ALossLatchedInsideTheClimbsLastLookupIsNotCharged()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            bool written = false, latched = false;
+            body.SetterHook = (id, v) => { controls.Controller.ObserveCarrierWrite(id, v); written = true; };
+            controls.Controller.SourceStillActive = (b, source) =>
+            {
+                // After the write: a nested source check latches the loss, while this lookup still reports the Wings active.
+                if (written && !latched) { latched = true; controls.Controller.OnSourceLost(body.Id); }
+                return true;
+            };
+            ControlResult climb = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            controls.Controller.Tick();
+            Assert.True(latched && !climb.Accepted, "refused: " + climb);
+            Assert.Equal(1, budget.Spent.Count, "only the takeoff charged");
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "released onto the ground");
+        }
+
+        public static void ALossLatchedInsideTheTakeoffsLastLookupIsNotCharged()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            bool written = false, latched = false;
+            body.SetterHook = (id, v) => { controls.Controller.ObserveCarrierWrite(id, v); written = true; };
+            controls.Controller.SourceStillActive = (b, source) =>
+            {
+                if (written && !latched) { latched = true; controls.Controller.OnSourceLost(body.Id); }
+                return true;
+            };
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            controls.Controller.Tick();
+            Assert.True(latched && !takeoff.Accepted, "refused: " + takeoff);
+            Assert.Equal(0, budget.Spent.Count, "nothing charged");
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "released onto the ground");
+        }
+
         public static void AHeightWrittenDuringTheClimbsSourceRecheckIsLeftStanding()
         {
             FlightControls controls = NewControls();

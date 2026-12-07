@@ -159,13 +159,13 @@ namespace KingmakerFlight.Core
                     charge = new DescentCharge(context.Budget, body.Id, CombatMovement.CostSeconds(current.Value, context.Budget.SpeedMetresPerSecond(body.Id)));
                 }
 
-                bool done = Controller.Land(body, charge, out bool sourceLost);
-                // The source had ended: the landing is the free SourceLost release (finishing now or on later frames), never
-                // reported as a charged or pending paid landing.
-                if (sourceLost)
+                bool done = Controller.Land(body, charge, out string freeRelease);
+                // The source had ended, or Flight was disabled: the landing is a free release (finishing now or on later
+                // frames), never reported as a charged or pending paid landing.
+                if (freeRelease != null)
                 {
                     charge?.Cancel();
-                    return new ControlResult(action, FlightController.SourceEndedDuring, Controller.OwnedAltitude(body.Id), current, 0f, mode, false, charge);
+                    return new ControlResult(action, freeRelease, Controller.OwnedAltitude(body.Id), current, 0f, mode, false, charge);
                 }
 
                 float spent = charge?.SpentSeconds ?? 0f;
