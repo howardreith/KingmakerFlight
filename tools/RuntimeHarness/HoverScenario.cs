@@ -236,7 +236,8 @@ namespace KingmakerFlight.RuntimeHarness
             var command = new UnitAttack(target);
             // A rule is the issued attack's only when it is not an attack of opportunity and the issued command was running
             // on the flyer as it fired.
-            attackLog.FromIssued = evt => !evt.IsAttackOfOpportunity && evt.Initiator == flyer && command.IsStarted && !command.IsFinished && flyer.Commands.Raw.Contains(command);
+            attackLog.FromIssued = evt => !evt.IsAttackOfOpportunity && evt.Initiator == flyer && command.IsStarted && !command.IsFinished && flyer.Commands.Raw.Contains(command)
+                && flyer.Commands.Raw.Count(c => c is UnitAttack) == 1; // the issued attack is the flyer's only attack command
             Func<int> rulesSoFar = () => attackLog.Records.Skip(rulesBefore).Count(r => r.InitiatorId == flyer.UniqueId && r.TargetId == target.UniqueId && r.FromIssuedCommand == true);
             // Each sample says whether the attack had started and whether its rule (the strike) had fired when it was captured.
             Action<JObject> phase = x =>
@@ -275,16 +276,22 @@ namespace KingmakerFlight.RuntimeHarness
             // the clip's footage extends beyond them.
             JObject credited = Summary(strike == null ? swing : swing.Concat(new[] { strike }).ToList());
             foreach (string k in new[] { "feetClearanceMin", "feetClearanceMax", "kneeBendMin", "footForwardMax", "footTurnSpreadDegrees" }) attackSummary["credited_" + k] = credited[k];
+            // Every frame captured while the issued command was running (follow-through included).
+            JObject running = Summary(attack.Where(x => (bool?)x["attackStarted"] == true && (bool?)x["attackFinished"] != true).ToList());
+            attackSummary["running_footTurnSpreadDegrees"] = running["footTurnSpreadDegrees"];
+            attackSummary["running_samples"] = running["samples"];
             attackSummary["strikeFrame"] = credit.StrikeFrame;
             attackSummary["strikeSample"] = strike;
             attackSummary["rulesWhenFinished"] = rulesWhenFinished;
             attackSummary["credit"] = credit.Credited ? "credited" : credit.Reason;
             attackSummary["hit"] = rules.FirstOrDefault()?.Hit;
             attackSummary["mechanicsDistance"] = rules.FirstOrDefault()?.MechanicsDistance;
+            attackSummary["ruleInitiatorAboveGround"] = rules.FirstOrDefault()?.InitiatorAboveGround;
             stages.Add(new JObject { ["label"] = "hover-attack", ["summary"] = attackSummary });
             Check("hover combat: the flyer's attack at 0.5 m is observed with its rule while the legs keep the stance (credit bounded to the issued command: its only rule, the pre-rule command frames and the first frame captured after the rule while it ran; this command's recorded result is in the summary)",
                 command.IsFinished && command.IsStarted && rules.Count == 1 && rules[0].FromIssuedCommand == true && credit.Credited
-                && attackSummary["credited_footTurnSpreadDegrees"] != null && (float)attackSummary["credited_footTurnSpreadDegrees"] < 10f, attackSummary);
+                && Near(rules[0].InitiatorAboveGround, HoverAltitude, 0.02f) // the flyer at 0.5 m when the rule itself fired
+                && attackSummary["running_footTurnSpreadDegrees"] != null && (float)attackSummary["running_footTurnSpreadDegrees"] < 10f, attackSummary);
             yield return EndTurn(turn);
 
             // The landing, recorded: back to the grounded stance.

@@ -69,7 +69,7 @@ namespace KingmakerFlight.Native
                         UnitEntityView view = body.Unit?.View;
                         if (view == null) continue;
                         seen.Add(body.Id);
-                        ApplyTo(body, view);
+                        ApplyTo(body, view, record.Serial);
                     }
                     catch (Exception exception)
                     {
@@ -124,9 +124,17 @@ namespace KingmakerFlight.Native
             rigs.Clear();
         }
 
-        private static void ApplyTo(UnitFlightBody body, UnitEntityView view)
+        private static void ApplyTo(UnitFlightBody body, UnitEntityView view, long flight)
         {
             rigs.TryGetValue(body.Id, out Rig rig);
+            if (rig != null && rig.Flight != flight)
+            {
+                // A new flight (the unit landed and took off again between updates): its own blend and references.
+                rig.Restore();
+                rigs.Remove(body.Id);
+                rig = null;
+            }
+
             string invalid = rig?.Invalid(view);
             if (rig != null && invalid != null)
             {
@@ -138,6 +146,7 @@ namespace KingmakerFlight.Native
                 rig = rig.View != view || rig.Avatar != avatarNow
                     ? Rig.Build(view, since)
                     : new Rig { View = view, AirborneSince = since, BuiltFrame = Time.frameCount, Unsupported = invalid, Avatar = avatarNow };
+                rig.Flight = flight;
                 rigs[body.Id] = rig;
             }
 
@@ -145,6 +154,7 @@ namespace KingmakerFlight.Native
             {
                 float since = rig?.AirborneSince ?? Time.time;
                 rig = Rig.Build(view, since);
+                rig.Flight = flight;
                 rigs[body.Id] = rig;
             }
 
@@ -214,12 +224,14 @@ namespace KingmakerFlight.Native
             float thighLength = Vector3.Distance(hip, calf.position);
             float shinLength = Vector3.Distance(calf.position, foot.position);
             LegTargets targets = HoverPose.Targets(P(hip), P(character.up), P(character.forward), P(character.right), thighLength, shinLength, leg.Side, fold);
-            Vector3 knee = Vector3.Lerp(calf.position, V(targets.Knee), weight);
-            thigh.rotation = Quaternion.FromToRotation(calf.position - hip, knee - hip) * thigh.rotation;
+            // The full aim correction from the two (non-zero) directions, blended by slerping from identity: never through a
+            // zero-length interpolated direction, so a leg starting opposite its target turns smoothly (Codex round 12).
+            Quaternion thighAim = Quaternion.FromToRotation(calf.position - hip, V(targets.Knee) - hip);
+            thigh.rotation = Quaternion.Slerp(Quaternion.identity, thighAim, weight) * thigh.rotation;
             // The foot target follows from where the knee now is, at the stance's lower-leg direction.
             Vector3 shinDirection = (V(targets.Foot) - V(targets.Knee)).normalized;
-            Vector3 footTarget = Vector3.Lerp(foot.position, calf.position + shinDirection * shinLength, weight);
-            calf.rotation = Quaternion.FromToRotation(foot.position - calf.position, footTarget - calf.position) * calf.rotation;
+            Quaternion calfAim = Quaternion.FromToRotation(foot.position - calf.position, shinDirection * shinLength);
+            calf.rotation = Quaternion.Slerp(Quaternion.identity, calfAim, weight) * calf.rotation;
             foot.rotation = Quaternion.Slerp(foot.rotation, frame * leg.FootBone.Reference, weight);
         }
 
@@ -308,6 +320,9 @@ namespace KingmakerFlight.Native
             public string Unsupported;
             public string Failure;
             public string LegColliders;
+
+            /// <summary>The flight (its serial) this rig was built for.</summary>
+            public long Flight;
 
             /// <summary>The last frame on which the stance was applied with a positive weight (-1 before any).</summary>
             public int AppliedFrame = -1;
@@ -484,6 +499,13 @@ namespace KingmakerFlight.Native
             private static bool UniformChain(Transform from)
             {
                 for (Transform t = from; t != null; t = t.parent) if (!UniformLocal(t)) return false;
+                // And the accumulated (world) scale of the written bones themselves, so tiny local differences cannot add up.
+                for (Transform t = from; t != null && t.name != "Pelvis"; t = t.parent)
+                {
+                    Vector3 w = t.lossyScale;
+                    if (!HoverPose.IsUniformScale(w.x, w.y, w.z)) return false;
+                }
+
                 return true;
             }
 
