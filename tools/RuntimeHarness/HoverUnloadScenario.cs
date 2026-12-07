@@ -89,10 +89,11 @@ namespace KingmakerFlight.RuntimeHarness
             scenarioCleanups.Add(new KeyValuePair<string, Action>("removePreStanceProbe", () => { if (probe != null) UnityEngine.Object.Destroy(probe); }));
 
             // A controlled landing first (Codex round 23: after an ordinary landing the animator rewrites the legs, which would
-            // hide a rotation the release left behind). With the probe's known rotations as the stance's base, the probe stops
-            // writing once the stance is seen posed and only records what each bone holds just before the stance runs. On
-            // the frame the landing releases the rig, a bone nobody rewrote since the stance's last write must be back at its
-            // known base exactly, and a bone another writer rewrote must keep that value; at least one bone must be the former.
+            // hide a rotation the release left behind). With the probe's known rotations as the stance's base, the probe then
+            // stands in for an animator that does not key the legs: each frame, just before the stance, it puts back what each
+            // bone held at the end of the previous frame (the game rewrites all six even with the animators disabled: run
+            // 20261207T065633Z). On the frame the landing releases the rig, every bone still holding the stance's last write
+            // must be back at its known base exactly, and any other must keep its value; at least one must be the former.
             yield return null;
             yield return null;
             yield return new WaitForEndOfFrame();
@@ -102,6 +103,7 @@ namespace KingmakerFlight.RuntimeHarness
             controlled["posedBeforeLanding"] = posedBeforeLanding;
             probe.Write = false;
             Quaternion[] lastEnd = bones.Select(b => b.localRotation).ToArray();
+            probe.Hold = (Quaternion[])lastEnd.Clone();
             yield return null;
             CommandOutcome controlledLand = Outcome(flyer, "land", controlled, "land");
             int releaseFrame = -1;
@@ -119,8 +121,11 @@ namespace KingmakerFlight.RuntimeHarness
                 }
 
                 lastEnd = current;
+                probe.Hold = (Quaternion[])current.Clone();
                 yield return null;
             }
+
+            probe.Hold = null;
 
             var releaseDetail = new JArray();
             int staleRestored = 0;
@@ -142,8 +147,17 @@ namespace KingmakerFlight.RuntimeHarness
                 animators.Count > 0 && posedBeforeLanding && controlledLand != null && controlledLand.Accepted && releaseFrame > 0 && releaseCorrect && staleRestored >= 1
                 && product.HoverPoseRigs == 0, controlled);
 
-            // Airborne again for the unload, the probe writing its known rotations again.
+            // Airborne again for the unload. The known rotations are re-based on the game's own leg pose (recorded for one frame
+            // with the probe neither writing nor holding), turned 3 degrees so they differ from any posed value: run
+            // 20261207T065633Z based them on the posed stance, and the second flight's rig, built from that, was refused by
+            // the product's own half-turn check.
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            bool rebased = probe.Frame == Time.frameCount && probe.Seen != null;
+            json["knownRebased"] = rebased;
+            if (rebased) probe.Known = probe.Seen.Select(q => q * Quaternion.Euler(0f, 0f, 3f)).ToArray();
             probe.Write = true;
+            yield return null;
             CommandOutcome takeoffAgain = Outcome(flyer, "ascend", json, "takeoffAgain");
             yield return Seconds(1.5f);
             json["statusAirborneAgain"] = product.HoverPoseStatus(flyer);
@@ -223,6 +237,9 @@ namespace KingmakerFlight.RuntimeHarness
             public bool Write = true;
             public Quaternion[] Seen;
 
+            /// <summary>With writing off: rotations put back each frame (an animator that does not key the legs).</summary>
+            public Quaternion[] Hold;
+
             private void LateUpdate()
             {
                 if (Bones == null || Known == null) return;
@@ -231,6 +248,10 @@ namespace KingmakerFlight.RuntimeHarness
                     for (int i = 0; i < Bones.Length; i++) if (Bones[i] != null) Bones[i].localRotation = Known[i];
                     // Read back, so the comparison uses the stored value exactly.
                     for (int i = 0; i < Bones.Length; i++) if (Bones[i] != null) Known[i] = Bones[i].localRotation;
+                }
+                else if (Hold != null)
+                {
+                    for (int i = 0; i < Bones.Length; i++) if (Bones[i] != null) Bones[i].localRotation = Hold[i];
                 }
 
                 Seen = Bones.Select(b => b != null ? b.localRotation : Quaternion.identity).ToArray();
