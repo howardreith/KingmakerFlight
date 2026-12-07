@@ -169,6 +169,9 @@ namespace KingmakerFlight.RuntimeHarness
             marker.Recorder = offRecorder;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("removeAnimatorMark", () => { if (marker != null) UnityEngine.Object.Destroy(marker); }));
             offRecorder.Marking = true;
+            // A coroutine resumes after the frame's Update phase, so the marker first runs on the next frame; the clip starts
+            // there (Codex round 31: otherwise the first captured frame has no mark and fails).
+            yield return null;
             var off = new List<JObject>();
             yield return Clip("03-hover-pose-off", 2f, flyer, off, clips, annotate: againstAnimator);
             offRecorder.Marking = false;
