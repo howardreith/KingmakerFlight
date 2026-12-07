@@ -44,12 +44,15 @@ unsupported.
 ## Native evidence
 
 The runs below are on product DLL `83647556…`, built from `56f827b` (with #7's corrections merged); the harness's later
-checks (`9f05092`–`4233bea`) leave the product unchanged. Every run was in the isolated copy, with a clean verdict.
+checks (`9f05092`–`cdbd497`) leave the product unchanged. Every run was in the isolated copy, with a clean verdict.
 
-**Current head `4233bea`:** `20261207T070527Z-s03-hover-open` 16/16 and `20261207T070425Z-s03-hover-unload` 6/6.
-- **Takeoff blend:** 41 consecutive frames, at most 2.7° between frames.
-- **Re-enable blend:** after the stance was switched back on, 38 consecutive frames, at most 2.8° between frames, the
-  weight rising again from 0.
+**Current head `cdbd497`:** `20261207T071429Z-s03-hover-open` 16/16 and `20261207T071309Z-s03-hover-unload` 6/6.
+- **Takeoff blend:** 44 consecutive frames, at most 2.9° between frames. Every weight equals the elapsed game time over
+  0.3 s, capped at 1.
+- **Re-enable blend:** after the stance was switched back on, 44 consecutive frames, at most 3.1° between frames, the
+  weight rising again from 0 over 0.3 s.
+- **Controlled landing:** the five bones the stance itself recorded as owned went back to the known base exactly on the
+  release frame. The sixth had been rewritten and kept its value.
 - **Measurements and clips:** they match the run below, `064307Z`, on the same product DLL.
 
 **`20261207T064307Z-s03-hover-open`: 16/16, ThornRiverCamp at the qualified open spot.**
@@ -77,7 +80,7 @@ Mechanics with the stance on and off:
 - **Movement:** a 1 m climb charged 0.492 s both ways, by the product and by the engine's own move cooldown.
 - **Attack:** the window's only attack rule, a hit. This command's recorded result was `Interrupt`.
 
-**`20261207T070425Z-s03-hover-unload`: 6/6** (on `4233bea`; `064440Z` on `56f827b` passed the earlier five checks).
+**`20261207T071309Z-s03-hover-unload`: 6/6** (on `cdbd497`; `064440Z` on `56f827b` passed the earlier five checks).
 
 A controlled landing came first:
 - **Setup:** with the flyer's animators disabled, a probe gave the stance known base rotations. It then held each leg
@@ -137,6 +140,9 @@ fully in at its fixed angle. Baron, grounded, stands beside the flyer for compar
   free feet smoothly from 8 cm forward to 12 cm back, so stance-on feet trailing 11 cm were not 10 cm further back. The
   mechanical part of the check passed in that run: entity, view, carrier bits and owned altitude were identical with the
   stance on and off. The rerun on the same head, unchanged, `20261207T031757Z`, passed 16/16.
+  It happened again on `cdbd497`. Run `20261207T071132Z` failed only that comparison: the clip shows the idle's arm-raised
+  fidget, with the free feet 12 cm behind the hips. All its mechanical checks and both blend checks passed. The
+  unchanged rerun, `071429Z`, passed 16/16.
 - A rig whose leg segments move against their bones or change length (an animated spacer between thigh and lower leg,
   or lower leg and foot, or an animated scale) is not supported. The stance is released once the movement passes 1% of
   a segment and stays off for the rest of
