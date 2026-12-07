@@ -524,6 +524,106 @@ namespace KingmakerFlight.Tests
             Assert.Equal(0, controls.Controller.OwnedCount, "relinquished");
         }
 
+        public static void AHeightWrittenDuringTheClimbsSourceRecheckIsLeftStanding()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            bool afterRead = false, done = false;
+            controls.Controller.SourceStillActive = (b, source) =>
+            {
+                if (afterRead && !done) { done = true; body.HookedAssignment(2f); } // another writer, inside the lookup after the carrier read
+                return true;
+            };
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.OnRead = () => afterRead = true;
+            ControlResult climb = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.OnRead = null;
+            controls.Controller.Tick();
+            Assert.True(done && !climb.Accepted, "refused: " + climb);
+            Assert.Equal(2f, body.NativeHeight, "the other writer's height stands");
+            Assert.Equal(1, budget.Spent.Count, "only the takeoff charged");
+        }
+
+        public static void AHeightWrittenDuringTheLandingsSourceRecheckIsLeftStanding()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            bool afterRead = false, done = false;
+            controls.Controller.SourceStillActive = (b, source) =>
+            {
+                if (afterRead && !done) { done = true; body.HookedAssignment(2f); }
+                return true;
+            };
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.OnRead = () => afterRead = true;
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            body.OnRead = null;
+            controls.Controller.Tick();
+            Assert.True(done, "the lookup wrote");
+            Assert.Equal(2f, body.NativeHeight, "the other writer's height stands");
+            Assert.Equal(1, budget.Spent.Count, "the landing is not charged");
+            Assert.Equal(0, controls.Controller.OwnedCount, "relinquished");
+        }
+
+        public static void ADisableDuringTheClimbsLastSourceLookupIsNotCharged()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            bool written = false;
+            body.SetterHook = (id, v) => { controls.Controller.ObserveCarrierWrite(id, v); written = true; };
+            controls.Controller.SourceStillActive = (b, source) =>
+            {
+                if (written) controls.Controller.ReleaseAll(ReleaseReason.Disabled); // after the climb's write
+                return true;
+            };
+            ControlResult climb = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            Assert.True(written && !climb.Accepted, "refused: " + climb);
+            Assert.Equal(1, budget.Spent.Count, "only the takeoff charged");
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "released onto the ground");
+        }
+
+        public static void ADisableDuringTheTakeoffsLastSourceLookupIsNotCharged()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            bool written = false;
+            body.SetterHook = (id, v) => { controls.Controller.ObserveCarrierWrite(id, v); written = true; };
+            controls.Controller.SourceStillActive = (b, source) =>
+            {
+                if (written) controls.Controller.ReleaseAll(ReleaseReason.Disabled);
+                return true;
+            };
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            Assert.True(written && !takeoff.Accepted, "refused: " + takeoff);
+            Assert.Equal(0, budget.Spent.Count, "nothing charged");
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "released onto the ground");
+        }
+
+        public static void ALandingWhoseStoreTookEffectBeforeTheWingsEndedStaysPaidOnRetry()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            bool wings = true;
+            controls.Controller.SourceStillActive = (b, source) => wings;
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.FailWritesAfterEffect = 1; // the ground store takes effect, then the setter throws
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            int writes = body.Writes;
+            body.OnRead = () => wings = false; // on the retry, a getter hook ends the Wings without calling Flight
+            controls.Controller.Tick();
+            body.OnRead = null;
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "grounded");
+            Assert.Equal(writes, body.Writes, "no second ground write");
+            Assert.Equal(DescentChargeState.Settled, land.Charge.State, "the achieved descent settles once");
+            Assert.Equal(2, budget.Spent.Count, "takeoff and the landing charged once each");
+        }
+
         public static void ADisableDuringTheTakeoffsCarrierReadRefusesIt()
         {
             FlightControls controls = NewControls();
