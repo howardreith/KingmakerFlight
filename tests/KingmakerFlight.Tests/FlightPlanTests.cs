@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using KingmakerFlight.Core;
+
+namespace KingmakerFlight.Tests
+{
+    public static class FlightPlanTests
+    {
+        private const string Wings = "BuffWingsDraconicRed";
+
+        private static FlightControls NewControls() => new FlightControls(new FlightController(new AltitudeLimits(0.5f, 9f)), 3f, 1f);
+
+        private static FlightPlan NewPlan() => new FlightPlan(new AltitudeLimits(0.5f, 9f), 3f, 1f);
+
+        private static ControlContext Out(string source = Wings) =>
+            new ControlContext { PartyControllable = true, InCombat = false, Source = source, SourceRequired = true };
+
+        private static ControlContext Turn(FakeBudget budget, string source = Wings) =>
+            new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = budget, Source = source, SourceRequired = true };
+
+        /// <summary>One situation: how to reach it, and the order to quote and then carry out.</summary>
+        private sealed class Case
+        {
+            public string Name;
+            public Func<FlightControls, FakeBody, FakeBudget, ControlContext> Arrange;
+            public float? Target;
+        }
+
+        private static IEnumerable<Case> Cases()
+        {
+            ControlContext TakeOff(FlightControls c, FakeBody b, FakeBudget g, float altitude)
+            {
+                ControlResult r = c.ExecuteTo(b, altitude, Out());
+                Assert.True(r.Accepted, "arrange takeoff: " + r);
+                return Out();
+            }
+
+            yield return new Case { Name = "takeoff out of combat", Arrange = (c, b, g) => Out(), Target = 5f };
+            yield return new Case { Name = "takeoff without wings", Arrange = (c, b, g) => Out(null), Target = 3f };
+            yield return new Case { Name = "takeoff not controllable", Arrange = (c, b, g) => new ControlContext { PartyControllable = false, Source = Wings, SourceRequired = true }, Target = 3f };
+            yield return new Case { Name = "takeoff outside the limits", Arrange = (c, b, g) => Out(), Target = 12f };
+            yield return new Case { Name = "takeoff over another writer's height", Arrange = (c, b, g) => { b.NativeHeight = 2f; return Out(); }, Target = 3f };
+            yield return new Case { Name = "takeoff while a native writer acts", Arrange = (c, b, g) => { b.NativeWriterActive = true; return Out(); }, Target = 3f };
+            yield return new Case { Name = "takeoff out of the scene", Arrange = (c, b, g) => { b.InScene = false; return Out(); }, Target = 3f };
+            yield return new Case { Name = "takeoff on the unit's turn", Arrange = (c, b, g) => Turn(g), Target = 3f };
+            yield return new Case { Name = "takeoff beyond the movement left", Arrange = (c, b, g) => { g.Remaining = 1.5f; return Turn(g); }, Target = 6f };
+            yield return new Case { Name = "takeoff on another unit's turn", Arrange = (c, b, g) => { g.ActingId = "kobold"; return Turn(g); }, Target = 3f };
+            yield return new Case { Name = "takeoff in real-time combat", Arrange = (c, b, g) => new ControlContext { PartyControllable = true, InCombat = true, TurnBased = false, Source = Wings, SourceRequired = true }, Target = 3f };
+            yield return new Case { Name = "climb out of combat", Arrange = (c, b, g) => TakeOff(c, b, g, 3f), Target = 7f };
+            yield return new Case { Name = "descend out of combat", Arrange = (c, b, g) => TakeOff(c, b, g, 5f), Target = 0.5f };
+            yield return new Case { Name = "same altitude", Arrange = (c, b, g) => TakeOff(c, b, g, 4f), Target = 4f };
+            yield return new Case { Name = "climb outside the limits", Arrange = (c, b, g) => TakeOff(c, b, g, 4f), Target = 9.5f };
+            yield return new Case { Name = "climb on the unit's turn", Arrange = (c, b, g) => { TakeOff(c, b, g, 3f); return Turn(g); }, Target = 5f };
+            yield return new Case { Name = "climb beyond the movement left", Arrange = (c, b, g) => { TakeOff(c, b, g, 3f); g.Remaining = 0.5f; return Turn(g); }, Target = 6f };
+            yield return new Case { Name = "land out of combat", Arrange = (c, b, g) => TakeOff(c, b, g, 3f), Target = null };
+            yield return new Case { Name = "land on the unit's turn", Arrange = (c, b, g) => { TakeOff(c, b, g, 3f); return Turn(g); }, Target = null };
+            yield return new Case { Name = "land beyond the movement left", Arrange = (c, b, g) => { TakeOff(c, b, g, 6f); g.Remaining = 1f; return Turn(g); }, Target = null };
+            yield return new Case { Name = "land on another unit's turn", Arrange = (c, b, g) => { TakeOff(c, b, g, 3f); g.ActingId = "kobold"; return Turn(g); }, Target = null };
+            yield return new Case { Name = "land when grounded", Arrange = (c, b, g) => Out(), Target = null };
+        }
+
+        public static void AQuoteIsTheOrdersOwnDecisionAndChangesNothing()
+        {
+            int allowed = 0, refused = 0;
+            foreach (Case item in Cases())
+            {
+                FlightControls controls = NewControls();
+                var body = new FakeBody("valerie");
+                var budget = new FakeBudget();
+                ControlContext context = item.Arrange(controls, body, budget);
+                int writes = body.Writes, placements = body.Placements, spends = budget.Spent.Count;
+                float? before = controls.Controller.OwnedAltitude("valerie");
+
+                FlightQuote quote = controls.Quote(body, item.Target, context);
+                Assert.Equal(writes, body.Writes, item.Name + ": the quote wrote nothing");
+                Assert.Equal(placements, body.Placements, item.Name + ": the quote placed nothing");
+                Assert.Equal(spends, budget.Spent.Count, item.Name + ": the quote spent nothing");
+                Assert.Equal(before, controls.Controller.OwnedAltitude("valerie"), item.Name + ": the quote changed no altitude");
+
+                ControlResult result = controls.ExecuteTo(body, item.Target, context);
+                Assert.Equal(quote.Refusal, result.Refusal, item.Name + ": the quote's refusal is the order's");
+                Assert.Equal(quote.Action, result.Action, item.Name + ": the quote's action is the order's");
+                if (result.Accepted)
+                {
+                    allowed++;
+                    Assert.Near(quote.Charged ? quote.CostSeconds : 0f, result.SpentSeconds, item.Name + ": the quoted cost is what was spent");
+                    Assert.Equal(item.Target, result.Altitude, item.Name + ": the order reached the quoted altitude");
+                }
+                else
+                {
+                    refused++;
+                    Assert.Equal(0, budget.Spent.Count - spends, item.Name + ": a refused order spends nothing");
+                }
+            }
+
+            Assert.True(allowed == 7 && refused == 15, "every case decided as expected: " + allowed + " allowed, " + refused + " refused");
+        }
+
+        public static void AQuotedTurnBasedOrderShowsItsCostAndTheMovementLeft()
+        {
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f }; // 18 m left
+            FlightQuote quote = controls.Quote(body, 5f, Turn(budget));
+            Assert.True(quote.Allowed && quote.Charged, "takeoff quoted: " + quote.Refusal);
+            Assert.Near(5f, quote.Metres, "metres");
+            Assert.Near(5f / 3f, quote.CostSeconds, "seconds");
+            Assert.Near(5f, quote.CostMetres, "cost as walking distance");
+            Assert.Near(18f, quote.RemainingMetres, "walking distance left");
+            Assert.Equal("Take off to 5.0 m", FlightPanelText.Order(quote), "order line");
+            Assert.Equal("Costs 16.4 ft of movement; 59.1 ft left this turn.", FlightPanelText.Cost(quote), "cost line");
+
+            budget.Remaining = 1f; // 3 m left
+            FlightQuote tooFar = controls.Quote(body, 5f, Turn(budget));
+            Assert.True(!tooFar.Allowed, "refused beyond the movement left");
+            Assert.Contains("not enough movement left", FlightPanelText.Cost(tooFar), "refusal shown");
+            Assert.Equal("Free out of combat.", FlightPanelText.Cost(controls.Quote(body, 5f, Out())), "free out of combat");
+        }
+
+        public static void ExecuteToTakesOffToTheChosenAltitudeAndChargesItsHeight()
+        {
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f };
+            ControlResult result = controls.ExecuteTo(body, 5f, Turn(budget));
+            Assert.True(result.Accepted && result.Action == "takeoff", "takeoff to 5 m: " + result);
+            Assert.Near(5f, body.NativeHeight, "carrier at the chosen altitude");
+            Assert.Near(5f / 3f, result.SpentSeconds, "five metres charged");
+            ControlResult down = controls.ExecuteTo(body, 2f, Turn(budget));
+            Assert.True(down.Accepted && down.Action == "altitude", "descent to 2 m: " + down);
+            Assert.Near(1f, down.SpentSeconds, "three metres charged");
+            ControlResult land = controls.ExecuteTo(body, null, Turn(budget));
+            Assert.True(land.Accepted && land.Action == "land", "landing: " + land);
+            Assert.Near(2f / 3f, land.SpentSeconds, "two metres charged for the landing");
+        }
+
+        public static void ThePlanStepsWithinTheLimitsAndCancelsWithoutAnOrder()
+        {
+            FlightPlan plan = NewPlan();
+            plan.Follow("valerie", null);
+            Assert.True(!plan.Lower(), "nothing lower than the ground");
+            Assert.True(plan.Raise(), "first raise plans the takeoff");
+            Assert.Equal((float?)3f, plan.Target, "takeoff altitude planned");
+            for (int i = 0; i < 10; i++) plan.Raise();
+            Assert.Equal((float?)9f, plan.Target, "raised to the maximum");
+            Assert.True(!plan.Raise(), "no change at the maximum");
+            for (int i = 0; i < 12; i++) plan.Lower();
+            Assert.Equal((float?)0.5f, plan.Target, "lowered to the minimum, not the ground");
+            Assert.True(plan.Cancel() && !plan.Pending, "cancelled");
+            Assert.True(!plan.Cancel(), "nothing left to cancel");
+
+            plan.Follow("valerie", 4f);
+            Assert.True(!plan.Pending, "a new altitude starts without a plan");
+            plan.Raise();
+            Assert.Equal((float?)5f, plan.Target, "one step above the held altitude");
+            Assert.True(plan.Lower() && !plan.Pending, "back to the held altitude is no plan");
+            plan.Lower();
+            Assert.Equal((float?)3f, plan.Target, "one step below");
+        }
+
+        public static void ThePlanIsDiscardedWhenTheUnitOrItsAltitudeChanges()
+        {
+            FlightPlan plan = NewPlan();
+            plan.Follow("valerie", 3f);
+            plan.Raise();
+            Assert.True(!plan.Follow("valerie", 3f) && plan.Pending, "the same unit at the same altitude keeps the plan");
+            Assert.True(plan.Follow("valerie", 3.5f) && !plan.Pending, "another altitude discards it");
+            plan.Raise();
+            Assert.True(plan.Follow("linzi", 3.5f) && !plan.Pending, "another unit discards it");
+            plan.Raise();
+            Assert.True(plan.Follow("linzi", null) && !plan.Pending, "a landing discards it");
+            Assert.True(!plan.Follow(null, null), "no unit: nothing to discard");
+        }
+
+        public static void ThePlanRejectsAnInvalidConfiguration()
+        {
+            bool threw = false;
+            try { new FlightPlan(new AltitudeLimits(0.5f, 9f), 12f, 1f); }
+            catch (ArgumentOutOfRangeException) { threw = true; }
+            Assert.True(threw, "takeoff altitude outside the limits");
+            threw = false;
+            try { new FlightPlan(new AltitudeLimits(0.5f, 9f), 3f, 0f); }
+            catch (ArgumentOutOfRangeException) { threw = true; }
+            Assert.True(threw, "zero step");
+        }
+    }
+}

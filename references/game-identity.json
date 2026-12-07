@@ -11,6 +11,9 @@
     { "file": "UnityEngine.PhysicsModule.dll", "sha256": "724ac786e5dceae9d24521b6dcfb3c595de7529b4a7096e70fd6871809ad2ac7" },
     { "file": "UnityEngine.IMGUIModule.dll", "sha256": "327b1d34eab0ada754186a03dac40f23de627867124777ec35c6c040b210079a" },
     { "file": "UnityEngine.ScreenCaptureModule.dll", "sha256": "814ede6a1cc2c267e477af7510c4731f91478f3b08fad6a20b829dc817896760" },
-    { "file": "Newtonsoft.Json.dll", "sha256": "3a23988f473e9e8304fbbcfff16872cca919bd1a1f3dee1e374acc1f0cbbbc80" }
+    { "file": "Newtonsoft.Json.dll", "sha256": "3a23988f473e9e8304fbbcfff16872cca919bd1a1f3dee1e374acc1f0cbbbc80" },
+    { "file": "UnityEngine.UI.dll", "sha256": "4dee942e8974492511733e5482f89fde39e3964008f072ec9c12d05e40a9080d" },
+    { "file": "UnityEngine.UIModule.dll", "sha256": "51b32055e2a03c78d3e7b2d7d8a6425ee80d415c1e07ea0ec7b1dd84eddc9f12" },
+    { "file": "UnityEngine.TextRenderingModule.dll", "sha256": "9ece6f5f1d1221809aeee9c591d67a38d51cde32dc6f525719f2ae2b20bf7fac" }
   ]
 }

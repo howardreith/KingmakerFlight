@@ -446,6 +446,40 @@ namespace KingmakerFlight.Core
             return "another writer took the unit's height during the " + operation + "; left unchanged";
         }
 
+        /// <summary>
+        /// The refusal a takeoff to <paramref name="altitude"/> would meet now, decided from reads only: nothing is written
+        /// and nothing is owned. Null when <see cref="TryTakeOff(IFlightBody, float, string)"/> would attempt the write, with the
+        /// same refusals in the same order. A change after this read (another writer, the source ending) can still refuse
+        /// the takeoff itself.
+        /// </summary>
+        public string TakeOffPrecheck(IFlightBody body, float altitude)
+        {
+            if (Busy) return NestedCommand;
+            if (body == null || !body.Exists || !body.CanPlace) return "the unit is not in the loaded scene";
+            if (owned.TryGetValue(body.Id, out FlightRecord existing))
+                return existing.ForeignWriteSeen.HasValue ? "another writer holds the unit's height; Flight's control is ending"
+                    : existing.Releasing.HasValue ? "the unit's previous landing has not finished" : "the unit is already airborne";
+            if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
+            if (body.NativeWriterActive) return "a native writer (a pit or a flight ability) is acting on the unit's height";
+            float baseline;
+            try { baseline = body.NativeHeight; }
+            catch (Exception) { return "the unit's height cannot be read"; } // the takeoff itself would fail at this read
+            if (!(baseline == 0f)) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
+            return null;
+        }
+
+        /// <summary>
+        /// The refusal an altitude change to <paramref name="altitude"/> would meet now, from reads only (see
+        /// <see cref="TakeOffPrecheck"/>); null when <see cref="TrySetAltitude"/> would attempt it.
+        /// </summary>
+        public string AltitudePrecheck(IFlightBody body, float altitude)
+        {
+            if (Busy) return NestedCommand;
+            if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return "the unit is not airborne";
+            if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
+            return null;
+        }
+
         /// <summary>Raises a grounded unit. Returns null on success, otherwise why it was refused (nothing written).</summary>
         public string TryTakeOff(IFlightBody body, float altitude) => TryTakeOff(body, altitude, null);
 

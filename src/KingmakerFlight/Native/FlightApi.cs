@@ -80,6 +80,7 @@ namespace KingmakerFlight.Native
             // The stance's own cleanup runs in LateUpdate, which a destroyed host never reaches (and a paused or culled
             // animator need not tick again): restore the still-owned leg rotations and forget every rig now.
             HoverPoseOverlay.RestoreAll();
+            FlightPanel.Destroy();
             if (host != null) UnityEngine.Object.Destroy(host.gameObject);
             host = null;
             if (Controller != null) Controller.Changed -= Record;
@@ -252,6 +253,31 @@ namespace KingmakerFlight.Native
         /// <summary>The message the player's display shows now (null when none).</summary>
         public static string PlayerMessage => FlightInput.CurrentMessage;
 
+        /// <summary>Whether the flight panel is shown (diagnostics for native tests).</summary>
+        public static bool PanelVisible => FlightPanel.Visible;
+
+        /// <summary>The flight panel's text and buttons, top to bottom (diagnostics).</summary>
+        public static string[] PanelLines => FlightPanel.Lines;
+
+        /// <summary>The unique id of the character the panel shows, or null.</summary>
+        public static string PanelUnitId => FlightPanel.Unit?.UniqueId;
+
+        /// <summary>The panel's planned altitude, or null when nothing is planned.</summary>
+        public static float? PanelPlannedAltitude => FlightPanel.PlannedAltitude;
+
+        /// <summary>The panel actions taken so far, oldest first: button, then the message shown.</summary>
+        public static string[] PanelActions => FlightPanel.Actions.ToArray();
+
+        /// <summary>
+        /// A panel button's screen rectangle in pixels, origin at the bottom left: xMin, yMin, xMax, yMax; null when it is
+        /// not shown. Names: higher, lower, confirm, cancel, land.
+        /// </summary>
+        public static float[] PanelButtonRect(string name)
+        {
+            Rect? rect = FlightPanel.ScreenRect(name);
+            return rect.HasValue ? new[] { rect.Value.xMin, rect.Value.yMin, rect.Value.xMax, rect.Value.yMax } : null;
+        }
+
         internal static void ReportAttackRefused(UnitEntityData executor, UnitEntityData target, int commandId, bool playerIssued, string refusal)
         {
             LastAttackRefusal = executor.CharacterName + " -> " + target.CharacterName + ": " + refusal;
@@ -305,6 +331,29 @@ namespace KingmakerFlight.Native
         /// restores) while flight is unavailable, as <see cref="TryTakeOff"/> is.
         /// </summary>
         internal static ControlResult Execute(UnitEntityData unit, FlightCommand command) =>
+            Prepared(unit, command.ToString().ToLowerInvariant(), command == FlightCommand.Land, (controls, body, context) => controls.Execute(body, command, context));
+
+        /// <summary>
+        /// A planned order from the flight panel: take off to, or move to, <paramref name="target"/> metres; null lands. The
+        /// same preparation and guards as the key commands (<see cref="Execute"/>), and the same rules as
+        /// <see cref="Quote"/>.
+        /// </summary>
+        internal static ControlResult ExecuteTo(UnitEntityData unit, float? target) =>
+            Prepared(unit, target.HasValue ? "altitude" : "land", !target.HasValue, (controls, body, context) => controls.ExecuteTo(body, target, context));
+
+        /// <summary>
+        /// What <see cref="ExecuteTo"/> would do now and what it would cost, changing nothing: the panel shows it before the
+        /// player confirms. The same availability refusals come first.
+        /// </summary>
+        internal static FlightQuote Quote(UnitEntityData unit, float? target)
+        {
+            FlightControls controls = Controls;
+            if (!Active || controls == null) return new FlightQuote { Action = target.HasValue ? "altitude" : "land", To = target, Refusal = "flight is disabled" };
+            if (target.HasValue && Unavailability() != null) return new FlightQuote { Action = "altitude", To = target, Refusal = Unavailability() };
+            return controls.Quote(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), target, Context(unit));
+        }
+
+        private static ControlResult Prepared(UnitEntityData unit, string action, bool landing, Func<FlightControls, IFlightBody, ControlContext, ControlResult> run) =>
             Guarded(() =>
             {
                 // The command's whole preparation is inside a lifecycle guard: an unload requested from a hook during it is
@@ -315,12 +364,12 @@ namespace KingmakerFlight.Native
                     // A lost source is handled before any command acts on the flight (a landing ordered after the Wings went
                     // off is then the free SourceLost release, not a paid descent).
                     CheckSources();
-                    if (!Active || Controls == null) return new ControlResult(command.ToString().ToLowerInvariant(), "flight is disabled", null);
-                    if (command != FlightCommand.Land && Unavailability() != null) return new ControlResult(command.ToString().ToLowerInvariant(), Unavailability(), null);
+                    if (!Active || Controls == null) return new ControlResult(action, "flight is disabled", null);
+                    if (!landing && Unavailability() != null) return new ControlResult(action, Unavailability(), null);
                     FlightControls controls = Controls;
                     ControlContext context = Context(unit);
-                    if (!Active || !ReferenceEquals(controls, Controls)) return new ControlResult(command.ToString().ToLowerInvariant(), "flight was disabled while the command was prepared", null);
-                    return controls.Execute(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), command, context);
+                    if (!Active || !ReferenceEquals(controls, Controls)) return new ControlResult(action, "flight was disabled while the command was prepared", null);
+                    return run(controls, unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), context);
                 }
                 finally
                 {
@@ -549,10 +598,19 @@ namespace KingmakerFlight.Native
                 try { Tick(); }
                 catch (Exception) { /* Guarded logged it and released every owned unit. */ }
 
-                if (!Active) return;
+                if (!Active)
+                {
+                    FlightPanel.Hide();
+                    return;
+                }
+
                 try { FlightInput.Poll(); }
                 catch (Exception exception) { Main.Log("Flight controls failed: " + exception); }
+                try { FlightPanel.Refresh(); }
+                catch (Exception exception) { FlightPanel.Fail(exception); }
             }
+
+            private void OnDestroy() => FlightPanel.Destroy();
 
             private void OnGUI()
             {

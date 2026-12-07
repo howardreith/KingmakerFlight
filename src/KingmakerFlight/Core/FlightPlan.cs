@@ -1,0 +1,121 @@
+using System;
+
+namespace KingmakerFlight.Core
+{
+    /// <summary>
+    /// A planned height for the one unit the flight panel shows: chosen first, inspected (its quote shows what it would
+    /// cost), then confirmed or cancelled. Choosing and cancelling change nothing in the game. A plan belongs to its unit
+    /// and to the altitude it was made at: another unit, or any change to the unit's owned altitude (another command, a
+    /// landing, a release), discards it.
+    /// </summary>
+    public sealed class FlightPlan
+    {
+        public FlightPlan(AltitudeLimits limits, float takeoffAltitude, float step)
+        {
+            if (!limits.Contains(takeoffAltitude)) throw new ArgumentOutOfRangeException(nameof(takeoffAltitude), "The takeoff altitude must be within the limits.");
+            if (!(step > 0f)) throw new ArgumentOutOfRangeException(nameof(step), "The step must be positive.");
+            Limits = limits;
+            TakeoffAltitude = takeoffAltitude;
+            Step = step;
+        }
+
+        public AltitudeLimits Limits { get; }
+
+        public float TakeoffAltitude { get; }
+
+        public float Step { get; }
+
+        /// <summary>The unit the plan is for (null before the panel shows one).</summary>
+        public string UnitId { get; private set; }
+
+        /// <summary>The planned altitude; null when nothing is planned.</summary>
+        public float? Target { get; private set; }
+
+        /// <summary>The unit's owned altitude when the plan was made (null when grounded).</summary>
+        public float? Basis { get; private set; }
+
+        public bool Pending => Target.HasValue;
+
+        /// <summary>
+        /// Follows the unit the panel shows. A different unit, or a change in the unit's owned altitude since the plan
+        /// was made, discards the plan. Returns true when a plan was discarded.
+        /// </summary>
+        public bool Follow(string unitId, float? owned)
+        {
+            bool discarded = false;
+            if (!string.Equals(unitId, UnitId, StringComparison.Ordinal) || !Same(owned, Basis))
+            {
+                discarded = Target.HasValue;
+                Target = null;
+            }
+
+            UnitId = unitId;
+            Basis = owned;
+            return discarded;
+        }
+
+        /// <summary>
+        /// Plans one step higher: from the ground, the takeoff altitude; otherwise one step above the plan (or the current
+        /// altitude), up to the maximum. Returns true when the plan changed.
+        /// </summary>
+        public bool Raise()
+        {
+            float next = Target.HasValue ? Target.Value + Step : Basis.HasValue ? Basis.Value + Step : TakeoffAltitude;
+            return Set(Math.Min(next, Limits.Maximum));
+        }
+
+        /// <summary>
+        /// Plans one step lower, down to the minimum altitude (landing is its own order). On the ground with nothing
+        /// planned there is nothing lower. Returns true when the plan changed.
+        /// </summary>
+        public bool Lower()
+        {
+            if (!Target.HasValue && !Basis.HasValue) return false;
+            float from = Target ?? Basis.Value;
+            return Set(Math.Max(from - Step, Limits.Minimum));
+        }
+
+        /// <summary>Discards the plan; nothing in the game changes. Returns true when there was one.</summary>
+        public bool Cancel()
+        {
+            bool had = Target.HasValue;
+            Target = null;
+            return had;
+        }
+
+        private bool Set(float next)
+        {
+            float? before = Target;
+            // Planning the altitude the unit already holds is no plan at all.
+            Target = Basis.HasValue && next == Basis.Value ? (float?)null : next;
+            return !Same(before, Target);
+        }
+
+        private static bool Same(float? a, float? b) => a.HasValue == b.HasValue && (!a.HasValue || a.Value == b.Value);
+    }
+
+    /// <summary>The flight panel's wording (no game types), shared by the mouse panel and the gamepad hints.</summary>
+    public static class FlightPanelText
+    {
+        /// <summary>Metres as the game shows distance, in feet.</summary>
+        public static string Feet(float metres) => (metres / 0.3048f).ToString("0.#") + " ft";
+
+        /// <summary>A height as the panel shows it: metres with feet.</summary>
+        public static string Height(float? metres) => metres.HasValue ? metres.Value.ToString("0.0") + " m" : "ground";
+
+        /// <summary>The order line: what confirming the plan does.</summary>
+        public static string Order(FlightQuote quote) =>
+            quote.Action == "land" ? "Land from " + Height(quote.From)
+            : quote.Action == "takeoff" ? "Take off to " + Height(quote.To)
+            : (quote.To > quote.From ? "Climb" : "Descend") + " to " + Height(quote.To);
+
+        /// <summary>The cost line: what the order spends, or why it would be refused.</summary>
+        public static string Cost(FlightQuote quote)
+        {
+            if (!quote.Allowed) return "Refused: " + quote.Refusal + ".";
+            if (quote.Mode == CombatMode.OutOfCombat) return "Free out of combat.";
+            if (!quote.Charged) return "No movement cost.";
+            return "Costs " + Feet(quote.CostMetres) + " of movement; " + Feet(quote.RemainingMetres) + " left this turn.";
+        }
+    }
+}
