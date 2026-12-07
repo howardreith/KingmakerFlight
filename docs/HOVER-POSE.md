@@ -43,10 +43,34 @@ unsupported.
 
 ## Native evidence
 
-The runs below are on product DLL `83647556…`, built from `56f827b` (with #7's corrections merged); the harness's later
-checks (`9f05092`–`cdbd497`) leave the product unchanged. Every run was in the isolated copy, with a clean verdict.
+Every run was in the isolated copy, with a clean verdict and clean restoration.
 
-**Current head `cdbd497`:** `20261207T071429Z-s03-hover-open` 16/16 and `20261207T071309Z-s03-hover-unload` 6/6.
+**Round-25 corrections and Codex rounds 26–31 (`c339db8`–`52e21a5`):** every corrected head was run once, and each passed
+hover 16/16 and unload 6/6:
+
+| Tested head | Product DLL | Hover | Unload | Stance-off frames equal to the animator |
+|---|---|---|---|---|
+| `c339db8` | `54684380…` | `20261207T131458Z` | `20261207T131654Z` | 40/40 |
+| `a7abab0` | `1e07cdfe…` | `20261207T132038Z` | `20261207T132219Z` | 28/28 |
+| `d07a6e8` | `3b5bf193…` | `20261207T132604Z` | `20261207T132747Z` | 28/28 |
+| `df2d5c2` | `9a6c9501…` | `20261207T133120Z` | `20261207T133302Z` | 43/43 |
+| `9c5fb54` | `bd54c072…` | `20261207T133825Z` | `20261207T134016Z` | 30/30 |
+
+On `df2d5c2`:
+- **Blends:** at most 2.8° between frames on takeoff, and 0.7° when the stance is switched back on. Both match 0.3 s of
+  game time.
+- **Feet:** 0.65 m above the floor in hover and 0.60 m with the stance off.
+- **Landing:** 5 grounded frames hold the animator exactly.
+- **Unload:** the controlled landing restored the 5 owned bones exactly.
+
+The head `52e21a5` adds round 30's proof that the animator wrote every stance-off bone, with round 31's frame-order fix.
+Its product code is that of `f0c16b1`: round 30's check under the incoming avatar. It passes the offline gate, and Codex
+round 32 found no blocking issue. It has not yet been run natively: the shared lane was unavailable after `134016Z`.
+
+The runs below are on product DLL `83647556…`, built from `56f827b` (with #7's corrections merged). The harness's later
+checks (`9f05092`–`cdbd497`) leave the product unchanged.
+
+**Head `cdbd497`:** `20261207T071429Z-s03-hover-open` 16/16 and `20261207T071309Z-s03-hover-unload` 6/6.
 - **Takeoff blend:** 44 consecutive frames, at most 2.9° between frames. Every weight equals the elapsed game time over
   0.3 s, capped at 1.
 - **Re-enable blend:** after the stance was switched back on, 44 consecutive frames, at most 3.1° between frames, the
