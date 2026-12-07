@@ -102,9 +102,9 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             climb["ownedAltitude"] = product.OwnedAltitude(flyer);
             climb["flyer"] = NativeProbe.Unit(flyer, product);
-            Check("hover: the flyer is held at the lowest airborne altitude (0.5 m) by the player's commands, and the takeoff blend turned the legs without a jump (from the last grounded frame, every consecutive frame for 1 s, at most 30 degrees between frames, the stance's weight rising from under half through intermediate values to full)",
+            Check("hover: the flyer is held at the lowest airborne altitude (0.5 m) by the player's commands, and the takeoff blend turned the legs without a jump (from the last grounded frame, every consecutive frame for 1 s, at most 30 degrees between frames, the stance's weight rising from under half through intermediate values to full over 0.3 s of game time)",
                 product.OwnedAltitude(flyer) == HoverAltitude && Near(F(climb["flyer"]["entityAboveSurface"]), HoverAltitude, 0.02f)
-                && blendFrames >= 20 && consecutive && largestStep <= 30f && weightRose, climb);
+                && blendFrames >= 20 && consecutive && largestStep <= 30f && weightRose && takeoffBlend.DurationMatched, climb);
 
             // 3. Hover idle with the stance.
             var idle = new List<JObject>();
@@ -145,13 +145,13 @@ namespace KingmakerFlight.RuntimeHarness
             var carriers = idle.Concat(off).Select(x => (int?)x["carrierBits"]).Distinct().ToList();
             offSummary["carrierBitsSeen"] = new JArray(carriers);
             offSummary["positionsSame"] = positionsSame;
-            Check("hover: switching the stance off changes the legs but not the entity, view, carrier or owned altitude, and switched back on it blends in again (every consecutive frame from the last frame off, at most 30 degrees between frames, the weight rising from under half through intermediate values to full)",
+            Check("hover: switching the stance off changes the legs but not the entity, view, carrier or owned altitude, and switched back on it blends in again (every consecutive frame from the last frame off, at most 30 degrees between frames, the weight rising from under half through intermediate values to full over 0.3 s of game time)",
                 off.Count >= 5 && positionsSame && carriers.Count == 1 && carriers[0] == (FlightBits(HoverAltitude) ^ 1) /* the product's marked carrier: the lowest bit flipped */
                 && off.All(x => F(x["ownedAltitude"]) == HoverAltitude) // The legs differ (run 20261206T213023Z: the feet's height gain alone, 2.8 cm, varies with the idle breathing): knees
                 // bent at least 10 degrees beyond any stance-off frame, feet trailing at least 10 cm further back, and the feet no lower.
                 && MinOf(idle, "kneeBendDegrees") >= MaxOf(off, "kneeBendDegrees") + 10f && MaxOf(idle, "footForward") <= MinOf(off, "footForward") - 0.1f
                 && MinOf(idle, "feetClearance") >= MaxOf(off, "feetClearance")
-                && reenableBlend.Frames >= 20 && reenableBlend.Consecutive && reenableBlend.LargestStep <= 30f && reenableBlend.WeightRose, offSummary);
+                && reenableBlend.Frames >= 20 && reenableBlend.Consecutive && reenableBlend.LargestStep <= 30f && reenableBlend.WeightRose && reenableBlend.DurationMatched, offSummary);
             yield return Seconds(0.5f);
 
             // 5. Horizontal travel at 0.5 m: the legs hold the stance instead of walking.
@@ -501,6 +501,9 @@ namespace KingmakerFlight.RuntimeHarness
         /// On every one of these captured frames this flyer's own rig applied the stance on that very frame: posed, enabled,
         /// no failure, and its applied-frame stamp equal to the captured frame.
         /// </summary>
+        /// <summary>The product's documented blend-in time (HoverPose.BlendInSeconds).</summary>
+        private const float BlendInSeconds = 0.3f;
+
         /// <summary>The result of <see cref="MeasureBlend"/>.</summary>
         private sealed class BlendMeasure
         {
@@ -509,6 +512,8 @@ namespace KingmakerFlight.RuntimeHarness
             public bool Consecutive;
             public float LargestStep;
             public List<float> Weights = new List<float>();
+            public List<float> Times = new List<float>();
+            public bool DurationMatched;
             public bool WeightRose;
 
             public void Write(JObject into, string prefix)
@@ -519,6 +524,8 @@ namespace KingmakerFlight.RuntimeHarness
                 into[prefix + "LargestStepDegrees"] = LargestStep;
                 into[prefix + "Weights"] = new JArray(Weights);
                 into[prefix + "WeightRose"] = WeightRose;
+                into[prefix + "Times"] = new JArray(Times);
+                into[prefix + "DurationMatched"] = DurationMatched;
             }
         }
 
@@ -563,12 +570,16 @@ namespace KingmakerFlight.RuntimeHarness
                 float weight = StatusWeight(status);
                 if (weight > 0f && !(status ?? "").Contains("appliedFrame=" + Time.frameCount + ";")) weight = -1f;
                 result.Weights.Add(weight);
+                result.Times.Add(Time.time); // the game time the stance's weight is computed from, this frame
                 previous = now;
                 result.Frames++;
                 yield return null;
             }
 
-            List<float> w = result.Weights;
+            // The documented 0.3 s (Codex round 24): from the first frame (weight 0, the blend's start), every weight is the
+            // elapsed game time over 0.3 s, capped at 1, to the status's three decimals.
+            List<float> w = result.Weights, t = result.Times;
+            result.DurationMatched = w.Count > 0 && w[0] == 0f && Enumerable.Range(0, w.Count).All(i => Math.Abs(w[i] - Math.Min(1f, (t[i] - t[0]) / BlendInSeconds)) <= 0.002f);
             result.WeightRose = w.Count > 0 && w[0] >= 0f && w[0] < 0.5f && w[w.Count - 1] == 1f
                 && w.Any(x => x > 0f && x < 1f) && w.Zip(w.Skip(1), (a, b) => b >= a).All(x => x);
         }

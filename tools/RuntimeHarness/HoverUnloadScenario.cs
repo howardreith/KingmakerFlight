@@ -103,6 +103,7 @@ namespace KingmakerFlight.RuntimeHarness
             controlled["posedBeforeLanding"] = posedBeforeLanding;
             probe.Write = false;
             Quaternion[] lastEnd = bones.Select(b => b.localRotation).ToArray();
+            string lastOwnership = product.HoverPoseBoneOwnership(flyer); // the stance's own record, at the same end of frame
             probe.Hold = (Quaternion[])lastEnd.Clone();
             yield return null;
             CommandOutcome controlledLand = Outcome(flyer, "land", controlled, "land");
@@ -121,27 +122,34 @@ namespace KingmakerFlight.RuntimeHarness
                 }
 
                 lastEnd = current;
+                lastOwnership = product.HoverPoseBoneOwnership(flyer);
                 probe.Hold = (Quaternion[])current.Clone();
                 yield return null;
             }
 
             probe.Hold = null;
 
+            // A bone counts as the stance's when the stance itself recorded it owned at the end of the frame before the release
+            // and nothing rewrote it since (Codex round 24); it must then go from a value distinct from its base back to that
+            // exact base. Any other bone must keep what it held when the release ran.
             var releaseDetail = new JArray();
             int staleRestored = 0;
             bool releaseCorrect = atRelease != null && seenAtRelease != null;
             for (int i = 0; releaseCorrect && i < bones.Length; i++)
             {
                 bool untouched = Same(seenAtRelease[i], lastEnd[i]); // still the stance's last write when the release ran
-                bool ok = untouched ? Same(atRelease[i], probe.Known[i]) : Same(atRelease[i], seenAtRelease[i]);
-                if (untouched && ok) staleRestored++;
+                bool owned = untouched && Owned(lastOwnership, UnloadLegBones[i]);
+                bool ok = owned ? !Same(lastEnd[i], probe.Known[i]) && Same(atRelease[i], probe.Known[i]) : Same(atRelease[i], seenAtRelease[i]);
+                if (owned && ok) staleRestored++;
                 releaseCorrect &= ok;
-                releaseDetail.Add(new JObject { ["bone"] = UnloadLegBones[i], ["untouchedSinceStance"] = untouched, ["correct"] = ok });
+                releaseDetail.Add(new JObject { ["bone"] = UnloadLegBones[i], ["untouchedSinceStance"] = untouched, ["ownedBeforeRelease"] = Owned(lastOwnership, UnloadLegBones[i]), ["correct"] = ok });
             }
+
+            controlled["ownershipBeforeRelease"] = lastOwnership;
 
             controlled["releaseFrame"] = releaseFrame;
             controlled["bones"] = releaseDetail;
-            controlled["restoredUntouched"] = staleRestored;
+            controlled["restoredOwned"] = staleRestored;
             controlled["rigsAfter"] = product.HoverPoseRigs;
             Check("hover unload: a controlled landing (the probe's known rotations as the stance's base, no animator rewriting the legs) released the stance with every rotation it still held back at the base exactly on the release frame, and every rewritten one kept",
                 animators.Count > 0 && posedBeforeLanding && controlledLand != null && controlledLand.Accepted && releaseFrame > 0 && releaseCorrect && staleRestored >= 1
@@ -149,8 +157,8 @@ namespace KingmakerFlight.RuntimeHarness
 
             // Airborne again for the unload, set up as the first flight was: the animators back on and the probe idle, so the
             // new rig is built from the game's animated legs; then the animators off again and the known rotations taken from
-            // the posed legs, turned 3 degrees (runs 20261207T065633Z and 070051Z: a rig built from the probe's stance-shaped
-            // rotations was refused by the product's own half-turn check).
+            // the posed legs, turned 3 degrees (in both runs 20261207T065633Z and 070051Z a rig built from the probe's
+            // stance-shaped rotations was refused by the product's own half-turn check).
             foreach (Behaviour animator in animators) if (animator != null) animator.enabled = true;
             CommandOutcome takeoffAgain = Outcome(flyer, "ascend", json, "takeoffAgain");
             yield return Seconds(1.5f);
