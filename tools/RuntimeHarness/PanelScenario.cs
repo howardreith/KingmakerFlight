@@ -146,13 +146,24 @@ namespace KingmakerFlight.RuntimeHarness
 
             // A walk uses most of the turn's movement (a forced two-point path on the measured ground), so a climb can exceed
             // what is left.
+            // Walks of up to 4 m (at most four) until less than 5 m of movement is left (run 20261207T230303Z: one 6 m order
+            // walked 4.8 m and left 7.4 m, enough for any climb).
             Vector3 start = flyer.Position;
-            Vector3 destination = ObstacleAnalyzer.GetNearestNode(start + away * 6f).clampedPosition;
-            var walk = new UnitMoveTo(destination, 0.3f) { ForcedPath = new ForcedPath(new List<Vector3> { start, destination }) };
             combat["remainingBeforeWalk"] = turn.GetRemainingTime();
-            flyer.Commands.Run(walk);
-            for (float w = 0f; w < 10f && !walk.IsFinished; w += Time.unscaledDeltaTime) yield return null;
-            yield return Seconds(0.5f);
+            var walks = new JArray();
+            combat["walks"] = walks;
+            for (int leg = 0; leg < 4 && turn.GetRemainingTime() * flyer.CurrentSpeedMps >= 5f; leg++)
+            {
+                Vector3 from = flyer.Position;
+                float metres = Math.Min(4f, turn.GetRemainingTime() * flyer.CurrentSpeedMps - 3f);
+                Vector3 destination = ObstacleAnalyzer.GetNearestNode(from + away * metres).clampedPosition;
+                var walk = new UnitMoveTo(destination, 0.3f) { ForcedPath = new ForcedPath(new List<Vector3> { from, destination }) };
+                flyer.Commands.Run(walk);
+                for (float w = 0f; w < 10f && !walk.IsFinished; w += Time.unscaledDeltaTime) yield return null;
+                yield return Seconds(0.5f);
+                walks.Add(new JObject { ["ordered"] = metres, ["walked"] = new Vector2(flyer.Position.x - from.x, flyer.Position.z - from.z).magnitude, ["remainingAfter"] = turn.GetRemainingTime() });
+            }
+
             float speed = flyer.CurrentSpeedMps;
             float remaining = turn.GetRemainingTime();
             combat["walked"] = new Vector2(flyer.Position.x - start.x, flyer.Position.z - start.z).magnitude;
