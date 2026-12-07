@@ -565,6 +565,30 @@ namespace KingmakerFlight.Tests
             Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "grounded");
         }
 
+        public static void ADisableOnTheRetryOfAnAchievedLandingKeepsItPaid()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.FailWritesAfterEffect = 1; // the ground store takes effect, then the setter throws
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            int writes = body.Writes;
+            bool disabled = false;
+            controls.Controller.SourceStillActive = (b, source) =>
+            {
+                if (!disabled) { disabled = true; controls.Controller.ReleaseAll(ReleaseReason.Disabled); } // on the retry's lookup
+                return true;
+            };
+            controls.Controller.Tick();
+            controls.Controller.Tick();
+            Assert.True(disabled, "the retry's lookup disabled Flight");
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "grounded");
+            Assert.Equal(writes, body.Writes, "no second ground write");
+            Assert.Equal(DescentChargeState.Settled, land.Charge.State, "the achieved descent settles once");
+            Assert.Equal(2, budget.Spent.Count, "takeoff and the landing charged once each");
+        }
+
         public static void ALossLatchedInsideTheClimbsLastLookupIsNotCharged()
         {
             FlightControls controls = NewControls();
