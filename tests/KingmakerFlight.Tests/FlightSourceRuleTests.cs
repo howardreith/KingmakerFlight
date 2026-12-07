@@ -524,6 +524,73 @@ namespace KingmakerFlight.Tests
             Assert.Equal(0, controls.Controller.OwnedCount, "relinquished");
         }
 
+        public static void ADisableDuringTheTakeoffsCarrierReadRefusesIt()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            int writes = body.Writes;
+            body.OnRead = () => { body.OnRead = null; controls.Controller.ReleaseAll(ReleaseReason.Disabled); };
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            Assert.True(!takeoff.Accepted, "refused: " + takeoff);
+            Assert.Equal(writes, body.Writes, "no carrier write");
+            Assert.Equal(0, budget.Spent.Count, "no debit");
+            Assert.Equal(0, controls.Controller.OwnedCount, "no owned flight");
+        }
+
+        public static void WingsEndingInsideTheAltitudeChangesCarrierReadMakeItFree()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            bool wings = true;
+            controls.Controller.SourceStillActive = (b, source) => wings;
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.OnRead = () => wings = false; // a getter hook ends the Wings without calling Flight
+            ControlResult climb = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.OnRead = null;
+            controls.Controller.Tick();
+            Assert.True(!climb.Accepted, "refused: " + climb);
+            Assert.Equal(1, budget.Spent.Count, "only the takeoff charged");
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "released onto the ground");
+        }
+
+        public static void WingsEndingInsideTheLandingsCarrierReadMakeItFree()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            bool wings = true;
+            controls.Controller.SourceStillActive = (b, source) => wings;
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.OnRead = () => wings = false;
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            body.OnRead = null;
+            controls.Controller.Tick();
+            Assert.True(!land.Accepted && land.SpentSeconds == 0f, "not a paid landing: " + land);
+            Assert.True(land.Charge == null || land.Charge.State != DescentChargeState.Settled, "never settled");
+            Assert.Equal(1, budget.Spent.Count, "only the takeoff charged");
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "grounded");
+        }
+
+        public static void AFreeSourceLossLandingThatRetriesReportsNoCharge()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            bool wings = true;
+            controls.Controller.SourceStillActive = (b, source) => wings;
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            wings = false;
+            body.FailWrites = 1; // the free release needs a retry
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            Assert.True(!land.Accepted && !land.ToString().Contains("charged"), "no pending paid landing reported: " + land);
+            Assert.True(land.Charge == null || land.Charge.State == DescentChargeState.Cancelled, "the unused charge is cancelled");
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the unit is not stranded");
+            Assert.Equal(1, budget.Spent.Count, "only the takeoff charged");
+        }
+
         public static void ADisableDuringTheTakeoffsFinalSourceLookupRefusesThePaidTakeoff()
         {
             // Pro rereview of bf341e0: the last Wings lookup itself disables Flight, then reports the Wings active.

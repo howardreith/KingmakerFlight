@@ -227,8 +227,12 @@ namespace KingmakerFlight.RuntimeHarness
 
             Buff control = created[0];
             Buff wingsBefore = FindBuff(flyer, PlayBuff);
+            // The inspected instance is the flight's own source: the only Wings instance of that blueprint on the flyer,
+            // active, and the flight's source token names that blueprint (Codex round 16).
+            int wingsInstancesBefore = flyer.Descriptor.Buffs.Enumerable.Count(b => b.Blueprint.name == PlayBuff);
             dispel["before"] = new JObject
             {
+                ["wingsInstances"] = wingsInstancesBefore, ["wingsActive"] = wingsBefore?.Active,
                 ["wings"] = wingsBefore != null, ["wingsFromSpell"] = wingsBefore?.IsFromSpell, ["wingsNotDispelable"] = wingsBefore?.IsNotDispelable,
                 ["controlApplied"] = control != null, ["controlFromSpell"] = control?.IsFromSpell, ["ownedAltitude"] = product.OwnedAltitude(flyer),
             };
@@ -297,7 +301,11 @@ namespace KingmakerFlight.RuntimeHarness
             bool sameFlight = third != null && third.Accepted && flightSerial > 0 && product.FlightSerialOf(flyer) == flightSerial
                 && flightBefore != null && flightBefore == product.SourcedFlightOf(flyer) && flyerEvents.Length == 0 && eventWindowComplete;
             bool controlRemoved = control != null && attempts.Any(a => (bool?)a["removedByThisCast"] == true);
-            bool sameWings = wingsBefore != null && flyer.Descriptor.Buffs.Enumerable.Contains(wingsBefore) && attempts.All(a => (bool?)a["sameWingsPresent"] == true);
+            int wingsInstancesAfter = flyer.Descriptor.Buffs.Enumerable.Count(b => b.Blueprint.name == PlayBuff);
+            dispel["wingsInstancesAfter"] = wingsInstancesAfter;
+            bool sameWings = wingsBefore != null && flyer.Descriptor.Buffs.Enumerable.Contains(wingsBefore) && attempts.All(a => (bool?)a["sameWingsPresent"] == true)
+                && wingsInstancesBefore == 1 && wingsInstancesAfter == 1 && wingsBefore.Active
+                && flightBefore != null && flightBefore.StartsWith(PlayBuff + "#", StringComparison.Ordinal);
             dispel["after"] = new JObject
             {
                 ["controlRemoved"] = controlRemoved, ["sameWings"] = sameWings, ["source"] = product.ActiveFlightSource(flyer),

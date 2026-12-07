@@ -183,13 +183,25 @@ namespace KingmakerFlight.Native
             Guarded(() =>
             {
                 if (!Active) return "flight is disabled";
-                string unavailable = Unavailability();
-                if (unavailable != null) return unavailable;
-                if (unit == null) return "no unit";
-                string source = FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit));
-                if (source == null && !AllowUnsourcedFlight) return FlightControls.NoSource;
-                return CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude,
-                    () => Controller.TryTakeOff(new UnitFlightBody(unit), altitude, source), out float _);
+                FlightController controller = Controller;
+                // As for the player commands: an unload during the preparation is refused, and a disable during it (from a
+                // hook in a lookup below; Codex round 16) refuses the takeoff before anything is written.
+                commandsPreparing++;
+                try
+                {
+                    string unavailable = Unavailability();
+                    if (unavailable != null) return unavailable;
+                    if (unit == null) return "no unit";
+                    string source = FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit));
+                    if (source == null && !AllowUnsourcedFlight) return FlightControls.NoSource;
+                    return CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude,
+                        () => !Active || !ReferenceEquals(controller, Controller) ? "flight was disabled while the takeoff was prepared"
+                            : controller.TryTakeOff(new UnitFlightBody(unit), altitude, source), out float _);
+                }
+                finally
+                {
+                    commandsPreparing--;
+                }
             });
 
         /// <summary>
