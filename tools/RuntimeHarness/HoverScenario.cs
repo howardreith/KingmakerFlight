@@ -124,6 +124,9 @@ namespace KingmakerFlight.RuntimeHarness
             var offRecorder = flyer.View.gameObject.AddComponent<PreStanceRecorder>();
             offRecorder.Resolve = liveLegs;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("removeStanceOffRecorder", () => { if (offRecorder != null) UnityEngine.Object.Destroy(offRecorder); }));
+            // The stance's own last pose before it is switched off: no stance-off frame may still hold it on any bone (Codex
+            // round 29: a fresh record of a bone the animator skipped would otherwise certify a leftover rotation).
+            Quaternion[] lastStance = null;
             Action<JObject> againstAnimator = x =>
             {
                 Transform[] offBones = liveLegs();
@@ -133,6 +136,7 @@ namespace KingmakerFlight.RuntimeHarness
                 x["bonesMatchingAnimator"] = current ? new JArray(Enumerable.Range(0, offBones.Length).Where(k => SameRotation(offBones[k].localRotation, offRecorder.Seen[k])).Select(k => offBones[k].name)) : null;
                 x["legsMatchAnimator"] = current && Enumerable.Range(0, offBones.Length).All(k => SameRotation(offBones[k].localRotation, offRecorder.Seen[k]));
                 x["legsDifferFromAnimator"] = current && Enumerable.Range(0, offBones.Length).All(k => !SameRotation(offBones[k].localRotation, offRecorder.Seen[k]));
+                x["noStanceLeftover"] = lastStance != null && current && Enumerable.Range(0, offBones.Length).All(k => !SameRotation(offBones[k].localRotation, lastStance[k]));
             };
             var idle = new List<JObject>();
             long framesBefore = product.HoverPoseFrames;
@@ -150,6 +154,9 @@ namespace KingmakerFlight.RuntimeHarness
                 idle.All(s => Near(F(s["entityAboveGround"]), HoverAltitude, 0.02f) && F(s["viewEntityDelta"]) < 0.001f && F(s["ownedAltitude"]) == HoverAltitude), idleSummary);
 
             // 4. The same hover with the stance switched off: the mechanics are identical, only the legs differ.
+            yield return new WaitForEndOfFrame();
+            Transform[] stanceBones = liveLegs();
+            lastStance = stanceBones.All(b => b != null) ? stanceBones.Select(b => b.localRotation).ToArray() : null;
             product.HoverPoseEnabled = false;
             // The release frame itself is not captured (Codex round 28): the disabled stance finishes one full frame before
             // the clip, so every captured frame is the animator's own.
@@ -190,13 +197,13 @@ namespace KingmakerFlight.RuntimeHarness
             // So is the feet's clearance against the other clip (Codex round 26: an idle fidget can raise the free feet).
             offSummary["feetClearanceStanceOnLowest"] = MinOf(idle, "feetClearance");
             offSummary["feetClearanceStanceOffHighest"] = MaxOf(off, "feetClearance");
-            Check("hover: switching the stance off changes the legs but not the entity, view, carrier or owned altitude (every leg rotation equal to the animator's own on each stance-off frame), and switched back on it blends in again (every consecutive frame from the last frame off, at most 30 degrees between frames, the weight rising from under half through intermediate values to full over 0.3 s of game time)",
+            Check("hover: switching the stance off changes the legs but not the entity, view, carrier or owned altitude (every leg rotation equal to the animator's own, and none the stance's last, on each stance-off frame), and switched back on it blends in again (every consecutive frame from the last frame off, at most 30 degrees between frames, the weight rising from under half through intermediate values to full over 0.3 s of game time)",
                 off.Count >= 5 && positionsSame && carriers.Count == 1 && carriers[0] == (FlightBits(HoverAltitude) ^ 1) /* the product's marked carrier: the lowest bit flipped */
                 && off.All(x => F(x["ownedAltitude"]) == HoverAltitude)
                 // The legs: the animator's, exactly, on every stance-off frame. (That the stance-on frames differ from the
                 // animator is recorded only, Codex round 27: after a skipped animator frame the recorder sees the stance's own
                 // last write, which the stance correctly applies again. The stance-on geometry is the hover check above.)
-                && off.All(x => (bool?)x["legsMatchAnimator"] == true)
+                && off.All(x => (bool?)x["legsMatchAnimator"] == true && (bool?)x["noStanceLeftover"] == true)
                 && reenableBlend.Frames >= 20 && reenableBlend.Consecutive && reenableBlend.LargestStep <= 30f && reenableBlend.WeightRose && reenableBlend.DurationMatched, offSummary);
             yield return Seconds(0.5f);
 

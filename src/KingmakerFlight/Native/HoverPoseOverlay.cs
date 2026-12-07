@@ -581,6 +581,9 @@ namespace KingmakerFlight.Native
             public bool ChainReplaced()
             {
                 if (SuppressedBones == null || Avatar == null) return true;
+                // No suppressed bone may remain under the avatar at all, renamed or not (Codex round 29: a retained, renamed
+                // thigh could still drive the replacement leg).
+                if (AnySurvives(SuppressedBones, Avatar)) return false;
                 foreach (KeyValuePair<string, Transform> bone in SuppressedBones)
                 {
                     Transform now = Find(Avatar, bone.Key);
@@ -597,8 +600,21 @@ namespace KingmakerFlight.Native
                 return thigh != null && calf != null && foot != null && calf != thigh && calf.IsChildOf(thigh) && foot != calf && foot.IsChildOf(calf);
             }
 
-            /// <summary>The leg's own chain is intact, and its foot is no longer uniformly scaled.</summary>
-            private static bool ScaleLost(Leg leg) => Intact(leg) && !UniformChain(leg.Foot);
+            /// <summary>The leg's surviving bones are no longer uniformly scaled.</summary>
+            /// <remarks>
+            /// Checked from the deepest of the leg's own bones still under the avatar, so a replaced foot or lower leg does not
+            /// hide a scale loss on the thigh or lower leg that remains (Codex round 29).
+            /// </remarks>
+            private bool ScaleLost(Leg leg)
+            {
+                if (Avatar == null) return false;
+                foreach (Transform bone in new[] { leg.Foot, leg.Calf.Transform, leg.Thigh.Transform })
+                {
+                    if (bone != null && bone != Avatar && bone.IsChildOf(Avatar)) return !UniformChain(bone);
+                }
+
+                return false;
+            }
 
             /// <summary>Some of the bones is still the same transform (by identity, whatever its name's uniqueness) under the avatar.</summary>
             public static bool AnySurvives(List<KeyValuePair<string, Transform>> bones, Transform avatar)
