@@ -1776,7 +1776,7 @@ $script:RequiredChecks = @{
         'ui panel combat: Land, with its cost shown, landed the flyer and spent exactly the quoted movement' = 1
         'ui panel: after landing the panel shows the grounded flyer again' = 1
         'ui panel: every panel action reached its own button' = 1
-        'ui panel: no click on the panel issued a move order or moved the flyer' = 1
+        'ui panel: no panel action dispatched a move order or moved the flyer' = 1
     }
     's04-gamepad-probe' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

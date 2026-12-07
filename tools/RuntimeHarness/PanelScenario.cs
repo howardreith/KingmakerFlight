@@ -198,9 +198,14 @@ namespace KingmakerFlight.RuntimeHarness
             combat["recoveredPlan"] = recoveredPlan;
             yield return Shot("05-climb-recovered");
             float before = turn.GetRemainingTime();
-            // The cost line exactly as the quote and the live turn give it: the cost of the climb and the movement left.
-            string expectedCost = recovered == null ? null : "Costs " + FeetText(recovered[2] * recovered[4]) + " of movement; " + FeetText(recovered[3] * recovered[4]) + " left this turn.";
+            float liveSpeed = flyer.CurrentSpeedMps;
+            float heightBefore = F(NativeProbe.Unit(flyer, product)["entityAboveSurface"]) ?? float.NaN;
+            // The cost line as the rule gives it from the game itself (Codex round 3: not from the product's own quote): a
+            // metre of movement per metre of the planned height change, and the live turn's movement left.
+            float plannedChange = recovered == null ? float.NaN : recovered[0] - 3f;
+            string expectedCost = recovered == null ? null : "Costs " + FeetText(plannedChange) + " of movement; " + FeetText(before * liveSpeed) + " left this turn.";
             recoveredPlan["expectedCostLine"] = expectedCost;
+            recoveredPlan["liveSpeed"] = liveSpeed;
             yield return ClickPanel(flyer, "confirm", combat, "recoveredConfirm");
             if (!LastClickReceived()) yield break;
             yield return Seconds(0.5f);
@@ -209,10 +214,17 @@ namespace KingmakerFlight.RuntimeHarness
             afterRecovered["spentSeconds"] = before - after;
             afterRecovered["quotedSeconds"] = recovered == null ? (float?)null : recovered[2];
             afterRecovered["flyer"] = NativeProbe.Unit(flyer, product);
+            float measuredChange = (F(afterRecovered["flyer"]["entityAboveSurface"]) ?? float.NaN) - heightBefore;
+            float expectedSeconds = measuredChange / liveSpeed;
+            afterRecovered["measuredHeightChange"] = measuredChange;
+            afterRecovered["expectedSeconds"] = expectedSeconds;
             combat["afterRecoveredConfirm"] = afterRecovered;
+            // Three independent agreements: the measured climb is the planned one; the debit and the quote each equal the
+            // measured climb at the live speed; the displayed line is the rule's.
             Check("ui panel combat: Lower recovered an affordable climb, and Confirm spent exactly the quoted movement",
-                recovered != null && recovered[6] == 1f && recovered[5] == 1f && recovered[0] > 3f && Near(recovered[3], before, 0.0005f) && LinesExactly(recoveredPlan, expectedCost)
-                && product.OwnedAltitude(flyer) == recovered[0] && Raised(afterRecovered["flyer"], recovered[0]) && Near(before - after, recovered[2], 0.01f)
+                recovered != null && recovered[6] == 1f && recovered[5] == 1f && recovered[0] > 3f && Math.Abs(measuredChange - plannedChange) <= 0.05f
+                && Near(before - after, plannedChange / liveSpeed, 0.01f) && Near(recovered[2], plannedChange / liveSpeed, 0.01f) && Near(before - after, expectedSeconds, 0.05f)
+                && LinesExactly(recoveredPlan, expectedCost) && product.OwnedAltitude(flyer) == recovered[0] && Raised(afterRecovered["flyer"], recovered[0])
                 && product.PanelPlannedAltitude == null, afterRecovered);
 
             // 4. Landing on the flyer's next turn, with its cost shown first.
@@ -251,6 +263,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("ui panel combat: Land, with its cost shown, landed the flyer and spent exactly the quoted movement",
                 altitudeBeforeLanding.HasValue && LinesExactly(landShown, expectedLand) && product.OwnedAltitude(flyer) == null
                 && ScenarioChecks.Grounded(F(landed["flyer"]["flyHeight"]), F(landed["flyer"]["entityAboveSurface"]))
+                && F(landed["flyer"]["entityViewDelta"]).HasValue && F(landed["flyer"]["entityViewDelta"]).Value <= 0.05f
                 && Near(landBefore - landAfter, altitudeBeforeLanding.Value / landSpeed, 0.01f), landed);
             Check("ui panel: after landing the panel shows the grounded flyer again", product.PanelVisible && product.PanelUnitId == flyer.UniqueId && LinesContain(landed, ": can fly."), landed);
 
@@ -263,8 +276,52 @@ namespace KingmakerFlight.RuntimeHarness
                     ["mouseMessageClicks"] = panelClicks.Count(c => (string)c["kind"] == "mouse-messages"),
                     ["buttonHandlerClicks"] = panelClicks.Count(c => ((string)c["kind"]).StartsWith("button-handler", StringComparison.Ordinal)),
                 });
-            Check("ui panel: no click on the panel issued a move order or moved the flyer",
-                panelClicks.Count >= 10 && panelClicks.All(c => (int)c["moveOrders"] == 0 && (float)c["moved"] < 0.05f), new JObject { ["clicks"] = panelClicks.Count, ["moveOrders"] = panelClicks.Sum(c => (int)c["moveOrders"]), ["largestMove"] = panelClicks.Max(c => (float)c["moved"]) });
+            // Click-through is shown only by mouse-message clicks, and only against a control: a mouse-message click on open
+            // ground that the counter sees dispatch a move (Codex round 3). Without the foreground neither is possible, and
+            // the record says so: the check below then covers only that no panel action itself dispatched a move.
+            var clickThrough = new JObject
+            {
+                ["mouseMessageClicks"] = panelClicks.Count(c => (string)c["kind"] == "mouse-messages"),
+                ["moveOrders"] = panelClicks.Sum(c => (int)c["moveOrders"]),
+                ["largestMove"] = panelClicks.Max(c => (float)c["moved"]),
+            };
+            yield return GroundControlClick(flyer, clickThrough);
+            clickThrough["mouseClickThroughTested"] = (int)clickThrough["mouseMessageClicks"] > 0 && clickThrough["control"]?["moveOrders"]?.Type == JTokenType.Integer && (int)clickThrough["control"]["moveOrders"] > 0;
+            Check("ui panel: no panel action dispatched a move order or moved the flyer (mouse click-through is tested only when mouseClickThroughTested is true)",
+                panelClicks.Count >= 10 && panelClicks.All(c => (int)c["moveOrders"] == 0 && (float)c["moved"] < 0.05f), clickThrough);
+        }
+
+        /// <summary>
+        /// The click-through control: with the foreground, a mouse-message click on open ground beside the flyer (out of the
+        /// panel), which must dispatch a move order the counter sees. Without the foreground nothing is posted.
+        /// </summary>
+        private IEnumerator GroundControlClick(UnitEntityData flyer, JObject into)
+        {
+            var control = new JObject();
+            into["control"] = control;
+            if (!NativeKeyboard.EnsureForeground())
+            {
+                control["status"] = "not_run: the game window did not hold the foreground";
+                yield break;
+            }
+
+            Camera camera = Camera.main;
+            Vector3 ground = ObstacleAnalyzer.GetNearestNode(flyer.Position + flyer.View.transform.right * 3f).clampedPosition;
+            Vector3 screen = camera == null ? Vector3.zero : camera.WorldToScreenPoint(ground);
+            control["target"] = new JArray(screen.x, screen.y);
+            if (camera == null || screen.z <= 0f || screen.x < 400f || screen.x > Screen.width - 10f || screen.y < 260f || screen.y > Screen.height - 10f)
+            {
+                control["status"] = "not_run: no open ground on screen away from the panel and the action bar";
+                yield break;
+            }
+
+            int before = MoveOrderCounter.Count;
+            var click = new NativeMouse.Click();
+            yield return NativeMouse.LeftClick(new Rect(screen.x - 4f, screen.y - 4f, 8f, 8f), click);
+            for (int frame = 0; frame < 20; frame++) yield return null;
+            control["status"] = click.Status;
+            control["moveOrders"] = MoveOrderCounter.Count - before;
+            flyer.Commands.InterruptAll();
         }
 
         /// <summary>Ends other units' turns until the flyer acts (at most six), after <paramref name="previous"/>.</summary>
@@ -367,6 +424,8 @@ namespace KingmakerFlight.RuntimeHarness
                 record["pointerAfterMoves"] = new JArray(click.PointerAfterMoves.Select(p => new JArray(p.x, p.y)));
                 record["calibrated"] = click.Calibrated;
                 record["foregroundAtClick"] = click.ForegroundAtClick;
+                record["foregroundAtPress"] = click.ForegroundAtPress;
+                record["foregroundAtRelease"] = click.ForegroundAtRelease;
             }
             else
             {

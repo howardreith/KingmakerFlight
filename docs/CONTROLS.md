@@ -25,7 +25,9 @@ characters are selected, it shows the first one that is flying, otherwise the fi
 The panel's verdict is the order's own: confirming does exactly what the panel showed, unless the situation changed
 in between (for example another effect took the character's height).
 
-Clicks on the panel are clicks on the interface, never move orders. Move orders work as usual: a flying character
+The panel is part of the game's interface layer, so a click on it is meant for the panel, not the world. Native tests
+have so far driven its buttons through their own handlers; a real mouse click on it is not yet verified (see
+`evidence/s04/README.md`). Move orders work as usual: a flying character
 follows its normal ground path at its current height, and the game's own destination preview and movement cost apply
 to that path.
 

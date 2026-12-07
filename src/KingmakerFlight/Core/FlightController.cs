@@ -522,6 +522,13 @@ namespace KingmakerFlight.Core
         public const string UnreadableHeight = "the unit's height cannot be read";
 
         /// <summary>Whether the carrier holds Flight's value; null when it cannot be read.</summary>
+        /// <summary>
+        /// Whether a held flight's source has ended (latched, or no longer active), read without acting on it: the per-frame
+        /// source check, and every command's preparation, would release the flight for free.
+        /// </summary>
+        public bool SourceLost(IFlightBody body) =>
+            body != null && owned.TryGetValue(body.Id, out FlightRecord record) && !record.Releasing.HasValue && (record.SourceLossLatched || SourceGone(record));
+
         private static bool? HoldsOurValueNow(FlightRecord record)
         {
             try { return record.HoldsOurValue(record.Body.NativeHeight); }
