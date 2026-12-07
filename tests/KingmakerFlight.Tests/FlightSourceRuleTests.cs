@@ -565,6 +565,30 @@ namespace KingmakerFlight.Tests
             Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "grounded");
         }
 
+        public static void TheFirstTakeoffsWatchAsksForTheSetterReports()
+        {
+            // The native setter hook forwards reports only while the controller observes writes: during the first takeoff's
+            // candidate watch it must, though no flight is owned yet (Codex round 21).
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            bool? observedDuringLookup = null;
+            body.SetterHook = (id, v) => { if (controls.Controller.ObservesWrites) controls.Controller.ObserveCarrierWrite(id, v); }; // the native filter
+            body.StoreGate = (id, v) => !controls.Controller.ObservesWrites || controls.Controller.AllowCarrierStore(id, v);
+            var budget = new FakeBudget();
+            Assert.True(!controls.Controller.ObservesWrites, "nothing observed while idle");
+            controls.Controller.SourceStillActive = (b, source) =>
+            {
+                observedDuringLookup = controls.Controller.ObservesWrites;
+                body.HookedAssignment(2f); // a peer's write inside the final lookup, through the filtered hook
+                return true;
+            };
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            Assert.True(observedDuringLookup == true, "observing during the watch");
+            Assert.True(!takeoff.Accepted, "refused: " + takeoff);
+            Assert.Equal(2f, body.NativeHeight, "the peer's height stands");
+            Assert.Equal(0, budget.Spent.Count, "nothing charged");
+        }
+
         public static void ADisableOnTheRetryOfAnAchievedLandingKeepsItPaid()
         {
             FlightControls controls = NewControls();
