@@ -1404,6 +1404,24 @@ $script:WingsSourceNames = [ordered]@{
     '08ae1c01155a2184db869e9ebedc758d' = 'BuffWingsDraconicRed'; '5a791c1b0bacee3459d7f5137fa0bd5f' = 'BuffWingsDraconicSilver'
     '381a168acd79cd54baf87a17ca861d9b' = 'BuffWingsDraconicWhite'; 'e4979934bdb39d842b28bee614606823' = 'BuffWingsMutagen' }
 $script:MutagenGuid = 'e4979934bdb39d842b28bee614606823'
+# The ledger's published candidate count for the pinned installation.
+$script:PublishedCandidates = 56
+# Each toggled source's own activatable ability (name and GUID), pinned independently of the product's declaration.
+$script:WingsToggles = @{
+    'd596694ff285f3f429528547f441b1c0' = 'AbilityWingsAngel|13143852b74718144ac4267b949615f0'
+    '3c958be25ab34dc448569331488bee27' = 'AbilityWingsDemon|3c5c902ec6397094184195419a231ee6'
+    '38431e32f0e210342968d3a997eb233e' = 'AbilityWingsDevil|9ae14c50ef7a28e468b585c673b5c48f'
+    'ddfe6e85e1eed7a40aa911280373c228' = 'AbilityWingsDraconicBlack|a800d71694dc7634b9481c1cbf5b355f'
+    '800cde038f9e6304d95365edc60ab0a4' = 'AbilityWingsDraconicBlue|7c46d0168cbc6884694f8392802a8f39'
+    '7f5acae38fc1e0f4c9325d8a4f4f81fc' = 'AbilityWingsDraconicBrass|a5daeacf181c8bd44aea74b53542104c'
+    '482ee5d001527204bb86e34240e2ce65' = 'AbilityWingsDraconicBronze|dade4a4a146073945bb2b50c0d669d52'
+    'a25d6fc69cba80548832afc6c4787379' = 'AbilityWingsDraconicCopper|74b13a9f82635454facf7e2456fda78f'
+    '984064a3dd0f25444ad143b8a33d7d92' = 'AbilityWingsDraconicGold|0d610d5c3713d5a46bca0833fad1847e'
+    'a4ccc396e60a00f44907e95bc8bf463f' = 'AbilityWingsDraconicGreen|76ade4bf20c5f48459734087cf3f9a86'
+    '08ae1c01155a2184db869e9ebedc758d' = 'AbilityWingsDraconicRed|b00344e4b4134bb42a374ad8971392fd'
+    '5a791c1b0bacee3459d7f5137fa0bd5f' = 'AbilityWingsDraconicSilver|7679910a16368cc43b496cef2babe1cb'
+    '381a168acd79cd54baf87a17ca861d9b' = 'AbilityWingsDraconicWhite|04b894e77ecc2b14d9c4297c1faba0cb'
+}
 $script:WingsSourceGuids = @($script:WingsSourceNames.Keys)
 $script:WingsGraph = @(
     'ACBonusAgainstAttacks:Dodge:+3:melee-only:value-simple-0:touch-allowed:all-attacks:no-armor-check:shield-allowed',
@@ -1444,7 +1462,7 @@ function Get-SourceSurveyProblems($Result) {
         }
     }
     $candidates = Get-RawProperty $survey 'candidateFacts'
-    if (-not ($candidates -is [int] -or $candidates -is [long]) -or $candidates -lt $script:WingsSourceGuids.Count) { $problems += "source survey: candidate facts '$candidates' were not recorded (at least $($script:WingsSourceGuids.Count) expected)" }
+    if (-not ($candidates -is [int] -or $candidates -is [long]) -or $candidates -ne $script:PublishedCandidates) { $problems += "source survey: candidate facts '$candidates', not the published $($script:PublishedCandidates)" }
     $flyer = Get-RawProperty $survey 'flyer'
     $flyerRace = Get-RawProperty $flyer 'race'
     if (-not ($flyerRace -is [string]) -or [string]::IsNullOrEmpty($flyerRace)) { $problems += 'source survey: the flyer observation (race) was not recorded' }
@@ -1484,6 +1502,14 @@ function Get-SourceSurveyProblems($Result) {
             $comps = if ($d.Count -eq 1) { Get-RawProperty $d[0] 'components' } else { $null }
             $types = if ($comps -is [System.Collections.IList]) { @(foreach ($c in $comps) { [string](Get-RawProperty $c 'type') }) | Sort-Object } else { @() }
             if (($types -join ',') -cne 'ACBonusAgainstAttacks,AddConditionImmunity,BuffDescriptorImmunity') { $problems += "source survey: the detailed entry for $($script:WingsSourceNames[$guid]) lacks the three graph components" }
+            elseif ($comps -is [System.Collections.IList]) {
+                # Every field each signature reads is present in the receipt's own detail.
+                $required = @{ 'ACBonusAgainstAttacks' = @('ArmorClassBonus', 'AgainstMeleeOnly', 'AgainstRangedOnly', 'Descriptor', 'Value', 'NotTouch', 'OnlyAttacksOfOpportunity', 'CheckArmorCategory', 'NoShield'); 'AddConditionImmunity' = @('Condition'); 'BuffDescriptorImmunity' = @('Descriptor', 'CheckFact', 'IgnoreFeature') }
+                foreach ($c in $comps) {
+                    $fields = Get-RawProperty $c 'fields'; $ctype = [string](Get-RawProperty $c 'type')
+                    foreach ($f in $required[$ctype]) { if ($null -eq $fields -or $null -eq $fields.PSObject.Properties[$f]) { $problems += "source survey: $($script:WingsSourceNames[$guid]) $ctype detail lacks the field $f"; break } }
+                }
+            }
         }
     }
     # The fixture's flyer: the Human test fighter, Fighter 1, with no Wings buff or toggle.
@@ -1539,6 +1565,11 @@ function Get-SourceSurveyProblems($Result) {
         $toggle = Get-RawProperty $e 'toggle'
         $expectedToggle = if ($guid -ceq $script:MutagenGuid) { 'none' } else { 'ok' }
         if (-not ($toggle -is [string]) -or $toggle -cne $expectedToggle) { $problems += "source survey: $guid toggle '$toggle', expected '$expectedToggle'" }
+        if ($guid -cne $script:MutagenGuid) {
+            $identity = Get-RawProperty $e 'toggleAbility'
+            $pin = $script:WingsToggles[$guid] -split '\|'
+            if ((Get-RawProperty $identity 'name') -cne $pin[0] -or (Get-RawProperty $identity 'guid') -cne $pin[1] -or (Get-RawProperty $identity 'applies') -cne $guid) { $problems += "source survey: $guid's toggle is not the pinned $($pin[0]) ($($pin[1])) applying it" }
+        }
         $applying = Get-RawProperty $e 'abilitiesApplyingBuff'
         if ($guid -ceq $script:MutagenGuid -and (-not ($applying -is [int] -or $applying -is [long]) -or $applying -ne 0)) { $problems += "source survey: $applying activatable abilities apply the mutagen buff (none expected)" }
         if ($guid -cne $script:MutagenGuid -and (-not ($applying -is [int] -or $applying -is [long]) -or $applying -lt 1)) { $problems += "source survey: no activatable ability was found applying $guid" }
@@ -1685,7 +1716,7 @@ $script:RequiredChecks = @{
     's03-source-play' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'source play setup: the Wings sources resolved, the developer override is off' = 1
-        'source play: without Wings the player''s takeoff is refused' = 1; 'source play: with the Wings toggled off the takeoff is refused' = 1
+        'source play: the whole scenario ran out of combat' = 1; 'source play: without Wings the player''s takeoff is refused' = 1; 'source play: with the Wings toggled off the takeoff is refused' = 1
         'source play: toggling the Wings ability on applies BuffWingsDraconicRed' = 1; 'source play: the Wings buff has no duration' = 1
         'source play: takeoff through the player controls' = 1; 'source play: climb through the player controls' = 1
         'source play: descend through the player controls' = 1; 'source play: land through the player controls' = 1
