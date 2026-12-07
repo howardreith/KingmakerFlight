@@ -51,8 +51,15 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1.5f);
             string posedStatus = product.HoverPoseStatus(flyer);
             json["statusAirborne"] = posedStatus;
-            Check("hover unload setup: the flyer took off on its Wings and the stance is posed",
-                wings != null && takeoff != null && takeoff.Accepted && posedStatus.StartsWith("posed", StringComparison.Ordinal) && product.HoverPoseRigs == 1, json);
+            // Bound to the granted Wings (Codex round 14): the developer override off, and the flight's source token that
+            // exact blueprint's instance.
+            string sourced = product.SourcedFlightOf(flyer);
+            json["allowUnsourcedFlight"] = product.AllowUnsourcedFlight;
+            json["sourcedFlight"] = sourced;
+            json["activeSource"] = product.ActiveFlightSource(flyer);
+            Check("hover unload setup: the flyer took off on its Wings (override off, flight bound to the Red Wings instance) and the stance is posed",
+                wings != null && takeoff != null && takeoff.Accepted && !product.AllowUnsourcedFlight && sourced != null && sourced.StartsWith(PlayBuff + "#", StringComparison.Ordinal)
+                && product.ActiveFlightSource(flyer) == PlayBuff && posedStatus.StartsWith("posed", StringComparison.Ordinal) && product.HoverPoseRigs == 1, json);
             if (!posedStatus.StartsWith("posed", StringComparison.Ordinal)) yield break;
 
             // No animation tick from here on: the flyer's animators are disabled (re-enabled in cleanup).

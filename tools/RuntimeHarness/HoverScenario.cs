@@ -386,15 +386,22 @@ namespace KingmakerFlight.RuntimeHarness
             var landing = new List<JObject>();
             var landed = new JObject();
             combat["landing"] = landed;
+            // The clip opens on the hover (Codex round 14: a landing finished before the first capture would leave the
+            // transition out), then the landing is issued and recorded to the grounded stance.
+            yield return Clip("06-landing-grounded", 0.6f, flyer, landing, clips);
+            List<JObject> beforeLanding = landing.ToList();
             Outcome(flyer, "land", landed, "land");
-            yield return Clip("06-landing-grounded", 3f, flyer, landing, clips);
+            yield return Clip("06-landing-grounded", 3f, flyer, landing, clips, append: true);
             JObject landingSummary = Summary(landing.Skip(Math.Max(0, landing.Count - 8)).ToList());
             landingSummary["poseStatus"] = product.HoverPoseStatus(flyer);
+            landingSummary["hoverFramesBeforeLanding"] = beforeLanding.Count;
+            landingSummary["hoverFeetClearanceMinBeforeLanding"] = beforeLanding.Count > 0 ? beforeLanding.Min(x => F(x["feetClearance"])) : (float?)null;
             landingSummary["after"] = NativeProbe.Unit(flyer, product);
             stages.Add(new JObject { ["label"] = "hover-landing", ["summary"] = landingSummary });
             List<JObject> lastFrames = landing.Skip(Math.Max(0, landing.Count - 8)).ToList();
-            Check("hover: after landing the flyer is on the ground in the ordinary stance (no stance applied, feet back at the floor, not trailing)",
-                LandedState(flyer) && product.HoverPoseStatus(flyer) == "not posed" && lastFrames.Count >= 5
+            Check("hover: the landing clip opens on the hover (feet clear) and, after landing, the flyer is on the ground in the ordinary stance (no stance applied, feet back at the floor, not trailing)",
+                beforeLanding.Count >= 2 && beforeLanding.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= 0.4f)
+                && LandedState(flyer) && product.HoverPoseStatus(flyer) == "not posed" && lastFrames.Count >= 5
                 && lastFrames.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= -0.05f && F(x["feetClearance"]) < 0.2f && F(x["footForward"]) > -0.05f), landingSummary);
             yield return EndTurn(turn);
             JObject written = clips;

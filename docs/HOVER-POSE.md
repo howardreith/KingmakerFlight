@@ -56,7 +56,7 @@ verdict.
 | Hover idle at 0.5 m, stance on | 0.637–0.655 m | 45° | trailing by 0.111 m | feet from hips 0.0 m; leg bones and feet turn 0.0° |
 | Hover idle at 0.5 m, stance off | 0.597–0.601 m | 7° or more | 0.081 m ahead | feet from hips 0.10 m; leg bones turn up to 13° |
 | Travel 2.98 m away from the camera and back (to 0.014 m), 37 and 38 frames while moving | 0.55–0.65 m, each direction | 45° | trailing | feet from hips at most 1.4 cm; leg roll at most 2.4°; feet 0.0°: no walk cycle |
-| Attack, side-on, at 0.5 m (all 25 frames captured while the issued attack ran, follow-through included, with the stance held on each; the rule from the issued attack, a hit, with the flyer at 0.50 m as it began and as it resolved; the command's recorded result `Interrupt`) | 0.48–0.57 m | 45° or more (legs fold in the lunge) | trailing | feet 0.0° |
+| Attack, side-on, at 0.5 m (all 25 frames captured while the issued attack ran, follow-through included, with the stance held on each; one rule, matched to the issued attack under the fixture's conditions (not an attack of opportunity; the issued attack the flyer's only attack command, and running; nothing else issued), a hit, with the flyer at 0.50 m as it began and as it resolved; the command's recorded result `Interrupt`) | 0.48–0.57 m | 45° or more (legs fold in the lunge) | trailing | feet 0.0° |
 | After landing | 0.099–0.100 m | — | not trailing | stance released (`not posed`) |
 
 Mechanics with the stance on and off:
@@ -103,7 +103,7 @@ fully in at its fixed angle. Baron, grounded, stands beside the flyer for compar
 | `03-hover-pose-off.gif` | The same hover without the stance (straight, standing legs), for comparison |
 | `04-hover-travel.gif` | 3 m away from the camera and back at 0.5 m: legs held, no running in place |
 | `05-hover-attack.gif` | A side-on attack in native turn-based combat: the upper body animates; in the lunge the legs fold up to keep the feet clear |
-| `06-landing-grounded.gif` | Landing and the return to the grounded stance |
+| `06-landing-grounded.gif` | The hover, then the landing and the return to the grounded stance (the clip opens on at least two hover frames before the landing is issued) |
 
 ## Limits
 
