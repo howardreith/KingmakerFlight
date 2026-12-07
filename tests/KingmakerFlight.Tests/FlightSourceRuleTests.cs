@@ -543,6 +543,28 @@ namespace KingmakerFlight.Tests
             Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the disable's release grounded the unit");
         }
 
+        public static void ADisableDuringTheLandingsPreWriteSourceLookupIsFree()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            bool afterRead = false, disabled = false;
+            controls.Controller.SourceStillActive = (b, source) =>
+            {
+                // The lookup after the landing's carrier read, immediately before its ground write.
+                if (afterRead && !disabled) { disabled = true; controls.Controller.ReleaseAll(ReleaseReason.Disabled); }
+                return true;
+            };
+            body.OnRead = () => afterRead = true;
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            body.OnRead = null;
+            controls.Controller.Tick();
+            Assert.True(disabled && !land.Accepted && land.SpentSeconds == 0f, "refused, not paid: " + land);
+            Assert.Equal(1, budget.Spent.Count, "only the takeoff charged");
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "grounded");
+        }
+
         public static void ALossLatchedInsideTheClimbsLastLookupIsNotCharged()
         {
             FlightControls controls = NewControls();

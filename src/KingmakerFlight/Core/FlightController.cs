@@ -276,6 +276,9 @@ namespace KingmakerFlight.Core
         /// <summary>Set when a landing in the current command was turned into the free SourceLost release.</summary>
         private bool landTurnedFree;
 
+        /// <summary>Set when a landing in the current command was turned into a queued disable or unload release.</summary>
+        private bool landReleasedFree;
+
         /// <summary>
         /// Reports a carrier write, as the native setter hook sees every call to it. Exactly one report is this
         /// controller's own: the first call, during its own write, on the same unit with exactly the bits it is writing.
@@ -599,6 +602,7 @@ namespace KingmakerFlight.Core
             bool restored = Command(() =>
             {
                 landTurnedFree = false;
+                landReleasedFree = false;
                 if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return false;
                 if (record.SourceLossLatched || SourceGone(record))
                 {
@@ -621,6 +625,7 @@ namespace KingmakerFlight.Core
                 record.Charge = charge;
                 bool done = Release(record, ReleaseReason.Landed) == ReleaseOutcome.Restored;
                 if (landTurnedFree) lost = SourceEndedDuring;
+                else if (landReleasedFree) lost = ReleasedDuring;
                 return done;
             }, false);
             freeRelease = lost;
@@ -955,6 +960,16 @@ namespace KingmakerFlight.Core
                         record.Releasing = reason;
                         landTurnedFree = true;
                     }
+                }
+
+                // A disable or unload requested during that lookup (Codex round 19): unless Flight's ground store had already
+                // taken effect, the landing becomes that free release (its charge cancelled) and is reported as refused.
+                if (reason == ReleaseReason.Landed && queuedRelease.HasValue && !achievedEarlier)
+                {
+                    record.Charge?.Cancel();
+                    reason = queuedRelease.Value;
+                    record.Releasing = reason;
+                    landReleasedFree = true;
                 }
 
                 // A write by another writer observed during that lookup (Codex round 17): its height is left as it is.
