@@ -1393,6 +1393,263 @@ function Get-OptionalValue($object, [string[]] $Path) {
 $script:RequiredElevationStills = @('01-before.png', '02-elevated.png', '03-elevated-6m.png', '04-restored.png')
 $script:RequiredControlsStills = @('b01-before.png', 'b02-takeoff.png', 'b03-readout.png', 'b04-after-airborne-move.png', 'b05-landed.png')
 
+# The installed Wings sources (Core/FlightSources.cs), held independently by the runner: the survey verdict needs the
+# structured observation for every one of them, not just passing check labels.
+$script:WingsSourceNames = [ordered]@{
+    'd596694ff285f3f429528547f441b1c0' = 'BuffWingsAngel'; '3c958be25ab34dc448569331488bee27' = 'BuffWingsDemon'
+    '38431e32f0e210342968d3a997eb233e' = 'BuffWingsDevil'; 'ddfe6e85e1eed7a40aa911280373c228' = 'BuffWingsDraconicBlack'
+    '800cde038f9e6304d95365edc60ab0a4' = 'BuffWingsDraconicBlue'; '7f5acae38fc1e0f4c9325d8a4f4f81fc' = 'BuffWingsDraconicBrass'
+    '482ee5d001527204bb86e34240e2ce65' = 'BuffWingsDraconicBronze'; 'a25d6fc69cba80548832afc6c4787379' = 'BuffWingsDraconicCopper'
+    '984064a3dd0f25444ad143b8a33d7d92' = 'BuffWingsDraconicGold'; 'a4ccc396e60a00f44907e95bc8bf463f' = 'BuffWingsDraconicGreen'
+    '08ae1c01155a2184db869e9ebedc758d' = 'BuffWingsDraconicRed'; '5a791c1b0bacee3459d7f5137fa0bd5f' = 'BuffWingsDraconicSilver'
+    '381a168acd79cd54baf87a17ca861d9b' = 'BuffWingsDraconicWhite'; 'e4979934bdb39d842b28bee614606823' = 'BuffWingsMutagen' }
+$script:MutagenGuid = 'e4979934bdb39d842b28bee614606823'
+# The ledger's published candidate count for the pinned installation.
+$script:PublishedCandidates = 56
+# Each toggled source's own activatable ability (name and GUID), pinned independently of the product's declaration.
+$script:WingsToggles = @{
+    'd596694ff285f3f429528547f441b1c0' = 'AbilityWingsAngel|13143852b74718144ac4267b949615f0'
+    '3c958be25ab34dc448569331488bee27' = 'AbilityWingsDemon|3c5c902ec6397094184195419a231ee6'
+    '38431e32f0e210342968d3a997eb233e' = 'AbilityWingsDevil|9ae14c50ef7a28e468b585c673b5c48f'
+    'ddfe6e85e1eed7a40aa911280373c228' = 'AbilityWingsDraconicBlack|a800d71694dc7634b9481c1cbf5b355f'
+    '800cde038f9e6304d95365edc60ab0a4' = 'AbilityWingsDraconicBlue|7c46d0168cbc6884694f8392802a8f39'
+    '7f5acae38fc1e0f4c9325d8a4f4f81fc' = 'AbilityWingsDraconicBrass|a5daeacf181c8bd44aea74b53542104c'
+    '482ee5d001527204bb86e34240e2ce65' = 'AbilityWingsDraconicBronze|dade4a4a146073945bb2b50c0d669d52'
+    'a25d6fc69cba80548832afc6c4787379' = 'AbilityWingsDraconicCopper|74b13a9f82635454facf7e2456fda78f'
+    '984064a3dd0f25444ad143b8a33d7d92' = 'AbilityWingsDraconicGold|0d610d5c3713d5a46bca0833fad1847e'
+    'a4ccc396e60a00f44907e95bc8bf463f' = 'AbilityWingsDraconicGreen|76ade4bf20c5f48459734087cf3f9a86'
+    '08ae1c01155a2184db869e9ebedc758d' = 'AbilityWingsDraconicRed|b00344e4b4134bb42a374ad8971392fd'
+    '5a791c1b0bacee3459d7f5137fa0bd5f' = 'AbilityWingsDraconicSilver|7679910a16368cc43b496cef2babe1cb'
+    '381a168acd79cd54baf87a17ca861d9b' = 'AbilityWingsDraconicWhite|04b894e77ecc2b14d9c4297c1faba0cb'
+}
+$script:WingsSourceGuids = @($script:WingsSourceNames.Keys)
+$script:WingsGraph = @(
+    'ACBonusAgainstAttacks:Dodge:+3:melee-only:value-simple-0:touch-allowed:all-attacks:no-armor-check:shield-allowed',
+    'AddConditionImmunity:DifficultTerrain',
+    'BuffDescriptorImmunity:Ground:no-fact-check:no-ignore-feature')
+
+# A property's value exactly as parsed (no unwrapping of one-element arrays, unlike Get-OptionalValue).
+function Get-RawProperty($Object, [string] $Name) {
+    if ($null -eq $Object) { return $null }
+    $property = $Object.PSObject.Properties[$Name]
+    if ($null -eq $property) { return $null }
+    return ,$property.Value
+}
+
+# A Wings component's signature, rebuilt from the receipt's own typed fields (the same rule as the survey's).
+function Get-WingsComponentSignature($Component) {
+    $t = Get-RawProperty $Component 'type'; $f = Get-RawProperty $Component 'fields'
+    # The same strictness as the survey: the game's exact component type, and every field read with its exact type.
+    if ((Get-RawProperty $Component 'exactVanillaType') -ne $true -or -not ((Get-RawProperty $Component 'exactVanillaType') -is [bool])) { return "${t}:not-the-game's-type" }
+    $typed = @{ 'ACBonusAgainstAttacks' = @{ ArmorClassBonus = 'int'; AgainstMeleeOnly = 'bool'; AgainstRangedOnly = 'bool'; Descriptor = 'string'; NotTouch = 'bool'; OnlyAttacksOfOpportunity = 'bool'; CheckArmorCategory = 'bool'; NoShield = 'bool' }
+        'AddConditionImmunity' = @{ Condition = 'string' }; 'BuffDescriptorImmunity' = @{ Descriptor = 'string'; CheckFact = 'bool' } }
+    if ($typed.ContainsKey([string]$t)) {
+        foreach ($entry in $typed[[string]$t].GetEnumerator()) {
+            $value = Get-RawProperty $f $entry.Key
+            $ok = switch ($entry.Value) { 'int' { $value -is [int] -or $value -is [long] } 'bool' { $value -is [bool] } 'string' { $value -is [string] } }
+            if (-not $ok) { return "${t}:unobserved-$($entry.Key)" }
+        }
+    }
+    $flag = { param($name, $yes, $no) if ((Get-RawProperty $f $name) -eq $true) { $yes } else { $no } }
+    if ($t -ceq 'ACBonusAgainstAttacks') {
+        $bonus = Get-RawProperty $f 'ArmorClassBonus'; $v = Get-RawProperty $f 'Value'
+        if (-not ($bonus -is [int] -or $bonus -is [long])) { return 'ACBonusAgainstAttacks:unobserved-ArmorClassBonus' }
+        $melee = (Get-RawProperty $f 'AgainstMeleeOnly') -eq $true; $ranged = (Get-RawProperty $f 'AgainstRangedOnly') -eq $true
+        $range = if ($melee -and -not $ranged) { 'melee-only' } elseif ($ranged) { 'ranged' } else { 'any' }
+        $value = if ($null -eq $v) { 'value-null' } else { 'value-' + ([string](Get-RawProperty $v 'ValueType')).ToLowerInvariant() + '-' + [string](Get-RawProperty $v 'Value') }
+        $sign = if ($bonus -ge 0) { '+' } else { '' }
+        return (@('ACBonusAgainstAttacks', [string](Get-RawProperty $f 'Descriptor'), ($sign + $bonus), $range, $value,
+            (& $flag 'NotTouch' 'not-touch' 'touch-allowed'), (& $flag 'OnlyAttacksOfOpportunity' 'aoo-only' 'all-attacks'),
+            (& $flag 'CheckArmorCategory' 'armor-check' 'no-armor-check'), (& $flag 'NoShield' 'no-shield' 'shield-allowed')) -join ':')
+    }
+    if ($t -ceq 'AddConditionImmunity') { return 'AddConditionImmunity:' + [string](Get-RawProperty $f 'Condition') }
+    if ($t -ceq 'BuffDescriptorImmunity') {
+        $ignore = if ($null -eq (Get-RawProperty $f 'IgnoreFeature')) { 'no-ignore-feature' } else { 'ignore-feature' }
+        return (@('BuffDescriptorImmunity', [string](Get-RawProperty $f 'Descriptor'), (& $flag 'CheckFact' 'fact-check' 'no-fact-check'), $ignore) -join ':')
+    }
+    return [string]$t
+}
+
+function Get-SourceSurveyProblems($Result) {
+    $survey = Get-OptionalValue $Result @('sourceSurvey')
+    if (-not $survey) { return @('source survey observation missing') }
+    $problems = @()
+    $scanned = Get-RawProperty $survey 'blueprintsScanned'
+    # The whole pinned library: the absence claims hold only for a scan of all of it.
+    if (-not ($scanned -is [int] -or $scanned -is [long]) -or $scanned -ne 81301) { $problems += "source survey scanned $scanned blueprints, not the pinned installation's 81301" }
+    $toggleFailures = Get-RawProperty $survey 'toggleScanReadFailures'
+    if (-not ($toggleFailures -is [int] -or $toggleFailures -is [long]) -or $toggleFailures -ne 0) { $problems += "source survey: the toggle scan had unreadable abilities ('$toggleFailures'), so absence of a mutagen toggle is unproven" }
+    $registry = Get-OptionalValue $survey @('registry')
+    $ready = Get-RawProperty $registry 'ready'
+    if (-not ($ready -is [bool]) -or -not $ready) { $problems += 'source survey: the product did not report every source resolved (ready is not the Boolean true)' }
+    $crossChecked = Get-RawProperty $registry 'crossChecked'
+    if (-not ($crossChecked -is [int] -or $crossChecked -is [long]) -or $crossChecked -ne $script:WingsSourceGuids.Count) { $problems += "source survey: crossChecked is '$crossChecked', expected $($script:WingsSourceGuids.Count)" }
+    # The raw value exactly as parsed: an array of exactly 14 entries, each an object (no flattening, so a nested array or
+    # an extra empty array is an entry of the wrong shape).
+    $rawValue = Get-RawProperty $registry 'sources'
+    $sources = @()
+    if ($null -eq $rawValue -or $rawValue -is [string] -or -not ($rawValue -is [System.Collections.IList])) { $problems += 'source survey: sources is not an array' }
+    else {
+        if ($rawValue.Count -ne $script:WingsSourceGuids.Count) { $problems += "source survey reports $($rawValue.Count) source entries, expected $($script:WingsSourceGuids.Count)" }
+        foreach ($item in $rawValue) {
+            if ($item -is [System.Management.Automation.PSCustomObject]) { $sources += $item } else { $problems += 'source survey: a source entry is not an object' }
+        }
+    }
+    $candidates = Get-RawProperty $survey 'candidateFacts'
+    if (-not ($candidates -is [int] -or $candidates -is [long]) -or $candidates -ne $script:PublishedCandidates) { $problems += "source survey: candidate facts '$candidates', not the published $($script:PublishedCandidates)" }
+    $flyer = Get-RawProperty $survey 'flyer'
+    $flyerRace = Get-RawProperty $flyer 'race'
+    if (-not ($flyerRace -is [string]) -or [string]::IsNullOrEmpty($flyerRace)) { $problems += 'source survey: the flyer observation (race) was not recorded' }
+    foreach ($list in @('classes', 'features', 'buffs', 'activatable')) {
+        $value = Get-RawProperty $flyer $list
+        if ($null -eq $value -or $value -is [string] -or -not ($value -is [System.Collections.IList])) { $problems += "source survey: the flyer's $list were not recorded" }
+    }
+    $names = Get-RawProperty $survey 'candidateNames'
+    if ($null -eq $names -or -not ($names -is [System.Collections.IList])) { $problems += 'source survey: the candidate fact names were not recorded' }
+    else { foreach ($guid in $script:WingsSourceGuids) { if (-not (@($names) -ccontains $script:WingsSourceNames[$guid])) { $problems += "source survey: candidate $($script:WingsSourceNames[$guid]) was not recorded" } } }
+    # The detailed candidate rows reconcile with the count and the names: one object row per candidate, each with a
+    # string name, GUID and type, and every Wings source among them under its own GUID.
+    $rows = Get-RawProperty $survey 'candidateRows'
+    if ($null -eq $rows -or $rows -is [string] -or -not ($rows -is [System.Collections.IList])) { $problems += 'source survey: the candidate rows were not recorded' }
+    else {
+        if ($rows.Count -ne $candidates) { $problems += "source survey: $($rows.Count) candidate rows for a count of $candidates" }
+        foreach ($row in $rows) {
+            if (-not ($row -is [System.Management.Automation.PSCustomObject]) -or -not ((Get-RawProperty $row 'name') -is [string]) -or -not ((Get-RawProperty $row 'guid') -is [string]) -or -not ((Get-RawProperty $row 'type') -is [string])) { $problems += 'source survey: a candidate row lacks a string name, GUID or type'; break }
+        }
+        foreach ($guid in $script:WingsSourceGuids) {
+            if (@($rows | Where-Object { (Get-RawProperty $_ 'guid') -ceq $guid -and (Get-RawProperty $_ 'name') -ceq $script:WingsSourceNames[$guid] -and (Get-RawProperty $_ 'type') -ceq 'BlueprintBuff' }).Count -ne 1) { $problems += "source survey: candidate row for $($script:WingsSourceNames[$guid]) missing" }
+        }
+    }
+    # The full row list reconciles with the full name list, in order.
+    if ($rows -is [System.Collections.IList] -and $names -is [System.Collections.IList]) {
+        if ($rows.Count -ne $names.Count) { $problems += 'source survey: the candidate rows do not match the candidate names' }
+        else { for ($i = 0; $i -lt $rows.Count; $i++) { $n = $names[$i]; if (-not ($n -is [string]) -or (Get-RawProperty $rows[$i] 'name') -cne $n) { $problems += "source survey: candidate row $i does not match name $i"; break } } }
+        $guids = @(foreach ($row in $rows) { [string](Get-RawProperty $row 'guid') })
+        if (@($guids | Sort-Object -Unique).Count -ne $guids.Count) { $problems += 'source survey: a candidate GUID appears in more than one row' }
+    }
+    # Each Wings source's detailed entry carries exactly the three graph components, by type.
+    $wingsDetails = Get-RawProperty $survey 'candidateDetails'
+    if (-not ($wingsDetails -is [System.Collections.IList])) { $wingsDetails = @() }
+    if ($true) {
+        foreach ($guid in $script:WingsSourceGuids) {
+            $d = @(foreach ($x in $wingsDetails) { if ($x -is [System.Management.Automation.PSCustomObject] -and (Get-RawProperty $x 'guid') -ceq $guid) { $x } })
+            $comps = if ($d.Count -eq 1) { Get-RawProperty $d[0] 'components' } else { $null }
+            $types = if ($comps -is [System.Collections.IList]) { @(foreach ($c in $comps) { [string](Get-RawProperty $c 'type') }) | Sort-Object } else { @() }
+            if (($types -join ',') -cne 'ACBonusAgainstAttacks,AddConditionImmunity,BuffDescriptorImmunity') { $problems += "source survey: the detailed entry for $($script:WingsSourceNames[$guid]) lacks the three graph components" }
+            elseif (((@(foreach ($c in $comps) { Get-WingsComponentSignature $c }) | Sort-Object) -join '|') -cne ((@($script:WingsGraph) | Sort-Object) -join '|')) { $problems += "source survey: the signatures rebuilt from $($script:WingsSourceNames[$guid])'s own fields are not the pinned Wings graph" }
+            elseif ($comps -is [System.Collections.IList]) {
+                # Every field each signature reads is present in the receipt's own detail.
+                $required = @{ 'ACBonusAgainstAttacks' = @('ArmorClassBonus', 'AgainstMeleeOnly', 'AgainstRangedOnly', 'Descriptor', 'Value', 'NotTouch', 'OnlyAttacksOfOpportunity', 'CheckArmorCategory', 'NoShield'); 'AddConditionImmunity' = @('Condition'); 'BuffDescriptorImmunity' = @('Descriptor', 'CheckFact', 'IgnoreFeature') }
+                foreach ($c in $comps) {
+                    $fields = Get-RawProperty $c 'fields'; $ctype = [string](Get-RawProperty $c 'type')
+                    foreach ($f in $required[$ctype]) { if ($null -eq $fields -or $null -eq $fields.PSObject.Properties[$f]) { $problems += "source survey: $($script:WingsSourceNames[$guid]) $ctype detail lacks the field $f"; break } }
+                }
+            }
+        }
+    }
+    # The fixture's flyer: the Human test fighter, Fighter 1, with no Wings buff or toggle.
+    if ($flyerRace -cne 'HumanRace') { $problems += "source survey: the flyer's race '$flyerRace' is not the fixture's HumanRace" }
+    $flyerName = Get-RawProperty $flyer 'name'
+    if (-not ($flyerName -is [string]) -or $flyerName -cne 'Flight Tester') { $problems += "source survey: the flyer '$(Get-RawProperty $flyer 'name')' is not the fixture's Flight Tester" }
+    $classes = Get-RawProperty $flyer 'classes'
+    if (-not ($classes -is [System.Collections.IList]) -or (@($classes) -join ',') -cne 'FighterClass 1') { $problems += "source survey: the flyer's classes '$(@($classes) -join ',')' are not the fixture's FighterClass 1" }
+    foreach ($list in @('buffs', 'activatable', 'features')) {
+        $value = Get-RawProperty $flyer $list
+        if ($value -is [System.Collections.IList] -and @($value | Where-Object { ([string]$_) -match 'Wings' }).Count -gt 0) { $problems += "source survey: the fixture flyer already has Wings ($list)" }
+    }
+    # The published Airborne count and Fly inventory come from this receipt: a complete scan of the pinned feature, and
+    # exactly the two abilities the ledger names.
+    $airborne = Get-RawProperty $survey 'airborne'
+    $complete = Get-RawProperty $airborne 'complete'; $units = Get-RawProperty $airborne 'units'; $airborneGuid = Get-RawProperty $airborne 'guid'
+    if (-not ($airborneGuid -is [string]) -or $airborneGuid -cne '70cffb448c132fa409e49156d013b175' -or -not ($complete -is [bool]) -or -not $complete -or -not ($units -is [int] -or $units -is [long]) -or $units -ne 67) { $problems += "source survey: the Airborne count is not a complete scan of the pinned feature finding the published 67 (complete '$complete', units '$units')" }
+    $fly = Get-RawProperty $survey 'abilitiesNamedFly'
+    $flyOk = $fly -is [System.Collections.IList] -and $fly.Count -eq 2
+    if ($flyOk) { $flyNames = @(foreach ($f in $fly) { if ($f -is [string]) { $f } }); $flyOk = $flyNames.Count -eq 2 -and (@($flyNames | Sort-Object) -join '|') -ceq 'FlyTest|FlyTrampleTest' }
+    if (-not $flyOk) { $problems += 'source survey: the Fly inventory is not exactly the two strings FlyTest and FlyTrampleTest' }
+    $ruledOut = Get-RawProperty $survey 'ruledOutNamesFound'
+    if (-not ($ruledOut -is [System.Collections.IList]) -or $ruledOut.Count -ne 0) { $problems += "source survey: blueprints with a name the ledger rules out were found or not recorded ('$(@($ruledOut) -join ',')')" }
+    # The detailed candidate facts (fields and components) are in this same receipt and match the rows.
+    $details = Get-RawProperty $survey 'candidateDetails'
+    if (-not ($details -is [System.Collections.IList]) -or $details.Count -ne $candidates) { $problems += 'source survey: the detailed candidate facts are missing or do not match the count' }
+    else {
+        for ($i = 0; $i -lt $details.Count; $i++) {
+            $d = $details[$i]
+            $ok = $d -is [System.Management.Automation.PSCustomObject] -and (Get-RawProperty $d 'components') -is [System.Collections.IList] -and (Get-RawProperty $d 'fields') -is [System.Management.Automation.PSCustomObject] -and $rows -is [System.Collections.IList] -and $i -lt $rows.Count
+            if ($ok) { foreach ($key in @('name', 'guid', 'type')) { $dv = Get-RawProperty $d $key; if (-not ($dv -is [string]) -or $dv -cne (Get-RawProperty $rows[$i] $key)) { $ok = $false } } }
+            if (-not $ok) { $problems += "source survey: detailed candidate $i lacks its fields or components, or does not match its row by name, GUID and type"; break }
+        }
+    }
+    # The stock fixture has no Wings: its active-source lookup must have completed and found none.
+    $flyerSource = Get-RawProperty $registry 'flyerActiveSource'
+    if (-not ($flyerSource -is [string]) -or $flyerSource -cne 'none') { $problems += "source survey: the flyer's active-source lookup reported '$flyerSource', expected a completed lookup with none" }
+    foreach ($guid in $script:WingsSourceGuids) {
+        $entry = @($sources | Where-Object { $g = Get-RawProperty $_ 'guid'; $g -is [string] -and $g -ceq $guid })
+        if ($entry.Count -ne 1) { $problems += "source survey: $guid not reported exactly once as a string GUID"; continue }
+        $e = $entry[0]
+        $expectedName = $script:WingsSourceNames[$guid]
+        $verdict = Get-RawProperty $e 'verdict'
+        if (-not ($verdict -is [string]) -or $verdict -cne 'ok') { $problems += "source survey: $guid verdict '$verdict'" }
+        foreach ($field in @('name', 'surveyName')) {
+            $value = Get-RawProperty $e $field
+            if (-not ($value -is [string]) -or $value -cne $expectedName) { $problems += "source survey: $guid $field is '$value', expected $expectedName" }
+        }
+        $type = Get-RawProperty $e 'surveyType'
+        if (-not ($type -is [string]) -or $type -cne 'BlueprintBuff') { $problems += "source survey: $guid surveyType is '$type', not BlueprintBuff" }
+        $exact = Get-RawProperty $e 'surveyExactType'
+        if (-not ($exact -is [bool]) -or -not $exact) { $problems += "source survey: $guid is not the game's exact BlueprintBuff type (surveyExactType '$exact')" }
+        $toggle = Get-RawProperty $e 'toggle'
+        $expectedToggle = if ($guid -ceq $script:MutagenGuid) { 'none' } else { 'ok' }
+        if (-not ($toggle -is [string]) -or $toggle -cne $expectedToggle) { $problems += "source survey: $guid toggle '$toggle', expected '$expectedToggle'" }
+        if ($guid -ceq $script:MutagenGuid) {
+            # No toggle identity for the mutagen: the field present and explicitly null.
+            if ($null -eq $e.PSObject.Properties['toggleAbility'] -or $null -ne (Get-RawProperty $e 'toggleAbility')) { $problems += 'source survey: the mutagen row reports a toggle identity (or omits the field)' }
+        }
+        if ($guid -cne $script:MutagenGuid) {
+            $identity = Get-RawProperty $e 'toggleAbility'
+            $pin = $script:WingsToggles[$guid] -split '\|'
+            $idName = Get-RawProperty $identity 'name'; $idGuid = Get-RawProperty $identity 'guid'; $idApplies = Get-RawProperty $identity 'applies'
+            if (-not ($identity -is [System.Management.Automation.PSCustomObject]) -or -not ($idName -is [string]) -or -not ($idGuid -is [string]) -or -not ($idApplies -is [string]) -or $idName -cne $pin[0] -or $idGuid -cne $pin[1] -or $idApplies -cne $guid) { $problems += "source survey: $guid's toggle is not the pinned $($pin[0]) ($($pin[1])) applying it" }
+            # The toggle's activation settings the ledger cites, from its own detail in this receipt.
+            $ad = @(foreach ($x in $wingsDetails) { if ($x -is [System.Management.Automation.PSCustomObject] -and (Get-RawProperty $x 'guid') -ceq $pin[1]) { $x } })
+            $af = if ($ad.Count -eq 1 -and (Get-RawProperty $ad[0] 'name') -ceq $pin[0] -and (Get-RawProperty $ad[0] 'type') -ceq 'BlueprintActivatableAbility') { Get-RawProperty $ad[0] 'fields' } else { $null }
+            $str = { param($o, $n, $v) $x = Get-RawProperty $o $n; $x -is [string] -and $x -ceq $v }
+            $bool = { param($o, $n, $v) $x = Get-RawProperty $o $n; $x -is [bool] -and $x -eq $v }
+            $settingsOk = $null -ne $af -and (& $str $af 'Group' 'Wings') -and (& $str $af 'ActivationType' 'Immediately') -and (& $bool $af 'IsOnByDefault' $true) -and (& $bool $af 'DeactivateImmediately' $true)
+            if ($settingsOk) { foreach ($off in @('OnlyInCombat', 'DeactivateIfCombatEnded', 'DeactivateIfOwnerDisabled', 'DeactivateIfOwnerUnconscious')) { if (-not (& $bool $af $off $false)) { $settingsOk = $false } } }
+            if ($settingsOk) { $settingsOk = & $str (Get-RawProperty $af 'Buff') 'guid' $guid }
+            # The mutagen lockout the ledger cites: RestrictionHasFact(BuffWingsMutagen, Not) on the toggle.
+            if ($settingsOk) {
+                $acomps = Get-RawProperty $ad[0] 'components'
+                $restriction = @(foreach ($c in @(if ($acomps -is [System.Collections.IList]) { $acomps })) { if ((Get-RawProperty $c 'type') -ceq 'RestrictionHasFact' -and (& $str (Get-RawProperty (Get-RawProperty $c 'fields') 'Feature') 'guid' $script:MutagenGuid) -and (& $bool (Get-RawProperty $c 'fields') 'Not' $true)) { $c } })
+                if ($restriction.Count -ne 1) { $problems += "source survey: $($pin[0]) does not carry RestrictionHasFact(BuffWingsMutagen, Not)" }
+            }
+            if (-not $settingsOk) { $problems += "source survey: $($pin[0])'s recorded activation settings are not the ledger's (Wings group, Immediately, on by default, deactivate immediately, no combat or owner conditions, applying its buff)" }
+        }
+        $applying = Get-RawProperty $e 'abilitiesApplyingBuff'
+        if ($guid -ceq $script:MutagenGuid -and (-not ($applying -is [int] -or $applying -is [long]) -or $applying -ne 0)) { $problems += "source survey: $applying activatable abilities apply the mutagen buff (none expected)" }
+        if ($guid -cne $script:MutagenGuid -and (-not ($applying -is [int] -or $applying -is [long]) -or $applying -lt 1)) { $problems += "source survey: no activatable ability was found applying $guid" }
+        # Exact types as parsed, not PowerShell's coercions or array unwrapping: a Boolean true, an integer count of 1.
+        foreach ($flag in @('independentMatch', 'canonicalObject')) {
+            $value = Get-RawProperty $e $flag
+            if (-not ($value -is [bool]) -or -not $value) { $problems += "source survey: $guid $flag is not the Boolean true" }
+        }
+        $count = Get-RawProperty $e 'objectsWithGuid'
+        if (-not ($count -is [int] -or $count -is [long]) -or $count -ne 1) { $problems += "source survey: $guid is not exactly one canonical object ($count)" }
+        foreach ($field in @('signatures', 'independentSignatures')) {
+            $raw = Get-RawProperty $e $field
+            $list = @($raw)
+            if (-not ($raw -is [array]) -or $list.Count -ne $script:WingsGraph.Count -or @($list | Where-Object { -not ($_ -is [string]) }).Count -gt 0) {
+                $problems += "source survey: $guid $field is not an array of $($script:WingsGraph.Count) strings"; continue
+            }
+            $sorted = @($list | Sort-Object); $expected = @($script:WingsGraph | Sort-Object)
+            for ($i = 0; $i -lt $expected.Count; $i++) {
+                if ($sorted[$i] -cne $expected[$i]) { $problems += "source survey: $guid $field differs ($($sorted -join '; '))"; break }
+            }
+        }
+    }
+    return $problems
+}
+
 # Checks each scenario must record as passed (name prefix -> how many entries at least). Absence fails like failure.
 $script:RequiredChecks = @{
     's01a-elevation' = [ordered]@{
@@ -1482,6 +1739,12 @@ $script:RequiredChecks = @{
         'reach: the flyer''s melee attack from 5 m is refused' = 1; 'reach: the grounded warrior''s melee attack on the flyer at 5 m is refused' = 1
         'reach: the ranged fighter''s ranged attack on the flyer at 5 m is made' = 1; 'reach: the flyer stayed airborne' = 1
         'reach: the player''s display tells why the party flyer''s melee attack stopped' = 1; 'reach: the enemy''s refused attack is not shown to the player' = 1
+    }
+    's03-source-survey' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'source survey: the installed blueprint library was enumerated' = 1; 'source survey: candidate flight and wings facts recorded' = 1
+        'source survey: the flyer''s race, classes, features, buffs and activatable abilities recorded' = 1
+        'source survey: the product resolved every recognized Wings source' = 1
     }
     's02-open-survey' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -1689,11 +1952,13 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -like 's02-*') {
-            # S02 encounter scenarios: their own required checks, a grounded teardown and no failed window input; no
-            # elevation stills or writer-stage certification (each scenario certifies its own observations by checks).
+        elseif ($Scenario -like 's02-*' -or $Scenario -like 's03-*') {
+            # S02 encounter and S03 source/hover scenarios: their own required checks, a grounded teardown and no failed
+            # window input; no elevation stills or writer-stage certification (each scenario certifies its own
+            # observations by checks).
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
+            if ($Scenario -eq 's03-source-survey') { $problems += @(Get-SourceSurveyProblems $Result) }
         }
         elseif ($Scenario -eq 's01a-deadline') {
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }

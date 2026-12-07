@@ -1,0 +1,98 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+
+namespace KingmakerFlight.Core
+{
+    /// <summary>One installed fact that authorizes flight: a buff, and the activatable ability that toggles it (if any).</summary>
+    public sealed class FlightSource
+    {
+        public FlightSource(string buffName, string buffGuid, string abilityName, string abilityGuid)
+        {
+            BuffName = buffName;
+            BuffGuid = buffGuid;
+            AbilityName = abilityName;
+            AbilityGuid = abilityGuid;
+        }
+
+        public string BuffName { get; }
+        public string BuffGuid { get; }
+
+        /// <summary>The activatable ability that toggles the buff; null when there is no associated toggle (the mutagen).</summary>
+        public string AbilityName { get; }
+        public string AbilityGuid { get; }
+    }
+
+    /// <summary>
+    /// The installed flight sources Flight recognizes (Sprint 03, charter M2). A name search of the installed blueprints found
+    /// no Fly spell (s03-source-survey run 20261206T181703Z on Assembly-CSharp 3b6450ff: 81,301 blueprints; FlyTest is a
+    /// debug ability built on the one-shot AbilityCustomFly jump); a spell under an unrelated name would not be found that
+    /// way. The persistent flight facts found are the Wings buffs: 13 toggled by an activatable ability in the Wings group
+    /// (ActivationType Immediately, IsOnByDefault, DeactivateImmediately) that a Wings feature grants, plus the mutagen's,
+    /// which no activatable ability applies through its own buff slot (indirect grants were not traced). Each of the 13 toggled buffs is marked a class feature and applied with no duration of
+    /// its own, and is not expected to be dispellable (S03-2 tests this natively; nothing here assumes it); the mutagen's
+    /// duration and dispel behaviour were not traced. All 14 have exactly the same three-component
+    /// graph: +3 dodge AC against melee, immunity to difficult terrain and immunity to buffs with the Ground descriptor.
+    /// <para>
+    /// A buff counts as a source only by identity: its GUID, the canonical blueprint object it resolves to, and that
+    /// object's exact component graph (<see cref="WingsGraph"/>). A similar name, a copied GUID on another object or a
+    /// matching descriptor elsewhere is not a source. The Gunslinger lab's Wings of Air buff has the same graph but is
+    /// another mod's identity and is not recognized here.
+    /// </para>
+    /// </summary>
+    public static class FlightSources
+    {
+        private static readonly FlightSource[] wings =
+        {
+            new FlightSource("BuffWingsAngel", "d596694ff285f3f429528547f441b1c0", "AbilityWingsAngel", "13143852b74718144ac4267b949615f0"),
+            new FlightSource("BuffWingsDemon", "3c958be25ab34dc448569331488bee27", "AbilityWingsDemon", "3c5c902ec6397094184195419a231ee6"),
+            new FlightSource("BuffWingsDevil", "38431e32f0e210342968d3a997eb233e", "AbilityWingsDevil", "9ae14c50ef7a28e468b585c673b5c48f"),
+            new FlightSource("BuffWingsDraconicBlack", "ddfe6e85e1eed7a40aa911280373c228", "AbilityWingsDraconicBlack", "a800d71694dc7634b9481c1cbf5b355f"),
+            new FlightSource("BuffWingsDraconicBlue", "800cde038f9e6304d95365edc60ab0a4", "AbilityWingsDraconicBlue", "7c46d0168cbc6884694f8392802a8f39"),
+            new FlightSource("BuffWingsDraconicBrass", "7f5acae38fc1e0f4c9325d8a4f4f81fc", "AbilityWingsDraconicBrass", "a5daeacf181c8bd44aea74b53542104c"),
+            new FlightSource("BuffWingsDraconicBronze", "482ee5d001527204bb86e34240e2ce65", "AbilityWingsDraconicBronze", "dade4a4a146073945bb2b50c0d669d52"),
+            new FlightSource("BuffWingsDraconicCopper", "a25d6fc69cba80548832afc6c4787379", "AbilityWingsDraconicCopper", "74b13a9f82635454facf7e2456fda78f"),
+            new FlightSource("BuffWingsDraconicGold", "984064a3dd0f25444ad143b8a33d7d92", "AbilityWingsDraconicGold", "0d610d5c3713d5a46bca0833fad1847e"),
+            new FlightSource("BuffWingsDraconicGreen", "a4ccc396e60a00f44907e95bc8bf463f", "AbilityWingsDraconicGreen", "76ade4bf20c5f48459734087cf3f9a86"),
+            new FlightSource("BuffWingsDraconicRed", "08ae1c01155a2184db869e9ebedc758d", "AbilityWingsDraconicRed", "b00344e4b4134bb42a374ad8971392fd"),
+            new FlightSource("BuffWingsDraconicSilver", "5a791c1b0bacee3459d7f5137fa0bd5f", "AbilityWingsDraconicSilver", "7679910a16368cc43b496cef2babe1cb"),
+            new FlightSource("BuffWingsDraconicWhite", "381a168acd79cd54baf87a17ca861d9b", "AbilityWingsDraconicWhite", "04b894e77ecc2b14d9c4297c1faba0cb"),
+            new FlightSource("BuffWingsMutagen", "e4979934bdb39d842b28bee614606823", null, null),
+        };
+
+        /// <summary>
+        /// The exact component graph of every Wings buff, one signature per component (built by the native layer from the
+        /// component's public fields, see Native.FlightSourceRegistry).
+        /// </summary>
+        public static readonly IReadOnlyList<string> WingsGraph = new ReadOnlyCollection<string>(new[]
+        {
+            "ACBonusAgainstAttacks:Dodge:+3:melee-only:value-simple-0:touch-allowed:all-attacks:no-armor-check:shield-allowed",
+            "AddConditionImmunity:DifficultTerrain",
+            "BuffDescriptorImmunity:Ground:no-fact-check:no-ignore-feature",
+        });
+
+        private static readonly ReadOnlyCollection<FlightSource> supported = new ReadOnlyCollection<FlightSource>(wings);
+
+        /// <summary>The recognized sources, the Wings family of the installed game (a read-only view; the list cannot be changed).</summary>
+        public static IReadOnlyList<FlightSource> Supported => supported;
+
+        public static FlightSource ByBuffGuid(string guid) =>
+            guid == null ? null : wings.FirstOrDefault(s => string.Equals(s.BuffGuid, guid, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Null when a resolved buff is exactly the expected source; otherwise why it is not.</summary>
+        public static string Mismatch(FlightSource expected, string resolvedName, string resolvedType, IList<string> componentSignatures)
+        {
+            if (expected == null) return "not a recognized flight source";
+            if (resolvedName == null) return expected.BuffName + " (" + expected.BuffGuid + ") is not installed";
+            if (resolvedType != "BlueprintBuff") return expected.BuffName + " resolves to a " + resolvedType + ", not a buff";
+            if (!string.Equals(resolvedName, expected.BuffName, StringComparison.Ordinal)) return expected.BuffGuid + " is named " + resolvedName + ", not " + expected.BuffName;
+            if (componentSignatures == null) return expected.BuffName + ": its components could not be read";
+            List<string> missing = WingsGraph.Where(s => !componentSignatures.Contains(s)).ToList();
+            List<string> extra = componentSignatures.Where(s => !WingsGraph.Contains(s)).ToList();
+            if (missing.Count == 0 && extra.Count == 0 && componentSignatures.Count == WingsGraph.Count) return null;
+            return expected.BuffName + ": component graph differs (missing: " + (missing.Count == 0 ? "none" : string.Join(", ", missing))
+                + "; unexpected: " + (extra.Count == 0 ? "none" : string.Join(", ", extra)) + ")";
+        }
+    }
+}

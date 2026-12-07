@@ -109,6 +109,46 @@ namespace KingmakerFlight.Native
             : !GroundHazardGuard.Ready ? "flight is unavailable: ground hazards cannot be told apart (" + GroundHazardGuard.Status + ")"
             : null;
 
+        /// <summary>
+        /// Whether every recognized flight source (the installed Wings buffs, see FlightSources) resolved by identity and
+        /// exact component graph. Resolved on first use, once the blueprint library is loaded.
+        /// </summary>
+        public static bool FlightSourcesReady
+        {
+            get
+            {
+                try { return FlightSourceRegistry.Resolve(); }
+                catch (Exception exception) { Main.Log("Flight source resolution failed: " + exception.Message); return false; } // read-only: no fault release
+            }
+        }
+
+        public static string FlightSourcesStatus => FlightSourceRegistry.Status;
+
+        /// <summary>The last resolution, one line per recognized source: "guid|name|signatures(;)|verdict".</summary>
+        public static string[] FlightSourcesReport() => FlightSourceRegistry.Report;
+
+        /// <summary>Each recognized source's declared toggle, as "buffGuid|abilityGuid" (empty ability: no associated toggle).</summary>
+        public static string[] FlightSourceToggles() =>
+            System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(FlightSources.Supported, s => s.BuffGuid + "|" + (s.AbilityGuid ?? "")));
+
+        /// <summary>The unit's active, unsuppressed recognized flight source buff (its blueprint name), or null.</summary>
+        /// <remarks>A read-only query: it never throws and never takes the fault-release path (failures are skipped per candidate).</remarks>
+        public static string ActiveFlightSource(UnitEntityData unit) => FlightSourceRegistry.ActiveSource(unit)?.Blueprint.name;
+
+        /// <summary>
+        /// The active-source lookup with its outcome: the source buff's name, "none" when the lookup completed and found
+        /// none, or "lookup failed" when reading any candidate threw (absence and failure are told apart).
+        /// </summary>
+        public static string ActiveFlightSourceObservation(UnitEntityData unit)
+        {
+            if (unit == null) return "lookup failed";
+            if (!FlightSourcesReady) return "lookup failed"; // without resolved sources nothing was searched
+            int failuresBefore = FlightSourceRegistry.CandidateFailures;
+            string name = FlightSourceRegistry.ActiveSource(unit)?.Blueprint.name;
+            if (FlightSourceRegistry.CandidateFailures != failuresBefore) return "lookup failed";
+            return name ?? "none";
+        }
+
         /// <summary>Whether the ground-hazard guard is installed (see GroundHazardGuard).</summary>
         public static bool GroundHazardGuardReady => GroundHazardGuard.Ready;
 
