@@ -226,13 +226,27 @@ namespace KingmakerFlight.Native
             LegTargets targets = HoverPose.Targets(P(hip), P(character.up), P(character.forward), P(character.right), thighLength, shinLength, leg.Side, fold);
             // The full aim correction from the two (non-zero) directions, blended by slerping from identity: never through a
             // zero-length interpolated direction, so a leg starting opposite its target turns smoothly (Codex round 12).
-            Quaternion thighAim = Quaternion.FromToRotation(calf.position - hip, V(targets.Knee) - hip);
+            Quaternion thighAim = Aim(calf.position - hip, V(targets.Knee) - hip, character.right);
             thigh.rotation = Quaternion.Slerp(Quaternion.identity, thighAim, weight) * thigh.rotation;
             // The foot target follows from where the knee now is, at the stance's lower-leg direction.
             Vector3 shinDirection = (V(targets.Foot) - V(targets.Knee)).normalized;
-            Quaternion calfAim = Quaternion.FromToRotation(foot.position - calf.position, shinDirection * shinLength);
+            Quaternion calfAim = Aim(foot.position - calf.position, shinDirection * shinLength, character.right);
             calf.rotation = Quaternion.Slerp(Quaternion.identity, calfAim, weight) * calf.rotation;
             foot.rotation = Quaternion.Slerp(foot.rotation, frame * leg.FootBone.Reference, weight);
+        }
+
+        /// <summary>
+        /// The rotation taking one direction to another: the shortest arc, except near a half-turn, where the arc's axis is
+        /// undetermined and could flip between frames; there it turns about the character's right axis (the knee's bend
+        /// axis), so the blend keeps one branch through the half-turn.
+        /// </summary>
+        private static Quaternion Aim(Vector3 from, Vector3 to, Vector3 bendAxis)
+        {
+            if (Vector3.Dot(from.normalized, to.normalized) > -0.98f) return Quaternion.FromToRotation(from, to);
+            Vector3 axis = Vector3.ProjectOnPlane(bendAxis, from).normalized;
+            if (axis.sqrMagnitude < 0.5f) return Quaternion.FromToRotation(from, to);
+            Quaternion half = Quaternion.AngleAxis(Vector3.SignedAngle(from, Vector3.ProjectOnPlane(to, axis), axis), axis);
+            return Quaternion.FromToRotation(half * from, to) * half;
         }
 
         private static PoseVector P(Vector3 v) => new PoseVector(v.x, v.y, v.z);
@@ -304,6 +318,10 @@ namespace KingmakerFlight.Native
             public Bone FootBone;
             public Transform Foot;
             public float Side;
+
+            /// <summary>Thigh and lower-leg lengths when the rig was built (a rigid chain keeps them).</summary>
+            public float ThighLength;
+            public float ShinLength;
         }
 
         private sealed class Rig
@@ -393,7 +411,7 @@ namespace KingmakerFlight.Native
             private static bool LegValid(Leg leg, Transform pelvis)
             {
                 Transform thigh = leg.Thigh.Transform, calf = leg.Calf.Transform, foot = leg.Foot;
-                return thigh != null && calf != null && foot != null && UniformChain(foot)
+                return thigh != null && calf != null && foot != null && UniformChain(foot) && RigidLengths(leg)
                     && thigh.gameObject.activeInHierarchy && calf.gameObject.activeInHierarchy && foot.gameObject.activeInHierarchy
                     && thigh != pelvis && thigh.IsChildOf(pelvis) && calf != thigh && calf.IsChildOf(thigh) && foot != calf && foot.IsChildOf(calf);
             }
@@ -456,7 +474,11 @@ namespace KingmakerFlight.Native
                 // The aim treats rotations as rigid: every transform from the foot up to the avatar must be uniformly scaled
                 // (a scaled pelvis and a counter-scaled thigh would shear the chain once the thigh turns).
                 if (!UniformChain(foot)) return null;
-                return new Leg { Thigh = new Bone(thigh, character), Calf = new Bone(calf, character), FootBone = new Bone(foot, character), Foot = foot };
+                return new Leg
+                {
+                    Thigh = new Bone(thigh, character), Calf = new Bone(calf, character), FootBone = new Bone(foot, character), Foot = foot,
+                    ThighLength = Vector3.Distance(thigh.position, calf.position), ShinLength = Vector3.Distance(calf.position, foot.position),
+                };
             }
 
             /// <summary>
@@ -502,8 +524,11 @@ namespace KingmakerFlight.Native
                 // And the accumulated (world) scale of the written bones themselves, so tiny local differences cannot add up.
                 for (Transform t = from; t != null && t.name != "Pelvis"; t = t.parent)
                 {
-                    Vector3 w = t.lossyScale;
-                    if (!HoverPose.IsUniformScale(w.x, w.y, w.z)) return false;
+                    // The full local-to-world basis: equal axis lengths and orthogonal axes (no rotated stretch or shear).
+                    Vector3 x = t.TransformVector(Vector3.right), y = t.TransformVector(Vector3.up), z = t.TransformVector(Vector3.forward);
+                    if (!HoverPose.IsUniformScale(x.magnitude, y.magnitude, z.magnitude)) return false;
+                    float scale = x.magnitude;
+                    if (Math.Abs(Vector3.Dot(x, y)) > 1e-4f * scale * scale || Math.Abs(Vector3.Dot(y, z)) > 1e-4f * scale * scale || Math.Abs(Vector3.Dot(x, z)) > 1e-4f * scale * scale) return false;
                 }
 
                 return true;
@@ -521,6 +546,18 @@ namespace KingmakerFlight.Native
                 Vector3 s = t.lossyScale;
                 float max = Math.Max(Math.Abs(s.x), Math.Max(Math.Abs(s.y), Math.Abs(s.z))), min = Math.Min(Math.Abs(s.x), Math.Min(Math.Abs(s.y), Math.Abs(s.z)));
                 return min > 1e-4f && (max - min) <= 0.01f * max;
+            }
+
+            /// <summary>
+            /// The thigh and lower-leg lengths are still those measured when the rig was built (to 1%): an animated spacer
+            /// between the bones, which the rotation-only aim cannot hold, releases the rig.
+            /// </summary>
+            private static bool RigidLengths(Leg leg)
+            {
+                float thigh = Vector3.Distance(leg.Thigh.Transform.position, leg.Calf.Transform.position);
+                float shin = Vector3.Distance(leg.Calf.Transform.position, leg.Foot.position);
+                return leg.ThighLength > 1e-4f && leg.ShinLength > 1e-4f
+                    && Math.Abs(thigh - leg.ThighLength) <= 0.01f * leg.ThighLength && Math.Abs(shin - leg.ShinLength) <= 0.01f * leg.ShinLength;
             }
 
             /// <summary>Neither leg lies inside the other (posing one must not move the other's hip).</summary>

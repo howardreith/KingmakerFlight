@@ -276,10 +276,16 @@ namespace KingmakerFlight.RuntimeHarness
             // the clip's footage extends beyond them.
             JObject credited = Summary(strike == null ? swing : swing.Concat(new[] { strike }).ToList());
             foreach (string k in new[] { "feetClearanceMin", "feetClearanceMax", "kneeBendMin", "footForwardMax", "footTurnSpreadDegrees" }) attackSummary["credited_" + k] = credited[k];
-            // Every frame captured while the issued command was running (follow-through included).
-            JObject running = Summary(attack.Where(x => (bool?)x["attackStarted"] == true && (bool?)x["attackFinished"] != true).ToList());
+            // Every frame captured while the issued command was running (follow-through included): the stance must hold on
+            // each, and the attack's measurements are reported over that same set.
+            List<JObject> runningFrames = attack.Where(x => (bool?)x["attackStarted"] == true && (bool?)x["attackFinished"] != true).ToList();
+            List<AttackSample> runningTagged = tagged.Where((t, i) => (bool?)attack[i]["attackStarted"] == true && (bool?)attack[i]["attackFinished"] != true).ToList();
+            JObject running = Summary(runningFrames);
             attackSummary["running_footTurnSpreadDegrees"] = running["footTurnSpreadDegrees"];
             attackSummary["running_samples"] = running["samples"];
+            attackSummary["running_stanceHeldEveryFrame"] = runningTagged.Count > 0 && runningTagged.All(t => t.StanceHeld);
+            foreach (string k in new[] { "feetClearanceMin", "feetClearanceMax", "kneeBendMin", "footForwardMax" }) attackSummary["running_" + k] = running[k];
+            attackSummary["ruleInitiatorAboveGroundAtEntry"] = rules.FirstOrDefault()?.InitiatorAboveGroundAtEntry;
             attackSummary["strikeFrame"] = credit.StrikeFrame;
             attackSummary["strikeSample"] = strike;
             attackSummary["rulesWhenFinished"] = rulesWhenFinished;
@@ -290,7 +296,8 @@ namespace KingmakerFlight.RuntimeHarness
             stages.Add(new JObject { ["label"] = "hover-attack", ["summary"] = attackSummary });
             Check("hover combat: the flyer's attack at 0.5 m is observed with its rule while the legs keep the stance (credit bounded to the issued command: its only rule, the pre-rule command frames and the first frame captured after the rule while it ran; this command's recorded result is in the summary)",
                 command.IsFinished && command.IsStarted && rules.Count == 1 && rules[0].FromIssuedCommand == true && credit.Credited
-                && Near(rules[0].InitiatorAboveGround, HoverAltitude, 0.02f) // the flyer at 0.5 m when the rule itself fired
+                && Near(rules[0].InitiatorAboveGroundAtEntry, HoverAltitude, 0.02f) && Near(rules[0].InitiatorAboveGround, HoverAltitude, 0.02f) // at 0.5 m as the rule began and as it resolved
+                && (bool)attackSummary["running_stanceHeldEveryFrame"]
                 && attackSummary["running_footTurnSpreadDegrees"] != null && (float)attackSummary["running_footTurnSpreadDegrees"] < 10f, attackSummary);
             yield return EndTurn(turn);
 

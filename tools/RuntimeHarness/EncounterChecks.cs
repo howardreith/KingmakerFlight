@@ -33,6 +33,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>Each unit's height above the ground directly below it when the rule fired (position minus a ground raycast).</summary>
         public float? InitiatorAboveGround;
+
+        /// <summary>The initiator's height above the ground as the rule began (before it resolved).</summary>
+        public float? InitiatorAboveGroundAtEntry;
         public float? TargetAboveGround;
 
         public int Frame;
