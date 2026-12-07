@@ -224,6 +224,13 @@ namespace KingmakerFlight.Core
         /// <summary>Units this controller still holds, including releases that have not completed.</summary>
         public int OwnedCount => owned.Count;
 
+        /// <summary>
+        /// True while this controller needs the setter hook's reports and store gate: it owns a flight, or a takeoff is
+        /// watching its not yet owned unit (Codex round 21: a native filter on owned flights alone dropped the first
+        /// takeoff's reports).
+        /// </summary>
+        public bool ObservesWrites => owned.Count > 0 || takeoffCandidate != null;
+
         public IEnumerable<FlightRecord> Owned => owned.Values;
 
         /// <summary>Releases begun but not yet complete (carrier or placement still to restore).</summary>

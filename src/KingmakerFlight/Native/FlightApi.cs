@@ -265,7 +265,7 @@ namespace KingmakerFlight.Native
         internal static void ObserveCarrierWrite(UnitEntityData unit, float value)
         {
             FlightController controller = Controller;
-            if (controller == null || unit == null || controller.OwnedCount == 0) return;
+            if (controller == null || unit == null || !controller.ObservesWrites) return;
             controller.ObserveCarrierWrite(unit.UniqueId, value);
         }
 
@@ -273,7 +273,7 @@ namespace KingmakerFlight.Native
         internal static bool AllowCarrierStore(UnitEntityData unit, float value)
         {
             FlightController controller = Controller;
-            if (controller == null || unit == null || controller.OwnedCount == 0) return true;
+            if (controller == null || unit == null || !controller.ObservesWrites) return true;
             return controller.AllowCarrierStore(unit.UniqueId, value);
         }
 
