@@ -74,8 +74,11 @@ namespace KingmakerFlight.Core
     {
         private static long nextSerial;
 
-        /// <summary>When the latched loss was seen, Flight's own ground store for this landing had already taken effect.</summary>
-        public bool LatchedAfterGroundStore { get; internal set; }
+        /// <summary>
+        /// When the latched loss was first seen: true if Flight's own ground store for this landing had already taken effect,
+        /// false if not, null if that could not be read (then decided later from the carrier).
+        /// </summary>
+        public bool? LatchedGroundStore { get; internal set; }
 
         /// <summary>The flight's source ended during one of Flight's own operations: consumed before this record acts again.</summary>
         public bool SourceLossLatched { get; internal set; }
@@ -409,6 +412,13 @@ namespace KingmakerFlight.Core
             owned[body.Id] = record;
             if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "takeoff");
             Raise(body.Id, "takeoff", altitude, null);
+            if (record.Releasing.HasValue)
+            {
+                // Flight was disabled or unloaded during this command: the queued release proceeds and the command is refused.
+                TryRelease(record, record.Releasing.Value);
+                return ReleasedDuring;
+            }
+
             if (record.SourceLossLatched)
             {
                 // The source ended during this takeoff: the flight is released for free, and the command is refused (so it
@@ -419,6 +429,9 @@ namespace KingmakerFlight.Core
 
             return null;
         }
+
+        /// <summary>The refusal of a command during which Flight was disabled or unloaded.</summary>
+        public const string ReleasedDuring = "Flight released the unit during the command";
 
         /// <summary>The refusal of a command during which the flight's source ended.</summary>
         public const string SourceEndedDuring = "the flight source ended during the command; the unit is released";
@@ -439,6 +452,12 @@ namespace KingmakerFlight.Core
             if (!Verify(record)) return "the unit's flight was released";
             if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "altitude change");
             Raise(body.Id, "altitude", altitude, null);
+            if (record.Releasing.HasValue)
+            {
+                TryRelease(record, record.Releasing.Value);
+                return ReleasedDuring;
+            }
+
             if (record.SourceLossLatched)
             {
                 HandleSourceLost(record);
@@ -471,17 +490,6 @@ namespace KingmakerFlight.Core
         }, false);
 
         /// <summary>
-        /// Releases one owned unit for the given reason (for example its flight source ended): restores its carrier and
-        /// placement, or yields to another writer exactly as every release does. Returns true while the release is still
-        /// pending (later ticks finish it); false when it finished now or the unit was not held or already releasing.
-        /// </summary>
-        public bool Release(string unitId, ReleaseReason reason)
-        {
-            if (unitId == null || !owned.TryGetValue(unitId, out FlightRecord record) || record.Releasing.HasValue) return false;
-            return TryRelease(record, reason) == ReleaseOutcome.Pending;
-        }
-
-        /// <summary>
         /// The flight's source has ended (Sprint 03). A held flight is released as <see cref="ReleaseReason.SourceLost"/>.
         /// A release already under way (a pending landing) continues as the same release, relabelled SourceLost, and any
         /// landing charge not yet settled is cancelled: a descent the source no longer pays for is free. Either way the
@@ -494,11 +502,14 @@ namespace KingmakerFlight.Core
             // the record and consumed before the record completes a command, retries or settles a charge.
             if (operationDepth > 0)
             {
-                record.SourceLossLatched = true;
-                // Whether Flight's own ground store had already taken effect when the loss was seen (a paid landing then
-                // stays paid); an unreadable carrier counts as not.
-                bool? stored = GroundStoreTookEffect(record);
-                record.LatchedAfterGroundStore = stored == true || record.PlacementPending;
+                // Only the first observation counts (a later check in a postfix or a retry must not reclassify it): whether
+                // Flight's own ground store had already taken effect then; unknown when the carrier could not be read.
+                if (!record.SourceLossLatched)
+                {
+                    record.SourceLossLatched = true;
+                    record.LatchedGroundStore = record.PlacementPending ? true : GroundStoreTookEffect(record);
+                }
+
                 return true;
             }
 
@@ -593,7 +604,18 @@ namespace KingmakerFlight.Core
             }
 
             return unresolved;
-        }, owned.Count);
+        }, QueueReleaseAll(reason));
+
+        /// <summary>
+        /// A release pass requested from inside another Flight operation (another writer's hook disabling Flight): every held
+        /// flight is marked for release with this reason; the outer operation and later ticks complete them. Returns how many
+        /// are pending.
+        /// </summary>
+        private int QueueReleaseAll(ReleaseReason reason)
+        {
+            foreach (FlightRecord record in Snapshot()) if (!record.Releasing.HasValue) record.Releasing = reason;
+            return owned.Count;
+        }
 
         /// <summary>
         /// One record's release, isolated from the others: a fault (for example a carrier read that throws) leaves the
@@ -686,10 +708,24 @@ namespace KingmakerFlight.Core
 
             if (record.SourceLossLatched)
             {
-                // A source loss latched during an operation is consumed before this retry can restore or charge.
+                // A source loss latched during an operation is consumed before this retry can restore or charge, classified
+                // by its first observation: free when Flight's ground store had not yet taken effect, paid when it had,
+                // decided from the carrier only when that was unknown.
                 record.SourceLossLatched = false;
                 record.Source = null;
-                if (reason == ReleaseReason.Landed && !record.PlacementPending) record.LostSourceUndecided = true;
+                if (reason == ReleaseReason.Landed && !record.PlacementPending)
+                {
+                    if (record.LatchedGroundStore == false)
+                    {
+                        record.Charge?.Cancel();
+                        reason = ReleaseReason.SourceLost;
+                        record.Releasing = reason;
+                    }
+                    else if (!record.LatchedGroundStore.HasValue)
+                    {
+                        record.LostSourceUndecided = true;
+                    }
+                }
             }
 
             if (record.LostSourceUndecided && reason == ReleaseReason.Landed && !record.PlacementPending)
@@ -761,7 +797,7 @@ namespace KingmakerFlight.Core
                     // had already taken effect when the loss was seen; otherwise it is the free SourceLost release.
                     record.SourceLossLatched = false;
                     record.Source = null;
-                    if (reason == ReleaseReason.Landed && !record.LatchedAfterGroundStore)
+                    if (reason == ReleaseReason.Landed && record.LatchedGroundStore != true)
                     {
                         record.Charge?.Cancel();
                         reason = ReleaseReason.SourceLost;

@@ -76,6 +76,12 @@ namespace KingmakerFlight.RuntimeHarness
                 product.FlightSourcesReady && !product.AllowUnsourcedFlight && product.ActiveFlightSource(flyer) == null && !HasBuff(flyer, "MageArmorBuff")
                 && !(bool)setup["flyerHadWingsAbility"], setup);
 
+            // Out of combat throughout (the controls, the lost-source landing, the walk and the dispel are the out-of-combat
+            // paths): the combat state is recorded at every phase.
+            var combatStates = new JObject();
+            stages.Add(new JObject { ["label"] = "source-play-combat-state", ["inCombat"] = combatStates });
+            combatStates["start"] = Game.Instance.Player.IsInCombat;
+
             // 1. No source: the player's takeoff is refused and nothing is written.
             // Grounded before, and no carrier setter call at all during the command (not merely restored afterwards).
             var noSource = new JObject { ["groundedBefore"] = LandedState(flyer) };
@@ -111,6 +117,8 @@ namespace KingmakerFlight.RuntimeHarness
             stages.Add(new JObject { ["label"] = "source-play-grant", ["grant"] = grant });
             Check("source play: the granted Wings feature added its activatable ability", granted != null && wings != null, grant);
             if (wings == null) yield break;
+
+            combatStates["afterControls"] = Game.Instance.Player.IsInCombat;
 
             // 3. Toggled off: no buff, and the takeoff is refused.
             wings.IsOn = false;
@@ -178,7 +186,9 @@ namespace KingmakerFlight.RuntimeHarness
             bool completedSourceLost = newEvents.Any(e => e.Contains(" released " + flyer.UniqueId + " ") && e.EndsWith("(SourceLost)", StringComparison.Ordinal));
             Check("source play: toggling the Wings off during a sourced flight lands the flyer (a new completed SourceLost release, grounded, nothing owned)",
                 again != null && again.Accepted && sourcedBefore && !HasBuff(flyer, PlayBuff) && completedSourceLost && LandedState(flyer), lost);
+            combatStates["afterSourceLostLanding"] = Game.Instance.Player.IsInCombat;
             yield return SourcePlayGroundMove(flyer, lost);
+            combatStates["afterWalk"] = Game.Instance.Player.IsInCombat;
 
             // 7. Dispel Magic on the airborne flyer, with a Mage Armor buff the scenario applies as the dispellable control.
             var dispel = new JObject();
@@ -298,6 +308,9 @@ namespace KingmakerFlight.RuntimeHarness
             Outcome(flyer, "land", dispel, "landAtEnd");
             yield return Seconds(1f);
             dispel["groundedAtEnd"] = LandedState(flyer);
+            combatStates["afterDispel"] = Game.Instance.Player.IsInCombat;
+            Check("source play: the whole scenario ran out of combat (controls, lost-source landing, walk, dispel)",
+                combatStates.Count == 5 && combatStates.Properties().All(p => (bool?)p.Value == false), combatStates);
         }
 
         /// <summary>After the lost-source landing: a walk of at least 1 m, with carrier and ground clearance on every frame.</summary>

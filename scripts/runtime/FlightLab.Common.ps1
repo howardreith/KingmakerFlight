@@ -1657,7 +1657,7 @@ $script:RequiredChecks = @{
     's03-source-play' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'source play setup: the Wings sources resolved, the developer override is off' = 1
-        'source play: without Wings the player''s takeoff is refused' = 1; 'source play: with the Wings toggled off the takeoff is refused' = 1
+        'source play: the whole scenario ran out of combat' = 1; 'source play: without Wings the player''s takeoff is refused' = 1; 'source play: with the Wings toggled off the takeoff is refused' = 1
         'source play: toggling the Wings ability on applies BuffWingsDraconicRed' = 1; 'source play: the Wings buff has no duration' = 1
         'source play: takeoff through the player controls' = 1; 'source play: climb through the player controls' = 1
         'source play: descend through the player controls' = 1; 'source play: land through the player controls' = 1

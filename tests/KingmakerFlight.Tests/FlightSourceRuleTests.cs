@@ -384,6 +384,52 @@ namespace KingmakerFlight.Tests
             Assert.Equal(1, budget.Spent.Count, "only the takeoff charged");
         }
 
+        public static void ADisableFromAHookDuringATakeoffQueuesTheReleaseAndNothingStaysAirborne()
+        {
+            // Codex round 12: a placement hook disables Flight during a takeoff.
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            int pending = -1;
+            bool armed = true;
+            body.OnPlace = () =>
+            {
+                if (!armed) return;
+                armed = false;
+                pending = controls.Controller.ReleaseAll(ReleaseReason.Disabled);
+            };
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            Assert.Equal(1, pending, "the nested pass reports the held flight pending");
+            Assert.True(!takeoff.Accepted, "the takeoff is refused: " + takeoff);
+            Assert.Equal(0, budget.Spent.Count, "nothing charged");
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "released onto the ground, nothing left airborne");
+        }
+
+        public static void ALaterCheckInTheSettersPostfixDoesNotReclassifyAFreeLossAsPaid()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.FailWrites = 1; // the first restore throws before storing
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            bool armed = true;
+            System.Action<string, float> observe = body.SetterHook;
+            body.SetterHook = (id, metres) =>
+            {
+                observe(id, metres);
+                if (!armed || metres != 0f) return;
+                armed = false;
+                controls.OnSourceCheck((unit, source) => false); // the prefix sees the loss before the store
+                body.AfterSetterCall = () => controls.OnSourceCheck((unit, source) => false); // and the postfix checks again
+            };
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the release completes");
+            Assert.Equal(DescentChargeState.Cancelled, land.Charge.State, "still free: the first observation preceded the store");
+            Assert.Equal(1, budget.Spent.Count, "only the takeoff charged");
+        }
+
         public static void AnAchievedPaidLandingStaysLandedWhenTheSourceEndsDuringItsPlacement()
         {
             var events = new List<FlightEvent>();
