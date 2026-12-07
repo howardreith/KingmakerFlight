@@ -393,10 +393,12 @@ namespace KingmakerFlight.RuntimeHarness
             // transition out), then the landing is issued and recorded to the grounded stance.
             yield return Clip("06-landing-grounded", 0.6f, flyer, landing, clips);
             List<JObject> beforeLanding = landing.ToList();
-            Outcome(flyer, "land", landed, "land");
+            CommandOutcome landOutcome = Outcome(flyer, "land", landed, "land");
             yield return Clip("06-landing-grounded", 3f, flyer, landing, clips, append: true);
             JObject landingSummary = Summary(landing.Skip(Math.Max(0, landing.Count - 8)).ToList());
             landingSummary["poseStatus"] = product.HoverPoseStatus(flyer);
+            landingSummary["landAccepted"] = landOutcome?.Accepted;
+            landingSummary["sourceAfterLanding"] = product.ActiveFlightSource(flyer);
             landingSummary["hoverFramesBeforeLanding"] = beforeLanding.Count;
             landingSummary["hoverFeetClearanceMinBeforeLanding"] = beforeLanding.Count > 0 ? beforeLanding.Min(x => F(x["feetClearance"])) : (float?)null;
             landingSummary["after"] = NativeProbe.Unit(flyer, product);
@@ -405,7 +407,9 @@ namespace KingmakerFlight.RuntimeHarness
             Check("hover: the landing clip opens on the hover stance (applied, knees bent, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance (no stance applied, feet back at the floor, not trailing)",
                 // The stance itself on the opening frames (Codex round 16): applied that frame, knees bent and feet trailing
                 // as in the idle hover, not ordinary airborne legs that happen to clear the floor.
-                beforeLanding.Count >= 2 && AppliedEveryFrame(beforeLanding)
+                // The release is this landing (Codex round 17): the command accepted, and the Wings still active after it.
+                landOutcome != null && landOutcome.Accepted && product.ActiveFlightSource(flyer) == PlayBuff
+                && beforeLanding.Count >= 2 && AppliedEveryFrame(beforeLanding)
                 && beforeLanding.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= FeetClearMinimum && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f)
                 && LandedState(flyer) && product.HoverPoseStatus(flyer) == "not posed" && lastFrames.Count >= 5
                 && lastFrames.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= -0.05f && F(x["feetClearance"]) < 0.2f && F(x["footForward"]) > -0.05f), landingSummary);

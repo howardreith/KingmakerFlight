@@ -235,37 +235,28 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>
-        /// The aim correction taking one direction to another, blended by <paramref name="weight"/>, by a single construction
-        /// at every angle (Codex rounds 12 to 15: a switch between constructions at a cutoff twisted the leg, even at full
-        /// weight). The leg turns about the knee's bend axis (the character's right axis, made perpendicular to the bone) by
-        /// the signed angle to the target's projection on the bend plane, then by the remaining out-of-plane arc (under a
-        /// quarter-turn, so never ambiguous). Both depend continuously on the bone and the target; the only wrap, at a
-        /// half-turn in the bend plane, is unwrapped against the previous frame's angle (<paramref name="lastAngle"/>), and
-        /// the angle is scaled by the weight directly, so a blend never flips branch. At full weight every representative of
-        /// the angle is the same rotation, so it is kept within a half-turn there.
+        /// The aim correction taking one direction to another, blended by <paramref name="weight"/>, built in the character's
+        /// own frame (Codex rounds 12 to 17). The leg bends about the character's right axis (the knee's axis) by the signed
+        /// angle between the bone's and the target's projections on the character's sagittal plane, then takes the remaining
+        /// sideways arc (small: neither the bone nor the target points sideways). Both depend continuously on the bone and the
+        /// target relative to the character, with no history in world space, so turning the character changes nothing. The
+        /// only wrap, at a half-turn in the sagittal plane, is unwrapped against the previous frame's angle, and the angle is
+        /// scaled by the weight directly, so a blend never flips branch; at full weight it is kept within a half-turn. The one
+        /// singularity, a bone or target along the right axis, is excluded at build for the reference pose (which every leg
+        /// bone holds at full weight); only a partial-weight blend out of an animation pose with a sideways leg falls back to
+        /// the shortest arc.
         /// </summary>
         private static Quaternion BlendedAim(Vector3 from, Vector3 to, Vector3 bendAxis, float weight, Bone bone)
         {
-            // The bend axis: the character's right axis made perpendicular to the bone. Near the singularity (the bone within
-            // about 11.5 degrees of that axis) the previous frame's axis is mixed in, in proportion, so the axis, and with it
-            // the leg's roll, moves continuously through it and back (Codex round 16).
-            Vector3 right = bendAxis.normalized;
-            Vector3 preferred = Vector3.ProjectOnPlane(right, from.normalized);
-            float clearance = Mathf.Clamp01(preferred.magnitude / 0.2f);
-            Vector3 mixed = preferred;
-            if (clearance < 1f && bone.BendAxisLast.HasValue) mixed += (1f - clearance) * Vector3.ProjectOnPlane(bone.BendAxisLast.Value, from.normalized);
-            Vector3 axis = mixed.sqrMagnitude < 1e-10f ? Vector3.zero : mixed.normalized;
-            Vector3 inPlane = axis == Vector3.zero ? Vector3.zero : Vector3.ProjectOnPlane(to, axis);
-            if (inPlane.sqrMagnitude < 1e-10f)
+            Vector3 axis = bendAxis.normalized;
+            Vector3 fromPlane = Vector3.ProjectOnPlane(from, axis), toPlane = Vector3.ProjectOnPlane(to, axis);
+            if (fromPlane.sqrMagnitude < 0.0625f * from.sqrMagnitude || toPlane.sqrMagnitude < 0.0625f * to.sqrMagnitude)
             {
-                // Degenerate geometry with no previous axis to carry (the first frame of a bone along the character's right
-                // axis, or a target along the bend axis; never the leg's stance).
                 bone.BendAngle = null;
                 return Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(from, to), weight);
             }
 
-            bone.BendAxisLast = axis;
-            float angle = Vector3.SignedAngle(from, inPlane, axis);
+            float angle = Vector3.SignedAngle(fromPlane, toPlane, axis);
             if (bone.BendAngle.HasValue)
             {
                 while (angle - bone.BendAngle.Value > 180f) angle -= 360f;
@@ -301,8 +292,7 @@ namespace KingmakerFlight.Native
             /// <summary>The bend angle used for this bone on the last frame (unwrapping reference).</summary>
             public float? BendAngle;
 
-            /// <summary>The bend axis used for this bone on the last frame (carried through the axis singularity).</summary>
-            public Vector3? BendAxisLast;
+
 
             /// <summary>
             /// The bone's orientation in the character's frame when the rig was built (the animator's pose then): the stance's
@@ -567,6 +557,13 @@ namespace KingmakerFlight.Native
                 // The aim treats rotations as rigid: every transform from the foot up to the avatar must be uniformly scaled
                 // (a scaled pelvis and a counter-scaled thigh would shear the chain once the thigh turns).
                 if (!UniformChain(foot)) return null;
+                // Segments of real length, neither pointing sideways in the reference pose (the aim's one singularity; Codex
+                // round 17). A failure here is an ordinary, retryable acquisition failure, never the flight-long suppression of
+                // a moving segment.
+                Vector3 thighDirection = calf.position - thigh.position, shinDirection = foot.position - calf.position;
+                if (thighDirection.magnitude < 0.01f || shinDirection.magnitude < 0.01f) return null;
+                Vector3 side = character.right.normalized;
+                if (Math.Abs(Vector3.Dot(thighDirection.normalized, side)) > 0.866f || Math.Abs(Vector3.Dot(shinDirection.normalized, side)) > 0.866f) return null;
                 return new Leg
                 {
                     Thigh = new Bone(thigh, character), Calf = new Bone(calf, character), FootBone = new Bone(foot, character), Foot = foot,
