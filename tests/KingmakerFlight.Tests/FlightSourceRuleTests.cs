@@ -556,6 +556,46 @@ namespace KingmakerFlight.Tests
             Assert.Equal(1, controls.Controller.OwnedCount, "airborne");
         }
 
+        public static void AHeightWrittenDuringTheFinalSourceLookupStopsTheTakeoff()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Controller.SourceStillActive = (b, source) => { body.HookedAssignment(2f); return true; }; // another writer, inside the lookup
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            Assert.True(!takeoff.Accepted, "refused: " + takeoff);
+            Assert.Equal(2f, body.NativeHeight, "the other writer's height stands");
+            Assert.Equal(0, budget.Spent.Count, "nothing charged");
+            Assert.Equal(0, controls.Controller.OwnedCount, "no owned flight");
+        }
+
+        public static void ASourceLostDuringALandingsPreparationMakesItFreeInsideTheCommand()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            bool wings = true;
+            controls.Controller.SourceStillActive = (b, source) => wings;
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            wings = false; // lost after the API's source check, during the command's preparation
+            controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "released onto the ground");
+            Assert.Equal(1, budget.Spent.Count, "only the takeoff charged");
+        }
+
+        public static void AStaleSourceResultDoesNotReleaseAReplacementFlight()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            controls.Execute(body, FlightCommand.Ascend, Player(Wings));
+            long first = controls.Controller.Find(body.Id).Serial;
+            controls.Execute(body, FlightCommand.Land, Player(Wings));
+            controls.Execute(body, FlightCommand.Ascend, Player(Wings)); // a new flight on valid Wings
+            Assert.True(!controls.Controller.OnSourceLost(body.Id, first), "the old flight's result is ignored");
+            Assert.Equal(1, controls.Controller.OwnedCount, "the replacement flight stays");
+        }
+
         public static void AnAchievedPaidLandingStaysLandedWhenTheSourceEndsDuringItsPlacement()
         {
             var events = new List<FlightEvent>();

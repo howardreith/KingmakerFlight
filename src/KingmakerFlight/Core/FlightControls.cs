@@ -211,7 +211,7 @@ namespace KingmakerFlight.Core
                 try { active = sourceActive != null && sourceActive(record.Body.Id, source); }
                 catch (Exception) { active = false; } // the source cannot be confirmed: flight cannot continue on it
                 if (active) continue;
-                if (Controller.OnSourceLost(record.Body.Id)) pending++;
+                if (Controller.OnSourceLost(record.Body.Id, record.Serial)) pending++;
             }
 
             return pending;
