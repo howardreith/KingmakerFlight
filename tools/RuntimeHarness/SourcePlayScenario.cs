@@ -81,6 +81,10 @@ namespace KingmakerFlight.RuntimeHarness
             var combatStates = new JObject();
             stages.Add(new JObject { ["label"] = "source-play-combat-state", ["inCombat"] = combatStates });
             combatStates["start"] = Game.Instance.Player.IsInCombat;
+            // And every frame in between: a watcher records any frame in combat (combat starting and ending between snapshots).
+            var watcherObject = new GameObject("FlightHarnessCombatWatch");
+            var watcher = watcherObject.AddComponent<CombatWatch>();
+            scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("removeCombatWatch", () => { if (watcherObject != null) UnityEngine.Object.Destroy(watcherObject); }));
 
             // 1. No source: the player's takeoff is refused and nothing is written.
             // Grounded before, and no carrier setter call at all during the command (not merely restored afterwards).
@@ -309,8 +313,9 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             dispel["groundedAtEnd"] = LandedState(flyer);
             combatStates["afterDispel"] = Game.Instance.Player.IsInCombat;
-            Check("source play: the whole scenario ran out of combat (controls, lost-source landing, walk, dispel)",
-                combatStates.Count == 5 && combatStates.Properties().All(p => (bool?)p.Value == false), combatStates);
+            var combat = new JObject { ["snapshots"] = combatStates, ["framesWatched"] = watcher.Frames, ["framesInCombat"] = watcher.FramesInCombat };
+            Check("source play: the whole scenario ran out of combat (controls, lost-source landing, walk, dispel; every frame watched)",
+                combatStates.Count == 5 && combatStates.Properties().All(p => (bool?)p.Value == false) && watcher.Frames > 100 && watcher.FramesInCombat == 0, combat);
         }
 
         /// <summary>After the lost-source landing: a walk of at least 1 m, with carrier and ground clearance on every frame.</summary>
@@ -454,6 +459,20 @@ namespace KingmakerFlight.RuntimeHarness
                 }
 
                 Entries.Add(entry);
+            }
+        }
+
+        /// <summary>Counts frames, and frames during which the party is in combat.</summary>
+        private sealed class CombatWatch : MonoBehaviour
+        {
+            public int Frames;
+            public int FramesInCombat;
+
+            private void LateUpdate()
+            {
+                Frames++;
+                try { if (Game.Instance.Player.IsInCombat) FramesInCombat++; }
+                catch (Exception) { FramesInCombat++; } // unreadable counts against the claim
             }
         }
 

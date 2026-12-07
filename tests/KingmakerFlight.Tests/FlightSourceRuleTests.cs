@@ -430,6 +430,65 @@ namespace KingmakerFlight.Tests
             Assert.Equal(1, budget.Spent.Count, "only the takeoff charged");
         }
 
+        public static void ADisableDuringATakeoffsPreparationStopsItBeforeAnyWrite()
+        {
+            // Codex round 13: a getter hook (the carrier read before the record exists) disables Flight.
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            int writesBefore = body.Writes;
+            bool armed = true;
+            body.OnRead = () =>
+            {
+                if (!armed) return;
+                armed = false;
+                controls.Controller.ReleaseAll(ReleaseReason.Unloaded);
+            };
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, Player(Wings));
+            Assert.True(!takeoff.Accepted, "the takeoff is refused: " + takeoff);
+            Assert.Equal(writesBefore, body.Writes, "nothing written");
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "nothing airborne");
+        }
+
+        public static void ASavedFreeObservationIsConsumedAtTheNextCheckInsteadOfARereadThatWouldCharge()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.FailWrites = 1;
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            bool armed = true;
+            System.Action<string, float> observe = body.SetterHook;
+            body.SetterHook = (id, metres) =>
+            {
+                observe(id, metres);
+                if (armed && metres == 0f) { armed = false; controls.OnSourceCheck((unit, source) => false); } // seen before the store
+            };
+            body.FailWritesAfterEffect = 1; // the retry stores ground, then throws
+            controls.Controller.Tick();
+            controls.OnSourceCheck((unit, source) => false); // the next native check, before any further retry
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the release completes");
+            Assert.Equal(DescentChargeState.Cancelled, land.Charge.State, "free: the saved observation preceded the store");
+            Assert.Equal(1, budget.Spent.Count, "only the takeoff charged");
+        }
+
+        public static void ANestedLandingFromAHookIsRefusedNotReportedPending()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            ControlResult? nested = null;
+            bool armed = true;
+            body.OnPlace = () =>
+            {
+                if (!armed) return;
+                armed = false;
+                nested = controls.Execute(body, FlightCommand.Land, Player(Wings));
+            };
+            controls.Execute(body, FlightCommand.Ascend, Player(Wings));
+            Assert.True(nested.HasValue && !nested.Value.Accepted && !nested.Value.Pending, "the nested landing is refused: " + nested);
+        }
+
         public static void AnAchievedPaidLandingStaysLandedWhenTheSourceEndsDuringItsPlacement()
         {
             var events = new List<FlightEvent>();
