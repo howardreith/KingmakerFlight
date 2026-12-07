@@ -1778,6 +1778,10 @@ $script:RequiredChecks = @{
         'ui panel: every panel action reached its own button' = 1
         'ui panel: no click on the panel issued a move order or moved the flyer' = 1
     }
+    's04-gamepad-probe' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'gamepad probe: the input state, Rewired and the gamepad layers were recorded, and the controller mode was restored' = 1
+    }
     's03-hover-unload' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'hover unload setup: the flyer took off on its Wings (override off, flight bound to the Red Wings instance) and the stance is posed' = 1
