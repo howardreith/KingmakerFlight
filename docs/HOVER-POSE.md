@@ -42,10 +42,10 @@ unsupported.
 
 ## Native evidence
 
-The runs below are on product DLL `43fc91bf…`, built from `7ccabf8` (with #7's corrections merged). Every run was in the isolated copy, with a clean
+The runs below are on product DLL `cc8db8eb…`, built from `6fec7f0` (with #7's corrections merged). Every run was in the isolated copy, with a clean
 verdict.
 
-**`20261207T023932Z-s03-hover-open`: 16/16, ThornRiverCamp at the qualified open spot.**
+**`20261207T031757Z-s03-hover-open`: 16/16, ThornRiverCamp at the qualified open spot.**
 - **Setup:** the flyer is a Human Fighter with the vanilla `FeatureWingsDraconicRed`, granted in the isolated copy.
 - **Measurements:** every credited frame carries the rig's own same-frame stamp, and each clip's per-frame record is
   saved beside it in the run's evidence.
@@ -55,8 +55,8 @@ verdict.
 | Grounded idle | 0.098 m | — | — | — |
 | Hover idle at 0.5 m, stance on | 0.637–0.655 m | 45° | trailing by 0.111 m | feet from hips 0.0 m; leg bones and feet turn 0.0° |
 | Hover idle at 0.5 m, stance off | 0.597–0.601 m | 7° or more | 0.081 m ahead | feet from hips 0.10 m; leg bones turn up to 13° |
-| Travel 2.98 m away from the camera and back (to 0.014 m), 37 and 38 frames while moving | 0.55–0.65 m, each direction | 45° | trailing | feet from hips at most 1.4 cm; leg roll at most 2.4°; feet 0.0°: no walk cycle |
-| Attack, side-on, at 0.5 m (all 25 frames captured while the issued attack ran, follow-through included, with the stance held on each; one rule, matched to the issued attack under the fixture's conditions (not an attack of opportunity; the issued attack the flyer's only attack command, and running; nothing else issued), a hit, with the flyer at 0.50 m as it began and as it resolved; the command's recorded result `Interrupt`) | 0.48–0.57 m | 45° or more (legs fold in the lunge) | trailing | feet 0.0° |
+| Travel 2.98 m away from the camera and back (to 0.042 m), 37 and 39 frames while moving | 0.55–0.65 m, each direction | 45° | trailing | feet from hips at most 1.4 cm; leg roll at most 2.4°; feet 0.0°: no walk cycle |
+| Attack, side-on, at 0.5 m (all 20 frames captured while the issued attack ran, follow-through included, with the stance held on each; one rule, matched to the issued attack under the fixture's conditions (not an attack of opportunity; the issued attack the flyer's only attack command, and running; nothing else issued), a hit, with the flyer at 0.50 m as it began and as it resolved; the command's recorded result `Interrupt`) | 0.53–0.57 m | 45° or more (legs fold in the lunge) | trailing | feet 0.0° |
 | After landing | 0.099–0.100 m | — | not trailing | stance released (`not posed`) |
 
 Mechanics with the stance on and off:
@@ -68,7 +68,7 @@ Mechanics with the stance on and off:
 - **Movement:** a 1 m climb charged 0.492 s both ways, by the product and by the engine's own move cooldown.
 - **Attack:** the window's only attack rule, a hit. This command's recorded result was `Interrupt`.
 
-**`20261207T024105Z-s03-hover-unload`: 5/5.** The flyer's animators were disabled. A controlled animator set known leg
+**`20261207T031630Z-s03-hover-unload`: 5/5.** The flyer's animators were disabled. A controlled animator set known leg
 rotations just before the stance every frame. At the end of a frame:
 - all six written bones (thighs, lower legs, feet) differed from the known rotations and were owned by the stance;
 - one lower leg was then changed by "another writer";
@@ -93,7 +93,7 @@ Earlier runs on this PR record the problems found on the way:
 
 ## Review clips
 
-From run `20261207T023932Z`, in `docs/evidence/s03/`. Each is cropped to half the screen around the flyer from the game's camera, kept on the flyer and zoomed
+From run `20261207T031757Z`, in `docs/evidence/s03/`. Each is cropped to half the screen around the flyer from the game's camera, kept on the flyer and zoomed
 fully in at its fixed angle. Baron, grounded, stands beside the flyer for comparison.
 
 | Clip | Shows |
@@ -112,3 +112,9 @@ fully in at its fixed angle. Baron, grounded, stands beside the flyer for compar
 - The camera's fixed pitch shows the floor gap less directly than a side view would. The measurements are the record of
   clearance.
 - There is no travel lean or idle bob. Both are allowed by the charter, but neither is needed for the stance.
+- The stance-on/stance-off comparison measures the legs against the most extreme stance-off frame. That frame comes from
+  the game's own idle animation, which varies. On the tested head (`6fec7f0`), run `20261207T031501Z` failed that
+  comparison and only it (15/16). Over its 2 s stance-off clip, with the stance disabled, the idle animation moved the
+  free feet smoothly from 8 cm forward to 12 cm back, so stance-on feet trailing 11 cm were not 10 cm further back. The
+  mechanical part of the check passed in that run: entity, view, carrier bits and owned altitude were identical with the
+  stance on and off. The rerun on the same head, unchanged, `20261207T031757Z`, passed 16/16.
