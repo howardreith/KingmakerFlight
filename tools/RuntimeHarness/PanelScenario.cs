@@ -116,7 +116,12 @@ namespace KingmakerFlight.RuntimeHarness
             var combat = new JObject();
             panel["combat"] = combat;
             EnableTurnBased();
-            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, flyer.Position + flyer.View.transform.forward * 10f);
+            // Close enough for the game to start combat (run 20261207T225640Z: at 10 m it never started), behind the flyer, which
+            // later walks away from it; the flyer is 3 m up, beyond the kobold's vertical reach.
+            Vector3 away = flyer.View.transform.forward;
+            away.y = 0f;
+            away.Normalize();
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, flyer.Position - away * 4f);
             if (enemy == null)
             {
                 Check("ui panel combat setup: native turn-based combat on the flyer's turn, at 3.0 m", false, combat);
@@ -142,7 +147,7 @@ namespace KingmakerFlight.RuntimeHarness
             // A walk uses most of the turn's movement (a forced two-point path on the measured ground), so a climb can exceed
             // what is left.
             Vector3 start = flyer.Position;
-            Vector3 destination = ObstacleAnalyzer.GetNearestNode(start - flyer.View.transform.forward * 6f).clampedPosition;
+            Vector3 destination = ObstacleAnalyzer.GetNearestNode(start + away * 6f).clampedPosition;
             var walk = new UnitMoveTo(destination, 0.3f) { ForcedPath = new ForcedPath(new List<Vector3> { start, destination }) };
             combat["remainingBeforeWalk"] = turn.GetRemainingTime();
             flyer.Commands.Run(walk);

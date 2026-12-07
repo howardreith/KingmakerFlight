@@ -9,8 +9,8 @@ humanoid holds a hover stance (see `HOVER-POSE.md`).
 ## The flight panel
 
 Select a party character with active Wings. A **Flight** panel appears at the left of the screen and names the character
-and its Wings ("Red Draconic Wings: can fly"). When several characters are selected, it shows the first one that is
-flying, otherwise the first one with Wings.
+and its Wings by the toggle's name (for Red Draconic Wings the game calls it "Wings": "Wings: can fly."). When several
+characters are selected, it shows the first one that is flying, otherwise the first one with Wings.
 
 1. **Choose a height.** On the ground, **Take off** plans a takeoff to 3 m. In the air, **Higher** and **Lower** plan
    one metre up or down, between 0.5 m and 9 m. Choosing changes nothing in the game yet.
