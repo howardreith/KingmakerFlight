@@ -194,6 +194,30 @@ namespace KingmakerFlight.Tests
             Assert.True(controls.Controller.IsAirborne("valerie"), "the flight is still held");
         }
 
+        public static void AFailedReadAfterTheRestoreLeavesTheLandingPendingForThatFlyerOnly()
+        {
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var other = new FakeBody("linzi");
+            Assert.True(controls.ExecuteTo(body, 3f, Out()).Accepted && controls.ExecuteTo(other, 3f, Out()).Accepted, "two flyers");
+            bool armed = false, fired = false;
+            body.SetterHook = (id, value) => { if (value == 0f && !fired) armed = true; }; // only the first restore's read fails
+            body.OnRead = () =>
+            {
+                if (!armed) return;
+                armed = false;
+                fired = true;
+                throw new System.InvalidOperationException("read after restore failed");
+            };
+            ControlResult land = controls.ExecuteTo(body, null, Out());
+            Assert.True(land.Accepted && land.Pending, "the landing is pending, not an error: " + land);
+            Assert.True(controls.Controller.IsAirborne("linzi"), "the other flyer is untouched");
+            for (int frame = 0; frame < 5 && controls.Controller.Find("valerie") != null; frame++) controls.Controller.Tick();
+            FlightRecord left = controls.Controller.Find("valerie");
+            Assert.True(left == null, "the retries finished the landing: " + (left == null ? "" : "releasing=" + left.Releasing + " pending=" + left.PlacementPending + " carrier=" + body.NativeHeight + " placements=" + body.Placements + " writes=" + body.Writes));
+            Assert.Near(0f, body.NativeHeight, "grounded");
+        }
+
         public static void ASourceWithoutADisplayNameIsMadeReadable()
         {
             Assert.Equal("Wings Draconic Red", FlightPanelText.Readable("BuffWingsDraconicRed"), "blueprint name");

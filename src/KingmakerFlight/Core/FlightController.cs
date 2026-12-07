@@ -725,7 +725,7 @@ namespace KingmakerFlight.Core
                 float? carrierRead = null;
                 if (!record.PlacementPending)
                 {
-                    try { carrierRead = body.NativeHeight; }
+                    try { carrierRead = record.Body.NativeHeight; } // the recorded body, which Release restores (Codex round 6)
                     catch (Exception)
                     {
                         lost = UnreadableHeight;
@@ -1137,7 +1137,16 @@ namespace KingmakerFlight.Core
                     // The write returned, but it took effect only if no other writer called the setter during it (otherwise the
                     // store gate may have withheld Flight's store, as for a nested copy-back) and the carrier now holds the
                     // ground value. Anything else is another writer's height: left as it is, nothing placed, nothing charged.
-                    float stored = body.NativeHeight;
+                    float stored;
+                    try { stored = body.NativeHeight; }
+                    catch (Exception exception)
+                    {
+                        // The write's outcome cannot be confirmed (Codex round 6): pending, as for a write that threw; the
+                        // retry decides it from the carrier (UnknownWrite holds the ground value written).
+                        if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier read after the restore failed: " + exception.Message);
+                        return ReleaseOutcome.Pending;
+                    }
+
                     if (record.ForeignWriteSeen.HasValue || stored != record.Baseline)
                     {
                         Forget(record);
