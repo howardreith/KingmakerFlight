@@ -146,12 +146,20 @@ namespace KingmakerFlight.Native
                 // recorded against the current view and avatar (so the retry is not reset every frame).
                 rig = rig.View != view || rig.Avatar != avatarNow
                     ? Rig.Build(view, since)
-                    : new Rig { View = view, AirborneSince = since, BuiltFrame = Time.frameCount, Unsupported = invalid, Avatar = avatarNow, SuppressedForFlight = invalid == Rig.OffsetsMoved };
+                    : new Rig
+                    {
+                        View = view, AirborneSince = since, BuiltFrame = Time.frameCount, Unsupported = invalid, Avatar = avatarNow,
+                        SuppressedForFlight = invalid == Rig.OffsetsMoved,
+                        SuppressedChain = invalid == Rig.OffsetsMoved ? rig.Chain() : null,
+                    };
                 rig.Flight = flight;
                 rigs[body.Id] = rig;
             }
 
-            if (rig == null || (rig.Unsupported != null && !rig.SuppressedForFlight && Time.frameCount - rig.BuiltFrame >= RetryFrames))
+            // A suppression covers the chain whose segment moved: replacement bones under the same avatar are acquired at the
+            // ordinary retry (Codex round 18).
+            if (rig == null || (rig.Unsupported != null && Time.frameCount - rig.BuiltFrame >= RetryFrames
+                && (!rig.SuppressedForFlight || rig.ChainReplaced())))
             {
                 float since = rig?.AirborneSince ?? Time.time;
                 rig = Rig.Build(view, since);
@@ -250,12 +258,23 @@ namespace KingmakerFlight.Native
         {
             Vector3 axis = bendAxis.normalized;
             Vector3 fromPlane = Vector3.ProjectOnPlane(from, axis), toPlane = Vector3.ProjectOnPlane(to, axis);
-            if (fromPlane.sqrMagnitude < 0.0625f * from.sqrMagnitude || toPlane.sqrMagnitude < 0.0625f * to.sqrMagnitude)
+            // How far the bone and the target are from the singularity (1 in the sagittal plane, 0 along the right axis).
+            float clear = Math.Min(fromPlane.magnitude / Math.Max(from.magnitude, 1e-6f), toPlane.magnitude / Math.Max(to.magnitude, 1e-6f));
+            Quaternion shortest = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(from, to), weight);
+            if (clear <= 0.25f)
             {
                 bone.BendAngle = null;
-                return Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(from, to), weight);
+                return shortest;
             }
 
+            // Between 0.25 and 0.5 the two corrections are blended continuously (Codex round 18: a hard cutoff could jump
+            // during a blend); the reference pose is at least 0.5 (excluded within 30 degrees of the right axis at build).
+            float band = Mathf.SmoothStep(0f, 1f, (clear - 0.25f) / 0.25f);
+            return band >= 1f ? PlaneAim(from, to, axis, fromPlane, toPlane, weight, bone) : Quaternion.Slerp(shortest, PlaneAim(from, to, axis, fromPlane, toPlane, weight, bone), band);
+        }
+
+        private static Quaternion PlaneAim(Vector3 from, Vector3 to, Vector3 axis, Vector3 fromPlane, Vector3 toPlane, float weight, Bone bone)
+        {
             float angle = Vector3.SignedAngle(fromPlane, toPlane, axis);
             if (bone.BendAngle.HasValue)
             {
@@ -435,12 +454,14 @@ namespace KingmakerFlight.Native
                 if (Unsupported != null) return null;
                 if (Pelvis == null || !Pelvis.gameObject.activeInHierarchy || Pelvis == avatar || !Pelvis.IsChildOf(avatar)) return "the Pelvis left the avatar";
                 if (!LegValid(Left, Pelvis) || !LegValid(Right, Pelvis)) return "a leg chain broke";
+                // Bone identity first (Codex round 18: a rebuild that moves an outgoing knee must read as the bones changing,
+                // not as a moving segment).
+                if (!SameBones(avatar)) return "the avatar's leg bones changed";
                 if (!RigidLengths(Left) || !RigidLengths(Right)) return OffsetsMoved;
                 if (!Disjoint(Left, Right)) return "the leg chains overlap";
-                // Every frame, in one traversal, the cached bones must still be the unique bones of their seven names (a body
-                // rebuild may add a competing chain, rename or replace bones, whatever the transform count; Codex rounds 14
-                // and 15).
-                if (!SameBones(avatar)) return "the avatar's leg bones changed";
+                // (Every frame, in one traversal above, the cached bones must still be the unique bones of their seven names: a
+                // body rebuild may add a competing chain, rename or replace bones, whatever the transform count; Codex rounds 14
+                // and 15.)
 
                 string physics = LegPhysics(Left, Right, out string colliders);
                 LegColliders = colliders;
@@ -488,8 +509,33 @@ namespace KingmakerFlight.Native
             /// </summary>
             public const string OffsetsMoved = "a leg segment moved against its bone (an animated spacer)";
 
-            /// <summary>Set on a rejection that is not retried during this flight.</summary>
+            /// <summary>Set on a rejection that is not retried during this flight (for the same chain).</summary>
             public bool SuppressedForFlight;
+
+            /// <summary>The seven bones of the suppressed chain.</summary>
+            public Transform[] SuppressedChain;
+
+            /// <summary>The rig's seven bones (pelvis, then left and right thigh, lower leg and foot).</summary>
+            public Transform[] Chain() => new[] { Pelvis, Left.Thigh.Transform, Left.Calf.Transform, Left.Foot, Right.Thigh.Transform, Right.Calf.Transform, Right.Foot };
+
+            /// <summary>The avatar's seven named bones now resolve uniquely to bones other than the suppressed chain's.</summary>
+            public bool ChainReplaced()
+            {
+                if (SuppressedChain == null || Avatar == null) return true;
+                var now = new Transform[7];
+                for (int i = 0; i < 7; i++)
+                {
+                    now[i] = Find(Avatar, BoneNames[i]);
+                    if (now[i] == null) return false;
+                }
+
+                for (int i = 0; i < 7; i++)
+                {
+                    if (now[i] != SuppressedChain[i]) return true;
+                }
+
+                return false;
+            }
 
             private static bool LegValid(Leg leg, Transform pelvis)
             {

@@ -412,7 +412,7 @@ namespace KingmakerFlight.RuntimeHarness
                 && beforeLanding.Count >= 2 && AppliedEveryFrame(beforeLanding)
                 && beforeLanding.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= FeetClearMinimum && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f)
                 && LandedState(flyer) && product.HoverPoseStatus(flyer) == "not posed" && lastFrames.Count >= 5
-                && lastFrames.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= -0.05f && F(x["feetClearance"]) < 0.2f && F(x["footForward"]) > -0.05f), landingSummary);
+                && lastFrames.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= -0.05f && F(x["feetClearanceHighest"]) < 0.2f && F(x["footForward"]) > -0.05f && F(x["footForwardLowest"]) > -0.05f), landingSummary);
             yield return EndTurn(turn);
             JObject written = clips;
             Check("hover: the six review clips were recorded without a capture error, with the leg mesh's renderer visibility flag set and every leg joint projected inside the crop in every captured frame (occlusion is judged by viewing the clips)", new[] { "01-grounded-idle", "02-hover-idle", "03-hover-pose-off", "04-hover-travel", "05-hover-attack", "06-landing-grounded" }
@@ -602,6 +602,9 @@ namespace KingmakerFlight.RuntimeHarness
                 s["feetClearance"] = Math.Min(lf.position.y, rf.position.y) - ground.Value;
                 s["kneeBendDegrees"] = Math.Min(Vector3.Angle(lc.position - lt.position, lf.position - lc.position), Vector3.Angle(rc.position - rt.position, rf.position - rc.position));
                 s["footForward"] = Math.Max(Vector3.Dot(lf.position - lt.position, t.forward), Vector3.Dot(rf.position - rt.position, t.forward));
+                // Each foot separately (Codex round 18: the combined measures let one planted foot hide a raised one).
+                s["feetClearanceHighest"] = Math.Max(lf.position.y, rf.position.y) - ground.Value;
+                s["footForwardLowest"] = Math.Min(Vector3.Dot(lf.position - lt.position, t.forward), Vector3.Dot(rf.position - rt.position, t.forward));
                 Vector3 l = t.InverseTransformVector(lf.position - pelvis.position), r = t.InverseTransformVector(rf.position - pelvis.position);
                 s["leftFootLocal"] = NativeProbe.V(l);
                 s["rightFootLocal"] = NativeProbe.V(r);
