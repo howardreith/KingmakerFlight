@@ -46,7 +46,7 @@ namespace KingmakerFlight.RuntimeHarness
         private const string PlayFeature = "FeatureWingsDraconicRed";
         private const string PlayAbility = "AbilityWingsDraconicRed";
         private const string PlayBuff = "BuffWingsDraconicRed";
-        private const int MaxDispelAttempts = 4;
+        private const int MaxDispelAttempts = 10; // each cast rolls its dispel check: run 20261207T001543Z lost four in a row
 
         private IEnumerator SourcePlay(UnitEntityData flyer, UnitEntityData ally)
         {
