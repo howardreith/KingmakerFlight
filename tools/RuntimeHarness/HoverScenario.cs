@@ -182,7 +182,7 @@ namespace KingmakerFlight.RuntimeHarness
                 && F(x["feetClearance"]) >= FeetClearMinimum && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.05f));
             Check("hover: travelling 3 m out and back at 0.5 m the legs keep the stance in each direction (bent, trailing, feet clear, no walk cycle in position, roll or ankle) and the flyer stays at 0.5 m",
                 move.IsFinished && back.IsFinished && move.Result.ToString() == "Success" && back.Result.ToString() == "Success" && outward >= 2f && returned <= 0.5f
-                && stanceHeld(travelOut) && stanceHeld(travelBack) && (float)travelSummary["footLocalSpread"] < 0.06f
+                && stanceHeld(travelOut) && stanceHeld(travelBack) && (float)travelSummary["footFromHipSpread"] < 0.03f // the walk-cycle measure: feet fixed under their hips (run 20261207T002531Z: pelvis-relative 6.7 cm was the pelvis's sway)
                 && (float)travelSummary["footTurnSpreadDegrees"] < 10f && (float)travelSummary["legTurnSpreadDegrees"] < 10f, travelSummary); // every leg bone's orientation held, roll included
 
             // 6. Combat: an attack at 0.5 m, and the stance's mechanical neutrality for reach and movement cost.
@@ -570,6 +570,10 @@ namespace KingmakerFlight.RuntimeHarness
                 Vector3 l = t.InverseTransformVector(lf.position - pelvis.position), r = t.InverseTransformVector(rf.position - pelvis.position);
                 s["leftFootLocal"] = NativeProbe.V(l);
                 s["rightFootLocal"] = NativeProbe.V(r);
+                // Each foot from its own hip, in the character's frame: a walk cycle moves this; the held stance does not (the
+                // pelvis's own sway, which the pelvis-relative position above includes, does not move it).
+                s["leftFootFromHip"] = NativeProbe.V(t.InverseTransformVector(lf.position - lt.position));
+                s["rightFootFromHip"] = NativeProbe.V(t.InverseTransformVector(rf.position - rt.position));
                 // Each foot's orientation in the character's frame (the ankle's pitch and the leg's twist show here).
                 // Every written leg bone's orientation in the character's frame: the thighs' and lower legs' roll, and the
                 // ankles, show here even when the joint positions stay fixed.
@@ -616,6 +620,14 @@ namespace KingmakerFlight.RuntimeHarness
                     for (int j = i + 1; j < points.Count; j++) spread = Math.Max(spread, Vector3.Distance(points[i], points[j]));
             }
 
+            float fromHip = 0f;
+            foreach (string side in new[] { "leftFootFromHip", "rightFootFromHip" })
+            {
+                List<Vector3> points = samples.Where(s => s[side] != null).Select(s => new Vector3((float)s[side][0], (float)s[side][1], (float)s[side][2])).ToList();
+                for (int i = 0; i < points.Count; i++)
+                    for (int j = i + 1; j < points.Count; j++) fromHip = Math.Max(fromHip, Vector3.Distance(points[i], points[j]));
+            }
+
             float turn = 0f, legTurn = 0f;
             foreach (string side in new[] { "leftThighTurn", "leftCalfTurn", "rightThighTurn", "rightCalfTurn" })
             {
@@ -633,7 +645,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             return new JObject
             {
-                ["samples"] = samples.Count, ["valid"] = samples.Count(s => (bool?)s["valid"] == true), ["footTurnSpreadDegrees"] = turn, ["legTurnSpreadDegrees"] = legTurn,
+                ["samples"] = samples.Count, ["valid"] = samples.Count(s => (bool?)s["valid"] == true), ["footTurnSpreadDegrees"] = turn, ["legTurnSpreadDegrees"] = legTurn, ["footFromHipSpread"] = fromHip,
                 ["feetClearanceMin"] = MinOf(samples, "feetClearance"), ["feetClearanceMax"] = MaxOf(samples, "feetClearance"),
                 ["kneeBendMin"] = MinOf(samples, "kneeBendDegrees"), ["footForwardMax"] = MaxOf(samples, "footForward"),
                 ["entityAboveGroundMin"] = MinOf(samples, "entityAboveGround"), ["entityAboveGroundMax"] = MaxOf(samples, "entityAboveGround"),
