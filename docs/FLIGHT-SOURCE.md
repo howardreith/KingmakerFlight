@@ -6,12 +6,12 @@ SHA-256 `3b6450ff…`, MVID `07fa1e4d…`.
 
 The evidence is the read-only native survey `s03-source-survey`.
 - Run `20261206T181703Z` scanned 81,301 blueprints and recorded 56 candidate facts, with each fact's fields and
-  components in `source-survey.json`. The current receipt, `20261207T001448Z` on `a17ab2b`, carries those details in
+  components in `source-survey.json`. The current receipt, `20261207T005655Z` on `187a84e`, carries those details in
   `runtime-result.json` itself, and its verdict checks:
   - the full 81,301-blueprint scan;
   - the absence of every name ruled out below;
   - the Fly inventory and the Airborne count;
-  - every toggle pairing.
+  - every toggle pairing, pinned by ability name and GUID.
 - Offline, the game's blueprint asset and its assembly metadata were also inspected.
 - Run `20261206T182529Z`, on head `f7dff35` (product DLL `2f256e64…`), passed 7/7. The product resolved all 14
   Wings sources by identity and exact graph. The flyer had no active source.
@@ -20,10 +20,10 @@ The evidence is the read-only native survey `s03-source-survey`.
 
 | Candidate | What the installed game has | Disposition |
 |---|---|---|
-| Fly spell | No blueprint named Fly, Flight, Flying, Levitate, Overland or Hover. Among every `BlueprintAbility` (receipt `20261207T001448Z`, checked by its verdict; activatable abilities are not part of this inventory), the only ones with Fly in their name are `FlyTest` (a debug ability using the one-shot `AbilityCustomFly` jump) and `FlyTrampleTest`. An offline name search of the blueprint asset agrees | Not found by name. The search is by name: a spell under an unrelated internal name, or one that grants Wings through its actions, would not be found. No evidence of one was seen |
+| Fly spell | No blueprint named Fly, Flight, Flying, Levitate, Overland or Hover. Among every `BlueprintAbility` (receipt `20261207T005655Z`, checked by its verdict; activatable abilities are not part of this inventory), the only ones with Fly in their name are `FlyTest` (a debug ability using the one-shot `AbilityCustomFly` jump) and `FlyTrampleTest`. An offline name search of the blueprint asset agrees | Not found by name. The search is by name: a spell under an unrelated internal name, or one that grants Wings through its actions, would not be found. No evidence of one was seen |
 | `UnitCondition`, unit parts, creature flags | No flying, airborne or levitation state | No native carrier |
 | `UnitEntityData.FlyHeight` | A shared height used by jumps, pits and Flight | Height, not a source |
-| `Airborne` (feature `70cffb44…`, pinned by GUID) | Attack and damage bonuses with conditions; granted directly (`AddFacts`) by 67 creature unit blueprints, a complete scan (no unreadable `AddFacts`; receipt `20261207T001448Z`, count and completeness checked by its verdict) | A creature trait, not a humanoid source |
+| `Airborne` (feature `70cffb44…`, pinned by GUID) | Attack and damage bonuses with conditions; granted directly (`AddFacts`) by 67 creature unit blueprints, a complete scan (no unreadable `AddFacts`; receipt `20261207T005655Z`, count and completeness checked by its verdict) | A creature trait, not a humanoid source |
 | `WingsAngel`, `WingsAngelBlack`, `WingsDiabolic`, `WingsMovanicDeva` | Creature wing buffs. All four add `SpellImmunityToSpellDescriptor`, and `WingsDiabolic` also adds `AddConditionImmunity` | Creature wings with a different graph; not recognized |
 | **`BuffWings*` (13) + `BuffWingsMutagen`** | The 13 are toggled by `AbilityWings*`, which `FeatureWings*` grant; `BuffWingsMutagen` has no toggle, and its grant and removal were not traced | **The flight source Flight recognizes** |
 | Gunslinger lab's Wings of Air (`KMG.ElementalRaces.Feats.WingsOfAir.Buff`) | Same three-component graph as the vanilla Wings | Another mod's identity: not a Flight dependency and not recognized |
