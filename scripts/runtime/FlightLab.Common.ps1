@@ -1749,7 +1749,7 @@ $script:RequiredChecks = @{
         'hover: travelling 3 m out and back at 0.5 m the legs keep the stance in each direction' = 1
         'hover combat setup: a kobold warrior spawned beside the flyer' = 1; 'hover combat setup: native turn-based combat started' = 1
         'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m is observed' = 1
-        'hover: after landing the flyer is on the ground in the ordinary stance' = 1; 'hover: the six review clips were recorded' = 1
+        'hover: the landing clip opens on the hover (feet clear) and, after landing, the flyer is on the ground in the ordinary stance' = 1; 'hover: the six review clips were recorded' = 1
     }
     's03-hover-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -1761,11 +1761,11 @@ $script:RequiredChecks = @{
         'hover: travelling 3 m out and back at 0.5 m the legs keep the stance in each direction' = 1
         'hover combat setup: a kobold warrior spawned beside the flyer' = 1; 'hover combat setup: native turn-based combat started' = 1
         'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m is observed' = 1
-        'hover: after landing the flyer is on the ground in the ordinary stance' = 1; 'hover: the six review clips were recorded' = 1
+        'hover: the landing clip opens on the hover (feet clear) and, after landing, the flyer is on the ground in the ordinary stance' = 1; 'hover: the six review clips were recorded' = 1
     }
     's03-hover-unload' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
-        'hover unload setup: the flyer took off on its Wings and the stance is posed' = 1
+        'hover unload setup: the flyer took off on its Wings (override off, flight bound to the Red Wings instance) and the stance is posed' = 1
         'hover unload: the product''s unload, with no animation tick after the stance was applied' = 1
     }
     's03-source-play' = [ordered]@{
