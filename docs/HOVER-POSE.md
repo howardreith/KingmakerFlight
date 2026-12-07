@@ -42,10 +42,10 @@ unsupported.
 
 ## Native evidence
 
-The runs below are on product DLL `33f4b98e…`, built from `1ce4dad`. Head `7fc79c8` changes only the harness. Every
-run was in the isolated copy, with a clean verdict.
+The runs below are on product DLL `a174e3d3…`, built from `919f011`. Every run was in the isolated copy, with a clean
+verdict.
 
-**`20261207T002954Z-s03-hover-open`: 16/16, ThornRiverCamp at the qualified open spot.**
+**`20261207T005852Z-s03-hover-open`: 16/16, ThornRiverCamp at the qualified open spot.**
 - **Setup:** the flyer is a Human Fighter with the vanilla `FeatureWingsDraconicRed`, granted in the isolated copy.
 - **Measurements:** every credited frame carries the rig's own same-frame stamp, and each clip's per-frame record is
   saved beside it in the run's evidence.
@@ -56,7 +56,7 @@ run was in the isolated copy, with a clean verdict.
 | Hover idle at 0.5 m, stance on | 0.637–0.655 m | 45° | trailing by 0.111 m | feet from hips 0.0 m; leg bones and feet turn 0.0° |
 | Hover idle at 0.5 m, stance off | 0.597–0.601 m | 7° or more | 0.081 m ahead | feet from hips 0.10 m; leg bones turn up to 13° |
 | Travel 2.96 m away from the camera and back (to 0.034 m), 27 and 31 frames while moving | 0.55–0.65 m, each direction | 45° | trailing | feet from hips at most 1.4 cm; leg roll at most 2.4°; feet 0.0°: no walk cycle |
-| Attack, side-on, at 0.5 m (16 pre-rule command frames and the first frame after the strike) | 0.47–0.57 m | 45° or more (legs fold in the lunge) | trailing | feet 0.0° |
+| Attack, side-on, at 0.5 m (15 pre-rule command frames and the first frame after the strike) | 0.53–0.57 m | 45° or more (legs fold in the lunge) | trailing | feet 0.0° |
 | After landing | 0.099–0.100 m | — | not trailing | stance released (`not posed`) |
 
 Mechanics with the stance on and off:
@@ -68,7 +68,7 @@ Mechanics with the stance on and off:
 - **Movement:** a 1 m climb charged 0.492 s both ways, by the product and by the engine's own move cooldown.
 - **Attack:** the window's only attack rule, a hit. This command's recorded result was `Interrupt`.
 
-**`20261207T001824Z-s03-hover-unload`: 5/5.** The flyer's animators were disabled. A controlled animator set known leg
+**`20261207T010031Z-s03-hover-unload`: 5/5.** The flyer's animators were disabled. A controlled animator set known leg
 rotations just before the stance every frame. At the end of a frame:
 - all six written bones (thighs, lower legs, feet) differed from the known rotations and were owned by the stance;
 - one lower leg was then changed by "another writer";
@@ -93,7 +93,7 @@ Earlier runs on this PR record the problems found on the way:
 
 ## Review clips
 
-From run `20261207T002954Z`, in `docs/evidence/s03/`. Each is cropped to half the screen around the flyer from the game's camera, kept on the flyer and zoomed
+From run `20261207T005852Z`, in `docs/evidence/s03/`. Each is cropped to half the screen around the flyer from the game's camera, kept on the flyer and zoomed
 fully in at its fixed angle. Baron, grounded, stands beside the flyer for comparison.
 
 | Clip | Shows |
