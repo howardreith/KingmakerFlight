@@ -109,8 +109,6 @@ namespace KingmakerFlight.Native
         /// <summary>Rigs currently tracked (diagnostics; zero after <see cref="RestoreAll"/>).</summary>
         internal static int TrackedRigs => rigs.Count;
 
-        /// <summary>Frames a newly built rig must pass every check before it writes.</summary>
-        private const int StableFramesRequired = 10;
 
         /// <summary>
         /// Restores every tracked rig's still-owned leg rotations (a rotation another writer changed since is kept) and
@@ -148,12 +146,12 @@ namespace KingmakerFlight.Native
                 // recorded against the current view and avatar (so the retry is not reset every frame).
                 rig = rig.View != view || rig.Avatar != avatarNow
                     ? Rig.Build(view, since)
-                    : new Rig { View = view, AirborneSince = since, BuiltFrame = Time.frameCount, Unsupported = invalid, Avatar = avatarNow };
+                    : new Rig { View = view, AirborneSince = since, BuiltFrame = Time.frameCount, Unsupported = invalid, Avatar = avatarNow, SuppressedForFlight = invalid == Rig.OffsetsMoved };
                 rig.Flight = flight;
                 rigs[body.Id] = rig;
             }
 
-            if (rig == null || (rig.Unsupported != null && Time.frameCount - rig.BuiltFrame >= RetryFrames))
+            if (rig == null || (rig.Unsupported != null && !rig.SuppressedForFlight && Time.frameCount - rig.BuiltFrame >= RetryFrames))
             {
                 float since = rig?.AirborneSince ?? Time.time;
                 rig = Rig.Build(view, since);
@@ -162,22 +160,11 @@ namespace KingmakerFlight.Native
             }
 
             if (rig.Unsupported != null) return;
-            // A built rig writes only after it has passed every check, its segment offsets against those at build included,
-            // on StableFramesRequired later frames (Codex round 15: a continuously animated spacer would otherwise be posed
-            // at full weight on every retry, then rejected the next frame). Its blend then runs from the first write.
-            if (rig.StableFrames < StableFramesRequired && Time.frameCount > rig.BuiltFrame)
-            {
-                rig.StableFrames++;
-                return;
-            }
-
-            if (rig.StableFrames < StableFramesRequired) return;
             rig.BeginFrame(); // the animator's pose for this frame (or the last one, if it did not run)
             if (!Enabled) return;
             try
             {
-                if (!rig.WritingSince.HasValue) rig.WritingSince = Time.time;
-                float weight = Math.Min(HoverPose.Weight(Time.time - rig.AirborneSince), HoverPose.Weight(Time.time - rig.WritingSince.Value));
+                float weight = HoverPose.Weight(Time.time - rig.AirborneSince);
                 Transform t = view.transform;
                 // Keep the feet clear of the unit's own height whatever the animation does with the hips (a combat crouch):
                 // fold the legs up by as little as that takes.
@@ -240,10 +227,10 @@ namespace KingmakerFlight.Native
             LegTargets targets = HoverPose.Targets(P(hip), P(character.up), P(character.forward), P(character.right), thighLength, shinLength, leg.Side, fold);
             // The full aim correction from the two (non-zero) directions, blended by slerping from identity: never through a
             // zero-length interpolated direction, so a leg starting opposite its target turns smoothly (Codex round 12).
-            thigh.rotation = BlendedAim(calf.position - hip, V(targets.Knee) - hip, character.right, weight, ref leg.Thigh.BendAngle) * thigh.rotation;
+            thigh.rotation = BlendedAim(calf.position - hip, V(targets.Knee) - hip, character.right, weight, leg.Thigh) * thigh.rotation;
             // The foot target follows from where the knee now is, at the stance's lower-leg direction.
             Vector3 shinDirection = (V(targets.Foot) - V(targets.Knee)).normalized;
-            calf.rotation = BlendedAim(foot.position - calf.position, shinDirection * shinLength, character.right, weight, ref leg.Calf.BendAngle) * calf.rotation;
+            calf.rotation = BlendedAim(foot.position - calf.position, shinDirection * shinLength, character.right, weight, leg.Calf) * calf.rotation;
             foot.rotation = Quaternion.Slerp(foot.rotation, frame * leg.FootBone.Reference, weight);
         }
 
@@ -257,26 +244,36 @@ namespace KingmakerFlight.Native
         /// the angle is scaled by the weight directly, so a blend never flips branch. At full weight every representative of
         /// the angle is the same rotation, so it is kept within a half-turn there.
         /// </summary>
-        private static Quaternion BlendedAim(Vector3 from, Vector3 to, Vector3 bendAxis, float weight, ref float? lastAngle)
+        private static Quaternion BlendedAim(Vector3 from, Vector3 to, Vector3 bendAxis, float weight, Bone bone)
         {
-            Vector3 axis = Vector3.ProjectOnPlane(bendAxis, from).normalized;
-            Vector3 inPlane = axis.sqrMagnitude < 0.5f ? Vector3.zero : Vector3.ProjectOnPlane(to, axis);
+            // The bend axis: the character's right axis made perpendicular to the bone. Near the singularity (the bone within
+            // about 11.5 degrees of that axis) the previous frame's axis is mixed in, in proportion, so the axis, and with it
+            // the leg's roll, moves continuously through it and back (Codex round 16).
+            Vector3 right = bendAxis.normalized;
+            Vector3 preferred = Vector3.ProjectOnPlane(right, from.normalized);
+            float clearance = Mathf.Clamp01(preferred.magnitude / 0.2f);
+            Vector3 mixed = preferred;
+            if (clearance < 1f && bone.BendAxisLast.HasValue) mixed += (1f - clearance) * Vector3.ProjectOnPlane(bone.BendAxisLast.Value, from.normalized);
+            Vector3 axis = mixed.sqrMagnitude < 1e-10f ? Vector3.zero : mixed.normalized;
+            Vector3 inPlane = axis == Vector3.zero ? Vector3.zero : Vector3.ProjectOnPlane(to, axis);
             if (inPlane.sqrMagnitude < 1e-10f)
             {
-                // Degenerate geometry (the bone or the target along the character's right axis, never the leg's stance).
-                lastAngle = null;
+                // Degenerate geometry with no previous axis to carry (the first frame of a bone along the character's right
+                // axis, or a target along the bend axis; never the leg's stance).
+                bone.BendAngle = null;
                 return Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(from, to), weight);
             }
 
+            bone.BendAxisLast = axis;
             float angle = Vector3.SignedAngle(from, inPlane, axis);
-            if (lastAngle.HasValue)
+            if (bone.BendAngle.HasValue)
             {
-                while (angle - lastAngle.Value > 180f) angle -= 360f;
-                while (angle - lastAngle.Value < -180f) angle += 360f;
+                while (angle - bone.BendAngle.Value > 180f) angle -= 360f;
+                while (angle - bone.BendAngle.Value < -180f) angle += 360f;
             }
 
             if (weight >= 1f) angle = Mathf.DeltaAngle(0f, angle);
-            lastAngle = angle;
+            bone.BendAngle = angle;
             Quaternion bend = Quaternion.AngleAxis(angle, axis);
             Quaternion rest = Quaternion.FromToRotation(bend * from, to); // the out-of-plane remainder
             return Quaternion.Slerp(Quaternion.identity, rest, weight) * Quaternion.AngleAxis(angle * weight, axis);
@@ -301,8 +298,11 @@ namespace KingmakerFlight.Native
 
             public Transform Transform { get; }
 
-            /// <summary>The last half-turn bend angle used for this bone (null outside a half-turn).</summary>
+            /// <summary>The bend angle used for this bone on the last frame (unwrapping reference).</summary>
             public float? BendAngle;
+
+            /// <summary>The bend axis used for this bone on the last frame (carried through the axis singularity).</summary>
+            public Vector3? BendAxisLast;
 
             /// <summary>
             /// The bone's orientation in the character's frame when the rig was built (the animator's pose then): the stance's
@@ -445,6 +445,7 @@ namespace KingmakerFlight.Native
                 if (Unsupported != null) return null;
                 if (Pelvis == null || !Pelvis.gameObject.activeInHierarchy || Pelvis == avatar || !Pelvis.IsChildOf(avatar)) return "the Pelvis left the avatar";
                 if (!LegValid(Left, Pelvis) || !LegValid(Right, Pelvis)) return "a leg chain broke";
+                if (!RigidLengths(Left) || !RigidLengths(Right)) return OffsetsMoved;
                 if (!Disjoint(Left, Right)) return "the leg chains overlap";
                 // Every frame, in one traversal, the cached bones must still be the unique bones of their seven names (a body
                 // rebuild may add a competing chain, rename or replace bones, whatever the transform count; Codex rounds 14
@@ -490,16 +491,20 @@ namespace KingmakerFlight.Native
                 return true;
             }
 
-            /// <summary>Frames this rig has passed every check since it was built (its offsets confirmed stable).</summary>
-            public int StableFrames;
+            /// <summary>
+            /// The rejection of a rig whose segment offsets moved (an animated spacer): kept for the rest of the flight, with no
+            /// retry, unless the view or avatar is replaced (Codex rounds 15 and 16: a retry could pose a moving spacer near
+            /// a peak of its motion, then be rejected again).
+            /// </summary>
+            public const string OffsetsMoved = "a leg segment moved against its bone (an animated spacer)";
 
-            /// <summary>When this rig first wrote the stance (its blend runs from then, as well as from the takeoff).</summary>
-            public float? WritingSince;
+            /// <summary>Set on a rejection that is not retried during this flight.</summary>
+            public bool SuppressedForFlight;
 
             private static bool LegValid(Leg leg, Transform pelvis)
             {
                 Transform thigh = leg.Thigh.Transform, calf = leg.Calf.Transform, foot = leg.Foot;
-                return thigh != null && calf != null && foot != null && UniformChain(foot) && RigidLengths(leg)
+                return thigh != null && calf != null && foot != null && UniformChain(foot)
                     && thigh.gameObject.activeInHierarchy && calf.gameObject.activeInHierarchy && foot.gameObject.activeInHierarchy
                     && thigh != pelvis && thigh.IsChildOf(pelvis) && calf != thigh && calf.IsChildOf(thigh) && foot != calf && foot.IsChildOf(calf);
             }

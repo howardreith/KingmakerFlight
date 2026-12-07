@@ -155,14 +155,17 @@ namespace KingmakerFlight.RuntimeHarness
             flyer.Commands.Run(move);
             yield return Clip("04-hover-travel", 6f, flyer, travel, clips, () => move.IsFinished, true, false, x => x["moveActive"] = !move.IsFinished);
             List<JObject> travelOut = travel.ToList(); // captured while the outward move ran
-            float outward = HorizontalDistance(start, flyer.Position);
+            Vector3 turnaround = flyer.Position;
+            float outward = HorizontalDistance(start, turnaround);
             var back = new UnitMoveTo(ObstacleAnalyzer.GetNearestNode(start).clampedPosition, 0.3f);
             flyer.Commands.Run(back);
             yield return Clip("04-hover-travel", 6f, flyer, travel, clips, () => back.IsFinished, true, true, x => x["moveActive"] = !back.IsFinished);
             List<JObject> travelBack = travel.Skip(travelOut.Count).ToList(); // captured while the return move ran
             JObject travelSummary = Summary(travel);
             float returned = HorizontalDistance(start, flyer.Position);
+            float returnLeg = HorizontalDistance(turnaround, flyer.Position); // measured from the turnaround (Codex round 16)
             travelSummary["travelled"] = outward;
+            travelSummary["returnLeg"] = returnLeg;
             travelSummary["returnedTo"] = returned;
             travelSummary["result"] = move.Result + "/" + back.Result;
             travelSummary["samplesOut"] = travelOut.Count;
@@ -180,8 +183,8 @@ namespace KingmakerFlight.RuntimeHarness
             travelSummary["movingSamplesBack"] = moving(travelBack);
             Func<List<JObject>, bool> stanceHeld = leg => moving(leg) >= 5 && AppliedEveryFrame(leg) && leg.All(x => (bool?)x["valid"] == true && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f
                 && F(x["feetClearance"]) >= FeetClearMinimum && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.05f));
-            Check("hover: travelling 3 m (to 0.25 m) out and back at 0.5 m the legs keep the stance in each direction (bent, trailing, feet clear, no walk cycle in position, roll or ankle) and the flyer stays at 0.5 m",
-                move.IsFinished && back.IsFinished && move.Result.ToString() == "Success" && back.Result.ToString() == "Success" && Near(outward, 3f, 0.25f) && returned <= 0.5f
+            Check("hover: travelling 3 m (to 0.25 m) each way, out and back, at 0.5 m the legs keep the stance in each direction (bent, trailing, feet clear, no walk cycle in position, roll or ankle) and the flyer stays at 0.5 m",
+                move.IsFinished && back.IsFinished && move.Result.ToString() == "Success" && back.Result.ToString() == "Success" && Near(outward, 3f, 0.25f) && Near(returnLeg, 3f, 0.25f) && returned <= 0.25f
                 && stanceHeld(travelOut) && stanceHeld(travelBack) && (float)travelSummary["footFromHipSpread"] < 0.03f // the walk-cycle measure: feet fixed under their hips (run 20261207T002531Z: pelvis-relative 6.7 cm was the pelvis's sway)
                 && (float)travelSummary["footTurnSpreadDegrees"] < 10f && (float)travelSummary["legTurnSpreadDegrees"] < 10f, travelSummary); // every leg bone's orientation held, roll included
 
@@ -399,8 +402,11 @@ namespace KingmakerFlight.RuntimeHarness
             landingSummary["after"] = NativeProbe.Unit(flyer, product);
             stages.Add(new JObject { ["label"] = "hover-landing", ["summary"] = landingSummary });
             List<JObject> lastFrames = landing.Skip(Math.Max(0, landing.Count - 8)).ToList();
-            Check("hover: the landing clip opens on the hover (feet clear) and, after landing, the flyer is on the ground in the ordinary stance (no stance applied, feet back at the floor, not trailing)",
-                beforeLanding.Count >= 2 && beforeLanding.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= 0.4f)
+            Check("hover: the landing clip opens on the hover stance (applied, knees bent, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance (no stance applied, feet back at the floor, not trailing)",
+                // The stance itself on the opening frames (Codex round 16): applied that frame, knees bent and feet trailing
+                // as in the idle hover, not ordinary airborne legs that happen to clear the floor.
+                beforeLanding.Count >= 2 && AppliedEveryFrame(beforeLanding)
+                && beforeLanding.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= FeetClearMinimum && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f)
                 && LandedState(flyer) && product.HoverPoseStatus(flyer) == "not posed" && lastFrames.Count >= 5
                 && lastFrames.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= -0.05f && F(x["feetClearance"]) < 0.2f && F(x["footForward"]) > -0.05f), landingSummary);
             yield return EndTurn(turn);
