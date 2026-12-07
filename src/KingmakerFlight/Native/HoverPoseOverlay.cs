@@ -469,15 +469,26 @@ namespace KingmakerFlight.Native
                 Transform avatar = view.CharacterAvatar != null ? view.CharacterAvatar.transform : null;
                 if (avatar != Avatar) return "the avatar changed";
                 if (Unsupported != null) return null;
+                // A previously valid leg that loses its uniform scale is a moving segment too (Codex round 25): suppressed for
+                // that leg for the flight, so an animated scale cannot drop and reacquire the stance at every retry. A brief
+                // return to uniform scale, or a replacement of the other leg only, does not restart it. It is checked on each
+                // leg whose own chain survives before any rebuild reason (Codex round 26: the other leg replaced on the same
+                // frame must not turn the scale loss into an ordinary retry).
+                bool leftScaleLost = ScaleLost(Left), rightScaleLost = ScaleLost(Right);
+                if (leftScaleLost || rightScaleLost)
+                {
+                    MovedBones = new List<KeyValuePair<string, Transform>>();
+                    if (leftScaleLost) MovedBones.AddRange(LegBones(Left, "L_"));
+                    if (rightScaleLost) MovedBones.AddRange(LegBones(Right, "R_"));
+                    return OffsetsMoved;
+                }
+
                 if (Pelvis == null || !Pelvis.gameObject.activeInHierarchy || Pelvis == avatar || !Pelvis.IsChildOf(avatar)) return "the Pelvis left the avatar";
                 if (!LegValid(Left, Pelvis) || !LegValid(Right, Pelvis)) return "a leg chain broke";
                 // Bone identity first (Codex round 18: a rebuild that moves an outgoing knee must read as the bones changing,
                 // not as a moving segment).
                 if (!SameBones(avatar)) return "the avatar's leg bones changed";
-                // A previously valid leg that loses its uniform scale is a moving segment too (Codex round 25): suppressed for
-                // that leg for the flight, so an animated scale cannot drop and reacquire the stance at every retry. A brief
-                // return to uniform scale, or a replacement of the other leg only, does not restart it.
-                bool leftMoved = !UniformChain(Left.Foot) || !RigidLengths(Left), rightMoved = !UniformChain(Right.Foot) || !RigidLengths(Right);
+                bool leftMoved = !RigidLengths(Left), rightMoved = !RigidLengths(Right);
                 if (leftMoved || rightMoved)
                 {
                     // The moved leg's bones, by name: the suppression covers that leg only (Codex round 19).
@@ -566,6 +577,14 @@ namespace KingmakerFlight.Native
                 }
 
                 return true;
+            }
+
+            /// <summary>The leg's own chain (thigh, lower leg, foot) is still intact, and its foot is no longer uniformly scaled.</summary>
+            private static bool ScaleLost(Leg leg)
+            {
+                Transform thigh = leg.Thigh.Transform, calf = leg.Calf.Transform, foot = leg.Foot;
+                return thigh != null && calf != null && foot != null && calf != thigh && calf.IsChildOf(thigh) && foot != calf && foot.IsChildOf(calf)
+                    && !UniformChain(foot);
             }
 
             private static bool LegValid(Leg leg, Transform pelvis)

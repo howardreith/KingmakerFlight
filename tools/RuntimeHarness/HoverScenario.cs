@@ -112,14 +112,23 @@ namespace KingmakerFlight.RuntimeHarness
             // recorder just before the stance (execution order 31999) keeps each leg bone's rotation as that frame's animation
             // left it; at the end of the frame the stance must differ from it on all six bones with the stance on, and match
             // it exactly on all six with the stance off. A missing or stale record fails the frame.
-            Transform offAvatar = flyer.View.CharacterAvatar != null ? flyer.View.CharacterAvatar.transform : null;
-            Transform[] offBones = new[] { "L_Up_leg", "L_leg", "L_foot", "R_Up_leg", "R_leg", "R_foot" }.Select(n => offAvatar == null ? null : Bone(offAvatar, n)).ToArray();
+            // The six bones are resolved live, by name under the current avatar, both when the recorder runs and at the
+            // capture, and must be the same transforms (Codex round 26: a leg replaced during a clip must not leave the check
+            // comparing bones that are no longer rendered).
+            string[] legNames = { "L_Up_leg", "L_leg", "L_foot", "R_Up_leg", "R_leg", "R_foot" };
+            Func<Transform[]> liveLegs = () =>
+            {
+                Transform avatarNow = flyer.View != null && flyer.View.CharacterAvatar != null ? flyer.View.CharacterAvatar.transform : null;
+                return legNames.Select(n => Bone(avatarNow, n)).ToArray();
+            };
             var offRecorder = flyer.View.gameObject.AddComponent<PreStanceRecorder>();
-            offRecorder.Bones = offBones;
+            offRecorder.Resolve = liveLegs;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("removeStanceOffRecorder", () => { if (offRecorder != null) UnityEngine.Object.Destroy(offRecorder); }));
             Action<JObject> againstAnimator = x =>
             {
-                bool current = offRecorder != null && offRecorder.Frame == Time.frameCount && offRecorder.Seen != null && offBones.All(b => b != null);
+                Transform[] offBones = liveLegs();
+                bool current = offRecorder != null && offRecorder.Frame == Time.frameCount && offRecorder.Seen != null && offRecorder.Bones != null
+                    && offBones.All(b => b != null) && Enumerable.Range(0, offBones.Length).All(k => offBones[k] == offRecorder.Bones[k]);
                 x["animatorRecordCurrent"] = current;
                 x["bonesMatchingAnimator"] = current ? new JArray(Enumerable.Range(0, offBones.Length).Where(k => SameRotation(offBones[k].localRotation, offRecorder.Seen[k])).Select(k => offBones[k].name)) : null;
                 x["legsMatchAnimator"] = current && Enumerable.Range(0, offBones.Length).All(k => SameRotation(offBones[k].localRotation, offRecorder.Seen[k]));
@@ -174,12 +183,14 @@ namespace KingmakerFlight.RuntimeHarness
             offSummary["kneeBendStanceOffHighest"] = MaxOf(off, "kneeBendDegrees");
             offSummary["footForwardStanceOnHighest"] = MaxOf(idle, "footForward");
             offSummary["footForwardStanceOffLowest"] = MinOf(off, "footForward");
+            // So is the feet's clearance against the other clip (Codex round 26: an idle fidget can raise the free feet).
+            offSummary["feetClearanceStanceOnLowest"] = MinOf(idle, "feetClearance");
+            offSummary["feetClearanceStanceOffHighest"] = MaxOf(off, "feetClearance");
             Check("hover: switching the stance off changes the legs but not the entity, view, carrier or owned altitude (every leg rotation differing from the animator's own on each stance-on frame, and equal to it on each stance-off frame), and switched back on it blends in again (every consecutive frame from the last frame off, at most 30 degrees between frames, the weight rising from under half through intermediate values to full over 0.3 s of game time)",
                 off.Count >= 5 && positionsSame && carriers.Count == 1 && carriers[0] == (FlightBits(HoverAltitude) ^ 1) /* the product's marked carrier: the lowest bit flipped */
                 && off.All(x => F(x["ownedAltitude"]) == HoverAltitude)
                 // The legs: the stance's on every stance-on frame and the animator's, exactly, on every stance-off frame.
                 && idle.Count >= 10 && idle.All(x => (bool?)x["legsDifferFromAnimator"] == true) && off.All(x => (bool?)x["legsMatchAnimator"] == true)
-                && MinOf(idle, "feetClearance") >= MaxOf(off, "feetClearance")
                 && reenableBlend.Frames >= 20 && reenableBlend.Consecutive && reenableBlend.LargestStep <= 30f && reenableBlend.WeightRose && reenableBlend.DurationMatched, offSummary);
             yield return Seconds(0.5f);
 
@@ -624,8 +635,12 @@ namespace KingmakerFlight.RuntimeHarness
             public Quaternion[] Seen;
             public int Frame = -1;
 
+            /// <summary>When set, the bones are resolved again each frame (and <see cref="Bones"/> is what was recorded).</summary>
+            public Func<Transform[]> Resolve;
+
             private void LateUpdate()
             {
+                if (Resolve != null) Bones = Resolve();
                 if (Bones == null || Bones.Any(b => b == null)) return;
                 Seen = Bones.Select(b => b.localRotation).ToArray();
                 Frame = Time.frameCount;
