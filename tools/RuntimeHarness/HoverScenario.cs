@@ -85,8 +85,29 @@ namespace KingmakerFlight.RuntimeHarness
 
             // 2. Up to the lowest airborne altitude by the player's commands: takeoff to 3 m, then down in 1 m steps to 0.5 m.
             var climb = new JObject();
+            // The takeoff blend, every frame (Codex round 20): the thighs' and lower legs' orientations in the character's
+            // frame at the end of each frame from the takeoff command for 1 s, and the largest change between consecutive
+            // frames. A snap in the blend would show as a single-frame jump far beyond the animation's own motion.
+            Transform blendAvatar = flyer.View.CharacterAvatar != null ? flyer.View.CharacterAvatar.transform : null;
+            Transform[] blendBones = new[] { "L_Up_leg", "L_leg", "R_Up_leg", "R_leg" }.Select(n => blendAvatar == null ? null : Bone(blendAvatar, n)).ToArray();
             Outcome(flyer, "ascend", climb, "takeoff");
-            yield return Seconds(1f);
+            Quaternion[] previous = null;
+            float largestStep = 0f;
+            int blendFrames = 0;
+            for (float end = Time.realtimeSinceStartup + 1f; Time.realtimeSinceStartup < end;)
+            {
+                yield return new WaitForEndOfFrame();
+                if (blendBones.Any(b => b == null)) break;
+                Quaternion inverse = Quaternion.Inverse(flyer.View.transform.rotation);
+                Quaternion[] now = blendBones.Select(b => inverse * b.rotation).ToArray();
+                if (previous != null) largestStep = Math.Max(largestStep, now.Select((q, i) => Quaternion.Angle(previous[i], q)).Max());
+                previous = now;
+                blendFrames++;
+                yield return null;
+            }
+
+            climb["takeoffBlendFrames"] = blendFrames;
+            climb["takeoffBlendLargestStepDegrees"] = largestStep;
             for (int i = 0; i < 3 && product.OwnedAltitude(flyer) > HoverAltitude; i++)
             {
                 Outcome(flyer, "descend", climb, "descend" + (i + 1));
@@ -97,8 +118,9 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             climb["ownedAltitude"] = product.OwnedAltitude(flyer);
             climb["flyer"] = NativeProbe.Unit(flyer, product);
-            Check("hover: the flyer is held at the lowest airborne altitude (0.5 m) by the player's commands",
-                product.OwnedAltitude(flyer) == HoverAltitude && Near(F(climb["flyer"]["entityAboveSurface"]), HoverAltitude, 0.02f), climb);
+            Check("hover: the flyer is held at the lowest airborne altitude (0.5 m) by the player's commands, and the takeoff blend turned the legs without a jump (every frame for 1 s, at most 30 degrees between consecutive frames)",
+                product.OwnedAltitude(flyer) == HoverAltitude && Near(F(climb["flyer"]["entityAboveSurface"]), HoverAltitude, 0.02f)
+                && blendFrames >= 20 && largestStep <= 30f, climb);
 
             // 3. Hover idle with the stance.
             var idle = new List<JObject>();

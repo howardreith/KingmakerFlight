@@ -547,6 +547,14 @@ namespace KingmakerFlight.Native
                     return rig;
                 }
 
+                // The aim's shortest arcs are unambiguous only away from a half-turn: every reference direction must stay
+                // within 135 degrees of its stance target over the whole fold range (Codex round 20).
+                if (!AimsClear(left, pelvis, view.transform) || !AimsClear(right, pelvis, view.transform))
+                {
+                    rig.Unsupported = "a reference leg bone points nearly opposite its stance target";
+                    return rig;
+                }
+
                 // The side of each leg is where its thigh actually is (a mirrored avatar swaps the named sides).
                 left.Side = Math.Sign(Vector3.Dot(left.Thigh.Transform.position - pelvis.position, view.transform.right));
                 right.Side = Math.Sign(Vector3.Dot(right.Thigh.Transform.position - pelvis.position, view.transform.right));
@@ -561,6 +569,31 @@ namespace KingmakerFlight.Native
                 rig.Right = right;
                 rig.LegColliders = colliders;
                 return rig;
+            }
+
+            /// <summary>
+            /// The thigh's and lower leg's reference directions (as the aim uses them) are within 135 degrees of the stance's
+            /// knee and lower-leg targets at every fold from 0 to 1 (sampled in tenths), on either side.
+            /// </summary>
+            private static bool AimsClear(Leg leg, Transform pelvis, Transform character)
+            {
+                Quaternion frame = character.rotation;
+                Vector3 hip = leg.Thigh.Transform.position;
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    for (int i = 0; i <= 10; i++)
+                    {
+                        LegTargets targets = HoverPose.Targets(P(hip), P(character.up), P(character.forward), P(character.right), leg.ThighLength, leg.ShinLength, side, i / 10f);
+                        Quaternion thighAt = frame * leg.Thigh.Reference;
+                        Vector3 thighFrom = thighAt * leg.CalfInThigh, thighTo = V(targets.Knee) - hip;
+                        if (Vector3.Angle(thighFrom, thighTo) > 135f) return false;
+                        Quaternion thighAim = Quaternion.FromToRotation(thighFrom, thighTo);
+                        Vector3 shinFrom = thighAim * (frame * leg.Calf.Reference) * leg.FootInCalf, shinTo = V(targets.Foot) - V(targets.Knee);
+                        if (Vector3.Angle(shinFrom, shinTo) > 135f) return false;
+                    }
+                }
+
+                return true;
             }
 
             private static Leg BuildLeg(Transform root, Transform pelvis, string prefix, Transform character)
