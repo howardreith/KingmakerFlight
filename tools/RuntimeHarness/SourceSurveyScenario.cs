@@ -37,6 +37,7 @@ namespace KingmakerFlight.RuntimeHarness
             int scanned = 0, airborneUnitCount = 0, addFactsReadFailures = 0;
             var airborneFacts = new List<BlueprintFeature>();
             var ruledOutFound = new List<string>();
+            int toggleReadFailures = 0;
             var togglesByBuff = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             var abilitiesNamedFly = new List<string>();
             var unreadableUnits = new List<string>();
@@ -65,7 +66,9 @@ namespace KingmakerFlight.RuntimeHarness
                 // Every activatable ability, by the buff it applies (to verify the toggles, and that none toggles the mutagen).
                 if (blueprint is Kingmaker.UnitLogic.ActivatableAbilities.BlueprintActivatableAbility toggleAbility)
                 {
-                    string applied = SafeText(() => toggleAbility.Buff?.AssetGuid);
+                    string applied;
+                    try { applied = toggleAbility.Buff?.AssetGuid; }
+                    catch (Exception) { toggleReadFailures++; applied = null; } // unknown target: the scan is incomplete, not "no link"
                     if (applied != null && reportedGuids.Contains(applied)) { if (!togglesByBuff.TryGetValue(applied, out List<string> list)) togglesByBuff[applied] = list = new List<string>(); list.Add(toggleAbility.AssetGuid); }
                 }
                 if (assetGuid != null && string.Equals(assetGuid, AirborneGuid, StringComparison.OrdinalIgnoreCase)) airborneFacts.Add(blueprint as BlueprintFeature);
@@ -168,6 +171,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["candidateRows"] = new JArray(facts.Select(f => new JObject { ["name"] = f["name"], ["guid"] = f["guid"], ["type"] = f["type"] })),
                 ["candidateDetails"] = facts, // the full fields and components the ledger cites, in the receipt the verdict checks
                 ["ruledOutNamesFound"] = new JArray(ruledOutFound),
+                ["toggleScanReadFailures"] = toggleReadFailures,
                 ["flyer"] = flyerFacts, ["registry"] = registry,
                 ["airborne"] = new JObject { ["guid"] = airborne?.AssetGuid, ["units"] = airborneUnitCount, ["complete"] = airborne != null && addFactsReadFailures == 0 },
                 ["abilitiesNamedFly"] = new JArray(abilitiesNamedFly),

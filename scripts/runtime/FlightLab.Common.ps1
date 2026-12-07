@@ -1423,7 +1423,10 @@ function Get-SourceSurveyProblems($Result) {
     if (-not $survey) { return @('source survey observation missing') }
     $problems = @()
     $scanned = Get-RawProperty $survey 'blueprintsScanned'
-    if (-not ($scanned -is [int] -or $scanned -is [long]) -or $scanned -lt 50000) { $problems += "source survey scanned too few blueprints ($scanned)" }
+    # The whole pinned library: the absence claims hold only for a scan of all of it.
+    if (-not ($scanned -is [int] -or $scanned -is [long]) -or $scanned -ne 81301) { $problems += "source survey scanned $scanned blueprints, not the pinned installation's 81301" }
+    $toggleFailures = Get-RawProperty $survey 'toggleScanReadFailures'
+    if (-not ($toggleFailures -is [int] -or $toggleFailures -is [long]) -or $toggleFailures -ne 0) { $problems += "source survey: the toggle scan had unreadable abilities ('$toggleFailures'), so absence of a mutagen toggle is unproven" }
     $registry = Get-OptionalValue $survey @('registry')
     $ready = Get-RawProperty $registry 'ready'
     if (-not ($ready -is [bool]) -or -not $ready) { $problems += 'source survey: the product did not report every source resolved (ready is not the Boolean true)' }
@@ -1472,9 +1475,21 @@ function Get-SourceSurveyProblems($Result) {
         $guids = @(foreach ($row in $rows) { [string](Get-RawProperty $row 'guid') })
         if (@($guids | Sort-Object -Unique).Count -ne $guids.Count) { $problems += 'source survey: a candidate GUID appears in more than one row' }
     }
+    # Each Wings source's detailed entry carries exactly the three graph components, by type.
+    $wingsDetails = Get-RawProperty $survey 'candidateDetails'
+    if (-not ($wingsDetails -is [System.Collections.IList])) { $wingsDetails = @() }
+    if ($true) {
+        foreach ($guid in $script:WingsSourceGuids) {
+            $d = @(foreach ($x in $wingsDetails) { if ($x -is [System.Management.Automation.PSCustomObject] -and (Get-RawProperty $x 'guid') -ceq $guid) { $x } })
+            $comps = if ($d.Count -eq 1) { Get-RawProperty $d[0] 'components' } else { $null }
+            $types = if ($comps -is [System.Collections.IList]) { @(foreach ($c in $comps) { [string](Get-RawProperty $c 'type') }) | Sort-Object } else { @() }
+            if (($types -join ',') -cne 'ACBonusAgainstAttacks,AddConditionImmunity,BuffDescriptorImmunity') { $problems += "source survey: the detailed entry for $($script:WingsSourceNames[$guid]) lacks the three graph components" }
+        }
+    }
     # The fixture's flyer: the Human test fighter, Fighter 1, with no Wings buff or toggle.
     if ($flyerRace -cne 'HumanRace') { $problems += "source survey: the flyer's race '$flyerRace' is not the fixture's HumanRace" }
-    if ((Get-RawProperty $flyer 'name') -cne 'Flight Tester') { $problems += "source survey: the flyer '$(Get-RawProperty $flyer 'name')' is not the fixture's Flight Tester" }
+    $flyerName = Get-RawProperty $flyer 'name'
+    if (-not ($flyerName -is [string]) -or $flyerName -cne 'Flight Tester') { $problems += "source survey: the flyer '$(Get-RawProperty $flyer 'name')' is not the fixture's Flight Tester" }
     $classes = Get-RawProperty $flyer 'classes'
     if (-not ($classes -is [System.Collections.IList]) -or (@($classes) -join ',') -cne 'FighterClass 1') { $problems += "source survey: the flyer's classes '$(@($classes) -join ',')' are not the fixture's FighterClass 1" }
     foreach ($list in @('buffs', 'activatable', 'features')) {
@@ -1484,8 +1499,8 @@ function Get-SourceSurveyProblems($Result) {
     # The published Airborne count and Fly inventory come from this receipt: a complete scan of the pinned feature, and
     # exactly the two abilities the ledger names.
     $airborne = Get-RawProperty $survey 'airborne'
-    $complete = Get-RawProperty $airborne 'complete'; $units = Get-RawProperty $airborne 'units'
-    if ((Get-RawProperty $airborne 'guid') -cne '70cffb448c132fa409e49156d013b175' -or -not ($complete -is [bool]) -or -not $complete -or -not ($units -is [int] -or $units -is [long]) -or $units -ne 67) { $problems += "source survey: the Airborne count is not a complete scan of the pinned feature finding the published 67 (complete '$complete', units '$units')" }
+    $complete = Get-RawProperty $airborne 'complete'; $units = Get-RawProperty $airborne 'units'; $airborneGuid = Get-RawProperty $airborne 'guid'
+    if (-not ($airborneGuid -is [string]) -or $airborneGuid -cne '70cffb448c132fa409e49156d013b175' -or -not ($complete -is [bool]) -or -not $complete -or -not ($units -is [int] -or $units -is [long]) -or $units -ne 67) { $problems += "source survey: the Airborne count is not a complete scan of the pinned feature finding the published 67 (complete '$complete', units '$units')" }
     $fly = Get-RawProperty $survey 'abilitiesNamedFly'
     $flyOk = $fly -is [System.Collections.IList] -and $fly.Count -eq 2
     if ($flyOk) { $flyNames = @(foreach ($f in $fly) { if ($f -is [string]) { $f } }); $flyOk = $flyNames.Count -eq 2 -and (@($flyNames | Sort-Object) -join '|') -ceq 'FlyTest|FlyTrampleTest' }
@@ -1498,7 +1513,9 @@ function Get-SourceSurveyProblems($Result) {
     else {
         for ($i = 0; $i -lt $details.Count; $i++) {
             $d = $details[$i]
-            if (-not ($d -is [System.Management.Automation.PSCustomObject]) -or -not ((Get-RawProperty $d 'components') -is [System.Collections.IList]) -or -not ($rows -is [System.Collections.IList]) -or $i -ge $rows.Count -or (Get-RawProperty $d 'name') -cne (Get-RawProperty $rows[$i] 'name')) { $problems += "source survey: detailed candidate $i lacks its components or does not match its row"; break }
+            $ok = $d -is [System.Management.Automation.PSCustomObject] -and (Get-RawProperty $d 'components') -is [System.Collections.IList] -and (Get-RawProperty $d 'fields') -is [System.Management.Automation.PSCustomObject] -and $rows -is [System.Collections.IList] -and $i -lt $rows.Count
+            if ($ok) { foreach ($key in @('name', 'guid', 'type')) { $dv = Get-RawProperty $d $key; if (-not ($dv -is [string]) -or $dv -cne (Get-RawProperty $rows[$i] $key)) { $ok = $false } } }
+            if (-not $ok) { $problems += "source survey: detailed candidate $i lacks its fields or components, or does not match its row by name, GUID and type"; break }
         }
     }
     # The stock fixture has no Wings: its active-source lookup must have completed and found none.
