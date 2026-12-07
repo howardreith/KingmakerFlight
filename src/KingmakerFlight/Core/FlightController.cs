@@ -722,9 +722,10 @@ namespace KingmakerFlight.Core
                 // The carrier must be readable before the charge is attached and the record marked Landed (Codex rounds 3 and
                 // 4): a landing whose height cannot be read is refused, charging nothing, and the flight stays held for the
                 // per-frame upkeep to judge. Read inside the command, so a getter hook cannot issue a nested command.
+                float? carrierRead = null;
                 if (!record.PlacementPending)
                 {
-                    try { float _ = body.NativeHeight; }
+                    try { carrierRead = body.NativeHeight; }
                     catch (Exception)
                     {
                         lost = UnreadableHeight;
@@ -743,7 +744,8 @@ namespace KingmakerFlight.Core
                 }
 
                 record.Charge = charge;
-                bool done = Release(record, ReleaseReason.Landed) == ReleaseOutcome.Restored;
+                // The restore uses that one read (Codex round 5): no second read can fail after the landing is committed.
+                bool done = Release(record, ReleaseReason.Landed, carrierRead) == ReleaseOutcome.Restored;
                 if (landTurnedFree) lost = SourceEndedDuring;
                 else if (landReleasedFree) lost = ReleasedDuring;
                 return done;
@@ -980,7 +982,9 @@ namespace KingmakerFlight.Core
         /// every other outcome finishes and removes it, and only <see cref="ReleaseOutcome.Restored"/> means this
         /// controller put the unit back on the ground.
         /// </summary>
-        private ReleaseOutcome Release(FlightRecord record, ReleaseReason reason)
+        /// <param name="carrierRead">The carrier value the caller has just read inside the same command (a landing), used
+        /// instead of reading it again; null reads it here.</param>
+        private ReleaseOutcome Release(FlightRecord record, ReleaseReason reason, float? carrierRead = null)
         {
             bool first = !record.Releasing.HasValue;
             record.Releasing = reason;
@@ -1053,7 +1057,7 @@ namespace KingmakerFlight.Core
 
             if (!record.PlacementPending)
             {
-                float native = body.NativeHeight;
+                float native = carrierRead ?? body.NativeHeight;
                 if (!record.HoldsOurValue(native))
                 {
                     Forget(record);
