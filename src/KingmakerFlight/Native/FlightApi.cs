@@ -265,6 +265,19 @@ namespace KingmakerFlight.Native
         /// <summary>The panel's planned altitude, or null when nothing is planned.</summary>
         public static float? PanelPlannedAltitude => FlightPanel.PlannedAltitude;
 
+        /// <summary>
+        /// The quote the panel shows for its plan, or null when nothing is planned: planned altitude, metres, cost seconds,
+        /// remaining seconds, speed (m/s), charged (1 or 0), allowed (1 or 0).
+        /// </summary>
+        public static float[] PanelQuote()
+        {
+            UnitEntityData shown = FlightPanel.Unit;
+            float? target = FlightPanel.PlannedAltitude;
+            if (shown == null || !target.HasValue) return null;
+            FlightQuote quote = Quote(shown, target);
+            return new[] { target.Value, quote.Metres, quote.CostSeconds, quote.RemainingSeconds, quote.SpeedMetresPerSecond, quote.Charged ? 1f : 0f, quote.Allowed ? 1f : 0f };
+        }
+
         /// <summary>The panel actions taken so far, oldest first: button, then the message shown.</summary>
         public static string[] PanelActions => FlightPanel.Actions.ToArray();
 
@@ -338,8 +351,20 @@ namespace KingmakerFlight.Native
         /// same preparation and guards as the key commands (<see cref="Execute"/>), and the same rules as
         /// <see cref="Quote"/>.
         /// </summary>
-        internal static ControlResult ExecuteTo(UnitEntityData unit, float? target) =>
-            Prepared(unit, target.HasValue ? "altitude" : "land", !target.HasValue, (controls, body, context) => controls.ExecuteTo(body, target, context));
+        /// <param name="plannedFrom">The owned altitude the order was planned at (null: on the ground). If the unit's
+        /// altitude is different once the command is prepared (another command, a release, a lost source), the order is
+        /// refused: it was decided for a situation that no longer holds.</param>
+        internal static ControlResult ExecuteTo(UnitEntityData unit, float? target, float? plannedFrom) =>
+            Prepared(unit, target.HasValue ? "altitude" : "land", !target.HasValue, (controls, body, context) =>
+            {
+                float? now = body == null ? null : controls.Controller.OwnedAltitude(body.Id);
+                if (now.HasValue != plannedFrom.HasValue || (now.HasValue && now.Value != plannedFrom.Value))
+                    return new ControlResult(target.HasValue ? (now.HasValue ? "altitude" : "takeoff") : "land", PlanOutdated, now, now, 0f, context.Mode);
+                return controls.ExecuteTo(body, target, context);
+            });
+
+        /// <summary>The refusal of a planned order whose starting altitude no longer holds.</summary>
+        internal const string PlanOutdated = "the character's height changed since the order was planned; check it again";
 
         /// <summary>
         /// What <see cref="ExecuteTo"/> would do now and what it would cost, changing nothing: the panel shows it before the
@@ -350,7 +375,7 @@ namespace KingmakerFlight.Native
             FlightControls controls = Controls;
             if (!Active || controls == null) return new FlightQuote { Action = target.HasValue ? "altitude" : "land", To = target, Refusal = "flight is disabled" };
             if (target.HasValue && Unavailability() != null) return new FlightQuote { Action = "altitude", To = target, Refusal = Unavailability() };
-            return controls.Quote(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), target, Context(unit));
+            return controls.Quote(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), target, Context(unit, true));
         }
 
         private static ControlResult Prepared(UnitEntityData unit, string action, bool landing, Func<FlightControls, IFlightBody, ControlContext, ControlResult> run) =>
@@ -384,7 +409,9 @@ namespace KingmakerFlight.Native
         /// The command context from one reading of the game: out of combat, real-time combat, or the game's native
         /// turn-based combat (CombatController.IsInTurnBasedCombat), with the live turn's movement budget in the last case.
         /// </summary>
-        private static ControlContext Context(UnitEntityData unit)
+        /// <param name="preview">For a quote: an active source is reported without binding its exact instance (binding
+        /// allocates a token; the command binds and checks it).</param>
+        private static ControlContext Context(UnitEntityData unit, bool preview = false)
         {
             CombatMode mode = FlightInput.CurrentCombatMode();
             return new ControlContext
@@ -393,7 +420,7 @@ namespace KingmakerFlight.Native
                 InCombat = mode != CombatMode.OutOfCombat,
                 TurnBased = mode == CombatMode.TurnBased,
                 Budget = mode == CombatMode.TurnBased ? new TurnBudget() : null,
-                Source = FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit)),
+                Source = preview ? (FlightSourceRegistry.ActiveSource(unit) != null ? FlightController.PreviewSource : null) : FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit)),
                 SourceRequired = !AllowUnsourcedFlight,
             };
         }

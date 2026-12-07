@@ -101,7 +101,7 @@ namespace KingmakerFlight.RuntimeHarness
             // Every pre-Sprint-03 scenario uses the override (its wingless flyer takes off through the controls or the public
             // TryTakeOff, which now applies the same source rule); teardown restores it.
             originalAllowUnsourced = product.AllowUnsourcedFlight;
-            product.AllowUnsourcedFlight = !request.Scenario.StartsWith("s03-", StringComparison.Ordinal);
+            product.AllowUnsourcedFlight = !request.Scenario.StartsWith("s03-", StringComparison.Ordinal) && !request.Scenario.StartsWith("s04-", StringComparison.Ordinal);
             result["product"]["allowUnsourcedFlight"] = product.AllowUnsourcedFlight;
             if (request.Scenario == "s00-make-fixture")
             {
@@ -200,6 +200,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s02-movement")
             {
                 yield return Movement(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s04-ui-panel")
+            {
+                yield return UiPanel(flyer, ally);
                 yield break;
             }
 

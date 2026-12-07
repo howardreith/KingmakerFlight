@@ -452,7 +452,7 @@ namespace KingmakerFlight.Core
         /// same refusals in the same order. A change after this read (another writer, the source ending) can still refuse
         /// the takeoff itself.
         /// </summary>
-        public string TakeOffPrecheck(IFlightBody body, float altitude)
+        public string TakeOffPrecheck(IFlightBody body, float altitude, string source = null)
         {
             if (Busy) return NestedCommand;
             if (body == null || !body.Exists || !body.CanPlace) return "the unit is not in the loaded scene";
@@ -465,8 +465,20 @@ namespace KingmakerFlight.Core
             try { baseline = body.NativeHeight; }
             catch (Exception) { return "the unit's height cannot be read"; } // the takeoff itself would fail at this read
             if (!(baseline == 0f)) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
+            // The exact source the takeoff would be granted for (a source a quote has seen but not yet bound is checked when
+            // the command binds it).
+            if (source != null && source != PreviewSource && SourceStillActive != null && !SafeSourceCheck(body, source)) return SourceEndedDuring;
             return null;
         }
+
+        /// <summary>
+        /// The source a quote passes for an active source it has seen but not bound to a flight (binding allocates the
+        /// exact instance's token, which a quote must not do). The command binds and checks it.
+        /// </summary>
+        public const string PreviewSource = "(active source, bound by the command)";
+
+        /// <summary>The refusal of a command on a flight another effect has taken over.</summary>
+        public const string AnotherEffectEnded = "another effect holds the unit's height; flight control has ended";
 
         /// <summary>
         /// The refusal an altitude change to <paramref name="altitude"/> would meet now, from reads only (see
@@ -476,8 +488,32 @@ namespace KingmakerFlight.Core
         {
             if (Busy) return NestedCommand;
             if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return "the unit is not airborne";
+            if (record.SourceLossLatched || SourceGone(record)) return SourceEndedDuring;
             if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
+            // Verify's conditions, read without acting on them: the command would release the flight instead.
+            if (!record.Body.Exists || record.Body.NativeWriterActive || !record.Body.CanPlace || record.Faulted || !HoldsOurValueNow(record)) return "the unit's flight was released";
             return null;
+        }
+
+        /// <summary>
+        /// The refusal a landing would meet now, from reads only (see <see cref="TakeOffPrecheck"/>); null when
+        /// <see cref="Land(IFlightBody, DescentCharge, out string)"/> would land the unit (now, or over later frames while it
+        /// cannot be placed).
+        /// </summary>
+        public string LandPrecheck(IFlightBody body)
+        {
+            if (Busy) return NestedCommand;
+            if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return "the unit is not airborne";
+            if (record.SourceLossLatched || SourceGone(record)) return SourceEndedDuring;
+            // Release's conditions for leaving the unit to another writer, read without acting on them.
+            if (!record.Body.Exists || record.Body.NativeWriterActive || (!record.PlacementPending && !HoldsOurValueNow(record))) return AnotherEffectEnded;
+            return null;
+        }
+
+        private static bool HoldsOurValueNow(FlightRecord record)
+        {
+            try { return record.HoldsOurValue(record.Body.NativeHeight); }
+            catch (Exception) { return false; } // unreadable: the command could not confirm it either
         }
 
         /// <summary>Raises a grounded unit. Returns null on success, otherwise why it was refused (nothing written).</summary>

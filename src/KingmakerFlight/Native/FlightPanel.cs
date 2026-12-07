@@ -27,6 +27,7 @@ namespace KingmakerFlight.Native
     {
         private const float Width = 360f;
         private const float RowHeight = 24f;
+        private const float TallRowHeight = 42f;
         private const float Margin = 10f;
         private static readonly Color Background = new Color(0.08f, 0.07f, 0.06f, 0.88f);
         private static readonly Color ButtonColour = new Color(0.30f, 0.25f, 0.18f, 1f);
@@ -78,6 +79,8 @@ namespace KingmakerFlight.Native
             UnitEntityData shown = controls != null && Game.Instance?.Player != null && FlightInput.InOrdinaryPlay() ? Choose() : null;
             if (shown == null)
             {
+                // A hidden panel keeps no plan: shown again later, it starts from what the character holds then.
+                plan?.Cancel();
                 Hide();
                 unit = null;
                 return;
@@ -157,40 +160,63 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>Plans one step higher (from the ground, the takeoff).</summary>
-        internal static void Raise() => Act("higher", () => { plan?.Raise(); return null; });
+        internal static void Raise() => Act("higher", () => { plan.Raise(); return null; });
 
         /// <summary>Plans one step lower.</summary>
-        internal static void Lower() => Act("lower", () => { plan?.Lower(); return null; });
+        internal static void Lower() => Act("lower", () => { plan.Lower(); return null; });
 
         /// <summary>Discards the plan; nothing in the game changes.</summary>
-        internal static void Cancel() => Act("cancel", () => plan != null && plan.Cancel() ? unit.CharacterName + ": order cancelled; nothing changed." : null);
+        internal static void Cancel() => Act("cancel", () => plan.Cancel() ? unit.CharacterName + ": order cancelled; nothing changed." : null);
 
-        /// <summary>Carries the planned order out; a refusal keeps the plan, so the player can change or cancel it.</summary>
+        /// <summary>
+        /// Carries the planned order out, from the altitude it was planned at; a refusal keeps the plan, so the player can
+        /// change or cancel it.
+        /// </summary>
         internal static void Confirm() => Act("confirm", () =>
         {
-            if (plan == null || !plan.Pending) return null;
-            ControlResult result = FlightApi.ExecuteTo(unit, plan.Target);
+            if (!plan.Pending) return null;
+            ControlResult result = FlightApi.ExecuteTo(unit, plan.Target, plan.Basis);
             if (result.Accepted) plan.Cancel();
             return unit.CharacterName + ": " + FlightInput.Describe(result);
         });
 
-        /// <summary>Lands the character (its cost shown beside the button).</summary>
+        /// <summary>Lands the character (its cost shown beside the button), from the altitude the panel showed.</summary>
         internal static void Land() => Act("land", () =>
         {
-            ControlResult result = FlightApi.ExecuteTo(unit, null);
-            if (result.Accepted) plan?.Cancel();
+            ControlResult result = FlightApi.ExecuteTo(unit, null, plan.Basis);
+            if (result.Accepted) plan.Cancel();
             return unit.CharacterName + ": " + FlightInput.Describe(result);
         });
+
+        /// <summary>
+        /// Why a click cannot act on what the panel showed (the game left ordinary play, the selection changed, or the
+        /// character's altitude changed since the last refresh); null when it can. A changed altitude discards the plan.
+        /// </summary>
+        private static string Stale()
+        {
+            if (FlightApi.Controls == null || plan == null || !FlightInput.InOrdinaryPlay()) return "flight orders are not available now";
+            if (!ReferenceEquals(Choose(), unit)) return "the selection changed; check the panel again";
+            if (plan.Follow(unit.UniqueId, FlightApi.OwnedAltitude(unit))) return "the character's height changed; the order was discarded";
+            return null;
+        }
 
         private static void Act(string button, Func<string> action)
         {
             if (!Visible || unit == null) return;
             string message;
-            try { message = action(); }
-            catch (Exception exception)
+            string stale = Stale();
+            if (stale != null)
             {
-                message = "Flight panel action failed: " + exception.Message;
-                Main.Log("Flight panel " + button + " failed: " + exception);
+                message = "Flight: " + stale + ".";
+            }
+            else
+            {
+                try { message = action(); }
+                catch (Exception exception)
+                {
+                    message = "Flight panel action failed: " + exception.Message;
+                    Main.Log("Flight panel " + button + " failed: " + exception);
+                }
             }
 
             Actions.Add(button + (message == null ? "" : ": " + message));
@@ -238,23 +264,24 @@ namespace KingmakerFlight.Native
             scaler.matchWidthOrHeight = 1f;
             root.AddComponent<GraphicRaycaster>();
 
-            const int rows = 9;
-            float height = Margin * 2f + rows * RowHeight + 4f;
+            float height = Margin * 2f + 6f * RowHeight + 3f * TallRowHeight + 22f;
             GameObject panel = Child(root, "Background", new Vector2(12f, -290f), new Vector2(Width, height));
             var image = panel.AddComponent<Image>();
             image.color = Background;
             image.raycastTarget = true; // the whole panel is interface: a click on it never reaches the world
 
             float y = -Margin;
-            Text Line(string key, FontStyle style = FontStyle.Normal)
+            // Every line wraps inside the panel and is cut at its row, so no text ever extends past the raycast background
+            // (Codex round 1: overflowing text was not interface, and a click on it reached the world).
+            Text Line(string key, FontStyle style = FontStyle.Normal, float rowHeight = RowHeight)
             {
-                Text text = Label(panel, key, font, new Vector2(Margin, y), new Vector2(Width - 2f * Margin, RowHeight), style);
-                y -= RowHeight;
+                Text text = Label(panel, key, font, new Vector2(Margin, y), new Vector2(Width - 2f * Margin, rowHeight), style);
+                y -= rowHeight;
                 return text;
             }
 
             title = Line("Title", FontStyle.Bold);
-            state = Line("State");
+            state = Line("State", FontStyle.Normal, TallRowHeight);
             float buttonY = y - 2f;
             float half = (Width - 3f * Margin) / 2f;
             raise = MakeButton(panel, "higher", font, new Vector2(Margin, buttonY), new Vector2(half, RowHeight), "Take off", Raise);
@@ -262,14 +289,14 @@ namespace KingmakerFlight.Native
             lower = MakeButton(panel, "lower", font, new Vector2(2f * Margin + half, buttonY), new Vector2(half, RowHeight), "Lower -1 m", Lower);
             y = buttonY - RowHeight - 6f;
             order = Line("Order");
-            cost = Line("Cost");
+            cost = Line("Cost", FontStyle.Normal, TallRowHeight);
             float confirmY = y - 2f;
             confirm = MakeButton(panel, "confirm", font, new Vector2(Margin, confirmY), new Vector2(half, RowHeight), "Confirm", Confirm);
             cancel = MakeButton(panel, "cancel", font, new Vector2(2f * Margin + half, confirmY), new Vector2(half, RowHeight), "Cancel", Cancel);
             y = confirmY - RowHeight - 6f;
             land = MakeButton(panel, "land", font, new Vector2(Margin, y), new Vector2(half, RowHeight), "Land", Land);
             y -= RowHeight + 2f;
-            landCost = Line("LandCost");
+            landCost = Line("LandCost", FontStyle.Normal, TallRowHeight);
             root.SetActive(false);
         }
 
@@ -289,11 +316,12 @@ namespace KingmakerFlight.Native
         {
             var text = Child(parent, name, topLeft, size).AddComponent<Text>();
             text.font = font;
-            text.fontSize = 16;
+            text.fontSize = 15;
             text.fontStyle = style;
             text.color = TextColour;
             text.alignment = TextAnchor.MiddleLeft;
-            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            text.verticalOverflow = VerticalWrapMode.Truncate;
             text.raycastTarget = false;
             return text;
         }

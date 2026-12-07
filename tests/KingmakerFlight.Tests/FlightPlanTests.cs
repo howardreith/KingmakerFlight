@@ -24,6 +24,9 @@ namespace KingmakerFlight.Tests
             public string Name;
             public Func<FlightControls, FakeBody, FakeBudget, ControlContext> Arrange;
             public float? Target;
+
+            /// <summary>Whether the flight source is still active (the controller's source check), for source cases.</summary>
+            public bool[] SourceActive;
         }
 
         private static IEnumerable<Case> Cases()
@@ -57,6 +60,16 @@ namespace KingmakerFlight.Tests
             yield return new Case { Name = "land beyond the movement left", Arrange = (c, b, g) => { TakeOff(c, b, g, 6f); g.Remaining = 1f; return Turn(g); }, Target = null };
             yield return new Case { Name = "land on another unit's turn", Arrange = (c, b, g) => { TakeOff(c, b, g, 3f); g.ActingId = "kobold"; return Turn(g); }, Target = null };
             yield return new Case { Name = "land when grounded", Arrange = (c, b, g) => Out(), Target = null };
+            // The controller's own checks for a held flight, read by the quote (Codex round 1).
+            yield return new Case { Name = "climb while a native writer acts", Arrange = (c, b, g) => { TakeOff(c, b, g, 3f); b.NativeWriterActive = true; return Out(); }, Target = 4f };
+            yield return new Case { Name = "land while a native writer acts", Arrange = (c, b, g) => { TakeOff(c, b, g, 3f); b.NativeWriterActive = true; return Out(); }, Target = null };
+            yield return new Case { Name = "climb over another writer's height", Arrange = (c, b, g) => { TakeOff(c, b, g, 3f); b.NativeHeight = 7f; return Out(); }, Target = 4f };
+            yield return new Case { Name = "land over another writer's height", Arrange = (c, b, g) => { TakeOff(c, b, g, 3f); b.NativeHeight = 7f; return Out(); }, Target = null };
+            var climbSource = new[] { true };
+            yield return new Case { Name = "climb after the source ended", SourceActive = climbSource, Arrange = (c, b, g) => { TakeOff(c, b, g, 3f); climbSource[0] = false; return Out(); }, Target = 4f };
+            var landSource = new[] { true };
+            yield return new Case { Name = "land after the source ended", SourceActive = landSource, Arrange = (c, b, g) => { TakeOff(c, b, g, 3f); landSource[0] = false; return Out(); }, Target = null };
+            yield return new Case { Name = "takeoff on a source that has ended", SourceActive = new[] { false }, Arrange = (c, b, g) => Out(), Target = 3f };
         }
 
         public static void AQuoteIsTheOrdersOwnDecisionAndChangesNothing()
@@ -65,6 +78,12 @@ namespace KingmakerFlight.Tests
             foreach (Case item in Cases())
             {
                 FlightControls controls = NewControls();
+                if (item.SourceActive != null)
+                {
+                    bool[] active = item.SourceActive;
+                    controls.Controller.SourceStillActive = (b, s) => active[0];
+                }
+
                 var body = new FakeBody("valerie");
                 var budget = new FakeBudget();
                 ControlContext context = item.Arrange(controls, body, budget);
@@ -93,7 +112,7 @@ namespace KingmakerFlight.Tests
                 }
             }
 
-            Assert.True(allowed == 7 && refused == 15, "every case decided as expected: " + allowed + " allowed, " + refused + " refused");
+            Assert.True(allowed == 7 && refused == 22, "every case decided as expected: " + allowed + " allowed, " + refused + " refused");
         }
 
         public static void AQuotedTurnBasedOrderShowsItsCostAndTheMovementLeft()
@@ -115,6 +134,32 @@ namespace KingmakerFlight.Tests
             Assert.True(!tooFar.Allowed, "refused beyond the movement left");
             Assert.Contains("not enough movement left", FlightPanelText.Cost(tooFar), "refusal shown");
             Assert.Equal("Free out of combat.", FlightPanelText.Cost(controls.Quote(body, 5f, Out())), "free out of combat");
+        }
+
+        public static void AnEarlierRefusalIsQuotedWithoutReadingOrShowingACost()
+        {
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f };
+            FlightQuote wingless = controls.Quote(body, 3f, Turn(budget, null));
+            Assert.Equal(FlightControls.NoSource, wingless.Refusal, "the missing source is the refusal");
+            Assert.True(!wingless.Charged && wingless.CostSeconds == 0f && wingless.RemainingSeconds == 0f, "no cost read or shown before it");
+            controls.ExecuteTo(body, 3f, Out());
+            FlightQuote same = controls.Quote(body, 3f, Turn(budget));
+            Assert.True(!same.Charged && same.Refusal.StartsWith("already flying at 3.0 m"), "the same altitude is refused before any cost: " + same.Refusal);
+        }
+
+        public static void APreviewSourceIsAcceptedByTheQuoteAndBoundOnlyByTheCommand()
+        {
+            FlightControls controls = NewControls();
+            int checks = 0;
+            controls.Controller.SourceStillActive = (b, s) => { checks++; return s == Wings; };
+            var body = new FakeBody("valerie");
+            FlightQuote quote = controls.Quote(body, 3f, Out(FlightController.PreviewSource));
+            Assert.True(quote.Allowed, "a seen, unbound source quotes the takeoff: " + quote.Refusal);
+            Assert.Equal(0, checks, "the quote did not check an unbound source");
+            ControlResult result = controls.ExecuteTo(body, 3f, Out());
+            Assert.True(result.Accepted && checks > 0, "the command bound and checked the exact source");
         }
 
         public static void ExecuteToTakesOffToTheChosenAltitudeAndChargesItsHeight()

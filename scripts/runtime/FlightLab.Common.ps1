@@ -1763,6 +1763,21 @@ $script:RequiredChecks = @{
         'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m is observed' = 1
         'hover: the landing clip opens on the hover stance (applied, knees bent, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance' = 1; 'hover: the six review clips were recorded' = 1
     }
+    's04-ui-panel-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'ui panel: hidden for the selected flyer before it has Wings' = 1
+        'ui panel: discovered: with Wings on, the panel shows the selected flyer, says it can fly and offers Take off' = 1
+        'ui panel: Take off planned a takeoff to 3.0 m, free out of combat, and changed nothing' = 1; 'ui panel: Confirm took off to the planned 3.0 m' = 1
+        'ui panel: Cancel discarded a planned climb to 5.0 m and changed nothing' = 1
+        'ui panel combat setup: native turn-based combat on the flyer''s turn, at 3.0 m' = 1
+        'ui panel combat: a planned climb beyond the movement left is shown refused with the reason, and Confirm refuses it, spending nothing' = 1
+        'ui panel combat: Lower recovered an affordable climb, and Confirm spent exactly the quoted movement' = 1
+        'ui panel combat: Land, with its cost shown, landed the flyer and spent exactly the quoted movement' = 1
+        'ui panel: after landing the panel shows the grounded flyer again' = 1
+        'ui panel: every click was a mouse message posted to the game window and received by its own button' = 1
+        'ui panel: no click on the panel issued a move order or moved the flyer' = 1
+    }
     's03-hover-unload' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'hover unload setup: the flyer took off on its Wings (override off, flight bound to the Red Wings instance) and the stance is posed' = 1
@@ -1991,7 +2006,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -like 's02-*' -or $Scenario -like 's03-*') {
+        elseif ($Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*') {
             # S02 encounter and S03 source/hover scenarios: their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).

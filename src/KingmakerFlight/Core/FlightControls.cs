@@ -162,7 +162,7 @@ namespace KingmakerFlight.Core
 
         public float Step { get; }
 
-        private const string EndedByAnotherEffect = "another effect holds the unit's height; flight control has ended";
+        private const string EndedByAnotherEffect = FlightController.AnotherEffectEnded;
 
         /// <summary>The refusal of a takeoff without an active flight source.</summary>
         public const string NoSource = "no flight source: this character needs active wings to fly";
@@ -308,21 +308,42 @@ namespace KingmakerFlight.Core
                 return quote;
             }
 
-            float metres = !target.HasValue ? current.GetValueOrDefault() : Math.Abs(target.Value - current.GetValueOrDefault());
-            quote.Metres = metres;
-            if (context.Mode == CombatMode.TurnBased && context.Budget != null && context.Budget.IsActing(body.Id))
+            quote.Metres = !target.HasValue ? current.GetValueOrDefault() : Math.Abs(target.Value - current.GetValueOrDefault());
+            // The command's earlier refusals come first, before any budget is read.
+            string early = !target.HasValue ? LandRefusal(body, current) : ChangeRefusal(current, target.Value, context);
+            if (early != null)
             {
-                quote.Charged = true;
-                quote.SpeedMetresPerSecond = context.Budget.SpeedMetresPerSecond(body.Id);
-                quote.RemainingSeconds = context.Budget.RemainingSeconds(body.Id);
-                quote.CostSeconds = CombatMovement.CostSeconds(metres, quote.SpeedMetresPerSecond);
+                quote.Refusal = early;
+                return quote;
             }
 
-            quote.Refusal = !target.HasValue ? LandRefusal(body, current, context) : ChangeRefusal(body, current, target.Value, context);
+            // The movement rule (a landing is charged only in turn-based combat), affordability and the cost shown from one
+            // reading of the budget.
+            string movement = null;
+            if (target.HasValue || context.Mode == CombatMode.TurnBased)
+            {
+                if (context.Mode == CombatMode.TurnBased && context.Budget != null && context.Budget.IsActing(body.Id))
+                {
+                    quote.Charged = true;
+                    quote.SpeedMetresPerSecond = context.Budget.SpeedMetresPerSecond(body.Id);
+                    quote.RemainingSeconds = context.Budget.RemainingSeconds(body.Id);
+                    quote.CostSeconds = CombatMovement.CostSeconds(quote.Metres, quote.SpeedMetresPerSecond);
+                    movement = CombatMovement.Affordability(quote.Metres, quote.SpeedMetresPerSecond, quote.RemainingSeconds);
+                }
+                else
+                {
+                    movement = CombatMovement.Refusal(context.Mode, context.Budget, body.Id, quote.Metres);
+                }
+            }
+
+            quote.Refusal = movement
+                ?? (!target.HasValue ? Controller.LandPrecheck(body)
+                    : current.HasValue ? Controller.AltitudePrecheck(body, target.Value)
+                    : Controller.TakeOffPrecheck(body, target.Value, context.Source));
             return quote;
         }
 
-        private string LandRefusal(IFlightBody body, float? current, ControlContext context)
+        private string LandRefusal(IFlightBody body, float? current)
         {
             if (!current.HasValue)
             {
@@ -332,21 +353,14 @@ namespace KingmakerFlight.Core
                 return "the unit's landing is still finishing";
             }
 
-            if (Controller.Busy) return FlightController.NestedCommand;
-            return context.Mode == CombatMode.TurnBased ? CombatMovement.Refusal(context.Mode, context.Budget, body.Id, current.Value) : null;
+            return Controller.Busy ? FlightController.NestedCommand : null;
         }
 
-        private string ChangeRefusal(IFlightBody body, float? current, float target, ControlContext context)
+        private static string ChangeRefusal(float? current, float target, ControlContext context)
         {
             if (!context.PartyControllable) return NotControllable;
-            if (!current.HasValue)
-            {
-                if (context.SourceRequired && context.Source == null) return NoSource;
-                return CombatMovement.Refusal(context.Mode, context.Budget, body.Id, target) ?? Controller.TakeOffPrecheck(body, target);
-            }
-
-            if (target == current.Value) return AlreadyAt(target);
-            return CombatMovement.Refusal(context.Mode, context.Budget, body.Id, target - current.Value) ?? Controller.AltitudePrecheck(body, target);
+            if (!current.HasValue) return context.SourceRequired && context.Source == null ? NoSource : null;
+            return target == current.Value ? AlreadyAt(target) : null;
         }
 
         /// <summary>
