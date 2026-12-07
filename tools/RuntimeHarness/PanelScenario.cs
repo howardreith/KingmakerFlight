@@ -457,9 +457,10 @@ namespace KingmakerFlight.RuntimeHarness
         {
             if (moveOrderCounterInstalled) return;
             moveOrderCounterInstalled = true;
-            var prefix = new HarmonyMethod(typeof(MoveOrderCounter).GetMethod(nameof(MoveOrderCounter.Prefix), BindingFlags.Static | BindingFlags.NonPublic));
+            // A postfix: Run binds the command's executor itself (Codex round 5), so it is read after Run.
+            var postfix = new HarmonyMethod(typeof(MoveOrderCounter).GetMethod(nameof(MoveOrderCounter.Postfix), BindingFlags.Static | BindingFlags.NonPublic));
             foreach (MethodInfo run in typeof(UnitCommands).GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(m => m.Name == nameof(UnitCommands.Run)))
-                harmony.Patch(run, prefix, null);
+                harmony.Patch(run, null, postfix);
         }
 
         internal static class MoveOrderCounter
@@ -471,7 +472,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             // A command whose type is a move (UnitMoveTo, UnitMoveContiniously and the like); the one-argument overload may
             // call the three-argument one, so one order can count twice: only a count of zero is relied on.
-            internal static void Prefix(UnitCommand cmd)
+            internal static void Postfix(UnitCommand cmd)
             {
                 if (cmd == null || !cmd.GetType().Name.Contains("Move")) return;
                 Count++;
