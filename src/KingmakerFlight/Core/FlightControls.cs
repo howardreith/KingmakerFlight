@@ -197,9 +197,6 @@ namespace KingmakerFlight.Core
                 // now, or on a later frame after a write that threw. A prevented descent cancels it.
                 // Issued from inside another Flight operation (another writer's hook): refused, never reported as pending.
                 if (Controller.Busy) return Result(FlightController.NestedCommand);
-                // A height that cannot be read refuses the landing before any charge is attached (Codex round 3: a charge
-                // attached before a failing read could be settled by the fault recovery while the player saw an error).
-                if (Controller.LandPrecheck(body) == FlightController.UnreadableHeight) return Result(FlightController.UnreadableHeight);
                 DescentCharge charge = null;
                 if (mode == CombatMode.TurnBased)
                 {

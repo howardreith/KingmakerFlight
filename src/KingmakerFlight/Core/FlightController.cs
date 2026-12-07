@@ -527,7 +527,8 @@ namespace KingmakerFlight.Core
         /// source check, and every command's preparation, would release the flight for free.
         /// </summary>
         public bool SourceLost(IFlightBody body) =>
-            body != null && owned.TryGetValue(body.Id, out FlightRecord record) && !record.Releasing.HasValue && (record.SourceLossLatched || SourceGone(record));
+            body != null && owned.TryGetValue(body.Id, out FlightRecord record) && !record.Releasing.HasValue && !record.ForeignWriteSeen.HasValue
+            && (record.SourceLossLatched || SourceGone(record));
 
         private static bool? HoldsOurValueNow(FlightRecord record)
         {
@@ -716,6 +717,29 @@ namespace KingmakerFlight.Core
                     charge?.Cancel();
                     TryRelease(record, record.Releasing.Value);
                     return false;
+                }
+
+                // The carrier must be readable before the charge is attached and the record marked Landed (Codex rounds 3 and
+                // 4): a landing whose height cannot be read is refused, charging nothing, and the flight stays held for the
+                // per-frame upkeep to judge. Read inside the command, so a getter hook cannot issue a nested command.
+                if (!record.PlacementPending)
+                {
+                    try { float _ = body.NativeHeight; }
+                    catch (Exception)
+                    {
+                        lost = UnreadableHeight;
+                        charge?.Cancel();
+                        return false;
+                    }
+
+                    // A hook in that read may have disabled Flight or ended the source: honoured before the charge.
+                    if (record.Releasing.HasValue)
+                    {
+                        lost = ReleasedDuring;
+                        charge?.Cancel();
+                        TryRelease(record, record.Releasing.Value);
+                        return false;
+                    }
                 }
 
                 record.Charge = charge;
