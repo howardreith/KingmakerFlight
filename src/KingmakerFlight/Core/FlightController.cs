@@ -74,6 +74,9 @@ namespace KingmakerFlight.Core
     {
         private static long nextSerial;
 
+        /// <summary>When the latched loss was seen, Flight's own ground store for this landing had already taken effect.</summary>
+        public bool LatchedAfterGroundStore { get; internal set; }
+
         /// <summary>The flight's source ended during one of Flight's own operations: consumed before this record acts again.</summary>
         public bool SourceLossLatched { get; internal set; }
 
@@ -343,6 +346,16 @@ namespace KingmakerFlight.Core
             finally { operationDepth--; }
         }
 
+        /// <summary>
+        /// A public command: refused (<paramref name="refused"/>) when issued from inside another of Flight's operations
+        /// (another writer's hook calling back into Flight), so it can never act on, or consume the latch of, a flight the
+        /// outer operation is still completing.
+        /// </summary>
+        private T Command<T>(Func<T> operation, T refused) => operationDepth > 0 ? refused : Guard(operation);
+
+        /// <summary>The refusal of a command issued from inside another Flight operation.</summary>
+        public const string NestedCommand = "another Flight operation is in progress";
+
         /// <summary>The exact IEEE-754 bits of a carrier value.</summary>
         public static int FloatBits(float value) => Bits(value);
 
@@ -378,7 +391,7 @@ namespace KingmakerFlight.Core
         public string TryTakeOff(IFlightBody body, float altitude) => TryTakeOff(body, altitude, null);
 
         /// <summary>A takeoff on a flight source (recorded on the flight; see <see cref="OnSourceLost"/>).</summary>
-        public string TryTakeOff(IFlightBody body, float altitude, string source) => Guard(() => TakeOff(body, altitude, source));
+        public string TryTakeOff(IFlightBody body, float altitude, string source) => Command(() => TakeOff(body, altitude, source), NestedCommand);
 
         private string TakeOff(IFlightBody body, float altitude, string source)
         {
@@ -411,7 +424,7 @@ namespace KingmakerFlight.Core
         public const string SourceEndedDuring = "the flight source ended during the command; the unit is released";
 
         /// <summary>Changes an owned unit's altitude within limits. Returns null on success, otherwise the refusal.</summary>
-        public string TrySetAltitude(IFlightBody body, float altitude) => Guard(() => SetAltitude(body, altitude));
+        public string TrySetAltitude(IFlightBody body, float altitude) => Command(() => SetAltitude(body, altitude), NestedCommand);
 
         private string SetAltitude(IFlightBody body, float altitude)
         {
@@ -444,7 +457,7 @@ namespace KingmakerFlight.Core
         /// settled exactly once when this controller's restore write completes, now or on a later frame after a write that
         /// threw, and cancelled if another writer takes the height or the entity goes first.
         /// </summary>
-        public bool Land(IFlightBody body, DescentCharge charge = null) => Guard(() =>
+        public bool Land(IFlightBody body, DescentCharge charge = null) => Command(() =>
         {
             if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return false;
             if (record.SourceLossLatched)
@@ -455,7 +468,7 @@ namespace KingmakerFlight.Core
 
             record.Charge = charge;
             return Release(record, ReleaseReason.Landed) == ReleaseOutcome.Restored;
-        });
+        }, false);
 
         /// <summary>
         /// Releases one owned unit for the given reason (for example its flight source ended): restores its carrier and
@@ -482,6 +495,10 @@ namespace KingmakerFlight.Core
             if (operationDepth > 0)
             {
                 record.SourceLossLatched = true;
+                // Whether Flight's own ground store had already taken effect when the loss was seen (a paid landing then
+                // stays paid); an unreadable carrier counts as not.
+                bool? stored = GroundStoreTookEffect(record);
+                record.LatchedAfterGroundStore = stored == true || record.PlacementPending;
                 return true;
             }
 
@@ -518,11 +535,11 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>Per-frame upkeep: finishes pending releases, drops vanished units and yields to foreign writers.</summary>
-        public void Tick() => Guard(() =>
+        public void Tick() => Command(() =>
         {
             TickRecords();
             return true;
-        });
+        }, false);
 
         private void TickRecords()
         {
@@ -567,7 +584,7 @@ namespace KingmakerFlight.Core
         /// Releases every owned unit (disable, unload, area change, fault). Each record is handled independently; returns
         /// how many could not be completed now (their records stay, and later ticks retry them).
         /// </summary>
-        public int ReleaseAll(ReleaseReason reason) => Guard(() =>
+        public int ReleaseAll(ReleaseReason reason) => Command(() =>
         {
             int unresolved = 0;
             foreach (FlightRecord record in Snapshot())
@@ -576,7 +593,7 @@ namespace KingmakerFlight.Core
             }
 
             return unresolved;
-        });
+        }, owned.Count);
 
         /// <summary>
         /// One record's release, isolated from the others: a fault (for example a carrier read that throws) leaves the
@@ -738,6 +755,20 @@ namespace KingmakerFlight.Core
                 record.UnknownWrite = null;
                 record.ObservedBeforeRestore = null;
                 record.PlacementPending = true;
+                if (record.SourceLossLatched)
+                {
+                    // The source was lost during this very restore write: the landing stays paid only if Flight's ground store
+                    // had already taken effect when the loss was seen; otherwise it is the free SourceLost release.
+                    record.SourceLossLatched = false;
+                    record.Source = null;
+                    if (reason == ReleaseReason.Landed && !record.LatchedAfterGroundStore)
+                    {
+                        record.Charge?.Cancel();
+                        reason = ReleaseReason.SourceLost;
+                        record.Releasing = reason;
+                    }
+                }
+
                 SettleCharge(record); // the descent is achieved: Flight's own ground write took effect
             }
 

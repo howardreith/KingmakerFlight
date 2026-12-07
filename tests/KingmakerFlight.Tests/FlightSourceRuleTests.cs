@@ -318,6 +318,72 @@ namespace KingmakerFlight.Tests
             Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the latched loss still ended the flight");
         }
 
+        public static void AReentrantCommandFromAHookCannotEndTheOuterTakeoffsFlight()
+        {
+            // Codex round 11: a placement hook loses the Wings and issues another Flight command for the same unit.
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            string nested = null;
+            bool armed = true;
+            body.OnPlace = () =>
+            {
+                if (!armed) return;
+                armed = false;
+                controls.OnSourceCheck((unit, source) => false);
+                nested = controls.Controller.TrySetAltitude(body, 4f);
+            };
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            Assert.Equal(FlightController.NestedCommand, nested, "the nested command is refused");
+            Assert.True(!takeoff.Accepted, "the outer takeoff resolves the loss and is refused: " + takeoff);
+            Assert.Equal(0, budget.Spent.Count, "nothing charged");
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "released onto the ground");
+        }
+
+        public static void ASourceCheckInsideAPaidLandingsPlacementKeepsItLandedWithOneCharge()
+        {
+            var events = new List<FlightEvent>();
+            FlightControls controls = NewControls(events);
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            bool armed = true;
+            body.OnPlace = () =>
+            {
+                if (!armed || body.NativeHeight != 0f) return; // the landing's placement, after its ground store
+                armed = false;
+                controls.OnSourceCheck((unit, source) => false);
+            };
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "landed");
+            Assert.Equal(DescentChargeState.Settled, land.Charge.State, "charged");
+            Assert.Equal(2, budget.Spent.Count, "exactly once for the landing");
+            Assert.True(events.Exists(e => e.Detail != null && e.Detail.EndsWith("Landed")), "a Landed release");
+        }
+
+        public static void ALossSeenBeforeARetrysGroundStoreMakesTheLandingFree()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.FailWrites = 1; // the first restore throws before storing
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            bool armed = true;
+            System.Action<string, float> observe = body.SetterHook;
+            body.SetterHook = (id, metres) =>
+            {
+                observe(id, metres);
+                if (armed && metres == 0f) { armed = false; controls.OnSourceCheck((unit, source) => false); } // a setter prefix of the retry
+            };
+            controls.Controller.Tick();
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the release completes");
+            Assert.Equal(DescentChargeState.Cancelled, land.Charge.State, "free: the store had not taken effect when the loss was seen");
+            Assert.Equal(1, budget.Spent.Count, "only the takeoff charged");
+        }
+
         public static void AnAchievedPaidLandingStaysLandedWhenTheSourceEndsDuringItsPlacement()
         {
             var events = new List<FlightEvent>();
