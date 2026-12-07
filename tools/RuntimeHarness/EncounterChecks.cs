@@ -10,6 +10,9 @@ namespace KingmakerFlight.RuntimeHarness
         public string InitiatorId;
         public string TargetId;
 
+        /// <summary>The rule came from a command the observer identified as the issued one (null when nobody asked).</summary>
+        public bool? FromIssuedCommand;
+
         /// <summary>The weapon's kind; null when the event carried no weapon (an incomplete record).</summary>
         public bool? Ranged;
 

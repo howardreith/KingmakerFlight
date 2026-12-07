@@ -106,6 +106,18 @@ namespace KingmakerFlight.Tests
             Assert.Equal(HoverPose.ThighForwardDegrees, HoverPose.ThighForwardAt(0f, 0.45f, 0.45f), "equal legs keep the relaxed tilt");
         }
 
+        public static void OnlyExactlyUniformPositiveScalesAreAccepted()
+        {
+            Assert.True(HoverPose.IsUniformScale(1f, 1f, 1f) && HoverPose.IsUniformScale(100f, 100f, 100.005f), "uniform within noise");
+            Assert.True(!HoverPose.IsUniformScale(1f, 1.009f, 1f), "a 0.9% stretch is refused");
+            Assert.True(!HoverPose.IsUniformScale(1f, 1f, -1f), "a mirrored axis is refused");
+            Assert.True(!HoverPose.IsUniformScale(0f, 0f, 0f), "a zero scale is refused");
+            // Codex round 11: eight ancestors each within the old 1% tolerance accumulated a 7.4% stretch; now each is refused.
+            float stretch = 1f;
+            for (int i = 0; i < 8; i++) { Assert.True(!HoverPose.IsUniformScale(1f, 1.009f, 1f), "level " + i); stretch *= 1.009f; }
+            Assert.True(stretch > 1.07f, "the accumulated stretch the old tolerance allowed");
+        }
+
         public static void FoldingRaisesTheFeet()
         {
             var hip = new PoseVector(0.1f, 2f, 0f);

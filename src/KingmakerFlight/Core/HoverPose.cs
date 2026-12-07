@@ -136,6 +136,17 @@ namespace KingmakerFlight.Core
             return high;
         }
 
+        /// <summary>
+        /// A local scale the rigid leg aim can use: every axis positive and equal to within floating-point noise (1e-4
+        /// relative), so even many ancestors together leave no measurable stretch, shear or mirror.
+        /// </summary>
+        public static bool IsUniformScale(float x, float y, float z)
+        {
+            if (!(x > 0f && y > 0f && z > 0f)) return false;
+            float max = Math.Max(x, Math.Max(y, z)), min = Math.Min(x, Math.Min(y, z));
+            return (max - min) <= 1e-4f * max;
+        }
+
         /// <summary>The blend weight of the stance a given time after takeoff (0 to 1).</summary>
         public static float Weight(float secondsAirborne) =>
             secondsAirborne <= 0f ? 0f : secondsAirborne >= BlendInSeconds ? 1f : secondsAirborne / BlendInSeconds;

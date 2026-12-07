@@ -234,7 +234,10 @@ namespace KingmakerFlight.RuntimeHarness
             var attack = new List<JObject>();
             int rulesBefore = attackLog.Records.Count;
             var command = new UnitAttack(target);
-            Func<int> rulesSoFar = () => attackLog.Records.Skip(rulesBefore).Count(r => r.InitiatorId == flyer.UniqueId && r.TargetId == target.UniqueId);
+            // A rule is the issued attack's only when it is not an attack of opportunity and the issued command was running
+            // on the flyer as it fired.
+            attackLog.FromIssued = evt => !evt.IsAttackOfOpportunity && evt.Initiator == flyer && command.IsStarted && !command.IsFinished && flyer.Commands.Raw.Contains(command);
+            Func<int> rulesSoFar = () => attackLog.Records.Skip(rulesBefore).Count(r => r.InitiatorId == flyer.UniqueId && r.TargetId == target.UniqueId && r.FromIssuedCommand == true);
             // Each sample says whether the attack had started and whether its rule (the strike) had fired when it was captured.
             Action<JObject> phase = x =>
             {
@@ -280,7 +283,8 @@ namespace KingmakerFlight.RuntimeHarness
             attackSummary["mechanicsDistance"] = rules.FirstOrDefault()?.MechanicsDistance;
             stages.Add(new JObject { ["label"] = "hover-attack", ["summary"] = attackSummary });
             Check("hover combat: the flyer's attack at 0.5 m is observed with its rule while the legs keep the stance (credit bounded to the issued command: its only rule, the pre-rule command frames and the first frame captured after the rule while it ran; this command's recorded result is in the summary)",
-                command.IsFinished && command.IsStarted && rules.Count == 1 && credit.Credited, attackSummary);
+                command.IsFinished && command.IsStarted && rules.Count == 1 && rules[0].FromIssuedCommand == true && credit.Credited
+                && attackSummary["credited_footTurnSpreadDegrees"] != null && (float)attackSummary["credited_footTurnSpreadDegrees"] < 10f, attackSummary);
             yield return EndTurn(turn);
 
             // The landing, recorded: back to the grounded stance.

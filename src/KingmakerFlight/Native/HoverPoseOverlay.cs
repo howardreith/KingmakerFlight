@@ -369,6 +369,7 @@ namespace KingmakerFlight.Native
                 if (Unsupported != null) return null;
                 if (Pelvis == null || !Pelvis.gameObject.activeInHierarchy || Pelvis == avatar || !Pelvis.IsChildOf(avatar)) return "the Pelvis left the avatar";
                 if (!LegValid(Left, Pelvis) || !LegValid(Right, Pelvis)) return "a leg chain broke";
+                if (!Disjoint(Left, Right)) return "the leg chains overlap";
                 string physics = LegPhysics(Left, Right, out string colliders);
                 LegColliders = colliders;
                 return physics == null ? null : "physics in a leg (" + physics + ")";
@@ -402,7 +403,7 @@ namespace KingmakerFlight.Native
                 }
 
                 Leg left = BuildLeg(rig.Avatar, pelvis, "L_", view.transform), right = BuildLeg(rig.Avatar, pelvis, "R_", view.transform);
-                if (left == null || right == null)
+                if (left == null || right == null || !Disjoint(left, right))
                 {
                     rig.Unsupported = "the avatar has no unique, active, uniformly scaled L_/R_Up_leg, L_/R_leg and L_/R_foot chains under its Pelvis";
                     return rig;
@@ -489,9 +490,7 @@ namespace KingmakerFlight.Native
             private static bool UniformLocal(Transform t)
             {
                 Vector3 s = t.localScale;
-                if (s.x <= 0f || s.y <= 0f || s.z <= 0f) return false; // a mirrored axis would turn the aim backwards
-                float max = Math.Max(s.x, Math.Max(s.y, s.z)), min = Math.Min(s.x, Math.Min(s.y, s.z));
-                return min > 1e-4f && (max - min) <= 0.01f * max;
+                return HoverPose.IsUniformScale(s.x, s.y, s.z);
             }
 
             /// <summary>The transform's world scale is uniform to 1% (no stretch or shear the rigid aim would distort).</summary>
@@ -501,6 +500,10 @@ namespace KingmakerFlight.Native
                 float max = Math.Max(Math.Abs(s.x), Math.Max(Math.Abs(s.y), Math.Abs(s.z))), min = Math.Min(Math.Abs(s.x), Math.Min(Math.Abs(s.y), Math.Abs(s.z)));
                 return min > 1e-4f && (max - min) <= 0.01f * max;
             }
+
+            /// <summary>Neither leg lies inside the other (posing one must not move the other's hip).</summary>
+            private static bool Disjoint(Leg left, Leg right) =>
+                !left.Thigh.Transform.IsChildOf(right.Thigh.Transform) && !right.Thigh.Transform.IsChildOf(left.Thigh.Transform);
 
             private static bool AttachedToBody(Component collider)
             {

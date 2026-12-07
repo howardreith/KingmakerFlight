@@ -55,6 +55,9 @@ namespace KingmakerFlight.RuntimeHarness
             /// <summary>Events received, counted before any read.</summary>
             public int Received { get; private set; }
 
+            /// <summary>Optional: whether a rule comes from the command the scenario issued (recorded per rule).</summary>
+            public Func<RuleAttackWithWeapon, bool> FromIssued;
+
             public void OnEventAboutToTrigger(RuleAttackWithWeapon evt)
             {
             }
@@ -87,6 +90,7 @@ namespace KingmakerFlight.RuntimeHarness
                 float? targetViewY = reads.Read("targetViewY", () => target?.View != null ? target.View.transform.position.y : (float?)null);
                 string initiatorName = reads.Read("initiatorName", () => initiator?.CharacterName);
                 string targetName = reads.Read("targetName", () => target?.CharacterName);
+                if (FromIssued != null) record.FromIssuedCommand = reads.Read("fromIssued", () => (bool?)FromIssued(evt));
                 record.ObservationError = reads.Errors;
                 Records.Add(record);
                 Attacks.Add(new JObject
