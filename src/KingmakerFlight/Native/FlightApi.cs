@@ -49,6 +49,7 @@ namespace KingmakerFlight.Native
             {
                 Controller = new FlightController(limits);
                 Controller.Changed += Record;
+                Controller.SourceStillActive = (body, source) => body is UnitFlightBody unit && FlightSourceRegistry.IsActive(unit.Unit, source);
                 Controls = new FlightControls(Controller, takeoffAltitude, step);
             }
 
@@ -73,6 +74,8 @@ namespace KingmakerFlight.Native
         /// <summary>Tears down after a final release attempt; refused (false) while any release is still pending.</summary>
         internal static bool Shutdown()
         {
+            // Never from inside one of Flight's own operations (another writer's hook): refused until it unwinds.
+            if (Controller != null && Controller.Busy) return false;
             if (ReleaseAll(ReleaseReason.Unloaded) > 0) return false;
             // The stance's own cleanup runs in LateUpdate, which a destroyed host never reaches (and a paused or culled
             // animator need not tick again): restore the still-owned leg rotations and forget every rig now.

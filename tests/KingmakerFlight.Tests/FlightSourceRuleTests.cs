@@ -489,6 +489,41 @@ namespace KingmakerFlight.Tests
             Assert.True(nested.HasValue && !nested.Value.Accepted && !nested.Value.Pending, "the nested landing is refused: " + nested);
         }
 
+        public static void ATakeoffWhoseSourceEndsDuringItsPreparationIsRefusedBeforeAnyWrite()
+        {
+            // Codex round 14: a preparation getter loses the exact Wings the takeoff was granted for.
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            bool wingsActive = true;
+            controls.Controller.SourceStillActive = (b, source) => wingsActive;
+            int writes = body.Writes;
+            bool armed = true;
+            body.OnRead = () => { if (armed) { armed = false; wingsActive = false; } };
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            Assert.True(!takeoff.Accepted, "refused: " + takeoff);
+            Assert.Equal(writes, body.Writes, "nothing written");
+            Assert.Equal(0, budget.Spent.Count, "nothing charged");
+            Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "nothing airborne");
+        }
+
+        public static void AGetterHooksGroundWriteDuringTheRetryIsNotTakenAsFlightsStore()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            body.FailWrites = 1; // the restore throws before storing
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget, Wings));
+            bool armed = true;
+            body.OnRead = () => { if (armed) { armed = false; body.HookedAssignment(0f); } }; // another writer, inside the read
+            controls.OnSourceCheck((unit, source) => false);
+            controls.Controller.Tick();
+            Assert.Equal(1, budget.Spent.Count, "not charged for another writer's descent");
+            Assert.True(land.Charge.State != DescentChargeState.Settled, "not settled: " + land.Charge.State);
+            Assert.Equal(0, controls.Controller.OwnedCount, "relinquished");
+        }
+
         public static void AnAchievedPaidLandingStaysLandedWhenTheSourceEndsDuringItsPlacement()
         {
             var events = new List<FlightEvent>();
