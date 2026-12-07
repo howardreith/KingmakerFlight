@@ -43,25 +43,27 @@ unsupported.
 
 ## Native evidence
 
-The runs below are on product DLL `c8499b73…`, built from `b6688f1` (with #7's corrections merged). Every run was in the isolated copy, with a clean
+The runs below are on product DLL `83647556…`, built from `56f827b` (with #7's corrections merged). Every run was in the isolated copy, with a clean
 verdict.
 
-**`20261207T041556Z-s03-hover-open`: 16/16, ThornRiverCamp at the qualified open spot.**
+**`20261207T064307Z-s03-hover-open`: 16/16, ThornRiverCamp at the qualified open spot.**
 - **Setup:** the flyer is a Human Fighter with the vanilla `FeatureWingsDraconicRed`, granted in the isolated copy.
 - **Measurements:** every credited frame carries the rig's own same-frame stamp, and each clip's per-frame record is
   saved beside it in the run's evidence.
+- **Takeoff blend:** from the last grounded frame, 38 consecutive frames over 1 s. The rig's own weight, applied on each
+  sampled frame, rose from 0 through intermediate values to 1. The legs turned at most 2.9° between frames.
 
 | Phase | Foot bones above the surface beneath the unit | Knee bend | Feet relative to hips | Leg movement |
 |---|---|---|---|---|
-| Grounded idle | 0.098 m | — | — | — |
-| Hover idle at 0.5 m, stance on | 0.637–0.655 m | 45° | trailing by 0.111 m | feet from hips 0.0 m; leg bones and feet turn 0.0° |
-| Hover idle at 0.5 m, stance off | 0.597–0.601 m | 7° or more | 0.081 m ahead | feet from hips 0.10 m; leg bones turn up to 13° |
-| Travel 2.98 m away from the camera and 2.98 m back (to 0.005 m), 27 and 28 frames while moving | 0.55–0.65 m, each direction | 45° | trailing | feet from hips at most 1.4 cm; leg roll at most 2.4°; feet 0.0°: no walk cycle |
-| Attack, side-on, at 0.5 m (all 20 frames captured while the issued attack ran, follow-through included, with the stance held on each; one rule, matched to the issued attack under the fixture's conditions (not an attack of opportunity; the issued attack the flyer's only attack command, and running; nothing else issued), a hit, with the flyer at 0.50 m as it began and as it resolved; the command's recorded result `Interrupt`) | 0.46–0.56 m | 45° or more (legs fold in the lunge) | trailing | feet 0.0° |
-| After landing | 0.099–0.100 m | — | not trailing | stance released (`not posed`) |
+| Grounded idle | 0.094–0.120 m | — | — | — |
+| Hover idle at 0.5 m, stance on | 0.649–0.653 m | 45° | trailing by 0.111 m | feet from hips 0.0 m; leg bones and feet turn 0.0° |
+| Hover idle at 0.5 m, stance off | 0.601 m | 17° or more | 0.085 m ahead | feet from hips 0.9 cm; leg bones turn up to 2° (the idle's own motion varies between runs) |
+| Travel 2.95 m away from the camera and 2.96 m back (to 0.003 m), 31 and 32 frames while moving | 0.55–0.65 m, each direction | 45° | trailing | feet from hips at most 1.4 cm; leg roll at most 2.4°; feet 0.0°: no walk cycle |
+| Attack, side-on, at 0.5 m (all 21 frames captured while the issued attack ran, follow-through included, with the stance held on each; one rule, matched to the issued attack under the fixture's conditions (not an attack of opportunity; the issued attack the flyer's only attack command, and running; nothing else issued), a hit, with the flyer at 0.50 m as it began and as it resolved; the command's recorded result `Interrupt`) | 0.45–0.56 m | 45° or more (legs fold in the lunge) | trailing | feet 0.0° |
+| After landing | 0.100–0.101 m | — | leading foot 0.31 m ahead, the other 0.29 m back (the game's combat-ready stance) | stance released (`not posed`); all six leg bones hold the animator's own rotations at the end of each of 5 frames (and differed from them on each of 3 hovering frames) |
 
 Mechanics with the stance on and off:
-- **Stance state:** this flyer's own rig is posed, owns its leg rotations, and advances (50 frames) while on. While
+- **Stance state:** this flyer's own rig is posed, owns its leg rotations, and advances (58 frames) while on. While
   off it is frozen, with nothing owned. Ownership is read at the end of the frame.
 - **Height and position:** entity and view positions identical, and the carrier's exact bits identical (the marked
   0.5 m value).
@@ -69,7 +71,7 @@ Mechanics with the stance on and off:
 - **Movement:** a 1 m climb charged 0.492 s both ways, by the product and by the engine's own move cooldown.
 - **Attack:** the window's only attack rule, a hit. This command's recorded result was `Interrupt`.
 
-**`20261207T041738Z-s03-hover-unload`: 5/5.** The flyer's animators were disabled. A controlled animator set known leg
+**`20261207T064440Z-s03-hover-unload`: 5/5.** The flyer's animators were disabled. A controlled animator set known leg
 rotations just before the stance every frame. At the end of a frame:
 - all six written bones (thighs, lower legs, feet) differed from the known rotations and were owned by the stance;
 - one lower leg was then changed by "another writer";
@@ -90,11 +92,14 @@ Earlier runs on this PR record the problems found on the way:
 - the feet still turning 25° in travel with the pelvis's sway, before the reference was held in the character's frame
   (`224607Z`);
 - a dispel-attempt cap too low for four failed rolls, an "active move" tag that never set, and a pelvis-relative
-  walk measure that counted the pelvis's sway (`20261207T001543Z`, `001647Z`, `002531Z`).
+  walk measure that counted the pelvis's sway (`20261207T001543Z`, `001647Z`, `002531Z`);
+- a landing check that required the rearmost grounded foot within 5 cm of the hip, which the game's own combat-ready
+  stance does not meet (`20261207T062732Z`, `063539Z`: 0.28 m back with the stance off, both feet on the floor). It
+  now requires both feet at the floor and the six rotations back at the animator's own values.
 
 ## Review clips
 
-From run `20261207T041556Z`, in `docs/evidence/s03/`. Each is cropped to half the screen around the flyer from the game's camera, kept on the flyer and zoomed
+From run `20261207T064307Z`, in `docs/evidence/s03/`. Each is cropped to half the screen around the flyer from the game's camera, kept on the flyer and zoomed
 fully in at its fixed angle. Baron, grounded, stands beside the flyer for comparison.
 
 | Clip | Shows |
