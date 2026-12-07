@@ -137,6 +137,9 @@ namespace KingmakerFlight.RuntimeHarness
                 x["legsMatchAnimator"] = current && Enumerable.Range(0, offBones.Length).All(k => SameRotation(offBones[k].localRotation, offRecorder.Seen[k]));
                 x["legsDifferFromAnimator"] = current && Enumerable.Range(0, offBones.Length).All(k => !SameRotation(offBones[k].localRotation, offRecorder.Seen[k]));
                 x["noStanceLeftover"] = lastStance != null && current && Enumerable.Range(0, offBones.Length).All(k => !SameRotation(offBones[k].localRotation, lastStance[k]));
+                // The animator itself wrote all six bones this frame: each was marked in Update, before animation, and no
+                // longer holds the mark (Codex rounds 29 and 30: a record of a bone the animator skipped proves nothing).
+                x["animatorWroteAll"] = current && offRecorder.Marking && offRecorder.Written != null && offRecorder.Written.All(w => w);
             };
             var idle = new List<JObject>();
             long framesBefore = product.HoverPoseFrames;
@@ -162,8 +165,14 @@ namespace KingmakerFlight.RuntimeHarness
             // the clip, so every captured frame is the animator's own.
             yield return null;
             yield return null;
+            var marker = flyer.View.gameObject.AddComponent<AnimatorMark>();
+            marker.Recorder = offRecorder;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("removeAnimatorMark", () => { if (marker != null) UnityEngine.Object.Destroy(marker); }));
+            offRecorder.Marking = true;
             var off = new List<JObject>();
             yield return Clip("03-hover-pose-off", 2f, flyer, off, clips, annotate: againstAnimator);
+            offRecorder.Marking = false;
+            UnityEngine.Object.Destroy(marker);
             UnityEngine.Object.Destroy(offRecorder);
             // Switched back on, the stance blends in again from the animated legs, measured from the last frame with it off
             // (Codex round 23: a fixed wait would hide a snap).
@@ -197,13 +206,13 @@ namespace KingmakerFlight.RuntimeHarness
             // So is the feet's clearance against the other clip (Codex round 26: an idle fidget can raise the free feet).
             offSummary["feetClearanceStanceOnLowest"] = MinOf(idle, "feetClearance");
             offSummary["feetClearanceStanceOffHighest"] = MaxOf(off, "feetClearance");
-            Check("hover: switching the stance off changes the legs but not the entity, view, carrier or owned altitude (every leg rotation equal to the animator's own, and none the stance's last, on each stance-off frame), and switched back on it blends in again (every consecutive frame from the last frame off, at most 30 degrees between frames, the weight rising from under half through intermediate values to full over 0.3 s of game time)",
+            Check("hover: switching the stance off changes the legs but not the entity, view, carrier or owned altitude (every leg rotation written by the animator that frame, equal to its output, and none the stance's last, on each stance-off frame), and switched back on it blends in again (every consecutive frame from the last frame off, at most 30 degrees between frames, the weight rising from under half through intermediate values to full over 0.3 s of game time)",
                 off.Count >= 5 && positionsSame && carriers.Count == 1 && carriers[0] == (FlightBits(HoverAltitude) ^ 1) /* the product's marked carrier: the lowest bit flipped */
                 && off.All(x => F(x["ownedAltitude"]) == HoverAltitude)
                 // The legs: the animator's, exactly, on every stance-off frame. (That the stance-on frames differ from the
                 // animator is recorded only, Codex round 27: after a skipped animator frame the recorder sees the stance's own
                 // last write, which the stance correctly applies again. The stance-on geometry is the hover check above.)
-                && off.All(x => (bool?)x["legsMatchAnimator"] == true && (bool?)x["noStanceLeftover"] == true)
+                && off.All(x => (bool?)x["legsMatchAnimator"] == true && (bool?)x["noStanceLeftover"] == true && (bool?)x["animatorWroteAll"] == true)
                 && reenableBlend.Frames >= 20 && reenableBlend.Consecutive && reenableBlend.LargestStep <= 30f && reenableBlend.WeightRose && reenableBlend.DurationMatched, offSummary);
             yield return Seconds(0.5f);
 
@@ -651,13 +660,53 @@ namespace KingmakerFlight.RuntimeHarness
             /// <summary>When set, the bones are resolved again each frame (and <see cref="Bones"/> is what was recorded).</summary>
             public Func<Transform[]> Resolve;
 
+            /// <summary>
+            /// When set, each bone is given a mark rotation in Update, before the animator runs; <see cref="Written"/> says which
+            /// bones no longer hold it just before the stance (the animator wrote them this frame).
+            /// </summary>
+            public bool Marking;
+            public bool[] Written;
+            private Transform[] marked;
+            private Quaternion[] marks;
+            private int markedFrame = -1;
+            private static readonly Quaternion Mark = Quaternion.Euler(13.37f, 42.42f, 7.77f);
+
+            /// <summary>Called by <see cref="AnimatorMark"/> at the start of the frame's updates.</summary>
+            public void MarkNow()
+            {
+                if (!Marking) return;
+                Transform[] bones = Resolve != null ? Resolve() : Bones;
+                if (bones == null || bones.Any(b => b == null)) return;
+                marked = bones;
+                marks = new Quaternion[bones.Length];
+                for (int k = 0; k < bones.Length; k++)
+                {
+                    bones[k].localRotation = Mark;
+                    marks[k] = bones[k].localRotation; // as stored
+                }
+
+                markedFrame = Time.frameCount;
+            }
+
             private void LateUpdate()
             {
                 if (Resolve != null) Bones = Resolve();
+                Written = Marking && markedFrame == Time.frameCount && marked != null && Bones != null && Bones.Length == marked.Length
+                    ? Enumerable.Range(0, Bones.Length).Select(k => Bones[k] == marked[k] && Bones[k] != null && !SameRotation(Bones[k].localRotation, marks[k])).ToArray()
+                    : null;
                 if (Bones == null || Bones.Any(b => b == null)) return;
                 Seen = Bones.Select(b => b.localRotation).ToArray();
                 Frame = Time.frameCount;
             }
+        }
+
+        /// <summary>Marks the recorder's bones first among the frame's updates (execution order -32000), before animation.</summary>
+        [DefaultExecutionOrder(-32000)]
+        private sealed class AnimatorMark : MonoBehaviour
+        {
+            public PreStanceRecorder Recorder;
+
+            private void Update() => Recorder?.MarkNow();
         }
 
         private static bool SameRotation(Quaternion a, Quaternion b) => a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;

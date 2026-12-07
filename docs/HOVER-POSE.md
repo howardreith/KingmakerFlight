@@ -137,7 +137,9 @@ fully in at its fixed angle. Baron, grounded, stands beside the flyer for compar
 - The stance-on/stance-off comparison used to measure the legs against the most extreme stance-off frame. That frame
   comes from the game's own idle animation, which varies. Since Codex round 25 the check compares each frame's six leg
   rotations with the animator's own on that same frame instead: all six must be equal on every stance-off frame, with the
-  six bones resolved live on each frame, and none may still hold the stance's last rotation from before it was switched off. That all six differ on the stance-on frames is recorded. The knee, foot and clearance extremes
+  six bones resolved live on each frame, and none may still hold the stance's last rotation from before it was switched off. Each stance-off frame also proves
+  the animator wrote all six bones: the harness marks them in `Update`, before animation, and the mark must be gone just
+  before the stance runs. That all six differ on the stance-on frames is recorded. The knee, foot and clearance extremes
   are still recorded. The two failures below are kept. On an earlier head (`6fec7f0`), run `20261207T031501Z` failed that
   comparison and only it (15/16). Over its 2 s stance-off clip, with the stance disabled, the idle animation moved the
   free feet smoothly from 8 cm forward to 12 cm back, so stance-on feet trailing 11 cm were not 10 cm further back. The

@@ -477,7 +477,11 @@ namespace KingmakerFlight.Native
                 // return to uniform scale, or a replacement of the other leg only, does not restart it. It is checked on each
                 // leg whose own chain survives before any rebuild reason, a view or avatar swap included (Codex rounds 26 and
                 // 28: a replacement on the same frame must not turn the scale loss into an ordinary retry).
-                bool leftScaleLost = Unsupported == null && ScaleLost(Left), rightScaleLost = Unsupported == null && ScaleLost(Right);
+                // Under the rig's avatar or the view's incoming one (Codex round 30: legs carried onto a new, nonuniformly
+                // scaled avatar root are the same previously valid legs, not a fresh acquisition).
+                Transform incoming = view != null && view.CharacterAvatar != null ? view.CharacterAvatar.transform : null;
+                bool leftScaleLost = Unsupported == null && (ScaleLost(Left, Avatar) || ScaleLost(Left, incoming));
+                bool rightScaleLost = Unsupported == null && (ScaleLost(Right, Avatar) || ScaleLost(Right, incoming));
                 if (leftScaleLost || rightScaleLost)
                 {
                     // Both reasons on each surviving leg (Codex round 27: a spacer moving in the other leg on the same frame
@@ -605,12 +609,12 @@ namespace KingmakerFlight.Native
             /// Checked from the deepest of the leg's own bones still under the avatar, so a replaced foot or lower leg does not
             /// hide a scale loss on the thigh or lower leg that remains (Codex round 29).
             /// </remarks>
-            private bool ScaleLost(Leg leg)
+            private static bool ScaleLost(Leg leg, Transform avatar)
             {
-                if (Avatar == null) return false;
+                if (avatar == null) return false;
                 foreach (Transform bone in new[] { leg.Foot, leg.Calf.Transform, leg.Thigh.Transform })
                 {
-                    if (bone != null && bone != Avatar && bone.IsChildOf(Avatar)) return !UniformChain(bone);
+                    if (bone != null && bone != avatar && bone.IsChildOf(avatar)) return !UniformChain(bone);
                 }
 
                 return false;
