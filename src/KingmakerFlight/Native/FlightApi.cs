@@ -365,13 +365,16 @@ namespace KingmakerFlight.Native
             string action = !target.HasValue ? "land" : plannedFrom.HasValue ? "altitude" : "takeoff";
             float? before = OwnedAltitude(unit);
             if (!SameAltitude(before, plannedFrom)) return new ControlResult(action, PlanOutdated, before, before);
+            // Whether the flight's source had already ended as the click arrived (the cause of a release by the preparation).
+            bool sourceLost = Controller != null && unit != null && Controller.SourceLost(Find(unit));
             return Prepared(unit, action, !target.HasValue, (controls, body, context) =>
             {
-                // The altitude held when the click arrived was the planned one, so a change now was made by the preparation
-                // itself: its source check released a flight whose Wings had ended (Codex round 2). That is the refusal the
-                // quote showed, and the order (a climb or landing, never a takeoff on another source) is not carried out.
+                // The altitude held when the click arrived was the planned one, so a change now was made during the
+                // preparation: its source check released a flight whose Wings had ended (Codex rounds 2 and 3), which is the
+                // refusal the quote showed, or something else did (the plan is then outdated). Either way the order (a climb
+                // or landing, never a takeoff on another source) is not carried out.
                 float? now = body == null ? null : controls.Controller.OwnedAltitude(body.Id);
-                if (!SameAltitude(now, plannedFrom)) return new ControlResult(action, FlightController.SourceEndedDuring, now, plannedFrom, 0f, context.Mode);
+                if (!SameAltitude(now, plannedFrom)) return new ControlResult(action, sourceLost ? FlightController.SourceEndedDuring : PlanOutdated, now, plannedFrom, 0f, context.Mode);
                 return controls.ExecuteTo(body, target, context);
             });
         }
@@ -388,9 +391,15 @@ namespace KingmakerFlight.Native
         internal static FlightQuote Quote(UnitEntityData unit, float? target)
         {
             FlightControls controls = Controls;
-            if (!Active || controls == null) return new FlightQuote { Action = target.HasValue ? "altitude" : "land", To = target, Refusal = "flight is disabled" };
-            if (target.HasValue && Unavailability() != null) return new FlightQuote { Action = "altitude", To = target, Refusal = Unavailability() };
-            return controls.Quote(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), target, Context(unit, true));
+            float? from = OwnedAltitude(unit);
+            string action = !target.HasValue ? "land" : from.HasValue ? "altitude" : "takeoff";
+            if (!Active || controls == null) return new FlightQuote { Action = action, From = from, To = target, Refusal = "flight is disabled" };
+            if (target.HasValue && Unavailability() != null) return new FlightQuote { Action = action, From = from, To = target, Refusal = Unavailability() };
+            IFlightBody body = unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit));
+            // The command's preparation releases a flight whose source has ended before anything else is decided (its source
+            // check), so that is the order's refusal whatever else would apply (Codex round 3).
+            if (controls.Controller.SourceLost(body)) return new FlightQuote { Action = action, From = from, To = target, Refusal = FlightController.SourceEndedDuring };
+            return controls.Quote(body, target, Context(unit, true));
         }
 
         private static ControlResult Prepared(UnitEntityData unit, string action, bool landing, Func<FlightControls, IFlightBody, ControlContext, ControlResult> run) =>

@@ -52,6 +52,10 @@ namespace KingmakerFlight.RuntimeHarness
             public bool Released;
             public bool? ForegroundAtClick;
 
+            /// <summary>The game held the foreground as the press, and as the release, were posted.</summary>
+            public bool? ForegroundAtPress;
+            public bool? ForegroundAtRelease;
+
             /// <summary>Unity's pointer position after each posted move (screen pixels, origin bottom left).</summary>
             public readonly System.Collections.Generic.List<Vector2> PointerAfterMoves = new System.Collections.Generic.List<Vector2>();
 
@@ -59,7 +63,7 @@ namespace KingmakerFlight.RuntimeHarness
             public bool Calibrated;
 
             /// <summary>not_run (nothing posted), pass (calibrated, pressed and released) or fail (anything partial).</summary>
-            public string Status => MovesPosted == 0 ? "not_run" : Calibrated && Pressed && Released ? "pass" : "fail";
+            public string Status => MovesPosted == 0 ? "not_run" : Calibrated && Pressed && Released && ForegroundAtPress == true && ForegroundAtRelease == true ? "pass" : "fail";
         }
 
         /// <summary>
@@ -97,9 +101,13 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             if (!click.Calibrated) yield break;
-            if (!Post(click, WmLButtonDown, MkLButton)) yield break;
+            // The foreground is checked at each dispatch (Codex round 3): focus lost during calibration posts no press, and
+            // focus lost after the press makes the click a partial one.
+            click.ForegroundAtPress = NativeKeyboard.IsGameForeground();
+            if (click.ForegroundAtPress != true || !Post(click, WmLButtonDown, MkLButton)) yield break;
             click.Pressed = true;
             for (int frame = 0; frame < 3; frame++) yield return null;
+            click.ForegroundAtRelease = NativeKeyboard.IsGameForeground();
             if (!Post(click, WmLButtonUp, 0)) yield break;
             click.Released = true;
             for (int frame = 0; frame < 3; frame++) yield return null;

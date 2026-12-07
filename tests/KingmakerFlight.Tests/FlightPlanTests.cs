@@ -178,6 +178,22 @@ namespace KingmakerFlight.Tests
             Assert.Near(1f, land.SpentSeconds, "the landing charge decided from the same reading as its affordability");
         }
 
+        public static void AnUnreadableHeightRefusesTheLandingBeforeAnyCharge()
+        {
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f };
+            Assert.True(controls.ExecuteTo(body, 3f, Out()).Accepted, "takeoff");
+            body.FailReads = 1;
+            FlightQuote quote = controls.Quote(body, null, Turn(budget));
+            Assert.Equal(FlightController.UnreadableHeight, quote.Refusal, "the quote refuses an unreadable height");
+            body.FailReads = 1;
+            ControlResult result = controls.ExecuteTo(body, null, Turn(budget));
+            Assert.Equal(FlightController.UnreadableHeight, result.Refusal, "the landing refuses it too");
+            Assert.Equal(0, budget.Spent.Count, "and nothing is charged");
+            Assert.True(controls.Controller.IsAirborne("valerie"), "the flight is still held");
+        }
+
         public static void ASourceWithoutADisplayNameIsMadeReadable()
         {
             Assert.Equal("Wings Draconic Red", FlightPanelText.Readable("BuffWingsDraconicRed"), "blueprint name");
