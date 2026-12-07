@@ -43,8 +43,14 @@ unsupported.
 
 ## Native evidence
 
-The runs below are on product DLL `83647556…`, built from `56f827b` (with #7's corrections merged). Every run was in the isolated copy, with a clean
-verdict.
+The runs below are on product DLL `83647556…`, built from `56f827b` (with #7's corrections merged); the harness's later
+checks (`9f05092`–`4233bea`) leave the product unchanged. Every run was in the isolated copy, with a clean verdict.
+
+**Current head `4233bea`:** `20261207T070527Z-s03-hover-open` 16/16 and `20261207T070425Z-s03-hover-unload` 6/6.
+- **Takeoff blend:** 41 consecutive frames, at most 2.7° between frames.
+- **Re-enable blend:** after the stance was switched back on, 38 consecutive frames, at most 2.8° between frames, the
+  weight rising again from 0.
+- **Measurements and clips:** they match the run below, `064307Z`, on the same product DLL.
 
 **`20261207T064307Z-s03-hover-open`: 16/16, ThornRiverCamp at the qualified open spot.**
 - **Setup:** the flyer is a Human Fighter with the vanilla `FeatureWingsDraconicRed`, granted in the isolated copy.
@@ -71,7 +77,14 @@ Mechanics with the stance on and off:
 - **Movement:** a 1 m climb charged 0.492 s both ways, by the product and by the engine's own move cooldown.
 - **Attack:** the window's only attack rule, a hit. This command's recorded result was `Interrupt`.
 
-**`20261207T064440Z-s03-hover-unload`: 5/5.** The flyer's animators were disabled. A controlled animator set known leg
+**`20261207T070425Z-s03-hover-unload`: 6/6** (on `4233bea`; `064440Z` on `56f827b` passed the earlier five checks).
+
+A controlled landing came first:
+- **Setup:** with the flyer's animators disabled, a probe gave the stance known base rotations. It then held each leg
+  bone at the stance's last write, as an animator that does not key the legs would.
+- **Result:** on the frame the landing released the rig, all six rotations were back at the known base exactly.
+
+Then the flyer took off again and the unload was tested. The flyer's animators were disabled. A controlled animator set known leg
 rotations just before the stance every frame. At the end of a frame:
 - all six written bones (thighs, lower legs, feet) differed from the known rotations and were owned by the stance;
 - one lower leg was then changed by "another writer";
