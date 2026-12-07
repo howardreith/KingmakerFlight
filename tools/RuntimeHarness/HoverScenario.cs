@@ -109,7 +109,7 @@ namespace KingmakerFlight.RuntimeHarness
             idleSummary["poseFramesDuringClip"] = product.HoverPoseFrames - framesBefore;
             idleSummary["poseStatus"] = product.HoverPoseStatus(flyer);
             stages.Add(new JObject { ["label"] = "hover-idle", ["summary"] = idleSummary });
-            Check("hover: at 0.5 m the feet hang measurably clear of the floor with relaxed knees and trailing feet, every sampled frame",
+            Check("hover: at 0.5 m the foot bones hang measurably above the surface beneath the unit, with relaxed knees and trailing feet, every sampled frame",
                 idle.Count >= 10 && idle.All(s => (bool?)s["valid"] == true) && MinOf(idle, "feetClearance") >= FeetClearMinimum
                 && MinOf(idle, "feetClearance") >= groundedClearance + 0.25f && MinOf(idle, "kneeBendDegrees") >= 25f && MaxOf(idle, "footForward") < 0f
                 && (long)idleSummary["poseFramesDuringClip"] > 0, idleSummary);
@@ -266,7 +266,11 @@ namespace KingmakerFlight.RuntimeHarness
             attackSummary["pelvisAboveEntityMin"] = MinOf(attack, "pelvisAboveEntity");
             attackSummary["pelvisAboveEntityMax"] = MaxOf(attack, "pelvisAboveEntity");
             attackSummary["rules"] = rules.Count;
-            attackSummary["sampledSwingFrames"] = swing.Count;
+            attackSummary["preRuleCommandFrames"] = swing.Count;
+            // Measurements over the credited frames only (the pre-rule command frames and the first frame after the rule);
+            // the clip's footage extends beyond them.
+            JObject credited = Summary(strike == null ? swing : swing.Concat(new[] { strike }).ToList());
+            foreach (string k in new[] { "feetClearanceMin", "feetClearanceMax", "kneeBendMin", "footForwardMax" }) attackSummary["credited_" + k] = credited[k];
             attackSummary["strikeFrame"] = credit.StrikeFrame;
             attackSummary["strikeSample"] = strike;
             attackSummary["rulesWhenFinished"] = rulesWhenFinished;
@@ -274,7 +278,7 @@ namespace KingmakerFlight.RuntimeHarness
             attackSummary["hit"] = rules.FirstOrDefault()?.Hit;
             attackSummary["mechanicsDistance"] = rules.FirstOrDefault()?.MechanicsDistance;
             stages.Add(new JObject { ["label"] = "hover-attack", ["summary"] = attackSummary });
-            Check("hover combat: the flyer's attack at 0.5 m is observed with its rule while the legs keep the stance (credit bounded to the issued command: its only rule, the sampled swing frames and the first frame captured after the rule while it ran; this command's recorded result is in the summary)",
+            Check("hover combat: the flyer's attack at 0.5 m is observed with its rule while the legs keep the stance (credit bounded to the issued command: its only rule, the pre-rule command frames and the first frame captured after the rule while it ran; this command's recorded result is in the summary)",
                 command.IsFinished && command.IsStarted && rules.Count == 1 && credit.Credited, attackSummary);
             yield return EndTurn(turn);
 
@@ -391,18 +395,17 @@ namespace KingmakerFlight.RuntimeHarness
         private static KeyValuePair<string, Transform> Pair(string key, Transform value) => new KeyValuePair<string, Transform>(key, value);
 
         /// <summary>
-        /// On every one of these captured frames this flyer's own rig applied the stance: posed, enabled, no failure, and
-        /// its posed-frame count advancing from frame to frame.
+        /// On every one of these captured frames this flyer's own rig applied the stance on that very frame: posed, enabled,
+        /// no failure, and its applied-frame stamp equal to the captured frame.
         /// </summary>
         private static bool AppliedEveryFrame(List<JObject> frames)
         {
-            long previous = -1;
             foreach (JObject x in frames)
             {
                 string status = (string)x["poseStatus"] ?? "";
-                long n = RigFrames(status);
-                if (n < 0 || !status.Contains("enabled=True") || status.Contains("failed") || n <= previous) return false;
-                previous = n;
+                // The rig's own stamp of the last frame it applied the stance must be this captured frame.
+                if (RigFrames(status) < 0 || !status.Contains("enabled=True") || status.Contains("failed") || x["frame"] == null
+                    || !status.Contains("appliedFrame=" + (int)x["frame"] + ";")) return false;
             }
 
             return true;
@@ -535,6 +538,7 @@ namespace KingmakerFlight.RuntimeHarness
                 s["viewZ"] = unit.View.transform.position.z;
                 s["carrierBits"] = FlightBits(unit.FlyHeight);
                 s["poseStatus"] = product.HoverPoseStatus(unit);
+                s["frame"] = Time.frameCount; // the captured frame (end of frame, after the stance)
                 // Rendered: a visible skinned body mesh (the body itself, not only an attachment such as the wings).
                 s["visible"] = unit.View.GetComponentsInChildren<SkinnedMeshRenderer>().Any(renderer => renderer.enabled && renderer.isVisible
                     && renderer.bones != null && renderer.bones.Any(b => b != null && (b.name == "L_leg" || b.name == "R_leg")));

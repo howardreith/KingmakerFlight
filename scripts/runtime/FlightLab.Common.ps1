@@ -1658,7 +1658,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'hover setup: Wings active and recognized, the stance enabled' = 1
         'hover: the flyer is held at the lowest airborne altitude' = 1
-        'hover: at 0.5 m the feet hang measurably clear of the floor' = 1; 'hover: the stance moves no mechanical height' = 1
+        'hover: at 0.5 m the foot bones hang measurably above the surface beneath the unit' = 1; 'hover: the stance moves no mechanical height' = 1
         'hover: switching the stance off changes the legs but not the entity' = 1
         'hover: travelling 3 m out and back at 0.5 m the legs keep the stance in each direction' = 1
         'hover combat setup: a kobold warrior spawned beside the flyer' = 1; 'hover combat setup: native turn-based combat started' = 1
@@ -1670,7 +1670,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'hover setup: Wings active and recognized, the stance enabled' = 1
         'hover: the flyer is held at the lowest airborne altitude' = 1
-        'hover: at 0.5 m the feet hang measurably clear of the floor' = 1; 'hover: the stance moves no mechanical height' = 1
+        'hover: at 0.5 m the foot bones hang measurably above the surface beneath the unit' = 1; 'hover: the stance moves no mechanical height' = 1
         'hover: switching the stance off changes the legs but not the entity' = 1
         'hover: travelling 3 m out and back at 0.5 m the legs keep the stance in each direction' = 1
         'hover combat setup: a kobold warrior spawned beside the flyer' = 1; 'hover combat setup: native turn-based combat started' = 1

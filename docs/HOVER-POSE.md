@@ -50,13 +50,13 @@ harness. Every run was in the isolated copy, with a clean verdict.
 - **Measurements:** everything was measured on every captured frame after the stance was applied. Each clip's per-frame
   record is saved beside it in the run's evidence.
 
-| Phase | Feet above the floor | Knee bend | Feet relative to hips | Legs relative to pelvis |
+| Phase | Foot bones above the surface beneath the unit | Knee bend | Feet relative to hips | Legs relative to pelvis |
 |---|---|---|---|---|
 | Grounded idle | 0.098 m | — | — | — |
 | Hover idle at 0.5 m, stance on | 0.638–0.655 m | 45° | trailing by 0.111 m | leg bones and feet turn 0.0° in the character's frame |
 | Hover idle at 0.5 m, stance off | 0.597–0.600 m | 9° or more | 0.084 m ahead | leg bones turn up to 15° |
 | Travel 2.96 m away from the camera and back (to 0.018 m) at 0.5 m | 0.55–0.65 m, each direction | 45° | trailing | at most 0.059 m; leg roll at most 2.4°, feet at most 0.04°: no walk cycle |
-| Attack, side-on, at 0.5 m (21 sampled swing frames and the first frame after the strike) | 0.55–0.58 m | 45° or more (legs fold in the lunge) | trailing | feet turn 0.0° |
+| Attack, side-on, at 0.5 m (the pre-rule command frames and the first frame after the strike) | 0.55–0.58 m | 45° or more (legs fold in the lunge) | trailing | feet turn 0.0° |
 | After landing | 0.099 m | — | not trailing | stance released (`not posed`) |
 
 Mechanics with the stance on and off:

@@ -162,6 +162,7 @@ namespace KingmakerFlight.Native
                 PoseLeg(rig.Left, t, weight, fold);
                 PoseLeg(rig.Right, t, weight, fold);
                 rig.EndFrame();
+                if (weight > 0f) rig.AppliedFrame = Time.frameCount;
                 rig.Frames++;
                 FramesApplied++;
                 rig.Failure = null;
@@ -185,7 +186,7 @@ namespace KingmakerFlight.Native
         {
             if (unit == null || !rigs.TryGetValue(unit.UniqueId, out Rig rig)) return "not posed";
             if (rig.Unsupported != null) return "unsupported: " + rig.Unsupported;
-            return "posed frames=" + rig.Frames + "; enabled=" + Enabled + "; fold=" + rig.LastFold.ToString("0.000") + "; leg colliders=" + rig.LegColliders
+            return "posed frames=" + rig.Frames + "; enabled=" + Enabled + "; appliedFrame=" + rig.AppliedFrame + "; fold=" + rig.LastFold.ToString("0.000") + "; leg colliders=" + rig.LegColliders
                 + (rig.Failure == null ? "" : "; failed: " + rig.Failure);
         }
 
@@ -308,6 +309,9 @@ namespace KingmakerFlight.Native
             public string Failure;
             public string LegColliders;
 
+            /// <summary>The last frame on which the stance was applied with a positive weight (-1 before any).</summary>
+            public int AppliedFrame = -1;
+
             private IEnumerable<Bone> Bones
             {
                 get
@@ -373,7 +377,7 @@ namespace KingmakerFlight.Native
             private static bool LegValid(Leg leg, Transform pelvis)
             {
                 Transform thigh = leg.Thigh.Transform, calf = leg.Calf.Transform, foot = leg.Foot;
-                return thigh != null && calf != null && foot != null && UniformScale(thigh) && UniformScale(calf) && UniformScale(foot)
+                return thigh != null && calf != null && foot != null && UniformChain(foot, pelvis)
                     && thigh.gameObject.activeInHierarchy && calf.gameObject.activeInHierarchy && foot.gameObject.activeInHierarchy
                     && thigh != pelvis && thigh.IsChildOf(pelvis) && calf != thigh && calf.IsChildOf(thigh) && foot != calf && foot.IsChildOf(calf);
             }
@@ -433,8 +437,9 @@ namespace KingmakerFlight.Native
                 if (thigh == null || calf == null || foot == null) return null;
                 if (thigh == pelvis || !thigh.IsChildOf(pelvis) || calf == thigh || !calf.IsChildOf(thigh) || foot == calf || !foot.IsChildOf(calf)) return null;
                 if (!thigh.gameObject.activeInHierarchy || !calf.gameObject.activeInHierarchy || !foot.gameObject.activeInHierarchy) return null;
-                // The aim treats rotations as rigid: a non-uniformly scaled (or sheared) leg would miss its targets.
-                if (!UniformScale(thigh) || !UniformScale(calf) || !UniformScale(foot)) return null;
+                // The aim treats rotations as rigid: every transform from the foot up to the avatar must be uniformly scaled
+                // (a scaled pelvis and a counter-scaled thigh would shear the chain once the thigh turns).
+                if (!UniformChain(foot, root)) return null;
                 return new Leg { Thigh = new Bone(thigh, character), Calf = new Bone(calf, character), FootBone = new Bone(foot, character), Foot = foot };
             }
 
@@ -469,6 +474,25 @@ namespace KingmakerFlight.Native
 
                 colliders = cosmetic + " on " + CosmeticColliderLayer;
                 return total == 0 ? null : string.Join(", ", found.ToArray()) + (total > found.Count ? " and " + (total - found.Count) + " more" : "");
+            }
+
+            /// <summary>Every transform from <paramref name="from"/> up to and including <paramref name="to"/> has a uniform local scale.</summary>
+            private static bool UniformChain(Transform from, Transform to)
+            {
+                for (Transform t = from; t != null; t = t.parent)
+                {
+                    if (!UniformLocal(t)) return false;
+                    if (t == to) return true;
+                }
+
+                return false;
+            }
+
+            private static bool UniformLocal(Transform t)
+            {
+                Vector3 s = t.localScale;
+                float max = Math.Max(Math.Abs(s.x), Math.Max(Math.Abs(s.y), Math.Abs(s.z))), min = Math.Min(Math.Abs(s.x), Math.Min(Math.Abs(s.y), Math.Abs(s.z)));
+                return min > 1e-4f && (max - min) <= 0.01f * max;
             }
 
             /// <summary>The transform's world scale is uniform to 1% (no stretch or shear the rigid aim would distort).</summary>
