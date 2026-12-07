@@ -286,7 +286,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["largestMove"] = panelClicks.Max(c => (float)c["moved"]),
             };
             yield return GroundControlClick(flyer, clickThrough);
-            clickThrough["mouseClickThroughTested"] = (int)clickThrough["mouseMessageClicks"] > 0 && clickThrough["control"]?["moveOrders"]?.Type == JTokenType.Integer && (int)clickThrough["control"]["moveOrders"] > 0;
+            clickThrough["mouseClickThroughTested"] = (int)clickThrough["mouseMessageClicks"] > 0 && clickThrough["control"]?["passed"]?.Type == JTokenType.Boolean && (bool)clickThrough["control"]["passed"];
             Check("ui panel: no panel action dispatched a move order or moved the flyer (mouse click-through is tested only when mouseClickThroughTested is true)",
                 panelClicks.Count >= 10 && panelClicks.All(c => (int)c["moveOrders"] == 0 && (float)c["moved"] < 0.05f), clickThrough);
         }
@@ -316,11 +316,16 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             int before = MoveOrderCounter.Count;
+            int movesBefore = MoveOrderCounter.Moves.Count;
             var click = new NativeMouse.Click();
             yield return NativeMouse.LeftClick(new Rect(screen.x - 4f, screen.y - 4f, 8f, 8f), click);
             for (int frame = 0; frame < 20; frame++) yield return null;
             control["status"] = click.Status;
             control["moveOrders"] = MoveOrderCounter.Count - before;
+            // Attributable to this click: a move order for the flyer to the clicked ground (within 1.5 m).
+            List<KeyValuePair<string, Vector3>> moves = MoveOrderCounter.Moves.Skip(movesBefore).ToList();
+            control["flyerMovesToTarget"] = moves.Count(m => m.Key == flyer.UniqueId && new Vector2(m.Value.x - ground.x, m.Value.z - ground.z).magnitude <= 1.5f);
+            control["passed"] = click.Status == "pass" && (int)control["flyerMovesToTarget"] > 0;
             flyer.Commands.InterruptAll();
         }
 
@@ -461,11 +466,16 @@ namespace KingmakerFlight.RuntimeHarness
         {
             public static int Count { get; private set; }
 
+            /// <summary>Move orders dispatched: the executor's unique id and the destination (UnitMoveTo only).</summary>
+            public static readonly List<KeyValuePair<string, Vector3>> Moves = new List<KeyValuePair<string, Vector3>>();
+
             // A command whose type is a move (UnitMoveTo, UnitMoveContiniously and the like); the one-argument overload may
             // call the three-argument one, so one order can count twice: only a count of zero is relied on.
             internal static void Prefix(UnitCommand cmd)
             {
-                if (cmd != null && cmd.GetType().Name.Contains("Move")) Count++;
+                if (cmd == null || !cmd.GetType().Name.Contains("Move")) return;
+                Count++;
+                if (cmd is UnitMoveTo move && move.Executor != null) Moves.Add(new KeyValuePair<string, Vector3>(move.Executor.UniqueId, move.Target));
             }
         }
     }
