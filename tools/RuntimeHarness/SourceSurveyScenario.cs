@@ -157,6 +157,7 @@ namespace KingmakerFlight.RuntimeHarness
                     ["verdict"] = parts.Length > 3 ? parts[3] : null, ["surveyType"] = (string)found?["type"], ["surveyComponents"] = new JArray(types),
                     ["surveyExactType"] = (bool?)found?["exactBuffType"] == true, ["surveyTypeFullName"] = (string)found?["typeFullName"],
                     ["toggle"] = ToggleObservation(guid, toggles),
+                    ["toggleAbility"] = ToggleIdentity(guid, toggles),
                     ["abilitiesApplyingBuff"] = guid != null && togglesByBuff.TryGetValue(guid, out List<string> applying) ? applying.Count : 0,
                     ["independentSignatures"] = new JArray(ownSignatures),
                     ["objectsWithGuid"] = holdersOfGuid, ["canonicalObject"] = found != null, ["surveyName"] = (string)found?["name"],
@@ -276,6 +277,21 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>The exact blueprint names the source ledger says do not exist.</summary>
         private static readonly HashSet<string> RuledOutNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Fly", "Flight", "Flying", "Levitate", "Overland", "Hover" };
+
+        /// <summary>The declared toggle as observed in the library: its own GUID, internal name and the buff it applies.</summary>
+        private static JObject ToggleIdentity(string buffGuid, Dictionary<string, string> toggles)
+        {
+            if (buffGuid == null || !toggles.TryGetValue(buffGuid, out string abilityGuid) || abilityGuid.Length == 0) return null;
+            try
+            {
+                var ability = ResourcesLibrary.TryGetBlueprint(abilityGuid) as Kingmaker.UnitLogic.ActivatableAbilities.BlueprintActivatableAbility;
+                return ability == null ? null : new JObject { ["guid"] = ability.AssetGuid, ["name"] = ability.name, ["applies"] = ability.Buff?.AssetGuid };
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
 
         /// <summary>The Airborne feature the source ledger names (pinned by GUID).</summary>
         private const string AirborneGuid = "70cffb448c132fa409e49156d013b175";
