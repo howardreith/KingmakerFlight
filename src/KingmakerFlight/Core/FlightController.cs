@@ -494,6 +494,15 @@ namespace KingmakerFlight.Core
                 return SourceEndedDuring;
             }
 
+            // A write by another writer, or a disable or unload, during that last lookup (Codex round 17): refused, never
+            // charged.
+            if (record.ForeignWriteSeen.HasValue) return RelinquishDuringWrite(record, "takeoff");
+            if (record.Releasing.HasValue)
+            {
+                TryRelease(record, record.Releasing.Value);
+                return ReleasedDuring;
+            }
+
             return null;
         }
 
@@ -527,6 +536,8 @@ namespace KingmakerFlight.Core
                 return SourceEndedDuring;
             }
 
+            // Another writer's height written during that lookup (Codex round 17) is left as it is.
+            if (record.ForeignWriteSeen.HasValue) return RelinquishDuringWrite(record, "altitude change");
             if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "altitude change");
             Raise(body.Id, "altitude", altitude, null);
             if (record.Releasing.HasValue)
@@ -540,6 +551,15 @@ namespace KingmakerFlight.Core
             {
                 HandleSourceLost(record);
                 return SourceEndedDuring;
+            }
+
+            // A write by another writer, or a disable or unload, during that last lookup (Codex round 17): refused, never
+            // charged.
+            if (record.ForeignWriteSeen.HasValue) return RelinquishDuringWrite(record, "altitude change");
+            if (record.Releasing.HasValue)
+            {
+                TryRelease(record, record.Releasing.Value);
+                return ReleasedDuring;
             }
 
             return null;
@@ -895,53 +915,17 @@ namespace KingmakerFlight.Core
 
                 // A paid landing whose source is found gone at the write boundary (a hook in the carrier read may have ended
                 // it without calling Flight; Codex round 16) is the free SourceLost release: its charge is cancelled.
+                bool achievedEarlier = false;
                 if (reason == ReleaseReason.Landed && !record.SourceLossLatched && SourceGone(record))
                 {
-                    record.Charge?.Cancel();
                     record.Source = null;
-                    reason = ReleaseReason.SourceLost;
-                    record.Releasing = reason;
-                    landTurnedFree = true;
-                }
-
-                // The carrier verifiably holds a value of ours now: if the restore write throws, the carrier holds either
-                // this value or the baseline, and both stay recognised as ours.
-                record.ObservedBeforeRestore = native;
-                record.UnknownWrite = record.Baseline;
-                try
-                {
-                    WriteOwn(body, record.Baseline);
-                }
-                catch (Exception exception)
-                {
-                    if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier restore failed: " + exception.Message);
-                    return ReleaseOutcome.Pending;
-                }
-
-                // The write returned, but it took effect only if no other writer called the setter during it (otherwise the
-                // store gate may have withheld Flight's store, as for a nested copy-back) and the carrier now holds the
-                // ground value. Anything else is another writer's height: left as it is, nothing placed, nothing charged.
-                float stored = body.NativeHeight;
-                if (record.ForeignWriteSeen.HasValue || stored != record.Baseline)
-                {
-                    Forget(record);
-                    Raise(body.Id, "released", record.Altitude, reason + "; another writer wrote during Flight's restore (" + record.ForeignDetail(stored) + "), nothing placed");
-                    return ReleaseOutcome.Yielded;
-                }
-
-                record.Altitude = record.Baseline;
-                record.UnknownWrite = null;
-                record.ObservedBeforeRestore = null;
-                record.PlacementPending = true;
-                if (record.SourceLossLatched)
-                {
-                    // The source was lost during this very restore write: the landing stays paid only if Flight's ground store
-                    // had already taken effect when the loss was seen; otherwise it is the free SourceLost release.
-                    record.SourceLossLatched = false;
-                    record.Source = null;
-                    // Unknown at the observation: the verified readback above (Flight's own ground store, no foreign write)
-                    // resolves it as taken effect.
-                    if (reason == ReleaseReason.Landed && record.LatchedGroundStore == false)
+                    // A retry after a restore write that threw: if that write had stored ground (the carrier holds exactly
+                    // Flight's ground value), the descent was achieved and stays paid (Codex round 17); otherwise free.
+                    if (record.UnknownWrite.HasValue && record.UnknownWrite.Value == record.Baseline && native == record.Baseline)
+                    {
+                        achievedEarlier = true;
+                    }
+                    else
                     {
                         record.Charge?.Cancel();
                         reason = ReleaseReason.SourceLost;
@@ -950,7 +934,74 @@ namespace KingmakerFlight.Core
                     }
                 }
 
-                SettleCharge(record); // the descent is achieved: Flight's own ground write took effect
+                // A write by another writer observed during that lookup (Codex round 17): its height is left as it is.
+                if (record.ForeignWriteSeen.HasValue)
+                {
+                    Forget(record);
+                    Raise(body.Id, "released", record.Altitude, reason + "; another writer wrote before Flight's restore (" + record.ForeignDetail(native) + "), left unchanged");
+                    return ReleaseOutcome.Yielded;
+                }
+
+                if (achievedEarlier)
+                {
+                    // An earlier restore write stored ground and then threw: the descent was achieved before the loss was
+                    // found; placement follows with no further write, and the charge settles once, now.
+                    record.Altitude = record.Baseline;
+                    record.UnknownWrite = null;
+                    record.ObservedBeforeRestore = null;
+                    record.PlacementPending = true;
+                    SettleCharge(record);
+                }
+                else
+                {
+                    // The carrier verifiably holds a value of ours now: if the restore write throws, the carrier holds either
+                    // this value or the baseline, and both stay recognised as ours.
+                    record.ObservedBeforeRestore = native;
+                    record.UnknownWrite = record.Baseline;
+                    try
+                    {
+                        WriteOwn(body, record.Baseline);
+                    }
+                    catch (Exception exception)
+                    {
+                        if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier restore failed: " + exception.Message);
+                        return ReleaseOutcome.Pending;
+                    }
+
+                    // The write returned, but it took effect only if no other writer called the setter during it (otherwise the
+                    // store gate may have withheld Flight's store, as for a nested copy-back) and the carrier now holds the
+                    // ground value. Anything else is another writer's height: left as it is, nothing placed, nothing charged.
+                    float stored = body.NativeHeight;
+                    if (record.ForeignWriteSeen.HasValue || stored != record.Baseline)
+                    {
+                        Forget(record);
+                        Raise(body.Id, "released", record.Altitude, reason + "; another writer wrote during Flight's restore (" + record.ForeignDetail(stored) + "), nothing placed");
+                        return ReleaseOutcome.Yielded;
+                    }
+
+                    record.Altitude = record.Baseline;
+                    record.UnknownWrite = null;
+                    record.ObservedBeforeRestore = null;
+                    record.PlacementPending = true;
+                    if (record.SourceLossLatched)
+                    {
+                        // The source was lost during this very restore write: the landing stays paid only if Flight's ground store
+                        // had already taken effect when the loss was seen; otherwise it is the free SourceLost release.
+                        record.SourceLossLatched = false;
+                        record.Source = null;
+                        // Unknown at the observation: the verified readback above (Flight's own ground store, no foreign write)
+                        // resolves it as taken effect.
+                        if (reason == ReleaseReason.Landed && record.LatchedGroundStore == false)
+                        {
+                            record.Charge?.Cancel();
+                            reason = ReleaseReason.SourceLost;
+                            record.Releasing = reason;
+                            landTurnedFree = true;
+                        }
+                    }
+
+                    SettleCharge(record); // the descent is achieved: Flight's own ground write took effect
+                }
             }
 
             if (!body.CanPlace)
