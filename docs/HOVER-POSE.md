@@ -8,8 +8,8 @@ walking:
 - the lower legs trail 30° back, so the knees bend 45°;
 - the legs part 4° each.
 
-The stance blends in over 0.3 s from the first frame it can pose; after any release and rebuild during a flight it blends in
-again from the animated legs. It is defined against the character's own axes and bone lengths,
+The stance blends in over 0.3 s from the first frame it can pose; after any release and rebuild during a flight, or when it is
+switched back on, it blends in again from the animated legs. It is defined against the character's own axes and bone lengths,
 so it is the same every frame. While travelling, the legs hold it rather than running in place. The upper body keeps
 its animation, so attacks and casting look as they normally do.
 

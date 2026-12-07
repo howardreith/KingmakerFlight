@@ -120,7 +120,11 @@ namespace KingmakerFlight.RuntimeHarness
                 if (Time.frameCount != previousFrame + 1) consecutive = false;
                 previousFrame = Time.frameCount;
                 largestStep = Math.Max(largestStep, now.Select((q, i) => Quaternion.Angle(previous[i], q)).Max());
-                weights.Add(StatusWeight(product.HoverPoseStatus(flyer)));
+                // A positive weight counts only when the rig applied it on this very frame (Codex round 22).
+                string blendStatus = product.HoverPoseStatus(flyer);
+                float weight = StatusWeight(blendStatus);
+                if (weight > 0f && !(blendStatus ?? "").Contains("appliedFrame=" + Time.frameCount + ";")) weight = -1f;
+                weights.Add(weight);
                 previous = now;
                 blendFrames++;
                 yield return null;
@@ -406,7 +410,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.7f);
             long framesOffEnd = product.HoverPoseFrames;
             product.HoverPoseEnabled = true;
-            yield return Seconds(0.3f);
+            yield return Seconds(0.5f); // the stance blends in again over 0.3 s once switched back on
             neutral["poseFramesDuringOn"] = framesOnEnd - framesOnStart;
             neutral["poseFramesDuringOff"] = framesOffEnd - framesOffStart;
             // This flyer's own rig: posed with no failure and advancing between the two on-measurements, its leg rotations
@@ -437,6 +441,25 @@ namespace KingmakerFlight.RuntimeHarness
             var landing = new List<JObject>();
             var landed = new JObject();
             combat["landing"] = landed;
+            // Restoration measured against the animator itself (Codex round 22): a recorder just before the stance (execution
+            // order 31999) keeps each written bone's rotation as the frame's animation left it. While hovering, the stance
+            // must differ from it on all six bones; after landing, all six must hold it exactly at the end of the frame (no
+            // rotation left behind by the stance, which the feet's positions alone could miss).
+            Transform landingAvatar = flyer.View.CharacterAvatar != null ? flyer.View.CharacterAvatar.transform : null;
+            Transform[] landingBones = new[] { "L_Up_leg", "L_leg", "L_foot", "R_Up_leg", "R_leg", "R_foot" }.Select(n => landingAvatar == null ? null : Bone(landingAvatar, n)).ToArray();
+            var recorder = flyer.View.gameObject.AddComponent<PreStanceRecorder>();
+            recorder.Bones = landingBones;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("removePreStanceRecorder", () => { if (recorder != null) UnityEngine.Object.Destroy(recorder); }));
+            int hoverDifferFrames = 0;
+            for (int i = 0; i < 3; i++)
+            {
+                yield return new WaitForEndOfFrame();
+                if (recorder.Frame == Time.frameCount && landingBones.All(b => b != null)
+                    && Enumerable.Range(0, landingBones.Length).All(k => !SameRotation(landingBones[k].localRotation, recorder.Seen[k]))) hoverDifferFrames++;
+                yield return null;
+            }
+
+            landed["hoverFramesDifferingFromAnimator"] = hoverDifferFrames;
             // The clip opens on the hover (Codex round 14: a landing finished before the first capture would leave the
             // transition out), then the landing is issued and recorded to the grounded stance.
             yield return Clip("06-landing-grounded", 0.6f, flyer, landing, clips);
@@ -465,7 +488,29 @@ namespace KingmakerFlight.RuntimeHarness
                 ["footForward"] = x["footForward"], ["footForwardLowest"] = x["footForwardLowest"],
             }));
             landingSummary["landedState"] = LandedState(flyer);
-            Check("hover: the landing clip opens on the hover stance (applied, knees bent, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance (no stance applied, feet back at the floor, not trailing)",
+            int groundedAnimatorFrames = 0;
+            var groundedMismatches = new JArray();
+            for (int i = 0; i < 5; i++)
+            {
+                yield return new WaitForEndOfFrame();
+                if (recorder.Frame == Time.frameCount && landingBones.All(b => b != null))
+                {
+                    string[] differing = Enumerable.Range(0, landingBones.Length).Where(k => !SameRotation(landingBones[k].localRotation, recorder.Seen[k])).Select(k => landingBones[k].name).ToArray();
+                    if (differing.Length == 0) groundedAnimatorFrames++;
+                    else groundedMismatches.Add(string.Join(",", differing));
+                }
+
+                yield return null;
+            }
+
+            UnityEngine.Object.Destroy(recorder);
+            landingSummary["hoverFramesDifferingFromAnimator"] = hoverDifferFrames;
+            landingSummary["groundedFramesHoldingAnimator"] = groundedAnimatorFrames;
+            landingSummary["groundedMismatches"] = groundedMismatches;
+            // After landing the feet are only required back at the floor, with the leading foot not behind the hip: the game's
+            // own combat-ready stance may set the other foot well back (run 20261207T063539Z: 0.31 m forward and 0.28 m back,
+            // stance off, clip reviewed), and the six rotations holding the animator's own values is the restoration proof.
+            Check("hover: the landing clip opens on the hover stance (applied, knees bent, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance (no stance applied: all six leg bones hold the animator's own rotations; both feet back at the floor)",
                 // The stance itself on the opening frames (Codex round 16): applied that frame, knees bent and feet trailing
                 // as in the idle hover, not ordinary airborne legs that happen to clear the floor.
                 // The release is this landing (Codex round 17): the command accepted, and the Wings still active after it.
@@ -473,7 +518,8 @@ namespace KingmakerFlight.RuntimeHarness
                 && beforeLanding.Count >= 2 && AppliedEveryFrame(beforeLanding)
                 && beforeLanding.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= FeetClearMinimum && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f)
                 && LandedState(flyer) && product.HoverPoseStatus(flyer) == "not posed" && lastFrames.Count >= 5
-                && lastFrames.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= -0.05f && F(x["feetClearanceHighest"]) < 0.2f && F(x["footForward"]) > -0.05f && F(x["footForwardLowest"]) > -0.05f), landingSummary);
+                && lastFrames.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= -0.05f && F(x["feetClearanceHighest"]) < 0.2f && F(x["footForward"]) > -0.05f)
+                && hoverDifferFrames == 3 && groundedAnimatorFrames == 5, landingSummary);
             yield return EndTurn(turn);
             JObject written = clips;
             Check("hover: the six review clips were recorded without a capture error, with the leg mesh's renderer visibility flag set and every leg joint projected inside the crop in every captured frame (occlusion is judged by viewing the clips)", new[] { "01-grounded-idle", "02-hover-idle", "03-hover-pose-off", "04-hover-travel", "05-hover-attack", "06-landing-grounded" }
@@ -495,6 +541,27 @@ namespace KingmakerFlight.RuntimeHarness
         /// On every one of these captured frames this flyer's own rig applied the stance on that very frame: posed, enabled,
         /// no failure, and its applied-frame stamp equal to the captured frame.
         /// </summary>
+        /// <summary>
+        /// Records each given bone's local rotation just before the hover stance runs (execution order 32000), so after
+        /// animation: the frame's animator output, against which the end of the frame is compared.
+        /// </summary>
+        [DefaultExecutionOrder(31999)]
+        private sealed class PreStanceRecorder : MonoBehaviour
+        {
+            public Transform[] Bones;
+            public Quaternion[] Seen;
+            public int Frame = -1;
+
+            private void LateUpdate()
+            {
+                if (Bones == null || Bones.Any(b => b == null)) return;
+                Seen = Bones.Select(b => b.localRotation).ToArray();
+                Frame = Time.frameCount;
+            }
+        }
+
+        private static bool SameRotation(Quaternion a, Quaternion b) => a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;
+
         /// <summary>The rig's blend weight from the stance's status (0 before any rig; -1 when posed without one).</summary>
         private static float StatusWeight(string status)
         {

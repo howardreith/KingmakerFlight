@@ -169,11 +169,22 @@ namespace KingmakerFlight.Native
 
             if (rig.Unsupported != null) return;
             rig.BeginFrame(); // the animator's pose for this frame (or the last one, if it did not run)
-            if (!Enabled) return;
+            if (!Enabled)
+            {
+                rig.Paused = true;
+                return;
+            }
+
+            if (rig.Paused)
+            {
+                // The animated legs were shown while the stance was off: it blends in again from them (Codex round 22).
+                rig.Paused = false;
+                rig.BlendStart = Time.time;
+            }
+
             try
             {
                 float weight = HoverPose.Weight(Time.time - rig.BlendStart);
-                rig.LastWeight = weight;
                 Transform t = view.transform;
                 // Keep the feet clear of the unit's own height whatever the animation does with the hips (a combat crouch):
                 // fold the legs up by as little as that takes.
@@ -200,6 +211,7 @@ namespace KingmakerFlight.Native
                 PoseLeg(rig.Left, t, weight, left);
                 PoseLeg(rig.Right, t, weight, right);
                 rig.EndFrame();
+                rig.LastWeight = weight; // recorded once applied (with the frame's stamp below when positive; Codex round 22)
                 if (weight > 0f) rig.AppliedFrame = Time.frameCount;
                 rig.Frames++;
                 FramesApplied++;
@@ -385,8 +397,11 @@ namespace KingmakerFlight.Native
             /// <summary>When this rig's blend began: when it was built, so able to pose (every rebuild starts over).</summary>
             public float BlendStart;
 
-            /// <summary>The blend weight of the last posed frame (diagnostics).</summary>
+            /// <summary>The blend weight of the last frame the stance completed (diagnostics).</summary>
             public float LastWeight;
+
+            /// <summary>The stance was switched off since this rig last posed (its blend restarts when switched back on).</summary>
+            public bool Paused;
             public int BuiltFrame;
             public long Frames;
             public string Unsupported;
