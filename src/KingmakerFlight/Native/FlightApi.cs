@@ -285,6 +285,22 @@ namespace KingmakerFlight.Native
         /// A panel button's screen rectangle in pixels, origin at the bottom left: xMin, yMin, xMax, yMax; null when it is
         /// not shown. Names: higher, lower, confirm, cancel, land.
         /// </summary>
+        /// <summary>Whether gamepad flight mode is open.</summary>
+        public static bool GamepadModeOpen => GamepadFlightInput.Mode.IsOpen;
+
+        /// <summary>Whether the game is in its gamepad mode with its gamepad input present.</summary>
+        public static bool GamepadAvailable => GamepadFlightInput.Available;
+
+        /// <summary>Gamepad presses handled, oldest first ("source: button -> action").</summary>
+        public static string[] GamepadHandled => GamepadFlightInput.Handled.ToArray();
+
+        /// <summary>
+        /// Direct API exercise of one gamepad press (test only, reported apart from real or virtual gamepad input): the same
+        /// handler the gamepad's presses reach. Buttons: Open, DPadUp, DPadDown, Confirm, Decline, Land. Returns the panel
+        /// action taken.
+        /// </summary>
+        public static string GamepadPress(string button) => GamepadFlightInput.Handle((PadButton)Enum.Parse(typeof(PadButton), button), "api").ToString();
+
         /// <summary>
         /// Invokes a panel button's own click handler, as a click on it does (test fallback for a window without the
         /// foreground, where no mouse event is posted). False when the button is not shown or not interactable.
@@ -659,6 +675,8 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Flight controls failed: " + exception); }
                 try { FlightPanel.Refresh(); }
                 catch (Exception exception) { FlightPanel.Fail(exception); }
+                try { GamepadFlightInput.Poll(); }
+                catch (Exception exception) { Main.Log("Gamepad flight controls failed: " + exception.Message); }
             }
 
             private void OnDestroy() => FlightPanel.Destroy();

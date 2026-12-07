@@ -33,6 +33,7 @@
     <Reference Include="UnityEngine.UI"><HintPath>$(KingmakerManagedDir)\UnityEngine.UI.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.UIModule"><HintPath>$(KingmakerManagedDir)\UnityEngine.UIModule.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(KingmakerManagedDir)\UnityEngine.TextRenderingModule.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Rewired_Core"><HintPath>$(KingmakerManagedDir)\Rewired_Core.dll</HintPath><Private>False</Private></Reference>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="**\*.cs" Exclude="bin\**;obj\**" />

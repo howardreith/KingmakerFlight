@@ -35,7 +35,7 @@ namespace KingmakerFlight.Native
         private static readonly Color RefusalColour = new Color(1f, 0.55f, 0.45f, 1f);
 
         private static GameObject root;
-        private static Text title, state, order, cost, landCost;
+        private static Text title, state, order, cost, landCost, pad;
         private static Button raise, lower, confirm, cancel, land;
         private static Text raiseLabel;
         private static FlightPlan plan;
@@ -54,10 +54,13 @@ namespace KingmakerFlight.Native
 
         internal static bool Visible => root != null && root.activeSelf;
 
+        /// <summary>The panel last showed its character flying.</summary>
+        internal static bool ShownAirborne => Visible && shownAltitude.HasValue;
+
         /// <summary>The text lines the panel shows now, top to bottom (diagnostics for native tests).</summary>
         internal static string[] Lines =>
             !Visible ? new string[0]
-            : new[] { title, state, order, cost, landCost }.Where(t => t != null && t.gameObject.activeSelf && !string.IsNullOrEmpty(t.text)).Select(t => t.text)
+            : new[] { title, state, order, cost, landCost, pad }.Where(t => t != null && t.gameObject.activeSelf && !string.IsNullOrEmpty(t.text)).Select(t => t.text)
                 .Concat(Buttons.Where(b => b.Value.gameObject.activeSelf).Select(b => "[" + b.Key + (b.Value.interactable ? "" : ", disabled") + "] " + b.Value.GetComponentInChildren<Text>().text)).ToArray();
 
         /// <summary>Panel actions taken (diagnostics): button, outcome.</summary>
@@ -138,6 +141,10 @@ namespace KingmakerFlight.Native
             cancel.gameObject.SetActive(plan.Pending);
             land.gameObject.SetActive(owned.HasValue);
             landCost.gameObject.SetActive(owned.HasValue);
+            // In the game's gamepad mode: what the controller's buttons do now (Sprint 04, PR 2).
+            string hint = GamepadFlightInput.Hint(plan.Pending, owned.HasValue);
+            pad.text = hint ?? "";
+            pad.gameObject.SetActive(hint != null);
             if (owned.HasValue)
             {
                 FlightQuote landing = FlightApi.Quote(unit, null);
@@ -266,6 +273,7 @@ namespace KingmakerFlight.Native
 
         internal static void Destroy()
         {
+            GamepadFlightInput.Close("the panel was destroyed");
             if (root != null) UnityEngine.Object.Destroy(root);
             root = null;
             Buttons.Clear();
@@ -288,7 +296,7 @@ namespace KingmakerFlight.Native
             scaler.matchWidthOrHeight = 1f;
             root.AddComponent<GraphicRaycaster>();
 
-            float height = Margin * 2f + 6f * RowHeight + 3f * TallRowHeight + 22f;
+            float height = Margin * 2f + 6f * RowHeight + 4f * TallRowHeight + 22f;
             GameObject panel = Child(root, "Background", new Vector2(12f, -290f), new Vector2(Width, height));
             var image = panel.AddComponent<Image>();
             image.color = Background;
@@ -321,6 +329,7 @@ namespace KingmakerFlight.Native
             land = MakeButton(panel, "land", font, new Vector2(Margin, y), new Vector2(half, RowHeight), "Land", Land);
             y -= RowHeight + 2f;
             landCost = Line("LandCost", FontStyle.Normal, TallRowHeight);
+            pad = Line("Gamepad", FontStyle.Bold, TallRowHeight);
             root.SetActive(false);
         }
 
