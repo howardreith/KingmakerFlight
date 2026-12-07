@@ -1787,12 +1787,14 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             return $list
         }
         function New-Survey($sources, $scanned = 81301) {
+            $graphComponents = @('ACBonusAgainstAttacks', 'AddConditionImmunity', 'BuffDescriptorImmunity' | ForEach-Object { [pscustomobject]@{ type = $_; fields = [pscustomobject]@{} } })
             $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
                 savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
             [pscustomobject]@{ status = 'passed'; checks = $checks; teardown = [pscustomobject]@{ grounded = $true }; isolation = $isolation
                 sourceSurvey = [pscustomobject]@{ blueprintsScanned = $scanned; candidateFacts = 14; candidateNames = @($script:WingsSourceGuids | ForEach-Object { $script:WingsSourceNames[$_] })
                     candidateRows = @($script:WingsSourceGuids | ForEach-Object { [pscustomobject]@{ name = $script:WingsSourceNames[$_]; guid = $_; type = 'BlueprintBuff' } })
-                    candidateDetails = @($script:WingsSourceGuids | ForEach-Object { [pscustomobject]@{ name = $script:WingsSourceNames[$_]; guid = $_; components = @() } })
+                    candidateDetails = @($script:WingsSourceGuids | ForEach-Object { [pscustomobject]@{ name = $script:WingsSourceNames[$_]; guid = $_; type = 'BlueprintBuff'; fields = [pscustomobject]@{}; components = $graphComponents } })
+                    toggleScanReadFailures = 0
                     ruledOutNamesFound = @()
                     flyer = [pscustomobject]@{ name = 'Flight Tester'; race = 'HumanRace'; classes = @('FighterClass 1'); features = @(); buffs = @(); activatable = @() }
                     registry = [pscustomobject]@{ ready = $true; crossChecked = 14; flyerActiveSource = 'none'; sources = @($sources) }
@@ -1830,6 +1832,20 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         foreach ($observed in @($null, 'BuffWingsDraconicRed', 'lookup failed')) {
             $lookup = New-Survey (New-Sources); $lookup.sourceSurvey.registry.flyerActiveSource = $observed
             Assert-That (-not (Get-RunVerdict 's03-source-survey' $lookup $ok $clean).passed) "a flyer active-source observation of '$observed' passed"
+        }
+        $partial = New-Survey (New-Sources) 50000
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $partial $ok $clean).passed) 'a partial blueprint scan passed'
+        $unreadToggles = New-Survey (New-Sources); $unreadToggles.sourceSurvey.toggleScanReadFailures = 1
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $unreadToggles $ok $clean).passed) 'a toggle scan with unreadable abilities passed'
+        $emptyDetail = New-Survey (New-Sources); $emptyDetail.sourceSurvey.candidateDetails[2].components = @()
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $emptyDetail $ok $clean).passed) 'a Wings detail without its components passed'
+        $swappedDetail = New-Survey (New-Sources); $swappedDetail.sourceSurvey.candidateDetails[4].guid = $swappedDetail.sourceSurvey.candidateDetails[5].guid
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $swappedDetail $ok $clean).passed) 'a detail not matching its row by GUID passed'
+        foreach ($empty in @(@(), @('Flight Tester'))) {
+            $arrName = New-Survey (New-Sources); $arrName.sourceSurvey.flyer.name = $empty
+            Assert-That (-not (Get-RunVerdict 's03-source-survey' $arrName $ok $clean).passed) 'an array flyer name passed'
+            $arrGuid = New-Survey (New-Sources); $arrGuid.sourceSurvey.airborne.guid = @($empty | ForEach-Object { '70cffb448c132fa409e49156d013b175' })
+            Assert-That (-not (Get-RunVerdict 's03-source-survey' $arrGuid $ok $clean).passed) 'an array Airborne GUID passed'
         }
         $flightSpell = New-Survey (New-Sources); $flightSpell.sourceSurvey.ruledOutNamesFound = @('Flight (BlueprintAbility)')
         Assert-That (-not (Get-RunVerdict 's03-source-survey' $flightSpell $ok $clean).passed) 'a blueprint named Flight passed'
