@@ -8,7 +8,8 @@ walking:
 - the lower legs trail 30° back, so the knees bend 45°;
 - the legs part 4° each.
 
-The stance blends in over the first 0.3 s of flight. It is defined against the character's own axes and bone lengths,
+The stance blends in over 0.3 s from the first frame it can pose; after any release and rebuild during a flight it blends in
+again from the animated legs. It is defined against the character's own axes and bone lengths,
 so it is the same every frame. While travelling, the legs hold it rather than running in place. The upper body keeps
 its animation, so attacks and casting look as they normally do.
 
@@ -118,9 +119,11 @@ fully in at its fixed angle. Baron, grounded, stands beside the flyer for compar
   free feet smoothly from 8 cm forward to 12 cm back, so stance-on feet trailing 11 cm were not 10 cm further back. The
   mechanical part of the check passed in that run: entity, view, carrier bits and owned altitude were identical with the
   stance on and off. The rerun on the same head, unchanged, `20261207T031757Z`, passed 16/16.
-- A rig whose leg segments move against their bones (an animated spacer between thigh and lower leg, or lower leg and
-  foot) is not supported. The stance is released once the movement passes 1% of a segment and stays off for the rest of
+- A rig whose leg segments move against their bones or change length (an animated spacer between thigh and lower leg,
+  or lower leg and foot, or an animated scale) is not supported. The stance is released once the movement passes 1% of
+  a segment and stays off for the rest of
   that flight, unless that leg's bones are replaced (a spacer removed between the same named bones keeps it off). A slowly moving spacer can therefore show the stance briefly, once per flight, before it is released. The
   fixture has no such spacer.
 - A rig whose reference leg bones point more than 135° from their stance targets, at any fold, is not supported. There
-  the aim's shortest arc would be ambiguous. Standing reference poses are far inside that bound.
+  the aim's shortest arc would be ambiguous. Standing reference poses are far inside that bound. Each frame's own
+  corrections are checked too, before any write: past 150°, the stance is released and the rig rebuilt at the retry.

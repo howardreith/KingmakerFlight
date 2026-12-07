@@ -85,29 +85,55 @@ namespace KingmakerFlight.RuntimeHarness
 
             // 2. Up to the lowest airborne altitude by the player's commands: takeoff to 3 m, then down in 1 m steps to 0.5 m.
             var climb = new JObject();
-            // The takeoff blend, every frame (Codex round 20): the thighs' and lower legs' orientations in the character's
-            // frame at the end of each frame from the takeoff command for 1 s, and the largest change between consecutive
-            // frames. A snap in the blend would show as a single-frame jump far beyond the animation's own motion.
+            // The takeoff blend, every frame (Codex rounds 20 and 21): the thighs' and lower legs' orientations in the character's
+            // frame at the end of the last grounded frame (the baseline, just before the takeoff command) and at the end of every
+            // following frame for 1 s, with the largest change between consecutive frames (the frames' numbers checked
+            // consecutive) and the rig's own blend weight each frame. A snap would show as a single-frame jump far beyond the
+            // animation's own motion; the weight must start under half, rise through intermediate values and reach full,
+            // never falling, so the blend itself ran inside the window.
             Transform blendAvatar = flyer.View.CharacterAvatar != null ? flyer.View.CharacterAvatar.transform : null;
             Transform[] blendBones = new[] { "L_Up_leg", "L_leg", "R_Up_leg", "R_leg" }.Select(n => blendAvatar == null ? null : Bone(blendAvatar, n)).ToArray();
+            Func<Quaternion[]> legOrientations = () =>
+            {
+                Quaternion inverse = Quaternion.Inverse(flyer.View.transform.rotation);
+                return blendBones.Select(b => inverse * b.rotation).ToArray();
+            };
+            yield return new WaitForEndOfFrame();
+            Quaternion[] previous = blendBones.Any(b => b == null) ? null : legOrientations();
+            int previousFrame = Time.frameCount, baselineFrame = previousFrame;
+            yield return null;
             Outcome(flyer, "ascend", climb, "takeoff");
-            Quaternion[] previous = null;
             float largestStep = 0f;
             int blendFrames = 0;
-            for (float end = Time.realtimeSinceStartup + 1f; Time.realtimeSinceStartup < end;)
+            bool consecutive = previous != null;
+            var weights = new List<float>();
+            for (float end = Time.realtimeSinceStartup + 1f; Time.realtimeSinceStartup < end && previous != null;)
             {
                 yield return new WaitForEndOfFrame();
-                if (blendBones.Any(b => b == null)) break;
-                Quaternion inverse = Quaternion.Inverse(flyer.View.transform.rotation);
-                Quaternion[] now = blendBones.Select(b => inverse * b.rotation).ToArray();
-                if (previous != null) largestStep = Math.Max(largestStep, now.Select((q, i) => Quaternion.Angle(previous[i], q)).Max());
+                if (blendBones.Any(b => b == null))
+                {
+                    consecutive = false;
+                    break;
+                }
+
+                Quaternion[] now = legOrientations();
+                if (Time.frameCount != previousFrame + 1) consecutive = false;
+                previousFrame = Time.frameCount;
+                largestStep = Math.Max(largestStep, now.Select((q, i) => Quaternion.Angle(previous[i], q)).Max());
+                weights.Add(StatusWeight(product.HoverPoseStatus(flyer)));
                 previous = now;
                 blendFrames++;
                 yield return null;
             }
 
+            bool weightRose = weights.Count > 0 && weights[0] >= 0f && weights[0] < 0.5f && weights[weights.Count - 1] == 1f
+                && weights.Any(w => w > 0f && w < 1f) && weights.Zip(weights.Skip(1), (a, b) => b >= a).All(x => x);
+            climb["takeoffBlendBaselineFrame"] = baselineFrame;
             climb["takeoffBlendFrames"] = blendFrames;
+            climb["takeoffBlendFramesConsecutive"] = consecutive;
             climb["takeoffBlendLargestStepDegrees"] = largestStep;
+            climb["takeoffBlendWeights"] = new JArray(weights);
+            climb["takeoffBlendWeightRose"] = weightRose;
             for (int i = 0; i < 3 && product.OwnedAltitude(flyer) > HoverAltitude; i++)
             {
                 Outcome(flyer, "descend", climb, "descend" + (i + 1));
@@ -118,9 +144,9 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             climb["ownedAltitude"] = product.OwnedAltitude(flyer);
             climb["flyer"] = NativeProbe.Unit(flyer, product);
-            Check("hover: the flyer is held at the lowest airborne altitude (0.5 m) by the player's commands, and the takeoff blend turned the legs without a jump (every frame for 1 s, at most 30 degrees between consecutive frames)",
+            Check("hover: the flyer is held at the lowest airborne altitude (0.5 m) by the player's commands, and the takeoff blend turned the legs without a jump (from the last grounded frame, every consecutive frame for 1 s, at most 30 degrees between frames, the stance's weight rising from under half through intermediate values to full)",
                 product.OwnedAltitude(flyer) == HoverAltitude && Near(F(climb["flyer"]["entityAboveSurface"]), HoverAltitude, 0.02f)
-                && blendFrames >= 20 && largestStep <= 30f, climb);
+                && blendFrames >= 20 && consecutive && largestStep <= 30f && weightRose, climb);
 
             // 3. Hover idle with the stance.
             var idle = new List<JObject>();
@@ -426,6 +452,19 @@ namespace KingmakerFlight.RuntimeHarness
             landingSummary["after"] = NativeProbe.Unit(flyer, product);
             stages.Add(new JObject { ["label"] = "hover-landing", ["summary"] = landingSummary });
             List<JObject> lastFrames = landing.Skip(Math.Max(0, landing.Count - 8)).ToList();
+            // Each condition's inputs, per frame, so a failure names its cause (run 20261207T062732Z failed without them).
+            landingSummary["openingFrames"] = new JArray(beforeLanding.Select(x => new JObject
+            {
+                ["frame"] = x["frame"], ["poseStatus"] = x["poseStatus"], ["valid"] = x["valid"], ["feetClearance"] = x["feetClearance"],
+                ["kneeBendDegrees"] = x["kneeBendDegrees"], ["footForward"] = x["footForward"],
+            }));
+            landingSummary["openingAppliedEveryFrame"] = AppliedEveryFrame(beforeLanding);
+            landingSummary["lastFrames"] = new JArray(lastFrames.Select(x => new JObject
+            {
+                ["frame"] = x["frame"], ["valid"] = x["valid"], ["feetClearance"] = x["feetClearance"], ["feetClearanceHighest"] = x["feetClearanceHighest"],
+                ["footForward"] = x["footForward"], ["footForwardLowest"] = x["footForwardLowest"],
+            }));
+            landingSummary["landedState"] = LandedState(flyer);
             Check("hover: the landing clip opens on the hover stance (applied, knees bent, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance (no stance applied, feet back at the floor, not trailing)",
                 // The stance itself on the opening frames (Codex round 16): applied that frame, knees bent and feet trailing
                 // as in the idle hover, not ordinary airborne legs that happen to clear the floor.
@@ -456,6 +495,17 @@ namespace KingmakerFlight.RuntimeHarness
         /// On every one of these captured frames this flyer's own rig applied the stance on that very frame: posed, enabled,
         /// no failure, and its applied-frame stamp equal to the captured frame.
         /// </summary>
+        /// <summary>The rig's blend weight from the stance's status (0 before any rig; -1 when posed without one).</summary>
+        private static float StatusWeight(string status)
+        {
+            if (status == "not posed") return 0f;
+            int at = status?.IndexOf("weight=", StringComparison.Ordinal) ?? -1;
+            if (at < 0) return -1f;
+            int stop = status.IndexOf(';', at);
+            string value = stop < 0 ? status.Substring(at + 7) : status.Substring(at + 7, stop - at - 7);
+            return float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float w) ? w : -1f;
+        }
+
         private static bool AppliedEveryFrame(List<JObject> frames)
         {
             foreach (JObject x in frames)
