@@ -1788,15 +1788,16 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         }
         function New-Survey($sources, $scanned = 81301) {
             $graphComponents = @(
-                [pscustomobject]@{ type = 'ACBonusAgainstAttacks'; fields = [pscustomobject]@{ ArmorClassBonus = 3; AgainstMeleeOnly = $true; AgainstRangedOnly = $false; Descriptor = 'Dodge'; Value = [pscustomobject]@{ ValueType = 'Simple'; Value = 0 }; NotTouch = $false; OnlyAttacksOfOpportunity = $false; CheckArmorCategory = $false; NoShield = $false } },
-                [pscustomobject]@{ type = 'AddConditionImmunity'; fields = [pscustomobject]@{ Condition = 'DifficultTerrain' } },
-                [pscustomobject]@{ type = 'BuffDescriptorImmunity'; fields = [pscustomobject]@{ Descriptor = 'Ground'; CheckFact = $false; IgnoreFeature = $null } })
+                [pscustomobject]@{ type = 'ACBonusAgainstAttacks'; exactVanillaType = $true; fields = [pscustomobject]@{ ArmorClassBonus = 3; AgainstMeleeOnly = $true; AgainstRangedOnly = $false; Descriptor = 'Dodge'; Value = [pscustomobject]@{ ValueType = 'Simple'; Value = 0 }; NotTouch = $false; OnlyAttacksOfOpportunity = $false; CheckArmorCategory = $false; NoShield = $false } },
+                [pscustomobject]@{ type = 'AddConditionImmunity'; exactVanillaType = $true; fields = [pscustomobject]@{ Condition = 'DifficultTerrain' } },
+                [pscustomobject]@{ type = 'BuffDescriptorImmunity'; exactVanillaType = $true; fields = [pscustomobject]@{ Descriptor = 'Ground'; CheckFact = $false; IgnoreFeature = $null } })
             # 56 candidates: the 14 Wings and 42 other facts.
             $candidateList = @($script:WingsSourceGuids | ForEach-Object { [pscustomobject]@{ name = $script:WingsSourceNames[$_]; guid = $_; type = 'BlueprintBuff'; wings = $true } })
             # The 13 toggles, with the activation settings the ledger cites, then 29 other facts.
             foreach ($bg in @($script:WingsToggles.Keys)) {
                 $tp = $script:WingsToggles[$bg] -split '\|'
                 $candidateList += [pscustomobject]@{ name = $tp[0]; guid = $tp[1]; type = 'BlueprintActivatableAbility'; wings = $false
+                    components = @([pscustomobject]@{ type = 'RestrictionHasFact'; exactVanillaType = $false; fields = [pscustomobject]@{ Feature = [pscustomobject]@{ guid = $script:MutagenGuid }; Not = $true } })
                     fields = [pscustomobject]@{ Group = 'Wings'; ActivationType = 'Immediately'; IsOnByDefault = $true; DeactivateImmediately = $true; OnlyInCombat = $false
                         DeactivateIfCombatEnded = $false; DeactivateIfOwnerDisabled = $false; DeactivateIfOwnerUnconscious = $false; Buff = [pscustomobject]@{ guid = $bg } } }
             }
@@ -1806,7 +1807,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
             [pscustomobject]@{ status = 'passed'; checks = $checks; teardown = [pscustomobject]@{ grounded = $true }; isolation = $isolation
                 sourceSurvey = [pscustomobject]@{ blueprintsScanned = $scanned; candidateFacts = 56; candidateNames = @($candidateList | ForEach-Object { $_.name })
                     candidateRows = @($candidateList | ForEach-Object { [pscustomobject]@{ name = $_.name; guid = $_.guid; type = $_.type } })
-                    candidateDetails = @($candidateList | ForEach-Object { [pscustomobject]@{ name = $_.name; guid = $_.guid; type = $_.type; fields = $(if ($null -ne $_.PSObject.Properties['fields']) { $_.fields } else { [pscustomobject]@{} }); components = $(if ($_.wings) { ,$graphComponents } else { ,([object[]]::new(0)) }) } })
+                    candidateDetails = @($candidateList | ForEach-Object { [pscustomobject]@{ name = $_.name; guid = $_.guid; type = $_.type; fields = $(if ($null -ne $_.PSObject.Properties['fields']) { $_.fields } else { [pscustomobject]@{} }); components = $(if ($_.wings) { ,$graphComponents } elseif ($null -ne $_.PSObject.Properties['components']) { ,$_.components } else { ,([object[]]::new(0)) }) } })
                     toggleScanReadFailures = 0
                     ruledOutNamesFound = @()
                     flyer = [pscustomobject]@{ name = 'Flight Tester'; race = 'HumanRace'; classes = @('FighterClass 1'); features = @(); buffs = @(); activatable = @() }
@@ -1856,6 +1857,16 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That (-not (Get-RunVerdict 's03-source-survey' $offDefault $ok $clean).passed) 'a toggle not on by default passed'
         $emptyIdentity = New-Sources; $emptyIdentity[2].toggleAbility = [pscustomobject]@{ name = @(); guid = @(); applies = @() }
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $emptyIdentity) $ok $clean).passed) 'an empty toggle identity passed'
+        $nullFact = New-Survey (New-Sources); $c3 = $nullFact.sourceSurvey.candidateDetails[3]; $c3.components = @($c3.components | ForEach-Object { if ($_.type -eq 'BuffDescriptorImmunity') { $nf = $_.fields.PSObject.Copy(); $nf.CheckFact = $null; [pscustomobject]@{ type = $_.type; exactVanillaType = $true; fields = $nf } } else { $_ } })
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $nullFact $ok $clean).passed) 'a null CheckFact read as false passed'
+        $foreignComp = New-Survey (New-Sources); $c4 = $foreignComp.sourceSurvey.candidateDetails[4]; $c4.components = @($c4.components | ForEach-Object { [pscustomobject]@{ type = $_.type; exactVanillaType = $false; fields = $_.fields } })
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $foreignComp $ok $clean).passed) 'components not of the game''s exact type passed'
+        $stringFlag = New-Survey (New-Sources); $ab2 = @($stringFlag.sourceSurvey.candidateDetails | Where-Object { $_.type -eq 'BlueprintActivatableAbility' })[1]; $ab2.fields = $ab2.fields.PSObject.Copy(); $ab2.fields.IsOnByDefault = 'True'
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $stringFlag $ok $clean).passed) 'a string IsOnByDefault passed'
+        $noLockout = New-Survey (New-Sources); $ab3 = @($noLockout.sourceSurvey.candidateDetails | Where-Object { $_.type -eq 'BlueprintActivatableAbility' })[2]; $ab3.components = @()
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' $noLockout $ok $clean).passed) 'a toggle without the mutagen restriction passed'
+        $mutagenIdentity = New-Sources; $mutagenIdentity[13].toggleAbility = [pscustomobject]@{ name = 'AbilityWingsAngel'; guid = '13143852b74718144ac4267b949615f0'; applies = $mutagenIdentity[13].guid }
+        Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $mutagenIdentity) $ok $clean).passed) 'a mutagen row with a toggle identity passed'
         $fewer = New-Survey (New-Sources); $fewer.sourceSurvey.candidateFacts = 55
         Assert-That (-not (Get-RunVerdict 's03-source-survey' $fewer $ok $clean).passed) 'a candidate count other than the published 56 passed'
         $partial = New-Survey (New-Sources) 50000
