@@ -55,8 +55,24 @@ namespace KingmakerFlight.RuntimeHarness
             /// <summary>Events received, counted before any read.</summary>
             public int Received { get; private set; }
 
+            /// <summary>Optional: whether a rule comes from the command the scenario issued (recorded per rule).</summary>
+            public Func<RuleAttackWithWeapon, bool> FromIssued;
+
+            private readonly Dictionary<RuleAttackWithWeapon, float?> entryHeights = new Dictionary<RuleAttackWithWeapon, float?>();
+
             public void OnEventAboutToTrigger(RuleAttackWithWeapon evt)
             {
+                // The initiator's height above the ground as the rule begins, attached to this rule's outcome below.
+                try
+                {
+                    UnitEntityData initiator = evt.Initiator;
+                    float? ground = initiator != null ? NativeProbe.GroundBelow(initiator.Position) : null;
+                    entryHeights[evt] = initiator != null && ground.HasValue ? initiator.Position.y - ground.Value : (float?)null;
+                }
+                catch (Exception)
+                {
+                    entryHeights[evt] = null;
+                }
             }
 
             public void OnEventDidTrigger(RuleAttackWithWeapon evt)
@@ -87,6 +103,8 @@ namespace KingmakerFlight.RuntimeHarness
                 float? targetViewY = reads.Read("targetViewY", () => target?.View != null ? target.View.transform.position.y : (float?)null);
                 string initiatorName = reads.Read("initiatorName", () => initiator?.CharacterName);
                 string targetName = reads.Read("targetName", () => target?.CharacterName);
+                if (FromIssued != null) record.FromIssuedCommand = reads.Read("fromIssued", () => (bool?)FromIssued(evt));
+                if (entryHeights.TryGetValue(evt, out float? atEntry)) { record.InitiatorAboveGroundAtEntry = atEntry; entryHeights.Remove(evt); }
                 record.ObservationError = reads.Errors;
                 Records.Add(record);
                 Attacks.Add(new JObject

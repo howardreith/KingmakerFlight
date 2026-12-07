@@ -1,0 +1,188 @@
+# Hover stance (Sprint 03, charter M2 part 1)
+
+## What it is
+
+At any airborne height, a humanoid Flight holds in the air hangs its legs in a relaxed stance instead of standing or
+walking:
+- the thighs tilt 15° forward from straight down;
+- the lower legs trail 30° back, so the knees bend 45°;
+- the legs part 4° each.
+
+The stance blends in over 0.3 s from the first frame it can pose; after any release and rebuild during a flight, or when it is
+switched back on, it blends in again from the animated legs. It is defined against the character's own axes and bone lengths,
+so it is the same every frame. While travelling, the legs hold it rather than running in place. The upper body keeps
+its animation, so attacks and casting look as they normally do.
+
+The stance is presentation only:
+- `HoverPoseOverlay` runs in `LateUpdate` at execution order 32000, after animation.
+- It writes only the rotations of the two thigh, two lower-leg and two foot bones under the character avatar. Each is
+  first brought to its reference orientation in the character's own frame (the animator's pose when the stance began),
+  so neither the legs' twist nor the ankles follow a walk or run cycle or the pelvis's sway. The thigh and lower leg are then aimed at the stance's targets. The pelvis, the
+  upper body and anything it holds keep exactly the animation's pose.
+- If an animation crouches the hips so low that the relaxed legs would hang below the unit's own height, the legs fold up
+  instead, by as little as reaches the target of the feet 5 cm above that height. The fold stops at full: the target is
+  not guaranteed in a crouch deeper than full fold can answer. At full fold the lower legs tilt 80° back and the thighs up
+  to 60° forward (knees bent up to 140°); the thigh tilt is capped from the measured bone lengths so the feet always
+  trail the hips by at least 2 cm. The turn-based combat stance needs this. An earlier version
+  raised the pelvis, which moved the whole upper body and a held weapon's collider with it.
+- It never writes the entity, its position, the view or avatar root, or the carrier. Both legs are checked every frame
+  before writing: a body with any joint, rigidbody, or collider other than one on the game's cosmetic `ClothCollider`
+  layer anywhere in a leg is not posed. The fixture's legs carry four cape colliders on that layer, reported in the
+  stance's status. Mechanical height, reach, area membership and movement cost therefore come from the entity exactly as
+  before.
+- On unload, the product restores every still-owned leg rotation and forgets every rig synchronously, before its host is
+  destroyed, so a paused or culled animator needs no further tick. A rotation another writer changed since is kept.
+- Each written bone keeps the animator's last rotation, compared exactly. If the animator skipped a frame (culled or
+  paused), a bone still holding the stance's write is reset to that rotation before the stance is applied again, so
+  nothing compounds. Bones still holding the stance's writes are restored when the stance stops, and a failure part way
+  through a frame undoes that frame's writes.
+
+Supported bodies have a character avatar with unique, active `Pelvis`, `L_/R_Up_leg`, `L_/R_leg` and `L_/R_foot` bones,
+each leg a chain under the pelvis. The chain is rechecked every frame. Any other body is left alone and reported as
+unsupported.
+
+## Native evidence
+
+Every run was in the isolated copy, with a clean verdict and clean restoration.
+
+**Round-25 corrections and Codex rounds 26–31 (`c339db8`–`52e21a5`):** every corrected head was run once, and each passed
+hover 16/16 and unload 6/6:
+
+| Tested head | Product DLL | Hover | Unload | Stance-off frames equal to the animator |
+|---|---|---|---|---|
+| `c339db8` | `54684380…` | `20261207T131458Z` | `20261207T131654Z` | 40/40 |
+| `a7abab0` | `1e07cdfe…` | `20261207T132038Z` | `20261207T132219Z` | 28/28 |
+| `d07a6e8` | `3b5bf193…` | `20261207T132604Z` | `20261207T132747Z` | 28/28 |
+| `df2d5c2` | `9a6c9501…` | `20261207T133120Z` | `20261207T133302Z` | 43/43 |
+| `9c5fb54` | `bd54c072…` | `20261207T133825Z` | `20261207T134016Z` | 30/30 |
+| `52e21a5` | `348b0ea1…` | `20261207T174044Z` | `20261207T174237Z` | 30/30, each written by the animator that frame |
+
+On `df2d5c2`:
+- **Blends:** at most 2.8° between frames on takeoff, and 0.7° when the stance is switched back on. Both match 0.3 s of
+  game time.
+- **Feet:** 0.65 m above the floor in hover and 0.60 m with the stance off.
+- **Landing:** 5 grounded frames hold the animator exactly.
+- **Unload:** the controlled landing restored the 5 owned bones exactly.
+
+The head `52e21a5` adds round 30's proof that the animator wrote every stance-off bone, with round 31's frame-order fix.
+Its product code is that of `f0c16b1`: round 30's check under the incoming avatar. Its run `20261207T174044Z` held all 30
+stance-off frames at the animator's own six rotations, each bone written by the animator that frame and none holding the
+stance's last rotation; the takeoff and re-enable blends stayed within 2.9° between frames over 0.3 s.
+
+The runs below are on product DLL `83647556…`, built from `56f827b` (with #7's corrections merged). The harness's later
+checks (`9f05092`–`cdbd497`) leave the product unchanged.
+
+**Head `cdbd497`:** `20261207T071429Z-s03-hover-open` 16/16 and `20261207T071309Z-s03-hover-unload` 6/6.
+- **Takeoff blend:** 44 consecutive frames, at most 2.9° between frames. Every weight equals the elapsed game time over
+  0.3 s, capped at 1.
+- **Re-enable blend:** after the stance was switched back on, 44 consecutive frames, at most 3.1° between frames, the
+  weight rising again from 0 over 0.3 s.
+- **Controlled landing:** the five bones the stance itself recorded as owned went back to the known base exactly on the
+  release frame. The sixth had been rewritten and kept its value.
+- **Measurements and clips:** they match the run below, `064307Z`, on the same product DLL.
+
+**`20261207T064307Z-s03-hover-open`: 16/16, ThornRiverCamp at the qualified open spot.**
+- **Setup:** the flyer is a Human Fighter with the vanilla `FeatureWingsDraconicRed`, granted in the isolated copy.
+- **Measurements:** every credited frame carries the rig's own same-frame stamp, and each clip's per-frame record is
+  saved beside it in the run's evidence.
+- **Takeoff blend:** from the last grounded frame, 38 consecutive frames over 1 s. The rig's own weight, applied on each
+  sampled frame, rose from 0 through intermediate values to 1. The legs turned at most 2.9° between frames.
+
+| Phase | Foot bones above the surface beneath the unit | Knee bend | Feet relative to hips | Leg movement |
+|---|---|---|---|---|
+| Grounded idle | 0.094–0.120 m | — | — | — |
+| Hover idle at 0.5 m, stance on | 0.649–0.653 m | 45° | trailing by 0.111 m | feet from hips 0.0 m; leg bones and feet turn 0.0° |
+| Hover idle at 0.5 m, stance off | 0.601 m | 17° or more | 0.085 m ahead | feet from hips 0.9 cm; leg bones turn up to 2° (the idle's own motion varies between runs) |
+| Travel 2.95 m away from the camera and 2.96 m back (to 0.003 m), 31 and 32 frames while moving | 0.55–0.65 m, each direction | 45° | trailing | feet from hips at most 1.4 cm; leg roll at most 2.4°; feet 0.0°: no walk cycle |
+| Attack, side-on, at 0.5 m (all 21 frames captured while the issued attack ran, follow-through included, with the stance held on each; one rule, matched to the issued attack under the fixture's conditions (not an attack of opportunity; the issued attack the flyer's only attack command, and running; nothing else issued), a hit, with the flyer at 0.50 m as it began and as it resolved; the command's recorded result `Interrupt`) | 0.45–0.56 m | 45° or more (legs fold in the lunge) | trailing | feet 0.0° |
+| After landing | 0.100–0.101 m | — | leading foot 0.31 m ahead, the other 0.29 m back (the game's combat-ready stance) | stance released (`not posed`); all six leg bones hold the animator's own rotations at the end of each of 5 frames (and differed from them on each of 3 hovering frames) |
+
+Mechanics with the stance on and off:
+- **Stance state:** this flyer's own rig is posed, owns its leg rotations, and advances (58 frames) while on. While
+  off it is frozen, with nothing owned. Ownership is read at the end of the frame.
+- **Height and position:** entity and view positions identical, and the carrier's exact bits identical (the marked
+  0.5 m value).
+- **Reach:** the engine's own `IsReach` in both directions is true and equal at 0.5 m and at 1.5 m.
+- **Movement:** a 1 m climb charged 0.492 s both ways, by the product and by the engine's own move cooldown.
+- **Attack:** the window's only attack rule, a hit. This command's recorded result was `Interrupt`.
+
+**`20261207T071309Z-s03-hover-unload`: 6/6** (on `cdbd497`; `064440Z` on `56f827b` passed the earlier five checks).
+
+A controlled landing came first:
+- **Setup:** with the flyer's animators disabled, a probe gave the stance known base rotations. It then held each leg
+  bone at the stance's last write, as an animator that does not key the legs would.
+- **Result:** on the frame the landing released the rig, all six rotations were back at the known base exactly.
+
+Then the flyer took off again and the unload was tested. The flyer's animators were disabled. A controlled animator set known leg
+rotations just before the stance every frame. At the end of a frame:
+- all six written bones (thighs, lower legs, feet) differed from the known rotations and were owned by the stance;
+- one lower leg was then changed by "another writer";
+- the registered unload ran in that same frame.
+
+Afterwards the other five were back at the known rotations exactly, the changed one kept its value, and no rig was
+tracked.
+
+Earlier runs on this PR record the problems found on the way:
+- the stance refused for the cape colliders (`203111Z`, `203606Z`);
+- the drawn weapon switching the stance off mid-attack (`204146Z`);
+- the camera drifting off the flyer (`203606Z`–`204806Z`);
+- checks the runner still required by their old names (`205246Z`);
+- over-strict harness tests after the leg fold (`212243Z`, `213023Z`);
+- a mid-frame ownership reading (`221428Z`);
+- unload checks that read a base when no single reading is every bone's base (`215738Z`, `221349Z`, `222839Z`). With
+  the animators disabled, some leg bones are still rewritten each frame by another writer and one is not;
+- the feet still turning 25° in travel with the pelvis's sway, before the reference was held in the character's frame
+  (`224607Z`);
+- a dispel-attempt cap too low for four failed rolls, an "active move" tag that never set, and a pelvis-relative
+  walk measure that counted the pelvis's sway (`20261207T001543Z`, `001647Z`, `002531Z`);
+- a landing check that required the rearmost grounded foot within 5 cm of the hip, which the game's own combat-ready
+  stance does not meet (`20261207T062732Z`, `063539Z`: 0.28 m back with the stance off, both feet on the floor). It
+  now requires both feet at the floor and the six rotations back at the animator's own values.
+
+## Review clips
+
+From run `20261207T064307Z`, in `docs/evidence/s03/`. Each is cropped to half the screen around the flyer from the game's camera, kept on the flyer and zoomed
+fully in at its fixed angle. Baron, grounded, stands beside the flyer for comparison.
+
+| Clip | Shows |
+|---|---|
+| `01-grounded-idle.gif` | The ordinary standing stance |
+| `02-hover-idle.gif` | The stance at the lowest airborne height (0.5 m) |
+| `03-hover-pose-off.gif` | The same hover without the stance (straight, standing legs), for comparison |
+| `04-hover-travel.gif` | 3 m away from the camera and back at 0.5 m: legs held, no running in place |
+| `05-hover-attack.gif` | A side-on attack in native turn-based combat: the upper body animates; in the lunge the legs fold up to keep the feet clear |
+| `06-landing-grounded.gif` | The hover, then the landing and the return to the grounded stance (the clip opens on at least two hover frames before the landing is issued) |
+
+## Limits
+
+- One body was checked (the fixture's human), in light armour with a weapon and shield. Robes, other races and body
+  proportions, polymorph shapes and the inventory doll are not covered.
+- The camera's fixed pitch shows the floor gap less directly than a side view would. The measurements are the record of
+  clearance.
+- There is no travel lean or idle bob. Both are allowed by the charter, but neither is needed for the stance.
+- The stance-on/stance-off comparison used to measure the legs against the most extreme stance-off frame. That frame
+  comes from the game's own idle animation, which varies. Since Codex round 25 the check compares each frame's six leg
+  rotations with the animator's own on that same frame instead: all six must be equal on every stance-off frame, with the
+  six bones resolved live on each frame, and none may still hold the stance's last rotation from before it was switched off. Each stance-off frame also proves
+  the animator wrote all six bones: the harness marks them in `Update`, before animation, and the mark must be gone just
+  before the stance runs. That all six differ on the stance-on frames is recorded. The knee, foot and clearance extremes
+  are still recorded. The two failures below are kept. On an earlier head (`6fec7f0`), run `20261207T031501Z` failed that
+  comparison and only it (15/16). Over its 2 s stance-off clip, with the stance disabled, the idle animation moved the
+  free feet smoothly from 8 cm forward to 12 cm back, so stance-on feet trailing 11 cm were not 10 cm further back. The
+  mechanical part of the check passed in that run: entity, view, carrier bits and owned altitude were identical with the
+  stance on and off. The rerun on the same head, unchanged, `20261207T031757Z`, passed 16/16.
+  It happened again on `cdbd497`. Run `20261207T071132Z` failed only that comparison: the clip shows the idle's arm-raised
+  fidget, with the free feet 12 cm behind the hips. All its mechanical checks and both blend checks passed. The
+  unchanged rerun, `071429Z`, passed 16/16.
+- A rig whose leg segments move against their bones, change length or lose their uniform scale (an animated spacer
+  between thigh and lower leg, or lower leg and foot, or an animated scale) is not supported. The stance is released once the movement passes 1% of
+  a segment and stays off for the rest of
+  that flight, unless that leg's bones are replaced (a spacer removed between the same named bones keeps it off; a view or
+  avatar rebuild that carries any of those bones over keeps it off too, judged by the bones' identity). A slowly moving spacer can therefore show the stance briefly, once per flight, before it is released. The
+  fixture has no such spacer.
+- A rig whose reference leg bones point more than 135° from their stance targets, at any fold, is not supported. There
+  the aim's shortest arc would be ambiguous. Standing reference poses are far inside that bound. Each frame's own
+  corrections are checked too, before any write: past 150°, the stance is released and the rig rebuilt at the retry.
+  The references are taken from the animated pose when the rig is built, so a rig built from a deeply bent pose
+  can be refused (runs `20261207T065633Z` and `070051Z`: references taken from the posed stance itself were refused). The legs
+  then stay animated, and the rig is retried every 60 frames.

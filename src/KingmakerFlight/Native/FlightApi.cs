@@ -58,6 +58,7 @@ namespace KingmakerFlight.Native
                 var gameObject = new GameObject("KingmakerFlight");
                 UnityEngine.Object.DontDestroyOnLoad(gameObject);
                 host = gameObject.AddComponent<FlightHost>();
+                gameObject.AddComponent<HoverPoseHost>();
             }
 
             Active = true;
@@ -76,6 +77,9 @@ namespace KingmakerFlight.Native
             // Never from inside one of Flight's own operations (another writer's hook): refused until it unwinds.
             if ((Controller != null && Controller.Busy) || commandsPreparing > 0) return false;
             if (ReleaseAll(ReleaseReason.Unloaded) > 0) return false;
+            // The stance's own cleanup runs in LateUpdate, which a destroyed host never reaches (and a paused or culled
+            // animator need not tick again): restore the still-owned leg rotations and forget every rig now.
+            HoverPoseOverlay.RestoreAll();
             if (host != null) UnityEngine.Object.Destroy(host.gameObject);
             host = null;
             if (Controller != null) Controller.Changed -= Record;
@@ -351,6 +355,33 @@ namespace KingmakerFlight.Native
         /// Sprint 03 scenarios and ordinary play leave it off, so a takeoff needs active Wings.
         /// </summary>
         public static bool AllowUnsourcedFlight { get; set; }
+
+        /// <summary>The controller, for the hover stance (it reads which units are airborne; it never changes them).</summary>
+        internal static FlightController ControllerForPose => Controller;
+
+        /// <summary>
+        /// Whether the hover stance is shown on airborne humanoids (default true). Presentation only: switching it changes
+        /// no position, carrier, reach or cost (the native scenario compares both settings).
+        /// </summary>
+        public static bool HoverPoseEnabled
+        {
+            get => HoverPoseOverlay.Enabled;
+            set => HoverPoseOverlay.Enabled = value;
+        }
+
+        /// <summary>The hover stance's state for a unit: frames posed, or why its body is unsupported.</summary>
+        public static string HoverPoseStatus(UnitEntityData unit) => HoverPoseOverlay.Status(unit);
+
+        /// <summary>Hover stance frames applied since load, and the last failure (diagnostics).</summary>
+        public static long HoverPoseFrames => HoverPoseOverlay.FramesApplied;
+
+        /// <summary>Per-bone ownership of a unit's hover stance writes ("name:owned|changed|base", comma-separated).</summary>
+        public static string HoverPoseBoneOwnership(UnitEntityData unit) => HoverPoseOverlay.BoneOwnership(unit);
+
+        /// <summary>Rigs the hover stance tracks (zero once the product has unloaded).</summary>
+        public static int HoverPoseRigs => HoverPoseOverlay.TrackedRigs;
+
+        public static string HoverPoseFailure => HoverPoseOverlay.LastFailure;
 
         /// <summary>The token of the exact source buff instance a held flight took off on ("BuffName#n"), or null.</summary>
         public static string SourcedFlightOf(UnitEntityData unit) => unit == null ? null : Controls?.SourceOf(unit.UniqueId);
