@@ -443,6 +443,9 @@ namespace KingmakerFlight.Core
             if (queuedRelease.HasValue) return ReleasedDuring; // Flight was disabled or unloaded while this takeoff was preparing
             // The exact source this takeoff was granted for, re-checked now that preparation (and any hook in it) is over.
             if (source != null && SourceStillActive != null && !SafeSourceCheck(body, source)) return SourceEndedDuring;
+            // A disable or unload requested during that last lookup (Pro rereview of bf341e0) is honoured before the flight is
+            // created or anything is written.
+            if (queuedRelease.HasValue) return ReleasedDuring;
             var record = new FlightRecord(body, baseline) { Source = source };
             owned[body.Id] = record;
             if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "takeoff");
