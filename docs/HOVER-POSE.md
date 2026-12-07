@@ -136,8 +136,8 @@ fully in at its fixed angle. Baron, grounded, stands beside the flyer for compar
 - There is no travel lean or idle bob. Both are allowed by the charter, but neither is needed for the stance.
 - The stance-on/stance-off comparison used to measure the legs against the most extreme stance-off frame. That frame
   comes from the game's own idle animation, which varies. Since Codex round 25 the check compares each frame's six leg
-  rotations with the animator's own on that same frame instead: all six differ on every stance-on frame and all six are
-  equal on every stance-off frame, with the six bones resolved live on each frame. The knee, foot and clearance extremes
+  rotations with the animator's own on that same frame instead: all six must be equal on every stance-off frame, with the
+  six bones resolved live on each frame. That all six differ on the stance-on frames is recorded. The knee, foot and clearance extremes
   are still recorded. The two failures below are kept. On an earlier head (`6fec7f0`), run `20261207T031501Z` failed that
   comparison and only it (15/16). Over its 2 s stance-off clip, with the stance disabled, the idle animation moved the
   free feet smoothly from 8 cm forward to 12 cm back, so stance-on feet trailing 11 cm were not 10 cm further back. The
@@ -149,7 +149,8 @@ fully in at its fixed angle. Baron, grounded, stands beside the flyer for compar
 - A rig whose leg segments move against their bones, change length or lose their uniform scale (an animated spacer
   between thigh and lower leg, or lower leg and foot, or an animated scale) is not supported. The stance is released once the movement passes 1% of
   a segment and stays off for the rest of
-  that flight, unless that leg's bones are replaced (a spacer removed between the same named bones keeps it off). A slowly moving spacer can therefore show the stance briefly, once per flight, before it is released. The
+  that flight, unless that leg's bones are replaced (a spacer removed between the same named bones keeps it off; a view or
+  avatar rebuild that carries any of those bones over keeps it off too). A slowly moving spacer can therefore show the stance briefly, once per flight, before it is released. The
   fixture has no such spacer.
 - A rig whose reference leg bones point more than 135° from their stance targets, at any fold, is not supported. There
   the aim's shortest arc would be ambiguous. Standing reference poses are far inside that bound. Each frame's own

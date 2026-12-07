@@ -145,13 +145,17 @@ namespace KingmakerFlight.Native
                 Transform avatarNow = view.CharacterAvatar != null ? view.CharacterAvatar.transform : null;
                 // A new view or avatar is built against at once; a broken chain or physics in a leg waits for the retry,
                 // recorded against the current view and avatar (so the retry is not reset every frame).
-                rig = rig.View != view || rig.Avatar != avatarNow
+                // A flight-long suppression survives a view or avatar rebuild while any suppressed bone is still the same
+                // transform under the new avatar (Codex round 27: a rebuild that carries the affected leg over must not clear
+                // it); it clears when those bones are replaced or the flight ends.
+                bool carried = rig.SuppressedForFlight && rig.SuppressedBoneSurvives(avatarNow);
+                rig = (rig.View != view || rig.Avatar != avatarNow) && !carried
                     ? Rig.Build(view, Time.time)
                     : new Rig
                     {
-                        View = view, BlendStart = Time.time, BuiltFrame = Time.frameCount, Unsupported = invalid, Avatar = avatarNow,
-                        SuppressedForFlight = invalid == Rig.OffsetsMoved,
-                        SuppressedBones = invalid == Rig.OffsetsMoved ? rig.MovedBones : null,
+                        View = view, BlendStart = Time.time, BuiltFrame = Time.frameCount, Unsupported = carried ? Rig.OffsetsMoved : invalid, Avatar = avatarNow,
+                        SuppressedForFlight = carried || invalid == Rig.OffsetsMoved,
+                        SuppressedBones = carried ? rig.SuppressedBones : invalid == Rig.OffsetsMoved ? rig.MovedBones : null,
                     };
                 rig.Flight = flight;
                 rigs[body.Id] = rig;
@@ -477,9 +481,12 @@ namespace KingmakerFlight.Native
                 bool leftScaleLost = ScaleLost(Left), rightScaleLost = ScaleLost(Right);
                 if (leftScaleLost || rightScaleLost)
                 {
+                    // Both reasons on each surviving leg (Codex round 27: a spacer moving in the other leg on the same frame
+                    // is suppressed with it, not taken as a new baseline once the scaled leg is replaced).
+                    bool leftMovedToo = leftScaleLost || (Intact(Left) && !RigidLengths(Left)), rightMovedToo = rightScaleLost || (Intact(Right) && !RigidLengths(Right));
                     MovedBones = new List<KeyValuePair<string, Transform>>();
-                    if (leftScaleLost) MovedBones.AddRange(LegBones(Left, "L_"));
-                    if (rightScaleLost) MovedBones.AddRange(LegBones(Right, "R_"));
+                    if (leftMovedToo) MovedBones.AddRange(LegBones(Left, "L_"));
+                    if (rightMovedToo) MovedBones.AddRange(LegBones(Right, "R_"));
                     return OffsetsMoved;
                 }
 
@@ -579,12 +586,26 @@ namespace KingmakerFlight.Native
                 return true;
             }
 
-            /// <summary>The leg's own chain (thigh, lower leg, foot) is still intact, and its foot is no longer uniformly scaled.</summary>
-            private static bool ScaleLost(Leg leg)
+            /// <summary>The leg's own chain (thigh, lower leg, foot) is still intact.</summary>
+            private static bool Intact(Leg leg)
             {
                 Transform thigh = leg.Thigh.Transform, calf = leg.Calf.Transform, foot = leg.Foot;
-                return thigh != null && calf != null && foot != null && calf != thigh && calf.IsChildOf(thigh) && foot != calf && foot.IsChildOf(calf)
-                    && !UniformChain(foot);
+                return thigh != null && calf != null && foot != null && calf != thigh && calf.IsChildOf(thigh) && foot != calf && foot.IsChildOf(calf);
+            }
+
+            /// <summary>The leg's own chain is intact, and its foot is no longer uniformly scaled.</summary>
+            private static bool ScaleLost(Leg leg) => Intact(leg) && !UniformChain(leg.Foot);
+
+            /// <summary>Some suppressed bone is still the same transform, resolved by its name, under the given avatar.</summary>
+            public bool SuppressedBoneSurvives(Transform avatar)
+            {
+                if (SuppressedBones == null || avatar == null) return false;
+                foreach (KeyValuePair<string, Transform> bone in SuppressedBones)
+                {
+                    if (bone.Value != null && Find(avatar, bone.Key) == bone.Value) return true;
+                }
+
+                return false;
             }
 
             private static bool LegValid(Leg leg, Transform pelvis)
