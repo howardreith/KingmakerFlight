@@ -1436,6 +1436,29 @@ function Get-RawProperty($Object, [string] $Name) {
     return ,$property.Value
 }
 
+# A Wings component's signature, rebuilt from the receipt's own typed fields (the same rule as the survey's).
+function Get-WingsComponentSignature($Component) {
+    $t = Get-RawProperty $Component 'type'; $f = Get-RawProperty $Component 'fields'
+    $flag = { param($name, $yes, $no) if ((Get-RawProperty $f $name) -eq $true) { $yes } else { $no } }
+    if ($t -ceq 'ACBonusAgainstAttacks') {
+        $bonus = Get-RawProperty $f 'ArmorClassBonus'; $v = Get-RawProperty $f 'Value'
+        if (-not ($bonus -is [int] -or $bonus -is [long])) { return 'ACBonusAgainstAttacks:unobserved-ArmorClassBonus' }
+        $melee = (Get-RawProperty $f 'AgainstMeleeOnly') -eq $true; $ranged = (Get-RawProperty $f 'AgainstRangedOnly') -eq $true
+        $range = if ($melee -and -not $ranged) { 'melee-only' } elseif ($ranged) { 'ranged' } else { 'any' }
+        $value = if ($null -eq $v) { 'value-null' } else { 'value-' + ([string](Get-RawProperty $v 'ValueType')).ToLowerInvariant() + '-' + [string](Get-RawProperty $v 'Value') }
+        $sign = if ($bonus -ge 0) { '+' } else { '' }
+        return (@('ACBonusAgainstAttacks', [string](Get-RawProperty $f 'Descriptor'), ($sign + $bonus), $range, $value,
+            (& $flag 'NotTouch' 'not-touch' 'touch-allowed'), (& $flag 'OnlyAttacksOfOpportunity' 'aoo-only' 'all-attacks'),
+            (& $flag 'CheckArmorCategory' 'armor-check' 'no-armor-check'), (& $flag 'NoShield' 'no-shield' 'shield-allowed')) -join ':')
+    }
+    if ($t -ceq 'AddConditionImmunity') { return 'AddConditionImmunity:' + [string](Get-RawProperty $f 'Condition') }
+    if ($t -ceq 'BuffDescriptorImmunity') {
+        $ignore = if ($null -eq (Get-RawProperty $f 'IgnoreFeature')) { 'no-ignore-feature' } else { 'ignore-feature' }
+        return (@('BuffDescriptorImmunity', [string](Get-RawProperty $f 'Descriptor'), (& $flag 'CheckFact' 'fact-check' 'no-fact-check'), $ignore) -join ':')
+    }
+    return [string]$t
+}
+
 function Get-SourceSurveyProblems($Result) {
     $survey = Get-OptionalValue $Result @('sourceSurvey')
     if (-not $survey) { return @('source survey observation missing') }
@@ -1502,6 +1525,7 @@ function Get-SourceSurveyProblems($Result) {
             $comps = if ($d.Count -eq 1) { Get-RawProperty $d[0] 'components' } else { $null }
             $types = if ($comps -is [System.Collections.IList]) { @(foreach ($c in $comps) { [string](Get-RawProperty $c 'type') }) | Sort-Object } else { @() }
             if (($types -join ',') -cne 'ACBonusAgainstAttacks,AddConditionImmunity,BuffDescriptorImmunity') { $problems += "source survey: the detailed entry for $($script:WingsSourceNames[$guid]) lacks the three graph components" }
+            elseif (((@(foreach ($c in $comps) { Get-WingsComponentSignature $c }) | Sort-Object) -join '|') -cne ((@($script:WingsGraph) | Sort-Object) -join '|')) { $problems += "source survey: the signatures rebuilt from $($script:WingsSourceNames[$guid])'s own fields are not the pinned Wings graph" }
             elseif ($comps -is [System.Collections.IList]) {
                 # Every field each signature reads is present in the receipt's own detail.
                 $required = @{ 'ACBonusAgainstAttacks' = @('ArmorClassBonus', 'AgainstMeleeOnly', 'AgainstRangedOnly', 'Descriptor', 'Value', 'NotTouch', 'OnlyAttacksOfOpportunity', 'CheckArmorCategory', 'NoShield'); 'AddConditionImmunity' = @('Condition'); 'BuffDescriptorImmunity' = @('Descriptor', 'CheckFact', 'IgnoreFeature') }
@@ -1568,7 +1592,15 @@ function Get-SourceSurveyProblems($Result) {
         if ($guid -cne $script:MutagenGuid) {
             $identity = Get-RawProperty $e 'toggleAbility'
             $pin = $script:WingsToggles[$guid] -split '\|'
-            if ((Get-RawProperty $identity 'name') -cne $pin[0] -or (Get-RawProperty $identity 'guid') -cne $pin[1] -or (Get-RawProperty $identity 'applies') -cne $guid) { $problems += "source survey: $guid's toggle is not the pinned $($pin[0]) ($($pin[1])) applying it" }
+            $idName = Get-RawProperty $identity 'name'; $idGuid = Get-RawProperty $identity 'guid'; $idApplies = Get-RawProperty $identity 'applies'
+            if (-not ($identity -is [System.Management.Automation.PSCustomObject]) -or -not ($idName -is [string]) -or -not ($idGuid -is [string]) -or -not ($idApplies -is [string]) -or $idName -cne $pin[0] -or $idGuid -cne $pin[1] -or $idApplies -cne $guid) { $problems += "source survey: $guid's toggle is not the pinned $($pin[0]) ($($pin[1])) applying it" }
+            # The toggle's activation settings the ledger cites, from its own detail in this receipt.
+            $ad = @(foreach ($x in $wingsDetails) { if ($x -is [System.Management.Automation.PSCustomObject] -and (Get-RawProperty $x 'guid') -ceq $pin[1]) { $x } })
+            $af = if ($ad.Count -eq 1 -and (Get-RawProperty $ad[0] 'name') -ceq $pin[0] -and (Get-RawProperty $ad[0] 'type') -ceq 'BlueprintActivatableAbility') { Get-RawProperty $ad[0] 'fields' } else { $null }
+            $settingsOk = $null -ne $af -and (Get-RawProperty $af 'Group') -ceq 'Wings' -and (Get-RawProperty $af 'ActivationType') -ceq 'Immediately' -and (Get-RawProperty $af 'IsOnByDefault') -eq $true -and (Get-RawProperty $af 'DeactivateImmediately') -eq $true
+            if ($settingsOk) { foreach ($off in @('OnlyInCombat', 'DeactivateIfCombatEnded', 'DeactivateIfOwnerDisabled', 'DeactivateIfOwnerUnconscious')) { if ((Get-RawProperty $af $off) -ne $false) { $settingsOk = $false } } }
+            if ($settingsOk) { $settingsOk = (Get-RawProperty (Get-RawProperty $af 'Buff') 'guid') -ceq $guid }
+            if (-not $settingsOk) { $problems += "source survey: $($pin[0])'s recorded activation settings are not the ledger's (Wings group, Immediately, on by default, deactivate immediately, no combat or owner conditions, applying its buff)" }
         }
         $applying = Get-RawProperty $e 'abilitiesApplyingBuff'
         if ($guid -ceq $script:MutagenGuid -and (-not ($applying -is [int] -or $applying -is [long]) -or $applying -ne 0)) { $problems += "source survey: $applying activatable abilities apply the mutagen buff (none expected)" }
