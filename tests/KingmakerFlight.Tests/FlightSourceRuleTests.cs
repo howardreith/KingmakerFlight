@@ -524,6 +524,38 @@ namespace KingmakerFlight.Tests
             Assert.Equal(0, controls.Controller.OwnedCount, "relinquished");
         }
 
+        public static void ADisableDuringTheTakeoffsFinalSourceLookupRefusesThePaidTakeoff()
+        {
+            // Pro rereview of bf341e0: the last Wings lookup itself disables Flight, then reports the Wings active.
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            int writes = body.Writes, placements = body.Placements;
+            controls.Controller.SourceStillActive = (b, source) =>
+            {
+                controls.Controller.ReleaseAll(ReleaseReason.Disabled);
+                return true;
+            };
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            Assert.True(!takeoff.Accepted, "the takeoff is refused: " + takeoff);
+            Assert.Equal(writes, body.Writes, "no carrier write");
+            Assert.Equal(placements, body.Placements, "no placement");
+            Assert.Equal(0, budget.Spent.Count, "no debit");
+            Assert.Equal(0, controls.Controller.OwnedCount, "no owned flight");
+        }
+
+        public static void AnOrdinaryPaidTakeoffWithAnActiveSourceStillSucceeds()
+        {
+            FlightControls controls = NewControls();
+            FakeBody body = Hooked(controls);
+            var budget = new FakeBudget();
+            controls.Controller.SourceStillActive = (b, source) => true;
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget, Wings));
+            Assert.True(takeoff.Accepted, "accepted: " + takeoff);
+            Assert.Equal(1, budget.Spent.Count, "charged once");
+            Assert.Equal(1, controls.Controller.OwnedCount, "airborne");
+        }
+
         public static void AnAchievedPaidLandingStaysLandedWhenTheSourceEndsDuringItsPlacement()
         {
             var events = new List<FlightEvent>();
