@@ -120,7 +120,5 @@ fully in at its fixed angle. Baron, grounded, stands beside the flyer for compar
   stance on and off. The rerun on the same head, unchanged, `20261207T031757Z`, passed 16/16.
 - A rig whose leg segments move against their bones (an animated spacer between thigh and lower leg, or lower leg and
   foot) is not supported. The stance is released once the movement passes 1% of a segment and stays off for the rest of
-  that flight. A slowly moving spacer can therefore show the stance briefly, once per flight, before it is released. The
+  that flight, unless that leg's bones are replaced (a spacer removed between the same named bones keeps it off). A slowly moving spacer can therefore show the stance briefly, once per flight, before it is released. The
   fixture has no such spacer.
-- A rig whose reference leg bones point within 30° of the character's sideways axis is not supported (the aim's one
-  singularity).

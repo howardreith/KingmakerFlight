@@ -150,7 +150,7 @@ namespace KingmakerFlight.Native
                     {
                         View = view, AirborneSince = since, BuiltFrame = Time.frameCount, Unsupported = invalid, Avatar = avatarNow,
                         SuppressedForFlight = invalid == Rig.OffsetsMoved,
-                        SuppressedChain = invalid == Rig.OffsetsMoved ? rig.Chain() : null,
+                        SuppressedBones = invalid == Rig.OffsetsMoved ? rig.MovedBones : null,
                     };
                 rig.Flight = flight;
                 rigs[body.Id] = rig;
@@ -233,60 +233,20 @@ namespace KingmakerFlight.Native
             float thighLength = Vector3.Distance(hip, calf.position);
             float shinLength = Vector3.Distance(calf.position, foot.position);
             LegTargets targets = HoverPose.Targets(P(hip), P(character.up), P(character.forward), P(character.right), thighLength, shinLength, leg.Side, fold);
-            // The full aim correction from the two (non-zero) directions, blended by slerping from identity: never through a
-            // zero-length interpolated direction, so a leg starting opposite its target turns smoothly (Codex round 12).
-            thigh.rotation = BlendedAim(calf.position - hip, V(targets.Knee) - hip, character.right, weight, leg.Thigh) * thigh.rotation;
-            // The foot target follows from where the knee now is, at the stance's lower-leg direction.
-            Vector3 shinDirection = (V(targets.Foot) - V(targets.Knee)).normalized;
-            calf.rotation = BlendedAim(foot.position - calf.position, shinDirection * shinLength, character.right, weight, leg.Calf) * calf.rotation;
+            // Each aim correction is computed once, from the bone's reference direction (where the reference pose puts it, in
+            // the character's frame) to the stance's target, as the shortest arc, and then blended in by the weight. At full
+            // weight the bone is at its reference, so the correction aims it exactly (the construction of the earlier
+            // verified runs); during the blend the correction does not depend on the animated direction, so it neither
+            // snaps nor needs any history (Codex rounds 12 to 19: corrections computed from the animated direction needed
+            // unwrapping, a fallback near the right axis and a band between the two, each with its own discontinuity).
+            Quaternion thighAt = frame * leg.Thigh.Reference;
+            Quaternion thighAim = Quaternion.FromToRotation(thighAt * leg.CalfInThigh, V(targets.Knee) - hip);
+            thigh.rotation = Quaternion.Slerp(Quaternion.identity, thighAim, weight) * thigh.rotation;
+            // The lower leg's reference direction after the full thigh correction, aimed at the stance's lower-leg direction.
+            Vector3 shinDirection = V(targets.Foot) - V(targets.Knee);
+            Quaternion calfAim = Quaternion.FromToRotation(thighAim * (frame * leg.Calf.Reference) * leg.FootInCalf, shinDirection);
+            calf.rotation = Quaternion.Slerp(Quaternion.identity, calfAim, weight) * calf.rotation;
             foot.rotation = Quaternion.Slerp(foot.rotation, frame * leg.FootBone.Reference, weight);
-        }
-
-        /// <summary>
-        /// The aim correction taking one direction to another, blended by <paramref name="weight"/>, built in the character's
-        /// own frame (Codex rounds 12 to 17). The leg bends about the character's right axis (the knee's axis) by the signed
-        /// angle between the bone's and the target's projections on the character's sagittal plane, then takes the remaining
-        /// sideways arc (small: neither the bone nor the target points sideways). Both depend continuously on the bone and the
-        /// target relative to the character, with no history in world space, so turning the character changes nothing. The
-        /// only wrap, at a half-turn in the sagittal plane, is unwrapped against the previous frame's angle, and the angle is
-        /// scaled by the weight directly, so a blend never flips branch; at full weight it is kept within a half-turn. The one
-        /// singularity, a bone or target along the right axis, is excluded at build for the reference pose (which every leg
-        /// bone holds at full weight); only a partial-weight blend out of an animation pose with a sideways leg falls back to
-        /// the shortest arc.
-        /// </summary>
-        private static Quaternion BlendedAim(Vector3 from, Vector3 to, Vector3 bendAxis, float weight, Bone bone)
-        {
-            Vector3 axis = bendAxis.normalized;
-            Vector3 fromPlane = Vector3.ProjectOnPlane(from, axis), toPlane = Vector3.ProjectOnPlane(to, axis);
-            // How far the bone and the target are from the singularity (1 in the sagittal plane, 0 along the right axis).
-            float clear = Math.Min(fromPlane.magnitude / Math.Max(from.magnitude, 1e-6f), toPlane.magnitude / Math.Max(to.magnitude, 1e-6f));
-            Quaternion shortest = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(from, to), weight);
-            if (clear <= 0.25f)
-            {
-                bone.BendAngle = null;
-                return shortest;
-            }
-
-            // Between 0.25 and 0.5 the two corrections are blended continuously (Codex round 18: a hard cutoff could jump
-            // during a blend); the reference pose is at least 0.5 (excluded within 30 degrees of the right axis at build).
-            float band = Mathf.SmoothStep(0f, 1f, (clear - 0.25f) / 0.25f);
-            return band >= 1f ? PlaneAim(from, to, axis, fromPlane, toPlane, weight, bone) : Quaternion.Slerp(shortest, PlaneAim(from, to, axis, fromPlane, toPlane, weight, bone), band);
-        }
-
-        private static Quaternion PlaneAim(Vector3 from, Vector3 to, Vector3 axis, Vector3 fromPlane, Vector3 toPlane, float weight, Bone bone)
-        {
-            float angle = Vector3.SignedAngle(fromPlane, toPlane, axis);
-            if (bone.BendAngle.HasValue)
-            {
-                while (angle - bone.BendAngle.Value > 180f) angle -= 360f;
-                while (angle - bone.BendAngle.Value < -180f) angle += 360f;
-            }
-
-            if (weight >= 1f) angle = Mathf.DeltaAngle(0f, angle);
-            bone.BendAngle = angle;
-            Quaternion bend = Quaternion.AngleAxis(angle, axis);
-            Quaternion rest = Quaternion.FromToRotation(bend * from, to); // the out-of-plane remainder
-            return Quaternion.Slerp(Quaternion.identity, rest, weight) * Quaternion.AngleAxis(angle * weight, axis);
         }
 
         private static PoseVector P(Vector3 v) => new PoseVector(v.x, v.y, v.z);
@@ -308,8 +268,6 @@ namespace KingmakerFlight.Native
 
             public Transform Transform { get; }
 
-            /// <summary>The bend angle used for this bone on the last frame (unwrapping reference).</summary>
-            public float? BendAngle;
 
 
 
@@ -457,7 +415,15 @@ namespace KingmakerFlight.Native
                 // Bone identity first (Codex round 18: a rebuild that moves an outgoing knee must read as the bones changing,
                 // not as a moving segment).
                 if (!SameBones(avatar)) return "the avatar's leg bones changed";
-                if (!RigidLengths(Left) || !RigidLengths(Right)) return OffsetsMoved;
+                bool leftMoved = !RigidLengths(Left), rightMoved = !RigidLengths(Right);
+                if (leftMoved || rightMoved)
+                {
+                    // The moved leg's bones, by name: the suppression covers that leg only (Codex round 19).
+                    MovedBones = new List<KeyValuePair<string, Transform>>();
+                    if (leftMoved) MovedBones.AddRange(LegBones(Left, "L_"));
+                    if (rightMoved) MovedBones.AddRange(LegBones(Right, "R_"));
+                    return OffsetsMoved;
+                }
                 if (!Disjoint(Left, Right)) return "the leg chains overlap";
                 // (Every frame, in one traversal above, the cached bones must still be the unique bones of their seven names: a
                 // body rebuild may add a competing chain, rename or replace bones, whatever the transform count; Codex rounds 14
@@ -512,29 +478,32 @@ namespace KingmakerFlight.Native
             /// <summary>Set on a rejection that is not retried during this flight (for the same chain).</summary>
             public bool SuppressedForFlight;
 
-            /// <summary>The seven bones of the suppressed chain.</summary>
-            public Transform[] SuppressedChain;
+            /// <summary>The bones (by name) of the leg or legs whose segment moved, recorded by Invalid.</summary>
+            public List<KeyValuePair<string, Transform>> MovedBones;
 
-            /// <summary>The rig's seven bones (pelvis, then left and right thigh, lower leg and foot).</summary>
-            public Transform[] Chain() => new[] { Pelvis, Left.Thigh.Transform, Left.Calf.Transform, Left.Foot, Right.Thigh.Transform, Right.Calf.Transform, Right.Foot };
+            /// <summary>The bones of the suppressed leg or legs.</summary>
+            public List<KeyValuePair<string, Transform>> SuppressedBones;
 
-            /// <summary>The avatar's seven named bones now resolve uniquely to bones other than the suppressed chain's.</summary>
+            private static IEnumerable<KeyValuePair<string, Transform>> LegBones(Leg leg, string prefix) => new[]
+            {
+                new KeyValuePair<string, Transform>(prefix + "Up_leg", leg.Thigh.Transform), new KeyValuePair<string, Transform>(prefix + "leg", leg.Calf.Transform),
+                new KeyValuePair<string, Transform>(prefix + "foot", leg.Foot),
+            };
+
+            /// <summary>
+            /// Every bone of the suppressed leg now resolves uniquely to a different bone of its name (that leg was replaced). A
+            /// replacement elsewhere, or a change between the same named bones, keeps the suppression for the flight.
+            /// </summary>
             public bool ChainReplaced()
             {
-                if (SuppressedChain == null || Avatar == null) return true;
-                var now = new Transform[7];
-                for (int i = 0; i < 7; i++)
+                if (SuppressedBones == null || Avatar == null) return true;
+                foreach (KeyValuePair<string, Transform> bone in SuppressedBones)
                 {
-                    now[i] = Find(Avatar, BoneNames[i]);
-                    if (now[i] == null) return false;
+                    Transform now = Find(Avatar, bone.Key);
+                    if (now == null || now == bone.Value) return false;
                 }
 
-                for (int i = 0; i < 7; i++)
-                {
-                    if (now[i] != SuppressedChain[i]) return true;
-                }
-
-                return false;
+                return true;
             }
 
             private static bool LegValid(Leg leg, Transform pelvis)
@@ -603,13 +572,10 @@ namespace KingmakerFlight.Native
                 // The aim treats rotations as rigid: every transform from the foot up to the avatar must be uniformly scaled
                 // (a scaled pelvis and a counter-scaled thigh would shear the chain once the thigh turns).
                 if (!UniformChain(foot)) return null;
-                // Segments of real length, neither pointing sideways in the reference pose (the aim's one singularity; Codex
-                // round 17). A failure here is an ordinary, retryable acquisition failure, never the flight-long suppression of
-                // a moving segment.
+                // Segments of real length (Codex round 17). A failure here is an ordinary, retryable acquisition failure, never
+                // the flight-long suppression of a moving segment.
                 Vector3 thighDirection = calf.position - thigh.position, shinDirection = foot.position - calf.position;
                 if (thighDirection.magnitude < 0.01f || shinDirection.magnitude < 0.01f) return null;
-                Vector3 side = character.right.normalized;
-                if (Math.Abs(Vector3.Dot(thighDirection.normalized, side)) > 0.866f || Math.Abs(Vector3.Dot(shinDirection.normalized, side)) > 0.866f) return null;
                 return new Leg
                 {
                     Thigh = new Bone(thigh, character), Calf = new Bone(calf, character), FootBone = new Bone(foot, character), Foot = foot,
