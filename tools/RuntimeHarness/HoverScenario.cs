@@ -110,7 +110,7 @@ namespace KingmakerFlight.RuntimeHarness
             idleSummary["poseStatus"] = product.HoverPoseStatus(flyer);
             stages.Add(new JObject { ["label"] = "hover-idle", ["summary"] = idleSummary });
             Check("hover: at 0.5 m the foot bones hang measurably above the surface beneath the unit, with relaxed knees and trailing feet, every sampled frame",
-                idle.Count >= 10 && idle.All(s => (bool?)s["valid"] == true) && MinOf(idle, "feetClearance") >= FeetClearMinimum
+                idle.Count >= 10 && AppliedEveryFrame(idle) && idle.All(s => (bool?)s["valid"] == true) && MinOf(idle, "feetClearance") >= FeetClearMinimum
                 && MinOf(idle, "feetClearance") >= groundedClearance + 0.25f && MinOf(idle, "kneeBendDegrees") >= 25f && MaxOf(idle, "footForward") < 0f
                 && (long)idleSummary["poseFramesDuringClip"] > 0, idleSummary);
             Check("hover: the stance moves no mechanical height (entity at 0.5 m above the ground, view on the entity, carrier and owned altitude unchanged)",
@@ -271,7 +271,7 @@ namespace KingmakerFlight.RuntimeHarness
             // Measurements over the credited frames only (the pre-rule command frames and the first frame after the rule);
             // the clip's footage extends beyond them.
             JObject credited = Summary(strike == null ? swing : swing.Concat(new[] { strike }).ToList());
-            foreach (string k in new[] { "feetClearanceMin", "feetClearanceMax", "kneeBendMin", "footForwardMax" }) attackSummary["credited_" + k] = credited[k];
+            foreach (string k in new[] { "feetClearanceMin", "feetClearanceMax", "kneeBendMin", "footForwardMax", "footTurnSpreadDegrees" }) attackSummary["credited_" + k] = credited[k];
             attackSummary["strikeFrame"] = credit.StrikeFrame;
             attackSummary["strikeSample"] = strike;
             attackSummary["rulesWhenFinished"] = rulesWhenFinished;
@@ -572,8 +572,9 @@ namespace KingmakerFlight.RuntimeHarness
                 s["rightFootLocal"] = NativeProbe.V(r);
                 // Each foot from its own hip, in the character's frame: a walk cycle moves this; the held stance does not (the
                 // pelvis's own sway, which the pelvis-relative position above includes, does not move it).
-                s["leftFootFromHip"] = NativeProbe.V(t.InverseTransformVector(lf.position - lt.position));
-                s["rightFootFromHip"] = NativeProbe.V(t.InverseTransformVector(rf.position - rt.position));
+                // Rotated into the character's frame without scaling, so the spread is in metres.
+                s["leftFootFromHip"] = NativeProbe.V(Quaternion.Inverse(t.rotation) * (lf.position - lt.position));
+                s["rightFootFromHip"] = NativeProbe.V(Quaternion.Inverse(t.rotation) * (rf.position - rt.position));
                 // Each foot's orientation in the character's frame (the ankle's pitch and the leg's twist show here).
                 // Every written leg bone's orientation in the character's frame: the thighs' and lower legs' roll, and the
                 // ankles, show here even when the joint positions stay fixed.

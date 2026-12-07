@@ -377,7 +377,7 @@ namespace KingmakerFlight.Native
             private static bool LegValid(Leg leg, Transform pelvis)
             {
                 Transform thigh = leg.Thigh.Transform, calf = leg.Calf.Transform, foot = leg.Foot;
-                return thigh != null && calf != null && foot != null && UniformChain(foot, pelvis)
+                return thigh != null && calf != null && foot != null && UniformChain(foot)
                     && thigh.gameObject.activeInHierarchy && calf.gameObject.activeInHierarchy && foot.gameObject.activeInHierarchy
                     && thigh != pelvis && thigh.IsChildOf(pelvis) && calf != thigh && calf.IsChildOf(thigh) && foot != calf && foot.IsChildOf(calf);
             }
@@ -439,7 +439,7 @@ namespace KingmakerFlight.Native
                 if (!thigh.gameObject.activeInHierarchy || !calf.gameObject.activeInHierarchy || !foot.gameObject.activeInHierarchy) return null;
                 // The aim treats rotations as rigid: every transform from the foot up to the avatar must be uniformly scaled
                 // (a scaled pelvis and a counter-scaled thigh would shear the chain once the thigh turns).
-                if (!UniformChain(foot, root)) return null;
+                if (!UniformChain(foot)) return null;
                 return new Leg { Thigh = new Bone(thigh, character), Calf = new Bone(calf, character), FootBone = new Bone(foot, character), Foot = foot };
             }
 
@@ -476,22 +476,21 @@ namespace KingmakerFlight.Native
                 return total == 0 ? null : string.Join(", ", found.ToArray()) + (total > found.Count ? " and " + (total - found.Count) + " more" : "");
             }
 
-            /// <summary>Every transform from <paramref name="from"/> up to and including <paramref name="to"/> has a uniform local scale.</summary>
-            private static bool UniformChain(Transform from, Transform to)
+            /// <summary>
+            /// Every transform from <paramref name="from"/> up to the scene root has a uniform, positive local scale: no
+            /// stretch, shear or mirror anywhere above a written bone (checked when the rig is built and before every write).
+            /// </summary>
+            private static bool UniformChain(Transform from)
             {
-                for (Transform t = from; t != null; t = t.parent)
-                {
-                    if (!UniformLocal(t)) return false;
-                    if (t == to) return true;
-                }
-
-                return false;
+                for (Transform t = from; t != null; t = t.parent) if (!UniformLocal(t)) return false;
+                return true;
             }
 
             private static bool UniformLocal(Transform t)
             {
                 Vector3 s = t.localScale;
-                float max = Math.Max(Math.Abs(s.x), Math.Max(Math.Abs(s.y), Math.Abs(s.z))), min = Math.Min(Math.Abs(s.x), Math.Min(Math.Abs(s.y), Math.Abs(s.z)));
+                if (s.x <= 0f || s.y <= 0f || s.z <= 0f) return false; // a mirrored axis would turn the aim backwards
+                float max = Math.Max(s.x, Math.Max(s.y, s.z)), min = Math.Min(s.x, Math.Min(s.y, s.z));
                 return min > 1e-4f && (max - min) <= 0.01f * max;
             }
 
