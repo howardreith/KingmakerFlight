@@ -41,6 +41,9 @@ namespace KingmakerFlight.Native
         private static FlightPlan plan;
         private static UnitEntityData unit;
         private static bool failed;
+
+        /// <summary>The owned altitude the panel last showed (null: on the ground); a click acts only on that.</summary>
+        private static float? shownAltitude;
         private static readonly Dictionary<string, Button> Buttons = new Dictionary<string, Button>();
 
         /// <summary>The character the panel shows (null when hidden).</summary>
@@ -79,8 +82,6 @@ namespace KingmakerFlight.Native
             UnitEntityData shown = controls != null && Game.Instance?.Player != null && FlightInput.InOrdinaryPlay() ? Choose() : null;
             if (shown == null)
             {
-                // A hidden panel keeps no plan: shown again later, it starts from what the character holds then.
-                plan?.Cancel();
                 Hide();
                 unit = null;
                 return;
@@ -107,6 +108,7 @@ namespace KingmakerFlight.Native
 
         private static void Render(float? owned)
         {
+            shownAltitude = owned;
             string name = unit.CharacterName;
             title.text = "Flight: " + name;
             string movement = "";
@@ -144,19 +146,27 @@ namespace KingmakerFlight.Native
             }
         }
 
+        /// <summary>
+        /// The name the player knows the source by: the toggle that applies it (the Wings buffs themselves have no display
+        /// name), else the buff's own name, else its blueprint name made readable.
+        /// </summary>
         private static string SourceName()
         {
+            Kingmaker.UnitLogic.Buffs.Buff buff = FlightSourceRegistry.ActiveSource(unit);
+            if (buff == null) return "Wings";
             try
             {
-                string localized = FlightSourceRegistry.ActiveSource(unit)?.Blueprint?.Name;
-                if (!string.IsNullOrEmpty(localized)) return localized;
+                string toggle = unit.Descriptor.ActivatableAbilities.Enumerable.FirstOrDefault(a => a.Blueprint.Buff == buff.Blueprint)?.Blueprint.Name;
+                if (!string.IsNullOrEmpty(toggle)) return toggle;
+                string own = buff.Blueprint.Name;
+                if (!string.IsNullOrEmpty(own)) return own;
             }
             catch (Exception)
             {
-                // The localized name is decoration; the blueprint name below is enough.
+                // The localized names are decoration; the blueprint name below is enough.
             }
 
-            return FlightApi.ActiveFlightSource(unit) ?? "Wings";
+            return FlightPanelText.Readable(buff.Blueprint.name);
         }
 
         /// <summary>Plans one step higher (from the ground, the takeoff).</summary>
@@ -196,7 +206,11 @@ namespace KingmakerFlight.Native
         {
             if (FlightApi.Controls == null || plan == null || !FlightInput.InOrdinaryPlay()) return "flight orders are not available now";
             if (!ReferenceEquals(Choose(), unit)) return "the selection changed; check the panel again";
-            if (plan.Follow(unit.UniqueId, FlightApi.OwnedAltitude(unit))) return "the character's height changed; the order was discarded";
+            // Against what the panel showed, not only against the plan: with nothing planned, Land must not act from an
+            // altitude the player has not seen (Codex round 2).
+            float? owned = FlightApi.OwnedAltitude(unit);
+            bool changed = owned.HasValue != shownAltitude.HasValue || (owned.HasValue && owned.Value != shownAltitude.Value);
+            if (plan.Follow(unit.UniqueId, owned) || changed) return "the character's height changed; check the panel again";
             return null;
         }
 
@@ -226,9 +240,19 @@ namespace KingmakerFlight.Native
             catch (Exception exception) { Fail(exception); }
         }
 
+        /// <summary>Hides the panel; a hidden panel keeps no plan (shown again, it starts from what the character holds).</summary>
         internal static void Hide()
         {
+            plan?.Cancel();
             if (root != null && root.activeSelf) root.SetActive(false);
+        }
+
+        /// <summary>Invokes a shown, interactable button's own click handler (see <see cref="FlightApi.PanelPress"/>).</summary>
+        internal static bool Press(string name)
+        {
+            if (!Visible || !Buttons.TryGetValue(name, out Button button) || !button.gameObject.activeInHierarchy || !button.interactable) return false;
+            button.onClick.Invoke();
+            return true;
         }
 
         /// <summary>A failure while drawing: logged once, and the panel stays hidden (the keys still work).</summary>

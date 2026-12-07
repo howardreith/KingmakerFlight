@@ -184,6 +184,9 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>A panel button's screen rectangle (xMin, yMin, xMax, yMax; origin bottom left), or null.</summary>
         public float[] PanelButtonRect(string name) => (float[])Call("PanelButtonRect", name);
 
+        /// <summary>Invokes a panel button's own click handler (no mouse event); false when it is not shown or not interactable.</summary>
+        public bool PanelPress(string name) => (bool)Call("PanelPress", name);
+
         /// <summary>The panel's quote for its plan (see FlightApi.PanelQuote), or null.</summary>
         public float[] PanelQuote() => (float[])Call("PanelQuote");
 

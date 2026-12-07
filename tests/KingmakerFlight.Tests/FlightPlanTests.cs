@@ -162,6 +162,29 @@ namespace KingmakerFlight.Tests
             Assert.True(result.Accepted && checks > 0, "the command bound and checked the exact source");
         }
 
+        public static void TheApprovedCostIsChargedEvenIfTheChangeAltersTheSpeed()
+        {
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f };
+            body.SetterHook = (id, value) => budget.Speed = 1f; // a callback during the write slows the unit
+            ControlResult takeoff = controls.ExecuteTo(body, 3f, Turn(budget));
+            Assert.True(takeoff.Accepted, "takeoff: " + takeoff);
+            Assert.Near(1f, takeoff.SpentSeconds, "the approved cost (3 m at 3 m/s), not one re-read at the slower speed");
+            budget.Speed = 3f;
+            body.SetterHook = (id, value) => budget.Speed = 0.5f;
+            ControlResult land = controls.ExecuteTo(body, null, Turn(budget));
+            Assert.True(land.Accepted, "landing: " + land);
+            Assert.Near(1f, land.SpentSeconds, "the landing charge decided from the same reading as its affordability");
+        }
+
+        public static void ASourceWithoutADisplayNameIsMadeReadable()
+        {
+            Assert.Equal("Wings Draconic Red", FlightPanelText.Readable("BuffWingsDraconicRed"), "blueprint name");
+            Assert.Equal("Wings", FlightPanelText.Readable(null), "no name");
+            Assert.Equal("Wings Mutagen", FlightPanelText.Readable("BuffWingsMutagen"), "mutagen");
+        }
+
         public static void ExecuteToTakesOffToTheChosenAltitudeAndChargesItsHeight()
         {
             FlightControls controls = NewControls();

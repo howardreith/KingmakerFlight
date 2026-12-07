@@ -463,7 +463,7 @@ namespace KingmakerFlight.Core
             if (body.NativeWriterActive) return "a native writer (a pit or a flight ability) is acting on the unit's height";
             float baseline;
             try { baseline = body.NativeHeight; }
-            catch (Exception) { return "the unit's height cannot be read"; } // the takeoff itself would fail at this read
+            catch (Exception) { return UnreadableHeight; } // the takeoff itself would fail at this read
             if (!(baseline == 0f)) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
             // The exact source the takeoff would be granted for (a source a quote has seen but not yet bound is checked when
             // the command binds it).
@@ -491,8 +491,10 @@ namespace KingmakerFlight.Core
             if (record.SourceLossLatched || SourceGone(record)) return SourceEndedDuring;
             if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
             // Verify's conditions, read without acting on them: the command would release the flight instead.
-            if (!record.Body.Exists || record.Body.NativeWriterActive || !record.Body.CanPlace || record.Faulted || !HoldsOurValueNow(record)) return "the unit's flight was released";
-            return null;
+            if (!record.Body.Exists || record.Body.NativeWriterActive || !record.Body.CanPlace || record.Faulted) return "the unit's flight was released";
+            bool? ours = HoldsOurValueNow(record);
+            if (!ours.HasValue) return UnreadableHeight;
+            return ours.Value ? null : "the unit's flight was released";
         }
 
         /// <summary>
@@ -506,14 +508,24 @@ namespace KingmakerFlight.Core
             if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return "the unit is not airborne";
             if (record.SourceLossLatched || SourceGone(record)) return SourceEndedDuring;
             // Release's conditions for leaving the unit to another writer, read without acting on them.
-            if (!record.Body.Exists || record.Body.NativeWriterActive || (!record.PlacementPending && !HoldsOurValueNow(record))) return AnotherEffectEnded;
-            return null;
+            if (!record.Body.Exists || record.Body.NativeWriterActive) return AnotherEffectEnded;
+            if (record.PlacementPending) return null;
+            bool? ours = HoldsOurValueNow(record);
+            if (!ours.HasValue) return UnreadableHeight;
+            return ours.Value ? null : AnotherEffectEnded;
         }
 
-        private static bool HoldsOurValueNow(FlightRecord record)
+        /// <summary>
+        /// The quote's refusal when the unit's height cannot be read: the command itself would fail at that read (its fault
+        /// handling then releases every flight), so the order is not offered.
+        /// </summary>
+        public const string UnreadableHeight = "the unit's height cannot be read";
+
+        /// <summary>Whether the carrier holds Flight's value; null when it cannot be read.</summary>
+        private static bool? HoldsOurValueNow(FlightRecord record)
         {
             try { return record.HoldsOurValue(record.Body.NativeHeight); }
-            catch (Exception) { return false; } // unreadable: the command could not confirm it either
+            catch (Exception) { return null; }
         }
 
         /// <summary>Raises a grounded unit. Returns null on success, otherwise why it was refused (nothing written).</summary>

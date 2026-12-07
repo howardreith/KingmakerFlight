@@ -11,6 +11,9 @@ using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.ActivatableAbilities;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.View;
+using System.Reflection;
+using Harmony12;
+using Kingmaker.UnitLogic.Commands.Base;
 using Newtonsoft.Json.Linq;
 using TurnBased.Controllers;
 using UnityEngine;
@@ -88,8 +91,10 @@ namespace KingmakerFlight.RuntimeHarness
             if (!LastClickReceived()) yield break;
             yield return Seconds(1f);
             JObject tookOff = PanelState(flyer);
+            tookOff["flyer"] = NativeProbe.Unit(flyer, product);
             outOfCombat["afterTakeoff"] = tookOff;
-            Check("ui panel: Confirm took off to the planned 3.0 m", product.OwnedAltitude(flyer) == 3f && product.PanelPlannedAltitude == null && LinesContain(tookOff, "Flying at 3.0 m"), tookOff);
+            Check("ui panel: Confirm took off to the planned 3.0 m", product.OwnedAltitude(flyer) == 3f && product.PanelPlannedAltitude == null && LinesContain(tookOff, "Flying at 3.0 m")
+                && Raised(tookOff["flyer"], 3f), tookOff);
 
             yield return ClickPanel(flyer, "higher", outOfCombat, "climbPlan1");
             yield return ClickPanel(flyer, "higher", outOfCombat, "climbPlan2");
@@ -177,6 +182,9 @@ namespace KingmakerFlight.RuntimeHarness
             combat["recoveredPlan"] = recoveredPlan;
             yield return Shot("05-climb-recovered");
             float before = turn.GetRemainingTime();
+            // The cost line exactly as the quote and the live turn give it: the cost of the climb and the movement left.
+            string expectedCost = recovered == null ? null : "Costs " + FeetText(recovered[2] * recovered[4]) + " of movement; " + FeetText(recovered[3] * recovered[4]) + " left this turn.";
+            recoveredPlan["expectedCostLine"] = expectedCost;
             yield return ClickPanel(flyer, "confirm", combat, "recoveredConfirm");
             if (!LastClickReceived()) yield break;
             yield return Seconds(0.5f);
@@ -184,10 +192,12 @@ namespace KingmakerFlight.RuntimeHarness
             JObject afterRecovered = PanelState(flyer);
             afterRecovered["spentSeconds"] = before - after;
             afterRecovered["quotedSeconds"] = recovered == null ? (float?)null : recovered[2];
+            afterRecovered["flyer"] = NativeProbe.Unit(flyer, product);
             combat["afterRecoveredConfirm"] = afterRecovered;
             Check("ui panel combat: Lower recovered an affordable climb, and Confirm spent exactly the quoted movement",
-                recovered != null && recovered[6] == 1f && recovered[0] > 3f && product.OwnedAltitude(flyer) == recovered[0] && Near(before - after, recovered[2], 0.01f)
-                && LinesContain(recoveredPlan, "Costs ") && product.PanelPlannedAltitude == null, afterRecovered);
+                recovered != null && recovered[6] == 1f && recovered[5] == 1f && recovered[0] > 3f && Near(recovered[3], before, 0.0005f) && LinesExactly(recoveredPlan, expectedCost)
+                && product.OwnedAltitude(flyer) == recovered[0] && Raised(afterRecovered["flyer"], recovered[0]) && Near(before - after, recovered[2], 0.01f)
+                && product.PanelPlannedAltitude == null, afterRecovered);
 
             // 4. Landing on the flyer's next turn, with its cost shown first.
             JObject landShownThisTurn = PanelState(flyer);
@@ -217,20 +227,28 @@ namespace KingmakerFlight.RuntimeHarness
             JObject landed = PanelState(flyer);
             landed["spentSeconds"] = landBefore - landAfter;
             landed["expectedSeconds"] = altitudeBeforeLanding.HasValue && landSpeed > 0f ? altitudeBeforeLanding.Value / landSpeed : (float?)null;
+            landed["flyer"] = NativeProbe.Unit(flyer, product);
             combat["afterLanding"] = landed;
             yield return Shot("07-landed");
-            string landLine = ((JArray)landShown["lines"]).Select(t => (string)t).FirstOrDefault(l => l.StartsWith("Landing: ", StringComparison.Ordinal));
+            string expectedLand = altitudeBeforeLanding.HasValue ? "Landing: Costs " + FeetText(altitudeBeforeLanding.Value) + " of movement; " + FeetText(landBefore * landSpeed) + " left this turn." : null;
+            landShown["expectedLandingLine"] = expectedLand;
             Check("ui panel combat: Land, with its cost shown, landed the flyer and spent exactly the quoted movement",
-                altitudeBeforeLanding.HasValue && landLine != null && landLine.StartsWith("Landing: Costs " + (altitudeBeforeLanding.Value / 0.3048f).ToString("0.#") + " ft", StringComparison.Ordinal)
-                && product.OwnedAltitude(flyer) == null && Near(landBefore - landAfter, altitudeBeforeLanding.Value / landSpeed, 0.01f), landed);
+                altitudeBeforeLanding.HasValue && LinesExactly(landShown, expectedLand) && product.OwnedAltitude(flyer) == null
+                && ScenarioChecks.Grounded(F(landed["flyer"]["flyHeight"]), F(landed["flyer"]["entityAboveSurface"]))
+                && Near(landBefore - landAfter, altitudeBeforeLanding.Value / landSpeed, 0.01f), landed);
             Check("ui panel: after landing the panel shows the grounded flyer again", product.PanelVisible && product.PanelUnitId == flyer.UniqueId && LinesContain(landed, ": can fly."), landed);
 
             // Every click: posted to the game's window, received by its own button, never a move order.
             panel["clicks"] = new JArray(panelClicks);
-            Check("ui panel: every click was a mouse message posted to the game window and received by its own button",
-                panelClicks.Count >= 10 && panelClicks.All(c => (string)c["status"] == "pass" && (bool)c["received"]), new JObject { ["clicks"] = panelClicks.Count, ["foregroundAtEveryClick"] = panelClicks.All(c => c["foreground"]?.Type == JTokenType.Boolean && (bool)c["foreground"]) });
+            Check("ui panel: every panel action reached its own button (mouse messages to the game window while it held the foreground, otherwise the button's own handler with no mouse event posted)",
+                panelClicks.Count >= 10 && panelClicks.All(c => (bool)c["received"]), new JObject
+                {
+                    ["clicks"] = panelClicks.Count,
+                    ["mouseMessageClicks"] = panelClicks.Count(c => (string)c["kind"] == "mouse-messages"),
+                    ["buttonHandlerClicks"] = panelClicks.Count(c => ((string)c["kind"]).StartsWith("button-handler", StringComparison.Ordinal)),
+                });
             Check("ui panel: no click on the panel issued a move order or moved the flyer",
-                panelClicks.Count >= 10 && panelClicks.All(c => !(bool)c["moveOrderSeen"] && (float)c["moved"] < 0.05f), new JObject { ["clicks"] = panelClicks.Count, ["largestMove"] = panelClicks.Max(c => (float)c["moved"]) });
+                panelClicks.Count >= 10 && panelClicks.All(c => (int)c["moveOrders"] == 0 && (float)c["moved"] < 0.05f), new JObject { ["clicks"] = panelClicks.Count, ["moveOrders"] = panelClicks.Sum(c => (int)c["moveOrders"]), ["largestMove"] = panelClicks.Max(c => (float)c["moved"]) });
         }
 
         /// <summary>Ends other units' turns until the flyer acts (at most six), after <paramref name="previous"/>.</summary>
@@ -257,12 +275,24 @@ namespace KingmakerFlight.RuntimeHarness
         {
             JObject last = panelClicks.LastOrDefault();
             bool received = last != null && (bool)last["received"];
-            if (!received) Check("ui panel: every click was a mouse message posted to the game window and received by its own button", false, last);
+            if (!received) Check("ui panel: every panel action reached its own button (mouse messages to the game window while it held the foreground, otherwise the button's own handler with no mouse event posted)", false, last);
             return received;
         }
 
         private static bool LinesContain(JObject state, string fragment) =>
             state?["lines"] is JArray lines && lines.Any(l => ((string)l).Contains(fragment));
+
+        private static bool LinesExactly(JObject state, string line) =>
+            line != null && state?["lines"] is JArray lines && lines.Any(l => (string)l == line);
+
+        private static string FeetText(float metres) => (metres / 0.3048f).ToString("0.#") + " ft";
+
+        /// <summary>The probe shows the unit raised to <paramref name="altitude"/>: carrier, entity above its surface, and the view with it.</summary>
+        private static bool Raised(JToken probe, float altitude) =>
+            // The carrier holds Flight's marked value (the requested altitude with its lowest bit flipped), so it is compared
+            // within a millimetre.
+            probe != null && F(probe["flyHeight"]).HasValue && Math.Abs(F(probe["flyHeight"]).Value - altitude) <= 0.001f && F(probe["entityAboveSurface"]).HasValue && Math.Abs(F(probe["entityAboveSurface"]).Value - altitude) <= 0.05f
+            && F(probe["entityViewDelta"]).HasValue && F(probe["entityViewDelta"]).Value <= 0.05f;
 
         /// <summary>The panel as the player sees it now, with the flyer's flight and turn state.</summary>
         private JObject PanelState(UnitEntityData flyer)
@@ -283,58 +313,85 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
-        /// One left click on a panel button, as mouse messages to the game's window at the button's centre; recorded with
-        /// whether the panel received exactly that button and whether anything ordered the flyer to move meanwhile.
+        /// One click on a panel button. While the game holds the foreground it is a left click as mouse messages to the
+        /// game's window, calibrated against Unity's own pointer position (<see cref="NativeMouse"/>). Without the
+        /// foreground no mouse event is posted; the button's own click handler is invoked instead and the click is recorded
+        /// as such (the rule the key scenarios follow). Either way it is counted only when the panel recorded exactly that
+        /// button, and every move order the game ran meanwhile, for any unit, is counted at its dispatch.
         /// </summary>
         private IEnumerator ClickPanel(UnitEntityData flyer, string button, JObject into, string label)
         {
-            var record = new JObject { ["label"] = label, ["button"] = button, ["received"] = false, ["status"] = "not_run", ["moveOrderSeen"] = false, ["moved"] = 0f };
+            var record = new JObject { ["label"] = label, ["button"] = button, ["received"] = false, ["status"] = "not_run", ["kind"] = "none", ["moveOrders"] = 0, ["moved"] = 0f };
             into[label] = record;
             panelClicks.Add(record);
             float[] rect = product.PanelButtonRect(button);
-            int[] client = NativeMouse.ClientSize();
             record["rect"] = rect == null ? null : new JArray(rect);
+            int[] client = NativeMouse.ClientSize();
             record["client"] = client == null ? null : new JArray(client);
             record["screen"] = Screen.width + "x" + Screen.height;
-            if (rect == null || client == null || Screen.width <= 0 || Screen.height <= 0) yield break;
+            if (rect == null) yield break;
 
-            // Unity's screen origin is the bottom left; the window's client area is the same pixels, origin top left.
-            float centreX = (rect[0] + rect[2]) / 2f, centreY = (rect[1] + rect[3]) / 2f;
-            int x = (int)Math.Round(centreX * client[0] / Screen.width);
-            int y = (int)Math.Round((Screen.height - centreY) * client[1] / Screen.height);
             int actionsBefore = product.PanelActions.Length;
             Vector3 position = flyer.Position;
-            bool moveSeen = false;
-            NativeKeyboard.EnsureForeground();
-            var click = new NativeMouse.Click();
-            IEnumerator run = NativeMouse.LeftClick(x, y, click);
-            while (run.MoveNext())
+            EnsureMoveOrderCounter();
+            int ordersBefore = MoveOrderCounter.Count;
+            bool foreground = NativeKeyboard.EnsureForeground();
+            record["foreground"] = foreground;
+            if (foreground)
             {
-                moveSeen |= flyer.Commands.Raw.Any(c => c is UnitMoveTo);
-                yield return run.Current;
+                record["kind"] = "mouse-messages";
+                var click = new NativeMouse.Click();
+                yield return NativeMouse.LeftClick(Rect.MinMaxRect(rect[0], rect[1], rect[2], rect[3]), click);
+                record["status"] = click.Status;
+                record["window"] = click.Window;
+                record["process"] = click.Process;
+                record["gameProcess"] = NativeKeyboard.GameProcess;
+                record["point"] = new JArray(click.X, click.Y);
+                record["moves"] = click.MovesPosted;
+                record["pointerAfterMoves"] = new JArray(click.PointerAfterMoves.Select(p => new JArray(p.x, p.y)));
+                record["calibrated"] = click.Calibrated;
+                record["foregroundAtClick"] = click.ForegroundAtClick;
+            }
+            else
+            {
+                // No mouse event is posted without the foreground; the button's own handler stands in, recorded as such.
+                record["kind"] = "button-handler (window not in the foreground; no mouse event posted)";
+                record["status"] = product.PanelPress(button) ? "pass" : "fail";
             }
 
-            for (int frame = 0; frame < 10; frame++)
-            {
-                moveSeen |= flyer.Commands.Raw.Any(c => c is UnitMoveTo);
-                yield return null;
-            }
-
+            for (int frame = 0; frame < 10; frame++) yield return null;
             string[] actions = product.PanelActions;
             string[] fresh = actions.Length >= actionsBefore ? actions.Skip(actionsBefore).ToArray() : actions;
-            record["status"] = click.Status;
-            record["events"] = click.EventsPosted;
-            record["window"] = click.Window;
-            record["process"] = click.Process;
-            record["gameProcess"] = NativeKeyboard.GameProcess;
-            record["point"] = new JArray(click.X, click.Y);
-            record["foreground"] = click.ForegroundAtClick;
             record["newActions"] = new JArray(fresh);
-            record["received"] = click.Status == "pass" && click.Process == NativeKeyboard.GameProcess && fresh.Length == 1
-                && (fresh[0] == button || fresh[0].StartsWith(button + ":", StringComparison.Ordinal));
-            record["moveOrderSeen"] = moveSeen;
+            record["received"] = (string)record["status"] == "pass" && fresh.Length == 1 && (fresh[0] == button || fresh[0].StartsWith(button + ":", StringComparison.Ordinal))
+                && (!foreground || (int)record["process"] == NativeKeyboard.GameProcess);
+            record["moveOrders"] = MoveOrderCounter.Count - ordersBefore;
             record["moved"] = new Vector2(flyer.Position.x - position.x, flyer.Position.z - position.z).magnitude;
             record["after"] = PanelState(flyer);
+        }
+
+        private bool moveOrderCounterInstalled;
+
+        /// <summary>Counts every move order the game runs (UnitCommands.Run with a move command, for any unit), at dispatch.</summary>
+        private void EnsureMoveOrderCounter()
+        {
+            if (moveOrderCounterInstalled) return;
+            moveOrderCounterInstalled = true;
+            var prefix = new HarmonyMethod(typeof(MoveOrderCounter).GetMethod(nameof(MoveOrderCounter.Prefix), BindingFlags.Static | BindingFlags.NonPublic));
+            foreach (MethodInfo run in typeof(UnitCommands).GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(m => m.Name == nameof(UnitCommands.Run)))
+                harmony.Patch(run, prefix, null);
+        }
+
+        internal static class MoveOrderCounter
+        {
+            public static int Count { get; private set; }
+
+            // A command whose type is a move (UnitMoveTo, UnitMoveContiniously and the like); the one-argument overload may
+            // call the three-argument one, so one order can count twice: only a count of zero is relied on.
+            internal static void Prefix(UnitCommand cmd)
+            {
+                if (cmd != null && cmd.GetType().Name.Contains("Move")) Count++;
+            }
         }
     }
 }

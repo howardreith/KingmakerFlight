@@ -100,6 +100,21 @@ namespace KingmakerFlight.Core
         /// <summary>Metres as the game shows distance, in feet.</summary>
         public static string Feet(float metres) => (metres / 0.3048f).ToString("0.#") + " ft";
 
+        /// <summary>A blueprint name made readable: "BuffWingsDraconicRed" becomes "Wings Draconic Red".</summary>
+        public static string Readable(string blueprintName)
+        {
+            if (string.IsNullOrEmpty(blueprintName)) return "Wings";
+            string name = blueprintName.StartsWith("Buff", StringComparison.Ordinal) ? blueprintName.Substring(4) : blueprintName;
+            var text = new System.Text.StringBuilder();
+            for (int i = 0; i < name.Length; i++)
+            {
+                if (i > 0 && char.IsUpper(name[i]) && !char.IsUpper(name[i - 1])) text.Append(' ');
+                text.Append(name[i]);
+            }
+
+            return text.Length == 0 ? "Wings" : text.ToString();
+        }
+
         /// <summary>A height as the panel shows it: metres with feet.</summary>
         public static string Height(float? metres) => metres.HasValue ? metres.Value.ToString("0.0") + " m" : "ground";
 

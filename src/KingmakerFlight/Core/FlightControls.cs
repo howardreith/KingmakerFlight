@@ -200,9 +200,13 @@ namespace KingmakerFlight.Core
                 DescentCharge charge = null;
                 if (mode == CombatMode.TurnBased)
                 {
-                    string unaffordable = CombatMovement.Refusal(mode, context.Budget, body.Id, current.Value);
+                    string unaffordable = CombatMovement.TurnRefusal(mode, context.Budget, body.Id);
                     if (unaffordable != null) return Result(unaffordable);
-                    charge = new DescentCharge(context.Budget, body.Id, CombatMovement.CostSeconds(current.Value, context.Budget.SpeedMetresPerSecond(body.Id)));
+                    // One reading of the speed decides both affordability and the charge (Codex round 2).
+                    float speed = context.Budget.SpeedMetresPerSecond(body.Id);
+                    unaffordable = CombatMovement.Affordability(current.Value, speed, context.Budget.RemainingSeconds(body.Id));
+                    if (unaffordable != null) return Result(unaffordable);
+                    charge = new DescentCharge(context.Budget, body.Id, CombatMovement.CostSeconds(current.Value, speed));
                 }
 
                 bool done = Controller.Land(body, charge, out string freeRelease);

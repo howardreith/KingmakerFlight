@@ -285,6 +285,12 @@ namespace KingmakerFlight.Native
         /// A panel button's screen rectangle in pixels, origin at the bottom left: xMin, yMin, xMax, yMax; null when it is
         /// not shown. Names: higher, lower, confirm, cancel, land.
         /// </summary>
+        /// <summary>
+        /// Invokes a panel button's own click handler, as a click on it does (test fallback for a window without the
+        /// foreground, where no mouse event is posted). False when the button is not shown or not interactable.
+        /// </summary>
+        public static bool PanelPress(string name) => FlightPanel.Press(name);
+
         public static float[] PanelButtonRect(string name)
         {
             Rect? rect = FlightPanel.ScreenRect(name);
@@ -354,14 +360,23 @@ namespace KingmakerFlight.Native
         /// <param name="plannedFrom">The owned altitude the order was planned at (null: on the ground). If the unit's
         /// altitude is different once the command is prepared (another command, a release, a lost source), the order is
         /// refused: it was decided for a situation that no longer holds.</param>
-        internal static ControlResult ExecuteTo(UnitEntityData unit, float? target, float? plannedFrom) =>
-            Prepared(unit, target.HasValue ? "altitude" : "land", !target.HasValue, (controls, body, context) =>
+        internal static ControlResult ExecuteTo(UnitEntityData unit, float? target, float? plannedFrom)
+        {
+            string action = !target.HasValue ? "land" : plannedFrom.HasValue ? "altitude" : "takeoff";
+            float? before = OwnedAltitude(unit);
+            if (!SameAltitude(before, plannedFrom)) return new ControlResult(action, PlanOutdated, before, before);
+            return Prepared(unit, action, !target.HasValue, (controls, body, context) =>
             {
+                // The altitude held when the click arrived was the planned one, so a change now was made by the preparation
+                // itself: its source check released a flight whose Wings had ended (Codex round 2). That is the refusal the
+                // quote showed, and the order (a climb or landing, never a takeoff on another source) is not carried out.
                 float? now = body == null ? null : controls.Controller.OwnedAltitude(body.Id);
-                if (now.HasValue != plannedFrom.HasValue || (now.HasValue && now.Value != plannedFrom.Value))
-                    return new ControlResult(target.HasValue ? (now.HasValue ? "altitude" : "takeoff") : "land", PlanOutdated, now, now, 0f, context.Mode);
+                if (!SameAltitude(now, plannedFrom)) return new ControlResult(action, FlightController.SourceEndedDuring, now, plannedFrom, 0f, context.Mode);
                 return controls.ExecuteTo(body, target, context);
             });
+        }
+
+        private static bool SameAltitude(float? a, float? b) => a.HasValue == b.HasValue && (!a.HasValue || a.Value == b.Value);
 
         /// <summary>The refusal of a planned order whose starting altitude no longer holds.</summary>
         internal const string PlanOutdated = "the character's height changed since the order was planned; check it again";

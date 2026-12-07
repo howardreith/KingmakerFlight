@@ -1,13 +1,17 @@
 using System;
 using System.Collections;
 using System.Runtime.InteropServices;
+using UnityEngine;
 
 namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
     /// OS mouse events confined to the game, as <see cref="NativeKeyboard"/> does for keys: a left click at a point of the
     /// game's client area posts WM_MOUSEMOVE, WM_LBUTTONDOWN and WM_LBUTTONUP to the game's own window handle (never
-    /// SendInput, never another window). Receipt is judged by the game's reaction.
+    /// SendInput, never another window). The client area and Unity's screen need not have the same size (the player may
+    /// render at another resolution, scaled or letterboxed), so the pointer is calibrated first: a move is posted, Unity's
+    /// own pointer position is read back, and the move is corrected until the pointer is inside the target. Only then is
+    /// the button pressed and released. Receipt is judged by the game's reaction.
     /// </summary>
     internal static class NativeMouse
     {
@@ -34,42 +38,81 @@ namespace KingmakerFlight.RuntimeHarness
             return new[] { rect.Right - rect.Left, rect.Bottom - rect.Top };
         }
 
-        /// <summary>The outcome of one click: the window and process it was posted to, and how many of the three events were queued.</summary>
+        /// <summary>The outcome of one click.</summary>
         public sealed class Click
         {
             public long Window;
             public int Process;
             public int X;
             public int Y;
-            public int EventsPosted;
+
+            /// <summary>Messages queued: moves (calibration included), then the press and the release.</summary>
+            public int MovesPosted;
+            public bool Pressed;
+            public bool Released;
             public bool? ForegroundAtClick;
 
-            public string Status => EventsPosted == 0 ? "not_run" : EventsPosted == 3 ? "pass" : "fail";
+            /// <summary>Unity's pointer position after each posted move (screen pixels, origin bottom left).</summary>
+            public readonly System.Collections.Generic.List<Vector2> PointerAfterMoves = new System.Collections.Generic.List<Vector2>();
+
+            /// <summary>Unity's pointer was inside the target before the press.</summary>
+            public bool Calibrated;
+
+            /// <summary>not_run (nothing posted), pass (calibrated, pressed and released) or fail (anything partial).</summary>
+            public string Status => MovesPosted == 0 ? "not_run" : Calibrated && Pressed && Released ? "pass" : "fail";
         }
 
         /// <summary>
-        /// Clicks at a client-area point (origin top left): the move, the press and the release are posted to the game's
-        /// window, a few frames apart so the game sees the pointer arrive, go down and come up as separate frames, and only
-        /// while that window belongs to the game process.
+        /// Clicks inside <paramref name="target"/> (Unity screen pixels, origin bottom left). The first move goes to the
+        /// target's centre scaled to the client area; each later move corrects by the difference between where Unity put
+        /// the pointer and the centre (at most four moves). The press and release are posted only once the pointer is
+        /// inside the target, a few frames apart, and only while the window belongs to the game process.
         /// </summary>
-        public static IEnumerator LeftClick(int x, int y, Click click)
+        public static IEnumerator LeftClick(Rect target, Click click)
         {
-            click.X = x;
-            click.Y = y;
             click.ForegroundAtClick = NativeKeyboard.IsGameForeground();
-            var point = new IntPtr((y << 16) | (x & 0xFFFF));
-            uint[] messages = { WmMouseMove, WmLButtonDown, WmLButtonUp };
-            int[] buttons = { 0, MkLButton, 0 };
-            for (int i = 0; i < messages.Length; i++)
+            int[] client = ClientSize();
+            if (client == null || Screen.width <= 0 || Screen.height <= 0) yield break;
+            float scaleX = client[0] / (float)Screen.width, scaleY = client[1] / (float)Screen.height;
+            Vector2 centre = target.center;
+            float x = centre.x * scaleX, y = (Screen.height - centre.y) * scaleY;
+            for (int move = 0; move < 4 && !click.Calibrated; move++)
             {
-                IntPtr window = NativeKeyboard.GameWindow;
-                if (window == IntPtr.Zero || NativeKeyboard.WindowProcess(window) != NativeKeyboard.GameProcess) yield break;
-                click.Window = window.ToInt64();
-                click.Process = NativeKeyboard.WindowProcess(window);
-                if (!PostMessage(window, messages[i], new IntPtr(buttons[i]), point)) yield break;
-                click.EventsPosted = i + 1;
+                click.X = (int)Math.Round(x);
+                click.Y = (int)Math.Round(y);
+                if (!Post(click, WmMouseMove, 0)) yield break;
+                click.MovesPosted++;
                 for (int frame = 0; frame < 3; frame++) yield return null;
+                Vector2 pointer = Input.mousePosition;
+                click.PointerAfterMoves.Add(pointer);
+                if (target.Contains(pointer))
+                {
+                    click.Calibrated = true;
+                    break;
+                }
+
+                // Unity's y grows upward and the client's downward.
+                x += (centre.x - pointer.x) * scaleX;
+                y -= (centre.y - pointer.y) * scaleY;
             }
+
+            if (!click.Calibrated) yield break;
+            if (!Post(click, WmLButtonDown, MkLButton)) yield break;
+            click.Pressed = true;
+            for (int frame = 0; frame < 3; frame++) yield return null;
+            if (!Post(click, WmLButtonUp, 0)) yield break;
+            click.Released = true;
+            for (int frame = 0; frame < 3; frame++) yield return null;
+        }
+
+        private static bool Post(Click click, uint message, int buttons)
+        {
+            IntPtr window = NativeKeyboard.GameWindow;
+            if (window == IntPtr.Zero || NativeKeyboard.WindowProcess(window) != NativeKeyboard.GameProcess) return false;
+            click.Window = window.ToInt64();
+            click.Process = NativeKeyboard.WindowProcess(window);
+            var point = new IntPtr((click.Y << 16) | (click.X & 0xFFFF));
+            return PostMessage(window, message, new IntPtr(buttons), point);
         }
     }
 }
