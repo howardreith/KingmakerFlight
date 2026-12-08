@@ -503,6 +503,23 @@ namespace KingmakerFlight.Native
             return controls.Quote(body, target, Context(unit, true));
         }
 
+        /// <summary>
+        /// <see cref="Quote"/> as if the unit had an active flight source: what a takeoff would cost or why it would be refused
+        /// once the Wings the action is about to turn on are there (the Wings icon's hint and preflight). Changes nothing.
+        /// </summary>
+        internal static FlightQuote QuoteAssumingSource(UnitEntityData unit, float? target)
+        {
+            FlightControls controls = Controls;
+            float? from = OwnedAltitude(unit);
+            string action = !target.HasValue ? "land" : from.HasValue ? "altitude" : "takeoff";
+            if (!Active || controls == null) return new FlightQuote { Action = action, From = from, To = target, Refusal = "flight is disabled" };
+            if (target.HasValue && Unavailability() != null) return new FlightQuote { Action = action, From = from, To = target, Refusal = Unavailability() };
+            IFlightBody body = unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit));
+            ControlContext context = Context(unit, true);
+            context.Source = FlightController.PreviewSource;
+            return controls.Quote(body, target, context);
+        }
+
         private static ControlResult Prepared(UnitEntityData unit, string action, bool landing, Func<FlightControls, IFlightBody, ControlContext, ControlResult> run) =>
             Guarded(() =>
             {
