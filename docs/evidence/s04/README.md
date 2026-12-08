@@ -71,12 +71,18 @@ Native run `20261208T183739Z-s04-ui-panel-open`:
 
 # Sprint 04 evidence: the flight panel on a gamepad
 
-Native run `20261208T061908Z-s04-gamepad-open`:
+Native run `20261208T183940Z-s04-gamepad-open`:
 - **Where:** the isolated copy, in the qualified open area, in the game's own gamepad mode.
-- **Product:** head `15d0f24` (after Codex gamepad round 6, the last product change), DLL SHA-256
-  `28d91b7d684694c10032a1d84976814f7c66aa0d37739cf37c571f8786e0e62c`.
-- **Verdict:** 18/18 checks, clean restoration.
-- **Earlier passes:**
+- **Product:** head `bb203a9`: #9's corrections merged in, the fixes for Pro's rereview of `11a5c19`, and the Codex
+  rounds on them (round 3 found no blocking or medium issue). DLL SHA-256
+  `3b5786967673e6332c94dce2f1b3e67dc636c57a0c7a627e5e0f0084de2f63d4`.
+- **Verdict:** 21/21 checks, clean restoration.
+- **Same build, other runs:** `20261208T182825Z` (21/21, `c636ad7`) before Codex round 2's corrections.
+  `20261208T180155Z` and `T180802Z` failed only the two new checks' setup: in the game's gamepad mode the harness
+  could not select the ally alone (`SelectUnit` added it, and `UnselectUnit` left the flyer selected), so the panel stayed
+  on the flyer. The checks were then rebuilt not to depend on selection.
+- **Earlier passes (before the rereview):**
+  - `20261208T061908Z` (18/18, `15d0f24`), after Codex gamepad round 6;
   - `20261208T053347Z` (18/18, `1573488`), after round 3;
   - `20261208T052415Z` (18/18, `972de1b`), after round 2;
   - `20261208T050942Z` (17/17, `751e981`), before round 2.
@@ -87,10 +93,10 @@ Native run `20261208T061908Z-s04-gamepad-open`:
 |---|---|
 | Physical gamepad | **None.** DATA has no controller, and Rewired saw 0 joysticks. |
 | Virtual gamepad | **None possible.** The game's Rewired data defines no custom controllers, and no OS-level virtual pad driver is installed. |
-| Injected Rewired action reads | **All 18 flight presses**, the close-while-held sequence counted as one. For each press the harness made the game's Rewired player report the button's action pressed for one frame (`Player.GetButtonDown`/`GetButton`), or held for 0.75 s for the open gesture. Flight's own poll read them. The game's own layers listen for Rewired input events and never saw these reads. |
+| Injected Rewired action reads | **All 20 flight press records**: the 18 before, plus the two new held sequences (panel loss; disable and unload), each counted as one. For each press the harness made the game's Rewired player report the button's action pressed for one frame (`Player.GetButtonDown`/`GetButton`), or held for 0.75 s for the open gesture. Flight's own poll read them. The game's own layers listen for Rewired input events and never saw these reads. |
 | Game binding invoked by the harness | **1.** The console UI's "Get Ready for Battle" window (`CombatStartScreen`) holds turn-based combat until A is pressed. The harness called that window's own Confirm binding with an empty event. A player presses A there. |
 | Direct API exercise | **0.** |
-| Harness setup, not input | The harness selected the flyer (`SelectUnit`), walked it to use up its movement (`UnitMoveTo`), and spawned and started the encounter. |
+| Harness setup, not input | The harness selected the flyer (`SelectUnit`), walked it to use up its movement (`UnitMoveTo`), and spawned and started the encounter. For the new checks it turned the Wings off and on, took the flyer off again and set its height (`TryTakeOff`, `TrySetAltitude`), issued the two attack orders, and toggled and unloaded Flight through the loader's own callbacks. |
 
 ## What the run shows
 - **Opening:** holding D-pad right opened flight mode. Flight's layer became current, and the game's in-game layer
@@ -104,10 +110,27 @@ Native run `20261208T061908Z-s04-gamepad-open`:
   current and bound again. That layer state is what was observed. Whether the release event itself reaches the game is
   not observable in this run: injected reads reach only Flight's poll, never the game's event-driven layers. It is left
   for the physical playtest.
-- **Combat:** on the flyer's turn with 11.1 ft of movement left, four D-pad up presses planned a climb to 7.0 m, shown
+- **Forced close while holding (Pro S04-10-F1):**
+  - **Panel loss:** flight mode was opened by holding D-pad right. While it was held the flyer's Wings were turned
+    off, so no selected character could fly and the panel went away. Sampled every frame: on the first frame the panel
+    was hidden, the mode was already closed, and Flight's layer was current with the game's in-game layer unbound. It
+    stayed so on every later held frame. After the release the game's layer was current and bound again, and Flight's
+    layer was gone.
+  - **Disable, then unload:** with flight mode opened by the hold, Flight was disabled through the loader. The mode
+    closed at once, and Flight's layer stayed. The registered unload was then refused, with the layer still current.
+    After the release the game's layer was current and bound, Flight's layer was gone (nothing then holds the
+    unload), and Flight was enabled again.
+  - **Not exercised natively:** the change-of-character branch (in gamepad mode the harness cannot change the selection
+    alone), and the release event itself, which injected reads cannot show. Both are in the playtest.
+- **Melee refusal in gamepad mode (Pro S04-10-F2):** out of combat, with the flyer at 5 m and the ally Baron selected,
+  the ally (no Wings, so no panel of its own) was ordered to attack it. The order was refused for height, and the
+  flight readout drew it: "Baron: attack refused, target is beyond vertical reach (height difference 5.03 m counts as
+  2.51 m; reach 1.61 m)." It was not there before the order, and no keyboard hint was drawn. The same order carrying an
+  AI attack action (`AttackAiAction`) was refused the same way and drew nothing. In gamepad mode the flyer stayed
+  selected alongside the ally, so the panel showed the flyer, never the attacker.
+- **Combat:** on the flyer's turn with 11 ft of movement left, four D-pad up presses planned a climb to 7.0 m, shown
   refused with the reason. A refused it and spent nothing. One D-pad down recovered a climb to 6.0 m. Its cost line
-  matched exactly the line derived from the game's own speed and turn ("Costs 9.8 ft of movement; 11.1 ft left this
-  turn."), the measured climb was the planned one, and A spent exactly that.
+  matched exactly the line derived from the game's own speed and turn ("Costs 9.8 ft of movement; 11 ft left this turn."), the measured climb was the planned one, and A spent exactly that.
 - **Landing:** on the next turn, with flight mode reopened, Y landed the flyer for exactly the line shown ("Landing:
   Costs 19.7 ft of movement; 40 ft left this turn."), leaving 20.3 ft.
   B then closed flight mode, and the game's in-game layer had the input again.
@@ -121,6 +144,7 @@ Native run `20261208T061908Z-s04-gamepad-open`:
 | `gamepad-05-climb-refused.png` | The refused climb, with the hint naming A, B and Y. The panel sits right of the console UI's portraits. |
 | `gamepad-06-climb-recovered.png` | The affordable climb after D-pad down. |
 | `gamepad-07-landed.png` | Landed; the panel shows the grounded flyer. |
+| `gamepad-08-melee-refusal-drawn.png` | Gamepad mode, out of combat: the refusal of the ally's melee order on the flyer at 5 m, drawn at the top left without key hints. The panel shows the flyer, with its gamepad hint. |
 
 ## The game's gamepad layers (probe `20261208T044921Z`)
 - **Mid-game switch:** switching to gamepad mode mid-game loads no gamepad layer. The layers come with an area load,

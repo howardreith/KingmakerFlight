@@ -49,6 +49,11 @@ In the game's own gamepad mode (the game's controller setting), the flight panel
 
 The panel's last line always says what each button does at that moment.
 
+Flight mode also closes by itself when the panel goes away, when the panel shows another character, and when Flight is
+disabled or unloaded. If D-pad right is still held then, its release stays Flight's, so the game's own D-pad right
+action does not fire on that release. In gamepad mode the key readout is not shown, but Flight's messages are: for
+example, why a melee attack on a flyer out of reach was refused.
+
 ## Keys
 
 The keys reach the same controls directly, without a plan:
