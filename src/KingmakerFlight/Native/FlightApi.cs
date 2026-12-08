@@ -695,6 +695,9 @@ namespace KingmakerFlight.Native
             private void OnGUI()
             {
                 if (!Active) return;
+                // The keyboard readout names keys; in the game's gamepad mode the panel, with its gamepad hints, stands
+                // alone (run 20261208T050233Z showed both).
+                if (GamepadFlightInput.Available) return;
                 try { FlightInput.Draw(); }
                 catch (Exception exception) { Main.Log("Flight readout failed: " + exception.Message); }
             }

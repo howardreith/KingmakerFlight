@@ -160,9 +160,24 @@ namespace KingmakerFlight.RuntimeHarness
             StartCombat(enemy, flyer);
             var wait = new JArray();
             combat["turnBasedWait"] = wait;
-            yield return WaitForTurnBased(6f, wait);
-            if (!TurnBasedReady()) yield return Shot("04-combat-wait");
-            yield return WaitForTurnBased(39f, wait);
+            // Run 20261208T050233Z: the console UI's "Get Ready for Battle" window (CombatStartWindow) holds the wait until
+            // A is pressed, which only the game's event-driven layers receive. Its own Confirm binding is invoked by the
+            // harness (GameBinds, recorded as that tier, never as a gamepad press); a dialog it opens is confirmed the
+            // same way, at most three windows in all.
+            var confirms = new JArray();
+            combat["gameWindowConfirms"] = confirms;
+            for (int step = 0; step < 15 && !TurnBasedReady(); step++)
+            {
+                yield return WaitForTurnBased(3f, wait);
+                if (TurnBasedReady() || !GamePad.HasInstance) break;
+                InputLayer top = GamePad.Instance.CurrentInputLayer;
+                List<InputLayer> stack = GamePad.Instance.Layers;
+                bool gameWindow = top != null && !ReferenceEquals(top, GamePad.Instance.BaseLayer) && !(stack != null && stack.Count > 0 && ReferenceEquals(top, stack[0]));
+                if (!gameWindow || confirms.Count >= 3) continue;
+                if (confirms.Count == 0) yield return Shot("04-combat-start-window");
+                confirms.Add(GameBinds.Invoke(top, (int)RewiredActionType.Confirm, "ButtonJustPressed"));
+            }
+
             combat["guardTrace"] = GuardTrace.Events;
             TurnController turn = null;
             yield return FlyerTurn(flyer, null, t => turn = t);
@@ -273,6 +288,7 @@ namespace KingmakerFlight.RuntimeHarness
                     ["injectedReadPresses"] = padPresses.Count(p => (string)p["tier"] == VirtualPad.Tier),
                     ["apiPresses"] = padPresses.Count(p => (string)p["tier"] == "api"),
                     ["physicalPresses"] = 0,
+                    ["gameBindingsInvokedByHarness"] = (pad["combat"]?["gameWindowConfirms"] as JArray)?.Count ?? 0,
                     ["selectionAndWalk"] = "harness (SelectUnit and UnitMoveTo), not gamepad input",
                 });
             Check("gamepad: no gamepad press dispatched a move order or moved the flyer",

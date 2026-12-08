@@ -35,6 +35,13 @@ namespace KingmakerFlight.Native
         private static readonly Color RefusalColour = new Color(1f, 0.55f, 0.45f, 1f);
 
         private static GameObject root;
+        private static RectTransform background;
+
+        /// <summary>
+        /// The panel's top left (reference pixels at 1920x1080): beside the mouse UI's portraits, and right of the console
+        /// UI's portrait column in the game's gamepad mode (run 20261208T045609Z: at the mouse position it covered them).
+        /// </summary>
+        private static readonly Vector2 MousePosition = new Vector2(12f, -290f), GamepadPosition = new Vector2(200f, -290f);
         private static Text title, state, order, cost, landCost, pad;
         private static Button raise, lower, confirm, cancel, land;
         private static Text raiseLabel;
@@ -96,6 +103,8 @@ namespace KingmakerFlight.Native
             float? owned = FlightApi.OwnedAltitude(shown);
             plan.Follow(shown.UniqueId, owned);
             Build();
+            Vector2 position = GamepadFlightInput.Available ? GamepadPosition : MousePosition;
+            if (background != null && background.anchoredPosition != position) background.anchoredPosition = position;
             if (!root.activeSelf) root.SetActive(true);
             Render(owned);
         }
@@ -276,6 +285,7 @@ namespace KingmakerFlight.Native
             GamepadFlightInput.Close("the panel was destroyed");
             if (root != null) UnityEngine.Object.Destroy(root);
             root = null;
+            background = null;
             Buttons.Clear();
             unit = null;
             plan = null;
@@ -297,7 +307,8 @@ namespace KingmakerFlight.Native
             root.AddComponent<GraphicRaycaster>();
 
             float height = Margin * 2f + 6f * RowHeight + 4f * TallRowHeight + 22f;
-            GameObject panel = Child(root, "Background", new Vector2(12f, -290f), new Vector2(Width, height));
+            GameObject panel = Child(root, "Background", MousePosition, new Vector2(Width, height));
+            background = panel.GetComponent<RectTransform>();
             var image = panel.AddComponent<Image>();
             image.color = Background;
             image.raycastTarget = true; // the whole panel is interface: a click on it never reaches the world
