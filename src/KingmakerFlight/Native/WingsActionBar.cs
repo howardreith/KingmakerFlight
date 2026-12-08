@@ -34,6 +34,7 @@ namespace KingmakerFlight.Native
         private static readonly MethodInfo clickPrefix = typeof(WingsActionBar).GetMethod(nameof(ClickPrefix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo activePostfix = typeof(WingsActionBar).GetMethod(nameof(ActivePostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo hoverPostfix = typeof(WingsActionBar).GetMethod(nameof(HoverPostfix), BindingFlags.NonPublic | BindingFlags.Static);
+        private static readonly MethodInfo pointerClickPrefix = typeof(WingsActionBar).GetMethod(nameof(PointerClickPrefix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo pressPostfix = typeof(WingsActionBar).GetMethod(nameof(PressPostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo releasePostfix = typeof(WingsActionBar).GetMethod(nameof(ReleasePostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo slotUpdatePostfix = typeof(WingsActionBar).GetMethod(nameof(SlotUpdatePostfix), BindingFlags.NonPublic | BindingFlags.Static);
@@ -44,6 +45,7 @@ namespace KingmakerFlight.Native
         private static MethodInfo onPointerDown;
         private static MethodInfo onPointerUp;
         private static MethodInfo slotUpdate;
+        private static MethodInfo buttonClick;
 
         /// <summary>How long after an order the character's Wings icon stays busy (seconds of real time).</summary>
         internal const float TransitionSeconds = 0.6f;
@@ -66,6 +68,7 @@ namespace KingmakerFlight.Native
             new KeyValuePair<MethodInfo, HarmonyPatchType>(onPointerDown, HarmonyPatchType.Postfix),
             new KeyValuePair<MethodInfo, HarmonyPatchType>(onPointerUp, HarmonyPatchType.Postfix),
             new KeyValuePair<MethodInfo, HarmonyPatchType>(slotUpdate, HarmonyPatchType.Postfix),
+            new KeyValuePair<MethodInfo, HarmonyPatchType>(buttonClick, HarmonyPatchType.Prefix),
         };
 
         internal static void Install(string harmonyId)
@@ -74,13 +77,15 @@ namespace KingmakerFlight.Native
             Type slot = typeof(MechanicActionBarSlotActivableAbility);
             onClick = slot.GetMethod("OnClick", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null);
             isActive = slot.GetMethod("IsActive", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null);
-            onHover = slot.GetMethod("OnHover", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(bool) }, null);
+            // The physical slot's hover (its current binding is read when the hint is drawn), not the bound mechanic slot's.
+            onHover = typeof(ActionBarSlot).GetMethod("Hover", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(bool) }, null);
+            buttonClick = typeof(Kingmaker.UI.Constructor.ButtonPF).GetMethod("OnPointerClick", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(PointerEventData) }, null);
             onPointerDown = typeof(Selectable).GetMethod("OnPointerDown", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(PointerEventData) }, null);
             onPointerUp = typeof(Selectable).GetMethod("OnPointerUp", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(PointerEventData) }, null);
             slotUpdate = typeof(ActionBarSlot).GetMethod("Update", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
-            if (onClick == null || isActive == null || isActive.ReturnType != typeof(bool) || onHover == null || onPointerDown == null || onPointerUp == null || slotUpdate == null)
+            if (onClick == null || isActive == null || isActive.ReturnType != typeof(bool) || onHover == null || onPointerDown == null || onPointerUp == null || slotUpdate == null || buttonClick == null)
             {
-                lifecycle.Unavailable("not installed: the activatable action bar slot's OnClick, IsActive or OnHover, the UI press or release, or the bar slot's Update was not found (nothing patched)");
+                lifecycle.Unavailable("not installed: the activatable action bar slot's OnClick, IsActive or OnHover, the UI press or release, the bar slot's Update or Hover, or the button's pointer click was not found (nothing patched)");
                 return;
             }
 
@@ -93,6 +98,7 @@ namespace KingmakerFlight.Native
                 harmony.Patch(onPointerDown, null, new HarmonyMethod(pressPostfix), null);
                 harmony.Patch(onPointerUp, null, new HarmonyMethod(releasePostfix), null);
                 harmony.Patch(slotUpdate, null, new HarmonyMethod(slotUpdatePostfix), null);
+                harmony.Patch(buttonClick, new HarmonyMethod(pointerClickPrefix), null, null);
                 bool listed = Targets().All(t => Owned(t.Key, t.Value));
                 lifecycle.Installed(listed, "click prefix, lit-state, hover, UI press/release and bar-slot mark postfixes installed" + (listed ? "" : " (not all listed)"));
             }
@@ -139,10 +145,13 @@ namespace KingmakerFlight.Native
 
         // --- the press gesture ------------------------------------------------------------------------------------------
 
-        // The left press on an action bar slot: the slot, the character it showed, the selection then, whether the selection
-        // changed while it was held, and the frame it was released on (-1 while held). Used only by the click that ends it.
+        // A left press that went down on a Wings slot's button: the button, the pointer, the slot, the character it showed,
+        // the selection then, whether the selection changed while it was held, and the frame it was released on (-1 while
+        // held). Only that gesture's own pointer click on that button consults it; hotkeys never do.
         private sealed class Press
         {
+            public GameObject Button;
+            public int PointerId;
             public ActionBarSlot Slot;
             public UnitEntityData Unit;
             public string Selection;
@@ -152,7 +161,7 @@ namespace KingmakerFlight.Native
 
         private static Press press;
 
-        /// <summary>Wings clicks refused because the selection changed while the press was held.</summary>
+        /// <summary>Clicks refused because the selection changed while a Wings press was held.</summary>
         public static int HeldSelectionRefusals { get; private set; }
 
         private static string SelectionKey() =>
@@ -164,7 +173,9 @@ namespace KingmakerFlight.Native
             {
                 if (eventData == null || eventData.button != PointerEventData.InputButton.Left || __instance == null) return;
                 ActionBarSlot slot = __instance.GetComponentInParent<ActionBarSlot>();
-                press = slot == null ? null : new Press { Slot = slot, Unit = slot.MechanicSlot?.Unit, Selection = SelectionKey() };
+                var bound = slot?.MechanicSlot as MechanicActionBarSlotActivableAbility;
+                press = slot == null || !Handles(bound) ? null
+                    : new Press { Button = __instance.gameObject, PointerId = eventData.pointerId, Slot = slot, Unit = bound.Unit, Selection = SelectionKey() };
             }
             catch (Exception)
             {
@@ -176,7 +187,7 @@ namespace KingmakerFlight.Native
         {
             try
             {
-                if (press == null || eventData == null || eventData.button != PointerEventData.InputButton.Left) return;
+                if (press == null || eventData == null || eventData.button != PointerEventData.InputButton.Left || eventData.pointerId != press.PointerId) return;
                 press.ReleasedFrame = Time.frameCount;
             }
             catch (Exception)
@@ -198,17 +209,29 @@ namespace KingmakerFlight.Native
             if (current.ReleasedFrame < 0 && SelectionKey() != current.Selection) current.SelectionChanged = true;
         }
 
-        /// <summary>
-        /// Why the click that ends a press on this slot must order nobody (the selection changed while it was held), or null
-        /// (no press on this slot released this frame: a hotkey, or an unchanged press). The press is consumed either way.
-        /// </summary>
-        private static string HeldPressRefusal(MechanicActionBarSlotActivableAbility slot)
+        // The physical button's click, before it dispatches whatever slot it shows now: the click that ends a Wings press
+        // made while the selection changed orders nothing at all, whatever the reused button now holds (another character's
+        // Wings or any other ability). Never throws; any other click is the game's.
+        private static bool PointerClickPrefix(Kingmaker.UI.Constructor.ButtonPF __instance, PointerEventData eventData)
         {
-            Press current = press;
-            if (current == null || current.ReleasedFrame != Time.frameCount || current.Slot == null || !ReferenceEquals(current.Slot.MechanicSlot, slot)) return null;
-            press = null;
-            bool changed = current.SelectionChanged || SelectionKey() != current.Selection || !ReferenceEquals(current.Unit, slot.Unit);
-            return changed ? "the selection changed while the Wings button was held; nothing was done. Click it again" : null;
+            try
+            {
+                Press current = press;
+                if (current == null || __instance == null || eventData == null || !ReferenceEquals(__instance.gameObject, current.Button) || eventData.pointerId != current.PointerId) return true;
+                press = null;
+                UnitEntityData shown = current.Slot?.MechanicSlot?.Unit;
+                bool changed = current.SelectionChanged || SelectionKey() != current.Selection || !ReferenceEquals(current.Unit, shown);
+                if (!changed) return true;
+                HeldSelectionRefusals++;
+                string text = (shown ?? current.Unit)?.CharacterName + ": the selection changed while the Wings button was held; nothing was done. Click it again.";
+                FlightInput.ShowMessage(text);
+                LastClick = (shown ?? current.Unit)?.CharacterName + "|HeldSelectionChanged|" + text;
+                return false;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
         }
 
         // --- the click ----------------------------------------------------------------------------------------------------
@@ -222,16 +245,6 @@ namespace KingmakerFlight.Native
             {
                 if (!Handles(__instance)) return true;
                 claimed = true;
-                string held = HeldPressRefusal(__instance);
-                if (held != null)
-                {
-                    HeldSelectionRefusals++;
-                    string text = __instance.Unit?.CharacterName + ": " + held + ".";
-                    FlightInput.ShowMessage(text);
-                    LastClick = __instance.Unit?.CharacterName + "|HeldSelectionChanged|" + text;
-                    return false;
-                }
-
                 return !Click(__instance.Unit, __instance.ActivatableAbility);
             }
             catch (Exception exception)
@@ -271,12 +284,12 @@ namespace KingmakerFlight.Native
             }
         }
 
-        // The game names OnHover's parameter "state" (run 20261208T231632Z: Harmony matches it by name).
-        private static void HoverPostfix(MechanicActionBarSlotActivableAbility __instance, bool state)
+        // The physical slot's hover (the game names the parameter "state"; run 20261208T231632Z: Harmony matches by name).
+        private static void HoverPostfix(ActionBarSlot __instance, bool state)
         {
             try
             {
-                if (state && Handles(__instance)) hovered = __instance;
+                if (state) hovered = __instance;
                 else if (ReferenceEquals(hovered, __instance)) hovered = null;
             }
             catch (Exception)
@@ -284,28 +297,30 @@ namespace KingmakerFlight.Native
             }
         }
 
-        // The hovered slot object itself (its binding is read when the hint is drawn, so a rebind cannot quote another unit).
-        private static MechanicActionBarSlotActivableAbility hovered;
+        // The hovered physical slot: its current binding is read each frame, so a rebind cannot quote another character.
+        private static ActionBarSlot hovered;
 
         private sealed class PendingTakeoff
         {
             public UnitEntityData Unit;
             public ActivatableAbility Ability;
             public float Until;
+            public bool RollbackOnly;
         }
 
         private static readonly Dictionary<string, PendingTakeoff> pending = new Dictionary<string, PendingTakeoff>(StringComparer.Ordinal);
-        private static readonly Dictionary<string, float> busyUntil = new Dictionary<string, float>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, KeyValuePair<float, string>> busyUntil = new Dictionary<string, KeyValuePair<float, string>>(StringComparer.Ordinal);
 
         /// <summary>Whether a takeoff for the unit waits for Wings the action turned on.</summary>
         internal static bool TakeoffPending(UnitEntityData unit) => unit != null && pending.ContainsKey(unit.UniqueId);
 
-        private static bool InTransition(UnitEntityData unit) =>
-            unit != null && busyUntil.TryGetValue(unit.UniqueId, out float until) && Time.realtimeSinceStartup < until;
+        // The transition an accepted order started, with its verb ("taking off" or "landing"), while it lasts; else null.
+        private static string Transition(UnitEntityData unit) =>
+            unit != null && busyUntil.TryGetValue(unit.UniqueId, out KeyValuePair<float, string> entry) && Time.realtimeSinceStartup < entry.Key ? entry.Value : null;
 
-        private static void MarkTransition(UnitEntityData unit)
+        private static void MarkTransition(UnitEntityData unit, ControlResult result, string verb)
         {
-            if (unit != null) busyUntil[unit.UniqueId] = Time.realtimeSinceStartup + TransitionSeconds;
+            if (unit != null && result.Accepted) busyUntil[unit.UniqueId] = new KeyValuePair<float, string>(Time.realtimeSinceStartup + TransitionSeconds, verb);
         }
 
         /// <summary>The facts the click and the hint are decided on.</summary>
@@ -313,14 +328,14 @@ namespace KingmakerFlight.Native
         {
             bool landing = FlightApi.LandingPending(unit);
             bool waiting = TakeoffPending(unit);
-            bool transition = InTransition(unit);
+            string transition = Transition(unit);
             var state = new WingsClickState
             {
                 FlightActive = FlightApi.Active && FlightApi.Controls != null,
                 PartyControllable = FlightInput.PartyControllable(unit),
                 Airborne = FlightApi.IsHeldAirborne(unit),
-                TransitionPending = waiting || landing || transition,
-                PendingWhat = waiting ? "taking off" : landing ? "landing" : transition ? (FlightApi.IsHeldAirborne(unit) ? "taking off" : "landing") : null,
+                TransitionPending = waiting || landing || transition != null,
+                PendingWhat = waiting ? "taking off" : landing ? "landing" : transition,
                 SourceActive = FlightSourceRegistry.ActiveSource(unit) != null,
                 ToggleOn = ability != null && ability.IsOn,
             };
@@ -350,15 +365,22 @@ namespace KingmakerFlight.Native
                     FlightInput.ShowMessage(outcome);
                     break;
                 case WingsClick.Land:
-                    outcome = unit.CharacterName + ": " + FlightInput.Describe(FlightApi.ExecuteTo(unit, null, FlightApi.OwnedAltitude(unit)));
-                    MarkTransition(unit);
+                {
+                    ControlResult landed = FlightApi.ExecuteTo(unit, null, FlightApi.OwnedAltitude(unit));
+                    MarkTransition(unit, landed, "landing");
+                    outcome = unit.CharacterName + ": " + FlightInput.Describe(landed);
                     FlightInput.ShowMessage(outcome);
                     break;
+                }
+
                 case WingsClick.TakeOff:
-                    outcome = unit.CharacterName + ": " + FlightInput.Describe(FlightApi.ExecuteTo(unit, Main.TakeoffAltitude, null));
-                    MarkTransition(unit);
+                {
+                    ControlResult took = FlightApi.ExecuteTo(unit, Main.TakeoffAltitude, null);
+                    MarkTransition(unit, took, "taking off");
+                    outcome = unit.CharacterName + ": " + FlightInput.Describe(took);
                     FlightInput.ShowMessage(outcome);
                     break;
+                }
                 default:
                 {
                     // Preflight with a prospective source: a takeoff the movement, turn or place refuses anyway never turns the
@@ -373,7 +395,6 @@ namespace KingmakerFlight.Native
 
                     // The rollback is registered before the toggle changes, so an exception from here on still turns it back.
                     pending[unit.UniqueId] = new PendingTakeoff { Unit = unit, Ability = ability, Until = Time.realtimeSinceStartup + WingsAction.ActivationWaitSeconds };
-                    MarkTransition(unit);
                     ability.IsOn = true;
                     outcome = unit.CharacterName + ": turning the Wings on to take off...";
                     FlightInput.ShowMessage(outcome);
@@ -391,11 +412,19 @@ namespace KingmakerFlight.Native
         internal static void Tick()
         {
             TrackPress();
-            if (hovered != null && !Handles(hovered)) hovered = null;
+            if (hovered != null && hovered.gameObject == null) hovered = null;
             if (pending.Count == 0) return;
             foreach (PendingTakeoff entry in pending.Values.ToList())
             {
                 UnitEntityData unit = entry.Unit;
+                string key = unit?.UniqueId ?? "";
+                if (entry.RollbackOnly)
+                {
+                    // A rollback that failed earlier is retried until it succeeds or the Wings power a flight.
+                    if (unit == null || FlightApi.IsHeldAirborne(unit) || TurnOff(entry)) pending.Remove(key);
+                    continue;
+                }
+
                 string refusal = null;
                 try
                 {
@@ -404,22 +433,22 @@ namespace KingmakerFlight.Native
                     else if (FlightApi.IsHeldAirborne(unit))
                     {
                         // Another command took off on these Wings meanwhile: the Wings now power that flight and stay on.
-                        pending.Remove(unit.UniqueId);
+                        pending.Remove(key);
                         LastClick = unit.CharacterName + "|ActivateThenTakeOff|already airborne";
                         continue;
                     }
                     else if (!entry.Ability.IsOn) refusal = "the Wings were turned off";
+                    else if (Time.realtimeSinceStartup >= entry.Until) refusal = "the Wings did not become an active flight source in time (" + FlightSourceRegistry.Diagnose(unit) + ")";
                     else if (FlightSourceRegistry.ActiveSource(unit) != null)
                     {
                         ControlResult result = FlightApi.ExecuteTo(unit, Main.TakeoffAltitude, null);
-                        pending.Remove(unit.UniqueId);
-                        MarkTransition(unit);
-                        if (!result.Accepted && !FlightApi.IsHeldAirborne(unit)) TurnOff(entry); // roll back only what this action changed
+                        MarkTransition(unit, result, "taking off");
+                        if (result.Accepted || FlightApi.IsHeldAirborne(unit)) pending.Remove(key);
+                        else Rollback(entry); // roll back only what this action changed
                         FlightInput.ShowMessage(unit.CharacterName + ": " + FlightInput.Describe(result));
                         LastClick = unit.CharacterName + "|ActivateThenTakeOff|" + FlightInput.Describe(result);
                         continue;
                     }
-                    else if (Time.realtimeSinceStartup >= entry.Until) refusal = "the Wings did not become an active flight source (" + FlightSourceRegistry.Diagnose(unit) + ")";
                     else continue;
                 }
                 catch (Exception exception)
@@ -427,18 +456,34 @@ namespace KingmakerFlight.Native
                     refusal = "the takeoff failed: " + exception.Message;
                 }
 
-                pending.Remove(entry.Unit?.UniqueId ?? "");
-                if (unit == null || !FlightApi.IsHeldAirborne(unit)) TurnOff(entry);
+                if (unit != null && FlightApi.IsHeldAirborne(unit)) pending.Remove(key);
+                else Rollback(entry);
                 string text = (unit?.CharacterName ?? "Wings") + ": cannot takeoff: " + refusal + ".";
                 FlightInput.ShowMessage(text);
                 LastClick = (unit?.CharacterName ?? "") + "|ActivateThenTakeOff|" + text;
             }
         }
 
-        private static void TurnOff(PendingTakeoff entry)
+        // Turns the Wings back off; if that fails the entry is kept as a rollback to retry.
+        private static void Rollback(PendingTakeoff entry)
         {
-            try { if (entry.Ability != null && entry.Ability.IsOn) entry.Ability.IsOn = false; }
-            catch (Exception exception) { Main.Log("The Wings toggle could not be turned back off: " + exception.Message); }
+            string key = entry.Unit?.UniqueId ?? "";
+            if (TurnOff(entry)) pending.Remove(key);
+            else entry.RollbackOnly = true;
+        }
+
+        private static bool TurnOff(PendingTakeoff entry)
+        {
+            try
+            {
+                if (entry.Ability != null && entry.Ability.IsOn) entry.Ability.IsOn = false;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                Main.Log("The Wings toggle could not be turned back off: " + exception.Message);
+                return false;
+            }
         }
 
         /// <summary>Drops every waiting takeoff (Flight disabled or unloading), turning back off the Wings it turned on.</summary>
@@ -458,7 +503,7 @@ namespace KingmakerFlight.Native
         private static int hintFrame = -1;
         private static string hintText;
 
-        /// <summary>The hint the hovered Wings icon shows now (computed once per frame), or null when none is hovered.</summary>
+        /// <summary>The hint for the hovered physical slot's current binding (computed once per frame), or null.</summary>
         internal static string HoverHint
         {
             get
@@ -467,21 +512,29 @@ namespace KingmakerFlight.Native
                 if (hintFrame != Time.frameCount)
                 {
                     hintFrame = Time.frameCount;
-                    hintText = Handles(hovered) ? Hint(hovered.Unit, hovered.ActivatableAbility) : null;
+                    var bound = hovered.MechanicSlot as MechanicActionBarSlotActivableAbility;
+                    hintText = Handles(bound) ? Hint(bound.Unit, bound.ActivatableAbility) : null;
                 }
 
                 return hintText;
             }
         }
 
-        /// <summary>The next click's order and cost (or refusal) for a unit's Wings action.</summary>
+        /// <summary>The hint the last IMGUI pass drew (native tests read it to see what the player saw).</summary>
+        public static string LastDrawnHint { get; private set; }
+
+        public static int LastDrawnFrame { get; private set; } = -1;
+
+        /// <summary>The next click's order and cost (or refusal) for a unit's Wings action; the order is quoted only when actionable.</summary>
         internal static string Hint(UnitEntityData unit, ActivatableAbility ability)
         {
             if (unit == null || ability == null) return null;
             WingsClickState state = State(unit, ability);
+            WingsClick decision = WingsAction.Decide(state, out string _);
+            if (decision != WingsClick.TakeOff && decision != WingsClick.ActivateThenTakeOff && decision != WingsClick.Land) return WingsAction.Hint(state, default(FlightQuote));
             float? target = state.Airborne ? (float?)null : Main.TakeoffAltitude;
             // A takeoff that would first turn the Wings on is quoted with a prospective source, through every other check.
-            FlightQuote quote = !state.Airborne && !state.SourceActive && !state.ToggleOn ? FlightApi.QuoteAssumingSource(unit, target) : FlightApi.Quote(unit, target);
+            FlightQuote quote = decision == WingsClick.ActivateThenTakeOff ? FlightApi.QuoteAssumingSource(unit, target) : FlightApi.Quote(unit, target);
             return WingsAction.Hint(state, quote);
         }
 
@@ -498,6 +551,8 @@ namespace KingmakerFlight.Native
                 style.normal.textColor = Color.white;
             }
 
+            LastDrawnHint = hint;
+            LastDrawnFrame = Time.frameCount;
             var content = new GUIContent("Flight: " + hint);
             float width = 340f;
             float height = style.CalcHeight(content, width) + 6f;
