@@ -36,12 +36,14 @@ namespace KingmakerFlight.Native
         private static readonly MethodInfo hoverPostfix = typeof(WingsActionBar).GetMethod(nameof(HoverPostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo pressPostfix = typeof(WingsActionBar).GetMethod(nameof(PressPostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo releasePostfix = typeof(WingsActionBar).GetMethod(nameof(ReleasePostfix), BindingFlags.NonPublic | BindingFlags.Static);
+        private static readonly MethodInfo slotUpdatePostfix = typeof(WingsActionBar).GetMethod(nameof(SlotUpdatePostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static HarmonyInstance harmony;
         private static MethodInfo onClick;
         private static MethodInfo isActive;
         private static MethodInfo onHover;
         private static MethodInfo onPointerDown;
         private static MethodInfo onPointerUp;
+        private static MethodInfo slotUpdate;
 
         /// <summary>How long after an order the character's Wings icon stays busy (seconds of real time).</summary>
         internal const float TransitionSeconds = 0.6f;
@@ -63,6 +65,7 @@ namespace KingmakerFlight.Native
             new KeyValuePair<MethodInfo, HarmonyPatchType>(onHover, HarmonyPatchType.Postfix),
             new KeyValuePair<MethodInfo, HarmonyPatchType>(onPointerDown, HarmonyPatchType.Postfix),
             new KeyValuePair<MethodInfo, HarmonyPatchType>(onPointerUp, HarmonyPatchType.Postfix),
+            new KeyValuePair<MethodInfo, HarmonyPatchType>(slotUpdate, HarmonyPatchType.Postfix),
         };
 
         internal static void Install(string harmonyId)
@@ -74,9 +77,10 @@ namespace KingmakerFlight.Native
             onHover = slot.GetMethod("OnHover", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(bool) }, null);
             onPointerDown = typeof(Selectable).GetMethod("OnPointerDown", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(PointerEventData) }, null);
             onPointerUp = typeof(Selectable).GetMethod("OnPointerUp", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(PointerEventData) }, null);
-            if (onClick == null || isActive == null || isActive.ReturnType != typeof(bool) || onHover == null || onPointerDown == null || onPointerUp == null)
+            slotUpdate = typeof(ActionBarSlot).GetMethod("Update", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
+            if (onClick == null || isActive == null || isActive.ReturnType != typeof(bool) || onHover == null || onPointerDown == null || onPointerUp == null || slotUpdate == null)
             {
-                lifecycle.Unavailable("not installed: the activatable action bar slot's OnClick, IsActive or OnHover, or the UI press or release, was not found (nothing patched)");
+                lifecycle.Unavailable("not installed: the activatable action bar slot's OnClick, IsActive or OnHover, the UI press or release, or the bar slot's Update was not found (nothing patched)");
                 return;
             }
 
@@ -88,8 +92,9 @@ namespace KingmakerFlight.Native
                 harmony.Patch(onHover, null, new HarmonyMethod(hoverPostfix), null);
                 harmony.Patch(onPointerDown, null, new HarmonyMethod(pressPostfix), null);
                 harmony.Patch(onPointerUp, null, new HarmonyMethod(releasePostfix), null);
+                harmony.Patch(slotUpdate, null, new HarmonyMethod(slotUpdatePostfix), null);
                 bool listed = Targets().All(t => Owned(t.Key, t.Value));
-                lifecycle.Installed(listed, "click prefix, lit-state, hover and UI press/release postfixes installed" + (listed ? "" : " (not all listed)"));
+                lifecycle.Installed(listed, "click prefix, lit-state, hover, UI press/release and bar-slot mark postfixes installed" + (listed ? "" : " (not all listed)"));
             }
             catch (Exception exception)
             {
@@ -242,6 +247,24 @@ namespace KingmakerFlight.Native
             {
                 if (!Handles(__instance)) return;
                 __result = WingsAction.Lit(true, FlightApi.IsHeldAirborne(__instance.Unit));
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        // The bar slot draws its animated "on" mark from the toggle itself, not from IsActive (run 20261208T233751Z: the mark
+        // showed grounded and airborne alike). After the game's own update, a handled Wings slot shows it exactly while
+        // Flight holds the character airborne.
+        private static void SlotUpdatePostfix(ActionBarSlot __instance)
+        {
+            try
+            {
+                var slot = __instance?.MechanicSlot as MechanicActionBarSlotActivableAbility;
+                if (!Handles(slot) || __instance.ActiveMark == null) return;
+                bool lit = WingsAction.Lit(true, FlightApi.IsHeldAirborne(slot.Unit));
+                GameObject mark = __instance.ActiveMark.gameObject;
+                if (mark.activeSelf != lit) mark.SetActive(lit);
             }
             catch (Exception)
             {
