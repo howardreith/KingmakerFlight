@@ -37,12 +37,14 @@ Native run `20261208T045029Z-s04-ui-panel-open`:
 
 # Sprint 04 evidence: the flight panel on a gamepad
 
-Native run `20261208T052415Z-s04-gamepad-open`:
+Native run `20261208T053347Z-s04-gamepad-open`:
 - **Where:** the isolated copy, in the qualified open area, in the game's own gamepad mode.
-- **Product:** head `972de1b` (after Codex gamepad round 2), DLL SHA-256
-  `ec8da91f64e3a269ed982016837ab965df54722fbd6905bb7f840852bd43c1de`.
+- **Product:** head `1573488` (after Codex gamepad round 3), DLL SHA-256
+  `49c11437884780df212d7a5cb6f96c88436ac8f9844244d090e5ea8d4693f1e5`.
 - **Verdict:** 18/18 checks, clean restoration.
-- **Earlier pass:** `20261208T050942Z` (17/17, `751e981`), before the round-2 fixes and the close-while-held check.
+- **Earlier passes:**
+  - `20261208T052415Z` (18/18, `972de1b`), after round 2;
+  - `20261208T050942Z` (17/17, `751e981`), before round 2.
 - **Preflight probe:** `20261208T044921Z` (see "The game's gamepad layers").
 
 ## Input, by kind
@@ -50,7 +52,7 @@ Native run `20261208T052415Z-s04-gamepad-open`:
 |---|---|
 | Physical gamepad | **None.** DATA has no controller, and Rewired saw 0 joysticks. |
 | Virtual gamepad | **None possible.** The game's Rewired data defines no custom controllers, and no OS-level virtual pad driver is installed. |
-| Injected Rewired action reads | **All 17 flight presses.** For each press the harness made the game's Rewired player report the button's action pressed for one frame (`Player.GetButtonDown`/`GetButton`), or held for 0.75 s for the open gesture. Flight's own poll read them. The game's own layers listen for Rewired input events and never saw these reads. |
+| Injected Rewired action reads | **All 18 flight presses**, the close-while-held sequence counted as one. For each press the harness made the game's Rewired player report the button's action pressed for one frame (`Player.GetButtonDown`/`GetButton`), or held for 0.75 s for the open gesture. Flight's own poll read them. The game's own layers listen for Rewired input events and never saw these reads. |
 | Game binding invoked by the harness | **1.** The console UI's "Get Ready for Battle" window (`CombatStartScreen`) holds turn-based combat until A is pressed. The harness called that window's own Confirm binding with an empty event. A player presses A there. |
 | Direct API exercise | **0.** |
 | Harness setup, not input | The harness selected the flyer (`SelectUnit`), walked it to use up its movement (`UnitMoveTo`), and spawned and started the encounter. |
@@ -65,9 +67,9 @@ Native run `20261208T052415Z-s04-gamepad-open`:
 - **Closing while holding:** holding D-pad right reopened flight mode, and B closed it with the button still held. Flight's
   layer stayed current and the game's in-game layer unbound until the release. After the release the game's layer was
   current and bound again, so the release never reached the game.
-- **Combat:** on the flyer's turn with 11 ft of movement left, four D-pad up presses planned a climb to 7.0 m, shown
+- **Combat:** on the flyer's turn with 11.5 ft of movement left, four D-pad up presses planned a climb to 7.0 m, shown
   refused with the reason. A refused it and spent nothing. One D-pad down recovered a climb to 6.0 m. Its cost line
-  matched exactly the line derived from the game's own speed and turn ("Costs 9.8 ft of movement; 11 ft left this
+  matched exactly the line derived from the game's own speed and turn ("Costs 9.8 ft of movement; 11.5 ft left this
   turn."), the measured climb was the planned one, and A spent exactly that.
 - **Landing:** on the next turn, with flight mode reopened, Y landed the flyer for exactly the line shown ("Landing:
   Costs 19.7 ft of movement; 40 ft left this turn."), leaving 20.3 ft.
