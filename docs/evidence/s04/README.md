@@ -37,12 +37,13 @@ Native run `20261208T045029Z-s04-ui-panel-open`:
 
 # Sprint 04 evidence: the flight panel on a gamepad
 
-Native run `20261208T053347Z-s04-gamepad-open`:
+Native run `20261208T061908Z-s04-gamepad-open`:
 - **Where:** the isolated copy, in the qualified open area, in the game's own gamepad mode.
-- **Product:** head `1573488` (after Codex gamepad round 3), DLL SHA-256
-  `49c11437884780df212d7a5cb6f96c88436ac8f9844244d090e5ea8d4693f1e5`.
+- **Product:** head `15d0f24` (after Codex gamepad round 6, the last product change), DLL SHA-256
+  `28d91b7d684694c10032a1d84976814f7c66aa0d37739cf37c571f8786e0e62c`.
 - **Verdict:** 18/18 checks, clean restoration.
 - **Earlier passes:**
+  - `20261208T053347Z` (18/18, `1573488`), after round 3;
   - `20261208T052415Z` (18/18, `972de1b`), after round 2;
   - `20261208T050942Z` (17/17, `751e981`), before round 2.
 - **Preflight probe:** `20261208T044921Z` (see "The game's gamepad layers").
@@ -67,9 +68,9 @@ Native run `20261208T053347Z-s04-gamepad-open`:
 - **Closing while holding:** holding D-pad right reopened flight mode, and B closed it with the button still held. Flight's
   layer stayed current and the game's in-game layer unbound until the release. After the release the game's layer was
   current and bound again, so the release never reached the game.
-- **Combat:** on the flyer's turn with 11.5 ft of movement left, four D-pad up presses planned a climb to 7.0 m, shown
+- **Combat:** on the flyer's turn with 11.1 ft of movement left, four D-pad up presses planned a climb to 7.0 m, shown
   refused with the reason. A refused it and spent nothing. One D-pad down recovered a climb to 6.0 m. Its cost line
-  matched exactly the line derived from the game's own speed and turn ("Costs 9.8 ft of movement; 11.5 ft left this
+  matched exactly the line derived from the game's own speed and turn ("Costs 9.8 ft of movement; 11.1 ft left this
   turn."), the measured climb was the planned one, and A spent exactly that.
 - **Landing:** on the next turn, with flight mode reopened, Y landed the flyer for exactly the line shown ("Landing:
   Costs 19.7 ft of movement; 40 ft left this turn."), leaving 20.3 ft.
