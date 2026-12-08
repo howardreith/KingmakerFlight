@@ -328,9 +328,11 @@ namespace KingmakerFlight.Native
 
             openedFor = target;
             // A hook in the push that disabled Flight, closed the mode or changed the character (Codex gamepad round 5, low):
-            // the layer leaves now, not on the next frame.
+            // the mode ends now. The hold that opened it is still down, so its release stays Flight's, as in every forced
+            // close (Codex review of the rereview corrections: a plain close here undid a pending release a hook's refused
+            // unload had set); without gamepad input the layer leaves at once.
             if (!FlightApi.Active || !Mode.IsOpen || target == null || FlightPanel.Unit?.UniqueId != target)
-                Close("the mode could not stay open after its push");
+                Close("the mode could not stay open after its push", finishRelease: true);
         }
 
         /// <summary>
