@@ -166,18 +166,21 @@ namespace KingmakerFlight.Native
             return FlightSourceRegistry.Diagnose(unit);
         }
 
-        private static readonly Dictionary<string, string> loggedDiagnoses = new Dictionary<string, string>(StringComparer.Ordinal);
+        // The diagnoses already logged, per unit (each distinct answer once per session; at most 8 kept per unit).
+        private static readonly Dictionary<string, HashSet<string>> loggedDiagnoses = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
 
-        /// <summary>After a refusal for want of a source, logs the unit's diagnosis unless the same one was logged last.</summary>
+        /// <summary>After a refusal for want of a source, logs the unit's diagnosis unless that answer was already logged for it.</summary>
         private static void LogNoSource(UnitEntityData unit, string refusal)
         {
             if (unit == null || refusal != FlightControls.NoSource) return;
             try
             {
-                string diagnosis = SourceDiagnosis(unit);
-                if (loggedDiagnoses.TryGetValue(unit.UniqueId, out string last) && last == diagnosis) return;
-                loggedDiagnoses[unit.UniqueId] = diagnosis;
-                Main.Log(unit.CharacterName + ": no flight source: " + diagnosis + " [" + FlightSourceRegistry.Status.Split(';')[0] + "]");
+                // The registry was resolved by the refused command's own source lookup: the per-unit diagnosis only.
+                string diagnosis = FlightSourceRegistry.Diagnose(unit);
+                if (!loggedDiagnoses.TryGetValue(unit.UniqueId, out HashSet<string> logged)) loggedDiagnoses[unit.UniqueId] = logged = new HashSet<string>(StringComparer.Ordinal);
+                if (logged.Contains(diagnosis) || logged.Count >= 8) return;
+                logged.Add(diagnosis);
+                Main.Log(unit.CharacterName + ": no flight source: " + diagnosis);
             }
             catch (Exception exception)
             {
@@ -206,8 +209,10 @@ namespace KingmakerFlight.Native
             if (!FlightSourcesReady) return "lookup failed"; // without a completed resolution nothing was searched
             int failuresBefore = FlightSourceRegistry.CandidateFailures;
             string name = FlightSourceRegistry.ActiveSource(unit)?.Blueprint.name;
-            if (FlightSourceRegistry.CandidateFailures != failuresBefore) return "lookup failed";
-            return name ?? "none";
+            // A source found is the answer even if another candidate could not be read (takeoff uses it); a failure is only
+            // reported when nothing was found.
+            if (name != null) return name;
+            return FlightSourceRegistry.CandidateFailures != failuresBefore ? "lookup failed" : "none";
         }
 
         /// <summary>Whether the ground-hazard guard is installed (see GroundHazardGuard).</summary>

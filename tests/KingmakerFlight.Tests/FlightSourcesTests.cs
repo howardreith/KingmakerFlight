@@ -108,5 +108,59 @@ namespace KingmakerFlight.Tests
             Assert.True(!(FlightSources.Variants is IList<KeyValuePair<string, IReadOnlyList<string>>> list) || list.IsReadOnly, "the variant list is read-only");
             Assert.Equal(2, FlightSources.Variants.Count, "vanilla and Call of the Wild 1.14.4c");
         }
+
+        private static List<string> AirborneSignatures() => FlightSources.CallOfTheWildWingsGraph.Skip(2).ToList();
+
+        private static List<bool> AllSame() => new List<bool> { true, true, true, true, true };
+
+        private static string Structure(List<string> buff = null, string guid = FlightSources.AirborneFeatureGuid, bool exact = true, List<string> airborne = null,
+            List<bool> same = null, string assembly = "CallOfTheWild") =>
+            FlightSources.CallOfTheWildStructure(buff ?? CotwGraph(), guid, exact, airborne ?? AirborneSignatures(), same ?? AllSame(), assembly);
+
+        public static void CallOfTheWildsGraphMustHaveItsStructureNotJustItsSignatures()
+        {
+            Assert.Null(Structure(), "two retained immunities, then the installed Airborne feature's own five components");
+            // Codex round 1: the same seven signatures regrouped (two terrain immunities in the appended part) are not it.
+            List<string> regrouped = CotwGraph();
+            regrouped[1] = "AddConditionImmunity:DifficultTerrain";
+            regrouped[2] = "BuffDescriptorImmunity:Ground:no-fact-check:no-ignore-feature";
+            Assert.Equal(FlightSources.CallOfTheWild, FlightSources.VariantOf(regrouped), "the multiset alone would match");
+            Assert.True(Structure(buff: regrouped) != null, "but the retained immunities are not first, in order");
+            Assert.True(Structure(buff: CotwGraph().Take(6).ToList()) != null, "a short component array");
+            Assert.True(FlightSources.CallOfTheWildStructure(null, FlightSources.AirborneFeatureGuid, true, AirborneSignatures(), AllSame(), "CallOfTheWild") != null, "no components read");
+        }
+
+        public static void TheAirborneFeatureAndItsObjectsAreChecked()
+        {
+            Assert.True(Structure(guid: null) != null, "no Airborne feature installed");
+            Assert.True(Structure(guid: "00000000000000000000000000000000") != null, "another object under the GUID");
+            Assert.True(Structure(exact: false) != null, "a subclass of the feature type");
+            List<string> otherAirborne = AirborneSignatures();
+            otherAirborne[4] = "ManeuverImmunity:Grapple";
+            Assert.True(Structure(airborne: otherAirborne) != null, "Airborne changed by something else");
+            Assert.True(Structure(airborne: AirborneSignatures().Take(4).ToList()) != null, "Airborne with fewer components");
+            List<bool> copied = AllSame();
+            copied[3] = false;
+            Assert.True(Structure(same: copied) != null, "an appended component that is a copy, not Airborne's own object");
+            Assert.True(Structure(same: new List<bool> { true, true }) != null, "too few compared");
+            Assert.True(Structure(assembly: "SomethingElse") != null, "an AddFlying type from another assembly");
+            Assert.True(Structure(assembly: null) != null, "no AddFlying");
+            List<string> reordered = CotwGraph();
+            string t = reordered[5];
+            reordered[5] = reordered[6];
+            reordered[6] = t;
+            Assert.True(Structure(buff: reordered) != null, "the appended components out of Airborne's order");
+        }
+
+        public static void ASameSizeSubstitutionThatShiftsCountsIsNotASource()
+        {
+            List<string> shifted = CotwGraph();
+            shifted[0] = "BuffDescriptorImmunity:Ground:no-fact-check:no-ignore-feature"; // three Ground immunities, one terrain immunity
+            Assert.Null(FlightSources.VariantOf(shifted), "same size, different counts");
+            Assert.True(FlightSources.Mismatch(Red, "BuffWingsDraconicRed", "BlueprintBuff", shifted) != null, "not recognized");
+            List<string> vanillaShifted = Graph();
+            vanillaShifted[1] = vanillaShifted[2];
+            Assert.True(FlightSources.Mismatch(Red, "BuffWingsDraconicRed", "BlueprintBuff", vanillaShifted) != null, "a vanilla-size graph with a repeated immunity");
+        }
     }
 }

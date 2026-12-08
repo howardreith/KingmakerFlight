@@ -113,16 +113,56 @@ namespace KingmakerFlight.Core
         /// <summary>The verified Wings graphs, by name: a recognized buff must have exactly one of them.</summary>
         public static IReadOnlyList<KeyValuePair<string, IReadOnlyList<string>>> Variants => new ReadOnlyCollection<KeyValuePair<string, IReadOnlyList<string>>>(variants);
 
+        // Each verified graph sorted once (the identity rule runs every frame for the panel and the source check).
+        private static readonly string[][] sortedVariants = variants.Select(v => v.Value.OrderBy(x => x, StringComparer.Ordinal).ToArray()).ToArray();
+
         /// <summary>The verified variant whose graph the signatures are exactly (as a multiset: order free, counts exact), or null.</summary>
         public static string VariantOf(IList<string> componentSignatures)
         {
             if (componentSignatures == null) return null;
-            List<string> sorted = componentSignatures.OrderBy(x => x, StringComparer.Ordinal).ToList();
-            foreach (KeyValuePair<string, IReadOnlyList<string>> variant in variants)
+            string[] sorted = componentSignatures.OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            for (int i = 0; i < variants.Length; i++)
             {
-                if (variant.Value.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(sorted, StringComparer.Ordinal)) return variant.Key;
+                if (sortedVariants[i].SequenceEqual(sorted, StringComparer.Ordinal)) return variants[i].Key;
             }
 
+            return null;
+        }
+
+        /// <summary>
+        /// The structure Call of the Wild's graph must have, beyond its signatures: exactly the two retained vanilla immunities
+        /// first, in order, then the five components of the installed Airborne feature, which must itself be the game's
+        /// feature under <see cref="AirborneFeatureGuid"/> (exact BlueprintFeature type) with exactly those five signatures,
+        /// each appended component the very object Airborne holds at that position, and AddFlying from the CallOfTheWild
+        /// assembly. Null when it holds; otherwise why not.
+        /// </summary>
+        /// <param name="buffSignatures">The buff's component signatures, in the buff's order.</param>
+        /// <param name="airborneGuid">The GUID of the object the library holds for <see cref="AirborneFeatureGuid"/> (null: none).</param>
+        /// <param name="airborneIsExactFeature">Whether that object's runtime type is exactly the game's BlueprintFeature.</param>
+        /// <param name="airborneSignatures">That object's component signatures, in order.</param>
+        /// <param name="suffixSameObjects">Per appended component: whether it is the very object Airborne holds at that position.</param>
+        /// <param name="addFlyingAssembly">The assembly name of the appended AddFlying component's type (null: none).</param>
+        public static string CallOfTheWildStructure(IList<string> buffSignatures, string airborneGuid, bool airborneIsExactFeature, IList<string> airborneSignatures,
+            IList<bool> suffixSameObjects, string addFlyingAssembly)
+        {
+            int appended = CallOfTheWildAirborneComponents;
+            int retained = CallOfTheWildWingsGraph.Count - appended;
+            if (buffSignatures == null || buffSignatures.Count != CallOfTheWildWingsGraph.Count) return "the buff does not have Call of the Wild's " + CallOfTheWildWingsGraph.Count + " components";
+            for (int i = 0; i < retained; i++)
+            {
+                if (!string.Equals(buffSignatures[i], CallOfTheWildWingsGraph[i], StringComparison.Ordinal)) return "its first components are not the two retained vanilla immunities";
+            }
+
+            if (!string.Equals(airborneGuid, AirborneFeatureGuid, StringComparison.OrdinalIgnoreCase) || !airborneIsExactFeature) return "the installed Airborne feature is not the game's feature under its GUID";
+            if (airborneSignatures == null || airborneSignatures.Count != appended) return "the installed Airborne feature does not have Call of the Wild's " + appended + " components";
+            for (int i = 0; i < appended; i++)
+            {
+                if (!string.Equals(airborneSignatures[i], CallOfTheWildWingsGraph[retained + i], StringComparison.Ordinal)) return "the installed Airborne feature's components are not Call of the Wild's";
+                if (!string.Equals(buffSignatures[retained + i], airborneSignatures[i], StringComparison.Ordinal)) return "its appended components are not the Airborne feature's, in order";
+            }
+
+            if (suffixSameObjects == null || suffixSameObjects.Count != appended || suffixSameObjects.Any(same => !same)) return "its appended components are not the installed Airborne feature's own objects";
+            if (addFlyingAssembly != "CallOfTheWild") return "its AddFlying component is not Call of the Wild's";
             return null;
         }
 

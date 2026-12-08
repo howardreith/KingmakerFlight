@@ -33,12 +33,29 @@ The evidence is the read-only native survey `s03-source-survey`.
 **Identity.** Flight recognizes exactly the 14 buffs in `src/KingmakerFlight/Core/FlightSources.cs`, by GUID:
 Angel, Demon, Devil, the ten Draconic colours, and the mutagen.
 - `FlightSourceRegistry` resolves each GUID once the blueprint library is loaded.
-- Each must be a buff with the expected name and exactly this component graph:
-  - `ACBonusAgainstAttacks`: +3 Dodge, melee only, simple value, no armor or shield restriction.
-  - `AddConditionImmunity`: `DifficultTerrain`.
-  - `BuffDescriptorImmunity`: `Ground`, no fact check, no ignore feature.
+- Each must be a buff with the expected name, of exactly the game's `BlueprintBuff` type, and the library's own object
+  for its GUID, with exactly one verified component graph:
+  - **vanilla** (the installed game):
+    - `ACBonusAgainstAttacks`: +3 Dodge, melee only, simple value, no armor or shield restriction.
+    - `AddConditionImmunity`: `DifficultTerrain`.
+    - `BuffDescriptorImmunity`: `Ground`, no fact check, no ignore feature.
+  - **Call of the Wild 1.14.4c** (Sprint 05): the mod's `FixFlying` rewrites all 14. It removes the dodge bonus and
+    appends the five components of its rewritten `Airborne` feature (`70cffb44…`) after the two vanilla immunities:
+    - `AddConditionImmunity(DifficultTerrain)` and `BuffDescriptorImmunity(Ground)`, repeated;
+    - `SpellImmunityToSpellDescriptor(Ground)`;
+    - `CallOfTheWild.AddFlying`;
+    - `ManeuverImmunity(Trip)`.
+
+    It counts only with that structure: the two retained immunities first, then the installed `Airborne` feature's own
+    five component objects, in order, with `AddFlying` from the `CallOfTheWild` assembly
+    (`FlightSources.CallOfTheWildStructure`). Call of the Wild grants its own +3 against melee and touch attacks from a
+    non-flying attacker through its AC patch. Flight grants none.
+- Any other change to the graph is not recognized.
+- Each source is decided on its own: one that does not match never stops another from counting.
 - A unit's source is a buff on it whose blueprint is one of those canonical objects, and which is active and not
   suppressed.
+- When a takeoff is refused for want of a source, the log names each Wings buff on the character and why it does not
+  count, or that it has none, with the state of its Wings toggle.
 
 **Acquisition.**
 
@@ -103,11 +120,15 @@ What happens when the source is lost is a separate decision, made in PR 2 and li
 | Fly spell: no concentration, gradual descent on expiry or dispel | Not applicable | Not applicable to the 13 toggled Wings as read from their fields (no duration, no spell origin). PR S03-2 played only `BuffWingsDraconicRed`: permanent while toggled on, and that instance survived one isolated Dispel Magic cast that removed the control buff. Neither establishes these properties for all fourteen. The mutagen's grant and lifetime were not traced. A later Fly source would need it |
 | Hovering, maneuverability, Fly skill | Not represented | Still not represented: a documented simplification, not a substitute skill |
 | Ground hazards | The airborne flyer is excluded from the pinned Grease area (Sprint 01–02, separate from the source) | The Wings graph carries `BuffDescriptorImmunity(Ground)`, immunity to buffs with the `Ground` descriptor, and `AddConditionImmunity(DifficultTerrain)`, whether airborne or not. A Ground-tagged effect that deals damage without applying a buff is outside this evidence |
-| Melee defence | Reach by mechanics distance (airborne) | Natively, +3 dodge AC against melee comes from the buff, whatever the altitude |
+| Melee defence | Reach by mechanics distance (airborne) | Natively, +3 AC against a melee attacker without Wings, once, the same grounded and at 3 m. The buff's dodge bonus provides it on vanilla, and Call of the Wild's flying bonus provides it on its stack. Measured in S05 run `s05-source-stack` on both stacks, from a kobold's weapon attack after the target's first combat turn |
+| Ground hazards with Call of the Wild | — | Grease's spatial membership follows Flight's state on both stacks: a grounded flyer is inside, at 3 m it is outside, and landed it is inside again. Call of the Wild also gives Wings a Ground spell immunity and tags Grease as Ground. The game then leaves an immune unit out of Grease's occupants wherever it stands. That is the immunity's own effect, so Flight leaves it alone and records it apart from membership |
 
 ## Scope
 
-- **Recognized:** the 14 vanilla Wings buffs above.
+- **Recognized:** the 14 Wings buffs above, with the vanilla graph or Call of the Wild 1.14.4c's rewritten graph.
+  Both are qualified natively in Sprint 05, the Call of the Wild stack with the owner's installed `1.14.4c-2.1` and its
+  settings copied into the isolated copy. Other Call of the Wild versions, and other mods that change the Wings, are
+  recognized only if their graph is exactly one of these.
 - **Qualified natively:** only what the PR 2 runs show, for one humanoid. The fixture flyer is a Human Fighter 1 with
   no wings feature, so the test grants it `FeatureWingsDraconicRed` inside the isolated copy as test setup. In
   ordinary play that feature comes from the sources above.

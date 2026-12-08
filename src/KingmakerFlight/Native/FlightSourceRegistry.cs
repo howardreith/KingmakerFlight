@@ -108,26 +108,33 @@ namespace KingmakerFlight.Native
                 return source.BuffName + ": the library holds a " + blueprint.GetType().FullName + ", not the game's BlueprintBuff";
             string mismatch = FlightSources.Mismatch(source, blueprint?.name, blueprint?.GetType().Name, signatures);
             if (mismatch != null) return mismatch;
-            if (FlightSources.VariantOf(signatures) == FlightSources.CallOfTheWild) return CallOfTheWildProvenance(source, (BlueprintBuff)blueprint);
+            if (FlightSources.VariantOf(signatures) == FlightSources.CallOfTheWild) return CallOfTheWildProvenance(source, (BlueprintBuff)blueprint, signatures);
             return null;
         }
 
-        /// <summary>Null when the buff's last components are the installed Airborne feature's own, in order; otherwise why not.</summary>
-        private static string CallOfTheWildProvenance(FlightSource source, BlueprintBuff buff)
+        /// <summary>Null when the buff has Call of the Wild's structure (FlightSources.CallOfTheWildStructure); otherwise why not.</summary>
+        private static string CallOfTheWildProvenance(FlightSource source, BlueprintBuff buff, List<string> buffSignatures)
         {
-            var airborne = ResourcesLibrary.TryGetBlueprint(FlightSources.AirborneFeatureGuid) as BlueprintFeature;
-            BlueprintComponent[] appended = airborne?.ComponentsArray;
+            BlueprintScriptableObject airborne = ResourcesLibrary.TryGetBlueprint(FlightSources.AirborneFeatureGuid);
+            var feature = airborne as BlueprintFeature;
+            BlueprintComponent[] own = buff.ComponentsArray ?? new BlueprintComponent[0];
+            BlueprintComponent[] appended = feature?.ComponentsArray ?? new BlueprintComponent[0];
             int count = FlightSources.CallOfTheWildAirborneComponents;
-            if (appended == null || appended.Length != count) return source.BuffName + ": the Call of the Wild graph needs the installed Airborne feature's " + count + " components";
-            BlueprintComponent[] own = buff.ComponentsArray;
+            var same = new List<bool>();
             for (int i = 0; i < count; i++)
             {
-                if (!ReferenceEquals(own[own.Length - count + i], appended[i])) return source.BuffName + ": its Call of the Wild components are not the installed Airborne feature's own";
+                int index = own.Length - count + i;
+                same.Add(index >= 0 && i < appended.Length && own[index] != null && ReferenceEquals(own[index], appended[i]));
             }
 
-            BlueprintComponent flying = appended.FirstOrDefault(c => c != null && c.GetType().FullName == "CallOfTheWild.AddFlying");
-            if (flying == null || flying.GetType().Assembly.GetName().Name != "CallOfTheWild") return source.BuffName + ": its AddFlying component is not Call of the Wild's";
-            return null;
+            // AddFlying must come from the assembly the loader loaded for Call of the Wild itself (by reference), not merely
+            // from an assembly of that name.
+            BlueprintComponent flying = own.FirstOrDefault(c => c != null && c.GetType().FullName == "CallOfTheWild.AddFlying");
+            System.Reflection.Assembly loaded = UnityModManagerNet.UnityModManager.FindMod("CallOfTheWild")?.Assembly;
+            string flyingAssembly = flying == null ? null : loaded != null && ReferenceEquals(flying.GetType().Assembly, loaded) ? "CallOfTheWild" : "another assembly";
+            string problem = FlightSources.CallOfTheWildStructure(buffSignatures, airborne?.AssetGuid, airborne != null && airborne.GetType() == typeof(BlueprintFeature),
+                feature == null ? null : Signatures(feature), same, flyingAssembly);
+            return problem == null ? null : source.BuffName + ": " + problem;
         }
 
         /// <summary>
@@ -139,7 +146,15 @@ namespace KingmakerFlight.Native
             if (unit == null) return "no unit";
             if (ResourcesLibrary.LibraryObject == null) return "the blueprint library is not loaded";
             var parts = new List<string>();
-            foreach (Buff buff in SafeBuffs(unit))
+            List<Buff> buffs;
+            try { buffs = unit.Descriptor.Buffs.Enumerable.ToList(); }
+            catch (Exception exception)
+            {
+                Fail(exception);
+                return "the unit's buffs could not be read (" + exception.GetType().Name + ")";
+            }
+
+            foreach (Buff buff in buffs)
             {
                 try
                 {

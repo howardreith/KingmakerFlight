@@ -366,31 +366,69 @@ function Assert-RunDirectory($lab, [string] $Path, [string] $Label, [string[]] $
 }
 
 # Copies one third-party mod the owner has installed into the copy's Mods, reading the owner's folder only (no link is
-# followed, nothing of the owner's is written), and returns its identity: loader id and version, the main assembly's and
-# settings' hashes, and a manifest of the files staged. The copy's Mods is emptied by restoration as for Flight's files.
-function Copy-ThirdPartyMod($lab, [string] $Name, [string] $Mods) {
-    if ($Name -notmatch '^[A-Za-z0-9_.-]+$') { throw "Invalid third-party mod name '$Name'." }
+# followed on the source path, its ancestors or below it; nothing of the owner's is written), and returns the staged
+# identity: the staged manifest's id and version (which must name the mod), the main assembly's and settings' hashes, and
+# a file manifest verified against the source by relative path, size and hash. The destination must be new; the copy's
+# Mods is emptied by restoration as for Flight's own files.
+function Copy-ThirdPartyMod($lab, [string] $Name) {
+    if ($Name -notmatch '^[A-Za-z0-9_.-]+$' -or $Name -match '^\.+$') { throw "Invalid third-party mod name '$Name'." }
     if (-not $lab.OwnerInstall) { throw 'No owner installation is known; a third-party mod cannot be staged.' }
-    $source = Join-Path (Join-Path $lab.OwnerInstall 'Mods') $Name
+    $source = [IO.Path]::GetFullPath((Join-Path (Join-Path $lab.OwnerInstall 'Mods') $Name))
     if (-not (Test-Path -LiteralPath $source -PathType Container)) { throw "The owner's installation has no Mods\$Name; nothing to stage." }
+    # The source and every ancestor up to its root must be real directories (a junction anywhere would redirect the read).
+    $walk = Get-Item -LiteralPath $source -Force
+    while ($walk) {
+        if ($walk.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Mods\$Name's path contains a link or junction: $($walk.FullName)" }
+        $walk = $walk.Parent
+    }
     Assert-NoLinksBelow $source "Owner Mods\$Name"
-    $infoPath = @(Get-ChildItem -LiteralPath $source -File | Where-Object { $_.Name -ieq 'Info.json' })[0]
-    if (-not $infoPath) { throw "Mods\$Name has no Info.json." }
-    $info = Get-Content -LiteralPath $infoPath.FullName -Raw | ConvertFrom-Json
-    $destination = Join-Path $Mods $Name
-    New-Item -ItemType Directory -Force -Path $destination | Out-Null
-    Copy-Item -Path (Join-Path $source '*') -Destination $destination -Recurse -Force
-    $files = @(Get-ChildItem -LiteralPath $destination -File -Recurse | Sort-Object FullName)
-    $sourceFiles = @(Get-ChildItem -LiteralPath $source -File -Recurse)
-    if ($files.Count -ne $sourceFiles.Count) { throw "Staging Mods\$Name copied $($files.Count) of $($sourceFiles.Count) files." }
-    $assembly = Join-Path $destination ([string] $info.AssemblyName)
+    # The destination is derived from the isolated copy itself, and the copy's Mods and every ancestor must be real
+    # directories immediately before and after the copy (a junction swapped in would redirect the write).
+    $Mods = [IO.Path]::GetFullPath((Join-Path $lab.GameCopy 'Mods'))
+    $assertPhysical = {
+        param($path, $label)
+        $item = Get-Item -LiteralPath $path -Force
+        while ($item) {
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "$label's path contains a link or junction: $($item.FullName)" }
+            $item = $item.Parent
+        }
+    }
+    & $assertPhysical $Mods "The copy's Mods"
+    $destination = [IO.Path]::GetFullPath((Join-Path $Mods $Name))
+    if (-not $destination.StartsWith($Mods.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { throw "Staging Mods\$Name would leave the copy's Mods." }
+    if (Test-Path -LiteralPath $destination) { throw "The copy's Mods already holds $Name; staging needs a fresh folder." }
+    Copy-Item -LiteralPath $source -Destination $Mods -Recurse
+    & $assertPhysical $destination "Staged Mods\$Name"
+    Assert-NoLinksBelow $destination "Staged Mods\$Name"
+    $relative = { param($root, $file) $file.FullName.Substring($root.Length).TrimStart('\') }
+    $sourceFiles = @(Get-ChildItem -LiteralPath $source -File -Recurse -Force | ForEach-Object { [pscustomobject]@{ path = & $relative $source $_; length = $_.Length; sha256 = Get-Sha256 $_.FullName } } | Sort-Object path)
+    $stagedFiles = @(Get-ChildItem -LiteralPath $destination -File -Recurse -Force | ForEach-Object { [pscustomobject]@{ path = & $relative $destination $_; length = $_.Length; sha256 = Get-Sha256 $_.FullName } } | Sort-Object path)
+    $sourceText = ($sourceFiles | ForEach-Object { "$($_.path)|$($_.length)|$($_.sha256)" }) -join "`n"
+    $stagedText = ($stagedFiles | ForEach-Object { "$($_.path)|$($_.length)|$($_.sha256)" }) -join "`n"
+    if ($sourceText -cne $stagedText) { throw "Staged Mods\$Name differs from the owner's folder (by path, size or hash); the source changed during staging or the copy failed." }
+    $infoFile = @(Get-ChildItem -LiteralPath $destination -File -Force | Where-Object { $_.Name -ieq 'Info.json' })[0]
+    if (-not $infoFile) { throw "Staged Mods\$Name has no Info.json." }
+    $info = Get-Content -LiteralPath $infoFile.FullName -Raw | ConvertFrom-Json
+    if ([string] $info.Id -cne $Name) { throw "Staged Mods\$Name's manifest names '$($info.Id)'." }
+    $assemblyName = [string] $info.AssemblyName
+    if (-not $assemblyName -or $assemblyName -ne [IO.Path]::GetFileName($assemblyName) -or $assemblyName -match '\.\.') { throw "Staged Mods\$Name's assembly name '$assemblyName' is not a file in its folder." }
+    $assembly = Join-Path $destination $assemblyName
+    if (-not (Test-Path -LiteralPath $assembly -PathType Leaf)) { throw "Staged Mods\$Name has no $assemblyName." }
     $settings = Join-Path $destination 'settings.json'
     return [ordered]@{
         id = [string] $info.Id; version = [string] $info.Version; source = 'owner installation, copied read-only'
-        assembly = [string] $info.AssemblyName; assembly_sha256 = $(if (Test-Path -LiteralPath $assembly) { Get-Sha256 $assembly } else { $null })
-        settings_sha256 = $(if (Test-Path -LiteralPath $settings) { Get-Sha256 $settings } else { $null })
-        files = $files.Count; bytes = [long] (($files | Measure-Object -Property Length -Sum).Sum)
+        assembly = $assemblyName; assembly_sha256 = Get-Sha256 $assembly
+        settings_sha256 = $(if (Test-Path -LiteralPath $settings -PathType Leaf) { Get-Sha256 $settings } else { $null })
+        files = $stagedFiles.Count; bytes = [long] (($stagedFiles | Measure-Object -Property length -Sum).Sum)
+        manifest_sha256 = Get-StringSha256 $stagedText
     }
+}
+
+# SHA-256 of a string's UTF-8 bytes (lowercase hex).
+function Get-StringSha256([string] $Text) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return (($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Text)) | ForEach-Object { $_.ToString('x2') }) -join '') }
+    finally { $sha.Dispose() }
 }
 
 # The copy's own staged mods folder: only what a run installs, emptied afterwards. Never follows a link.
@@ -1857,20 +1895,20 @@ $script:RequiredChecks = @{
     }
     's05-source-stack' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
-        'stack setup: A and B each have active Wings the product recognizes' = 1
+        'stack setup: A and B each have active Wings the product recognizes, the developer override off, on the stack the launcher staged' = 1
         'stack: A took off to 3 m on its Wings through the player controls' = 1
         'airborne move: a native move order travelled at the carrier height' = 1
         'stack: B took off and landed on its own while A stayed at 3 m' = 1
         'stack: an unrelated Wings buff does not start flight' = 1
         'stack: B''s own Wings, suppressed by the game, do not start flight' = 1
         'stack: losing A''s Wings landed A alone, and B stayed at 3 m' = 1
-        'stack: Grease holds grounded B and not A at 3 m, and holds A once it lands' = 1
-        'stack: the Wings AC bonus against a wingless attacker''s melee applies once' = 1
+        'stack: Grease membership holds grounded B and not A at 3 m, and holds A once it lands' = 1
+        'stack: the Wings AC bonus against a melee attacker without Wings applies once' = 1
         'stack: after the scenario both characters are grounded and nothing is held' = 1
     }
     's05-source-diagnose' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
-        'diagnose: the loaded mod stack and the product''s source resolution were recorded' = 1
+        'diagnose: the loaded mod stack is the one the launcher staged, and the product''s source resolution was recorded' = 1
         'diagnose: A (AbilityWingsDraconicRed) toggle, buff, identity verdict and takeoff were recorded' = 1
         'diagnose: B (AbilityWingsDemon) toggle, buff, identity verdict and takeoff were recorded' = 1
         'diagnose: a party member without Wings is refused takeoff' = 1
