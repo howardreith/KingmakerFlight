@@ -141,6 +141,10 @@ namespace KingmakerFlight.RuntimeHarness
             // which the game's in-game layer binds, so the release is never handed to the game.
             var heldClose = new JObject();
             outOfCombat["closeWhileHeld"] = heldClose;
+            // Recorded like every other press (Codex gamepad round 3): its receipt in Flight's poll, move orders and movement.
+            int heldHandledBefore = product.GamepadHandled.Length;
+            int heldOrdersBefore = MoveOrderCounter.Count;
+            Vector3 heldPosition = flyer.Position;
             VirtualPad.BeginHold((int)RewiredActionType.DPadRight);
             yield return Seconds(0.8f);
             heldClose["openedByHold"] = product.GamepadModeOpen;
@@ -152,8 +156,22 @@ namespace KingmakerFlight.RuntimeHarness
             for (int frame = 0; frame < 6; frame++) yield return null;
             JObject released = PadState(flyer);
             heldClose["afterRelease"] = released;
+            string[] heldHandled = product.GamepadHandled.Skip(heldHandledBefore).ToArray();
+            var heldRecord = new JObject
+            {
+                ["label"] = "closeWhileHeld",
+                ["button"] = "Open (held) + Decline",
+                ["tier"] = VirtualPad.Tier,
+                ["handled"] = new JArray(heldHandled),
+                ["received"] = heldHandled.Length == 2 && heldHandled[0].StartsWith("gamepad: Open -> OpenMode", StringComparison.Ordinal)
+                    && heldHandled[1].StartsWith("gamepad: Decline -> CloseMode", StringComparison.Ordinal),
+                ["moveOrders"] = MoveOrderCounter.Count - heldOrdersBefore,
+                ["moved"] = new Vector2(flyer.Position.x - heldPosition.x, flyer.Position.z - heldPosition.z).magnitude,
+            };
+            padPresses.Add(heldRecord);
+            heldClose["record"] = heldRecord;
             Check("gamepad: closing flight mode while the open button is still held keeps Flight's layer (the game's in-game layer unbound) until the release, then gives the input back",
-                (bool)heldClose["openedByHold"] && !(bool)whileHeld["gamepadModeOpen"] && (string)whileHeld["currentLayer"] == "KingmakerFlight" && (string)whileHeld["gameLayerBound"] == "False"
+                (bool)heldRecord["received"] && (bool)heldClose["openedByHold"] && !(bool)whileHeld["gamepadModeOpen"] && (string)whileHeld["currentLayer"] == "KingmakerFlight" && (string)whileHeld["gameLayerBound"] == "False"
                 && !product.GamepadModeOpen && (bool)released["ordinaryLayerCurrent"] && (string)released["gameLayerBound"] == "True", heldClose);
 
             // 3. Turn-based combat on the flyer's turn.

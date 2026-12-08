@@ -109,15 +109,21 @@ namespace KingmakerFlight.Native
         /// <summary>Reads the buttons once per frame (after the panel's refresh).</summary>
         internal static void Poll()
         {
-            if (!Available || !FlightPanel.Visible)
+            if (!Available || (!FlightPanel.Visible && !releasePending))
             {
-                holdStarted = null;
                 Close("the panel or the game's gamepad mode went away");
                 return;
             }
 
             Rewired.Player player = GamePad.Instance.Player;
-            if (player == null) return;
+            if (player == null)
+            {
+                holdStarted = null;
+                return;
+            }
+
+            // A pending release outlasts the panel (Codex gamepad round 3): the layer stays until the button is let go
+            // while the game's gamepad input remains.
             if (releasePending)
             {
                 // The open button's release is consumed by Flight's layer, then the input goes back to the game.
@@ -243,6 +249,7 @@ namespace KingmakerFlight.Native
         internal static void Close(string why)
         {
             releasePending = false;
+            holdStarted = null; // a hold begun before a disable never opens after it (Codex gamepad round 3)
             if (!Mode.Close() && pushed == null) return;
             Pop();
             Handled.Add("closed: " + why);
@@ -281,10 +288,22 @@ namespace KingmakerFlight.Native
         /// Removes Flight's layer from the game's stack. The handle is kept until the stack no longer holds the layer
         /// (Codex gamepad round 2): a failed removal is retried on later frames instead of leaving an empty layer behind.
         /// </summary>
+        /// <summary>Flight's layer is still on the game's stack (a removal failed and is being retried).</summary>
+        internal static bool LayerHeld => pushed != null;
+
+        private static bool popping;
+
         private static void Pop()
         {
             openedFor = null;
-            if (pushed == null) return;
+            if (pushed == null || popping) return; // a hook in the removal calling Close again waits for this one
+            popping = true;
+            try { PopOnce(); }
+            finally { popping = false; }
+        }
+
+        private static void PopOnce()
+        {
             bool removed;
             try
             {

@@ -33,10 +33,14 @@ Write down what the panel's last line says at each step, and anything unexpected
    - **Close the menu** with the game's controls. The height is still 3 m. Then either the plan and flight mode are as
      they were, or the panel hid while the menu was open and has come back with flight mode closed and no plan.
    - **Write down which happened.** If flight mode is still open, press B to cancel the plan.
-7. **Close and move:** with nothing planned, press B. Flight mode closes and the hint returns to "Hold D-pad right:
-   flight controls". Hold D-pad right briefly and let go again, and check that its tap action from step 2 did not
-   happen. Then move the character with the game's own controls to a spot about 10 m away. It travels at 3 m, with the
-   game's own path preview and movement.
+7. **Close while holding, then move:**
+   - **Close with the button held:** with nothing planned, hold D-pad right. If flight mode was closed after step 6,
+     this opens it; if it was open, nothing changes. Keep holding and press B: flight mode closes, and the hint returns
+     to "Hold D-pad right: flight controls".
+   - **Let go of D-pad right:** whatever the tap did in step 2 must not happen now.
+   - **Tap again:** tap D-pad right briefly once more. The step 2 action happens again, showing normal input is back.
+   - **Move:** move the character with the game's own controls to a spot about 10 m away. It travels at 3 m, with
+     the game's own path preview and movement.
 8. **Combat:** start a fight near an enemy, using controller controls only. The game first shows "Get Ready for
    Battle": press A there. On the character's turn, walk until about a quarter of the movement bar is left.
 9. **Refusal:** hold D-pad right to open flight mode, then press D-pad up until the panel shows the plan in red:

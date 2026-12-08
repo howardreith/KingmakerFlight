@@ -77,11 +77,14 @@ namespace KingmakerFlight.Native
             // Never from inside one of Flight's own operations (another writer's hook): refused until it unwinds.
             if ((Controller != null && Controller.Busy) || commandsPreparing > 0) return false;
             if (ReleaseAll(ReleaseReason.Unloaded) > 0) return false;
+            try { GamepadFlightInput.Close("Flight was unloaded"); }
+            catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
+            // Refused while Flight's layer is still on the game's stack (Codex gamepad round 3): the host keeps running and
+            // retries its removal every frame (the disabled path closes the mode), and the unload is asked again.
+            if (GamepadFlightInput.LayerHeld) return false;
             // The stance's own cleanup runs in LateUpdate, which a destroyed host never reaches (and a paused or culled
             // animator need not tick again): restore the still-owned leg rotations and forget every rig now.
             HoverPoseOverlay.RestoreAll();
-            try { GamepadFlightInput.Close("Flight was unloaded"); }
-            catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
             FlightPanel.Destroy();
             if (host != null) UnityEngine.Object.Destroy(host.gameObject);
             host = null;

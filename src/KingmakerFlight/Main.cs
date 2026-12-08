@@ -52,7 +52,8 @@ namespace KingmakerFlight
                 {
                     Disable(ReleaseReason.Unloaded);
                     bool released = FlightApi.Shutdown();
-                    if (!released) Log("Unload refused: " + FlightApi.PendingReleaseCount + " release(s) still pending.");
+                    if (!released)
+                        Log("Unload refused: " + (Native.GamepadFlightInput.LayerHeld ? "the gamepad flight layer is still on the game's input stack" : FlightApi.PendingReleaseCount + " release(s) still pending") + ".");
                     return released;
                 },
                 () =>
