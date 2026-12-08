@@ -46,6 +46,7 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             EnsureMoveOrderCounter();
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("landToolbarParticipants", () => LandIfHeld(a, b)));
             ActivatableAbility wingsA = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
             ActivatableAbility wingsB = GrantWingsAbility(b, DiagnoseWings[1][2], "B");
             yield return Seconds(1f);
