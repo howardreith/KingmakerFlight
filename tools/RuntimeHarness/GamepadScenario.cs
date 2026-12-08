@@ -154,10 +154,16 @@ namespace KingmakerFlight.RuntimeHarness
             enemy.IsBrainActive = false;
             RaiseHitPoints(enemy);
             RaiseHitPoints(flyer);
+            // Run 20261208T045609Z: in gamepad mode combat began with the UI wait held twice and never released. Who holds it
+            // is recorded (GuardTrace), with a screenshot of the console UI during the wait.
+            combat["guardTraceInstall"] = GuardTrace.Install(harmony);
             StartCombat(enemy, flyer);
             var wait = new JArray();
             combat["turnBasedWait"] = wait;
-            yield return WaitForTurnBased(45f, wait);
+            yield return WaitForTurnBased(6f, wait);
+            if (!TurnBasedReady()) yield return Shot("04-combat-wait");
+            yield return WaitForTurnBased(39f, wait);
+            combat["guardTrace"] = GuardTrace.Events;
             TurnController turn = null;
             yield return FlyerTurn(flyer, null, t => turn = t);
             Check("gamepad combat setup: native turn-based combat on the flyer's turn, at 3.0 m", TurnBasedReady() && turn?.Unit == flyer && product.OwnedAltitude(flyer) == 3f, combat);
@@ -191,7 +197,7 @@ namespace KingmakerFlight.RuntimeHarness
             float[] refusedQuote = product.PanelQuote();
             JObject refusedPlan = PadState(flyer);
             combat["refusedPlan"] = refusedPlan;
-            yield return Shot("04-climb-refused");
+            yield return Shot("05-climb-refused");
             float remainingBeforeConfirm = turn.GetRemainingTime();
             yield return PadPress(flyer, "Confirm", combat, "refusedConfirm");
             if (!LastPadPressReceived()) yield break;
@@ -205,7 +211,7 @@ namespace KingmakerFlight.RuntimeHarness
             float[] recovered = product.PanelQuote();
             JObject recoveredPlan = PadState(flyer);
             combat["recoveredPlan"] = recoveredPlan;
-            yield return Shot("05-climb-recovered");
+            yield return Shot("06-climb-recovered");
             float before = turn.GetRemainingTime();
             float liveSpeed = flyer.CurrentSpeedMps;
             float plannedChange = recovered == null ? float.NaN : recovered[0] - 3f;
@@ -246,7 +252,7 @@ namespace KingmakerFlight.RuntimeHarness
             landed["spentSeconds"] = landBefore - next.GetRemainingTime();
             landed["flyer"] = NativeProbe.Unit(flyer, product);
             combat["afterLanding"] = landed;
-            yield return Shot("06-landed");
+            yield return Shot("07-landed");
             Check("gamepad combat: the land button, with the landing cost shown, landed the flyer and spent exactly the quoted movement",
                 altitudeBeforeLanding.HasValue && LinesContain(landShown, "Landing: Costs ") && product.OwnedAltitude(flyer) == null
                 && ScenarioChecks.Grounded(F(landed["flyer"]["flyHeight"]), F(landed["flyer"]["entityAboveSurface"]))
