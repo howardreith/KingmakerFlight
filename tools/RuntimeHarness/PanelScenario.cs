@@ -269,7 +269,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             // Every click: posted to the game's window, received by its own button, never a move order.
             panel["clicks"] = new JArray(panelClicks);
-            Check("ui panel: every panel action reached its own button (mouse messages to the game window while it held the foreground, otherwise the button's own handler with no mouse event posted)",
+            Check("ui panel: every panel action reached its own button (mouse messages to the game window when its pointer reached the button, otherwise the button's own handler with no press posted)",
                 panelClicks.Count >= 10 && panelClicks.All(c => (bool)c["received"]), new JObject
                 {
                     ["clicks"] = panelClicks.Count,
@@ -353,7 +353,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             JObject last = panelClicks.LastOrDefault();
             bool received = last != null && (bool)last["received"];
-            if (!received) Check("ui panel: every panel action reached its own button (mouse messages to the game window while it held the foreground, otherwise the button's own handler with no mouse event posted)", false, last);
+            if (!received) Check("ui panel: every panel action reached its own button (mouse messages to the game window when its pointer reached the button, otherwise the button's own handler with no press posted)", false, last);
             return received;
         }
 
@@ -431,6 +431,14 @@ namespace KingmakerFlight.RuntimeHarness
                 record["foregroundAtClick"] = click.ForegroundAtClick;
                 record["foregroundAtPress"] = click.ForegroundAtPress;
                 record["foregroundAtRelease"] = click.ForegroundAtRelease;
+                if (!click.Pressed)
+                {
+                    // No press was posted (run 20261208T033831Z: with the foreground, Unity's pointer stayed at the screen
+                    // centre whatever moves were posted, so it never reached the button). Nothing reached the game, so the
+                    // button's own handler stands in, recorded as such; the mouse attempt is kept above.
+                    record["kind"] = "button-handler (mouse moves posted but Unity's pointer did not reach the button; no press posted)";
+                    record["status"] = product.PanelPress(button) ? "pass" : "fail";
+                }
             }
             else
             {
@@ -444,7 +452,7 @@ namespace KingmakerFlight.RuntimeHarness
             string[] fresh = actions.Length >= actionsBefore ? actions.Skip(actionsBefore).ToArray() : actions;
             record["newActions"] = new JArray(fresh);
             record["received"] = (string)record["status"] == "pass" && fresh.Length == 1 && (fresh[0] == button || fresh[0].StartsWith(button + ":", StringComparison.Ordinal))
-                && (!foreground || (int)record["process"] == NativeKeyboard.GameProcess);
+                && ((string)record["kind"] != "mouse-messages" || (int)record["process"] == NativeKeyboard.GameProcess);
             record["moveOrders"] = MoveOrderCounter.Count - ordersBefore;
             record["moved"] = new Vector2(flyer.Position.x - position.x, flyer.Position.z - position.z).magnitude;
             record["after"] = PanelState(flyer);
