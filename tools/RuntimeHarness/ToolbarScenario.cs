@@ -1,0 +1,391 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UI.ActionBar;
+using Kingmaker.UI.UnitSettings;
+using Kingmaker.UnitLogic.ActivatableAbilities;
+using Kingmaker.UnitLogic.Commands;
+using Kingmaker.View;
+using Newtonsoft.Json.Linq;
+using Pathfinding;
+using TurnBased.Controllers;
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// S05-2 native scenario ("s05-toolbar", run as "s05-toolbar-open" in the qualified open area): the action bar's Wings
+    /// icon takes off and lands. A (Red Draconic Wings) and B (Demon Wings) are granted their Wings inside the isolated copy;
+    /// the icon is the game's own action bar slot for that ability (placed by the game, or by the harness as the player's
+    /// drag would). Every click is the UGUI event sequence a left mouse press sends to the slot's button (pointer down, up,
+    /// click) through the game's event system; hovering is the pointer-enter event. Out of combat: granting and redrawing
+    /// never take off; the grounded icon is unlit and offers the takeoff; a click takes off to 3 m and lights it; the next
+    /// lands, unlit, with the Wings still on; with the Wings toggled off one click turns them on and takes off, and a second
+    /// click meanwhile orders nothing; B takes off and lands on its own; a press held while the selection changes orders
+    /// nobody. In native turn-based combat on A's turn: the takeoff spends exactly its quoted movement, a landing with too
+    /// little movement is refused with its reason (height, light and movement unchanged), and on a fresh turn the landing
+    /// spends exactly its quote.
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private readonly List<JObject> toolbarClicks = new List<JObject>();
+
+        private IEnumerator Toolbar(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject();
+            stages.Add(new JObject { ["label"] = "toolbar", ["toolbar"] = record });
+            bool foreground = false;
+            for (int attempt = 0; attempt < 20 && !foreground; attempt++)
+            {
+                foreground = NativeKeyboard.EnsureForeground();
+                yield return Seconds(0.5f);
+            }
+
+            EnsureMoveOrderCounter();
+            ActivatableAbility wingsA = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
+            ActivatableAbility wingsB = GrantWingsAbility(b, DiagnoseWings[1][2], "B");
+            yield return Seconds(1f);
+            var setup = new JObject
+            {
+                ["foreground"] = foreground,
+                ["wingsActionReady"] = product.WingsActionReady,
+                ["wingsActionStatus"] = product.WingsActionStatus,
+                ["aIsOnAfterGrant"] = wingsA?.IsOn,
+                ["bIsOnAfterGrant"] = wingsB?.IsOn,
+                ["aGroundedAfterGrant"] = LandedUnit(a),
+                ["bGroundedAfterGrant"] = LandedUnit(b),
+            };
+            record["setup"] = setup;
+            Select(a);
+            yield return Seconds(1f);
+            setup["aSlot"] = EnsureWingsSlot(a, wingsA);
+            Select(b);
+            yield return Seconds(1f);
+            setup["bSlot"] = EnsureWingsSlot(b, wingsB);
+            // A redraw (selection back and forth) must not take off either.
+            Select(a);
+            yield return Seconds(1f);
+            ActionBarSlot slotA = WingsSlot(a, wingsA);
+            setup["aSlotAfterRedraw"] = SlotState(slotA);
+            setup["aGroundedAfterRedraw"] = LandedUnit(a);
+            setup["bGroundedAfterRedraw"] = LandedUnit(b);
+            bool ready = product.WingsActionReady && wingsA != null && wingsB != null && slotA != null && (bool)setup["aGroundedAfterGrant"] && (bool)setup["bGroundedAfterGrant"]
+                && (bool)setup["aGroundedAfterRedraw"] && (bool)setup["bGroundedAfterRedraw"];
+            Check("toolbar setup: A and B have their Wings icon on the action bar; granting and redrawing took nobody off", ready, setup);
+            if (!ready) yield break;
+
+            // 1. Grounded with Wings: unlit, and the hover offers the takeoff.
+            if (!wingsA.IsOn) wingsA.IsOn = true;
+            yield return Seconds(1f);
+            JObject groundedState = SlotState(slotA);
+            JObject hoverTakeoff = Hover(slotA);
+            yield return Shot("t01-hover-takeoff");
+            Unhover(slotA);
+            record["groundedHover"] = new JObject { ["slot"] = groundedState, ["hover"] = hoverTakeoff };
+            Check("toolbar: grounded with Wings on, A's icon is unlit and hovering it offers Take off to 3.0 m, free out of combat",
+                (bool?)groundedState["lit"] == false && ((string)hoverTakeoff["hint"] ?? "").Contains("take off to 3.0 m") && ((string)hoverTakeoff["hint"] ?? "").Contains("Free out of combat"),
+                record["groundedHover"]);
+
+            // 2. A click takes off and lights the icon; the next lands, unlit, with the Wings still on.
+            yield return ClickSlot(a, slotA, record, "takeoffClick");
+            yield return Seconds(2.5f);
+            JObject afterTakeoff = SlotState(slotA);
+            afterTakeoff["altitude"] = product.OwnedAltitude(a);
+            afterTakeoff["wingsOn"] = wingsA.IsOn;
+            afterTakeoff["hover"] = Hover(slotA);
+            yield return Shot("t02-airborne-lit");
+            Unhover(slotA);
+            record["afterTakeoff"] = afterTakeoff;
+            Check("toolbar: a click on A's Wings icon took A off to 3.0 m and lit the icon, which now offers Land",
+                LastToolbarClickReached() && Near(product.OwnedAltitude(a), 3f) && (bool?)afterTakeoff["lit"] == true && ((string)afterTakeoff["hover"]["hint"] ?? "").Contains("land from 3.0 m"), afterTakeoff);
+
+            yield return ClickSlot(a, slotA, record, "landClick");
+            yield return Seconds(3f);
+            JObject afterLanding = SlotState(slotA);
+            afterLanding["landed"] = LandedUnit(a);
+            afterLanding["wingsOn"] = wingsA.IsOn;
+            afterLanding["source"] = product.ActiveFlightSource(a);
+            record["afterLanding"] = afterLanding;
+            Check("toolbar: the next click landed A, the icon is unlit, and the Wings are still on",
+                LastToolbarClickReached() && (bool)afterLanding["landed"] && (bool?)afterLanding["lit"] == false && wingsA.IsOn && (string)afterLanding["source"] != null, afterLanding);
+
+            // 3. Wings toggled off: one click turns them on and takes off; a second click meanwhile orders nothing.
+            wingsA.IsOn = false;
+            yield return Seconds(1.5f);
+            var fromOff = new JObject { ["isOnBefore"] = wingsA.IsOn, ["sourceBefore"] = product.ActiveFlightSource(a) };
+            record["fromOff"] = fromOff;
+            long eventsBefore = product.EventsRecorded;
+            yield return ClickSlot(a, slotA, fromOff, "first", wait: false);
+            fromOff["pendingAfterFirst"] = product.WingsTakeoffPending(a);
+            yield return ClickSlot(a, slotA, fromOff, "second", wait: false);
+            fromOff["secondOutcome"] = product.WingsLastClick;
+            yield return Seconds(3f);
+            fromOff["altitude"] = product.OwnedAltitude(a);
+            fromOff["isOnAfter"] = wingsA.IsOn;
+            fromOff["newEvents"] = new JArray(product.RecentEvents().Reverse().Take((int)Math.Min(20, product.EventsRecorded - eventsBefore)).Reverse());
+            int takeoffs = ((JArray)fromOff["newEvents"]).Count(e => ((string)e).IndexOf("takeoff", StringComparison.OrdinalIgnoreCase) >= 0 || ((string)e).IndexOf("took off", StringComparison.OrdinalIgnoreCase) >= 0);
+            fromOff["takeoffEvents"] = takeoffs;
+            Check("toolbar: with the Wings off, one click turned them on and took A off to 3.0 m; a second click meanwhile ordered nothing",
+                (bool?)fromOff["isOnBefore"] == false && (string)fromOff["sourceBefore"] == null && (bool?)fromOff["pendingAfterFirst"] == true
+                && ((string)fromOff["secondOutcome"] ?? "").Contains("|Busy|") && Near(product.OwnedAltitude(a), 3f) && wingsA.IsOn, fromOff);
+            yield return ClickSlot(a, slotA, fromOff, "land");
+            yield return Seconds(3f);
+
+            // 4. B on its own.
+            var other = new JObject();
+            record["b"] = other;
+            if (!wingsB.IsOn) wingsB.IsOn = true;
+            Select(b);
+            yield return Seconds(1f);
+            ActionBarSlot slotB = WingsSlot(b, wingsB);
+            yield return ClickSlot(b, slotB, other, "takeoff");
+            yield return Seconds(2.5f);
+            other["bAltitude"] = product.OwnedAltitude(b);
+            other["aGrounded"] = LandedUnit(a);
+            other["slot"] = SlotState(slotB);
+            yield return ClickSlot(b, slotB, other, "land");
+            yield return Seconds(3f);
+            other["bLanded"] = LandedUnit(b);
+            Check("toolbar: B's own Wings icon took B off and landed it while A stayed grounded",
+                slotB != null && Near((float?)other["bAltitude"], 3f) && (bool)other["aGrounded"] && (bool?)other["slot"]["lit"] == true && (bool)other["bLanded"], other);
+
+            // 5. A press on A's icon held while the selection changes to B: the click that ends it orders nobody.
+            var held = new JObject();
+            record["heldSelection"] = held;
+            Select(a);
+            yield return Seconds(1f);
+            slotA = WingsSlot(a, wingsA);
+            int refusalsBefore = product.WingsHeldSelectionRefusals;
+            PointerEventData press = SlotDown(slotA);
+            held["pressHandled"] = press != null;
+            held["pressedSlotShows"] = SlotState(slotA);
+            Select(b);
+            Game.Instance.UI.SelectionManager.UnselectUnit(a);
+            yield return Seconds(1f);
+            held["slotShowsAtRelease"] = SlotState(slotA);
+            bool released = SlotRelease(slotA, press);
+            yield return Seconds(2f);
+            held["released"] = released;
+            held["aGrounded"] = LandedUnit(a);
+            held["bGrounded"] = LandedUnit(b);
+            held["refusals"] = product.WingsHeldSelectionRefusals - refusalsBefore;
+            held["lastClick"] = product.WingsLastClick;
+            Check("toolbar: a press on A's Wings icon held while the selection changed to B ordered nobody",
+                press != null && released && (bool)held["aGrounded"] && (bool)held["bGrounded"], held);
+
+            // 6. Native turn-based combat on A's turn, A grounded.
+            var combat = new JObject();
+            record["combat"] = combat;
+            Select(a);
+            yield return Seconds(0.5f);
+            EnableTurnBased();
+            Vector3 away = a.View.transform.forward;
+            away.y = 0f;
+            away.Normalize();
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, a.Position - away * 4f);
+            if (enemy == null)
+            {
+                Check("toolbar combat setup: native turn-based combat on A's turn, A grounded", false, combat);
+                yield break;
+            }
+
+            enemy.IsBrainActive = false;
+            RaiseHitPoints(enemy);
+            RaiseHitPoints(a);
+            StartCombat(enemy, a);
+            var wait = new JArray();
+            combat["turnBasedWait"] = wait;
+            yield return WaitForTurnBased(45f, wait);
+            TurnController turn = null;
+            yield return FlyerTurn(a, null, t => turn = t);
+            Check("toolbar combat setup: native turn-based combat on A's turn, A grounded", TurnBasedReady() && turn?.Unit == a && LandedUnit(a), combat);
+            if (turn?.Unit != a) yield break;
+            Select(a);
+            yield return Seconds(1f);
+            slotA = WingsSlot(a, wingsA);
+
+            float speed = a.CurrentSpeedMps;
+            float before = turn.GetRemainingTime();
+            JObject hoverPaid = Hover(slotA);
+            Unhover(slotA);
+            string expectedTakeoffCost = "Costs " + FeetText(3f) + " of movement; " + FeetText(before * speed) + " left this turn.";
+            hoverPaid["expected"] = expectedTakeoffCost;
+            combat["takeoffHover"] = hoverPaid;
+            yield return ClickSlot(a, slotA, combat, "takeoff");
+            yield return Seconds(2.5f);
+            float after = turn.GetRemainingTime();
+            combat["takeoffSpentSeconds"] = before - after;
+            combat["takeoffExpectedSeconds"] = 3f / speed;
+            combat["altitude"] = product.OwnedAltitude(a);
+            Check("toolbar combat: the Wings icon showed the takeoff's cost, took A off to 3.0 m and spent exactly the quoted movement",
+                ((string)hoverPaid["hint"] ?? "").Contains(expectedTakeoffCost) && Near(product.OwnedAltitude(a), 3f) && Near(before - after, 3f / speed, 0.01f), combat);
+
+            // Walk until less than 3 m of movement is left, then try to land.
+            var walks = new JArray();
+            combat["walks"] = walks;
+            for (int leg = 0; leg < 5 && turn.GetRemainingTime() * a.CurrentSpeedMps >= 3f; leg++)
+            {
+                Vector3 from = a.Position;
+                float metres = Math.Min(4f, turn.GetRemainingTime() * a.CurrentSpeedMps - 1.5f);
+                Vector3 destination = ObstacleAnalyzer.GetNearestNode(from + away * Math.Max(0.5f, metres)).clampedPosition;
+                var walk = new UnitMoveTo(destination, 0.3f) { ForcedPath = new ForcedPath(new List<Vector3> { from, destination }) };
+                a.Commands.Run(walk);
+                for (float w = 0f; w < 10f && !walk.IsFinished; w += Time.unscaledDeltaTime) yield return null;
+                yield return Seconds(0.5f);
+                walks.Add(new JObject { ["ordered"] = metres, ["remainingAfter"] = turn.GetRemainingTime() });
+            }
+
+            float short_ = turn.GetRemainingTime();
+            JObject hoverRefused = Hover(slotA);
+            Unhover(slotA);
+            combat["refusedHover"] = hoverRefused;
+            yield return ClickSlot(a, slotA, combat, "refusedLanding");
+            yield return Seconds(1f);
+            combat["afterRefused"] = SlotState(slotA);
+            combat["altitudeAfterRefused"] = product.OwnedAltitude(a);
+            combat["remainingBeforeRefused"] = short_;
+            combat["remainingAfterRefused"] = turn.GetRemainingTime();
+            combat["refusedMessage"] = product.WingsLastClick;
+            Check("toolbar combat: with too little movement the Wings icon refused the landing with its reason; height, light and movement unchanged",
+                short_ * speed < 3f && ((string)hoverRefused["hint"] ?? "").Contains("Refused: not enough movement left") && ((string)combat["refusedMessage"] ?? "").Contains("not enough movement left")
+                && Near(product.OwnedAltitude(a), 3f) && (bool?)combat["afterRefused"]["lit"] == true && turn.GetRemainingTime() == short_, combat);
+
+            yield return EndTurn(turn);
+            TurnController next = null;
+            yield return FlyerTurn(a, turn, t => next = t);
+            if (next?.Unit != a)
+            {
+                Check("toolbar combat: on a fresh turn the Wings icon landed A and spent exactly the quoted movement", false, combat);
+                yield break;
+            }
+
+            Select(a);
+            yield return Seconds(1f);
+            slotA = WingsSlot(a, wingsA);
+            float landBefore = next.GetRemainingTime();
+            float landSpeed = a.CurrentSpeedMps;
+            JObject hoverLand = Hover(slotA);
+            Unhover(slotA);
+            string expectedLandCost = "Costs " + FeetText(3f) + " of movement; " + FeetText(landBefore * landSpeed) + " left this turn.";
+            hoverLand["expected"] = expectedLandCost;
+            combat["landHover"] = hoverLand;
+            yield return ClickSlot(a, slotA, combat, "landing");
+            yield return Seconds(3f);
+            combat["landSpentSeconds"] = landBefore - next.GetRemainingTime();
+            combat["landExpectedSeconds"] = 3f / landSpeed;
+            combat["landed"] = LandedUnit(a);
+            combat["afterLanding"] = SlotState(slotA);
+            yield return Shot("t03-landed-in-combat");
+            Check("toolbar combat: on a fresh turn the Wings icon landed A and spent exactly the quoted movement",
+                ((string)hoverLand["hint"] ?? "").Contains(expectedLandCost) && (bool)combat["landed"] && (bool?)combat["afterLanding"]["lit"] == false
+                && Near(landBefore - next.GetRemainingTime(), 3f / landSpeed, 0.01f), combat);
+
+            record["clicks"] = new JArray(toolbarClicks);
+            Check("toolbar: every click was the game's UGUI event sequence on the slot's own button, and none dispatched a move order or moved the character",
+                toolbarClicks.Count >= 10 && toolbarClicks.All(c => (bool)c["pressHandled"] && (int)c["moveOrders"] == 0 && (float)c["moved"] < 0.05f), record["clicks"]);
+        }
+
+        /// <summary>The game's UI action bar slot showing the unit's Wings ability now, or null.</summary>
+        private static ActionBarSlot WingsSlot(UnitEntityData unit, ActivatableAbility ability) =>
+            UnityEngine.Object.FindObjectsOfType<ActionBarSlot>().FirstOrDefault(s => s.MechanicSlot is MechanicActionBarSlotActivableAbility m
+                && ReferenceEquals(m.ActivatableAbility, ability) && ReferenceEquals(m.Unit, unit) && s.gameObject.activeInHierarchy);
+
+        /// <summary>Finds the Wings icon the game placed, or places it in the first empty slot as a player's drag would.</summary>
+        private JObject EnsureWingsSlot(UnitEntityData unit, ActivatableAbility ability)
+        {
+            var json = new JObject();
+            if (ability == null) return json;
+            ActionBarSlot existing = WingsSlot(unit, ability);
+            json["placedByGame"] = existing != null;
+            if (existing == null)
+            {
+                for (int index = 0; index < 12; index++)
+                {
+                    if (!(unit.UISettings.GetSlot(index, unit) is MechanicActionBarSlotEmpty)) continue;
+                    unit.UISettings.SetSlot(new MechanicActionBarSlotActivableAbility { ActivatableAbility = ability, Unit = unit }, index);
+                    json["placedByHarnessAt"] = index;
+                    break;
+                }
+            }
+
+            return json;
+        }
+
+        private static JObject SlotState(ActionBarSlot slot)
+        {
+            if (slot == null) return new JObject { ["found"] = false };
+            return new JObject
+            {
+                ["found"] = true,
+                ["unit"] = slot.MechanicSlot?.Unit?.CharacterName,
+                ["ability"] = (slot.MechanicSlot as MechanicActionBarSlotActivableAbility)?.ActivatableAbility?.Blueprint.name,
+                ["lit"] = slot.MechanicSlot?.IsActive(),
+                ["activeMarkShown"] = slot.ActiveMark != null && slot.ActiveMark.gameObject.activeInHierarchy && slot.ActiveMark.enabled,
+            };
+        }
+
+        private JObject Hover(ActionBarSlot slot)
+        {
+            var json = new JObject();
+            GameObject target = slot?.Button?.gameObject;
+            if (target == null || EventSystem.current == null) return json;
+            var data = new PointerEventData(EventSystem.current);
+            json["handled"] = ExecuteEvents.Execute(target, data, ExecuteEvents.pointerEnterHandler);
+            json["hint"] = product.WingsHoverHint;
+            return json;
+        }
+
+        private static void Unhover(ActionBarSlot slot)
+        {
+            GameObject target = slot?.Button?.gameObject;
+            if (target == null || EventSystem.current == null) return;
+            ExecuteEvents.Execute(target, new PointerEventData(EventSystem.current), ExecuteEvents.pointerExitHandler);
+        }
+
+        private static PointerEventData SlotDown(ActionBarSlot slot)
+        {
+            GameObject target = slot?.Button?.gameObject;
+            if (target == null || !target.activeInHierarchy || EventSystem.current == null) return null;
+            var data = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left, eligibleForClick = true };
+            data.pointerPressRaycast = new RaycastResult { gameObject = target };
+            data.pointerPress = target;
+            if (!ExecuteEvents.Execute(target, data, ExecuteEvents.pointerDownHandler)) return null;
+            return data;
+        }
+
+        private static bool SlotRelease(ActionBarSlot slot, PointerEventData press)
+        {
+            GameObject target = slot?.Button?.gameObject;
+            if (target == null || press == null) return false;
+            ExecuteEvents.Execute(target, press, ExecuteEvents.pointerUpHandler);
+            return target.activeInHierarchy && ExecuteEvents.Execute(target, press, ExecuteEvents.pointerClickHandler);
+        }
+
+        /// <summary>One click on the slot (press, release, click), recorded with the handled count, move orders and movement.</summary>
+        private IEnumerator ClickSlot(UnitEntityData unit, ActionBarSlot slot, JObject into, string label, bool wait = true)
+        {
+            int handledBefore = product.WingsClicksHandled;
+            Vector3 start = unit.Position;
+            int movesBefore = MoveOrderCounter.Count;
+            PointerEventData press = SlotDown(slot);
+            bool released = press != null && SlotRelease(slot, press);
+            var click = new JObject
+            {
+                ["label"] = label, ["unit"] = unit.CharacterName, ["pressHandled"] = press != null, ["released"] = released,
+                ["handled"] = product.WingsClicksHandled - handledBefore, ["outcome"] = product.WingsLastClick,
+            };
+            if (wait) yield return Seconds(0.5f);
+            else yield return null;
+            click["moveOrders"] = MoveOrderCounter.Count - movesBefore;
+            click["moved"] = new Vector2(unit.Position.x - start.x, unit.Position.z - start.z).magnitude;
+            toolbarClicks.Add(click);
+            into[label] = click;
+        }
+
+        private bool LastToolbarClickReached() => toolbarClicks.Count > 0 && (int)toolbarClicks.Last()["handled"] == 1;
+    }
+}

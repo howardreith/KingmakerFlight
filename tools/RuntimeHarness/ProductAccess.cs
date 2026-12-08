@@ -249,6 +249,22 @@ namespace KingmakerFlight.RuntimeHarness
             return (string)Invoke(Registry.GetMethod("Identify", AnyStatic), source, current, signatures);
         }
 
+        public bool WingsActionReady => (bool)api.GetProperty("WingsActionReady").GetValue(null, null);
+
+        public string WingsActionStatus => (string)api.GetProperty("WingsActionStatus").GetValue(null, null);
+
+        public int WingsClicksHandled => (int)api.GetProperty("WingsClicksHandled").GetValue(null, null);
+
+        public string WingsLastClick => (string)api.GetProperty("WingsLastClick").GetValue(null, null);
+
+        public int WingsHeldSelectionRefusals => (int)api.GetProperty("WingsHeldSelectionRefusals").GetValue(null, null);
+
+        public string WingsHint(UnitEntityData unit) => (string)Call("WingsHint", unit);
+
+        public string WingsHoverHint => (string)api.GetProperty("WingsHoverHint").GetValue(null, null);
+
+        public bool WingsTakeoffPending(UnitEntityData unit) => (bool)Call("WingsTakeoffPending", unit);
+
         /// <summary>Whether the product offers its own source diagnosis (absent before S05-1).</summary>
         public bool HasSourceDiagnosis => api.GetMethod("SourceDiagnosis", BindingFlags.Public | BindingFlags.Static) != null;
 

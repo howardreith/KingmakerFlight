@@ -1,0 +1,119 @@
+namespace KingmakerFlight.Core
+{
+    /// <summary>What a click on a recognized Wings action does (Sprint 05, the action bar's Wings icon).</summary>
+    public enum WingsClick
+    {
+        /// <summary>Flight does not handle the click: the game's own toggle runs (Flight disabled, or not the player's character).</summary>
+        Native,
+
+        /// <summary>A takeoff or landing is already under way for this character: nothing new is ordered.</summary>
+        Busy,
+
+        /// <summary>Refused with a reason; nothing changes.</summary>
+        Refuse,
+
+        /// <summary>Grounded with active Wings: a validated takeoff to the default height.</summary>
+        TakeOff,
+
+        /// <summary>Grounded with the Wings toggled off: turn the Wings on, then take off once Flight recognizes them.</summary>
+        ActivateThenTakeOff,
+
+        /// <summary>Airborne: a voluntary landing at the quoted cost (the Wings stay on).</summary>
+        Land,
+    }
+
+    /// <summary>The facts one Wings click is decided on, read from the game at the click.</summary>
+    public struct WingsClickState
+    {
+        /// <summary>Flight accepts new orders (the mod is enabled and its controls exist).</summary>
+        public bool FlightActive;
+
+        /// <summary>The character is a party member the player controls now.</summary>
+        public bool PartyControllable;
+
+        /// <summary>Flight holds the character airborne.</summary>
+        public bool Airborne;
+
+        /// <summary>A takeoff waiting for the Wings to activate, or a landing still being completed.</summary>
+        public bool TransitionPending;
+
+        /// <summary>The words for the pending transition ("taking off" or "landing").</summary>
+        public string PendingWhat;
+
+        /// <summary>Flight recognizes an active, unsuppressed Wings source on the character now.</summary>
+        public bool SourceActive;
+
+        /// <summary>The Wings toggle is on.</summary>
+        public bool ToggleOn;
+
+        /// <summary>Why the game would not turn the Wings toggle on now (its restrictions or resources), or null.</summary>
+        public string ToggleUnavailable;
+
+        /// <summary>When the toggle is on but no source is recognized: the reason (the source diagnosis).</summary>
+        public string SourceProblem;
+    }
+
+    /// <summary>
+    /// The Wings action's decision and wording, with no game types. The icon is lit exactly when Flight holds the character
+    /// airborne. A grounded click takes off to the default height (turning the Wings on first if they are off and the game
+    /// allows it); an airborne click lands at the quoted cost; the underlying Wings buff is never removed to land.
+    /// </summary>
+    public static class WingsAction
+    {
+        /// <summary>How long a takeoff waits for Wings it turned on to become a recognized source before it is refused.</summary>
+        public const float ActivationWaitSeconds = 1.5f;
+
+        public static WingsClick Decide(WingsClickState state, out string refusal)
+        {
+            refusal = null;
+            if (!state.FlightActive || !state.PartyControllable) return WingsClick.Native;
+            if (state.TransitionPending)
+            {
+                refusal = "already " + (state.PendingWhat ?? "changing height") + "; wait for it to finish";
+                return WingsClick.Busy;
+            }
+
+            if (state.Airborne) return WingsClick.Land;
+            if (state.SourceActive) return WingsClick.TakeOff;
+            if (state.ToggleOn)
+            {
+                refusal = FlightControls.NoSource + (string.IsNullOrEmpty(state.SourceProblem) ? "" : " (" + state.SourceProblem + ")");
+                return WingsClick.Refuse;
+            }
+
+            if (state.ToggleUnavailable != null)
+            {
+                refusal = "the Wings cannot be turned on now: " + state.ToggleUnavailable;
+                return WingsClick.Refuse;
+            }
+
+            return WingsClick.ActivateThenTakeOff;
+        }
+
+        /// <summary>The icon's light: on exactly when Flight holds the character airborne.</summary>
+        public static bool Lit(bool flightActive, bool airborne) => flightActive && airborne;
+
+        /// <summary>
+        /// The hover hint for the next click: the order and its cost line, or why it would be refused, or the pending
+        /// status. <paramref name="quote"/> is the order's quote (a takeoff to the default height, or the landing).
+        /// </summary>
+        public static string Hint(WingsClickState state, FlightQuote quote)
+        {
+            WingsClick click = Decide(state, out string refusal);
+            switch (click)
+            {
+                case WingsClick.Native:
+                    return null;
+                case WingsClick.Busy:
+                    return char.ToUpperInvariant(refusal[0]) + refusal.Substring(1) + ".";
+                case WingsClick.Refuse:
+                    return "Take off: refused: " + refusal + ".";
+                case WingsClick.Land:
+                    return "Click to land from " + FlightPanelText.Height(quote.From) + ". " + FlightPanelText.Cost(quote);
+                default:
+                    return "Click to take off to " + FlightPanelText.Height(quote.To) + (click == WingsClick.ActivateThenTakeOff ? " (turns the Wings on)" : "") + ". "
+                        + FlightPanelText.Cost(quote);
+            }
+        }
+    }
+}
