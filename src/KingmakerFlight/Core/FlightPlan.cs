@@ -94,6 +94,48 @@ namespace KingmakerFlight.Core
         private static bool Same(float? a, float? b) => a.HasValue == b.HasValue && (!a.HasValue || a.Value == b.Value);
     }
 
+    /// <summary>
+    /// What the flight panel showed for one button: the character, its owned altitude, the planned altitude, and the
+    /// order and cost lines that button acts on. A mouse press records it, and the click that ends the press acts only if
+    /// the panel still shows the same: between press and release the panel refreshes, so a held click could otherwise
+    /// land another character, or spend a different amount of movement, than the one it was pressed on (Pro S04-9-F1).
+    /// </summary>
+    public sealed class PanelView
+    {
+        public PanelView(string unitId, float? altitude, float? planned, string quote)
+        {
+            UnitId = unitId;
+            Altitude = altitude;
+            Planned = planned;
+            Quote = quote ?? "";
+        }
+
+        public string UnitId { get; }
+
+        public float? Altitude { get; }
+
+        public float? Planned { get; }
+
+        /// <summary>The order and cost text the button acts on, as shown.</summary>
+        public string Quote { get; }
+
+        /// <summary>
+        /// Why a click released on <paramref name="released"/> must not act on a press made on <paramref name="pressed"/>,
+        /// or null when the panel shows the same order. Nothing is compared approximately: any change is a reason.
+        /// </summary>
+        public static string Changed(PanelView pressed, PanelView released)
+        {
+            if (pressed == null || released == null) return "the panel changed";
+            if (!string.Equals(pressed.UnitId, released.UnitId, StringComparison.Ordinal)) return "the selection changed";
+            if (!Same(pressed.Altitude, released.Altitude)) return "the character's height changed";
+            if (!Same(pressed.Planned, released.Planned)) return "the planned order changed";
+            if (!string.Equals(pressed.Quote, released.Quote, StringComparison.Ordinal)) return "the cost shown changed";
+            return null;
+        }
+
+        private static bool Same(float? a, float? b) => a.HasValue == b.HasValue && (!a.HasValue || a.Value == b.Value);
+    }
+
     /// <summary>The flight panel's wording (no game types), shared by the mouse panel and the gamepad hints.</summary>
     public static class FlightPanelText
     {

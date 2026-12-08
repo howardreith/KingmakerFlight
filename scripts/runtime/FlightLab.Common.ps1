@@ -1770,9 +1770,11 @@ $script:RequiredChecks = @{
         'ui panel: discovered: with Wings on, the panel shows the selected flyer, says it can fly and offers Take off' = 1
         'ui panel: Take off planned a takeoff to 3.0 m, free out of combat, and changed nothing' = 1; 'ui panel: Confirm took off to the planned 3.0 m' = 1
         'ui panel: Cancel discarded a planned climb to 5.0 m and changed nothing' = 1
+        'ui panel: a Land press held while the selection changed to another flyer landed neither flyer' = 1
         'ui panel combat setup: native turn-based combat on the flyer''s turn, at 3.0 m' = 1
         'ui panel combat: a planned climb beyond the movement left is shown refused with the reason, and Confirm refuses it, spending nothing' = 1
         'ui panel combat: Lower recovered an affordable climb, and Confirm spent exactly the quoted movement' = 1
+        'ui panel combat: a Land press held while the height changed landed nothing and billed no landing' = 1
         'ui panel combat: Land, with its cost shown, landed the flyer and spent exactly the quoted movement' = 1
         'ui panel: after landing the panel shows the grounded flyer again' = 1
         'ui panel: every panel action reached its own button' = 1

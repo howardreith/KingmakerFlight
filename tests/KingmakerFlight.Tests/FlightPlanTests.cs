@@ -194,6 +194,27 @@ namespace KingmakerFlight.Tests
             Assert.True(controls.Controller.IsAirborne("valerie"), "the flight is still held");
         }
 
+        public static void AnUnreadableHeightRefusesTheTakeoffWithoutFaultingTheOtherFlyer()
+        {
+            // Pro's #9 rereview: a grounded character whose height cannot be read is quoted a refusal, and Confirm still
+            // sent the takeoff; its own read threw, and the native guard then landed every flyer.
+            FlightControls controls = NewControls();
+            var flyer = new FakeBody("valerie");
+            Assert.True(controls.ExecuteTo(flyer, 3f, Out()).Accepted, "the other flyer takes off");
+            var grounded = new FakeBody("amiri");
+            var budget = new FakeBudget { ActingId = "amiri", Remaining = 6f, Speed = 3f };
+            grounded.FailReads = 1;
+            FlightQuote quote = controls.Quote(grounded, 3f, Turn(budget));
+            Assert.Equal(FlightController.UnreadableHeight, quote.Refusal, "the quote refuses an unreadable height");
+            grounded.FailReads = 1;
+            ControlResult result = controls.ExecuteTo(grounded, 3f, Turn(budget));
+            Assert.Equal(FlightController.UnreadableHeight, result.Refusal, "the takeoff refuses it too, without throwing");
+            Assert.Equal(0, budget.Spent.Count, "nobody spends movement");
+            Assert.True(!controls.Controller.IsAirborne("amiri") && grounded.Placements == 0, "nothing is written or owned for the refused character");
+            Assert.True(controls.Controller.IsAirborne("valerie"), "the other flyer stays airborne");
+            Assert.Near(3f, controls.Controller.OwnedAltitude("valerie") ?? -1f, "at its height");
+        }
+
         public static void AFailedReadAfterTheRestoreLeavesTheLandingPendingForThatFlyerOnly()
         {
             FlightControls controls = NewControls();
