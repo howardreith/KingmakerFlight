@@ -1,0 +1,291 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic.ActivatableAbilities;
+using Kingmaker.Utility;
+using Kingmaker.View;
+using Newtonsoft.Json.Linq;
+using TurnBased.Controllers;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// S05-3 native scenario ("s05-aim", run as "s05-aim-open" in the qualified open area): choosing a destination and a
+    /// height with the mouse gesture. Input tier: injected gesture reads (the product's own per-frame read of Shift, the
+    /// pointer, the left button and Escape, replaced by the harness for each frame, with the world point under the pointer
+    /// given as the game's pointer would give it); no physical mouse. A (Red Draconic Wings) takes off through the controls.
+    /// Out of combat: a climb with a move (preview: the native route, the target height, free), committed by one click,
+    /// arrives at the previewed point and height; a move with a descent; a vertical-only change above A's own ground point;
+    /// releasing Shift and pressing Escape discard the preview with nothing changed; a move interrupted after it starts skips
+    /// its descent. Every commit issues exactly one native move order (Flight's own) and the game's pointer is held while
+    /// aiming. In native turn-based combat on A's turn: a climb with a move the movement left does not cover is shown and
+    /// refused before either leg; lowering it to an affordable plan and clicking spends the quoted movement once.
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private const float AimPointerX = 640f;
+        private const float AimPointerY = 300f;
+
+        private IEnumerator Aim(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject();
+            stages.Add(new JObject { ["label"] = "aim", ["aim"] = record });
+            EnsureMoveOrderCounter();
+            ActivatableAbility wingsA = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
+            if (wingsA != null && !wingsA.IsOn) wingsA.IsOn = true;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("landAimParticipants", () => LandIfHeld(a, b)));
+            yield return Seconds(1f);
+            Select(a);
+            Focus(a);
+            yield return Seconds(1f);
+            CommandOutcome takeoff = Outcome(a, "ascend", record, "takeoff");
+            yield return Seconds(2.5f);
+            var setup = new JObject { ["aimReady"] = product.AimReady, ["aimStatus"] = product.AimStatus, ["takeoff"] = record["takeoff"], ["measuredAt3"] = ReachedStep(a, 3f) };
+            record["setup"] = setup;
+            Check("aim setup: the mouse aim is installed and A is airborne at 3.0 m on its Wings", product.AimReady && takeoff != null && takeoff.Accepted && (bool)setup["measuredAt3"], setup);
+            if (!(bool)setup["measuredAt3"]) yield break;
+
+            Vector3 forward = a.View.transform.forward;
+            forward.y = 0f;
+            forward.Normalize();
+            int injectedBefore = product.AimInjectedFrames;
+
+            // 1. Climb with a move: aim 4 m ahead, raise the target to 5 m, click.
+            Vector3 p1 = ObstacleAnalyzer.GetNearestNode(a.Position + forward * 4f).clampedPosition;
+            var climb = new JObject();
+            record["climbMove"] = climb;
+            yield return AimTo(a, p1, 53f, climb);
+            yield return Shot("a01-preview-climb-move");
+            Check("aim: Shift on a point 4 m ahead and the mouse raised 2 steps show the native route, a 5.0 m target and a free order",
+                product.AimActive && (float?)climb["preview"]["target"] == 5f && ((float?)climb["preview"]["routeMetres"] ?? 0f) > 2.5f
+                && (string)climb["preview"]["sequence"] == "ClimbThenMove" && (bool)climb["preview"]["allowed"] && ((string)climb["preview"]["label"] ?? "").Contains("free out of combat"), climb);
+            yield return CommitAim(a, p1, 53f, climb);
+            yield return WaitArrived(a, p1, 15f);
+            climb["arrived"] = Arrival(a, p1, 5f);
+            Check("aim: one click climbed A to 5.0 m and moved it along the route to the previewed point, with one native move order and the game's pointer held",
+                (bool)climb["arrived"]["atPoint"] && (bool)climb["arrived"]["atHeight"] && (int)climb["moveOrders"] == 1 && (bool)climb["capturedAtClick"], climb);
+
+            // 2. Move with a descent: aim back at the start, lower the target to 3 m.
+            Vector3 p0 = ObstacleAnalyzer.GetNearestNode(p1 - forward * 4f).clampedPosition;
+            var descend = new JObject();
+            record["moveDescend"] = descend;
+            yield return AimTo(a, p0, -53f, descend);
+            yield return CommitAim(a, p0, -53f, descend);
+            yield return WaitArrived(a, p0, 15f);
+            for (float w = 0f; w < 3f && product.AimDescentPending; w += 0.1f) yield return Seconds(0.1f);
+            yield return Seconds(1f);
+            descend["arrived"] = Arrival(a, p0, 3f);
+            Check("aim: a move with a descent arrived at the previewed point and then descended to 3.0 m",
+                (string)descend["preview"]["sequence"] == "MoveThenDescend" && (float?)descend["preview"]["target"] == 3f && (bool)descend["arrived"]["atPoint"] && (bool)descend["arrived"]["atHeight"], descend);
+
+            // 3. Vertical only: aim at A's own ground point and raise 3 steps.
+            var vertical = new JObject();
+            record["vertical"] = vertical;
+            Vector3 here = a.Position;
+            yield return AimTo(a, here, 93f, vertical);
+            yield return CommitAim(a, here, 93f, vertical);
+            yield return Seconds(2f);
+            vertical["arrived"] = Arrival(a, here, 6f);
+            Check("aim: Shift on A's own ground point and the mouse raised 3 steps changed only the height, to 6.0 m",
+                (string)vertical["preview"]["sequence"] == "VerticalOnly" && (bool)vertical["arrived"]["atPoint"] && (bool)vertical["arrived"]["atHeight"] && (int)vertical["moveOrders"] == 0, vertical);
+            yield return AimTo(a, a.Position, -93f, vertical, "backPreview");
+            yield return CommitAim(a, a.Position, -93f, vertical, "back");
+            yield return Seconds(2f);
+
+            // 4. Cancel: releasing Shift, then Escape, discard the preview; nothing changes.
+            var cancel = new JObject();
+            record["cancel"] = cancel;
+            long events = product.EventsRecorded;
+            int orders = MoveOrderCounter.Count;
+            Vector3 before = a.Position;
+            yield return AimTo(a, p1, 53f, cancel, "releasePreview");
+            yield return InjectFrames(3, false, AimPointerY + 53f, false, false, p1);
+            cancel["afterRelease"] = product.AimActive;
+            yield return AimTo(a, p1, 53f, cancel, "escapePreview");
+            yield return InjectFrames(1, true, AimPointerY + 53f, false, true, p1);
+            yield return InjectFrames(2, false, AimPointerY + 53f, false, false, p1);
+            cancel["afterEscape"] = product.AimActive;
+            yield return Seconds(0.5f);
+            cancel["eventsDuring"] = product.EventsRecorded - events;
+            cancel["ordersDuring"] = MoveOrderCounter.Count - orders;
+            cancel["moved"] = (a.Position - before).To2D().magnitude;
+            cancel["measuredAt3"] = ReachedStep(a, 3f);
+            Check("aim: releasing Shift and pressing Escape each discarded the preview; nothing moved, nothing was ordered, the height stayed 3.0 m",
+                !(bool)cancel["afterRelease"] && !(bool)cancel["afterEscape"] && (long)cancel["eventsDuring"] == 0 && (int)cancel["ordersDuring"] == 0
+                && (float)cancel["moved"] < 0.05f && (bool)cancel["measuredAt3"], cancel);
+
+            // 5. Interrupted: a move with a descent stopped after it starts skips the descent.
+            var interrupted = new JObject();
+            record["interrupted"] = interrupted;
+            Vector3 far = ObstacleAnalyzer.GetNearestNode(a.Position + forward * 6f).clampedPosition;
+            yield return AimTo(a, a.Position, 53f, interrupted, "raisePreview");
+            yield return CommitAim(a, a.Position, 53f, interrupted, "raise");
+            yield return Seconds(2f);
+            yield return AimTo(a, far, -53f, interrupted);
+            yield return CommitAim(a, far, -53f, interrupted);
+            yield return Seconds(0.6f);
+            a.Commands.InterruptAll();
+            yield return Seconds(2f);
+            interrupted["descentPending"] = product.AimDescentPending;
+            interrupted["lastOrder"] = product.AimLastOrder;
+            interrupted["measuredAt5"] = ReachedStep(a, 5f);
+            interrupted["fromTarget"] = (a.Position - far).To2D().magnitude;
+            Check("aim: a move with a descent interrupted after it started skipped the descent (A stayed at 5.0 m, away from the destination)",
+                (string)interrupted["preview"]["sequence"] == "MoveThenDescend" && !(bool)interrupted["descentPending"] && ((string)interrupted["lastOrder"] ?? "").Contains("interrupted")
+                && (bool)interrupted["measuredAt5"] && (float)interrupted["fromTarget"] > 0.6f, interrupted);
+            yield return AimTo(a, a.Position, -53f, interrupted, "lowerPreview");
+            yield return CommitAim(a, a.Position, -53f, interrupted, "lower");
+            yield return Seconds(2f);
+
+            // 6. Turn-based combat on A's turn, at 3 m.
+            var combat = new JObject();
+            record["combat"] = combat;
+            EnableTurnBased();
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, a.Position - forward * 4f);
+            if (enemy == null)
+            {
+                Check("aim combat setup: native turn-based combat on A's turn, at 3.0 m", false, combat);
+                yield break;
+            }
+
+            enemy.IsBrainActive = false;
+            RaiseHitPoints(enemy);
+            RaiseHitPoints(a);
+            StartCombat(enemy, a);
+            var wait = new JArray();
+            combat["turnBasedWait"] = wait;
+            yield return WaitForTurnBased(45f, wait);
+            TurnController turn = null;
+            for (int round = 0; round < 3 && turn?.Unit != a; round++)
+            {
+                TurnController seen = null;
+                yield return FlyerTurn(a, turn, t => seen = t);
+                if (seen != null) turn = seen;
+            }
+
+            Check("aim combat setup: native turn-based combat on A's turn, at 3.0 m", TurnBasedReady() && turn?.Unit == a && ReachedStep(a, 3f), combat);
+            if (turn?.Unit != a) yield break;
+            Select(a);
+            yield return Seconds(1f);
+            float speed = a.CurrentSpeedMps;
+            float remainingMetres = turn.GetRemainingTime() * speed;
+            combat["remainingMetres"] = remainingMetres;
+            // A destination about 3.5 m short of the movement left: the 6-step climb then exceeds it, a 1-step climb does not.
+            float ahead = Mathf.Clamp(remainingMetres - 3.5f, 2f, 15f);
+            combat["ahead"] = ahead;
+            Vector3 p2 = ObstacleAnalyzer.GetNearestNode(a.Position + forward * ahead).clampedPosition;
+            // A climb large enough that the route plus the climb exceeds the movement left (at most to the 9 m ceiling).
+            yield return AimTo(a, p2, 0f, combat, "routeOnly");
+            float route = (float?)combat["routeOnly"]["routeMetres"] ?? 4f;
+            int refusedSteps = Math.Max(1, Math.Min(6, (int)Math.Ceiling(remainingMetres - route) + 1));
+            float refusedPixels = 12f + 40f * (refusedSteps - 1) + 1f;
+            yield return InjectFrames(2, false, AimPointerY, false, false, p2);
+            yield return AimTo(a, p2, refusedPixels, combat, "refusedPreview");
+            yield return Shot("a02-preview-refused");
+            float beforeRefused = turn.GetRemainingTime();
+            yield return CommitAim(a, p2, refusedPixels, combat, "refused");
+            yield return Seconds(1f);
+            combat["afterRefused"] = new JObject
+            {
+                ["measuredAt3"] = ReachedStep(a, 3f), ["remaining"] = turn.GetRemainingTime(), ["lastOrder"] = product.AimLastOrder,
+            };
+            bool refusedOk = route + refusedSteps > remainingMetres && !(bool)combat["refusedPreview"]["allowed"] && ((string)combat["refusedPreview"]["label"] ?? "").Contains("not enough movement left")
+                && ((string)combat["afterRefused"]["lastOrder"] ?? "").Contains("not enough movement left") && (bool)combat["afterRefused"]["measuredAt3"]
+                && turn.GetRemainingTime() == beforeRefused && (int)combat["refused"]["moveOrders"] == 0;
+            Check("aim combat: a climb with a move beyond the movement left was shown refused with the reason, and the click refused it before either leg",
+                refusedOk, combat);
+
+            // Recovery: the same point with a climb of one metre, affordable; one click spends route plus climb once.
+            yield return InjectFrames(2, false, AimPointerY, false, false, p2);
+            yield return AimTo(a, p2, 13f, combat, "recoveredPreview");
+            float quoted = (float?)combat["recoveredPreview"]["costMetres"] ?? -1f;
+            float beforeRecovered = turn.GetRemainingTime();
+            Vector3 startRecovered = a.Position;
+            yield return CommitAim(a, p2, 13f, combat, "recovered");
+            yield return WaitArrived(a, p2, 15f);
+            yield return Seconds(1f);
+            float spentMetres = (beforeRecovered - turn.GetRemainingTime()) * speed;
+            float walked = (a.Position - startRecovered).To2D().magnitude;
+            combat["afterRecovered"] = new JObject
+            {
+                ["arrival"] = Arrival(a, p2, 4f), ["quotedMetres"] = quoted, ["spentMetres"] = spentMetres, ["walkedStraight"] = walked,
+                ["lastOrder"] = product.AimLastOrder,
+            };
+            Check("aim combat: lowering to an affordable plan and clicking climbed to 4.0 m, arrived at the point and spent the quoted movement once (route plus 1 m)",
+                (bool)combat["recoveredPreview"]["allowed"] && quoted > 1f && (bool)combat["afterRecovered"]["arrival"]["atPoint"] && (bool)combat["afterRecovered"]["arrival"]["atHeight"]
+                && Math.Abs(spentMetres - quoted) <= 0.35f, combat);
+
+            record["injectedFrames"] = product.AimInjectedFrames - injectedBefore;
+            record["gameFrames"] = product.AimGameFrames;
+            Check("aim: every gesture frame was an injected read of the product's own input (no physical mouse in this run)", product.AimInjectedFrames - injectedBefore > 50, record["injectedFrames"]);
+        }
+
+        /// <summary>The gesture's input for the given number of frames, injected one frame at a time.</summary>
+        private IEnumerator InjectFrames(int frames, bool modifier, float pointerY, bool confirm, bool cancel, Vector3 ground)
+        {
+            for (int i = 0; i < frames; i++)
+            {
+                product.AimInject(modifier, AimPointerX, pointerY, confirm, confirm, cancel, false, new[] { ground.x, ground.y, ground.z });
+                yield return null;
+            }
+        }
+
+        /// <summary>Shift down on the ground point, then the pointer moved by <paramref name="pixels"/>; the preview is recorded once the route is known.</summary>
+        private IEnumerator AimTo(UnitEntityData unit, Vector3 ground, float pixels, JObject into, string label = "preview")
+        {
+            yield return InjectFrames(2, false, AimPointerY, false, false, ground);
+            yield return InjectFrames(1, true, AimPointerY, false, false, ground);
+            for (int i = 0; i < 90 && product.AimActive && product.AimRouteMetres == null && (product.AimLabel ?? "").Contains("finding"); i++)
+                yield return InjectFrames(1, true, AimPointerY, false, false, ground);
+            yield return InjectFrames(10, true, AimPointerY + pixels, false, false, ground);
+            into[label] = new JObject
+            {
+                ["active"] = product.AimActive, ["target"] = product.AimTarget, ["routeMetres"] = product.AimRouteMetres, ["sequence"] = product.AimSequenceName,
+                ["costMetres"] = product.AimCostMetres, ["allowed"] = product.AimAllowed, ["label"] = product.AimLabel, ["capturing"] = product.AimCapturing,
+                ["ground"] = product.AimGround == null ? null : new JArray(product.AimGround),
+            };
+        }
+
+        /// <summary>The click while Shift is held, then Shift released; records move orders and whether the pointer was held.</summary>
+        private IEnumerator CommitAim(UnitEntityData unit, Vector3 ground, float pixels, JObject into, string label = "commit")
+        {
+            int orders = MoveOrderCounter.Count;
+            int committed = product.AimOrdersCommitted, refused = product.AimOrdersRefused;
+            bool captured = product.AimCapturing;
+            yield return InjectFrames(1, true, AimPointerY + pixels, true, false, ground);
+            bool capturedAfter = product.AimCapturing;
+            yield return InjectFrames(2, true, AimPointerY + pixels, false, false, ground);
+            yield return InjectFrames(2, false, AimPointerY + pixels, false, false, ground);
+            into["capturedAtClick"] = captured && capturedAfter;
+            into[label] = new JObject
+            {
+                ["committed"] = product.AimOrdersCommitted - committed, ["refused"] = product.AimOrdersRefused - refused, ["lastOrder"] = product.AimLastOrder,
+                ["capturedAtClick"] = captured && capturedAfter,
+            };
+            yield return Seconds(0.3f);
+            ((JObject)into[label])["moveOrders"] = MoveOrderCounter.Count - orders;
+            into["moveOrders"] = MoveOrderCounter.Count - orders;
+        }
+
+        private static IEnumerator WaitArrived(UnitEntityData unit, Vector3 point, float timeout)
+        {
+            for (float w = 0f; w < timeout; w += 0.1f)
+            {
+                if ((unit.Position - point).To2D().magnitude <= 0.6f && !unit.View.MovementAgent.IsReallyMoving) yield break;
+                yield return Seconds(0.1f);
+            }
+        }
+
+        private JObject Arrival(UnitEntityData unit, Vector3 point, float height) => new JObject
+        {
+            ["horizontalFromPoint"] = (unit.Position - point).To2D().magnitude,
+            ["atPoint"] = (unit.Position - point).To2D().magnitude <= 0.6f,
+            ["atHeight"] = ReachedStep(unit, height),
+            ["probe"] = NativeProbe.Unit(unit, product),
+        };
+    }
+}

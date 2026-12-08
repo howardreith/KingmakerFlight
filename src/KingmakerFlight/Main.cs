@@ -30,6 +30,8 @@ namespace KingmakerFlight
             Log("Ground hazard guard: " + GroundHazardGuard.Status + ".");
             WingsActionBar.Install(modEntry.Info.Id);
             Log("Wings action: " + WingsActionBar.Status + ".");
+            FlightAim.Install(modEntry.Info.Id);
+            Log("Flight aim: " + FlightAim.Status + ".");
             modEntry.OnToggle = OnToggle;
             modEntry.OnUnload = OnUnload;
             Enable(); // UMM also calls OnToggle(true) for an enabled mod; Enable is idempotent.
@@ -74,7 +76,9 @@ namespace KingmakerFlight
                     Log((hazardRemoved ? "Ground hazard guard " : "Unload refused: ground hazard guard ") + GroundHazardGuard.Status + ".");
                     bool wingsRemoved = WingsActionBar.Remove();
                     Log((wingsRemoved ? "Wings action " : "Unload refused: Wings action ") + WingsActionBar.Status + ".");
-                    return removed && guardRemoved && hazardRemoved && wingsRemoved;
+                    bool aimRemoved = FlightAim.Remove();
+                    Log((aimRemoved ? "Flight aim " : "Unload refused: Flight aim ") + FlightAim.Status + ".");
+                    return removed && guardRemoved && hazardRemoved && wingsRemoved && aimRemoved;
                 });
             return done;
         }
@@ -89,7 +93,7 @@ namespace KingmakerFlight
                 EventBus.Subscribe(areaWatcher);
             }
 
-            Log("Flight enabled; altitude " + Limits.Minimum + "-" + Limits.Maximum + " m; the Wings icon takes off and lands; PageUp take off/climb, PageDown descend, End land (out of combat).");
+            Log("Flight enabled; altitude " + Limits.Minimum + "-" + Limits.Maximum + " m; the Wings icon takes off and lands; hold Shift to aim a move and height; PageUp take off/climb, PageDown descend, End land (out of combat).");
         }
 
         private static void Disable(ReleaseReason reason)

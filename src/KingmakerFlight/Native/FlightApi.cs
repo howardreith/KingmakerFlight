@@ -74,6 +74,8 @@ namespace KingmakerFlight.Native
             catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
             try { WingsActionBar.CancelAll(); }
             catch (Exception exception) { Main.Log("Wings action could not cancel: " + exception.Message); }
+            try { FlightAim.Reset(); }
+            catch (Exception exception) { Main.Log("Flight aim could not reset: " + exception.Message); }
             return ReleaseAll(reason);
         }
 
@@ -253,6 +255,53 @@ namespace KingmakerFlight.Native
 
         private static Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility WingsToggle(UnitEntityData unit) =>
             unit == null ? null : System.Linq.Enumerable.FirstOrDefault(unit.Descriptor.ActivatableAbilities.Enumerable, a => WingsActionBar.SourceOf(a) != null);
+
+        /// <summary>Whether the mouse aim is installed (the pointer hold while aiming).</summary>
+        public static bool AimReady => FlightAim.Ready;
+
+        public static string AimStatus => FlightAim.Status;
+
+        /// <summary>
+        /// Native tests: the mouse gesture's input for the next frame, injected instead of the game's input (labelled; the
+        /// frames read each way are counted).
+        /// </summary>
+        public static void AimInject(bool modifierHeld, float pointerX, float pointerY, bool confirmPressed, bool confirmHeld, bool cancelPressed, bool overUi, float[] ground) =>
+            FlightAim.Inject(new FlightAim.AimInput
+            {
+                ModifierHeld = modifierHeld, Pointer = new Vector2(pointerX, pointerY), ConfirmPressed = confirmPressed, ConfirmHeld = confirmHeld,
+                CancelPressed = cancelPressed, OverUi = overUi, Ground = ground == null ? (Vector3?)null : new Vector3(ground[0], ground[1], ground[2]),
+            });
+
+        public static int AimInjectedFrames => FlightAim.InjectedFrames;
+
+        public static int AimGameFrames => FlightAim.GameFrames;
+
+        /// <summary>The preview now: active, target height, route metres (null until the route is known), ground point, sequence, cost, allowed, label.</summary>
+        public static bool AimActive => FlightAim.Current != null;
+
+        public static float? AimTarget => FlightAim.PreviewTarget;
+
+        public static float? AimRouteMetres => FlightAim.PreviewRouteMetres;
+
+        public static float[] AimGround => FlightAim.PreviewGround.HasValue ? new[] { FlightAim.PreviewGround.Value.x, FlightAim.PreviewGround.Value.y, FlightAim.PreviewGround.Value.z } : null;
+
+        public static string AimSequenceName => FlightAim.PreviewSequence;
+
+        public static float? AimCostMetres => FlightAim.PreviewCostMetres;
+
+        public static bool AimAllowed => FlightAim.PreviewAllowed;
+
+        public static string AimLabel => FlightAim.PreviewLabel;
+
+        public static bool AimCapturing => FlightAim.Capturing;
+
+        public static bool AimDescentPending => FlightAim.DescentPending;
+
+        public static string AimLastOrder => FlightAim.LastOrder;
+
+        public static int AimOrdersCommitted => FlightAim.OrdersCommitted;
+
+        public static int AimOrdersRefused => FlightAim.OrdersRefused;
 
         /// <summary>Whether Flight holds the unit airborne now.</summary>
         internal static bool IsHeldAirborne(UnitEntityData unit) => unit != null && (Controller?.IsAirborne(unit.UniqueId) ?? false);
@@ -770,6 +819,8 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Gamepad flight controls failed: " + exception.Message); }
                 try { WingsActionBar.Tick(); }
                 catch (Exception exception) { Main.Log("Wings action failed: " + exception.Message); }
+                try { FlightAim.Poll(); }
+                catch (Exception exception) { Main.Log("Flight aim failed: " + exception.Message); FlightAim.Clear(null); }
             }
 
             private void OnDestroy()
@@ -789,6 +840,8 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Flight readout failed: " + exception.Message); }
                 try { WingsActionBar.Draw(); }
                 catch (Exception exception) { Main.Log("Wings hint failed: " + exception.Message); }
+                try { FlightAim.DrawGui(); }
+                catch (Exception exception) { Main.Log("Flight aim display failed: " + exception.Message); }
             }
         }
     }

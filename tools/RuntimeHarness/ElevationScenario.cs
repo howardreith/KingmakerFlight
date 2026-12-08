@@ -225,6 +225,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s05-aim")
+            {
+                yield return Aim(flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s05-toolbar")
             {
                 yield return Toolbar(flyer, ally);

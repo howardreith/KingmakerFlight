@@ -265,6 +265,43 @@ namespace KingmakerFlight.RuntimeHarness
 
         public bool WingsTakeoffPending(UnitEntityData unit) => (bool)Call("WingsTakeoffPending", unit);
 
+        public bool AimReady => (bool)api.GetProperty("AimReady").GetValue(null, null);
+
+        public string AimStatus => (string)api.GetProperty("AimStatus").GetValue(null, null);
+
+        public void AimInject(bool modifier, float x, float y, bool confirmPressed, bool confirmHeld, bool cancel, bool overUi, float[] ground) =>
+            Call("AimInject", modifier, x, y, confirmPressed, confirmHeld, cancel, overUi, ground);
+
+        public int AimInjectedFrames => (int)api.GetProperty("AimInjectedFrames").GetValue(null, null);
+
+        public int AimGameFrames => (int)api.GetProperty("AimGameFrames").GetValue(null, null);
+
+        public bool AimActive => (bool)api.GetProperty("AimActive").GetValue(null, null);
+
+        public float? AimTarget => (float?)api.GetProperty("AimTarget").GetValue(null, null);
+
+        public float? AimRouteMetres => (float?)api.GetProperty("AimRouteMetres").GetValue(null, null);
+
+        public float[] AimGround => (float[])api.GetProperty("AimGround").GetValue(null, null);
+
+        public string AimSequenceName => (string)api.GetProperty("AimSequenceName").GetValue(null, null);
+
+        public float? AimCostMetres => (float?)api.GetProperty("AimCostMetres").GetValue(null, null);
+
+        public bool AimAllowed => (bool)api.GetProperty("AimAllowed").GetValue(null, null);
+
+        public string AimLabel => (string)api.GetProperty("AimLabel").GetValue(null, null);
+
+        public bool AimCapturing => (bool)api.GetProperty("AimCapturing").GetValue(null, null);
+
+        public bool AimDescentPending => (bool)api.GetProperty("AimDescentPending").GetValue(null, null);
+
+        public string AimLastOrder => (string)api.GetProperty("AimLastOrder").GetValue(null, null);
+
+        public int AimOrdersCommitted => (int)api.GetProperty("AimOrdersCommitted").GetValue(null, null);
+
+        public int AimOrdersRefused => (int)api.GetProperty("AimOrdersRefused").GetValue(null, null);
+
         /// <summary>Whether the product offers its own source diagnosis (absent before S05-1).</summary>
         public bool HasSourceDiagnosis => api.GetMethod("SourceDiagnosis", BindingFlags.Public | BindingFlags.Static) != null;
 

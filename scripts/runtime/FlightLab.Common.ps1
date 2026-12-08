@@ -1877,6 +1877,21 @@ $script:RequiredChecks = @{
         'hover unload: a controlled landing (the probe''s known rotations as the stance''s base, no animator rewriting the legs) released the stance' = 1
         'hover unload: the product''s unload, with no animation tick after the stance was applied' = 1
     }
+    's05-aim-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'aim setup: the mouse aim is installed and A is airborne at 3.0 m on its Wings' = 1
+        'aim: Shift on a point 4 m ahead and the mouse raised 2 steps show the native route' = 1
+        'aim: one click climbed A to 5.0 m and moved it along the route to the previewed point' = 1
+        'aim: a move with a descent arrived at the previewed point and then descended to 3.0 m' = 1
+        'aim: Shift on A''s own ground point and the mouse raised 3 steps changed only the height' = 1
+        'aim: releasing Shift and pressing Escape each discarded the preview' = 1
+        'aim: a move with a descent interrupted after it started skipped the descent' = 1
+        'aim combat setup: native turn-based combat on A''s turn, at 3.0 m' = 1
+        'aim combat: a climb with a move beyond the movement left was shown refused with the reason' = 1
+        'aim combat: lowering to an affordable plan and clicking climbed to 4.0 m' = 1
+        'aim: every gesture frame was an injected read of the product''s own input' = 1
+    }
     's05-toolbar-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
