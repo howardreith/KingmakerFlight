@@ -6,6 +6,8 @@ using Kingmaker;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes;
 using Kingmaker.Controllers;
+using Kingmaker.Controllers.Combat;
+using Kingmaker.Designers;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.PubSubSystem;
 using Kingmaker.RuleSystem;
@@ -169,9 +171,12 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Hazard(a, b, b, hazard);
             hazard["aImmunities"] = Immunities(a);
             hazard["bImmunities"] = Immunities(b);
+            hazard["aMembership"] = MembershipProbe(hazardArea, a);
+            hazard["bMembership"] = MembershipProbe(hazardArea, b);
             Outcome(a, "land", hazard, "landA");
             yield return Seconds(3f);
             hazard["aInsideAfterLanding"] = hazardArea != null && hazardArea.UnitsInside.Contains(a);
+            hazard["aMembershipAfterLanding"] = MembershipProbe(hazardArea, a);
             hazard["aHazardSavesAfterLanding"] = HazardSaves(a.UniqueId, hazard["blueprintGuid"]);
             hazard["aBuffsAfterLanding"] = new JArray(a.Buffs.Enumerable.Select(x => x.Blueprint.name));
             Check("stack: Grease holds grounded B and not A at 3 m, and holds A once it lands (membership, apart from saves and immunities)",
@@ -213,11 +218,45 @@ namespace KingmakerFlight.RuntimeHarness
             return ScenarioChecks.Grounded(F(o["flyHeight"]), F(o["entityAboveSurface"])) && !product.OwnedAltitude(unit).HasValue;
         }
 
-        /// <summary>The target's AC against the attacker's melee attack, by the game's own rule (null if it throws).</summary>
+        /// <summary>
+        /// The target's AC against the attacker's melee weapon attack, from the game's own attack roll (its AC rule and the
+        /// attack-roll bonuses, such as the vanilla Wings dodge bonus, both apply); null if it cannot be made.
+        /// </summary>
         private static int? MeleeAC(UnitEntityData attacker, UnitEntityData target)
         {
-            try { return Rulebook.Trigger(new RuleCalculateAC(attacker, target, AttackType.Melee)).TargetAC; }
-            catch (Exception) { return null; }
+            try
+            {
+                Kingmaker.Items.ItemEntityWeapon weapon = attacker.GetThreatHand()?.Weapon;
+                if (weapon == null) return null;
+                var roll = new RuleAttackRoll(attacker, target, weapon, 0) { SuspendCombatLog = true };
+                return Rulebook.Trigger(roll).TargetAC;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>The engine's membership question for one unit (with Flight's guard), and the unit's spell immunity to the area's context.</summary>
+        private static JObject MembershipProbe(AreaEffectEntityData area, UnitEntityData unit)
+        {
+            var json = new JObject();
+            if (area == null || unit == null) return json;
+            try
+            {
+                json["inside"] = area.UnitsInside.Contains(unit);
+                System.Reflection.MethodInfo should = typeof(AreaEffectEntityData).GetMethod("ShouldUnitBeInside", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+                json["shouldBeInside"] = should == null ? null : (bool?)should.Invoke(area, new object[] { unit });
+                json["spellImmune"] = unit.Get<UnitPartSpellResistance>()?.IsImmune(area.Context);
+                json["areaDescriptor"] = area.Blueprint?.ComponentsArray.OfType<Kingmaker.Blueprints.Classes.Spells.SpellDescriptorComponent>().FirstOrDefault()?.Descriptor.Value.ToString();
+                json["contextDescriptor"] = area.Context?.SpellDescriptor.ToString();
+            }
+            catch (Exception exception)
+            {
+                json["error"] = exception.GetType().Name + ": " + exception.Message;
+            }
+
+            return json;
         }
 
         /// <summary>The unit's facts that grant immunities relevant to Grease (names only).</summary>
