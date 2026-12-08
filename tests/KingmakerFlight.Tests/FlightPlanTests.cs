@@ -218,6 +218,43 @@ namespace KingmakerFlight.Tests
             Assert.Equal(1, body.Placements - 1, "placed once on the ground, without writing again");
         }
 
+        /// <summary>
+        /// A paid landing whose restore took effect (charge settled) and whose placement failed while a disable was queued:
+        /// the queued pass finishes the record, and the landing is reported by how that pass ended (Codex rounds 8 and 9).
+        /// </summary>
+        private static ControlResult LandWithQueuedPass(bool foreignWriteInGap, out FakeBudget budget, out FakeBody body)
+        {
+            FlightControls controls = NewControls();
+            body = new FakeBody("valerie");
+            budget = new FakeBudget { Remaining = 6f, Speed = 3f };
+            Assert.True(controls.ExecuteTo(body, 3f, Out()).Accepted, "takeoff");
+            FakeBody flyer = body;
+            flyer.FailPlacements = 1;
+            flyer.AfterFailedPlacement = () =>
+            {
+                controls.Controller.ReleaseAll(ReleaseReason.Disabled); // queued: the landing's command is running
+                if (foreignWriteInGap) flyer.ForeignWrite(2f);
+            };
+            ControlResult land = controls.ExecuteTo(body, null, Turn(budget));
+            Assert.True(controls.Controller.Find("valerie") == null, "the queued pass finished the record");
+            return land;
+        }
+
+        public static void ALandingFinishedByAQueuedPassIsReportedByHowThatPassEnded()
+        {
+            ControlResult restored = LandWithQueuedPass(false, out FakeBudget paid, out FakeBody grounded);
+            Assert.True(restored.Accepted && !restored.Pending && restored.Refusal == null, "restored by the queued pass: the landing completed: " + restored);
+            Assert.Near(0f, grounded.NativeHeight, "grounded");
+            Assert.Equal(1, paid.Spent.Count, "paid once");
+            Assert.Near(1f, restored.SpentSeconds, "the landing's cost reported as spent");
+
+            ControlResult yielded = LandWithQueuedPass(true, out FakeBudget charged, out FakeBody taken);
+            Assert.Equal(FlightController.AnotherEffectEnded, yielded.Refusal, "yielded to another writer by the queued pass: another effect, not landed: " + yielded);
+            Assert.Near(2f, taken.NativeHeight, "the other writer's height is left as it is");
+            Assert.Equal(1, charged.Spent.Count, "the restore took effect on this turn and was paid");
+            Assert.Near(1f, yielded.SpentSeconds, "the movement already spent is reported as spent");
+        }
+
         public static void ASourceWithoutADisplayNameIsMadeReadable()
         {
             Assert.Equal("Wings Draconic Red", FlightPanelText.Readable("BuffWingsDraconicRed"), "blueprint name");

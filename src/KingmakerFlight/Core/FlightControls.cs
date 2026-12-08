@@ -209,6 +209,7 @@ namespace KingmakerFlight.Core
                     charge = new DescentCharge(context.Budget, body.Id, CombatMovement.CostSeconds(current.Value, speed));
                 }
 
+                FlightRecord landing = Controller.Find(body.Id);
                 bool done = Controller.Land(body, charge, out string freeRelease);
                 // The source had ended, or Flight was disabled: the landing is a free release (finishing now or on later
                 // frames), never reported as a charged or pending paid landing.
@@ -225,9 +226,12 @@ namespace KingmakerFlight.Core
                 // is and ends Flight's control.
                 FlightRecord pending = Controller.Find(body.Id);
                 if (pending != null) return new ControlResult(action, null, pending.Altitude, current, spent, mode, true, charge);
-                // A settled charge means Flight's own ground store took effect: the record finished on a release pass queued
-                // during this landing (Codex round 8), so the landing completed and was paid; it is not another effect.
-                if (charge != null && charge.State == DescentChargeState.Settled) return new ControlResult(action, null, null, current, charge.SpentSeconds, mode, false, charge);
+                // The record finished on a release pass queued during this landing (Codex round 8): reported by how that pass
+                // ended (Codex round 9), not by the charge. Restored by Flight: the landing completed (and was paid if the
+                // restore took effect on this turn). Yielded to another writer: another effect, with any movement already
+                // spent reported as spent.
+                spent = charge?.SpentSeconds ?? 0f;
+                if (landing != null && landing.RestoredByFlight == true) return new ControlResult(action, null, null, current, spent, mode, false, charge);
                 return new ControlResult(action, EndedByAnotherEffect, null, current, spent, mode, false, charge);
             }
 

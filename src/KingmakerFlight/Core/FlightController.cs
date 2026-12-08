@@ -139,6 +139,13 @@ namespace KingmakerFlight.Core
         /// <summary>A write or placement of this controller failed; the unit is released as a fault.</summary>
         public bool Faulted { get; internal set; }
 
+        /// <summary>
+        /// How the record's release finished (Codex round 9): true when this controller restored the carrier and placed
+        /// the unit, false when it yielded to another writer or the entity went, null while unfinished or when the record
+        /// was removed without a release. Set once, by whichever release pass finished it (a queued pass included).
+        /// </summary>
+        public bool? RestoredByFlight { get; internal set; }
+
         /// <summary>Set once a release has begun; the record stays until the carrier and placement are both restored.</summary>
         public ReleaseReason? Releasing { get; internal set; }
 
@@ -985,6 +992,13 @@ namespace KingmakerFlight.Core
         /// <param name="carrierRead">The carrier value the caller has just read inside the same command (a landing), used
         /// instead of reading it again; null reads it here.</param>
         private ReleaseOutcome Release(FlightRecord record, ReleaseReason reason, float? carrierRead = null)
+        {
+            ReleaseOutcome outcome = ReleaseOnce(record, reason, carrierRead);
+            if (outcome != ReleaseOutcome.Pending && !record.RestoredByFlight.HasValue) record.RestoredByFlight = outcome == ReleaseOutcome.Restored;
+            return outcome;
+        }
+
+        private ReleaseOutcome ReleaseOnce(FlightRecord record, ReleaseReason reason, float? carrierRead)
         {
             bool first = !record.Releasing.HasValue;
             record.Releasing = reason;
