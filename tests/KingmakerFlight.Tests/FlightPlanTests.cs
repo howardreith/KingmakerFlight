@@ -401,6 +401,50 @@ namespace KingmakerFlight.Tests
             Assert.Equal(0, budget.Spent.Count, "still nothing charged");
         }
 
+        public static void ADirectDisableOfAnUnstoredPaidLandingChargesNothing()
+        {
+            // Codex round 13: the paid landing's ground write throws before storing; Flight is then disabled directly.
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f };
+            Assert.True(controls.ExecuteTo(body, 3f, Out()).Accepted, "takeoff");
+            body.FailWrites = 1;
+            ControlResult land = controls.ExecuteTo(body, null, Turn(budget));
+            Assert.True(land.Pending, "the landing is pending: " + land);
+            controls.Controller.ReleaseAll(ReleaseReason.Disabled);
+            for (int frame = 0; frame < 5 && controls.Controller.Find("valerie") != null; frame++) controls.Controller.Tick();
+            Assert.True(controls.Controller.Find("valerie") == null, "released");
+            Assert.Near(0f, body.NativeHeight, "grounded");
+            Assert.Equal(0, budget.Spent.Count, "the disable's release charged nothing");
+        }
+
+        public static void AReleaseRequestedDuringTheQueuedPassIsNotLeftArmed()
+        {
+            // Codex round 13: a placement callback in the queued pass releases again; afterwards a takeoff is not refused.
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f };
+            Assert.True(controls.ExecuteTo(body, 3f, Out()).Accepted, "takeoff");
+            bool again = false;
+            body.BeforeSetterStore = () =>
+            {
+                controls.Controller.ReleaseAll(ReleaseReason.Disabled);
+                again = true;
+            };
+            body.FailWrites = 1;
+            body.OnPlace = () =>
+            {
+                if (!again) return;
+                again = false;
+                controls.Controller.ReleaseAll(ReleaseReason.Unloaded);
+            };
+            controls.ExecuteTo(body, null, Turn(budget));
+            Assert.True(controls.Controller.Find("valerie") == null, "the queued pass finished the record");
+            body.OnPlace = null;
+            ControlResult takeoff = controls.ExecuteTo(body, 3f, Out());
+            Assert.True(takeoff.Accepted, "a later takeoff is not refused by a stale release request: " + takeoff);
+        }
+
         public static void ASourceWithoutADisplayNameIsMadeReadable()
         {
             Assert.Equal("Wings Draconic Red", FlightPanelText.Readable("BuffWingsDraconicRed"), "blueprint name");
