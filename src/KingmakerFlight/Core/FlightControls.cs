@@ -225,6 +225,9 @@ namespace KingmakerFlight.Core
                 // is and ends Flight's control.
                 FlightRecord pending = Controller.Find(body.Id);
                 if (pending != null) return new ControlResult(action, null, pending.Altitude, current, spent, mode, true, charge);
+                // A settled charge means Flight's own ground store took effect: the record finished on a release pass queued
+                // during this landing (Codex round 8), so the landing completed and was paid; it is not another effect.
+                if (charge != null && charge.State == DescentChargeState.Settled) return new ControlResult(action, null, null, current, charge.SpentSeconds, mode, false, charge);
                 return new ControlResult(action, EndedByAnotherEffect, null, current, spent, mode, false, charge);
             }
 
