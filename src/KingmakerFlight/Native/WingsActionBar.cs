@@ -74,6 +74,14 @@ namespace KingmakerFlight.Native
             }
             catch (Exception exception)
             {
+                // A failure part-way leaves no patch of Flight's behind (the click would otherwise be Flight's while the
+                // action reports itself unavailable).
+                foreach (MethodInfo method in new[] { onClick, isActive, onHover, onPointerDown })
+                {
+                    try { if (method != null) harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id); }
+                    catch (Exception) { }
+                }
+
                 lifecycle.InstallFailed("installation failed: " + exception.GetType().Name + ": " + exception.Message);
             }
         }
@@ -169,12 +177,13 @@ namespace KingmakerFlight.Native
             }
         }
 
-        private static void HoverPostfix(MechanicActionBarSlotActivableAbility __instance, bool isHover)
+        // The game names OnHover's parameter "state" (run 20261208T231632Z: Harmony matches it by name).
+        private static void HoverPostfix(MechanicActionBarSlotActivableAbility __instance, bool state)
         {
             try
             {
                 if (SourceOf(__instance?.ActivatableAbility) == null) return;
-                if (isHover)
+                if (state)
                 {
                     hoveredUnit = __instance.Unit;
                     hoveredAbility = __instance.ActivatableAbility;
