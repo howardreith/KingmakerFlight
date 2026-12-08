@@ -13,8 +13,8 @@ closes that gap. It takes about twenty minutes.
   Flight. It carries #9's panel, so the separate mouse check (`MOUSE-PLAYTEST.md`) uses the same build.
 - **Controller:** an Xbox or PlayStation controller, connected before the game starts.
 - **Game:** the controller setting is on Gamepad, and the console-style UI shows.
-- **Party:** one character with an activatable Wings ability (the Red Draconic Wings is the qualified one), outdoors,
-  out of combat, with turn-based combat enabled in the options.
+- **Party:** two characters with an activatable Wings ability (the Red Draconic Wings is the qualified one); call them
+  A, the one the steps fly, and B. Outdoors, out of combat, with turn-based combat enabled in the options.
 - **Hands:** keyboard and mouse untouched from here on. If you need either, the test stops there; write down where.
 
 ## Steps
@@ -43,9 +43,14 @@ Write down what the panel's last line says at each step, and anything unexpected
      to "Hold D-pad right: flight controls".
    - **Let go of D-pad right:** whatever the tap did in step 2 must not happen now.
    - **Tap again:** tap D-pad right briefly once more. The step 2 action happens again, showing normal input is back.
-   - **Forced close while holding:** hold D-pad right until flight mode opens. Keep holding and select another
-     character with the game's controls. Flight mode closes at once, and nothing Flight does acts on the new character.
-     Let go of D-pad right: whatever the tap did in step 2 must not happen now. Select the Wings character again.
+   - **Switch character while holding:** turn B's Wings on too, then select A alone again. Hold D-pad right until flight
+     mode opens on A. Keep holding, and select B alone with the game's controls. The panel must stay visible, its title
+     must change from A's name to B's, and flight mode must close (the hint returns to "Hold D-pad right: flight
+     controls"); nothing Flight does acts on B. Let go of D-pad right: whatever the tap did in step 2 must not happen now
+     (or "not observable"). If the game's own selection controls close flight mode before the panel's name changes, or
+     cannot be used while D-pad right is held, write "character switch unobserved" and what happened. A character
+     without Wings would only hide the panel, which the native run already covers, so use B. Then turn B's Wings off
+     and select A alone again.
    - **Rejected destination:** with the game's own controls, point at a spot the game refuses as a destination (inside
      a rock or building, or across a cliff the cursor marks as unreachable) and confirm it. The game refuses it, and
      the character does not move. Write down what the game showed.
