@@ -153,6 +153,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (request.Scenario == "s05-source-stack")
+            {
+                yield return SourceStack(flyer, ally);
+                yield break;
+            }
+
             if (request.Scenario == "s05-source-diagnose")
             {
                 yield return SourceDiagnose(flyer, ally);

@@ -1839,6 +1839,19 @@ $script:RequiredChecks = @{
         'hover unload: a controlled landing (the probe''s known rotations as the stance''s base, no animator rewriting the legs) released the stance' = 1
         'hover unload: the product''s unload, with no animation tick after the stance was applied' = 1
     }
+    's05-source-stack' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'stack setup: A and B each have active Wings the product recognizes' = 1
+        'stack: A took off to 3 m on its Wings through the player controls' = 1
+        'airborne move: a native move order travelled at the carrier height' = 1
+        'stack: B took off and landed on its own while A stayed at 3 m' = 1
+        'stack: an unrelated Wings buff does not start flight' = 1
+        'stack: B''s own Wings, suppressed by the game, do not start flight' = 1
+        'stack: losing A''s Wings landed A alone, and B stayed at 3 m' = 1
+        'stack: Grease holds grounded B and not A at 3 m, and holds A once it lands' = 1
+        'stack: the Wings AC bonus against a wingless attacker''s melee applies once' = 1
+        'stack: after the scenario both characters are grounded and nothing is held' = 1
+    }
     's05-source-diagnose' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'diagnose: the loaded mod stack and the product''s source resolution were recorded' = 1
