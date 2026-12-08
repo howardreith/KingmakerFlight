@@ -22,7 +22,7 @@ namespace KingmakerFlight.RuntimeHarness
     {
         private Kingmaker.Game.ControllerModeType? controllerModeBefore;
 
-        private IEnumerator GamepadProbe(UnitEntityData flyer)
+        private IEnumerator GamepadProbe(UnitEntityData flyer, UnitEntityData ally)
         {
             var probe = new JObject();
             stages.Add(new JObject { ["label"] = "gamepad-probe", ["probe"] = probe });
@@ -44,6 +44,14 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(2f);
             probe["gamepadModeLater"] = InputState();
             yield return Shot("03-gamepad-mode-later");
+
+            // Run 20261208T034015Z: a runtime switch loads no gamepad layer (no base layer, none pushed). The console UI is
+            // tried by loading an area in gamepad mode: the qualified open area through the game's own transition.
+            yield return EnterOpenArea(flyer, ally, false);
+            yield return Seconds(3f);
+            probe["afterAreaLoadInGamepadMode"] = InputState();
+            probe["openAreaEntered"] = openSpot.HasValue;
+            yield return Shot("04-gamepad-mode-after-area-load");
 
             // Does a pushed layer displace the base layer's bindings, as Flight's mode relies on? An empty layer is pushed,
             // the stack recorded, and popped.
@@ -72,6 +80,8 @@ namespace KingmakerFlight.RuntimeHarness
                     ["modeBefore"] = controllerModeBefore.ToString(),
                     ["gamepadModeTook"] = (string)probe["gamepadMode"]["controllerMode"],
                     ["layersInGamepadMode"] = probe["gamepadMode"]["layers"] is JArray layers ? layers.Count : 0,
+                    ["layersAfterAreaLoadInGamepadMode"] = probe["afterAreaLoadInGamepadMode"]?["layers"] is JArray loaded ? loaded.Count : 0,
+                    ["openAreaEntered"] = probe["openAreaEntered"],
                 });
         }
 

@@ -51,12 +51,15 @@ namespace KingmakerFlight.Native
         /// <summary>Gamepad presses handled, oldest first: source, button, panel action (diagnostics for native tests).</summary>
         internal static readonly List<string> Handled = new List<string>();
 
-        /// <summary>The game is in its gamepad mode and its gamepad input exists.</summary>
+        /// <summary>
+        /// The game is in its gamepad mode with its gamepad input layers loaded. A runtime switch to gamepad mode loads no
+        /// layer until an area loads (run 20261208T034015Z); until then the game itself has no gamepad play.
+        /// </summary>
         internal static bool Available
         {
             get
             {
-                try { return Game.Instance != null && Game.Instance.IsControllerGamepad && GamePad.HasInstance; }
+                try { return Game.Instance != null && Game.Instance.IsControllerGamepad && GamePad.HasInstance && GamePad.Instance.BaseLayer != null; }
                 catch (Exception) { return false; }
             }
         }

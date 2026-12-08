@@ -58,14 +58,15 @@ namespace KingmakerFlight.RuntimeHarness
             pad["injection"] = new JObject { ["tier"] = VirtualPad.Tier, ["error"] = padInjectionError };
             pad["physicalJoysticks"] = PhysicalJoysticks();
 
-            // 1. The game's gamepad mode, the flyer selected and given its Wings.
-            Kingmaker.Game.ControllerModeType modeBefore = Game.Instance.ControllerMode;
-            scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreControllerMode", () =>
-            {
-                if (Game.Instance.ControllerMode != modeBefore) Game.Instance.ControllerMode = modeBefore;
-            }));
-            Game.Instance.ControllerMode = Kingmaker.Game.ControllerModeType.Gamepad;
+            // 1. The game's gamepad mode (switched before the area loaded), its gameplay input layers loaded, the flyer
+            // selected and given its Wings. Without a loaded gamepad layer nothing here would be the game's gamepad play
+            // (Codex gamepad round 1): the scenario stops.
             yield return Seconds(2f);
+            JObject input = InputState();
+            pad["inputAfterAreaLoad"] = input;
+            bool layersLoaded = GamePad.HasInstance && GamePad.Instance.BaseLayer != null;
+            Check("gamepad setup: the game is in gamepad mode with its gameplay input layers loaded", Game.Instance.IsControllerGamepad && layersLoaded, input);
+            if (!layersLoaded) yield break;
             Game.Instance.UI.SelectionManager.SelectUnit(flyer.View, true, true, false);
             Focus(flyer);
             yield return Seconds(1f);
@@ -265,6 +266,20 @@ namespace KingmakerFlight.RuntimeHarness
                 });
             Check("gamepad: no gamepad press dispatched a move order or moved the flyer",
                 padPresses.Count >= 12 && padPresses.All(p => (int)p["moveOrders"] == 0 && (float)p["moved"] < 0.05f), new JObject { ["moveOrders"] = padPresses.Sum(p => (int)p["moveOrders"]) });
+        }
+
+        private Kingmaker.Game.ControllerModeType? gamepadModeBefore;
+
+        /// <summary>Switches the isolated copy to the game's gamepad mode, restored at cleanup.</summary>
+        private void EnterGamepadMode()
+        {
+            if (gamepadModeBefore.HasValue) return;
+            gamepadModeBefore = Game.Instance.ControllerMode;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreControllerMode", () =>
+            {
+                if (Game.Instance.ControllerMode != gamepadModeBefore.Value) Game.Instance.ControllerMode = gamepadModeBefore.Value;
+            }));
+            Game.Instance.ControllerMode = Kingmaker.Game.ControllerModeType.Gamepad;
         }
 
         /// <summary>Grants the vanilla Red Wings feature (removed at cleanup) and returns its activatable ability.</summary>

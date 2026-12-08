@@ -1781,6 +1781,7 @@ $script:RequiredChecks = @{
     's04-gamepad-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'gamepad setup: the game is in gamepad mode with its gameplay input layers loaded' = 1
         'gamepad: in the game''s gamepad mode the panel shows the selected flyer with its Wings and names the open button' = 1
         'gamepad: the open button opened flight mode, which took the game''s input (Flight''s layer current) and changed nothing' = 1
         'gamepad: D-pad up planned a free takeoff to 3.0 m and Confirm took off to it' = 1
