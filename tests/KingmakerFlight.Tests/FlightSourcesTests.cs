@@ -62,5 +62,51 @@ namespace KingmakerFlight.Tests
             duplicated.Add(duplicated[1]);
             Assert.True(FlightSources.Mismatch(Red, "BuffWingsDraconicRed", "BlueprintBuff", duplicated) != null, "a duplicated component");
         }
+
+        private static List<string> CotwGraph() => new List<string>(FlightSources.CallOfTheWildWingsGraph);
+
+        public static void CallOfTheWildsRewrittenWingsGraphIsAVerifiedVariant()
+        {
+            // Run 20261208T221924Z: with Call of the Wild 1.14.4c-2.1 every Wings buff has this graph, and the pre-fix build
+            // refused every takeoff with "no flight source".
+            Assert.Null(FlightSources.Mismatch(Red, "BuffWingsDraconicRed", "BlueprintBuff", CotwGraph()), "Call of the Wild's graph");
+            Assert.Equal(FlightSources.CallOfTheWild, FlightSources.VariantOf(CotwGraph()), "named as Call of the Wild's");
+            Assert.Equal(FlightSources.Vanilla, FlightSources.VariantOf(Graph()), "the vanilla graph is still recognized");
+            List<string> reordered = CotwGraph();
+            reordered.Reverse();
+            Assert.Null(FlightSources.Mismatch(Red, "BuffWingsDraconicRed", "BlueprintBuff", reordered), "component order does not matter");
+            Assert.Equal(7, FlightSources.CallOfTheWildWingsGraph.Count, "two vanilla immunities and the Airborne feature's five");
+            Assert.Equal(5, FlightSources.CallOfTheWildAirborneComponents, "the appended Airborne components");
+        }
+
+        public static void AnyOtherChangeToCallOfTheWildsGraphIsNotASource()
+        {
+            List<string> doubled = CotwGraph();
+            doubled.Add(FlightSources.WingsGraph[0]);
+            Assert.True(FlightSources.Mismatch(Red, "BuffWingsDraconicRed", "BlueprintBuff", doubled) != null, "the vanilla dodge bonus kept beside Call of the Wild's own");
+            List<string> lostRepeat = CotwGraph();
+            lostRepeat.Remove("AddConditionImmunity:DifficultTerrain");
+            Assert.True(FlightSources.Mismatch(Red, "BuffWingsDraconicRed", "BlueprintBuff", lostRepeat) != null, "counts are exact: one repeated immunity missing");
+            List<string> noFlying = CotwGraph();
+            noFlying.Remove("CallOfTheWild.AddFlying");
+            Assert.True(FlightSources.Mismatch(Red, "BuffWingsDraconicRed", "BlueprintBuff", noFlying) != null, "AddFlying missing");
+            List<string> otherManeuver = CotwGraph();
+            otherManeuver[6] = "ManeuverImmunity:Grapple";
+            Assert.True(FlightSources.Mismatch(Red, "BuffWingsDraconicRed", "BlueprintBuff", otherManeuver) != null, "another maneuver immunity");
+            List<string> mixed = Graph();
+            mixed.Add("CallOfTheWild.AddFlying");
+            string mismatch = FlightSources.Mismatch(Red, "BuffWingsDraconicRed", "BlueprintBuff", mixed);
+            Assert.True(mismatch != null && mismatch.Contains("matches no verified variant") && mismatch.Contains("unexpected: CallOfTheWild.AddFlying"), "names the verified variants and the difference: " + mismatch);
+            Assert.True(FlightSources.Mismatch(Red, "SomethingElse", "BlueprintBuff", CotwGraph()).Contains("is named"), "the graph never makes up for identity");
+            Assert.Null(FlightSources.VariantOf(null), "no components read");
+        }
+
+        public static void TheVerifiedVariantsCannotBeChangedByCallers()
+        {
+            Assert.True(!(FlightSources.CallOfTheWildWingsGraph is string[]), "the graph is not its backing array");
+            Assert.True(!(FlightSources.CallOfTheWildWingsGraph is IList<string> graph) || graph.IsReadOnly, "the graph is read-only");
+            Assert.True(!(FlightSources.Variants is IList<KeyValuePair<string, IReadOnlyList<string>>> list) || list.IsReadOnly, "the variant list is read-only");
+            Assert.Equal(2, FlightSources.Variants.Count, "vanilla and Call of the Wild 1.14.4c");
+        }
     }
 }
