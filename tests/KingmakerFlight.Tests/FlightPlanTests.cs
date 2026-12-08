@@ -350,6 +350,57 @@ namespace KingmakerFlight.Tests
             Assert.True(controls.Controller.IsAirborne("linzi"), "the other flyer is untouched");
         }
 
+        public static void AnInterruptingDisableSurvivesAFailedRetry()
+        {
+            // Codex round 12: the ground setter queues a disable and throws before storing, and the queued pass's carrier read
+            // fails once. The later retry is still the disable's free release.
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f };
+            Assert.True(controls.ExecuteTo(body, 3f, Out()).Accepted, "takeoff");
+            bool armed = false;
+            body.BeforeSetterStore = () =>
+            {
+                controls.Controller.ReleaseAll(ReleaseReason.Disabled);
+                armed = true;
+            };
+            body.FailWrites = 1;
+            body.OnRead = () =>
+            {
+                if (!armed) return;
+                armed = false;
+                throw new System.InvalidOperationException("read failed");
+            };
+            ControlResult land = controls.ExecuteTo(body, null, Turn(budget));
+            Assert.True(!armed, "the queued pass's read failed");
+            for (int frame = 0; frame < 5 && controls.Controller.Find("valerie") != null; frame++) controls.Controller.Tick();
+            Assert.True(controls.Controller.Find("valerie") == null, "the retries finished the release: " + land);
+            Assert.Equal(0, budget.Spent.Count, "the disable's release charged nothing");
+            Assert.Near(0f, body.NativeHeight, "grounded");
+        }
+
+        public static void ALandingConvertedToAFreeReleaseIsReportedEvenWithPlacementPending()
+        {
+            // Codex round 12: the queued pass converts the landing to the disable's free release, restores the carrier and
+            // then fails placement.
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f };
+            Assert.True(controls.ExecuteTo(body, 3f, Out()).Accepted, "takeoff");
+            body.BeforeSetterStore = () =>
+            {
+                controls.Controller.ReleaseAll(ReleaseReason.Disabled);
+                body.FailPlacements = 1;
+            };
+            body.FailWrites = 1;
+            ControlResult land = controls.ExecuteTo(body, null, Turn(budget));
+            Assert.Equal(FlightController.ReleasedDuring, land.Refusal, "reported as the free release while placement is pending: " + land);
+            Assert.Equal(0, budget.Spent.Count, "nothing charged");
+            for (int frame = 0; frame < 5 && controls.Controller.Find("valerie") != null; frame++) controls.Controller.Tick();
+            Assert.True(controls.Controller.Find("valerie") == null, "placed on a later frame");
+            Assert.Equal(0, budget.Spent.Count, "still nothing charged");
+        }
+
         public static void ASourceWithoutADisplayNameIsMadeReadable()
         {
             Assert.Equal("Wings Draconic Red", FlightPanelText.Readable("BuffWingsDraconicRed"), "blueprint name");
