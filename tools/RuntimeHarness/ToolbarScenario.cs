@@ -67,6 +67,17 @@ namespace KingmakerFlight.RuntimeHarness
             Select(b);
             yield return Seconds(1f);
             setup["bSlot"] = EnsureWingsSlot(b, wingsB);
+            // Test setup: B's Wings on the same bar position as A's, as a player could arrange them, so a press held on A's icon
+            // while the selection changes to B ends on B's Wings icon (the guard's case).
+            int indexA = WingsIndex(a, wingsA);
+            setup["aIndex"] = indexA;
+            if (indexA >= 0 && WingsIndex(b, wingsB) != indexA)
+            {
+                b.UISettings.SetSlot(new MechanicActionBarSlotActivableAbility { ActivatableAbility = wingsB, Unit = b }, indexA);
+                setup["bMovedToIndex"] = indexA;
+            }
+
+            setup["bIndex"] = WingsIndex(b, wingsB);
             // A redraw (selection back and forth) must not take off either.
             Select(a);
             yield return Seconds(1f);
@@ -88,7 +99,7 @@ namespace KingmakerFlight.RuntimeHarness
             Unhover(slotA);
             record["groundedHover"] = new JObject { ["slot"] = groundedState, ["hover"] = hoverTakeoff };
             Check("toolbar: grounded with Wings on, A's icon is unlit and hovering it offers Take off to 3.0 m, free out of combat",
-                (bool?)groundedState["lit"] == false && ((string)hoverTakeoff["hint"] ?? "").Contains("take off to 3.0 m") && ((string)hoverTakeoff["hint"] ?? "").Contains("Free out of combat"),
+                (bool?)groundedState["lit"] == false && (bool?)groundedState["activeMarkShown"] == false && ((string)hoverTakeoff["hint"] ?? "").Contains("take off to 3.0 m") && ((string)hoverTakeoff["hint"] ?? "").Contains("Free out of combat"),
                 record["groundedHover"]);
 
             // 2. A click takes off and lights the icon; the next lands, unlit, with the Wings still on.
@@ -102,7 +113,7 @@ namespace KingmakerFlight.RuntimeHarness
             Unhover(slotA);
             record["afterTakeoff"] = afterTakeoff;
             Check("toolbar: a click on A's Wings icon took A off to 3.0 m and lit the icon, which now offers Land",
-                LastToolbarClickReached() && Near(product.OwnedAltitude(a), 3f) && (bool?)afterTakeoff["lit"] == true && ((string)afterTakeoff["hover"]["hint"] ?? "").Contains("land from 3.0 m"), afterTakeoff);
+                LastToolbarClickReached() && ReachedStep(a, 3f) && (bool?)afterTakeoff["lit"] == true && (bool?)afterTakeoff["activeMarkShown"] == true && ((string)afterTakeoff["hover"]["hint"] ?? "").Contains("land from 3.0 m"), afterTakeoff);
 
             yield return ClickSlot(a, slotA, record, "landClick");
             yield return Seconds(3f);
@@ -112,7 +123,7 @@ namespace KingmakerFlight.RuntimeHarness
             afterLanding["source"] = product.ActiveFlightSource(a);
             record["afterLanding"] = afterLanding;
             Check("toolbar: the next click landed A, the icon is unlit, and the Wings are still on",
-                LastToolbarClickReached() && (bool)afterLanding["landed"] && (bool?)afterLanding["lit"] == false && wingsA.IsOn && (string)afterLanding["source"] != null, afterLanding);
+                LastToolbarClickReached() && (bool)afterLanding["landed"] && (bool?)afterLanding["lit"] == false && (bool?)afterLanding["activeMarkShown"] == false && wingsA.IsOn && (string)afterLanding["source"] != null, afterLanding);
 
             // 3. Wings toggled off: one click turns them on and takes off; a second click meanwhile orders nothing.
             wingsA.IsOn = false;
@@ -122,6 +133,7 @@ namespace KingmakerFlight.RuntimeHarness
             long eventsBefore = product.EventsRecorded;
             yield return ClickSlot(a, slotA, fromOff, "first", wait: false);
             fromOff["pendingAfterFirst"] = product.WingsTakeoffPending(a);
+            fromOff["firstOutcome"] = product.WingsLastClick;
             yield return ClickSlot(a, slotA, fromOff, "second", wait: false);
             fromOff["secondOutcome"] = product.WingsLastClick;
             yield return Seconds(3f);
@@ -130,9 +142,11 @@ namespace KingmakerFlight.RuntimeHarness
             fromOff["newEvents"] = new JArray(product.RecentEvents().Reverse().Take((int)Math.Min(20, product.EventsRecorded - eventsBefore)).Reverse());
             int takeoffs = ((JArray)fromOff["newEvents"]).Count(e => ((string)e).IndexOf("takeoff", StringComparison.OrdinalIgnoreCase) >= 0 || ((string)e).IndexOf("took off", StringComparison.OrdinalIgnoreCase) >= 0);
             fromOff["takeoffEvents"] = takeoffs;
+            // The game applies the buff as the toggle turns on, so the takeoff may complete within the click (run
+            // 20261208T232853Z); either way the second click, during the transition, orders nothing.
             Check("toolbar: with the Wings off, one click turned them on and took A off to 3.0 m; a second click meanwhile ordered nothing",
-                (bool?)fromOff["isOnBefore"] == false && (string)fromOff["sourceBefore"] == null && (bool?)fromOff["pendingAfterFirst"] == true
-                && ((string)fromOff["secondOutcome"] ?? "").Contains("|Busy|") && Near(product.OwnedAltitude(a), 3f) && wingsA.IsOn, fromOff);
+                (bool?)fromOff["isOnBefore"] == false && (string)fromOff["sourceBefore"] == null && ((string)fromOff["firstOutcome"] ?? "").Contains("|ActivateThenTakeOff|")
+                && ((string)fromOff["secondOutcome"] ?? "").Contains("|Busy|") && takeoffs == 1 && ReachedStep(a, 3f) && wingsA.IsOn, fromOff);
             yield return ClickSlot(a, slotA, fromOff, "land");
             yield return Seconds(3f);
 
@@ -152,7 +166,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(3f);
             other["bLanded"] = LandedUnit(b);
             Check("toolbar: B's own Wings icon took B off and landed it while A stayed grounded",
-                slotB != null && Near((float?)other["bAltitude"], 3f) && (bool)other["aGrounded"] && (bool?)other["slot"]["lit"] == true && (bool)other["bLanded"], other);
+                slotB != null && Near((float?)other["bAltitude"], 3f) && (bool)other["aGrounded"] && (bool?)other["slot"]["lit"] == true && (bool?)other["slot"]["activeMarkShown"] == true && (bool)other["bLanded"], other);
 
             // 5. A press on A's icon held while the selection changes to B: the click that ends it orders nobody.
             var held = new JObject();
@@ -176,7 +190,8 @@ namespace KingmakerFlight.RuntimeHarness
             held["refusals"] = product.WingsHeldSelectionRefusals - refusalsBefore;
             held["lastClick"] = product.WingsLastClick;
             Check("toolbar: a press on A's Wings icon held while the selection changed to B ordered nobody",
-                press != null && released && (bool)held["aGrounded"] && (bool)held["bGrounded"], held);
+                press != null && released && (string)held["pressedSlotShows"]["unit"] == a.CharacterName && (string)held["slotShowsAtRelease"]["unit"] == b.CharacterName
+                && (string)held["slotShowsAtRelease"]["ability"] == wingsB.Blueprint.name && (int)held["refusals"] == 1 && (bool)held["aGrounded"] && (bool)held["bGrounded"], held);
 
             // 6. Native turn-based combat on A's turn, A grounded.
             var combat = new JObject();
@@ -253,7 +268,7 @@ namespace KingmakerFlight.RuntimeHarness
             combat["refusedMessage"] = product.WingsLastClick;
             Check("toolbar combat: with too little movement the Wings icon refused the landing with its reason; height, light and movement unchanged",
                 short_ * speed < 3f && ((string)hoverRefused["hint"] ?? "").Contains("Refused: not enough movement left") && ((string)combat["refusedMessage"] ?? "").Contains("not enough movement left")
-                && Near(product.OwnedAltitude(a), 3f) && (bool?)combat["afterRefused"]["lit"] == true && turn.GetRemainingTime() == short_, combat);
+                && Near(product.OwnedAltitude(a), 3f) && (bool?)combat["afterRefused"]["lit"] == true && (bool?)combat["afterRefused"]["activeMarkShown"] == true && turn.GetRemainingTime() == short_, combat);
 
             yield return EndTurn(turn);
             TurnController next = null;
@@ -282,7 +297,7 @@ namespace KingmakerFlight.RuntimeHarness
             combat["afterLanding"] = SlotState(slotA);
             yield return Shot("t03-landed-in-combat");
             Check("toolbar combat: on a fresh turn the Wings icon landed A and spent exactly the quoted movement",
-                ((string)hoverLand["hint"] ?? "").Contains(expectedLandCost) && (bool)combat["landed"] && (bool?)combat["afterLanding"]["lit"] == false
+                ((string)hoverLand["hint"] ?? "").Contains(expectedLandCost) && (bool)combat["landed"] && (bool?)combat["afterLanding"]["lit"] == false && (bool?)combat["afterLanding"]["activeMarkShown"] == false
                 && Near(landBefore - next.GetRemainingTime(), 3f / landSpeed, 0.01f), combat);
 
             record["clicks"] = new JArray(toolbarClicks);
@@ -325,8 +340,25 @@ namespace KingmakerFlight.RuntimeHarness
                 ["unit"] = slot.MechanicSlot?.Unit?.CharacterName,
                 ["ability"] = (slot.MechanicSlot as MechanicActionBarSlotActivableAbility)?.ActivatableAbility?.Blueprint.name,
                 ["lit"] = slot.MechanicSlot?.IsActive(),
+                // What the slot renders (the game's own Update reads IsActive): recorded to see which element shows the light.
                 ["activeMarkShown"] = slot.ActiveMark != null && slot.ActiveMark.gameObject.activeInHierarchy && slot.ActiveMark.enabled,
+                ["activeMarkColor"] = slot.ActiveMark == null ? null : slot.ActiveMark.color.ToString(),
+                ["activeMarkSprite"] = slot.ActiveMark?.sprite?.name,
+                ["iconColor"] = slot.Icon == null ? null : slot.Icon.color.ToString(),
+                ["backgroundShown"] = slot.BackgroundLayer != null && slot.BackgroundLayer.gameObject.activeInHierarchy,
+                ["decorationColor"] = slot.DecorationBorder == null ? null : slot.DecorationBorder.color.ToString(),
             };
+        }
+
+        /// <summary>The bar position of the unit's Wings ability, or -1.</summary>
+        private static int WingsIndex(UnitEntityData unit, ActivatableAbility ability)
+        {
+            for (int index = 0; index < 60; index++)
+            {
+                if (unit.UISettings.GetSlot(index, unit) is MechanicActionBarSlotActivableAbility m && ReferenceEquals(m.ActivatableAbility, ability)) return index;
+            }
+
+            return -1;
         }
 
         private JObject Hover(ActionBarSlot slot)

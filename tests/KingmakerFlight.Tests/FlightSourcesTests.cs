@@ -145,6 +145,8 @@ namespace KingmakerFlight.Tests
             Assert.True(Structure(same: new List<bool> { true, true }) != null, "too few compared");
             Assert.True(Structure(assembly: "SomethingElse") != null, "an AddFlying type from another assembly");
             Assert.True(Structure(assembly: null) != null, "no AddFlying");
+            // The native layer passes "CallOfTheWild" only when the type's assembly is the loaded mod's own (by reference).
+            Assert.True(Structure(assembly: "another assembly") != null, "an AddFlying from another assembly object of the same name");
             List<string> reordered = CotwGraph();
             string t = reordered[5];
             reordered[5] = reordered[6];

@@ -397,7 +397,27 @@ function Copy-ThirdPartyMod($lab, [string] $Name) {
     $destination = [IO.Path]::GetFullPath((Join-Path $Mods $Name))
     if (-not $destination.StartsWith($Mods.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { throw "Staging Mods\$Name would leave the copy's Mods." }
     if (Test-Path -LiteralPath $destination) { throw "The copy's Mods already holds $Name; staging needs a fresh folder." }
-    Copy-Item -LiteralPath $source -Destination $Mods -Recurse
+    # File by file: each directory is created and then checked to be a real directory under the checked Mods, and each
+    # file is created exclusively (CreateNew) only after its parent chain is checked again, so a directory swapped for a
+    # junction during staging stops the copy before a write goes through it. (Directory handles cannot be held across
+    # .NET Framework file calls; the residual window is one file creation, and the post-copy checks below still apply.)
+    [void] [IO.Directory]::CreateDirectory($destination)
+    & $assertPhysical $destination "Staged Mods\$Name"
+    foreach ($directory in @(Get-ChildItem -LiteralPath $source -Directory -Recurse -Force | Sort-Object { $_.FullName.Length })) {
+        $target = Join-Path $destination ($directory.FullName.Substring($source.Length).TrimStart('\'))
+        [void] [IO.Directory]::CreateDirectory($target)
+        & $assertPhysical $target "Staged Mods\$Name"
+    }
+    foreach ($file in @(Get-ChildItem -LiteralPath $source -File -Recurse -Force)) {
+        $target = Join-Path $destination ($file.FullName.Substring($source.Length).TrimStart('\'))
+        & $assertPhysical (Split-Path -Parent $target) "Staged Mods\$Name"
+        $in = [IO.File]::Open($file.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+        try {
+            $out = [IO.File]::Open($target, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+            try { $in.CopyTo($out) } finally { $out.Dispose() }
+        }
+        finally { $in.Dispose() }
+    }
     & $assertPhysical $destination "Staged Mods\$Name"
     Assert-NoLinksBelow $destination "Staged Mods\$Name"
     $relative = { param($root, $file) $file.FullName.Substring($root.Length).TrimStart('\') }
@@ -1911,7 +1931,7 @@ $script:RequiredChecks = @{
     's05-source-stack' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'stack setup: A and B each have active Wings the product recognizes, the developer override off, on the stack the launcher staged' = 1
-        'stack: A took off to 3 m on its Wings through the player controls' = 1
+        'stack: A took off to 3 m on its Wings through the controls'' command' = 1
         'airborne move: a native move order travelled at the carrier height' = 1
         'stack: B took off and landed on its own while A stayed at 3 m' = 1
         'stack: an unrelated Wings buff does not start flight' = 1
@@ -1919,7 +1939,7 @@ $script:RequiredChecks = @{
         'stack: losing A''s Wings landed A alone, and B stayed at 3 m' = 1
         'stack: Grease membership holds grounded B and not A at 3 m, and holds A once it lands' = 1
         'stack: the Wings AC bonus against a melee attacker without Wings applies once' = 1
-        'stack: after the scenario both characters are grounded and nothing is held' = 1
+        'stack: after the scenario both characters are grounded, their views on the ground, and nothing is held' = 1
     }
     's05-source-diagnose' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -1930,7 +1950,7 @@ $script:RequiredChecks = @{
     }
     's03-source-play' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
-        'source play setup: the Wings sources resolved, the developer override is off' = 1
+        'source play setup: the Wings source registry scan completed, the developer override is off' = 1
         'source play: the whole scenario ran out of combat' = 1; 'source play: without Wings the player''s takeoff is refused' = 1; 'source play: with the Wings toggled off the takeoff is refused' = 1
         'source play: toggling the Wings ability on applies BuffWingsDraconicRed' = 1; 'source play: the Wings buff has no duration' = 1
         'source play: takeoff through the player controls' = 1; 'source play: climb through the player controls' = 1

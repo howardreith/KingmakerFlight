@@ -82,7 +82,13 @@ namespace KingmakerFlight.RuntimeHarness
             CommandOutcome takeoffA = Outcome(a, "ascend", steps, "takeoffA");
             yield return Seconds(2.5f);
             steps["aAfterTakeoff"] = NativeProbe.Unit(a, product);
-            Check("stack: A took off to 3 m on its Wings through the player controls", takeoffA != null && takeoffA.Accepted && ReachedStep(a, 3f), steps);
+            // The controls' command path (FlightApi.Execute, what the keys and panel call), called directly by the harness:
+            // key dispatch and selection routing are covered by the S01-S04 control scenarios, not here.
+            steps["aSource"] = product.SourcedFlightOf(a);
+            Check("stack: A took off to 3 m on its Wings through the controls' command (called directly), bound to its Red Wings", takeoffA != null && takeoffA.Accepted && ReachedStep(a, 3f)
+                && ((string)steps["aSource"] ?? "").StartsWith("BuffWingsDraconicRed#", StringComparison.Ordinal), steps);
+            long aSerial = product.FlightSerialOf(a);
+            steps["aSerial"] = aSerial;
             yield return AirborneMove(a, 3f, 3f);
 
             // 2. B takes off and lands while A stays at 3 m.
@@ -91,13 +97,15 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(2.5f);
             steps["bAirborne"] = product.OwnedAltitude(b);
             steps["bMeasuredAt3"] = ReachedStep(b, 3f);
+            steps["aMeasuredWhileBUp"] = ReachedStep(a, 3f);
             steps["bProbe"] = NativeProbe.Unit(b, product);
             CommandOutcome landB = Outcome(b, "land", steps, "landB");
             yield return Seconds(3f);
             steps["bLanded"] = LandedUnit(b);
             steps["aDuringB"] = product.OwnedAltitude(a);
-            Check("stack: B took off and landed on its own while A stayed at 3 m", takeoffB != null && takeoffB.Accepted && (bool)steps["bMeasuredAt3"]
-                && landB != null && landB.Accepted && (bool)steps["bLanded"] && ReachedStep(a, 3f), steps);
+            steps["aSerialAfterB"] = product.FlightSerialOf(a);
+            Check("stack: B took off and landed on its own while A stayed at 3 m", takeoffB != null && takeoffB.Accepted && (bool)steps["bMeasuredAt3"] && (bool)steps["aMeasuredWhileBUp"]
+                && landB != null && landB.Accepted && (bool)steps["bLanded"] && ReachedStep(a, 3f) && aSerial >= 0 && product.FlightSerialOf(a) == aSerial, steps);
 
             // 3. Not a source: an unrelated Wings-named buff (B's own Wings off), then B's own Wings suppressed by the game.
             var lookalike = new JObject();
@@ -279,8 +287,10 @@ namespace KingmakerFlight.RuntimeHarness
             Check("stack: the Wings AC bonus against a melee attacker without Wings applies once (+3 over Wings off), the same grounded and at 3 m",
                 kobold != null && (bool?)ac["turnBased"] == true && (bool?)ac["aHadTurn"] == true && aware && on.HasValue && air.HasValue && off.HasValue && on - off == 3 && air == on
                 && (bool?)ac["airborneMeasured"] == true && (bool?)ac["groundedBeforeOn"] == true && (bool?)ac["groundedBeforeOff"] == true, ac);
-            Check("stack: after the scenario both characters are grounded and nothing is held", LandedUnit(a) && LandedUnit(b) && product.OwnedCount == 0,
-                new JObject { ["a"] = NativeProbe.Unit(a, product), ["b"] = NativeProbe.Unit(b, product) });
+            JObject finalA = NativeProbe.Unit(a, product), finalB = NativeProbe.Unit(b, product);
+            Check("stack: after the scenario both characters are grounded, their views on the ground, and nothing is held",
+                LandedUnit(a) && LandedUnit(b) && product.OwnedCount == 0 && F(finalA["entityViewDelta"]) <= 0.05f && F(finalB["entityViewDelta"]) <= 0.05f,
+                new JObject { ["a"] = finalA, ["b"] = finalB });
         }
 
         private void Select(UnitEntityData unit) => Game.Instance.UI.SelectionManager.SelectUnit(unit.View, true, true, false);
@@ -366,8 +376,22 @@ namespace KingmakerFlight.RuntimeHarness
                 UnityModManager.ModEntry entry = UnityModManager.FindMod(mod.Id);
                 string file = entry == null ? null : System.IO.Path.Combine(entry.Path, mod.Assembly ?? "");
                 string hash = file != null && System.IO.File.Exists(file) ? FileSha256(file) : null;
-                bool match = entry != null && entry.Active && entry.Assembly != null && entry.Info.Version == mod.Version && string.Equals(hash, mod.AssemblySha256, StringComparison.OrdinalIgnoreCase);
-                matches.Add(new JObject { ["id"] = mod.Id, ["version"] = entry?.Info.Version, ["active"] = entry?.Active, ["assemblySha256"] = hash, ["matchesReceipt"] = match });
+                // The loaded assembly itself: the file the loader loaded it from must hold the staged bytes, or, when the loader
+                // keeps no file location, its module must be the staged file's module (MVID read from the staged bytes).
+                string location = entry?.Assembly?.Location;
+                string loadedHash = !string.IsNullOrEmpty(location) && System.IO.File.Exists(location) ? FileSha256(location) : null;
+                Guid? loadedMvid = entry?.Assembly?.ManifestModule.ModuleVersionId;
+                Guid? stagedMvid = null;
+                try { if (file != null && System.IO.File.Exists(file)) stagedMvid = System.Reflection.Assembly.ReflectionOnlyLoad(System.IO.File.ReadAllBytes(file)).ManifestModule.ModuleVersionId; }
+                catch (Exception) { stagedMvid = null; }
+                bool loadedIsStaged = loadedHash != null ? string.Equals(loadedHash, mod.AssemblySha256, StringComparison.OrdinalIgnoreCase) : loadedMvid.HasValue && loadedMvid == stagedMvid;
+                bool match = entry != null && entry.Active && entry.Assembly != null && entry.Info.Version == mod.Version && string.Equals(hash, mod.AssemblySha256, StringComparison.OrdinalIgnoreCase)
+                    && loadedIsStaged;
+                matches.Add(new JObject
+                {
+                    ["id"] = mod.Id, ["version"] = entry?.Info.Version, ["active"] = entry?.Active, ["assemblySha256"] = hash, ["loadedLocation"] = location,
+                    ["loadedLocationSha256"] = loadedHash, ["loadedMvid"] = loadedMvid?.ToString(), ["stagedMvid"] = stagedMvid?.ToString(), ["matchesReceipt"] = match,
+                });
                 all &= match;
             }
 
@@ -393,9 +417,17 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Cleanup: lands any participant still held airborne (a run that stopped early).</summary>
         private void LandIfHeld(params UnitEntityData[] units)
         {
+            // Each participant gets its own attempt: a failed read for one never skips the others.
             foreach (UnitEntityData unit in units)
             {
-                if (unit != null && product.OwnedAltitude(unit).HasValue) product.Land(unit);
+                try
+                {
+                    if (unit != null && product.OwnedAltitude(unit).HasValue) product.Land(unit);
+                }
+                catch (Exception exception)
+                {
+                    evidence.Event("cleanup-land-failed", new JObject { ["unit"] = unit?.CharacterName, ["error"] = exception.Message });
+                }
             }
         }
 

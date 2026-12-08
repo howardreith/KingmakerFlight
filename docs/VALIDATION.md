@@ -51,6 +51,12 @@ identity, restoration) into the gate log.
   the owner's profile. Scenario runs never save; only the supervised fixture tool (`s00-make-fixture`, below) writes
   one save, and only into its own run profile. (Sprint 1 found the `app.info` log path the hard way: one early run overwrote the
   owner's player log before it was stopped; see `docs/evidence/S01-A-NATIVE.md`.)
+- **Third-party mods (Sprint 05):** `-WithMods CallOfTheWild` copies the owner's installed mod folder into the copy's Mods
+  beside Flight. The owner's folder is only read: no link may be on its path or below it. The copy goes file by file with
+  exclusive creates, and is verified against the source by path, size and SHA-256. The run summary records the mod's id,
+  version, assembly and settings hashes, and the request passes that receipt to the harness. The S05 scenarios refuse to
+  pass unless exactly Flight, its harness and the staged mods are loaded, each matching the receipt. Restoration empties
+  the copy's Mods as for Flight's own files. The fixture tool refuses `-WithMods`.
 - **Exclusive ownership:** every runtime operation (scenario, copy preparation, recovery) first acquires the neutral
   Kingmaker native-test reservation (`docs/NATIVE-RESERVATION.md`: a lease record under `%ProgramData%` written only
   under the `Global\KingmakerNativeTest.Reservation.v1` mutex), then takes `<lab>\runtime-state\flight-runtime.lock`
