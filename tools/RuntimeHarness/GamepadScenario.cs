@@ -137,6 +137,25 @@ namespace KingmakerFlight.RuntimeHarness
                 !product.GamepadModeOpen && (bool)closed["ordinaryLayerCurrent"] && (string)closed["gameLayerBound"] == "True" && product.GamepadHandled.Length == handledBefore && product.OwnedAltitude(flyer) == altitudeBefore
                 && LinesContain(closed, ": flight controls"), closed);
 
+            // Closing while the open button is still held (Codex gamepad round 2): Flight's layer stays until that release,
+            // which the game's in-game layer binds, so the release is never handed to the game.
+            var heldClose = new JObject();
+            outOfCombat["closeWhileHeld"] = heldClose;
+            VirtualPad.BeginHold((int)RewiredActionType.DPadRight);
+            yield return Seconds(0.8f);
+            heldClose["openedByHold"] = product.GamepadModeOpen;
+            yield return VirtualPad.Press((int)RewiredActionType.Decline);
+            for (int frame = 0; frame < 5; frame++) yield return null;
+            JObject whileHeld = PadState(flyer);
+            heldClose["whileHeld"] = whileHeld;
+            VirtualPad.EndHold();
+            for (int frame = 0; frame < 6; frame++) yield return null;
+            JObject released = PadState(flyer);
+            heldClose["afterRelease"] = released;
+            Check("gamepad: closing flight mode while the open button is still held keeps Flight's layer (the game's in-game layer unbound) until the release, then gives the input back",
+                (bool)heldClose["openedByHold"] && !(bool)whileHeld["gamepadModeOpen"] && (string)whileHeld["currentLayer"] == "KingmakerFlight" && (string)whileHeld["gameLayerBound"] == "False"
+                && !product.GamepadModeOpen && (bool)released["ordinaryLayerCurrent"] && (string)released["gameLayerBound"] == "True", heldClose);
+
             // 3. Turn-based combat on the flyer's turn.
             var combat = new JObject();
             pad["combat"] = combat;
@@ -170,10 +189,9 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 yield return WaitForTurnBased(3f, wait);
                 if (TurnBasedReady() || !GamePad.HasInstance) break;
+                // Only the combat-start window itself (its layer as the trace and run 20261208T050942Z named it).
                 InputLayer top = GamePad.Instance.CurrentInputLayer;
-                List<InputLayer> stack = GamePad.Instance.Layers;
-                bool gameWindow = top != null && !ReferenceEquals(top, GamePad.Instance.BaseLayer) && !(stack != null && stack.Count > 0 && ReferenceEquals(top, stack[0]));
-                if (!gameWindow || confirms.Count >= 3) continue;
+                if (top == null || top.ContextName != "CombatStartScreen" || confirms.Count >= 3) continue;
                 if (confirms.Count == 0) yield return Shot("04-combat-start-window");
                 confirms.Add(GameBinds.Invoke(top, (int)RewiredActionType.Confirm, "ButtonJustPressed"));
             }
@@ -229,17 +247,26 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Shot("06-climb-recovered");
             float before = turn.GetRemainingTime();
             float liveSpeed = flyer.CurrentSpeedMps;
+            float heightBefore = F(NativeProbe.Unit(flyer, product)["entityAboveSurface"]) ?? float.NaN;
             float plannedChange = recovered == null ? float.NaN : recovered[0] - 3f;
+            // The displayed cost line as the rule gives it from the game itself (Codex gamepad round 2, as the mouse
+            // scenario does): a metre of movement per metre of height change, and the live turn's movement left.
+            string expectedCost = recovered == null ? null : "Costs " + FeetText(plannedChange) + " of movement; " + FeetText(before * liveSpeed) + " left this turn.";
+            recoveredPlan["expectedCostLine"] = expectedCost;
             yield return PadPress(flyer, "Confirm", combat, "recoveredConfirm");
             if (!LastPadPressReceived()) yield break;
             yield return Seconds(0.5f);
+            float after = turn.GetRemainingTime();
             JObject afterRecovered = PadState(flyer);
-            afterRecovered["spentSeconds"] = before - turn.GetRemainingTime();
+            afterRecovered["spentSeconds"] = before - after;
             afterRecovered["flyer"] = NativeProbe.Unit(flyer, product);
+            float measuredChange = (F(afterRecovered["flyer"]["entityAboveSurface"]) ?? float.NaN) - heightBefore;
+            afterRecovered["measuredHeightChange"] = measuredChange;
             combat["afterRecoveredConfirm"] = afterRecovered;
             Check("gamepad combat: D-pad down recovered an affordable climb, and Confirm spent exactly the quoted movement",
-                recovered != null && recovered[6] == 1f && recovered[0] > 3f && Near(before - turn.GetRemainingTime(), plannedChange / liveSpeed, 0.01f)
-                && Near(recovered[2], plannedChange / liveSpeed, 0.01f) && product.OwnedAltitude(flyer) == recovered[0] && Raised(afterRecovered["flyer"], recovered[0]), afterRecovered);
+                recovered != null && recovered[6] == 1f && recovered[0] > 3f && Math.Abs(measuredChange - plannedChange) <= 0.05f
+                && Near(before - after, plannedChange / liveSpeed, 0.01f) && Near(recovered[2], plannedChange / liveSpeed, 0.01f) && Near(before - after, measuredChange / liveSpeed, 0.05f)
+                && LinesExactly(recoveredPlan, expectedCost) && product.OwnedAltitude(flyer) == recovered[0] && Raised(afterRecovered["flyer"], recovered[0]), afterRecovered);
 
             // 4. The next turn: the land button lands, for its quoted cost.
             yield return EndTurn(turn);
@@ -268,8 +295,10 @@ namespace KingmakerFlight.RuntimeHarness
             landed["flyer"] = NativeProbe.Unit(flyer, product);
             combat["afterLanding"] = landed;
             yield return Shot("07-landed");
+            string expectedLand = altitudeBeforeLanding.HasValue ? "Landing: Costs " + FeetText(altitudeBeforeLanding.Value) + " of movement; " + FeetText(landBefore * landSpeed) + " left this turn." : null;
+            landShown["expectedLandingLine"] = expectedLand;
             Check("gamepad combat: the land button, with the landing cost shown, landed the flyer and spent exactly the quoted movement",
-                altitudeBeforeLanding.HasValue && LinesContain(landShown, "Landing: Costs ") && product.OwnedAltitude(flyer) == null
+                altitudeBeforeLanding.HasValue && LinesExactly(landShown, expectedLand) && product.OwnedAltitude(flyer) == null
                 && ScenarioChecks.Grounded(F(landed["flyer"]["flyHeight"]), F(landed["flyer"]["entityAboveSurface"]))
                 && Near(landBefore - next.GetRemainingTime(), altitudeBeforeLanding.Value / landSpeed, 0.01f), landed);
 
@@ -288,7 +317,7 @@ namespace KingmakerFlight.RuntimeHarness
                     ["injectedReadPresses"] = padPresses.Count(p => (string)p["tier"] == VirtualPad.Tier),
                     ["apiPresses"] = padPresses.Count(p => (string)p["tier"] == "api"),
                     ["physicalPresses"] = 0,
-                    ["gameBindingsInvokedByHarness"] = (pad["combat"]?["gameWindowConfirms"] as JArray)?.Count ?? 0,
+                    ["gameBindingsInvokedByHarness"] = (pad["combat"]?["gameWindowConfirms"] as JArray)?.Count(c => (bool)c["invoked"]) ?? 0,
                     ["selectionAndWalk"] = "harness (SelectUnit and UnitMoveTo), not gamepad input",
                 });
             Check("gamepad: no gamepad press dispatched a move order or moved the flyer",

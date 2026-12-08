@@ -4,7 +4,7 @@ DATA has no gamepad: no XInput device in slots 0–3, no game-controller HID dev
 no physical controller press has reached the game in any Sprint 04 run. The native scenario delivers every flight
 press as an injected Rewired action read (see `README.md`, "Gamepad input"). That proves Flight's gamepad mode, but not
 that a real controller reaches it, or that the game's own selection and movement work around it. This one playtest
-closes that gap. It takes about fifteen minutes.
+closes that gap. It takes about twenty minutes.
 
 ## Setup
 - **Build:** PR #10's tested DLL (its SHA-256 is in the PR body), installed the way you normally install Flight.
@@ -18,27 +18,37 @@ closes that gap. It takes about fifteen minutes.
 Write down what the panel's last line says at each step, and anything unexpected.
 
 1. **Select** the Wings character with the game's own controller controls, and toggle Wings on. The flight panel
-   (upper left) shows the character, "Wings: can fly." and the hint "Hold D-pad right: flight controls".
-2. **Tap first:** tap D-pad right briefly. Whatever the game does with that tap happens, and flight mode does not open.
-3. **Open:** hold D-pad right for about half a second. The hint changes to "D-pad up/down: height   B: close". When
-   you let go, the game's own D-pad right action must not happen. While flight mode is open, the game's own D-pad and
-   face-button actions do nothing.
+   (upper left, right of the portraits) shows the character, "Wings: can fly." and the hint "Hold D-pad right: flight
+   controls".
+2. **Tap first:** tap D-pad right briefly, and write down what the game does on screen. Flight mode must not open. If
+   the tap does nothing visible, write that down: the release check in step 3 then can't be judged by eye.
+3. **Open:** hold D-pad right for about half a second. The hint changes to "D-pad up/down: height   B: close". Let go:
+   whatever the tap did in step 2 must not happen now.
 4. **Take off:** press D-pad up. The panel shows "Take off to 3.0 m?" and "Free out of combat." Press A (Cross). The
    character rises to 3 m, and the panel says "Flying at 3.0 m".
-5. **Cancel:** press D-pad up again, so the panel plans a climb. Press B (Circle). The plan disappears, the height
-   stays 3 m, and flight mode stays open.
-6. **Destination:** press B with nothing planned. Flight mode closes and the hint returns to "Hold D-pad right: flight
-   controls". Now move the character with the game's own controller controls to a spot about 10 m away. It travels at
-   3 m, with the game's own path preview and movement.
-7. **Refusal:** start a fight near an enemy, using controller controls only. The game first shows "Get Ready for
-   Battle": press A there. On the character's turn, walk until about a quarter of the movement bar is left. Hold
-   D-pad right, then press D-pad up until the panel shows the plan in red: "Refused: not enough movement left". Press
-   A. Nothing happens, and no movement is spent.
-8. **Recover:** press D-pad down until the cost line is no longer red ("Costs … of movement; … left this turn"). Press A.
-   The character climbs, and the movement bar drops by the cost shown.
-9. **Land:** on the character's next turn, with flight mode open, the panel shows "Landing: Costs … of movement". Press
-   Y (Triangle). The character lands, and the movement bar drops by that cost.
-10. **Resume:** press B to close flight mode. Move the character and end the turn with the controller. Everything
+5. **Cancel:** press D-pad up again, so the panel plans "Climb to 4.0 m?". Press B (Circle). The plan disappears, the
+   height stays 3 m, and flight mode stays open.
+6. **Game menu:** press D-pad up to plan a climb again, then open the game's menu with its Menu (Options) button.
+   - **While the menu is open:** the D-pad and A act on the menu, not on the plan.
+   - **Close the menu** with the game's controls. The height is still 3 m. Then either the plan and flight mode are as
+     they were, or the panel hid while the menu was open and has come back with flight mode closed and no plan.
+   - **Write down which happened.** If flight mode is still open, press B to cancel the plan.
+7. **Close and move:** with nothing planned, press B. Flight mode closes and the hint returns to "Hold D-pad right:
+   flight controls". Hold D-pad right briefly and let go again, and check that its tap action from step 2 did not
+   happen. Then move the character with the game's own controls to a spot about 10 m away. It travels at 3 m, with the
+   game's own path preview and movement.
+8. **Combat:** start a fight near an enemy, using controller controls only. The game first shows "Get Ready for
+   Battle": press A there. On the character's turn, walk until about a quarter of the movement bar is left.
+9. **Refusal:** hold D-pad right to open flight mode, then press D-pad up until the panel shows the plan in red:
+   "Refused: not enough movement left". Note the panel's "Movement left" figure. Press A. Nothing happens, and that
+   figure doesn't change.
+10. **Recover:** press D-pad down until the cost line is no longer red ("Costs X ft of movement; Y ft left this
+    turn"). Note X and Y. Press A. The character climbs, and "Movement left" drops from Y to about Y − X.
+11. **End the turn:** press B to close flight mode, then end the turn with the game's own controls. When the
+    character's next turn comes, select it with the game's controls if it isn't selected.
+12. **Land:** hold D-pad right to open flight mode. The panel shows "Landing: Costs X ft of movement; Y ft left this
+    turn". Press Y (Triangle). The character lands, and "Movement left" drops from Y to about Y − X.
+13. **Resume:** press B to close flight mode. Move the character and end the turn with the controller. Everything
     behaves as it does without Flight.
 
 ## What to report

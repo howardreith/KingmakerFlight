@@ -82,6 +82,22 @@ namespace KingmakerFlight.RuntimeHarness
             for (int frame = 0; frame < 3; frame++) yield return null;
         }
 
+        /// <summary>Begins holding <paramref name="actionId"/> (down in the next frame) until <see cref="EndHold"/>.</summary>
+        public static void BeginHold(int actionId)
+        {
+            heldAction = actionId;
+            heldFirstFrame = Time.frameCount + 1;
+            heldUntil = float.MaxValue;
+        }
+
+        /// <summary>Releases the action <see cref="BeginHold"/> held.</summary>
+        public static void EndHold()
+        {
+            heldAction = -1;
+            heldFirstFrame = -1;
+            heldUntil = -1f;
+        }
+
         // The parameter is named as Rewired names it, so Harmony binds it. GetButtonDown is patched with DownPrefix.
         private static bool HeldPrefix(int actionId, ref bool __result)
         {

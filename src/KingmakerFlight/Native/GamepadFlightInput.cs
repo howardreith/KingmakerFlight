@@ -39,9 +39,18 @@ namespace KingmakerFlight.Native
         /// <summary>How the open gesture is labelled on the player's controller.</summary>
         internal static string OpenName(PadStyle style) => "Hold D-pad right";
 
-        /// <summary>When the current hold of the open button began (unscaled time), or null; and whether it already opened.</summary>
+        /// <summary>
+        /// When the current hold of the open button began (unscaled time): set only by a fresh press in ordinary play, and
+        /// cleared whenever opening stops being possible (Codex gamepad round 2), so a hold begun under a game window or
+        /// before the panel appeared never opens the mode.
+        /// </summary>
         private static float? holdStarted;
-        private static bool holdUsed;
+
+        /// <summary>
+        /// The player closed the mode while still holding the open button: Flight's layer stays until that release, which
+        /// the game's in-game layer binds, so the release is never handed to the game (Codex gamepad round 2).
+        /// </summary>
+        private static bool releasePending;
 
         private static readonly KeyValuePair<PadButton, RewiredActionType>[] ModeButtons =
         {
@@ -102,38 +111,49 @@ namespace KingmakerFlight.Native
         {
             if (!Available || !FlightPanel.Visible)
             {
+                holdStarted = null;
                 Close("the panel or the game's gamepad mode went away");
                 return;
             }
 
             Rewired.Player player = GamePad.Instance.Player;
             if (player == null) return;
+            if (releasePending)
+            {
+                // The open button's release is consumed by Flight's layer, then the input goes back to the game.
+                if (player.GetButton((int)OpenAction)) return;
+                releasePending = false;
+                Pop();
+                return;
+            }
+
             if (!Mode.IsOpen)
             {
+                // A layer whose removal failed earlier is removed again before anything else.
+                if (pushed != null)
+                {
+                    Pop();
+                    return;
+                }
+
                 // Only from ordinary play (the game's in-game layer, or its base layer, current): with a game window open its
-                // own layer is current, and the press is its.
+                // own layer is current, and the press is its. A hold counts only from a fresh press seen in ordinary play.
                 if (!OrdinaryPlay())
                 {
                     holdStarted = null;
                     return;
                 }
 
+                if (player.GetButtonDown((int)OpenAction)) holdStarted = UnityEngine.Time.unscaledTime;
                 if (!player.GetButton((int)OpenAction))
                 {
                     holdStarted = null;
-                    holdUsed = false;
                     return;
                 }
 
-                if (player.GetButtonDown((int)OpenAction) || !holdStarted.HasValue)
+                if (holdStarted.HasValue && UnityEngine.Time.unscaledTime - holdStarted.Value >= OpenHoldSeconds)
                 {
-                    holdStarted = UnityEngine.Time.unscaledTime;
-                    holdUsed = false;
-                }
-
-                if (!holdUsed && UnityEngine.Time.unscaledTime - holdStarted.Value >= OpenHoldSeconds)
-                {
-                    holdUsed = true;
+                    holdStarted = null;
                     Handle(PadButton.Open, "gamepad");
                 }
 
@@ -179,7 +199,9 @@ namespace KingmakerFlight.Native
                     Push();
                     break;
                 case PanelAction.CloseMode:
-                    Pop();
+                    // Closed by the player: if the open button is still held, its release stays Flight's.
+                    if (OpenButtonHeld()) releasePending = true;
+                    else Pop();
                     break;
                 case PanelAction.Raise:
                     FlightPanel.Raise();
@@ -217,49 +239,80 @@ namespace KingmakerFlight.Native
             return layers != null && layers.Count > 0 && ReferenceEquals(current, layers[0]);
         }
 
-        /// <summary>Closes flight mode, if open (the panel went away, Flight was disabled or unloaded).</summary>
+        /// <summary>Closes flight mode, if open (the panel went away, Flight was disabled or unloaded): the input goes back now.</summary>
         internal static void Close(string why)
         {
+            releasePending = false;
             if (!Mode.Close() && pushed == null) return;
             Pop();
             Handled.Add("closed: " + why);
         }
 
+        private static bool OpenButtonHeld()
+        {
+            try { return GamePad.HasInstance && GamePad.Instance.Player != null && GamePad.Instance.Player.GetButton((int)OpenAction); }
+            catch (Exception) { return false; }
+        }
+
         private static void Push()
         {
             if (pushed != null) return;
+            // The character is fixed before the push (Codex gamepad round 2, low): a hook in the push that changes the panel's
+            // character closes the mode instead of retargeting it.
+            string target = FlightPanel.Unit?.UniqueId;
             try
             {
                 layer = new InputLayer { ContextName = "KingmakerFlight" };
                 pushed = GamePad.Instance.PushLayer(layer);
-                openedFor = FlightPanel.Unit?.UniqueId;
             }
             catch (Exception exception)
             {
                 Main.Log("Gamepad flight mode could not take the input: " + exception.Message);
                 Mode.Close();
-                pushed = null;
-                layer = null;
+                Pop();
+                return;
             }
+
+            openedFor = target;
+            if (target == null || FlightPanel.Unit?.UniqueId != target) Close("the panel's character changed while the mode opened");
         }
 
+        /// <summary>
+        /// Removes Flight's layer from the game's stack. The handle is kept until the stack no longer holds the layer
+        /// (Codex gamepad round 2): a failed removal is retried on later frames instead of leaving an empty layer behind.
+        /// </summary>
         private static void Pop()
         {
-            IDisposable handle = pushed;
-            pushed = null;
             openedFor = null;
-            InputLayer popped = layer;
-            layer = null;
-            if (handle == null) return;
+            if (pushed == null) return;
+            bool removed;
             try
             {
-                if (GamePad.HasInstance && popped != null && GamePad.Instance.Layers.Contains(popped)) GamePad.Instance.PopLayer(popped);
-                else handle.Dispose();
+                if (!GamePad.HasInstance || layer == null)
+                {
+                    removed = true;
+                }
+                else
+                {
+                    if (GamePad.Instance.Layers.Contains(layer)) GamePad.Instance.PopLayer(layer);
+                    if (GamePad.Instance.Layers.Contains(layer)) pushed.Dispose();
+                    removed = !GamePad.Instance.Layers.Contains(layer);
+                }
             }
             catch (Exception exception)
             {
-                Main.Log("Gamepad flight mode could not return the input: " + exception.Message);
+                Main.Log("Gamepad flight mode could not return the input (retried): " + exception.Message);
+                return;
             }
+
+            if (!removed)
+            {
+                Main.Log("Gamepad flight mode's layer is still on the game's stack (retried)");
+                return;
+            }
+
+            pushed = null;
+            layer = null;
         }
     }
 }
