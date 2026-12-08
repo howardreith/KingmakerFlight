@@ -814,7 +814,10 @@ namespace KingmakerFlight.Core
                 return true;
             }
 
-            return Guard(() => HandleSourceLost(record));
+            // Through Command (Codex round 14, low): a release requested by a hook during this release is drained before
+            // returning, never left armed; pending is judged after that drain.
+            Command(() => HandleSourceLost(record), false);
+            return owned.TryGetValue(unitId, out FlightRecord still) && ReferenceEquals(still, record);
         }
 
         private bool HandleSourceLost(FlightRecord record)
@@ -917,7 +920,14 @@ namespace KingmakerFlight.Core
         /// Releases every owned unit (disable, unload, area change, fault). Each record is handled independently; returns
         /// how many could not be completed now (their records stay, and later ticks retry them).
         /// </summary>
-        public int ReleaseAll(ReleaseReason reason) => operationDepth > 0 ? QueueReleaseAll(reason) : Command(() => ReleaseRecords(reason), 0);
+        public int ReleaseAll(ReleaseReason reason)
+        {
+            if (operationDepth > 0) return QueueReleaseAll(reason);
+            Command(() => ReleaseRecords(reason), 0);
+            // Counted after the command's drain (Codex round 14, low): a queued pass may have finished records this pass left
+            // pending. Every record left is a release still pending.
+            return owned.Count;
+        }
 
         private int ReleaseRecords(ReleaseReason reason)
         {
