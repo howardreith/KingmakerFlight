@@ -116,7 +116,7 @@ namespace KingmakerFlight.Native
             }
 
             // A layer whose removal failed earlier is removed again first, whatever the player's state (Codex gamepad round 4).
-            if (!Mode.IsOpen && !releasePending && pushed != null)
+            if (!Mode.IsOpen && !releasePending && (layer != null || pushed != null))
             {
                 Pop();
                 return;
@@ -245,15 +245,31 @@ namespace KingmakerFlight.Native
             return layers != null && layers.Count > 0 && ReferenceEquals(current, layers[0]);
         }
 
-        /// <summary>Closes flight mode, if open (the panel went away, Flight was disabled or unloaded): the input goes back now.</summary>
-        internal static void Close(string why)
+        /// <summary>
+        /// Closes flight mode, if open (the panel went away, Flight was disabled or unloaded), and gives the input back now.
+        /// With <paramref name="finishRelease"/> (a disable; Codex gamepad round 5) a release the player is still holding
+        /// stays protected: the mode and any pending hold end now, and Flight's layer leaves when the button is let go.
+        /// </summary>
+        internal static void Close(string why, bool finishRelease = false)
         {
-            releasePending = false;
             holdStarted = null; // a hold begun before a disable never opens after it (Codex gamepad round 3)
             bool wasOpen = Mode.Close();
-            if (!wasOpen && pushed == null) return;
+            if (finishRelease && (releasePending || wasOpen) && layer != null && OpenButtonHeld())
+            {
+                releasePending = true;
+                Record(wasOpen, why);
+                return;
+            }
+
+            releasePending = false;
+            if (!wasOpen && layer == null && pushed == null) return;
             Pop();
-            // Recorded once, when the mode closes; retried removals are not receipts (Codex gamepad round 4).
+            Record(wasOpen, why);
+        }
+
+        /// <summary>Recorded once, when the mode closes; retried removals are not receipts (Codex gamepad round 4).</summary>
+        private static void Record(bool wasOpen, string why)
+        {
             if (!wasOpen) return;
             Handled.Add("closed: " + why);
             if (Handled.Count > 128) Handled.RemoveAt(0);
@@ -267,13 +283,15 @@ namespace KingmakerFlight.Native
 
         private static void Push()
         {
-            if (pushed != null) return;
+            if (layer != null || pushed != null) return;
             // The character is fixed before the push (Codex gamepad round 2, low): a hook in the push that changes the panel's
             // character closes the mode instead of retargeting it.
             string target = FlightPanel.Unit?.UniqueId;
             pushing = true;
             try
             {
+                // The layer is kept from creation until its absence from the stack is confirmed (Codex gamepad round 5): a
+                // push that inserts it and then throws leaves it known, retried and counted by LayerHeld.
                 layer = new InputLayer { ContextName = "KingmakerFlight" };
                 pushed = GamePad.Instance.PushLayer(layer);
             }
@@ -281,10 +299,6 @@ namespace KingmakerFlight.Native
             {
                 Main.Log("Gamepad flight mode could not take the input: " + exception.Message);
                 Mode.Close();
-                // A push that inserted the layer and then threw left no handle: the layer is removed directly.
-                try { if (pushed == null && layer != null && GamePad.Instance.Layers.Contains(layer)) GamePad.Instance.PopLayer(layer); }
-                catch (Exception) { /* nothing more can be done without a handle */ }
-                if (pushed == null) layer = null;
                 Pop();
                 return;
             }
@@ -294,27 +308,30 @@ namespace KingmakerFlight.Native
             }
 
             openedFor = target;
-            if (target == null || FlightPanel.Unit?.UniqueId != target) Close("the panel's character changed while the mode opened");
+            // A hook in the push that disabled Flight, closed the mode or changed the character (Codex gamepad round 5, low):
+            // the layer leaves now, not on the next frame.
+            if (!FlightApi.Active || !Mode.IsOpen || target == null || FlightPanel.Unit?.UniqueId != target)
+                Close("the mode could not stay open after its push");
         }
 
         /// <summary>
-        /// Removes Flight's layer from the game's stack. The handle is kept until the stack no longer holds the layer
-        /// (Codex gamepad round 2): a failed removal is retried on later frames instead of leaving an empty layer behind.
+        /// Flight's layer is, or may be, on the game's stack: created and not yet confirmed gone (a removal failed and is
+        /// being retried), or a push under way (a hook in the push may unload; Codex gamepad rounds 4 and 5).
         /// </summary>
-        /// <summary>
-        /// Flight's layer is, or may be, on the game's stack: a removal failed and is being retried, or a push is under way
-        /// (a hook in the push may unload; Codex gamepad round 4, low).
-        /// </summary>
-        internal static bool LayerHeld => pushed != null || pushing;
+        internal static bool LayerHeld => layer != null || pushed != null || pushing;
 
         private static bool pushing;
 
         private static bool popping;
 
+        /// <summary>
+        /// Removes Flight's layer from the game's stack. The layer and its handle are kept until the stack no longer holds
+        /// the layer (Codex gamepad rounds 2 and 5): a failed removal is retried on later frames.
+        /// </summary>
         private static void Pop()
         {
             openedFor = null;
-            if (pushed == null || popping) return; // a hook in the removal calling Close again waits for this one
+            if ((layer == null && pushed == null) || popping) return; // a hook in the removal calling Close again waits
             popping = true;
             try { PopOnce(); }
             finally { popping = false; }
@@ -332,7 +349,7 @@ namespace KingmakerFlight.Native
                 else
                 {
                     if (GamePad.Instance.Layers.Contains(layer)) GamePad.Instance.PopLayer(layer);
-                    if (GamePad.Instance.Layers.Contains(layer)) pushed.Dispose();
+                    if (GamePad.Instance.Layers.Contains(layer)) pushed?.Dispose();
                     removed = !GamePad.Instance.Layers.Contains(layer);
                 }
             }

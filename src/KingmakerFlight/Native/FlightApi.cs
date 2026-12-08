@@ -70,7 +70,7 @@ namespace KingmakerFlight.Native
             Active = false;
             // Closed at the disable itself (Codex gamepad round 4), not on the next frame: a re-enable before that frame
             // cannot inherit the mode, its layer or a pending hold.
-            try { GamepadFlightInput.Close("Flight was disabled"); }
+            try { GamepadFlightInput.Close("Flight was disabled", finishRelease: true); }
             catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
             return ReleaseAll(reason);
         }
@@ -678,7 +678,7 @@ namespace KingmakerFlight.Native
                 {
                     // Disabled, or an unload waiting on a release (Codex gamepad round 1): the flight mode's input layer
                     // goes back to the game at once, not on a poll this path never reaches.
-                    try { GamepadFlightInput.Close("Flight was disabled"); }
+                    try { GamepadFlightInput.Close("Flight was disabled", finishRelease: true); }
                     catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
                     FlightPanel.Hide();
                     return;
