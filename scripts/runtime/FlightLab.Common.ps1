@@ -365,6 +365,34 @@ function Assert-RunDirectory($lab, [string] $Path, [string] $Label, [string[]] $
     foreach ($child in $Children) { Assert-WritableDestination $Path (Join-Path $Path $child) "$Label\$child" }
 }
 
+# Copies one third-party mod the owner has installed into the copy's Mods, reading the owner's folder only (no link is
+# followed, nothing of the owner's is written), and returns its identity: loader id and version, the main assembly's and
+# settings' hashes, and a manifest of the files staged. The copy's Mods is emptied by restoration as for Flight's files.
+function Copy-ThirdPartyMod($lab, [string] $Name, [string] $Mods) {
+    if ($Name -notmatch '^[A-Za-z0-9_.-]+$') { throw "Invalid third-party mod name '$Name'." }
+    if (-not $lab.OwnerInstall) { throw 'No owner installation is known; a third-party mod cannot be staged.' }
+    $source = Join-Path (Join-Path $lab.OwnerInstall 'Mods') $Name
+    if (-not (Test-Path -LiteralPath $source -PathType Container)) { throw "The owner's installation has no Mods\$Name; nothing to stage." }
+    Assert-NoLinksBelow $source "Owner Mods\$Name"
+    $infoPath = @(Get-ChildItem -LiteralPath $source -File | Where-Object { $_.Name -ieq 'Info.json' })[0]
+    if (-not $infoPath) { throw "Mods\$Name has no Info.json." }
+    $info = Get-Content -LiteralPath $infoPath.FullName -Raw | ConvertFrom-Json
+    $destination = Join-Path $Mods $Name
+    New-Item -ItemType Directory -Force -Path $destination | Out-Null
+    Copy-Item -Path (Join-Path $source '*') -Destination $destination -Recurse -Force
+    $files = @(Get-ChildItem -LiteralPath $destination -File -Recurse | Sort-Object FullName)
+    $sourceFiles = @(Get-ChildItem -LiteralPath $source -File -Recurse)
+    if ($files.Count -ne $sourceFiles.Count) { throw "Staging Mods\$Name copied $($files.Count) of $($sourceFiles.Count) files." }
+    $assembly = Join-Path $destination ([string] $info.AssemblyName)
+    $settings = Join-Path $destination 'settings.json'
+    return [ordered]@{
+        id = [string] $info.Id; version = [string] $info.Version; source = 'owner installation, copied read-only'
+        assembly = [string] $info.AssemblyName; assembly_sha256 = $(if (Test-Path -LiteralPath $assembly) { Get-Sha256 $assembly } else { $null })
+        settings_sha256 = $(if (Test-Path -LiteralPath $settings) { Get-Sha256 $settings } else { $null })
+        files = $files.Count; bytes = [long] (($files | Measure-Object -Property Length -Sum).Sum)
+    }
+}
+
 # The copy's own staged mods folder: only what a run installs, emptied afterwards. Never follows a link.
 function Clear-CopyMods($lab) {
     Assert-GameCopy $lab
@@ -1811,6 +1839,13 @@ $script:RequiredChecks = @{
         'hover unload: a controlled landing (the probe''s known rotations as the stance''s base, no animator rewriting the legs) released the stance' = 1
         'hover unload: the product''s unload, with no animation tick after the stance was applied' = 1
     }
+    's05-source-diagnose' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'diagnose: the loaded mod stack and the product''s source resolution were recorded' = 1
+        'diagnose: A (AbilityWingsDraconicRed) toggle, buff, identity verdict and takeoff were recorded' = 1
+        'diagnose: B (AbilityWingsDemon) toggle, buff, identity verdict and takeoff were recorded' = 1
+        'diagnose: a party member without Wings is refused takeoff' = 1
+    }
     's03-source-play' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'source play setup: the Wings sources resolved, the developer override is off' = 1
@@ -2033,7 +2068,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*') {
+        elseif ($Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*') {
             # S02 encounter and S03 source/hover scenarios: their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).

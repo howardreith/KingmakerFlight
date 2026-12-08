@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
+using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Facts;
 using Kingmaker.EntitySystem.Entities;
 using UnityModManagerNet;
 
@@ -221,6 +224,46 @@ namespace KingmakerFlight.RuntimeHarness
             Func<UnityModManager.ModEntry, bool> callback = Entry.OnUnload;
             if (callback == null) throw new InvalidOperationException("KingmakerFlight registered no unload callback with the loader.");
             return callback(Entry);
+        }
+
+        private const BindingFlags AnyStatic = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+
+        private Type Registry => Assembly.GetType("KingmakerFlight.Native.FlightSourceRegistry", true);
+
+        private Type Sources => Assembly.GetType("KingmakerFlight.Core.FlightSources", true);
+
+        /// <summary>The product's component signatures for a fact (the form its source identity rule compares).</summary>
+        public List<string> SourceSignatures(BlueprintUnitFact fact) => (List<string>)Invoke(Registry.GetMethod("Signatures", AnyStatic), fact);
+
+        /// <summary>Whether the GUID is one of the product's recognized flight source buffs.</summary>
+        public bool IsRecognizedSourceGuid(string guid) => Invoke(Sources.GetMethod("ByBuffGuid", AnyStatic), guid) != null;
+
+        /// <summary>
+        /// The product's own identity verdict for the blueprint the library holds under a recognized source GUID (null: it
+        /// is that source; otherwise why not), through the registry's identity rule.
+        /// </summary>
+        public string SourceMismatch(string guid, BlueprintScriptableObject current, List<string> signatures)
+        {
+            object source = Invoke(Sources.GetMethod("ByBuffGuid", AnyStatic), guid);
+            if (source == null) return "not a recognized flight source";
+            return (string)Invoke(Registry.GetMethod("Identify", AnyStatic), source, current, signatures);
+        }
+
+        /// <summary>Whether the product offers its own source diagnosis (absent before S05-1).</summary>
+        public bool HasSourceDiagnosis => api.GetMethod("SourceDiagnosis", BindingFlags.Public | BindingFlags.Static) != null;
+
+        public string SourceDiagnosis(UnitEntityData unit) => (string)Call("SourceDiagnosis", unit);
+
+        private static object Invoke(MethodInfo method, params object[] args)
+        {
+            try
+            {
+                return method.Invoke(null, args);
+            }
+            catch (TargetInvocationException exception)
+            {
+                throw exception.InnerException ?? exception;
+            }
         }
 
         private object Call(string name, params object[] args)

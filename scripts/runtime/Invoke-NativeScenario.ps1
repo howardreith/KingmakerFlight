@@ -2,10 +2,13 @@
 param(
     # s00-make-fixture is the supervised fixture tool: it starts a new vanilla game in the isolated copy and saves it into
     # the run profile (no fixture is needed or loaded); the save is copied to the lab's fixtures only by hand.
-    [ValidateSet('s01a-elevation', 's01a-teardown', 's01a-deadline', 's01a-unload-interrupt', 's00-make-fixture', 's01b-controls', 's02-survey', 's02-reach', 's02-movement', 's02-open-survey', 's02-reach-open', 's02-movement-open', 's02-encounter', 's02-encounter-open', 's03-source-survey', 's03-source-play', 's03-hover', 's03-hover-open', 's03-hover-unload', 's04-ui-panel-open', 's04-gamepad-probe', 's04-gamepad-open')][string] $Scenario = 's01a-elevation',
+    [ValidateSet('s01a-elevation', 's01a-teardown', 's01a-deadline', 's01a-unload-interrupt', 's00-make-fixture', 's01b-controls', 's02-survey', 's02-reach', 's02-movement', 's02-open-survey', 's02-reach-open', 's02-movement-open', 's02-encounter', 's02-encounter-open', 's03-source-survey', 's03-source-play', 's03-hover', 's03-hover-open', 's03-hover-unload', 's04-ui-panel-open', 's04-gamepad-probe', 's04-gamepad-open', 's05-source-diagnose')][string] $Scenario = 's01a-elevation',
     [string] $Fixture = 'FLIGHT_FIXTURE_NO_MODS_SEED.master.zks',
     [int] $TimeoutMinutes = 25,
     [ValidateSet('Release', 'Debug')][string] $Configuration = 'Release',
+    # Third-party mods to load beside Flight, copied read-only from the owner's installation into the copy's Mods (their
+    # identity is recorded in the run summary; restoration empties the copy's Mods as for Flight's own files).
+    [ValidateSet('CallOfTheWild')][string[]] $WithMods = @(),
     # Only restore an interrupted run (no launch).
     [switch] $RecoverOnly,
     # With -RecoverOnly: re-prepare a missing loader-settings baseline from the copy before restoring (supervised).
@@ -87,6 +90,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $root 'Info.json') -Destination (Join-Path $mods 'KingmakerFlight')
         Copy-Item -LiteralPath $harnessDll -Destination (Join-Path $mods 'KingmakerFlightHarness')
         Copy-Item -LiteralPath (Join-Path $root 'tools\RuntimeHarness\Info.json') -Destination (Join-Path $mods 'KingmakerFlightHarness')
+        $summary.third_party_mods = @(foreach ($name in $WithMods) { Copy-ThirdPartyMod $lab $name $mods })
         $saveName = if ($makingFixture) { $null } else { 'Manual_1_FLIGHT_FIXTURE.zks' }
         if (-not $makingFixture) {
             $summary.fixture_staged_sha256 = Copy-FixtureVerified $fixturePath (Join-Path $profile "Saved Games\$saveName") $summary.fixture_sha256
