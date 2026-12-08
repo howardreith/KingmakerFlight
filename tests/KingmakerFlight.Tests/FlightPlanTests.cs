@@ -255,6 +255,47 @@ namespace KingmakerFlight.Tests
             Assert.Near(1f, yielded.SpentSeconds, "the movement already spent is reported as spent");
         }
 
+        public static void ALandingTurnedIntoAQueuedFreeReleaseIsReportedAsThatRelease()
+        {
+            // Codex round 10: the first ground write queues a disable, ends the source and throws before storing; the queued
+            // pass finishes the record as a free release after the landing's own decision.
+            FlightControls controls = NewControls();
+            var active = new[] { true };
+            controls.Controller.SourceStillActive = (b, s) => active[0];
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f };
+            Assert.True(controls.ExecuteTo(body, 3f, Out()).Accepted, "takeoff");
+            body.BeforeSetterStore = () =>
+            {
+                controls.Controller.ReleaseAll(ReleaseReason.Disabled);
+                active[0] = false;
+            };
+            body.FailWrites = 1;
+            ControlResult land = controls.ExecuteTo(body, null, Turn(budget));
+            Assert.True(controls.Controller.Find("valerie") == null, "the queued pass finished the record");
+            Assert.True(land.Refusal == FlightController.SourceEndedDuring || land.Refusal == FlightController.ReleasedDuring, "reported as the free release, not an accepted landing: " + land);
+            Assert.Equal(0, budget.Spent.Count, "nothing charged");
+            Assert.Near(0f, land.SpentSeconds, "no movement reported as spent");
+            Assert.Near(0f, body.NativeHeight, "grounded by the free release");
+        }
+
+        public static void ACompletedLandingIsNotHiddenByAThrowingReleaseListener()
+        {
+            // Codex round 10: the queued pass grounds the unit and a listener throws on its "released" notification.
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f };
+            Assert.True(controls.ExecuteTo(body, 3f, Out()).Accepted, "takeoff");
+            controls.Controller.Changed += e => { if (e.Kind == "released") throw new System.InvalidOperationException("listener failed"); };
+            body.FailPlacements = 1;
+            body.AfterFailedPlacement = () => controls.Controller.ReleaseAll(ReleaseReason.Disabled);
+            ControlResult land = controls.ExecuteTo(body, null, Turn(budget));
+            Assert.True(controls.Controller.Find("valerie") == null, "the queued pass finished the record");
+            Assert.Near(0f, body.NativeHeight, "grounded");
+            Assert.True(land.Accepted && !land.Pending && land.Refusal == null, "a completed landing is reported as completed, never as another effect: " + land);
+            Assert.Equal(1, budget.Spent.Count, "paid once");
+        }
+
         public static void ASourceWithoutADisplayNameIsMadeReadable()
         {
             Assert.Equal("Wings Draconic Red", FlightPanelText.Readable("BuffWingsDraconicRed"), "blueprint name");

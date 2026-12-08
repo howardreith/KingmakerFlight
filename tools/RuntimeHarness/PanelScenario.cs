@@ -433,10 +433,15 @@ namespace KingmakerFlight.RuntimeHarness
                 record["foregroundAtRelease"] = click.ForegroundAtRelease;
                 if (!click.Pressed)
                 {
-                    // No press was posted (run 20261208T033831Z: with the foreground, Unity's pointer stayed at the screen
-                    // centre whatever moves were posted, so it never reached the button). Nothing reached the game, so the
-                    // button's own handler stands in, recorded as such; the mouse attempt is kept above.
-                    record["kind"] = "button-handler (mouse moves posted but Unity's pointer did not reach the button; no press posted)";
+                    // No press was posted, so nothing reached the game and the button's own handler stands in, labelled by
+                    // the cause (Codex round 10): the pointer never reached the button (run 20261208T033831Z: Unity's
+                    // pointer stayed at the screen centre whatever moves were posted), the game lost the foreground before
+                    // the press, or a message could not be posted. The mouse attempt is kept above.
+                    string cause = !click.Calibrated && click.MovesPosted == 4 ? "mouse moves posted but Unity's pointer did not reach the button"
+                        : click.Calibrated && click.ForegroundAtPress != true ? "the pointer reached the button but the game lost the foreground before the press"
+                        : click.Calibrated ? "the press could not be posted"
+                        : "a mouse move could not be posted";
+                    record["kind"] = "button-handler (" + cause + "; no press posted)";
                     record["status"] = product.PanelPress(button) ? "pass" : "fail";
                 }
             }

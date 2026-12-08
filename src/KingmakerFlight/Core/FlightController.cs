@@ -703,11 +703,13 @@ namespace KingmakerFlight.Core
         public bool Land(IFlightBody body, DescentCharge charge, out string freeRelease)
         {
             string lost = null;
+            FlightRecord landing = null;
             bool restored = Command(() =>
             {
                 landTurnedFree = false;
                 landReleasedFree = false;
                 if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return false;
+                landing = record;
                 if (record.SourceLossLatched || SourceGone(record))
                 {
                     lost = SourceEndedDuring;
@@ -757,6 +759,12 @@ namespace KingmakerFlight.Core
                 else if (landReleasedFree) lost = ReleasedDuring;
                 return done;
             }, false);
+            // A release pass queued during the landing may have finished the record after the command's own decision
+            // (Codex round 10): finished as a free release (its source ended, or Flight was disabled or unloaded, and the
+            // charge cancelled), the landing is reported as that free release, never as an accepted paid landing.
+            if (lost == null && landing != null && landing.Releasing.HasValue && landing.Releasing.Value != ReleaseReason.Landed
+                && !(owned.TryGetValue(landing.Body.Id, out FlightRecord still) && ReferenceEquals(still, landing)))
+                lost = landing.Releasing.Value == ReleaseReason.SourceLost ? SourceEndedDuring : ReleasedDuring;
             freeRelease = lost;
             return restored;
         }
@@ -1233,6 +1241,8 @@ namespace KingmakerFlight.Core
             }
 
             Forget(record);
+            // Recorded before the notification (Codex round 10): a subscriber that throws cannot hide a completed restore.
+            record.RestoredByFlight = true;
             Raise(body.Id, "released", record.Altitude, reason.ToString());
             return ReleaseOutcome.Restored;
         }
