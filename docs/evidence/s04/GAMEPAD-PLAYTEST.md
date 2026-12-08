@@ -7,7 +7,10 @@ that a real controller reaches it, or that the game's own selection and movement
 closes that gap. It takes about twenty minutes.
 
 ## Setup
-- **Build:** PR #10's tested DLL (its SHA-256 is in the PR body), installed the way you normally install Flight.
+- **Profile:** a disposable profile and save, never a campaign you want to keep. This build can reload a character
+  saved while airborne at a height Flight can no longer clear.
+- **Build:** PR #10's tested DLL (its SHA-256 is in its newest receipt comment), installed the way you normally install
+  Flight. It carries #9's panel, so the separate mouse check (`MOUSE-PLAYTEST.md`) uses the same build.
 - **Controller:** an Xbox or PlayStation controller, connected before the game starts.
 - **Game:** the controller setting is on Gamepad, and the console-style UI shows.
 - **Party:** one character with an activatable Wings ability (the Red Draconic Wings is the qualified one), outdoors,
@@ -21,7 +24,8 @@ Write down what the panel's last line says at each step, and anything unexpected
    (upper left, right of the portraits) shows the character, "Wings: can fly." and the hint "Hold D-pad right: flight
    controls".
 2. **Tap first:** tap D-pad right briefly, and write down what the game does on screen. Flight mode must not open. If
-   the tap does nothing visible, write that down: the release check in step 3 then can't be judged by eye.
+   the tap does nothing visible, write "not observable": the release checks below then can't be judged by eye, and
+   each of them is recorded as "not observable" too.
 3. **Open:** hold D-pad right for about half a second. The hint changes to "D-pad up/down: height   B: close". Let go:
    whatever the tap did in step 2 must not happen now.
 4. **Take off:** press D-pad up. The panel shows "Take off to 3.0 m?" and "Free out of combat." Press A (Cross). The
@@ -39,8 +43,14 @@ Write down what the panel's last line says at each step, and anything unexpected
      to "Hold D-pad right: flight controls".
    - **Let go of D-pad right:** whatever the tap did in step 2 must not happen now.
    - **Tap again:** tap D-pad right briefly once more. The step 2 action happens again, showing normal input is back.
-   - **Move:** move the character with the game's own controls to a spot about 10 m away. It travels at 3 m, with
-     the game's own path preview and movement.
+   - **Forced close while holding:** hold D-pad right until flight mode opens. Keep holding and select another
+     character with the game's controls. Flight mode closes at once, and nothing Flight does acts on the new character.
+     Let go of D-pad right: whatever the tap did in step 2 must not happen now. Select the Wings character again.
+   - **Rejected destination:** with the game's own controls, point at a spot the game refuses as a destination (inside
+     a rock or building, or across a cliff the cursor marks as unreachable) and confirm it. The game refuses it, and
+     the character does not move. Write down what the game showed.
+   - **Move:** then move the character with the game's own controls to a valid spot about 10 m away. It travels at 3 m,
+     with the game's own path preview and movement.
 8. **Combat:** start a fight near an enemy, using controller controls only. The game first shows "Get Ready for
    Battle": press A there. On the character's turn, walk until about a quarter of the movement bar is left.
 9. **Refusal:** hold D-pad right to open flight mode, then press D-pad up until the panel shows the plan in red:

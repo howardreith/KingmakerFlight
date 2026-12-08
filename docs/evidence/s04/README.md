@@ -90,7 +90,9 @@ Native run `20261208T061908Z-s04-gamepad-open`:
   current and bound again, and Flight ignored D-pad up, Y and a short tap of D-pad right.
 - **Closing while holding:** holding D-pad right reopened flight mode, and B closed it with the button still held. Flight's
   layer stayed current and the game's in-game layer unbound until the release. After the release the game's layer was
-  current and bound again, so the release never reached the game.
+  current and bound again. That layer state is what was observed. Whether the release event itself reaches the game is
+  not observable in this run: injected reads reach only Flight's poll, never the game's event-driven layers. It is left
+  for the physical playtest.
 - **Combat:** on the flyer's turn with 11.1 ft of movement left, four D-pad up presses planned a climb to 7.0 m, shown
   refused with the reason. A refused it and spent nothing. One D-pad down recovered a climb to 6.0 m. Its cost line
   matched exactly the line derived from the game's own speed and turn ("Costs 9.8 ft of movement; 11.1 ft left this
@@ -124,5 +126,7 @@ Native run `20261208T061908Z-s04-gamepad-open`:
 - **A real controller:** that physical presses reach Flight's poll, and that the game's own controls behave around
   flight mode. That means selecting the flyer, choosing a destination, the release after the hold, and the combat-start
   window. This is the owner playtest, `GAMEPAD-PLAYTEST.md`.
+- **World destinations:** a destination the game rejects, followed by a valid move, chosen with the controller. The
+  charter's full-flow claim rests on the playtest (step 7) for this; no harness run tests it.
 - **Game windows:** what happens when a game window opens while flight mode is open. Flight's layer is then no longer
   current and Flight reads no buttons. The playtest asks for this too.
