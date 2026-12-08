@@ -253,8 +253,10 @@ namespace KingmakerFlight.Native
         private static string ChangedSincePress(string button)
         {
             if (!Presses.TryGetValue(button, out HeldPress press)) return null;
-            Presses.Remove(button);
+            // Only the click that ends the press consumes it: a submit, a gamepad action or a direct invocation of the same
+            // button while the mouse is still down leaves it in place (Codex review of the rereview corrections).
             if (press.ReleasedFrame != Time.frameCount) return null;
+            Presses.Remove(button);
             string changed = PanelView.Changed(press.View, View(button));
             return changed == null ? null : changed + " while the button was held; nothing was done. Press it again";
         }
