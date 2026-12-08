@@ -352,6 +352,19 @@ namespace KingmakerFlight.RuntimeHarness
                 padPresses.Count >= 12 && padPresses.All(p => (int)p["moveOrders"] == 0 && (float)p["moved"] < 0.05f), new JObject { ["moveOrders"] = padPresses.Sum(p => (int)p["moveOrders"]) });
         }
 
+        /// <summary>
+        /// Selects <paramref name="unit"/> alone (harness setup). In the game's gamepad mode SelectUnit added the unit to the
+        /// selection instead of replacing it (run 20261208T180155Z: the flyer stayed selected and the panel stayed on it), so
+        /// every other selected unit is unselected. Returns the selected units' names afterwards.
+        /// </summary>
+        private static JArray SelectOnly(UnitEntityData unit)
+        {
+            var selection = Game.Instance.UI.SelectionManager;
+            if (unit != null) selection.SelectUnit(unit.View, true, true, false);
+            foreach (UnitEntityData other in selection.SelectedUnits.Where(u => u != null && u != unit).ToList()) selection.UnselectUnit(other);
+            return new JArray(selection.SelectedUnits.Where(u => u != null).Select(u => u.CharacterName));
+        }
+
         /// <summary>The pad state with whether Flight's layer is on the stack and whether the panel is shown.</summary>
         private JObject HeldState(UnitEntityData flyer)
         {
@@ -388,7 +401,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var record = new JObject();
             into["forcedCloseWhileHeld"] = record;
-            Game.Instance.UI.SelectionManager.SelectUnit(flyer.View, true, true, false);
+            SelectOnly(flyer);
             yield return Seconds(0.5f);
             int handledBefore = product.GamepadHandled.Length;
             int ordersBefore = MoveOrderCounter.Count;
@@ -396,7 +409,7 @@ namespace KingmakerFlight.RuntimeHarness
             VirtualPad.BeginHold((int)RewiredActionType.DPadRight);
             yield return Seconds(0.8f);
             record["openedByHold"] = product.GamepadModeOpen;
-            if (ally != null) Game.Instance.UI.SelectionManager.SelectUnit(ally.View, true, true, false);
+            record["selected"] = SelectOnly(ally);
             for (int frame = 0; frame < 10; frame++) yield return null;
             JObject whileHeld = HeldState(flyer);
             record["whileHeld"] = whileHeld;
@@ -410,7 +423,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ally != null && (bool)press["received"] && (bool)record["openedByHold"] && !(bool)whileHeld["gamepadModeOpen"] && !(bool)whileHeld["panelVisible"]
                 && (string)whileHeld["currentLayer"] == "KingmakerFlight" && (string)whileHeld["gameLayerBound"] == "False" && (bool)whileHeld["layerHeld"]
                 && !product.GamepadModeOpen && (bool)released["ordinaryLayerCurrent"] && (string)released["gameLayerBound"] == "True" && !(bool)released["layerHeld"], record);
-            Game.Instance.UI.SelectionManager.SelectUnit(flyer.View, true, true, false);
+            SelectOnly(flyer);
             Focus(flyer);
             yield return Seconds(1f);
         }
@@ -447,7 +460,7 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             record["allyDistance"] = HorizontalDistance(ally.Position, flyer.Position);
-            Game.Instance.UI.SelectionManager.SelectUnit(ally.View, true, true, false);
+            record["selected"] = SelectOnly(ally);
             yield return Seconds(4.5f); // any earlier message has expired
             record["panelVisibleForAlly"] = product.PanelVisible;
             record["flyerAltitude"] = product.OwnedAltitude(flyer);
@@ -496,7 +509,7 @@ namespace KingmakerFlight.RuntimeHarness
                 && aiAttack != null && aiRefusals.Length == 1 && aiRefusals[0].Split('|')[3] == "0" && !aiDrawn.Any(l => l.Contains("attack refused")), record);
 
             record["backTo3"] = product.TrySetAltitude(flyer, 3f);
-            Game.Instance.UI.SelectionManager.SelectUnit(flyer.View, true, true, false);
+            SelectOnly(flyer);
             Focus(flyer);
             yield return Seconds(1f);
         }
@@ -511,7 +524,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var record = new JObject();
             into["disableUnloadWhileHeld"] = record;
-            Game.Instance.UI.SelectionManager.SelectUnit(flyer.View, true, true, false);
+            SelectOnly(flyer);
             yield return Seconds(0.5f);
             int handledBefore = product.GamepadHandled.Length;
             int ordersBefore = MoveOrderCounter.Count;
