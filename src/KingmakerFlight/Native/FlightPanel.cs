@@ -56,6 +56,14 @@ namespace KingmakerFlight.Native
 
         private static readonly Dictionary<string, HeldPress> Presses = new Dictionary<string, HeldPress>();
 
+        /// <summary>
+        /// True while a button's own click listener runs for an event the event system sent (a click or a submit), not for a
+        /// direct invocation (<see cref="Press"/>) or a gamepad action: only that click may consume a held press.
+        /// </summary>
+        private static bool viaButtonEvent;
+
+        private static bool directInvocation;
+
         /// <summary>The character the panel shows (null when hidden).</summary>
         internal static UnitEntityData Unit => Visible ? unit : null;
 
@@ -265,7 +273,9 @@ namespace KingmakerFlight.Native
         {
             if (!Visible || unit == null) return;
             string message;
-            string stale = ChangedSincePress(button) ?? Stale();
+            // Only the button's own event consults (and consumes) a held press (Codex round 2 of the rereview corrections: a
+            // direct invocation between the pointer-up and the click of one frame consumed it, and the click then acted).
+            string stale = (viaButtonEvent && !directInvocation ? ChangedSincePress(button) : null) ?? Stale();
             if (stale != null)
             {
                 message = "Flight: " + stale + ".";
@@ -300,7 +310,9 @@ namespace KingmakerFlight.Native
         internal static bool Press(string name)
         {
             if (!Visible || !Buttons.TryGetValue(name, out Button button) || !button.gameObject.activeInHierarchy || !button.interactable) return false;
-            button.onClick.Invoke();
+            directInvocation = true;
+            try { button.onClick.Invoke(); }
+            finally { directInvocation = false; }
             return true;
         }
 
@@ -407,7 +419,13 @@ namespace KingmakerFlight.Native
             image.color = ButtonColour;
             var button = body.AddComponent<Button>();
             button.targetGraphic = image;
-            button.onClick.AddListener(() => onClick());
+            button.onClick.AddListener(() =>
+            {
+                bool outer = viaButtonEvent;
+                viaButtonEvent = true;
+                try { onClick(); }
+                finally { viaButtonEvent = outer; }
+            });
             body.AddComponent<PressRecorder>().Key = key;
             Text text = Label(body, "Caption", font, new Vector2(8f, 0f), new Vector2(size.x - 16f, size.y), FontStyle.Bold);
             text.alignment = TextAnchor.MiddleCenter;
