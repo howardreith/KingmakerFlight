@@ -80,6 +80,8 @@ namespace KingmakerFlight.Native
             // The stance's own cleanup runs in LateUpdate, which a destroyed host never reaches (and a paused or culled
             // animator need not tick again): restore the still-owned leg rotations and forget every rig now.
             HoverPoseOverlay.RestoreAll();
+            try { GamepadFlightInput.Close("Flight was unloaded"); }
+            catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
             FlightPanel.Destroy();
             if (host != null) UnityEngine.Object.Destroy(host.gameObject);
             host = null;
@@ -667,6 +669,10 @@ namespace KingmakerFlight.Native
 
                 if (!Active)
                 {
+                    // Disabled, or an unload waiting on a release (Codex gamepad round 1): the flight mode's input layer
+                    // goes back to the game at once, not on a poll this path never reaches.
+                    try { GamepadFlightInput.Close("Flight was disabled"); }
+                    catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
                     FlightPanel.Hide();
                     return;
                 }
@@ -679,7 +685,12 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Gamepad flight controls failed: " + exception.Message); }
             }
 
-            private void OnDestroy() => FlightPanel.Destroy();
+            private void OnDestroy()
+            {
+                try { GamepadFlightInput.Close("Flight's host was destroyed"); }
+                catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
+                FlightPanel.Destroy();
+            }
 
             private void OnGUI()
             {

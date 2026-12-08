@@ -252,13 +252,16 @@ namespace KingmakerFlight.RuntimeHarness
             Check("gamepad: after landing, Decline closed flight mode and the game's base layer has the input again", !product.GamepadModeOpen && (bool)resumed["baseLayerCurrent"], resumed);
 
             pad["presses"] = new JArray(padPresses);
+            // Only injected reads reach the poll: API exercise never satisfies this check (Codex gamepad round 1), and is
+            // reported by its own count. Selection and the walk are the harness's, never a gamepad action.
             Check("gamepad: every flight action was a gamepad press Flight's gamepad mode handled from its poll (tier recorded per press)",
-                padPresses.Count >= 12 && padPresses.All(p => (bool)p["received"]), new JObject
+                padPresses.Count >= 12 && padPresses.All(p => (bool)p["received"] && (string)p["tier"] == VirtualPad.Tier), new JObject
                 {
                     ["presses"] = padPresses.Count,
                     ["injectedReadPresses"] = padPresses.Count(p => (string)p["tier"] == VirtualPad.Tier),
                     ["apiPresses"] = padPresses.Count(p => (string)p["tier"] == "api"),
                     ["physicalPresses"] = 0,
+                    ["selectionAndWalk"] = "harness (SelectUnit and UnitMoveTo), not gamepad input",
                 });
             Check("gamepad: no gamepad press dispatched a move order or moved the flyer",
                 padPresses.Count >= 12 && padPresses.All(p => (int)p["moveOrders"] == 0 && (float)p["moved"] < 0.05f), new JObject { ["moveOrders"] = padPresses.Sum(p => (int)p["moveOrders"]) });

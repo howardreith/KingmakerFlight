@@ -45,6 +45,9 @@ namespace KingmakerFlight.Native
         private static InputLayer layer;
         private static IDisposable pushed;
 
+        /// <summary>The character the mode was opened for: it acts on that character only (Codex gamepad round 1).</summary>
+        private static string openedFor;
+
         /// <summary>Gamepad presses handled, oldest first: source, button, panel action (diagnostics for native tests).</summary>
         internal static readonly List<string> Handled = new List<string>();
 
@@ -98,6 +101,12 @@ namespace KingmakerFlight.Native
                 return;
             }
 
+            if (FlightPanel.Unit == null || FlightPanel.Unit.UniqueId != openedFor)
+            {
+                Close("the panel's character changed");
+                return;
+            }
+
             // While open, Flight's layer is current; anything else on top (a game window opened meanwhile) has the input.
             if (!ReferenceEquals(GamePad.Instance.CurrentInputLayer, layer)) return;
             foreach (KeyValuePair<PadButton, RewiredActionType> button in ModeButtons)
@@ -114,6 +123,15 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static PanelAction Handle(PadButton button, string source)
         {
+            // The panel now shows another character (a new turn selected it, or the player did): the mode closes before
+            // the press can act on that character, and the press is the game's.
+            if (Mode.IsOpen && (FlightPanel.Unit == null || FlightPanel.Unit.UniqueId != openedFor))
+            {
+                Close("the panel's character changed");
+                Handled.Add(source + ": " + button + " -> None (mode closed: the panel's character changed)");
+                return PanelAction.None;
+            }
+
             bool wasOpen = Mode.IsOpen;
             PanelAction action = Mode.Press(button, FlightPanel.Visible, FlightPanel.PlannedAltitude.HasValue, FlightPanel.ShownAirborne);
             switch (action)
@@ -161,6 +179,7 @@ namespace KingmakerFlight.Native
             {
                 layer = new InputLayer { ContextName = "KingmakerFlight" };
                 pushed = GamePad.Instance.PushLayer(layer);
+                openedFor = FlightPanel.Unit?.UniqueId;
             }
             catch (Exception exception)
             {
@@ -175,6 +194,7 @@ namespace KingmakerFlight.Native
         {
             IDisposable handle = pushed;
             pushed = null;
+            openedFor = null;
             InputLayer popped = layer;
             layer = null;
             if (handle == null) return;
