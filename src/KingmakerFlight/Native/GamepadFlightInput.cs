@@ -287,6 +287,7 @@ namespace KingmakerFlight.Native
             // The character is fixed before the push (Codex gamepad round 2, low): a hook in the push that changes the panel's
             // character closes the mode instead of retargeting it.
             string target = FlightPanel.Unit?.UniqueId;
+            bool failed = false;
             pushing = true;
             try
             {
@@ -298,13 +299,18 @@ namespace KingmakerFlight.Native
             catch (Exception exception)
             {
                 Main.Log("Gamepad flight mode could not take the input: " + exception.Message);
-                Mode.Close();
-                Pop();
-                return;
+                failed = true;
             }
             finally
             {
                 pushing = false;
+            }
+
+            if (failed)
+            {
+                Mode.Close();
+                Pop();
+                return;
             }
 
             openedFor = target;
@@ -331,7 +337,9 @@ namespace KingmakerFlight.Native
         private static void Pop()
         {
             openedFor = null;
-            if ((layer == null && pushed == null) || popping) return; // a hook in the removal calling Close again waits
+            // A hook in the removal calling Close again waits for this one; a removal asked during the push (Codex gamepad round
+            // 6, low) waits for the push to return, which then removes the layer it inserted.
+            if ((layer == null && pushed == null) || popping || pushing) return;
             popping = true;
             try { PopOnce(); }
             finally { popping = false; }
