@@ -7,6 +7,7 @@ using Kingmaker.Assets.Console.GamepadInput;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes;
 using Kingmaker.Blueprints.Console;
+using Kingmaker.Controllers.Brain.Blueprints;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.ActivatableAbilities;
@@ -174,6 +175,12 @@ namespace KingmakerFlight.RuntimeHarness
                 (bool)heldRecord["received"] && (bool)heldClose["openedByHold"] && !(bool)whileHeld["gamepadModeOpen"] && (string)whileHeld["currentLayer"] == "KingmakerFlight" && (string)whileHeld["gameLayerBound"] == "False"
                 && !product.GamepadModeOpen && (bool)released["ordinaryLayerCurrent"] && (string)released["gameLayerBound"] == "True", heldClose);
 
+            // A forced close while the open button is still held (Pro S04-10-F1): the panel goes away during the hold.
+            yield return HeldForcedClose(flyer, ally, outOfCombat);
+            if (!product.PanelVisible) yield break;
+            // A refused melee order in the game's gamepad mode (Pro S04-10-F2): its reason must be drawn on screen.
+            yield return GamepadMeleeRefusal(flyer, ally, outOfCombat);
+
             // 3. Turn-based combat on the flyer's turn.
             var combat = new JObject();
             pad["combat"] = combat;
@@ -325,6 +332,9 @@ namespace KingmakerFlight.RuntimeHarness
             combat["resumed"] = resumed;
             Check("gamepad: after landing, Decline closed flight mode and the game's in-game layer has the input again", !product.GamepadModeOpen && (bool)resumed["ordinaryLayerCurrent"] && (string)resumed["gameLayerBound"] == "True", resumed);
 
+            // Disable, then unload, while the open button is held (Pro S04-10-F1).
+            yield return HeldDisableUnload(flyer, combat);
+
             pad["presses"] = new JArray(padPresses);
             // Only injected reads reach the poll: API exercise never satisfies this check (Codex gamepad round 1), and is
             // reported by its own count. Selection and the walk are the harness's, never a gamepad action.
@@ -340,6 +350,197 @@ namespace KingmakerFlight.RuntimeHarness
                 });
             Check("gamepad: no gamepad press dispatched a move order or moved the flyer",
                 padPresses.Count >= 12 && padPresses.All(p => (int)p["moveOrders"] == 0 && (float)p["moved"] < 0.05f), new JObject { ["moveOrders"] = padPresses.Sum(p => (int)p["moveOrders"]) });
+        }
+
+        /// <summary>The pad state with whether Flight's layer is on the stack and whether the panel is shown.</summary>
+        private JObject HeldState(UnitEntityData flyer)
+        {
+            JObject state = PadState(flyer);
+            state["layerHeld"] = product.GamepadLayerHeld;
+            state["panelVisible"] = product.PanelVisible;
+            return state;
+        }
+
+        /// <summary>One held-open sequence as a press record (its receipt in Flight's poll, move orders and movement).</summary>
+        private JObject HeldRecord(string label, string button, string[] handled, string closedBy, int ordersBefore, Vector3 position, UnitEntityData flyer)
+        {
+            var record = new JObject
+            {
+                ["label"] = label,
+                ["button"] = button,
+                ["tier"] = VirtualPad.Tier,
+                ["handled"] = new JArray(handled),
+                ["received"] = handled.Length == 2 && handled[0].StartsWith("gamepad: Open -> OpenMode", StringComparison.Ordinal) && handled[1] == "closed: " + closedBy,
+                ["moveOrders"] = MoveOrderCounter.Count - ordersBefore,
+                ["moved"] = new Vector2(flyer.Position.x - position.x, flyer.Position.z - position.z).magnitude,
+            };
+            padPresses.Add(record);
+            return record;
+        }
+
+        /// <summary>
+        /// Flight mode opened by holding the open button; while it is still held the player selects the ally, who has no
+        /// Wings, so the panel goes away. The mode must close at once and Flight's layer stay (the game's in-game layer
+        /// unbound) until the release, then the game's layer is current and bound again. The release event itself is not
+        /// observable here (injected reads; the game's layers listen for events): the layer state is.
+        /// </summary>
+        private IEnumerator HeldForcedClose(UnitEntityData flyer, UnitEntityData ally, JObject into)
+        {
+            var record = new JObject();
+            into["forcedCloseWhileHeld"] = record;
+            Game.Instance.UI.SelectionManager.SelectUnit(flyer.View, true, true, false);
+            yield return Seconds(0.5f);
+            int handledBefore = product.GamepadHandled.Length;
+            int ordersBefore = MoveOrderCounter.Count;
+            Vector3 position = flyer.Position;
+            VirtualPad.BeginHold((int)RewiredActionType.DPadRight);
+            yield return Seconds(0.8f);
+            record["openedByHold"] = product.GamepadModeOpen;
+            if (ally != null) Game.Instance.UI.SelectionManager.SelectUnit(ally.View, true, true, false);
+            for (int frame = 0; frame < 10; frame++) yield return null;
+            JObject whileHeld = HeldState(flyer);
+            record["whileHeld"] = whileHeld;
+            VirtualPad.EndHold();
+            for (int frame = 0; frame < 6; frame++) yield return null;
+            JObject released = HeldState(flyer);
+            record["afterRelease"] = released;
+            JObject press = HeldRecord("forcedCloseWhileHeld", "Open (held), panel lost", product.GamepadHandled.Skip(handledBefore).ToArray(), "the panel went away", ordersBefore, position, flyer);
+            record["record"] = press;
+            Check("gamepad: when the panel goes away while the open button is held, flight mode closes at once and Flight's layer stays (the game's in-game layer unbound) until the release, then gives the input back",
+                ally != null && (bool)press["received"] && (bool)record["openedByHold"] && !(bool)whileHeld["gamepadModeOpen"] && !(bool)whileHeld["panelVisible"]
+                && (string)whileHeld["currentLayer"] == "KingmakerFlight" && (string)whileHeld["gameLayerBound"] == "False" && (bool)whileHeld["layerHeld"]
+                && !product.GamepadModeOpen && (bool)released["ordinaryLayerCurrent"] && (string)released["gameLayerBound"] == "True" && !(bool)released["layerHeld"], record);
+            Game.Instance.UI.SelectionManager.SelectUnit(flyer.View, true, true, false);
+            Focus(flyer);
+            yield return Seconds(1f);
+        }
+
+        /// <summary>
+        /// The established out-of-reach melee case in the game's gamepad mode, out of combat: the flyer at 5 m (set by the
+        /// harness), the grounded ally (no Wings, so no flight panel) selected and ordered to attack it. The refusal's reason
+        /// must be drawn by the flight readout (what the player sees), fresh, with no keyboard hints; then the same order as an
+        /// AI decision (an AI attack action on the command) is refused without anything drawn. The flyer returns to 3 m.
+        /// </summary>
+        private IEnumerator GamepadMeleeRefusal(UnitEntityData flyer, UnitEntityData ally, JObject into)
+        {
+            var record = new JObject();
+            into["meleeRefusal"] = record;
+            const string name = "gamepad: a player's melee order on a flyer out of height reach is refused with its reason drawn on screen, with no keyboard hints and no flight panel; the same order as an AI decision draws nothing";
+            if (ally == null)
+            {
+                Check(name, false, record);
+                yield break;
+            }
+
+            record["climbTo5"] = product.TrySetAltitude(flyer, 5f);
+            yield return Seconds(1f);
+            // The attacker must have to approach (the guard refuses at the approach): at least 4 m away on the ground.
+            if (HorizontalDistance(ally.Position, flyer.Position) < 4f)
+            {
+                Vector3 away = ally.Position - flyer.Position;
+                away.y = 0f;
+                if (away.magnitude < 0.5f) away = flyer.View.transform.right;
+                Vector3 destination = ObstacleAnalyzer.GetNearestNode(flyer.Position + away.normalized * 5f).clampedPosition;
+                var walk = new UnitMoveTo(destination, MoveApproach);
+                ally.Commands.Run(walk);
+                for (float w = 0f; w < 8f && !walk.IsFinished; w += Time.unscaledDeltaTime) yield return null;
+            }
+
+            record["allyDistance"] = HorizontalDistance(ally.Position, flyer.Position);
+            Game.Instance.UI.SelectionManager.SelectUnit(ally.View, true, true, false);
+            yield return Seconds(4.5f); // any earlier message has expired
+            record["panelVisibleForAlly"] = product.PanelVisible;
+            record["flyerAltitude"] = product.OwnedAltitude(flyer);
+            string[] drawnBefore = product.ReadoutLines();
+            record["drawnBefore"] = new JArray(drawnBefore);
+
+            IEnumerator Order(BlueprintAiAction aiAction, string label, Action<string[], string[]> seen)
+            {
+                int logBefore = product.AttackRefusalLog.Length;
+                var attack = new UnitAttack(flyer);
+                if (aiAction != null) attack.AiAction = aiAction;
+                int id = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(attack);
+                Vector3 start = ally.Position;
+                ally.Commands.Run(attack);
+                for (float w = 0f; w < 3f && !attack.IsFinished; w += Time.unscaledDeltaTime) yield return null;
+                for (int frame = 0; frame < 10; frame++) yield return null;
+                string[] log = product.AttackRefusalLog;
+                string[] mine = log.Skip(Math.Min(logBefore, log.Length)).Where(l => l.Split('|').Length >= 5 && l.Split('|')[2] == id.ToString()).ToArray();
+                string[] drawn = product.ReadoutLines();
+                record[label] = new JObject
+                {
+                    ["aiAction"] = aiAction?.name,
+                    ["refusals"] = new JArray(mine),
+                    ["finished"] = attack.IsFinished,
+                    ["moved"] = HorizontalDistance(start, ally.Position),
+                    ["drawn"] = new JArray(drawn),
+                    ["message"] = product.PlayerMessage,
+                };
+                seen(mine, drawn);
+            }
+
+            string[] playerRefusals = null, playerDrawn = null, aiRefusals = null, aiDrawn = null;
+            yield return Order(null, "playerOrder", (r, d) => { playerRefusals = r; playerDrawn = d; });
+            yield return Shot("05-melee-refusal-drawn");
+            yield return Seconds(4.5f);
+            record["drawnBeforeAi"] = new JArray(product.ReadoutLines());
+            BlueprintAiAction aiAttack = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintAiAction>().FirstOrDefault(b => b.GetType().Name == "BlueprintAiAttack");
+            yield return Order(aiAttack, "aiOrder", (r, d) => { aiRefusals = r; aiDrawn = d; });
+
+            string reason = playerRefusals != null && playerRefusals.Length == 1 ? playerRefusals[0].Split('|')[4] : null;
+            string expected = reason == null ? null : ally.CharacterName + ": attack refused, " + reason + ".";
+            record["expectedLine"] = expected;
+            Check(name,
+                product.OwnedAltitude(flyer) == 5f && !(bool)record["panelVisibleForAlly"] && reason != null && reason.Contains("beyond vertical reach") && playerRefusals[0].Split('|')[3] == "1"
+                && !drawnBefore.Contains(expected) && playerDrawn.Contains(expected) && !playerDrawn.Any(l => l.Contains("PgUp"))
+                && aiAttack != null && aiRefusals.Length == 1 && aiRefusals[0].Split('|')[3] == "0" && !aiDrawn.Any(l => l.Contains("attack refused")), record);
+
+            record["backTo3"] = product.TrySetAltitude(flyer, 3f);
+            Game.Instance.UI.SelectionManager.SelectUnit(flyer.View, true, true, false);
+            Focus(flyer);
+            yield return Seconds(1f);
+        }
+
+        /// <summary>
+        /// Flight mode opened by holding the open button, then Flight disabled through the loader while it is still held:
+        /// the mode closes at once and Flight's layer keeps the release; the registered unload is then refused while the
+        /// layer holds it. After the release the layer is gone (an unload is no longer refused for it), and Flight is
+        /// enabled again.
+        /// </summary>
+        private IEnumerator HeldDisableUnload(UnitEntityData flyer, JObject into)
+        {
+            var record = new JObject();
+            into["disableUnloadWhileHeld"] = record;
+            Game.Instance.UI.SelectionManager.SelectUnit(flyer.View, true, true, false);
+            yield return Seconds(0.5f);
+            int handledBefore = product.GamepadHandled.Length;
+            int ordersBefore = MoveOrderCounter.Count;
+            Vector3 position = flyer.Position;
+            VirtualPad.BeginHold((int)RewiredActionType.DPadRight);
+            yield return Seconds(0.8f);
+            record["openedByHold"] = product.GamepadModeOpen;
+            product.SetEnabled(false);
+            for (int frame = 0; frame < 5; frame++) yield return null;
+            JObject disabled = HeldState(flyer);
+            record["whileDisabled"] = disabled;
+            bool unloaded = product.InvokeRegisteredUnload();
+            record["unloadAccepted"] = unloaded;
+            for (int frame = 0; frame < 5; frame++) yield return null;
+            JObject afterUnload = HeldState(flyer);
+            record["afterUnloadAttempt"] = afterUnload;
+            VirtualPad.EndHold();
+            for (int frame = 0; frame < 6; frame++) yield return null;
+            JObject released = HeldState(flyer);
+            record["afterRelease"] = released;
+            product.SetEnabled(true);
+            yield return Seconds(1f);
+            record["activeAgain"] = product.Active;
+            JObject press = HeldRecord("disableUnloadWhileHeld", "Open (held), Flight disabled, unload asked", product.GamepadHandled.Skip(handledBefore).ToArray(), "Flight was disabled", ordersBefore, position, flyer);
+            record["record"] = press;
+            Check("gamepad: disabling Flight while the open button is held closes flight mode at once and keeps Flight's layer; the unload is refused until the release, after which the layer is gone",
+                (bool)press["received"] && (bool)record["openedByHold"] && !(bool)disabled["gamepadModeOpen"] && (string)disabled["currentLayer"] == "KingmakerFlight" && (string)disabled["gameLayerBound"] == "False"
+                && !unloaded && (string)afterUnload["currentLayer"] == "KingmakerFlight" && (bool)afterUnload["layerHeld"]
+                && (bool)released["ordinaryLayerCurrent"] && (string)released["gameLayerBound"] == "True" && !(bool)released["layerHeld"] && product.Active, record);
         }
 
         private Kingmaker.Game.ControllerModeType? gamepadModeBefore;

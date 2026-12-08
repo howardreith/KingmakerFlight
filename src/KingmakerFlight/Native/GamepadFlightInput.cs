@@ -109,9 +109,19 @@ namespace KingmakerFlight.Native
         /// <summary>Reads the buttons once per frame (after the panel's refresh).</summary>
         internal static void Poll()
         {
-            if (!Available || (!FlightPanel.Visible && !releasePending))
+            if (!Available)
             {
-                Close("the panel or the game's gamepad mode went away");
+                // The game's gamepad input itself went away: nothing can report the release, so the layer leaves now and
+                // is never stranded.
+                Close("the game's gamepad mode went away");
+                return;
+            }
+
+            if (!FlightPanel.Visible && !releasePending)
+            {
+                // A forced close (Pro S04-10-F1): the mode ends now, but a hold of the open button that is still down stays
+                // Flight's until it is released, so the game's release-only binding never receives it.
+                Close("the panel went away", finishRelease: true);
                 return;
             }
 
@@ -168,7 +178,8 @@ namespace KingmakerFlight.Native
 
             if (FlightPanel.Unit == null || FlightPanel.Unit.UniqueId != openedFor)
             {
-                Close("the panel's character changed");
+                // No command reaches the new character (the mode is closed); the open button's hold stays protected.
+                Close("the panel's character changed", finishRelease: true);
                 return;
             }
 
@@ -192,7 +203,7 @@ namespace KingmakerFlight.Native
             // the press can act on that character, and the press is the game's.
             if (Mode.IsOpen && (FlightPanel.Unit == null || FlightPanel.Unit.UniqueId != openedFor))
             {
-                Close("the panel's character changed");
+                Close("the panel's character changed", finishRelease: true);
                 Handled.Add(source + ": " + button + " -> None (mode closed: the panel's character changed)");
                 return PanelAction.None;
             }
@@ -247,8 +258,10 @@ namespace KingmakerFlight.Native
 
         /// <summary>
         /// Closes flight mode, if open (the panel went away, Flight was disabled or unloaded), and gives the input back now.
-        /// With <paramref name="finishRelease"/> (a disable; Codex gamepad round 5) a release the player is still holding
-        /// stays protected: the mode and any pending hold end now, and Flight's layer leaves when the button is let go.
+        /// With <paramref name="finishRelease"/> (every forced close while the game's gamepad input remains: a disable, Codex
+        /// gamepad round 5; panel loss, a change of character and unload, Pro S04-10-F1) a release the player is still
+        /// holding stays protected: the mode and any pending hold end now, and Flight's layer leaves when the button is let
+        /// go. Without it (the gamepad input or the host itself is gone) the layer leaves now.
         /// </summary>
         internal static void Close(string why, bool finishRelease = false)
         {

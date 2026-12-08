@@ -202,6 +202,9 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>The product's direct API exercise of one gamepad button (no gamepad input); returns the panel action.</summary>
         public string GamepadPress(string button) => (string)Call("GamepadPress", button);
 
+        /// <summary>Whether Flight's gamepad layer is on the game's input stack (FlightApi.GamepadLayerHeld).</summary>
+        public bool GamepadLayerHeld => (bool)api.GetProperty("GamepadLayerHeld").GetValue(null, null);
+
         /// <summary>Toggles the product through the loader, as the UMM window does (OnToggle).</summary>
         public void SetEnabled(bool enabled) => Entry.Active = enabled;
 

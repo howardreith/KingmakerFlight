@@ -81,7 +81,9 @@ namespace KingmakerFlight.Native
             // Never from inside one of Flight's own operations (another writer's hook): refused until it unwinds.
             if ((Controller != null && Controller.Busy) || commandsPreparing > 0) return false;
             if (ReleaseAll(ReleaseReason.Unloaded) > 0) return false;
-            try { GamepadFlightInput.Close("Flight was unloaded"); }
+            // A hold of the open button still down keeps its protection (Pro S04-10-F1: a plain close here undid the one a
+            // disable set): the unload is refused until the release hands the input back.
+            try { GamepadFlightInput.Close("Flight was unloaded", finishRelease: true); }
             catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
             // Refused while Flight's layer is still on the game's stack (Codex gamepad round 3): the host keeps running and
             // retries its removal every frame (the disabled path closes the mode), and the unload is asked again.
@@ -296,6 +298,9 @@ namespace KingmakerFlight.Native
         /// </summary>
         /// <summary>Whether gamepad flight mode is open.</summary>
         public static bool GamepadModeOpen => GamepadFlightInput.Mode.IsOpen;
+
+        /// <summary>Whether Flight's gamepad layer is on the game's input stack (an unload is refused while it is).</summary>
+        public static bool GamepadLayerHeld => GamepadFlightInput.LayerHeld;
 
         /// <summary>Whether the game is in its gamepad mode with its gamepad input present.</summary>
         public static bool GamepadAvailable => GamepadFlightInput.Available;
@@ -702,10 +707,10 @@ namespace KingmakerFlight.Native
             private void OnGUI()
             {
                 if (!Active) return;
-                // The keyboard readout names keys; in the game's gamepad mode the panel, with its gamepad hints, stands
-                // alone (run 20261208T050233Z showed both).
-                if (GamepadFlightInput.Available) return;
-                try { FlightInput.Draw(); }
+                // The keyboard readout names keys; in the game's gamepad mode the panel, with its gamepad hints, replaces
+                // it (run 20261208T050233Z showed both), but Flight's messages (an attack refused for height, whoever is
+                // selected) are still drawn (Pro S04-10-F2).
+                try { FlightInput.Draw(keyHints: !GamepadFlightInput.Available); }
                 catch (Exception exception) { Main.Log("Flight readout failed: " + exception.Message); }
             }
         }

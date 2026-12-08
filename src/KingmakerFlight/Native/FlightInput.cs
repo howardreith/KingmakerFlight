@@ -55,18 +55,27 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>Altitude readout and the latest control message, drawn over the game.</summary>
-        internal static void Draw()
+        /// <summary>
+        /// Draws the readout: with <paramref name="keyHints"/>, each selected flyer's height with its keys; always, the
+        /// current message (in the game's gamepad mode only the message, Pro S04-10-F2).
+        /// </summary>
+        internal static void Draw(bool keyHints = true)
         {
             if (Game.Instance?.Player == null || !InOrdinaryPlay()) return;
             var lines = new List<string>();
-            foreach (UnitEntityData unit in SelectedUnits())
+            foreach (UnitEntityData unit in keyHints ? SelectedUnits() : new List<UnitEntityData>())
             {
                 float? altitude = FlightApi.OwnedAltitude(unit);
                 if (altitude.HasValue) lines.Add(unit.CharacterName + " flying at " + altitude.Value.ToString("0.0") + " m  (PgUp/PgDn altitude, End land)");
             }
 
             if (message != null && Time.realtimeSinceStartup < messageUntil) lines.Add(message);
-            if (lines.Count == 0) return;
+            if (lines.Count == 0)
+            {
+                LastDrawnLines = new string[0];
+                return;
+            }
+
             string text = string.Join("\n", lines.ToArray());
             var style = new GUIStyle(GUI.skin.box) { fontSize = 15, wordWrap = false };
             Vector2 size = style.CalcSize(new GUIContent(text));
