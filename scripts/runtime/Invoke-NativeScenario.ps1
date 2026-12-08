@@ -37,6 +37,8 @@ if ($RecoverOnly) {
 }
 
 [void] (Get-ScenarioDeadline (Get-Date).ToUniversalTime() $TimeoutMinutes)  # refuses an unusable timeout before anything
+# The fixture tool makes the mod-free fixture: no third-party mod may be loaded for it.
+if ($Scenario -eq 's00-make-fixture' -and $WithMods.Count -gt 0) { throw 'The fixture tool runs without third-party mods; -WithMods is refused for s00-make-fixture.' }
 $runId = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ') + '-' + $Scenario
 $held = Enter-RuntimeTransaction $lab "scenario $Scenario" -RunId $runId
 $journal = $null
@@ -111,7 +113,7 @@ try {
         $launchUtc = (Get-Date).ToUniversalTime()
         $requestPath = Join-Path $evidence 'request.json'
         Write-JsonFile $requestPath ([ordered]@{ runId = $runId; scenario = $Scenario; evidenceDir = $evidence; profileDir = $profile; save = $saveName
-            timeoutSeconds = $TimeoutMinutes * 60; scenarioDeadlineUtc = (Get-ScenarioDeadline $launchUtc $TimeoutMinutes).ToString('o'); exitAfterCompletion = $true; recordEveryFrames = 2 })
+            withMods = @($WithMods); timeoutSeconds = $TimeoutMinutes * 60; scenarioDeadlineUtc = (Get-ScenarioDeadline $launchUtc $TimeoutMinutes).ToString('o'); exitAfterCompletion = $true; recordEveryFrames = 2 })
 
         $journal.phase = 'running'; Write-JournalAtomic $lab $journal
         $exe = Join-Path $lab.GameCopy 'Kingmaker.exe'

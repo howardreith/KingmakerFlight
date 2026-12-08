@@ -112,22 +112,25 @@ namespace KingmakerFlight.Native
             return null;
         }
 
-        /// <summary>Null when the buff's last components are the installed Airborne feature's own, in order; otherwise why not.</summary>
+        /// <summary>Null when the buff has Call of the Wild's structure (FlightSources.CallOfTheWildStructure); otherwise why not.</summary>
         private static string CallOfTheWildProvenance(FlightSource source, BlueprintBuff buff)
         {
-            var airborne = ResourcesLibrary.TryGetBlueprint(FlightSources.AirborneFeatureGuid) as BlueprintFeature;
-            BlueprintComponent[] appended = airborne?.ComponentsArray;
+            BlueprintScriptableObject airborne = ResourcesLibrary.TryGetBlueprint(FlightSources.AirborneFeatureGuid);
+            var feature = airborne as BlueprintFeature;
+            BlueprintComponent[] own = buff.ComponentsArray ?? new BlueprintComponent[0];
+            BlueprintComponent[] appended = feature?.ComponentsArray ?? new BlueprintComponent[0];
             int count = FlightSources.CallOfTheWildAirborneComponents;
-            if (appended == null || appended.Length != count) return source.BuffName + ": the Call of the Wild graph needs the installed Airborne feature's " + count + " components";
-            BlueprintComponent[] own = buff.ComponentsArray;
+            var same = new List<bool>();
             for (int i = 0; i < count; i++)
             {
-                if (!ReferenceEquals(own[own.Length - count + i], appended[i])) return source.BuffName + ": its Call of the Wild components are not the installed Airborne feature's own";
+                int index = own.Length - count + i;
+                same.Add(index >= 0 && i < appended.Length && own[index] != null && ReferenceEquals(own[index], appended[i]));
             }
 
-            BlueprintComponent flying = appended.FirstOrDefault(c => c != null && c.GetType().FullName == "CallOfTheWild.AddFlying");
-            if (flying == null || flying.GetType().Assembly.GetName().Name != "CallOfTheWild") return source.BuffName + ": its AddFlying component is not Call of the Wild's";
-            return null;
+            BlueprintComponent flying = own.FirstOrDefault(c => c != null && c.GetType().FullName == "CallOfTheWild.AddFlying");
+            string problem = FlightSources.CallOfTheWildStructure(Signatures(buff), airborne?.AssetGuid, airborne != null && airborne.GetType() == typeof(BlueprintFeature),
+                feature == null ? null : Signatures(feature), same, flying?.GetType().Assembly.GetName().Name);
+            return problem == null ? null : source.BuffName + ": " + problem;
         }
 
         /// <summary>
@@ -139,7 +142,15 @@ namespace KingmakerFlight.Native
             if (unit == null) return "no unit";
             if (ResourcesLibrary.LibraryObject == null) return "the blueprint library is not loaded";
             var parts = new List<string>();
-            foreach (Buff buff in SafeBuffs(unit))
+            List<Buff> buffs;
+            try { buffs = unit.Descriptor.Buffs.Enumerable.ToList(); }
+            catch (Exception exception)
+            {
+                Fail(exception);
+                return "the unit's buffs could not be read (" + exception.GetType().Name + ")";
+            }
+
+            foreach (Buff buff in buffs)
             {
                 try
                 {

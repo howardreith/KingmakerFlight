@@ -68,8 +68,11 @@ namespace KingmakerFlight.RuntimeHarness
                 ["b"] = Diagnose(b, wingsB),
             };
             stages.Add(new JObject { ["label"] = "stack-setup", ["setup"] = setup });
-            bool ready = wingsA != null && wingsB != null && !product.AllowUnsourcedFlight && product.ActiveFlightSource(a) != null && product.ActiveFlightSource(b) != null;
-            Check("stack setup: A and B each have active Wings the product recognizes, the developer override off", ready, setup);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("landStackParticipants", () => LandIfHeld(a, b)));
+            string expectedGraph = ExpectedGraph(setup);
+            bool ready = wingsA != null && wingsB != null && !product.AllowUnsourcedFlight && product.ActiveFlightSource(a) != null && product.ActiveFlightSource(b) != null
+                && expectedGraph != null && RecognizedAs(setup["a"], expectedGraph) && RecognizedAs(setup["b"], expectedGraph);
+            Check("stack setup: A and B each have active Wings the product recognizes, the developer override off, on the stack the launcher staged (" + (expectedGraph ?? "a stack mismatch") + " graph)", ready, setup);
             if (!ready) yield break;
 
             // 1. A takes off and holds 3 m through an ordinary move order.
@@ -118,11 +121,19 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             Buff ownB = b.Descriptor.Buffs.Enumerable.FirstOrDefault(x => x.Blueprint.AssetGuid == "3c958be25ab34dc448569331488bee27");
             UnitPartBuffSuppress suppress = ownB == null ? null : b.Ensure<UnitPartBuffSuppress>();
+            bool suppressionHeld = false;
+            BlueprintBuff suppressedBlueprint = ownB?.Blueprint;
+            Action releaseOnce = () =>
+            {
+                if (!suppressionHeld) return;
+                suppressionHeld = false;
+                b.Get<UnitPartBuffSuppress>()?.Release(suppressedBlueprint);
+            };
             if (suppress != null)
             {
-                BlueprintBuff suppressedBlueprint = ownB.Blueprint;
                 suppress.Suppress(suppressedBlueprint);
-                scenarioCleanups.Add(new KeyValuePair<string, Action>("releaseSuppressedWings", () => b.Get<UnitPartBuffSuppress>()?.Release(suppressedBlueprint)));
+                suppressionHeld = true;
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("releaseSuppressedWings", releaseOnce));
             }
 
             yield return Seconds(1f);
@@ -131,7 +142,7 @@ namespace KingmakerFlight.RuntimeHarness
             CommandOutcome suppressedTakeoff = Outcome(b, "ascend", suppressed, "takeoff");
             yield return Seconds(0.5f);
             suppressed["grounded"] = LandedUnit(b);
-            if (suppress != null) suppress.Release(ownB.Blueprint);
+            releaseOnce();
             yield return Seconds(1f);
             suppressed["recognizedAfterRelease"] = product.ActiveFlightSource(b);
             Check("stack: B's own Wings, suppressed by the game, do not start flight, and count again once released", ownB != null && ownB.IsSuppressed == false
@@ -170,6 +181,8 @@ namespace KingmakerFlight.RuntimeHarness
                 EventBus.Subscribe(saveLog);
             }
 
+            hazard["aAltitudeAtSpawn"] = product.OwnedAltitude(a);
+            hazard["bGroundedAtSpawn"] = LandedUnit(b);
             yield return Hazard(a, b, b, hazard);
             hazard["aImmunities"] = Immunities(a);
             hazard["bImmunities"] = Immunities(b);
@@ -177,6 +190,7 @@ namespace KingmakerFlight.RuntimeHarness
             hazard["bMembership"] = MembershipProbe(hazardArea, b);
             Outcome(a, "land", hazard, "landA");
             yield return Seconds(3f);
+            hazard["aGroundedAfterLanding"] = LandedUnit(a);
             hazard["aInsideAfterLanding"] = hazardArea != null && hazardArea.UnitsInside.Contains(a);
             hazard["aMembershipAfterLanding"] = MembershipProbe(hazardArea, a);
             hazard["aHazardSavesAfterLanding"] = HazardSaves(a.UniqueId, hazard["blueprintGuid"]);
@@ -190,7 +204,8 @@ namespace KingmakerFlight.RuntimeHarness
             hazard["membershipFollowsFlight"] = membership;
             hazard["occupancyDifferencesAreImmunity"] = occupancyExplained;
             Check("stack: Grease membership holds grounded B and not A at 3 m, and holds A once it lands; occupancy differs only by spell immunity (recorded with saves apart)",
-                membership && occupancyExplained && (int)hazard["exclusions"] > 0, hazard);
+                membership && occupancyExplained && (int)hazard["exclusions"] > 0 && Near((float?)hazard["aAltitudeAtSpawn"], 3f) && (bool)hazard["bGroundedAtSpawn"]
+                && (bool)hazard["aGroundedAfterLanding"], hazard);
             if (hazardArea != null && !hazardArea.Destroyed) hazardArea.ForceEnd();
             yield return Seconds(1f);
 
@@ -228,10 +243,11 @@ namespace KingmakerFlight.RuntimeHarness
                 ac["airborneWingsOn"] = AttackAC(kobold, a);
                 product.Land(a); // setup between measurements (not a claim): the landing itself is covered above
                 yield return Seconds(3f);
-                ac["groundedAltitude"] = product.OwnedAltitude(a);
+                ac["groundedBeforeOn"] = LandedUnit(a);
                 ac["groundedWingsOn"] = AttackAC(kobold, a);
                 wingsA.IsOn = false;
                 yield return Seconds(1f);
+                ac["groundedBeforeOff"] = LandedUnit(a);
                 ac["groundedWingsOff"] = AttackAC(kobold, a);
                 wingsA.IsOn = true;
                 yield return Seconds(1f);
@@ -242,7 +258,7 @@ namespace KingmakerFlight.RuntimeHarness
             bool aware = new[] { ac["groundedWingsOn"], ac["airborneWingsOn"], ac["groundedWingsOff"] }.All(m => m != null && (bool?)m["flatFooted"] == false);
             Check("stack: the Wings AC bonus against a melee attacker without Wings applies once (+3 over Wings off), the same grounded and at 3 m",
                 kobold != null && (bool?)ac["turnBased"] == true && (bool?)ac["aHadTurn"] == true && aware && on.HasValue && air.HasValue && off.HasValue && on - off == 3 && air == on
-                && Near((float?)ac["airborneAltitude"], 3f), ac);
+                && Near((float?)ac["airborneAltitude"], 3f) && (bool?)ac["groundedBeforeOn"] == true && (bool?)ac["groundedBeforeOff"] == true, ac);
             Check("stack: after the scenario both characters are grounded and nothing is held", LandedUnit(a) && LandedUnit(b) && product.OwnedCount == 0,
                 new JObject { ["a"] = NativeProbe.Unit(a, product), ["b"] = NativeProbe.Unit(b, product) });
         }
@@ -313,11 +329,44 @@ namespace KingmakerFlight.RuntimeHarness
             .Where(x => x.Blueprint.ComponentsArray.Any(c => c != null && c.GetType().Name.IndexOf("Immunity", StringComparison.Ordinal) >= 0))
             .Select(x => x.Blueprint.name + ": " + string.Join(", ", x.Blueprint.ComponentsArray.Where(c => c != null && c.GetType().Name.IndexOf("Immunity", StringComparison.Ordinal) >= 0).Select(c => c.GetType().Name).ToArray())));
 
-        /// <summary>Grants the feature that adds the Wings ability (removed at cleanup) and returns the ability.</summary>
+        /// <summary>The verified graph the launcher's stack should show ("vanilla" or Call of the Wild's), or null when the loaded mods differ from it.</summary>
+        private string ExpectedGraph(JObject into)
+        {
+            bool requested = request.WithMods != null && request.WithMods.Contains("CallOfTheWild");
+            UnityModManager.ModEntry cotw = UnityModManager.FindMod("CallOfTheWild");
+            bool loaded = cotw != null && cotw.Active && cotw.Assembly != null;
+            into["requestedMods"] = new JArray(request.WithMods ?? new string[0]);
+            into["callOfTheWildLoadedAndActive"] = loaded;
+            if (requested != loaded) return null;
+            return requested ? "Call of the Wild 1.14.4c" : "vanilla";
+        }
+
+        /// <summary>Whether a unit's diagnosis says its Wings buff is recognized with the given graph.</summary>
+        private static bool RecognizedAs(JToken diagnosis, string graph) =>
+            ((string)diagnosis?["productDiagnosis"] ?? "").Contains(": recognized (" + graph + " graph)");
+
+        /// <summary>Cleanup: lands any participant still held airborne (a run that stopped early).</summary>
+        private void LandIfHeld(params UnitEntityData[] units)
+        {
+            foreach (UnitEntityData unit in units)
+            {
+                if (unit != null && product.OwnedAltitude(unit).HasValue) product.Land(unit);
+            }
+        }
+
+        /// <summary>
+        /// Grants the feature that adds the Wings ability (removed at cleanup) and returns the ability; an ability the unit
+        /// already had is used as it is, and its toggle state restored at cleanup.
+        /// </summary>
         private ActivatableAbility GrantWingsAbility(UnitEntityData unit, string abilityGuid, string tag)
         {
             ActivatableAbility existing = unit.Descriptor.ActivatableAbilities.Enumerable.FirstOrDefault(x => x.Blueprint.AssetGuid == abilityGuid);
-            if (existing != null) return existing;
+            if (existing != null)
+            {
+                bool wasOn = existing.IsOn;
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreWings" + tag, () => { if (unit.Descriptor.ActivatableAbilities.Enumerable.Contains(existing)) existing.IsOn = wasOn; }));
+                return existing;
+            }
             BlueprintFeature feature = GrantingFeature(abilityGuid);
             Feature granted = feature == null ? null : unit.Descriptor.Progression.Features.AddFeature(feature, null);
             ActivatableAbility ability = granted == null ? null : unit.Descriptor.ActivatableAbilities.Enumerable.FirstOrDefault(x => x.Blueprint.AssetGuid == abilityGuid);

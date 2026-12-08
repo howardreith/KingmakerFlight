@@ -73,8 +73,10 @@ namespace KingmakerFlight.RuntimeHarness
                 ["sourceDiagnosisApi"] = product.HasSourceDiagnosis,
             };
             stages.Add(new JObject { ["label"] = "diagnose-stack", ["stack"] = stack });
-            Check("diagnose: the loaded mod stack and the product's source resolution were recorded",
-                mods.Count > 0 && !product.AllowUnsourcedFlight && product.FlightSourcesReport().Length == 14, stack);
+            string expectedGraph = ExpectedGraph(stack);
+            stack["expectedGraph"] = expectedGraph;
+            Check("diagnose: the loaded mod stack is the one the launcher staged, and the product's source resolution was recorded",
+                mods.Count > 0 && expectedGraph != null && !product.AllowUnsourcedFlight && product.FlightSourcesReport().Length == 14, stack);
 
             List<UnitEntityData> party = Game.Instance.Player.Party.Where(u => u.View != null).ToList();
             UnitEntityData third = party.FirstOrDefault(u => u != flyer && u != ally);
@@ -102,6 +104,15 @@ namespace KingmakerFlight.RuntimeHarness
                 bool hadAbility = unit.Descriptor.ActivatableAbilities.Enumerable.Any(a => a.Blueprint.AssetGuid == spec[2]);
                 Feature granted = feature == null || hadAbility ? null : unit.Descriptor.Progression.Features.AddFeature(feature, null);
                 ActivatableAbility ability = unit.Descriptor.ActivatableAbilities.Enumerable.FirstOrDefault(a => a.Blueprint.AssetGuid == spec[2]);
+                if (hadAbility && ability != null)
+                {
+                    bool wasOn = ability.IsOn;
+                    UnitEntityData holder = unit;
+                    ActivatableAbility kept = ability;
+                    scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreDiagnoseWings" + spec[0], () => { if (holder.Descriptor.ActivatableAbilities.Enumerable.Contains(kept)) kept.IsOn = wasOn; }));
+                }
+
+                if (i == 0) scenarioCleanups.Add(new KeyValuePair<string, Action>("landDiagnoseParticipants", () => LandIfHeld(flyer, ally)));
                 if (granted != null)
                 {
                     UnitEntityData owner = unit;
@@ -145,13 +156,16 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(1f);
                 record["toggleOnAgain"] = Diagnose(unit, ability);
 
-                bool recognized = (string)((JObject)record["toggleOn"])["productActiveSource"] != null;
+                JObject toggleOn = (JObject)record["toggleOn"];
+                bool expectedBuff = toggleOn["wingsBuffs"].Any(x => (string)x["name"] == spec[3] && (bool)x["active"] && !(bool)x["suppressed"] && (bool)x["libraryObject"]);
+                record["expectedBuffActive"] = expectedBuff;
+                bool recognized = (string)toggleOn["productActiveSource"] != null;
                 bool consistent = on != null && on.Accepted == recognized && (!on.Accepted || (bool?)record["landed"] == true)
                     && off != null && !off.Accepted && (bool)record["groundedAfterToggleOffAttempt"];
                 record["recognizedWithToggleOn"] = recognized;
                 record["takeoffAccepted"] = on?.Accepted;
                 Check("diagnose: " + spec[0] + " (" + spec[1] + ") toggle, buff, identity verdict and takeoff were recorded, and takeoff was accepted exactly when the source was recognized",
-                    ability != null && ((JObject)record["toggleOn"])["wingsBuffs"].Any() && consistent, record);
+                    ability != null && expectedBuff && consistent, record);
             }
 
             // The unsourced control: every party member without Wings is refused (each unit before its grant, and any
@@ -199,7 +213,7 @@ namespace KingmakerFlight.RuntimeHarness
                     ["active"] = buff.Active,
                     ["suppressed"] = buff.IsSuppressed,
                     ["signatures"] = new JArray(signatures),
-                    ["identityVerdict"] = product.SourceMismatch(blueprint.AssetGuid, current, signatures) ?? "ok",
+                    ["identityVerdict"] = !ReferenceEquals(current, blueprint) ? "not the library's object for its GUID" : product.SourceMismatch(blueprint.AssetGuid, current, signatures) ?? "ok",
                 });
             }
 
