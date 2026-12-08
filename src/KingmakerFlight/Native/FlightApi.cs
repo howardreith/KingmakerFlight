@@ -68,6 +68,10 @@ namespace KingmakerFlight.Native
         internal static int Disable(ReleaseReason reason)
         {
             Active = false;
+            // Closed at the disable itself (Codex gamepad round 4), not on the next frame: a re-enable before that frame
+            // cannot inherit the mode, its layer or a pending hold.
+            try { GamepadFlightInput.Close("Flight was disabled"); }
+            catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
             return ReleaseAll(reason);
         }
 
