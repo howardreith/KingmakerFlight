@@ -1,14 +1,14 @@
 # Sprint 04 evidence: the flight panel
 
-Native run `20261208T034411Z-s04-ui-panel-open`:
+Native run `20261208T045029Z-s04-ui-panel-open`:
 - **Where:** the isolated copy, in the qualified open area.
-- **Product:** head `436a1e4`, DLL SHA-256 `9566361f6f8ce322e2b3c91d0a831cd1915f06a9050b9735c92de3f3ad02be25`. That is
-  the same DLL as `a16e03f`, the last product change: `436a1e4` changed only the harness.
+- **Product:** head `d1858c8` (after Codex round 14), DLL SHA-256
+  `65e17192f2bdf32e1cb0495456887d054e1008d3866f4cdf9a59a00191e8adc1`.
 - **Verdict:** 16/16 checks, clean restoration.
 - **Character:** the fixture's human ("Flight Tester"), given the vanilla Red Draconic Wings in the copy. The game names
   the toggle "Wings".
-- **Earlier pass:** `20261207T230731Z` (16/16) was on `353a0b8`, before Codex rounds 3–9. The screenshots below are
-  from the new run.
+- **Earlier passes:** `20261208T034411Z` (16/16, `436a1e4`, after round 9) showed the same numbers.
+  `20261207T230731Z` (16/16) was on `353a0b8`, before rounds 3–9. The screenshots below are from the newest run.
 
 | Screenshot | What it shows |
 |---|---|
@@ -19,12 +19,12 @@ Native run `20261208T034411Z-s04-ui-panel-open`:
 | `panel-07-landed.png` | Landed, 19.7 ft spent, 20.3 ft left. The panel shows the grounded flyer again. |
 
 ## Input
-- **Kind:** all 13 panel actions in this run reached their buttons through each button's own click handler.
-- **Mouse path:** this time the game window held the foreground, so the harness posted calibrated mouse moves to it
-  (client 1920×1080, Unity rendering 1600×900). Unity's pointer stayed at the screen centre (800, 449) after every
-  move, so the pointer never reached a button and no press was posted. Each click then fell back to the button's
-  handler, and the record says so. In the earlier run the window never got the foreground and no mouse event was
-  posted at all.
+- **Kind:** all 13 panel actions in this run reached their buttons through each button's own click handler. Each
+  click's record names why.
+- **Mouse path:** for 11 clicks the game window held the foreground, so the harness posted calibrated mouse moves to
+  it (client 1920×1080, Unity rendering 1600×900). Unity's pointer stayed at the screen centre after every move, so
+  it never reached a button and no press was posted. For the other 2 clicks the window lacked the foreground, so no
+  mouse event was posted at all. Every click then fell back to the button's handler, and the record says so.
 - **Click-through:** the check that no panel action issued a move order (counted at dispatch) covers the panel's own
   actions. It is not evidence that a real mouse click on the panel never reaches the world. That needs a mouse the game
   actually follows, which is part of the owner playtest.
