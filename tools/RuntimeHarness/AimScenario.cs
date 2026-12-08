@@ -43,6 +43,7 @@ namespace KingmakerFlight.RuntimeHarness
             Focus(a);
             yield return Seconds(1f);
             CommandOutcome takeoff = Outcome(a, "ascend", record, "takeoff");
+            StartInjector();
             yield return Seconds(2.5f);
             var setup = new JObject { ["aimReady"] = product.AimReady, ["aimStatus"] = product.AimStatus, ["takeoff"] = record["takeoff"], ["measuredAt3"] = ReachedStep(a, 3f) };
             record["setup"] = setup;
@@ -61,7 +62,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return AimTo(a, p1, 53f, climb);
             yield return Shot("a01-preview-climb-move");
             Check("aim: Shift on a point 4 m ahead and the mouse raised 2 steps show the native route, a 5.0 m target and a free order",
-                product.AimActive && (float?)climb["preview"]["target"] == 5f && ((float?)climb["preview"]["routeMetres"] ?? 0f) > 2.5f
+                (bool)climb["preview"]["active"] && (float?)climb["preview"]["target"] == 5f && ((float?)climb["preview"]["routeMetres"] ?? 0f) > 2.5f
                 && (string)climb["preview"]["sequence"] == "ClimbThenMove" && (bool)climb["preview"]["allowed"] && ((string)climb["preview"]["label"] ?? "").Contains("free out of combat"), climb);
             yield return CommitAim(a, p1, 53f, climb);
             yield return WaitArrived(a, p1, 15f);
@@ -103,12 +104,13 @@ namespace KingmakerFlight.RuntimeHarness
             int orders = MoveOrderCounter.Count;
             Vector3 before = a.Position;
             yield return AimTo(a, p1, 53f, cancel, "releasePreview");
-            yield return InjectFrames(3, false, AimPointerY + 53f, false, false, p1);
+            yield return ReleaseAim();
             cancel["afterRelease"] = product.AimActive;
             yield return AimTo(a, p1, 53f, cancel, "escapePreview");
-            yield return InjectFrames(1, true, AimPointerY + 53f, false, true, p1);
-            yield return InjectFrames(2, false, AimPointerY + 53f, false, false, p1);
+            AimInjector.CancelOnce = true;
+            yield return Frames(2);
             cancel["afterEscape"] = product.AimActive;
+            yield return ReleaseAim();
             yield return Seconds(0.5f);
             cancel["eventsDuring"] = product.EventsRecorded - events;
             cancel["ordersDuring"] = MoveOrderCounter.Count - orders;
@@ -183,7 +185,7 @@ namespace KingmakerFlight.RuntimeHarness
             float route = (float?)combat["routeOnly"]["routeMetres"] ?? 4f;
             int refusedSteps = Math.Max(1, Math.Min(6, (int)Math.Ceiling(remainingMetres - route) + 1));
             float refusedPixels = 12f + 40f * (refusedSteps - 1) + 1f;
-            yield return InjectFrames(2, false, AimPointerY, false, false, p2);
+            yield return ReleaseAim();
             yield return AimTo(a, p2, refusedPixels, combat, "refusedPreview");
             yield return Shot("a02-preview-refused");
             float beforeRefused = turn.GetRemainingTime();
@@ -200,7 +202,7 @@ namespace KingmakerFlight.RuntimeHarness
                 refusedOk, combat);
 
             // Recovery: the same point with a climb of one metre, affordable; one click spends route plus climb once.
-            yield return InjectFrames(2, false, AimPointerY, false, false, p2);
+            yield return ReleaseAim();
             yield return AimTo(a, p2, 13f, combat, "recoveredPreview");
             float quoted = (float?)combat["recoveredPreview"]["costMetres"] ?? -1f;
             float beforeRecovered = turn.GetRemainingTime();
@@ -224,24 +226,65 @@ namespace KingmakerFlight.RuntimeHarness
             Check("aim: every gesture frame was an injected read of the product's own input (no physical mouse in this run)", product.AimInjectedFrames - injectedBefore > 50, record["injectedFrames"]);
         }
 
-        /// <summary>The gesture's input for the given number of frames, injected one frame at a time.</summary>
-        private IEnumerator InjectFrames(int frames, bool modifier, float pointerY, bool confirm, bool cancel, Vector3 ground)
+        /// <summary>
+        /// Supplies the gesture's input to the product every frame while the scenario runs (so no frame falls back to the
+        /// game's own input): the modifier, the pointer height and the world point under it, with one-shot click and Escape.
+        /// </summary>
+        private sealed class AimInjector : MonoBehaviour
         {
-            for (int i = 0; i < frames; i++)
+            public static ProductAccess Product;
+            public static bool Modifier;
+            public static float PointerY = AimPointerY;
+            public static Vector3 Ground;
+            public static bool ConfirmOnce;
+            public static bool CancelOnce;
+            public static bool Running;
+
+            private void Update()
             {
-                product.AimInject(modifier, AimPointerX, pointerY, confirm, confirm, cancel, false, new[] { ground.x, ground.y, ground.z });
-                yield return null;
+                if (!Running || Product == null) return;
+                bool confirm = ConfirmOnce, cancel = CancelOnce;
+                ConfirmOnce = false;
+                CancelOnce = false;
+                Product.AimInject(Modifier, AimPointerX, PointerY, confirm, confirm, cancel, false, new[] { Ground.x, Ground.y, Ground.z });
             }
         }
+
+        private static IEnumerator Frames(int count)
+        {
+            for (int i = 0; i < count; i++) yield return null;
+        }
+
+        private void StartInjector()
+        {
+            if (aimInjector != null) return;
+            AimInjector.Product = product;
+            AimInjector.Running = true;
+            aimInjector = new GameObject("FlightHarnessAimInjector");
+            aimInjector.AddComponent<AimInjector>();
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("stopAimInjector", () =>
+            {
+                AimInjector.Running = false;
+                if (aimInjector != null) UnityEngine.Object.Destroy(aimInjector);
+                aimInjector = null;
+            }));
+        }
+
+        private GameObject aimInjector;
 
         /// <summary>Shift down on the ground point, then the pointer moved by <paramref name="pixels"/>; the preview is recorded once the route is known.</summary>
         private IEnumerator AimTo(UnitEntityData unit, Vector3 ground, float pixels, JObject into, string label = "preview")
         {
-            yield return InjectFrames(2, false, AimPointerY, false, false, ground);
-            yield return InjectFrames(1, true, AimPointerY, false, false, ground);
-            for (int i = 0; i < 90 && product.AimActive && product.AimRouteMetres == null && (product.AimLabel ?? "").Contains("finding"); i++)
-                yield return InjectFrames(1, true, AimPointerY, false, false, ground);
-            yield return InjectFrames(10, true, AimPointerY + pixels, false, false, ground);
+            StartInjector();
+            AimInjector.Modifier = false;
+            AimInjector.PointerY = AimPointerY;
+            AimInjector.Ground = ground;
+            yield return Frames(3);
+            AimInjector.Modifier = true;
+            yield return Frames(2);
+            for (int i = 0; i < 120 && product.AimActive && product.AimRouteMetres == null && (product.AimLabel ?? "").Contains("finding"); i++) yield return null;
+            AimInjector.PointerY = AimPointerY + pixels;
+            yield return Frames(10);
             into[label] = new JObject
             {
                 ["active"] = product.AimActive, ["target"] = product.AimTarget, ["routeMetres"] = product.AimRouteMetres, ["sequence"] = product.AimSequenceName,
@@ -250,16 +293,24 @@ namespace KingmakerFlight.RuntimeHarness
             };
         }
 
+        /// <summary>Releases Shift (the injector keeps supplying "no Shift").</summary>
+        private IEnumerator ReleaseAim(int frames = 3)
+        {
+            AimInjector.Modifier = false;
+            yield return Frames(frames);
+        }
+
         /// <summary>The click while Shift is held, then Shift released; records move orders and whether the pointer was held.</summary>
         private IEnumerator CommitAim(UnitEntityData unit, Vector3 ground, float pixels, JObject into, string label = "commit")
         {
             int orders = MoveOrderCounter.Count;
             int committed = product.AimOrdersCommitted, refused = product.AimOrdersRefused;
             bool captured = product.AimCapturing;
-            yield return InjectFrames(1, true, AimPointerY + pixels, true, false, ground);
+            AimInjector.ConfirmOnce = true;
+            yield return Frames(2);
             bool capturedAfter = product.AimCapturing;
-            yield return InjectFrames(2, true, AimPointerY + pixels, false, false, ground);
-            yield return InjectFrames(2, false, AimPointerY + pixels, false, false, ground);
+            yield return Frames(2);
+            yield return ReleaseAim();
             into["capturedAtClick"] = captured && capturedAfter;
             into[label] = new JObject
             {
