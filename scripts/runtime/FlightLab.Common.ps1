@@ -1848,8 +1848,8 @@ $script:RequiredChecks = @{
         'stack: an unrelated Wings buff does not start flight' = 1
         'stack: B''s own Wings, suppressed by the game, do not start flight' = 1
         'stack: losing A''s Wings landed A alone, and B stayed at 3 m' = 1
-        'stack: Grease holds grounded B and not A at 3 m, and holds A once it lands' = 1
-        'stack: the Wings AC bonus against a wingless attacker''s melee applies once' = 1
+        'stack: Grease membership holds grounded B and not A at 3 m, and holds A once it lands' = 1
+        'stack: the Wings AC bonus against a melee attacker without Wings applies once' = 1
         'stack: after the scenario both characters are grounded and nothing is held' = 1
     }
     's05-source-diagnose' = [ordered]@{

@@ -28,14 +28,15 @@ namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
     /// S05-1 acceptance scenario ("s05-source-stack"), run with Flight alone and with the owner's installed Call of the Wild:
-    /// two independently selectable Wings users on the repaired build, out of combat. A (Red Draconic Wings) takes off
+    /// two independently selectable Wings users on the repaired build, out of combat until the AC measurement. A (Red Draconic Wings) takes off
     /// through the player controls and holds 3 m through an ordinary move order; B (Demon Wings) takes off and lands while A
     /// stays up; an unrelated Wings-named buff, and B's own Wings suppressed by the game's buff suppression, do not start
-    /// flight; A's Wings turned off land A alone while B stays up. Grease spawned between A airborne and B grounded holds B
-    /// and not A, and holds A after its landing (membership recorded apart from saves and immunities). The game's own AC rule
-    /// for a melee attack by a wingless attacker shows the Wings bonus once (+3 with Wings on against Wings off), the same
-    /// grounded and airborne: Flight adds none, and the stack's own bonus (vanilla dodge, or Call of the Wild's flying
-    /// bonus) applies once.
+    /// flight; A's Wings turned off land A alone while B stays up. Grease spawned between A airborne and B grounded: its
+    /// spatial membership holds B and not A, and holds A after its landing; occupancy, saves and immunities are recorded
+    /// apart (Call of the Wild's Ground spell immunity keeps a winged unit out of the occupants wherever it stands). A
+    /// kobold's whole melee weapon attack in native turn-based combat shows the Wings bonus once (+3 with Wings on against
+    /// Wings off), the same grounded and airborne: Flight adds none, and the stack's own bonus (vanilla dodge, or Call of the
+    /// Wild's flying bonus) applies once.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
@@ -179,33 +180,60 @@ namespace KingmakerFlight.RuntimeHarness
             hazard["aMembershipAfterLanding"] = MembershipProbe(hazardArea, a);
             hazard["aHazardSavesAfterLanding"] = HazardSaves(a.UniqueId, hazard["blueprintGuid"]);
             hazard["aBuffsAfterLanding"] = new JArray(a.Buffs.Enumerable.Select(x => x.Blueprint.name));
-            Check("stack: Grease holds grounded B and not A at 3 m, and holds A once it lands (membership, apart from saves and immunities)",
-                (bool?)hazard["membershipVerdict"] == true && (bool)hazard["aInsideAfterLanding"], hazard);
+            // Membership is the engine's spatial question (with Flight's guard). Occupancy may differ only for a unit immune to
+            // the area's spell context (Call of the Wild's Wings: Ground spell immunity), which is the immunity's own effect.
+            bool membership = (bool?)hazard["bMembership"]?["shouldBeInside"] == true && (bool?)hazard["aMembership"]?["shouldBeInside"] == false
+                && (bool?)hazard["aMembershipAfterLanding"]?["shouldBeInside"] == true;
+            bool occupancyExplained = new[] { hazard["aMembership"], hazard["bMembership"], hazard["aMembershipAfterLanding"] }.All(m =>
+                m != null && ((bool?)m["inside"] == (bool?)m["shouldBeInside"] || ((bool?)m["inside"] == false && (bool?)m["spellImmune"] == true)));
+            hazard["membershipFollowsFlight"] = membership;
+            hazard["occupancyDifferencesAreImmunity"] = occupancyExplained;
+            Check("stack: Grease membership holds grounded B and not A at 3 m, and holds A once it lands; occupancy differs only by spell immunity (recorded with saves apart)",
+                membership && occupancyExplained && (int)hazard["exclusions"] > 0, hazard);
             if (hazardArea != null && !hazardArea.Destroyed) hazardArea.ForceEnd();
             yield return Seconds(1f);
 
-            // 6. The Wings AC bonus against a wingless melee attacker, once: grounded and airborne the same, +3 over Wings off.
+            // 6. The Wings AC bonus against a melee attacker without Wings, once: grounded and airborne the same, +3 over Wings
+            // off. Measured from a kobold's weapon attack (the game's whole attack, where the vanilla bonus applies) in native
+            // turn-based combat, so the target is not flat-footed; Flight's own AC is none.
             var ac = new JObject();
             steps["armorClass"] = ac;
-            wingsB.IsOn = false;
-            yield return Seconds(1f);
-            ac["attackerWings"] = product.ActiveFlightSource(b);
-            ac["groundedWingsOn"] = MeleeAC(b, a);
             Select(a);
             Outcome(a, "ascend", ac, "takeoffA");
             yield return Seconds(2.5f);
-            ac["airborneAltitude"] = product.OwnedAltitude(a);
-            ac["airborneWingsOn"] = MeleeAC(b, a);
-            Outcome(a, "land", ac, "landA");
-            yield return Seconds(3f);
-            wingsA.IsOn = false;
-            yield return Seconds(1f);
-            ac["groundedWingsOff"] = MeleeAC(b, a);
-            wingsA.IsOn = true;
-            yield return Seconds(1f);
-            int? on = (int?)ac["groundedWingsOn"], air = (int?)ac["airborneWingsOn"], off = (int?)ac["groundedWingsOff"];
-            Check("stack: the Wings AC bonus against a wingless attacker's melee applies once (+3 over Wings off), the same grounded and at 3 m",
-                on.HasValue && air.HasValue && off.HasValue && on - off == 3 && air == on && Near((float?)ac["airborneAltitude"], 3f) && (string)ac["attackerWings"] == null, ac);
+            Vector3 behind = a.View.transform.forward;
+            behind.y = 0f;
+            behind.Normalize();
+            UnitEntityData kobold = SpawnEnemy(MeleeEnemyName, a.Position - behind * 2f);
+            ac["enemy"] = kobold?.CharacterName;
+            if (kobold != null)
+            {
+                kobold.IsBrainActive = false;
+                RaiseHitPoints(kobold);
+                RaiseHitPoints(a);
+                EnableTurnBased();
+                StartCombat(kobold, a);
+                var wait = new JArray();
+                yield return WaitForTurnBased(45f, wait);
+                ac["turnBased"] = TurnBasedReady();
+                ac["airborneAltitude"] = product.OwnedAltitude(a);
+                ac["airborneWingsOn"] = AttackAC(kobold, a);
+                product.Land(a); // setup between measurements (not a claim): the landing itself is covered above
+                yield return Seconds(3f);
+                ac["groundedWingsOn"] = AttackAC(kobold, a);
+                wingsA.IsOn = false;
+                yield return Seconds(1f);
+                ac["groundedWingsOff"] = AttackAC(kobold, a);
+                wingsA.IsOn = true;
+                yield return Seconds(1f);
+                Heal(new[] { a });
+            }
+
+            int? on = (int?)ac["groundedWingsOn"]?["targetAC"], air = (int?)ac["airborneWingsOn"]?["targetAC"], off = (int?)ac["groundedWingsOff"]?["targetAC"];
+            bool aware = new[] { ac["groundedWingsOn"], ac["airborneWingsOn"], ac["groundedWingsOff"] }.All(m => m != null && (bool?)m["flatFooted"] == false);
+            Check("stack: the Wings AC bonus against a melee attacker without Wings applies once (+3 over Wings off), the same grounded and at 3 m",
+                kobold != null && (bool?)ac["turnBased"] == true && aware && on.HasValue && air.HasValue && off.HasValue && on - off == 3 && air == on
+                && Near((float?)ac["airborneAltitude"], 3f), ac);
             Check("stack: after the scenario both characters are grounded and nothing is held", LandedUnit(a) && LandedUnit(b) && product.OwnedCount == 0,
                 new JObject { ["a"] = NativeProbe.Unit(a, product), ["b"] = NativeProbe.Unit(b, product) });
         }
@@ -219,22 +247,34 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
-        /// The target's AC against the attacker's melee weapon attack, from the game's own attack roll (its AC rule and the
-        /// attack-roll bonuses, such as the vanilla Wings dodge bonus, both apply); null if it cannot be made.
+        /// The target's AC in the game's whole melee weapon attack by the attacker (RuleAttackWithWeapon, where the vanilla
+        /// Wings bonus applies, and its attack roll's AC rule, where Call of the Wild's applies), with whether the target was
+        /// flat-footed; the same attack's AC rule alone is recorded beside it.
         /// </summary>
-        private static int? MeleeAC(UnitEntityData attacker, UnitEntityData target)
+        private static JObject AttackAC(UnitEntityData attacker, UnitEntityData target)
         {
+            var json = new JObject();
             try
             {
                 Kingmaker.Items.ItemEntityWeapon weapon = attacker.GetThreatHand()?.Weapon;
-                if (weapon == null) return null;
-                var roll = new RuleAttackRoll(attacker, target, weapon, 0) { SuspendCombatLog = true };
-                return Rulebook.Trigger(roll).TargetAC;
+                if (weapon == null)
+                {
+                    json["error"] = "no melee weapon";
+                    return json;
+                }
+
+                RuleAttackWithWeapon attack = Rulebook.Trigger(new RuleAttackWithWeapon(attacker, target, weapon, 0));
+                json["targetAC"] = attack.AttackRoll?.TargetAC;
+                json["flatFooted"] = attack.AttackRoll?.IsTargetFlatFooted;
+                json["result"] = attack.AttackRoll?.Result.ToString();
+                json["acRuleAlone"] = Rulebook.Trigger(new RuleCalculateAC(attacker, target, AttackType.Melee)).TargetAC;
             }
-            catch (Exception)
+            catch (Exception exception)
             {
-                return null;
+                json["error"] = exception.GetType().Name + ": " + exception.Message;
             }
+
+            return json;
         }
 
         /// <summary>The engine's membership question for one unit (with Flight's guard), and the unit's spell immunity to the area's context.</summary>
