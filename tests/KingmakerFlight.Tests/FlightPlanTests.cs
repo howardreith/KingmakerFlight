@@ -296,6 +296,60 @@ namespace KingmakerFlight.Tests
             Assert.Equal(1, budget.Spent.Count, "paid once");
         }
 
+        public static void ADisableQueuedByAGroundWriteThatDidNotStoreMakesTheLandingFree()
+        {
+            // Codex round 11: the ground setter queues a disable and throws before storing; the Wings stay active. The queued
+            // retry is the disable's free release, not a paid landing.
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f };
+            Assert.True(controls.ExecuteTo(body, 3f, Out()).Accepted, "takeoff");
+            body.BeforeSetterStore = () => controls.Controller.ReleaseAll(ReleaseReason.Disabled);
+            body.FailWrites = 1;
+            ControlResult land = controls.ExecuteTo(body, null, Turn(budget));
+            Assert.True(controls.Controller.Find("valerie") == null, "the queued pass finished the record");
+            Assert.Equal(FlightController.ReleasedDuring, land.Refusal, "reported as the disable's free release: " + land);
+            Assert.Equal(0, budget.Spent.Count, "nothing charged");
+            Assert.Near(0f, body.NativeHeight, "grounded by the free release");
+        }
+
+        public static void ADisableQueuedByTheLandingsReadOutranksItsReadError()
+        {
+            // Codex round 11: the landing's carrier read queues a disable and then throws; the queued pass grounds the unit.
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f };
+            Assert.True(controls.ExecuteTo(body, 3f, Out()).Accepted, "takeoff");
+            bool armed = true;
+            body.OnRead = () =>
+            {
+                if (!armed || !controls.Controller.Busy) return;
+                armed = false;
+                controls.Controller.ReleaseAll(ReleaseReason.Disabled);
+                throw new System.InvalidOperationException("read failed");
+            };
+            ControlResult land = controls.ExecuteTo(body, null, Turn(budget));
+            Assert.True(!armed, "the landing's own read was the one that failed");
+            Assert.True(controls.Controller.Find("valerie") == null, "the queued pass finished the record");
+            Assert.Equal(FlightController.ReleasedDuring, land.Refusal, "reported as the free release, not as an unreadable height: " + land);
+            Assert.Equal(0, budget.Spent.Count, "nothing charged");
+        }
+
+        public static void AThrowingReleaseListenerNeitherFailsAPaidLandingNorReleasesOtherFlyers()
+        {
+            // Codex round 11: an ordinary paid landing whose "released" notification throws.
+            FlightControls controls = NewControls();
+            var body = new FakeBody("valerie");
+            var other = new FakeBody("linzi");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f };
+            Assert.True(controls.ExecuteTo(body, 3f, Out()).Accepted && controls.ExecuteTo(other, 3f, Out()).Accepted, "two flyers");
+            controls.Controller.Changed += e => { if (e.Kind == "released") throw new System.InvalidOperationException("listener failed"); };
+            ControlResult land = controls.ExecuteTo(body, null, Turn(budget));
+            Assert.True(land.Accepted && !land.Pending && land.Refusal == null, "the landing completed: " + land);
+            Assert.Equal(1, budget.Spent.Count, "paid once");
+            Assert.True(controls.Controller.IsAirborne("linzi"), "the other flyer is untouched");
+        }
+
         public static void ASourceWithoutADisplayNameIsMadeReadable()
         {
             Assert.Equal("Wings Draconic Red", FlightPanelText.Readable("BuffWingsDraconicRed"), "blueprint name");

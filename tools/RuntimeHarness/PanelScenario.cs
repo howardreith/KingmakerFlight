@@ -437,7 +437,8 @@ namespace KingmakerFlight.RuntimeHarness
                     // the cause (Codex round 10): the pointer never reached the button (run 20261208T033831Z: Unity's
                     // pointer stayed at the screen centre whatever moves were posted), the game lost the foreground before
                     // the press, or a message could not be posted. The mouse attempt is kept above.
-                    string cause = !click.Calibrated && click.MovesPosted == 4 ? "mouse moves posted but Unity's pointer did not reach the button"
+                    string cause = click.PreflightFailure != null ? click.PreflightFailure + ", so no mouse move was attempted"
+                        : !click.Calibrated && click.MovesPosted == 4 ? "mouse moves posted but Unity's pointer did not reach the button"
                         : click.Calibrated && click.ForegroundAtPress != true ? "the pointer reached the button but the game lost the foreground before the press"
                         : click.Calibrated ? "the press could not be posted"
                         : "a mouse move could not be posted";

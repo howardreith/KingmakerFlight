@@ -389,9 +389,12 @@ namespace KingmakerFlight.Core
             // now that it has unwound.
             if (queuedRelease.HasValue)
             {
+                // The queued reason stays visible to the pass (Codex round 11): a landing the disable interrupted before
+                // Flight's ground store took effect becomes that free release on this retry, exactly as when the disable is
+                // seen during the landing's own lookup; one whose store took effect stays the paid landing.
                 ReleaseReason reason = queuedRelease.Value;
-                queuedRelease = null;
-                Guard(() => ReleaseRecords(reason));
+                try { Guard(() => ReleaseRecords(reason)); }
+                finally { queuedRelease = null; }
             }
 
             return result;
@@ -762,7 +765,8 @@ namespace KingmakerFlight.Core
             // A release pass queued during the landing may have finished the record after the command's own decision
             // (Codex round 10): finished as a free release (its source ended, or Flight was disabled or unloaded, and the
             // charge cancelled), the landing is reported as that free release, never as an accepted paid landing.
-            if (lost == null && landing != null && landing.Releasing.HasValue && landing.Releasing.Value != ReleaseReason.Landed
+            // It also outranks a transient read error of the landing's own (Codex round 11): the unit was released.
+            if ((lost == null || lost == UnreadableHeight) && landing != null && landing.Releasing.HasValue && landing.Releasing.Value != ReleaseReason.Landed
                 && !(owned.TryGetValue(landing.Body.Id, out FlightRecord still) && ReferenceEquals(still, landing)))
                 lost = landing.Releasing.Value == ReleaseReason.SourceLost ? SourceEndedDuring : ReleasedDuring;
             freeRelease = lost;
@@ -1241,9 +1245,10 @@ namespace KingmakerFlight.Core
             }
 
             Forget(record);
-            // Recorded before the notification (Codex round 10): a subscriber that throws cannot hide a completed restore.
+            // Recorded before the notification (Codex round 10), which cannot fail the completed restore (Codex round 11): a
+            // subscriber that throws neither hides it nor turns it into a fault that releases the other flights.
             record.RestoredByFlight = true;
-            Raise(body.Id, "released", record.Altitude, reason.ToString());
+            RaiseSafely(body.Id, "released", record.Altitude, reason.ToString());
             return ReleaseOutcome.Restored;
         }
 
