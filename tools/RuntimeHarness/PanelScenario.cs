@@ -17,6 +17,7 @@ using Kingmaker.UnitLogic.Commands.Base;
 using Newtonsoft.Json.Linq;
 using TurnBased.Controllers;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace KingmakerFlight.RuntimeHarness
 {
@@ -95,6 +96,11 @@ namespace KingmakerFlight.RuntimeHarness
             outOfCombat["afterTakeoff"] = tookOff;
             Check("ui panel: Confirm took off to the planned 3.0 m", product.OwnedAltitude(flyer) == 3f && product.PanelPlannedAltitude == null && LinesContain(tookOff, "Flying at 3.0 m")
                 && Raised(tookOff["flyer"], 3f), tookOff);
+
+            // A Land press held while the selection changes to another airborne flyer (Pro S04-9-F1): the press is sent as the
+            // game's event system sends a mouse press (pointer down on the button), the selection changes and the panel
+            // refreshes, then the release (pointer up and click). Neither flyer may land.
+            yield return HeldLandSelectionChange(flyer, ally, outOfCombat);
 
             yield return ClickPanel(flyer, "higher", outOfCombat, "climbPlan1");
             yield return ClickPanel(flyer, "higher", outOfCombat, "climbPlan2");
@@ -242,13 +248,16 @@ namespace KingmakerFlight.RuntimeHarness
             Game.Instance.UI.SelectionManager.SelectUnit(flyer.View, true, true, false);
             Focus(flyer);
             yield return Seconds(1f);
+            yield return HeldLandHeightChange(flyer, next, combat);
+            yield return Seconds(1f);
             float? altitudeBeforeLanding = product.OwnedAltitude(flyer);
             JObject landShown = PanelState(flyer);
             combat["landingShown"] = landShown;
             yield return Shot("06-landing-shown");
             float landBefore = next.GetRemainingTime();
             float landSpeed = flyer.CurrentSpeedMps;
-            yield return ClickPanel(flyer, "land", combat, "land");
+            // The positive control: a fresh press and release on Land with nothing changed, as the same UGUI events.
+            yield return ClickPanel(flyer, "land", combat, "land", uguiEvents: true);
             if (!LastClickReceived()) yield break;
             yield return Seconds(1f);
             float landAfter = next.GetRemainingTime();
@@ -397,7 +406,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// as such (the rule the key scenarios follow). Either way it is counted only when the panel recorded exactly that
         /// button, and every move order the game ran meanwhile, for any unit, is counted at its dispatch.
         /// </summary>
-        private IEnumerator ClickPanel(UnitEntityData flyer, string button, JObject into, string label)
+        private IEnumerator ClickPanel(UnitEntityData flyer, string button, JObject into, string label, bool uguiEvents = false)
         {
             var record = new JObject { ["label"] = label, ["button"] = button, ["received"] = false, ["status"] = "not_run", ["kind"] = "none", ["moveOrders"] = 0, ["moved"] = 0f };
             into[label] = record;
@@ -413,9 +422,17 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 position = flyer.Position;
             EnsureMoveOrderCounter();
             int ordersBefore = MoveOrderCounter.Count;
-            bool foreground = NativeKeyboard.EnsureForeground();
+            bool foreground = !uguiEvents && NativeKeyboard.EnsureForeground();
             record["foreground"] = foreground;
-            if (foreground)
+            if (uguiEvents)
+            {
+                record["kind"] = UguiKind;
+                PointerEventData press = UguiDown(button);
+                record["pointerDown"] = press != null;
+                for (int frame = 0; frame < 3; frame++) yield return null;
+                record["status"] = press != null && UguiRelease(button, press) ? "pass" : "fail";
+            }
+            else if (foreground)
             {
                 record["kind"] = "mouse-messages";
                 var click = new NativeMouse.Click();
@@ -462,6 +479,153 @@ namespace KingmakerFlight.RuntimeHarness
             record["moveOrders"] = MoveOrderCounter.Count - ordersBefore;
             record["moved"] = new Vector2(flyer.Position.x - position.x, flyer.Position.z - position.z).magnitude;
             record["after"] = PanelState(flyer);
+        }
+
+        private const string UguiKind = "ugui-events (pointer down, up and click sent to the button through the game's event system; no mouse input)";
+
+        private static GameObject PanelButtonObject(string button) => GameObject.Find("KingmakerFlight.Panel/Background/Button." + button);
+
+        /// <summary>
+        /// The pointer-down a left mouse press sends to a panel button, through the game's event system (no mouse input);
+        /// returns the press's event data, or null when the button is not shown or nothing handled the event.
+        /// </summary>
+        private static PointerEventData UguiDown(string button)
+        {
+            GameObject target = PanelButtonObject(button);
+            if (target == null || !target.activeInHierarchy || EventSystem.current == null) return null;
+            var data = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left, eligibleForClick = true };
+            data.pointerPressRaycast = new RaycastResult { gameObject = target };
+            if (!ExecuteEvents.Execute(target, data, ExecuteEvents.pointerDownHandler)) return null;
+            data.pointerPress = target;
+            data.rawPointerPress = target;
+            return data;
+        }
+
+        /// <summary>
+        /// The release of <paramref name="press"/> as the event system sends it over the button: pointer up, then the click,
+        /// in one frame. Returns whether the click was handled (false when the button is no longer shown).
+        /// </summary>
+        private static bool UguiRelease(string button, PointerEventData press)
+        {
+            GameObject target = PanelButtonObject(button);
+            if (target == null) return false;
+            ExecuteEvents.Execute(target, press, ExecuteEvents.pointerUpHandler);
+            return target.activeInHierarchy && ExecuteEvents.Execute(target, press, ExecuteEvents.pointerClickHandler);
+        }
+
+        /// <summary>The newest panel action, or null.</summary>
+        private string LastAction() => product.PanelActions.LastOrDefault();
+
+        /// <summary>
+        /// Out of combat, with the flyer at 3 m: the ally is given Wings and lifted to 3 m; Land is pressed on the flyer's
+        /// panel, the ally is selected (the panel then shows it, its Land at the same height and price), and the press is
+        /// released. Neither flyer may land; the click must be refused as a changed selection. The ally then lands and loses
+        /// the Wings again, and the flyer is selected.
+        /// </summary>
+        private IEnumerator HeldLandSelectionChange(UnitEntityData flyer, UnitEntityData ally, JObject into)
+        {
+            var record = new JObject();
+            into["heldLandSelectionChange"] = record;
+            const string name = "ui panel: a Land press held while the selection changed to another flyer landed neither flyer";
+            BlueprintFeature feature = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintFeature>().FirstOrDefault(b => b.name == PlayFeature);
+            bool allyHadWings = ally != null && ally.Descriptor.ActivatableAbilities.Enumerable.Any(a => a.Blueprint.name == PlayAbility);
+            record["allyHadWings"] = allyHadWings;
+            Feature granted = ally == null || feature == null || allyHadWings ? null : ally.Descriptor.Progression.Features.AddFeature(feature, null);
+            ActivatableAbility allyWings = granted == null ? null : ally.Descriptor.ActivatableAbilities.Enumerable.FirstOrDefault(a => a.Blueprint.name == PlayAbility);
+            bool restored = false;
+            void Restore()
+            {
+                if (ally == null || restored) return;
+                restored = true;
+                if (product.OwnedAltitude(ally).HasValue) product.Land(ally);
+                if (allyWings != null && ally.Descriptor.ActivatableAbilities.Enumerable.Contains(allyWings)) allyWings.IsOn = false;
+                if (granted != null) ally.Descriptor.Progression.Features.RemoveFact(granted);
+            }
+
+            if (granted != null) scenarioCleanups.Add(new KeyValuePair<string, Action>("removeAllyWingsFeature", Restore));
+            if (allyWings == null)
+            {
+                record["status"] = "the ally could not be given Wings";
+                Check(name, false, record);
+                yield break;
+            }
+
+            allyWings.IsOn = true;
+            yield return Seconds(1f);
+            record["allyTakeoff"] = product.TryTakeOff(ally, 3f);
+            yield return Seconds(1f);
+            Game.Instance.UI.SelectionManager.SelectUnit(flyer.View, true, true, false);
+            yield return Seconds(1f);
+            JObject pressedOn = PanelState(flyer);
+            record["pressedOn"] = pressedOn;
+            record["allyAltitudeBefore"] = product.OwnedAltitude(ally);
+            int actionsBefore = product.PanelActions.Length;
+            PointerEventData press = UguiDown("land");
+            record["pointerDown"] = press != null;
+            Game.Instance.UI.SelectionManager.SelectUnit(ally.View, true, true, false);
+            for (int frame = 0; frame < 30; frame++) yield return null;
+            JObject beforeRelease = PanelState(ally);
+            record["beforeRelease"] = beforeRelease;
+            bool clicked = press != null && UguiRelease("land", press);
+            record["clickHandled"] = clicked;
+            yield return Seconds(1f);
+            string[] fresh = product.PanelActions.Skip(actionsBefore).ToArray();
+            record["newActions"] = new JArray(fresh);
+            record["flyerAltitudeAfter"] = product.OwnedAltitude(flyer);
+            record["allyAltitudeAfter"] = product.OwnedAltitude(ally);
+            record["message"] = product.PlayerMessage;
+            record["kind"] = UguiKind;
+            Check(name,
+                press != null && clicked && (bool)pressedOn["showsFlyer"] && LinesContain(pressedOn, "[land] Land")
+                && product.OwnedAltitude(ally) == 3f && (string)beforeRelease["lines"]?.FirstOrDefault() == "Flight: " + ally.CharacterName
+                && fresh.Length == 1 && fresh[0].StartsWith("land: Flight: the selection changed while the button was held; nothing was done.", StringComparison.Ordinal)
+                && product.OwnedAltitude(flyer) == 3f && product.OwnedAltitude(ally) == 3f, record);
+
+            Restore();
+            yield return Seconds(1f);
+            record["allyRestored"] = !product.OwnedAltitude(ally).HasValue && product.ActiveFlightSource(ally) == null;
+            Game.Instance.UI.SelectionManager.SelectUnit(flyer.View, true, true, false);
+            Focus(flyer);
+            yield return Seconds(1f);
+        }
+
+        /// <summary>
+        /// On the flyer's turn: Land is pressed at the flyer's height, the flyer climbs one step by the ascend key's
+        /// command (charged as that climb) and the panel refreshes, and the press is released. The flyer must not land, and
+        /// only the climb may be billed; the click must be refused as a changed height.
+        /// </summary>
+        private IEnumerator HeldLandHeightChange(UnitEntityData flyer, TurnController turn, JObject into)
+        {
+            var record = new JObject();
+            into["heldLandHeightChange"] = record;
+            float? pressedAltitude = product.OwnedAltitude(flyer);
+            JObject pressedOn = PanelState(flyer);
+            record["pressedOn"] = pressedOn;
+            float before = turn.GetRemainingTime();
+            float speed = flyer.CurrentSpeedMps;
+            int actionsBefore = product.PanelActions.Length;
+            PointerEventData press = UguiDown("land");
+            record["pointerDown"] = press != null;
+            record["ascend"] = product.Command(flyer, "ascend");
+            for (int frame = 0; frame < 30; frame++) yield return null;
+            float? raised = product.OwnedAltitude(flyer);
+            JObject beforeRelease = PanelState(flyer);
+            record["beforeRelease"] = beforeRelease;
+            bool clicked = press != null && UguiRelease("land", press);
+            record["clickHandled"] = clicked;
+            yield return Seconds(1f);
+            float after = turn.GetRemainingTime();
+            string[] fresh = product.PanelActions.Skip(actionsBefore).ToArray();
+            record["newActions"] = new JArray(fresh);
+            record["altitudes"] = new JArray(pressedAltitude, raised, product.OwnedAltitude(flyer));
+            record["spentSeconds"] = before - after;
+            record["climbSeconds"] = raised.HasValue && pressedAltitude.HasValue && speed > 0f ? (raised.Value - pressedAltitude.Value) / speed : (float?)null;
+            record["message"] = product.PlayerMessage;
+            record["kind"] = UguiKind;
+            Check("ui panel combat: a Land press held while the height changed landed nothing and billed no landing",
+                press != null && clicked && pressedAltitude.HasValue && raised.HasValue && raised.Value > pressedAltitude.Value
+                && fresh.Length == 1 && fresh[0].StartsWith("land: Flight: the character's height changed while the button was held; nothing was done.", StringComparison.Ordinal)
+                && product.OwnedAltitude(flyer) == raised && Near(before - after, (raised.Value - pressedAltitude.Value) / speed, 0.01f), record);
         }
 
         private bool moveOrderCounterInstalled;

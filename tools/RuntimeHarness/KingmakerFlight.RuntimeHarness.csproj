@@ -23,6 +23,7 @@
     <Reference Include="0Harmony12"><HintPath>$(PinnedReferenceDir)\0Harmony12.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityModManager"><HintPath>$(PinnedReferenceDir)\UnityModManager.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine"><HintPath>$(KingmakerManagedDir)\UnityEngine.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(KingmakerManagedDir)\UnityEngine.UI.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(KingmakerManagedDir)\UnityEngine.CoreModule.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(KingmakerManagedDir)\UnityEngine.PhysicsModule.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.ScreenCaptureModule"><HintPath>$(KingmakerManagedDir)\UnityEngine.ScreenCaptureModule.dll</HintPath><Private>False</Private></Reference>

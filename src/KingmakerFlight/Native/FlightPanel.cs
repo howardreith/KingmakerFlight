@@ -5,6 +5,7 @@ using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
 using KingmakerFlight.Core;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace KingmakerFlight.Native
@@ -45,6 +46,15 @@ namespace KingmakerFlight.Native
         /// <summary>The owned altitude the panel last showed (null: on the ground); a click acts only on that.</summary>
         private static float? shownAltitude;
         private static readonly Dictionary<string, Button> Buttons = new Dictionary<string, Button>();
+
+        /// <summary>A mouse press on a button: what the panel showed for it, and the frame the press ended (-1 while held).</summary>
+        private sealed class HeldPress
+        {
+            public PanelView View;
+            public int ReleasedFrame = -1;
+        }
+
+        private static readonly Dictionary<string, HeldPress> Presses = new Dictionary<string, HeldPress>();
 
         /// <summary>The character the panel shows (null when hidden).</summary>
         internal static UnitEntityData Unit => Visible ? unit : null;
@@ -214,11 +224,46 @@ namespace KingmakerFlight.Native
             return null;
         }
 
+        /// <summary>
+        /// What the panel shows now for <paramref name="button"/>: Land acts on the landing's cost line, Confirm on the
+        /// order and its cost; the others on the character, its height and the plan.
+        /// </summary>
+        private static PanelView View(string button) =>
+            new PanelView(unit?.UniqueId, shownAltitude, plan?.Target,
+                button == "land" ? landCost?.text : button == "confirm" ? order?.text + " | " + cost?.text : null);
+
+        /// <summary>A mouse press began on <paramref name="button"/>: records what the panel showed for it.</summary>
+        internal static void PointerDown(string button)
+        {
+            if (!Visible || unit == null) return;
+            Presses[button] = new HeldPress { View = View(button) };
+        }
+
+        /// <summary>The mouse press on <paramref name="button"/> ended (its click, if any, follows in this frame).</summary>
+        internal static void PointerUp(string button)
+        {
+            if (Presses.TryGetValue(button, out HeldPress press)) press.ReleasedFrame = Time.frameCount;
+        }
+
+        /// <summary>
+        /// For a click that ends a mouse press on <paramref name="button"/> (released this frame): why it must not act,
+        /// because the panel no longer shows what the press began on; null when it may, or when the click did not come from
+        /// a mouse press (a keyboard submit or a direct invocation acts on what the panel shows, as before).
+        /// </summary>
+        private static string ChangedSincePress(string button)
+        {
+            if (!Presses.TryGetValue(button, out HeldPress press)) return null;
+            Presses.Remove(button);
+            if (press.ReleasedFrame != Time.frameCount) return null;
+            string changed = PanelView.Changed(press.View, View(button));
+            return changed == null ? null : changed + " while the button was held; nothing was done. Press it again";
+        }
+
         private static void Act(string button, Func<string> action)
         {
             if (!Visible || unit == null) return;
             string message;
-            string stale = Stale();
+            string stale = ChangedSincePress(button) ?? Stale();
             if (stale != null)
             {
                 message = "Flight: " + stale + ".";
@@ -244,6 +289,8 @@ namespace KingmakerFlight.Native
         internal static void Hide()
         {
             plan?.Cancel();
+            // A press held while the panel hides cannot act when it is shown again: its view is gone.
+            foreach (HeldPress press in Presses.Values) press.View = null;
             if (root != null && root.activeSelf) root.SetActive(false);
         }
 
@@ -269,6 +316,7 @@ namespace KingmakerFlight.Native
             if (root != null) UnityEngine.Object.Destroy(root);
             root = null;
             Buttons.Clear();
+            Presses.Clear();
             unit = null;
             plan = null;
         }
@@ -358,11 +406,28 @@ namespace KingmakerFlight.Native
             var button = body.AddComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(() => onClick());
+            body.AddComponent<PressRecorder>().Key = key;
             Text text = Label(body, "Caption", font, new Vector2(8f, 0f), new Vector2(size.x - 16f, size.y), FontStyle.Bold);
             text.alignment = TextAnchor.MiddleCenter;
             text.text = caption;
             Buttons[key] = button;
             return button;
+        }
+    }
+
+    /// <summary>Tells the panel when a mouse press on its button begins and ends (see <see cref="FlightPanel.PointerDown"/>).</summary>
+    internal sealed class PressRecorder : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
+    {
+        public string Key;
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left) FlightPanel.PointerDown(Key);
+        }
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left) FlightPanel.PointerUp(Key);
         }
     }
 }
