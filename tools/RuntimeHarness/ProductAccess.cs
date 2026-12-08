@@ -190,6 +190,18 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>The panel's quote for its plan (see FlightApi.PanelQuote), or null.</summary>
         public float[] PanelQuote() => (float[])Call("PanelQuote");
 
+        /// <summary>The game is in its gamepad mode and its gamepad input exists (FlightApi.GamepadAvailable).</summary>
+        public bool GamepadAvailable => (bool)api.GetProperty("GamepadAvailable").GetValue(null, null);
+
+        /// <summary>Flight's gamepad mode is open.</summary>
+        public bool GamepadModeOpen => (bool)api.GetProperty("GamepadModeOpen").GetValue(null, null);
+
+        /// <summary>Gamepad presses Flight handled, oldest first ("source: button -> action").</summary>
+        public string[] GamepadHandled => (string[])api.GetProperty("GamepadHandled").GetValue(null, null);
+
+        /// <summary>The product's direct API exercise of one gamepad button (no gamepad input); returns the panel action.</summary>
+        public string GamepadPress(string button) => (string)Call("GamepadPress", button);
+
         /// <summary>Toggles the product through the loader, as the UMM window does (OnToggle).</summary>
         public void SetEnabled(bool enabled) => Entry.Active = enabled;
 

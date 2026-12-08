@@ -215,6 +215,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s04-gamepad")
+            {
+                yield return GamepadFlight(flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s03-hover")
             {
                 yield return Hover(flyer, ally);
