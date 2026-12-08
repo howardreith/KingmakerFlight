@@ -21,6 +21,7 @@ using Kingmaker.UnitLogic.Mechanics;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 using Newtonsoft.Json.Linq;
+using TurnBased.Controllers;
 using UnityEngine;
 using UnityModManagerNet;
 
@@ -216,10 +217,18 @@ namespace KingmakerFlight.RuntimeHarness
                 var wait = new JArray();
                 yield return WaitForTurnBased(45f, wait);
                 ac["turnBased"] = TurnBasedReady();
+                // A combatant is flat-footed until it has acted (run 20261208T224649Z: every measurement in the first round
+                // was flat-footed, which denies the vanilla dodge bonus): A's first turn passes before anything is measured.
+                TurnController first = null;
+                yield return FlyerTurn(a, null, t => first = t);
+                ac["aHadTurn"] = first?.Unit == a;
+                yield return EndTurn(first);
+                yield return Seconds(1f);
                 ac["airborneAltitude"] = product.OwnedAltitude(a);
                 ac["airborneWingsOn"] = AttackAC(kobold, a);
                 product.Land(a); // setup between measurements (not a claim): the landing itself is covered above
                 yield return Seconds(3f);
+                ac["groundedAltitude"] = product.OwnedAltitude(a);
                 ac["groundedWingsOn"] = AttackAC(kobold, a);
                 wingsA.IsOn = false;
                 yield return Seconds(1f);
@@ -232,7 +241,7 @@ namespace KingmakerFlight.RuntimeHarness
             int? on = (int?)ac["groundedWingsOn"]?["targetAC"], air = (int?)ac["airborneWingsOn"]?["targetAC"], off = (int?)ac["groundedWingsOff"]?["targetAC"];
             bool aware = new[] { ac["groundedWingsOn"], ac["airborneWingsOn"], ac["groundedWingsOff"] }.All(m => m != null && (bool?)m["flatFooted"] == false);
             Check("stack: the Wings AC bonus against a melee attacker without Wings applies once (+3 over Wings off), the same grounded and at 3 m",
-                kobold != null && (bool?)ac["turnBased"] == true && aware && on.HasValue && air.HasValue && off.HasValue && on - off == 3 && air == on
+                kobold != null && (bool?)ac["turnBased"] == true && (bool?)ac["aHadTurn"] == true && aware && on.HasValue && air.HasValue && off.HasValue && on - off == 3 && air == on
                 && Near((float?)ac["airborneAltitude"], 3f), ac);
             Check("stack: after the scenario both characters are grounded and nothing is held", LandedUnit(a) && LandedUnit(b) && product.OwnedCount == 0,
                 new JObject { ["a"] = NativeProbe.Unit(a, product), ["b"] = NativeProbe.Unit(b, product) });
