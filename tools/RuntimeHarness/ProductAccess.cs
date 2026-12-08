@@ -263,6 +263,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string WingsHoverHint => (string)api.GetProperty("WingsHoverHint").GetValue(null, null);
 
+        public string WingsLastDrawnHint => (string)api.GetProperty("WingsLastDrawnHint").GetValue(null, null);
+
         public bool WingsTakeoffPending(UnitEntityData unit) => (bool)Call("WingsTakeoffPending", unit);
 
         /// <summary>Whether the product offers its own source diagnosis (absent before S05-1).</summary>
