@@ -37,10 +37,12 @@ Native run `20261208T045029Z-s04-ui-panel-open`:
 
 # Sprint 04 evidence: the flight panel on a gamepad
 
-Native run `20261208T050942Z-s04-gamepad-open`:
+Native run `20261208T052415Z-s04-gamepad-open`:
 - **Where:** the isolated copy, in the qualified open area, in the game's own gamepad mode.
-- **Product:** head `751e981`, DLL SHA-256 `0c49050778b34dca29f6d2043a8a49a1f207839fd66a72131cf4ecbb2e2051dd`.
-- **Verdict:** 17/17 checks, clean restoration.
+- **Product:** head `972de1b` (after Codex gamepad round 2), DLL SHA-256
+  `ec8da91f64e3a269ed982016837ab965df54722fbd6905bb7f840852bd43c1de`.
+- **Verdict:** 18/18 checks, clean restoration.
+- **Earlier pass:** `20261208T050942Z` (17/17, `751e981`), before the round-2 fixes and the close-while-held check.
 - **Preflight probe:** `20261208T044921Z` (see "The game's gamepad layers").
 
 ## Input, by kind
@@ -60,10 +62,15 @@ Native run `20261208T050942Z-s04-gamepad-open`:
 - **Out of combat:** D-pad up planned a free takeoff to 3.0 m, and A took off. D-pad up then planned a climb, and B
   cancelled it with nothing changed. B with nothing planned closed flight mode. The game's in-game layer was then
   current and bound again, and Flight ignored D-pad up, Y and a short tap of D-pad right.
-- **Combat:** on the flyer's turn with 11.1 ft of movement left, four D-pad up presses planned a climb to 7.0 m, shown
-  refused with the reason. A refused it and spent nothing. One D-pad down recovered a climb to 6.0 m costing 9.8 ft, and
-  A spent exactly that.
-- **Landing:** on the next turn, with flight mode reopened, Y landed the flyer for the 19.7 ft shown, leaving 20.3 ft.
+- **Closing while holding:** holding D-pad right reopened flight mode, and B closed it with the button still held. Flight's
+  layer stayed current and the game's in-game layer unbound until the release. After the release the game's layer was
+  current and bound again, so the release never reached the game.
+- **Combat:** on the flyer's turn with 11 ft of movement left, four D-pad up presses planned a climb to 7.0 m, shown
+  refused with the reason. A refused it and spent nothing. One D-pad down recovered a climb to 6.0 m. Its cost line
+  matched exactly the line derived from the game's own speed and turn ("Costs 9.8 ft of movement; 11 ft left this
+  turn."), the measured climb was the planned one, and A spent exactly that.
+- **Landing:** on the next turn, with flight mode reopened, Y landed the flyer for exactly the line shown ("Landing:
+  Costs 19.7 ft of movement; 40 ft left this turn."), leaving 20.3 ft.
   B then closed flight mode, and the game's in-game layer had the input again.
 - **No movement from presses:** no gamepad press dispatched a move order or moved the flyer.
 
