@@ -62,6 +62,9 @@ namespace KingmakerFlight.RuntimeHarness
             /// <summary>Unity's pointer was inside the target before the press.</summary>
             public bool Calibrated;
 
+            /// <summary>Why nothing was attempted (no client rectangle, no Unity screen size), or null.</summary>
+            public string PreflightFailure;
+
             /// <summary>not_run (nothing posted), pass (calibrated, pressed and released) or fail (anything partial).</summary>
             public string Status => MovesPosted == 0 ? "not_run" : Calibrated && Pressed && Released && ForegroundAtPress == true && ForegroundAtRelease == true ? "pass" : "fail";
         }
@@ -76,7 +79,11 @@ namespace KingmakerFlight.RuntimeHarness
         {
             click.ForegroundAtClick = NativeKeyboard.IsGameForeground();
             int[] client = ClientSize();
-            if (client == null || Screen.width <= 0 || Screen.height <= 0) yield break;
+            if (client == null || Screen.width <= 0 || Screen.height <= 0)
+            {
+                click.PreflightFailure = client == null ? "the game window's client rectangle was unavailable" : "Unity's screen size was unavailable";
+                yield break;
+            }
             float scaleX = client[0] / (float)Screen.width, scaleY = client[1] / (float)Screen.height;
             Vector2 centre = target.center;
             float x = centre.x * scaleX, y = (Screen.height - centre.y) * scaleY;
