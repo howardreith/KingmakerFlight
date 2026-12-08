@@ -95,9 +95,10 @@ namespace KingmakerFlight.RuntimeHarness
                     break;
                 }
 
-                // Unity's y grows upward and the client's downward.
-                x += (centre.x - pointer.x) * scaleX;
-                y -= (centre.y - pointer.y) * scaleY;
+                // Unity's y grows upward and the client's downward. Kept inside the client area: a pointer that does not
+                // follow the posted moves must not drive the correction outside the window.
+                x = Mathf.Clamp(x + (centre.x - pointer.x) * scaleX, 0f, client[0] - 1);
+                y = Mathf.Clamp(y - (centre.y - pointer.y) * scaleY, 0f, client[1] - 1);
             }
 
             if (!click.Calibrated) yield break;
