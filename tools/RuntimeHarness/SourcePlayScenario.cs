@@ -79,7 +79,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["flyerHadWingsAbility"] = flyer.Descriptor.ActivatableAbilities.Enumerable.Any(a => a.Blueprint.name == PlayAbility),
             };
             stages.Add(new JObject { ["label"] = "source-play-setup", ["setup"] = setup });
-            Check("source play setup: the Wings sources resolved, the developer override is off and the flyer has no source",
+            Check("source play setup: the Wings source registry scan completed, the developer override is off and the flyer has no source",
                 product.FlightSourcesReady && !product.AllowUnsourcedFlight && product.ActiveFlightSource(flyer) == null && !HasBuff(flyer, "MageArmorBuff")
                 && !(bool)setup["flyerHadWingsAbility"], setup);
 
