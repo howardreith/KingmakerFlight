@@ -45,6 +45,24 @@ namespace KingmakerFlight.RuntimeHarness
             probe["gamepadModeLater"] = InputState();
             yield return Shot("03-gamepad-mode-later");
 
+            // Does a pushed layer displace the base layer's bindings, as Flight's mode relies on? An empty layer is pushed,
+            // the stack recorded, and popped.
+            var pushTest = new JObject();
+            probe["pushedLayer"] = pushTest;
+            if (GamePad.HasInstance)
+            {
+                var probeLayer = new InputLayer { ContextName = "KingmakerFlightProbe" };
+                IDisposable handle = null;
+                try { handle = GamePad.Instance.PushLayer(probeLayer); }
+                catch (Exception exception) { pushTest["pushError"] = exception.GetType().Name + ": " + exception.Message; }
+                yield return Seconds(1f);
+                pushTest["whilePushed"] = InputState();
+                try { pushTest["popped"] = GamePad.Instance.Layers.Contains(probeLayer) ? GamePad.Instance.PopLayer(probeLayer) : (bool?)null; }
+                catch (Exception exception) { pushTest["popError"] = exception.GetType().Name + ": " + exception.Message; handle?.Dispose(); }
+                yield return Seconds(1f);
+                pushTest["afterPop"] = InputState();
+            }
+
             Game.Instance.ControllerMode = controllerModeBefore.Value;
             yield return Seconds(2f);
             probe["restored"] = InputState();
@@ -116,7 +134,9 @@ namespace KingmakerFlight.RuntimeHarness
                 }
             }
 
-            return new JObject { ["kind"] = kind, ["context"] = layer.ContextName, ["binds"] = binds };
+            object binded = typeof(InputLayer).GetField("LayerBinded", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(layer);
+            object bindedValue = binded?.GetType().GetProperty("Value")?.GetValue(binded, null);
+            return new JObject { ["kind"] = kind, ["context"] = layer.ContextName, ["layerBinded"] = bindedValue?.ToString(), ["binds"] = binds };
         }
 
         /// <summary>Rewired's state, read by reflection: readiness, joysticks, custom controller definitions, actions, the player's maps.</summary>
@@ -181,6 +201,57 @@ namespace KingmakerFlight.RuntimeHarness
 
                     state["players"] = ps;
                 }
+
+                // A virtual gamepad (Rewired custom controller): created from each definition, assigned to the game's
+                // player, its maps read, then removed and destroyed. Nothing is pressed.
+                var attempts = new JArray();
+                MethodInfo create = controllerHelper.GetMethod("CreateCustomController", new[] { typeof(int) });
+                MethodInfo destroy = controllerHelper.GetMethods().FirstOrDefault(m => m.Name == "DestroyCustomController");
+                object gamePlayer = GamePad.HasInstance ? typeof(GamePad).GetProperty("Player").GetValue(GamePad.Instance, null) : null;
+                foreach (JObject definition in definitions)
+                {
+                    var attempt = new JObject { ["definition"] = definition["id"] };
+                    attempts.Add(attempt);
+                    object virtualPad = null;
+                    object pc = null;
+                    try
+                    {
+                        virtualPad = create?.Invoke(controllers, new object[] { int.Parse((string)definition["id"]) });
+                        attempt["created"] = virtualPad != null;
+                        if (virtualPad == null || gamePlayer == null) continue;
+                        pc = Get(gamePlayer, gamePlayer.GetType(), "controllers");
+                        MethodInfo add = pc.GetType().GetMethods().First(m => m.Name == "AddController" && !m.IsGenericMethod && m.GetParameters().Length == 2 && m.GetParameters()[0].ParameterType.Name == "Controller");
+                        add.Invoke(pc, new[] { virtualPad, (object)false });
+                        attempt["assigned"] = true;
+                        object maps = Get(pc, pc.GetType(), "maps");
+                        object id = Get(virtualPad, virtualPad.GetType(), "id");
+                        Type controllerType = Type.GetType("Rewired.ControllerType, Rewired_Core", true);
+                        MethodInfo getMaps = maps.GetType().GetMethods().FirstOrDefault(m => m.Name == "GetMaps" && m.GetParameters().Length == 2 && m.GetParameters()[0].ParameterType == controllerType);
+                        var mapList = new JArray();
+                        if (getMaps?.Invoke(maps, new[] { Enum.Parse(controllerType, "Custom"), id }) is IEnumerable customMaps)
+                            foreach (object map in customMaps)
+                                mapList.Add(new JObject { ["category"] = Get(map, map.GetType(), "categoryId")?.ToString(), ["enabled"] = Get(map, map.GetType(), "enabled")?.ToString(), ["elements"] = Get(map, map.GetType(), "elementMapCount")?.ToString() });
+                        attempt["maps"] = mapList;
+                    }
+                    catch (Exception exception)
+                    {
+                        attempt["error"] = (exception.InnerException ?? exception).GetType().Name + ": " + (exception.InnerException ?? exception).Message;
+                    }
+                    finally
+                    {
+                        try
+                        {
+                            if (virtualPad != null && pc != null) pc.GetType().GetMethods().First(m => m.Name == "RemoveController" && !m.IsGenericMethod && m.GetParameters().Length == 1).Invoke(pc, new[] { virtualPad });
+                            if (virtualPad != null) attempt["destroyed"] = destroy?.Invoke(controllers, new[] { virtualPad })?.ToString();
+                        }
+                        catch (Exception exception)
+                        {
+                            attempt["cleanupError"] = (exception.InnerException ?? exception).Message;
+                        }
+                    }
+                }
+
+                state["virtualControllerAttempts"] = attempts;
             }
             catch (Exception exception)
             {
