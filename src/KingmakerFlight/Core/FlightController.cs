@@ -394,14 +394,18 @@ namespace KingmakerFlight.Core
             T result = Guard(operation);
             // A release pass requested from inside the operation (another writer's hook disabling or unloading Flight) runs
             // now that it has unwound.
-            if (queuedRelease.HasValue)
+            // A landing the disable interrupted carries it on its record (InterruptedBy; Codex rounds 11 and 12), so this pass
+            // and any later retry decide paid or free from Flight's ground store. A request queued again during the pass (a
+            // placement callback releasing again) is already on the records; it is drained here too and never left armed for a
+            // later command (Codex round 13).
+            for (int pass = 0; pass < 4 && queuedRelease.HasValue; pass++)
             {
-                // A landing the disable interrupted carries it on its record (InterruptedBy; Codex rounds 11 and 12), so this
-                // pass and any later retry decide paid or free from Flight's ground store.
                 ReleaseReason reason = queuedRelease.Value;
                 queuedRelease = null;
                 Guard(() => ReleaseRecords(reason));
             }
+
+            queuedRelease = null;
 
             return result;
         }
@@ -920,6 +924,9 @@ namespace KingmakerFlight.Core
             int unresolved = 0;
             foreach (FlightRecord record in Snapshot())
             {
+                // A pending paid landing interrupted by this release (a direct disable or unload included; Codex round 13) is
+                // decided by the same ground-store check: paid if Flight's ground store had taken effect, otherwise free.
+                if (record.Releasing == ReleaseReason.Landed && reason != ReleaseReason.Landed && !record.InterruptedBy.HasValue) record.InterruptedBy = reason;
                 if (TryRelease(record, record.Releasing ?? reason) == ReleaseOutcome.Pending) unresolved++;
             }
 
