@@ -577,7 +577,10 @@ namespace KingmakerFlight.Core
             try
             {
                 if (body.NativeWriterActive) return "a native writer (a pit or a flight ability) is acting on the unit's height";
-                baseline = body.NativeHeight;
+                // An unreadable height is this takeoff's refusal, as its quote shows (Pro's #9 rereview): nothing is written
+                // or owned yet, so it must not reach the native guard, which would release every other flyer as a fault.
+                try { baseline = body.NativeHeight; }
+                catch (Exception) { return UnreadableHeight; }
                 // The carrier reads back exactly what was written: any value but an exact zero, however small, is another
                 // writer's height (and NaN is never ground).
                 if (!(baseline == 0f)) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
