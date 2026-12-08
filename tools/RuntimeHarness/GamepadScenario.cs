@@ -40,7 +40,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         private static readonly Dictionary<string, RewiredActionType> PadActions = new Dictionary<string, RewiredActionType>
         {
-            ["Open"] = RewiredActionType.RightStickButton,
+            ["Open"] = RewiredActionType.DPadRight, // held (GamepadFlightInput.OpenHoldSeconds); a tap stays the game's
             ["DPadUp"] = RewiredActionType.DPadUp,
             ["DPadDown"] = RewiredActionType.DPadDown,
             ["Confirm"] = RewiredActionType.Confirm,
@@ -78,7 +78,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Shot("01-gamepad-mode-panel");
             Check("gamepad: in the game's gamepad mode the panel shows the selected flyer with its Wings and names the open button",
                 Game.Instance.IsControllerGamepad && product.GamepadAvailable && product.PanelVisible && product.PanelUnitId == flyer.UniqueId
-                && product.ActiveFlightSource(flyer) == PlayBuff && LinesContain(ready, ": flight controls") && !product.GamepadModeOpen && (bool)ready["baseLayerCurrent"], ready);
+                && product.ActiveFlightSource(flyer) == PlayBuff && LinesContain(ready, ": flight controls") && !product.GamepadModeOpen && (bool)ready["ordinaryLayerCurrent"], ready);
             if (!product.PanelVisible || !Game.Instance.IsControllerGamepad) yield break;
 
             // 2. Out of combat: open, take off, plan and cancel, close.
@@ -88,8 +88,9 @@ namespace KingmakerFlight.RuntimeHarness
             if (!LastPadPressReceived()) yield break;
             JObject opened = (JObject)outOfCombat["open"]["after"];
             yield return Shot("02-flight-mode-open");
-            Check("gamepad: the open button opened flight mode, which took the game's input (Flight's layer current) and changed nothing",
-                product.GamepadModeOpen && (string)opened["currentLayer"] == "KingmakerFlight" && product.OwnedAltitude(flyer) == null && product.PanelPlannedAltitude == null
+            // The game's in-game layer is unbound while Flight's is on top (probe 20261208T044921Z): its buttons stand aside.
+            Check("gamepad: holding the open button opened flight mode, which took the game's input (Flight's layer current, the game's in-game layer unbound) and changed nothing",
+                product.GamepadModeOpen && (string)opened["currentLayer"] == "KingmakerFlight" && (string)opened["gameLayerBound"] == "False" && product.OwnedAltitude(flyer) == null && product.PanelPlannedAltitude == null
                 && LinesContain(opened, "D-pad up/down: height"), opened);
 
             yield return PadPress(flyer, "DPadUp", outOfCombat, "takeoffPlan");
@@ -122,14 +123,18 @@ namespace KingmakerFlight.RuntimeHarness
             if (!LastPadPressReceived()) yield break;
             JObject closed = PadState(flyer);
             outOfCombat["afterClose"] = closed;
-            // Ordinary control again: the game's base layer is current and the flight buttons do nothing for Flight.
+            // Ordinary control again: the game's in-game layer is current and bound, and the flight buttons, and a tap of the
+            // open button, do nothing for Flight.
             int handledBefore = product.GamepadHandled.Length;
             float? altitudeBefore = product.OwnedAltitude(flyer);
             yield return VirtualPad.Press((int)RewiredActionType.DPadUp);
             yield return VirtualPad.Press((int)RewiredActionType.Func02);
+            yield return VirtualPad.Press((int)RewiredActionType.DPadRight);
+            for (int frame = 0; frame < 5; frame++) yield return null;
             closed["handledByFlightAfterClose"] = product.GamepadHandled.Length - handledBefore;
-            Check("gamepad: Decline with nothing planned closed flight mode and every button is the game's again (base layer current, Flight ignores the D-pad and the land button)",
-                !product.GamepadModeOpen && (bool)closed["baseLayerCurrent"] && product.GamepadHandled.Length == handledBefore && product.OwnedAltitude(flyer) == altitudeBefore
+            closed["openAfterTap"] = product.GamepadModeOpen;
+            Check("gamepad: Decline with nothing planned closed flight mode and every button is the game's again (the game's in-game layer current and bound; Flight ignores the D-pad, the land button and a tap of the open button)",
+                !product.GamepadModeOpen && (bool)closed["ordinaryLayerCurrent"] && (string)closed["gameLayerBound"] == "True" && product.GamepadHandled.Length == handledBefore && product.OwnedAltitude(flyer) == altitudeBefore
                 && LinesContain(closed, ": flight controls"), closed);
 
             // 3. Turn-based combat on the flyer's turn.
@@ -250,7 +255,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return PadPress(flyer, "Decline", combat, "closeAfterLanding");
             JObject resumed = PadState(flyer);
             combat["resumed"] = resumed;
-            Check("gamepad: after landing, Decline closed flight mode and the game's base layer has the input again", !product.GamepadModeOpen && (bool)resumed["baseLayerCurrent"], resumed);
+            Check("gamepad: after landing, Decline closed flight mode and the game's in-game layer has the input again", !product.GamepadModeOpen && (bool)resumed["ordinaryLayerCurrent"] && (string)resumed["gameLayerBound"] == "True", resumed);
 
             pad["presses"] = new JArray(padPresses);
             // Only injected reads reach the poll: API exercise never satisfies this check (Codex gamepad round 1), and is
@@ -310,7 +315,12 @@ namespace KingmakerFlight.RuntimeHarness
             state["controllerGamepad"] = Game.Instance.IsControllerGamepad;
             InputLayer current = GamePad.HasInstance ? GamePad.Instance.CurrentInputLayer : null;
             state["currentLayer"] = current?.ContextName;
-            state["baseLayerCurrent"] = GamePad.HasInstance && current != null && ReferenceEquals(current, GamePad.Instance.BaseLayer);
+            List<InputLayer> layers = GamePad.HasInstance ? GamePad.Instance.Layers : null;
+            InputLayer gameLayer = layers != null && layers.Count > 0 ? layers[0] : null;
+            state["ordinaryLayerCurrent"] = GamePad.HasInstance && current != null && (ReferenceEquals(current, GamePad.Instance.BaseLayer) || ReferenceEquals(current, gameLayer));
+            state["gameLayer"] = gameLayer?.ContextName;
+            object binded = gameLayer == null ? null : typeof(InputLayer).GetField("LayerBinded", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(gameLayer);
+            state["gameLayerBound"] = binded?.GetType().GetProperty("Value")?.GetValue(binded, null)?.ToString();
             return state;
         }
 
@@ -349,7 +359,8 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 record["tier"] = VirtualPad.Tier;
                 source = "gamepad";
-                yield return VirtualPad.Press((int)PadActions[button]);
+                if (button == "Open") yield return VirtualPad.Hold((int)PadActions[button], 0.75f);
+                else yield return VirtualPad.Press((int)PadActions[button]);
             }
             else
             {

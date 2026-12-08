@@ -24,15 +24,27 @@ namespace KingmakerFlight.Native
     /// </summary>
     internal static class GamepadFlightInput
     {
-        /// <summary>The game action that opens flight mode: one the game's gameplay layer does not bind.</summary>
-        internal const RewiredActionType OpenAction = RewiredActionType.RightStickButton;
+        /// <summary>
+        /// The game action held to open flight mode. Every game action is bound in ordinary play (probe
+        /// 20261208T044921Z: the base layer binds RT, LT and Options, the in-game layer the other seventeen), but the
+        /// in-game layer binds D-pad right only on its release. Flight opens on a hold of <see cref="OpenHoldSeconds"/>,
+        /// before the release, and pushes its own layer, which unbinds the in-game layer: the game never sees that
+        /// release, while a short tap stays the game's.
+        /// </summary>
+        internal const RewiredActionType OpenAction = RewiredActionType.DPadRight;
 
-        /// <summary>How the open button is labelled on the player's controller.</summary>
-        internal static string OpenName(PadStyle style) => style == PadStyle.PlayStation ? "R3" : "RS";
+        /// <summary>How long D-pad right is held to open flight mode.</summary>
+        internal const float OpenHoldSeconds = 0.5f;
+
+        /// <summary>How the open gesture is labelled on the player's controller.</summary>
+        internal static string OpenName(PadStyle style) => "Hold D-pad right";
+
+        /// <summary>When the current hold of the open button began (unscaled time), or null; and whether it already opened.</summary>
+        private static float? holdStarted;
+        private static bool holdUsed;
 
         private static readonly KeyValuePair<PadButton, RewiredActionType>[] ModeButtons =
         {
-            new KeyValuePair<PadButton, RewiredActionType>(PadButton.Open, OpenAction),
             new KeyValuePair<PadButton, RewiredActionType>(PadButton.DPadUp, RewiredActionType.DPadUp),
             new KeyValuePair<PadButton, RewiredActionType>(PadButton.DPadDown, RewiredActionType.DPadDown),
             new KeyValuePair<PadButton, RewiredActionType>(PadButton.Confirm, RewiredActionType.Confirm),
@@ -98,9 +110,33 @@ namespace KingmakerFlight.Native
             if (player == null) return;
             if (!Mode.IsOpen)
             {
-                // Only from ordinary play: with a game window open its own layer is current, and the press is its.
-                if (!ReferenceEquals(GamePad.Instance.CurrentInputLayer, GamePad.Instance.BaseLayer)) return;
-                if (player.GetButtonDown((int)OpenAction)) Handle(PadButton.Open, "gamepad");
+                // Only from ordinary play (the game's in-game layer, or its base layer, current): with a game window open its
+                // own layer is current, and the press is its.
+                if (!OrdinaryPlay())
+                {
+                    holdStarted = null;
+                    return;
+                }
+
+                if (!player.GetButton((int)OpenAction))
+                {
+                    holdStarted = null;
+                    holdUsed = false;
+                    return;
+                }
+
+                if (player.GetButtonDown((int)OpenAction) || !holdStarted.HasValue)
+                {
+                    holdStarted = UnityEngine.Time.unscaledTime;
+                    holdUsed = false;
+                }
+
+                if (!holdUsed && UnityEngine.Time.unscaledTime - holdStarted.Value >= OpenHoldSeconds)
+                {
+                    holdUsed = true;
+                    Handle(PadButton.Open, "gamepad");
+                }
+
                 return;
             }
 
@@ -165,6 +201,20 @@ namespace KingmakerFlight.Native
             Handled.Add(source + ": " + button + " -> " + action + (wasOpen != Mode.IsOpen ? (Mode.IsOpen ? " (mode open)" : " (mode closed)") : ""));
             if (Handled.Count > 128) Handled.RemoveAt(0);
             return action;
+        }
+
+        /// <summary>
+        /// Ordinary play: the game's base layer current, or the first layer above it (the in-game layer the game pushes for
+        /// play; probe 20261208T044921Z: InGameMainInputContext). A game window pushes its own layer above that.
+        /// </summary>
+        internal static bool OrdinaryPlay()
+        {
+            GamePad pad = GamePad.Instance;
+            InputLayer current = pad.CurrentInputLayer;
+            if (current == null) return false;
+            if (ReferenceEquals(current, pad.BaseLayer)) return true;
+            List<InputLayer> layers = pad.Layers;
+            return layers != null && layers.Count > 0 && ReferenceEquals(current, layers[0]);
         }
 
         /// <summary>Closes flight mode, if open (the panel went away, Flight was disabled or unloaded).</summary>

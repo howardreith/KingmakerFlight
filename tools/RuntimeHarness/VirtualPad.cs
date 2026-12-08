@@ -24,6 +24,11 @@ namespace KingmakerFlight.RuntimeHarness
         private static int pressedAction = -1;
         private static int pressedFrame = -1;
 
+        /// <summary>A held action: reported held (GetButton) until <see cref="heldUntil"/>, down (GetButtonDown) on its first frame.</summary>
+        private static int heldAction = -1;
+        private static int heldFirstFrame = -1;
+        private static float heldUntil = -1f;
+
         /// <summary>Reads answered by an injected press, by action id (diagnostics).</summary>
         public static readonly Dictionary<int, int> ReadsAnswered = new Dictionary<int, int>();
 
@@ -34,12 +39,11 @@ namespace KingmakerFlight.RuntimeHarness
             try
             {
                 Type player = Type.GetType("Rewired.Player, Rewired_Core", true);
-                var prefix = new HarmonyMethod(typeof(VirtualPad).GetMethod(nameof(ButtonPrefix), BindingFlags.Static | BindingFlags.NonPublic));
-                foreach (string name in new[] { "GetButtonDown", "GetButton" })
+                foreach (KeyValuePair<string, string> pair in new[] { new KeyValuePair<string, string>("GetButtonDown", nameof(DownPrefix)), new KeyValuePair<string, string>("GetButton", nameof(HeldPrefix)) })
                 {
-                    MethodInfo read = player.GetMethod(name, BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(int) }, null);
-                    if (read == null) return "Rewired.Player." + name + "(int) not found";
-                    harmony.Patch(read, prefix, null);
+                    MethodInfo read = player.GetMethod(pair.Key, BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(int) }, null);
+                    if (read == null) return "Rewired.Player." + pair.Key + "(int) not found";
+                    harmony.Patch(read, new HarmonyMethod(typeof(VirtualPad).GetMethod(pair.Value, BindingFlags.Static | BindingFlags.NonPublic)), null);
                 }
 
                 installed = true;
@@ -63,7 +67,48 @@ namespace KingmakerFlight.RuntimeHarness
             pressedFrame = -1;
         }
 
-        // The parameter is named as Rewired names it, so Harmony binds it.
+        /// <summary>
+        /// Holds <paramref name="actionId"/> for <paramref name="seconds"/> (unscaled): down in the next frame, held until the
+        /// time is up, then released; waits a few frames more for the reader to act.
+        /// </summary>
+        public static IEnumerator Hold(int actionId, float seconds)
+        {
+            heldAction = actionId;
+            heldFirstFrame = Time.frameCount + 1;
+            heldUntil = Time.unscaledTime + seconds;
+            while (Time.unscaledTime < heldUntil) yield return null;
+            heldAction = -1;
+            heldFirstFrame = -1;
+            for (int frame = 0; frame < 3; frame++) yield return null;
+        }
+
+        // The parameter is named as Rewired names it, so Harmony binds it. GetButtonDown is patched with DownPrefix.
+        private static bool HeldPrefix(int actionId, ref bool __result)
+        {
+            if (actionId == heldAction && Time.frameCount >= heldFirstFrame && Time.unscaledTime < heldUntil)
+            {
+                Count(actionId);
+                __result = true;
+                return false;
+            }
+
+            return ButtonPrefix(actionId, ref __result);
+        }
+
+        private static bool DownPrefix(int actionId, ref bool __result)
+        {
+            if (actionId == heldAction && Time.frameCount == heldFirstFrame)
+            {
+                Count(actionId);
+                __result = true;
+                return false;
+            }
+
+            return ButtonPrefix(actionId, ref __result);
+        }
+
+        private static void Count(int actionId) => ReadsAnswered[actionId] = ReadsAnswered.TryGetValue(actionId, out int count) ? count + 1 : 1;
+
         private static bool ButtonPrefix(int actionId, ref bool __result)
         {
             if (actionId != pressedAction || Time.frameCount != pressedFrame) return true;

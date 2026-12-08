@@ -1783,7 +1783,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'gamepad setup: the game is in gamepad mode with its gameplay input layers loaded' = 1
         'gamepad: in the game''s gamepad mode the panel shows the selected flyer with its Wings and names the open button' = 1
-        'gamepad: the open button opened flight mode, which took the game''s input (Flight''s layer current) and changed nothing' = 1
+        'gamepad: holding the open button opened flight mode, which took the game''s input' = 1
         'gamepad: D-pad up planned a free takeoff to 3.0 m and Confirm took off to it' = 1
         'gamepad: Decline cancelled a planned climb, changed nothing, and kept flight mode open' = 1
         'gamepad: Decline with nothing planned closed flight mode and every button is the game''s again' = 1
@@ -1791,7 +1791,7 @@ $script:RequiredChecks = @{
         'gamepad combat: a planned climb beyond the movement left is shown refused with the reason, and Confirm refuses it, spending nothing' = 1
         'gamepad combat: D-pad down recovered an affordable climb, and Confirm spent exactly the quoted movement' = 1
         'gamepad combat: the land button, with the landing cost shown, landed the flyer and spent exactly the quoted movement' = 1
-        'gamepad: after landing, Decline closed flight mode and the game''s base layer has the input again' = 1
+        'gamepad: after landing, Decline closed flight mode and the game''s in-game layer has the input again' = 1
         'gamepad: every flight action was a gamepad press Flight''s gamepad mode handled from its poll' = 1
         'gamepad: no gamepad press dispatched a move order or moved the flyer' = 1
     }
