@@ -321,8 +321,10 @@ namespace KingmakerFlight.Native
 
             if (failed)
             {
-                Mode.Close();
-                Pop();
+                // A push that inserted the layer and then threw (a hook in it may have asked an unload, which left a held
+                // release pending): the mode ends, and the hold that opened it keeps its release, as in every forced close
+                // (Codex round 2 of the rereview corrections). Without gamepad input the layer leaves at once.
+                Close("the push failed", finishRelease: true);
                 return;
             }
 
