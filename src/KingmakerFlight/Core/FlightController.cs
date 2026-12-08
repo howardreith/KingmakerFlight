@@ -146,6 +146,13 @@ namespace KingmakerFlight.Core
         /// </summary>
         public bool? RestoredByFlight { get; internal set; }
 
+        /// <summary>
+        /// A disable or unload requested from inside an operation while this record's paid landing was under way (Codex round
+        /// 12): kept on the record until a retry decides whether Flight's ground store had taken effect (the landing stays
+        /// paid) or not (it becomes this free release), however many retries that takes.
+        /// </summary>
+        internal ReleaseReason? InterruptedBy { get; set; }
+
         /// <summary>Set once a release has begun; the record stays until the carrier and placement are both restored.</summary>
         public ReleaseReason? Releasing { get; internal set; }
 
@@ -389,12 +396,11 @@ namespace KingmakerFlight.Core
             // now that it has unwound.
             if (queuedRelease.HasValue)
             {
-                // The queued reason stays visible to the pass (Codex round 11): a landing the disable interrupted before
-                // Flight's ground store took effect becomes that free release on this retry, exactly as when the disable is
-                // seen during the landing's own lookup; one whose store took effect stays the paid landing.
+                // A landing the disable interrupted carries it on its record (InterruptedBy; Codex rounds 11 and 12), so this
+                // pass and any later retry decide paid or free from Flight's ground store.
                 ReleaseReason reason = queuedRelease.Value;
-                try { Guard(() => ReleaseRecords(reason)); }
-                finally { queuedRelease = null; }
+                queuedRelease = null;
+                Guard(() => ReleaseRecords(reason));
             }
 
             return result;
@@ -765,9 +771,9 @@ namespace KingmakerFlight.Core
             // A release pass queued during the landing may have finished the record after the command's own decision
             // (Codex round 10): finished as a free release (its source ended, or Flight was disabled or unloaded, and the
             // charge cancelled), the landing is reported as that free release, never as an accepted paid landing.
-            // It also outranks a transient read error of the landing's own (Codex round 11): the unit was released.
-            if ((lost == null || lost == UnreadableHeight) && landing != null && landing.Releasing.HasValue && landing.Releasing.Value != ReleaseReason.Landed
-                && !(owned.TryGetValue(landing.Body.Id, out FlightRecord still) && ReferenceEquals(still, landing)))
+            // It also outranks a transient read error of the landing's own (Codex round 11), and is reported as soon as the
+            // conversion is known, even with its placement still pending (Codex round 12).
+            if ((lost == null || lost == UnreadableHeight) && landing != null && landing.Releasing.HasValue && landing.Releasing.Value != ReleaseReason.Landed)
                 lost = landing.Releasing.Value == ReleaseReason.SourceLost ? SourceEndedDuring : ReleasedDuring;
             freeRelease = lost;
             return restored;
@@ -927,7 +933,11 @@ namespace KingmakerFlight.Core
         /// </summary>
         private int QueueReleaseAll(ReleaseReason reason)
         {
-            foreach (FlightRecord record in Snapshot()) if (!record.Releasing.HasValue) record.Releasing = reason;
+            foreach (FlightRecord record in Snapshot())
+            {
+                if (!record.Releasing.HasValue) record.Releasing = reason;
+                else if (record.Releasing.Value == ReleaseReason.Landed && !record.InterruptedBy.HasValue) record.InterruptedBy = reason;
+            }
             if (!queuedRelease.HasValue) queuedRelease = reason;
             // At least one pending: the operation under way may be creating a flight (an unload asked now must wait for it).
             return Math.Max(1, owned.Count);
@@ -1117,14 +1127,17 @@ namespace KingmakerFlight.Core
 
                 // A disable or unload requested during that lookup (Codex round 19): unless Flight's ground store had already
                 // taken effect, the landing becomes that free release (its charge cancelled) and is reported as refused.
-                if (reason == ReleaseReason.Landed && queuedRelease.HasValue && storedEarlier) achievedEarlier = true;
-                if (reason == ReleaseReason.Landed && queuedRelease.HasValue && !achievedEarlier)
+                ReleaseReason? interrupt = record.InterruptedBy ?? queuedRelease;
+                if (reason == ReleaseReason.Landed && interrupt.HasValue && storedEarlier) achievedEarlier = true;
+                if (reason == ReleaseReason.Landed && interrupt.HasValue && !achievedEarlier)
                 {
                     record.Charge?.Cancel();
-                    reason = queuedRelease.Value;
+                    reason = interrupt.Value;
                     record.Releasing = reason;
                     landReleasedFree = true;
                 }
+
+                if (interrupt.HasValue) record.InterruptedBy = null; // decided: paid (stored earlier) or this free release
 
                 // A write by another writer observed during that lookup (Codex round 17): its height is left as it is.
                 if (record.ForeignWriteSeen.HasValue)
