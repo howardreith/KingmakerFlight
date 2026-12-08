@@ -370,7 +370,7 @@ function Assert-RunDirectory($lab, [string] $Path, [string] $Label, [string[]] $
 # identity: the staged manifest's id and version (which must name the mod), the main assembly's and settings' hashes, and
 # a file manifest verified against the source by relative path, size and hash. The destination must be new; the copy's
 # Mods is emptied by restoration as for Flight's own files.
-function Copy-ThirdPartyMod($lab, [string] $Name, [string] $Mods) {
+function Copy-ThirdPartyMod($lab, [string] $Name) {
     if ($Name -notmatch '^[A-Za-z0-9_.-]+$' -or $Name -match '^\.+$') { throw "Invalid third-party mod name '$Name'." }
     if (-not $lab.OwnerInstall) { throw 'No owner installation is known; a third-party mod cannot be staged.' }
     $source = [IO.Path]::GetFullPath((Join-Path (Join-Path $lab.OwnerInstall 'Mods') $Name))
@@ -382,11 +382,23 @@ function Copy-ThirdPartyMod($lab, [string] $Name, [string] $Mods) {
         $walk = $walk.Parent
     }
     Assert-NoLinksBelow $source "Owner Mods\$Name"
-    $modsFull = [IO.Path]::GetFullPath($Mods).TrimEnd('\') + '\'
+    # The destination is derived from the isolated copy itself, and the copy's Mods and every ancestor must be real
+    # directories immediately before and after the copy (a junction swapped in would redirect the write).
+    $Mods = [IO.Path]::GetFullPath((Join-Path $lab.GameCopy 'Mods'))
+    $assertPhysical = {
+        param($path, $label)
+        $item = Get-Item -LiteralPath $path -Force
+        while ($item) {
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "$label's path contains a link or junction: $($item.FullName)" }
+            $item = $item.Parent
+        }
+    }
+    & $assertPhysical $Mods "The copy's Mods"
     $destination = [IO.Path]::GetFullPath((Join-Path $Mods $Name))
-    if (-not $destination.StartsWith($modsFull, [StringComparison]::OrdinalIgnoreCase)) { throw "Staging Mods\$Name would leave the copy's Mods." }
+    if (-not $destination.StartsWith($Mods.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { throw "Staging Mods\$Name would leave the copy's Mods." }
     if (Test-Path -LiteralPath $destination) { throw "The copy's Mods already holds $Name; staging needs a fresh folder." }
     Copy-Item -LiteralPath $source -Destination $Mods -Recurse
+    & $assertPhysical $destination "Staged Mods\$Name"
     Assert-NoLinksBelow $destination "Staged Mods\$Name"
     $relative = { param($root, $file) $file.FullName.Substring($root.Length).TrimStart('\') }
     $sourceFiles = @(Get-ChildItem -LiteralPath $source -File -Recurse -Force | ForEach-Object { [pscustomobject]@{ path = & $relative $source $_; length = $_.Length; sha256 = Get-Sha256 $_.FullName } } | Sort-Object path)

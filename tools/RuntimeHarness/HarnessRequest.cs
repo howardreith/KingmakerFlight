@@ -18,6 +18,17 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Third-party mods the launcher staged beside Flight (for example "CallOfTheWild"); empty for Flight alone.</summary>
         [JsonProperty("withMods")] public string[] WithMods = new string[0];
 
+        /// <summary>The launcher's staging receipt for each third-party mod: what the loaded entries must match.</summary>
+        [JsonProperty("stagedMods")] public StagedMod[] StagedMods = new StagedMod[0];
+
+        public sealed class StagedMod
+        {
+            [JsonProperty("id")] public string Id;
+            [JsonProperty("version")] public string Version;
+            [JsonProperty("assembly")] public string Assembly;
+            [JsonProperty("assemblySha256")] public string AssemblySha256;
+        }
+
         [JsonProperty("timeoutSeconds")] public double TimeoutSeconds = 900;
 
         /// <summary>

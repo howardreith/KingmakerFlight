@@ -108,12 +108,12 @@ namespace KingmakerFlight.Native
                 return source.BuffName + ": the library holds a " + blueprint.GetType().FullName + ", not the game's BlueprintBuff";
             string mismatch = FlightSources.Mismatch(source, blueprint?.name, blueprint?.GetType().Name, signatures);
             if (mismatch != null) return mismatch;
-            if (FlightSources.VariantOf(signatures) == FlightSources.CallOfTheWild) return CallOfTheWildProvenance(source, (BlueprintBuff)blueprint);
+            if (FlightSources.VariantOf(signatures) == FlightSources.CallOfTheWild) return CallOfTheWildProvenance(source, (BlueprintBuff)blueprint, signatures);
             return null;
         }
 
         /// <summary>Null when the buff has Call of the Wild's structure (FlightSources.CallOfTheWildStructure); otherwise why not.</summary>
-        private static string CallOfTheWildProvenance(FlightSource source, BlueprintBuff buff)
+        private static string CallOfTheWildProvenance(FlightSource source, BlueprintBuff buff, List<string> buffSignatures)
         {
             BlueprintScriptableObject airborne = ResourcesLibrary.TryGetBlueprint(FlightSources.AirborneFeatureGuid);
             var feature = airborne as BlueprintFeature;
@@ -127,9 +127,13 @@ namespace KingmakerFlight.Native
                 same.Add(index >= 0 && i < appended.Length && own[index] != null && ReferenceEquals(own[index], appended[i]));
             }
 
+            // AddFlying must come from the assembly the loader loaded for Call of the Wild itself (by reference), not merely
+            // from an assembly of that name.
             BlueprintComponent flying = own.FirstOrDefault(c => c != null && c.GetType().FullName == "CallOfTheWild.AddFlying");
-            string problem = FlightSources.CallOfTheWildStructure(Signatures(buff), airborne?.AssetGuid, airborne != null && airborne.GetType() == typeof(BlueprintFeature),
-                feature == null ? null : Signatures(feature), same, flying?.GetType().Assembly.GetName().Name);
+            System.Reflection.Assembly loaded = UnityModManagerNet.UnityModManager.FindMod("CallOfTheWild")?.Assembly;
+            string flyingAssembly = flying == null ? null : loaded != null && ReferenceEquals(flying.GetType().Assembly, loaded) ? "CallOfTheWild" : "another assembly";
+            string problem = FlightSources.CallOfTheWildStructure(buffSignatures, airborne?.AssetGuid, airborne != null && airborne.GetType() == typeof(BlueprintFeature),
+                feature == null ? null : Signatures(feature), same, flyingAssembly);
             return problem == null ? null : source.BuffName + ": " + problem;
         }
 

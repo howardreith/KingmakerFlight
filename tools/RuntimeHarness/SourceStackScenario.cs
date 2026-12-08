@@ -82,7 +82,7 @@ namespace KingmakerFlight.RuntimeHarness
             CommandOutcome takeoffA = Outcome(a, "ascend", steps, "takeoffA");
             yield return Seconds(2.5f);
             steps["aAfterTakeoff"] = NativeProbe.Unit(a, product);
-            Check("stack: A took off to 3 m on its Wings through the player controls", takeoffA != null && takeoffA.Accepted && Near(product.OwnedAltitude(a), 3f), steps);
+            Check("stack: A took off to 3 m on its Wings through the player controls", takeoffA != null && takeoffA.Accepted && ReachedStep(a, 3f), steps);
             yield return AirborneMove(a, 3f, 3f);
 
             // 2. B takes off and lands while A stays at 3 m.
@@ -90,12 +90,14 @@ namespace KingmakerFlight.RuntimeHarness
             CommandOutcome takeoffB = Outcome(b, "ascend", steps, "takeoffB");
             yield return Seconds(2.5f);
             steps["bAirborne"] = product.OwnedAltitude(b);
+            steps["bMeasuredAt3"] = ReachedStep(b, 3f);
+            steps["bProbe"] = NativeProbe.Unit(b, product);
             CommandOutcome landB = Outcome(b, "land", steps, "landB");
             yield return Seconds(3f);
             steps["bLanded"] = LandedUnit(b);
             steps["aDuringB"] = product.OwnedAltitude(a);
-            Check("stack: B took off and landed on its own while A stayed at 3 m", takeoffB != null && takeoffB.Accepted && Near((float?)steps["bAirborne"], 3f)
-                && landB != null && landB.Accepted && (bool)steps["bLanded"] && Near(product.OwnedAltitude(a), 3f), steps);
+            Check("stack: B took off and landed on its own while A stayed at 3 m", takeoffB != null && takeoffB.Accepted && (bool)steps["bMeasuredAt3"]
+                && landB != null && landB.Accepted && (bool)steps["bLanded"] && ReachedStep(a, 3f), steps);
 
             // 3. Not a source: an unrelated Wings-named buff (B's own Wings off), then B's own Wings suppressed by the game.
             var lookalike = new JObject();
@@ -107,12 +109,13 @@ namespace KingmakerFlight.RuntimeHarness
             if (applied != null) scenarioCleanups.Add(new KeyValuePair<string, Action>("removeLookalikeBuff", () => { if (b.Descriptor.Buffs.Enumerable.Contains(applied)) applied.Remove(); }));
             yield return Seconds(1f);
             lookalike["buff"] = lookalikeBlueprint?.name;
+            lookalike["activeAtDispatch"] = applied != null && b.Descriptor.Buffs.Enumerable.Contains(applied) && applied.Active && !applied.IsSuppressed;
             lookalike["diagnosis"] = Diagnose(b, wingsB);
             CommandOutcome lookalikeTakeoff = Outcome(b, "ascend", lookalike, "takeoff");
             yield return Seconds(0.5f);
             lookalike["grounded"] = LandedUnit(b);
             if (applied != null && b.Descriptor.Buffs.Enumerable.Contains(applied)) applied.Remove();
-            Check("stack: an unrelated Wings buff does not start flight", applied != null && lookalikeTakeoff != null && !lookalikeTakeoff.Accepted
+            Check("stack: an unrelated Wings buff does not start flight", applied != null && (bool)lookalike["activeAtDispatch"] && lookalikeTakeoff != null && !lookalikeTakeoff.Accepted
                 && (lookalikeTakeoff.Refusal ?? "").Contains("no flight source") && (bool)lookalike["grounded"], lookalike);
 
             var suppressed = new JObject();
@@ -156,14 +159,19 @@ namespace KingmakerFlight.RuntimeHarness
             CommandOutcome takeoffB2 = Outcome(b, "ascend", loss, "takeoffB");
             yield return Seconds(2.5f);
             loss["aBefore"] = product.OwnedAltitude(a);
-            loss["bBefore"] = product.OwnedAltitude(b);
+            loss["aMeasuredBefore"] = ReachedStep(a, 3f);
+            loss["bMeasuredBefore"] = ReachedStep(b, 3f);
+            long eventsBeforeLoss = product.EventsRecorded;
             wingsA.IsOn = false;
             yield return Seconds(3f);
             loss["aLanded"] = LandedUnit(a);
-            loss["bAfter"] = product.OwnedAltitude(b);
-            loss["events"] = new JArray(product.RecentEvents().Reverse().Take(8));
-            Check("stack: losing A's Wings landed A alone, and B stayed at 3 m", takeoffB2 != null && takeoffB2.Accepted && Near((float?)loss["aBefore"], 3f)
-                && (bool)loss["aLanded"] && Near(product.OwnedAltitude(b), 3f), loss);
+            loss["bMeasuredAfter"] = ReachedStep(b, 3f);
+            string[] lossEvents = product.RecentEvents().Reverse().Take((int)Math.Min(20, product.EventsRecorded - eventsBeforeLoss)).Reverse().ToArray();
+            loss["events"] = new JArray(lossEvents);
+            loss["aSourceLostEvent"] = lossEvents.Any(e => e.Contains("released " + a.UniqueId) && e.Contains("(SourceLost)"));
+            loss["bReleased"] = lossEvents.Any(e => e.Contains(b.UniqueId) && e.Contains("released"));
+            Check("stack: losing A's Wings landed A alone, and B stayed at 3 m", takeoffB2 != null && takeoffB2.Accepted && (bool)loss["aMeasuredBefore"] && (bool)loss["bMeasuredBefore"]
+                && (bool)loss["aLanded"] && (bool)loss["aSourceLostEvent"] && !(bool)loss["bReleased"] && (bool)loss["bMeasuredAfter"], loss);
             Outcome(b, "land", loss, "landB");
             yield return Seconds(3f);
             wingsA.IsOn = true;
@@ -182,6 +190,7 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             hazard["aAltitudeAtSpawn"] = product.OwnedAltitude(a);
+            hazard["aMeasuredAtSpawn"] = ReachedStep(a, 3f);
             hazard["bGroundedAtSpawn"] = LandedUnit(b);
             yield return Hazard(a, b, b, hazard);
             hazard["aImmunities"] = Immunities(a);
@@ -204,7 +213,7 @@ namespace KingmakerFlight.RuntimeHarness
             hazard["membershipFollowsFlight"] = membership;
             hazard["occupancyDifferencesAreImmunity"] = occupancyExplained;
             Check("stack: Grease membership holds grounded B and not A at 3 m, and holds A once it lands; occupancy differs only by spell immunity (recorded with saves apart)",
-                membership && occupancyExplained && (int)hazard["exclusions"] > 0 && Near((float?)hazard["aAltitudeAtSpawn"], 3f) && (bool)hazard["bGroundedAtSpawn"]
+                membership && occupancyExplained && (int)hazard["exclusions"] > 0 && (bool)hazard["aMeasuredAtSpawn"] && (bool)hazard["bGroundedAtSpawn"]
                 && (bool)hazard["aGroundedAfterLanding"], hazard);
             if (hazardArea != null && !hazardArea.Destroyed) hazardArea.ForceEnd();
             yield return Seconds(1f);
@@ -234,12 +243,23 @@ namespace KingmakerFlight.RuntimeHarness
                 ac["turnBased"] = TurnBasedReady();
                 // A combatant is flat-footed until it has acted (run 20261208T224649Z: every measurement in the first round
                 // was flat-footed, which denies the vanilla dodge bonus): A's first turn passes before anything is measured.
+                // Run 20261208T230301Z: one wait for A's turn timed out; the turns are followed for up to three waits.
                 TurnController first = null;
-                yield return FlyerTurn(a, null, t => first = t);
+                var turnsSeen = new JArray();
+                for (int round = 0; round < 3 && first?.Unit != a; round++)
+                {
+                    TurnController seen = null;
+                    yield return FlyerTurn(a, first, t => seen = t);
+                    turnsSeen.Add(seen?.Unit?.CharacterName ?? Game.Instance.TurnBasedCombatController?.CurrentTurn?.Unit?.CharacterName ?? "none");
+                    if (seen != null) first = seen;
+                }
+
+                ac["turnsSeen"] = turnsSeen;
                 ac["aHadTurn"] = first?.Unit == a;
                 yield return EndTurn(first);
                 yield return Seconds(1f);
                 ac["airborneAltitude"] = product.OwnedAltitude(a);
+                ac["airborneMeasured"] = ReachedStep(a, 3f);
                 ac["airborneWingsOn"] = AttackAC(kobold, a);
                 product.Land(a); // setup between measurements (not a claim): the landing itself is covered above
                 yield return Seconds(3f);
@@ -258,7 +278,7 @@ namespace KingmakerFlight.RuntimeHarness
             bool aware = new[] { ac["groundedWingsOn"], ac["airborneWingsOn"], ac["groundedWingsOff"] }.All(m => m != null && (bool?)m["flatFooted"] == false);
             Check("stack: the Wings AC bonus against a melee attacker without Wings applies once (+3 over Wings off), the same grounded and at 3 m",
                 kobold != null && (bool?)ac["turnBased"] == true && (bool?)ac["aHadTurn"] == true && aware && on.HasValue && air.HasValue && off.HasValue && on - off == 3 && air == on
-                && Near((float?)ac["airborneAltitude"], 3f) && (bool?)ac["groundedBeforeOn"] == true && (bool?)ac["groundedBeforeOff"] == true, ac);
+                && (bool?)ac["airborneMeasured"] == true && (bool?)ac["groundedBeforeOn"] == true && (bool?)ac["groundedBeforeOff"] == true, ac);
             Check("stack: after the scenario both characters are grounded and nothing is held", LandedUnit(a) && LandedUnit(b) && product.OwnedCount == 0,
                 new JObject { ["a"] = NativeProbe.Unit(a, product), ["b"] = NativeProbe.Unit(b, product) });
         }
@@ -332,13 +352,38 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>The verified graph the launcher's stack should show ("vanilla" or Call of the Wild's), or null when the loaded mods differ from it.</summary>
         private string ExpectedGraph(JObject into)
         {
-            bool requested = request.WithMods != null && request.WithMods.Contains("CallOfTheWild");
-            UnityModManager.ModEntry cotw = UnityModManager.FindMod("CallOfTheWild");
-            bool loaded = cotw != null && cotw.Active && cotw.Assembly != null;
-            into["requestedMods"] = new JArray(request.WithMods ?? new string[0]);
-            into["callOfTheWildLoadedAndActive"] = loaded;
-            if (requested != loaded) return null;
-            return requested ? "Call of the Wild 1.14.4c" : "vanilla";
+            string[] requested = request.WithMods ?? new string[0];
+            HarnessRequest.StagedMod[] staged = request.StagedMods ?? new HarnessRequest.StagedMod[0];
+            into["requestedMods"] = new JArray(requested);
+            // Exactly Flight, its harness and the staged mods are loaded, each staged mod active with the staged version and
+            // the staged assembly bytes (the launcher's receipt), and nothing else.
+            var expectedIds = new HashSet<string>(new[] { "KingmakerFlight", "KingmakerFlightHarness" }.Concat(staged.Select(m => m.Id)), StringComparer.Ordinal);
+            var loadedIds = new HashSet<string>(UnityModManager.modEntries.Select(m => m.Info.Id), StringComparer.Ordinal);
+            var matches = new JArray();
+            bool all = loadedIds.SetEquals(expectedIds) && staged.Length == requested.Length && requested.All(r => staged.Any(m => m.Id == r));
+            foreach (HarnessRequest.StagedMod mod in staged)
+            {
+                UnityModManager.ModEntry entry = UnityModManager.FindMod(mod.Id);
+                string file = entry == null ? null : System.IO.Path.Combine(entry.Path, mod.Assembly ?? "");
+                string hash = file != null && System.IO.File.Exists(file) ? FileSha256(file) : null;
+                bool match = entry != null && entry.Active && entry.Assembly != null && entry.Info.Version == mod.Version && string.Equals(hash, mod.AssemblySha256, StringComparison.OrdinalIgnoreCase);
+                matches.Add(new JObject { ["id"] = mod.Id, ["version"] = entry?.Info.Version, ["active"] = entry?.Active, ["assemblySha256"] = hash, ["matchesReceipt"] = match });
+                all &= match;
+            }
+
+            into["loadedMods"] = new JArray(loadedIds.OrderBy(x => x, StringComparer.Ordinal));
+            into["stagedModsMatch"] = matches;
+            into["stackMatchesReceipt"] = all;
+            if (!all) return null;
+            bool cotw = staged.Any(m => m.Id == "CallOfTheWild");
+            return cotw ? "Call of the Wild 1.14.4c" : "vanilla";
+        }
+
+        private static string FileSha256(string path)
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            using (var stream = System.IO.File.OpenRead(path))
+                return string.Concat(sha.ComputeHash(stream).Select(b => b.ToString("x2")).ToArray());
         }
 
         /// <summary>Whether a unit's diagnosis says its Wings buff is recognized with the given graph.</summary>

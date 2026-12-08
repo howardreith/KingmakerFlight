@@ -207,8 +207,10 @@ namespace KingmakerFlight.Native
             if (!FlightSourcesReady) return "lookup failed"; // without a completed resolution nothing was searched
             int failuresBefore = FlightSourceRegistry.CandidateFailures;
             string name = FlightSourceRegistry.ActiveSource(unit)?.Blueprint.name;
-            if (FlightSourceRegistry.CandidateFailures != failuresBefore) return "lookup failed";
-            return name ?? "none";
+            // A source found is the answer even if another candidate could not be read (takeoff uses it); a failure is only
+            // reported when nothing was found.
+            if (name != null) return name;
+            return FlightSourceRegistry.CandidateFailures != failuresBefore ? "lookup failed" : "none";
         }
 
         /// <summary>Whether the ground-hazard guard is installed (see GroundHazardGuard).</summary>

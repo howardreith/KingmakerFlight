@@ -92,7 +92,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $root 'Info.json') -Destination (Join-Path $mods 'KingmakerFlight')
         Copy-Item -LiteralPath $harnessDll -Destination (Join-Path $mods 'KingmakerFlightHarness')
         Copy-Item -LiteralPath (Join-Path $root 'tools\RuntimeHarness\Info.json') -Destination (Join-Path $mods 'KingmakerFlightHarness')
-        $summary.third_party_mods = @(foreach ($name in $WithMods) { Copy-ThirdPartyMod $lab $name $mods })
+        $summary.third_party_mods = @(foreach ($name in $WithMods) { Copy-ThirdPartyMod $lab $name })
         $saveName = if ($makingFixture) { $null } else { 'Manual_1_FLIGHT_FIXTURE.zks' }
         if (-not $makingFixture) {
             $summary.fixture_staged_sha256 = Copy-FixtureVerified $fixturePath (Join-Path $profile "Saved Games\$saveName") $summary.fixture_sha256
@@ -113,7 +113,7 @@ try {
         $launchUtc = (Get-Date).ToUniversalTime()
         $requestPath = Join-Path $evidence 'request.json'
         Write-JsonFile $requestPath ([ordered]@{ runId = $runId; scenario = $Scenario; evidenceDir = $evidence; profileDir = $profile; save = $saveName
-            withMods = @($WithMods); timeoutSeconds = $TimeoutMinutes * 60; scenarioDeadlineUtc = (Get-ScenarioDeadline $launchUtc $TimeoutMinutes).ToString('o'); exitAfterCompletion = $true; recordEveryFrames = 2 })
+            withMods = @($WithMods); stagedMods = @($summary.third_party_mods | ForEach-Object { [ordered]@{ id = $_.id; version = $_.version; assembly = $_.assembly; assemblySha256 = $_.assembly_sha256 } }); timeoutSeconds = $TimeoutMinutes * 60; scenarioDeadlineUtc = (Get-ScenarioDeadline $launchUtc $TimeoutMinutes).ToString('o'); exitAfterCompletion = $true; recordEveryFrames = 2 })
 
         $journal.phase = 'running'; Write-JournalAtomic $lab $journal
         $exe = Join-Path $lab.GameCopy 'Kingmaker.exe'
