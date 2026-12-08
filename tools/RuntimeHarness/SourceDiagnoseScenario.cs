@@ -80,6 +80,7 @@ namespace KingmakerFlight.RuntimeHarness
             UnitEntityData third = party.FirstOrDefault(u => u != flyer && u != ally);
             var units = new[] { flyer, ally };
             var outcomes = new JArray();
+            var unsourcedControls = new JArray();
             for (int i = 0; i < DiagnoseWings.Length; i++)
             {
                 UnitEntityData unit = units[i];
@@ -90,6 +91,11 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(0.5f);
                 record["selected"] = new JArray(Game.Instance.UI.SelectionManager.SelectedUnits.Select(u => u.CharacterName));
                 record["beforeGrant"] = Diagnose(unit);
+                // The unsourced control (the fixture party has two members): each unit before its grant has no Wings.
+                CommandOutcome unsourced = Outcome(unit, "ascend", record, "takeoffBeforeGrant");
+                yield return Seconds(0.5f);
+                bool unsourcedRefused = unsourced != null && !unsourced.Accepted && (unsourced.Refusal ?? "").Contains("no flight source") && LandedState(unit);
+                unsourcedControls.Add(new JObject { ["unit"] = unit.CharacterName, ["refused"] = unsourcedRefused, ["outcome"] = record["takeoffBeforeGrant"] });
 
                 // Test setup: the feature that grants this Wings ability, added in the isolated copy; cleanup removes it.
                 BlueprintFeature feature = GrantingFeature(spec[2]);
@@ -148,7 +154,8 @@ namespace KingmakerFlight.RuntimeHarness
                     ability != null && ((JObject)record["toggleOn"])["wingsBuffs"].Any() && consistent, record);
             }
 
-            // The unsourced control: a party member with no Wings is refused.
+            // The unsourced control: every party member without Wings is refused (each unit before its grant, and any
+            // third member).
             if (third != null)
             {
                 var control = new JObject { ["role"] = "control", ["unit"] = third.CharacterName, ["diagnosis"] = Diagnose(third) };
@@ -156,9 +163,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(0.5f);
                 control["grounded"] = LandedState(third);
                 outcomes.Add(control);
-                Check("diagnose: a party member without Wings is refused takeoff",
-                    refused != null && !refused.Accepted && (refused.Refusal ?? "").Contains("no flight source") && (bool)control["grounded"], control);
+                unsourcedControls.Add(new JObject { ["unit"] = third.CharacterName, ["refused"] = refused != null && !refused.Accepted
+                    && (refused.Refusal ?? "").Contains("no flight source") && (bool)control["grounded"], ["outcome"] = control["takeoff"] });
             }
+
+            Check("diagnose: a party member without Wings is refused takeoff",
+                unsourcedControls.Count >= 2 && unsourcedControls.All(c => (bool)c["refused"]), unsourcedControls);
 
             evidence.WriteJson("source-diagnosis.json", new JObject { ["stack"] = stack, ["units"] = outcomes });
             stages.Add(new JObject { ["label"] = "diagnose-units", ["units"] = outcomes });
