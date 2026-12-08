@@ -30,7 +30,8 @@ Write down what the panel's last line says at each step, and anything unexpected
 6. **Destination:** press B with nothing planned. Flight mode closes and the hint returns to "Hold D-pad right: flight
    controls". Now move the character with the game's own controller controls to a spot about 10 m away. It travels at
    3 m, with the game's own path preview and movement.
-7. **Refusal:** start a fight near an enemy, using controller controls only. On the character's turn, walk until about
+7. **Refusal:** start a fight near an enemy, using controller controls only. The game first shows "Get Ready for
+   Battle": press A there. On the character's turn, walk until about
    a quarter of the movement bar is left. Hold D-pad right, then press D-pad up until the panel shows the plan in
    red: "Refused: not enough movement left". Press A. Nothing happens, and no movement is spent.
 8. **Recover:** press D-pad down until the cost line is no longer red ("Costs … of movement; … left this turn"). Press A.

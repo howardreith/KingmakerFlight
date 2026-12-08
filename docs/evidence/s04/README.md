@@ -34,3 +34,62 @@ Native run `20261208T034411Z-s04-ui-panel-open`:
   "movement left": about a quarter at 11.4 ft, about half at 20.3 ft. This run's screenshots were not measured for it.
 - **Movement bar number:** the bar's number ("29 / 40", "40 / 40") did not follow the movement left. Neither run
   establishes what it counts.
+
+# Sprint 04 evidence: the flight panel on a gamepad
+
+Native run `20261208T050942Z-s04-gamepad-open`:
+- **Where:** the isolated copy, in the qualified open area, in the game's own gamepad mode.
+- **Product:** head `751e981`, DLL SHA-256 `0c49050778b34dca29f6d2043a8a49a1f207839fd66a72131cf4ecbb2e2051dd`.
+- **Verdict:** 17/17 checks, clean restoration.
+- **Preflight probe:** `20261208T044921Z` (see "The game's gamepad layers").
+
+## Input, by kind
+| Kind | In this run |
+|---|---|
+| Physical gamepad | **None.** DATA has no controller, and Rewired saw 0 joysticks. |
+| Virtual gamepad | **None possible.** The game's Rewired data defines no custom controllers, and no OS-level virtual pad driver is installed. |
+| Injected Rewired action reads | **All 17 flight presses.** For each press the harness made the game's Rewired player report the button's action pressed for one frame (`Player.GetButtonDown`/`GetButton`), or held for 0.75 s for the open gesture. Flight's own poll read them. The game's own layers listen for Rewired input events and never saw these reads. |
+| Game binding invoked by the harness | **1.** The console UI's "Get Ready for Battle" window (`CombatStartScreen`) holds turn-based combat until A is pressed. The harness called that window's own Confirm binding with an empty event. A player presses A there. |
+| Direct API exercise | **0.** |
+| Harness setup, not input | The harness selected the flyer (`SelectUnit`), walked it to use up its movement (`UnitMoveTo`), and spawned and started the encounter. |
+
+## What the run shows
+- **Opening:** holding D-pad right opened flight mode. Flight's layer became current, and the game's in-game layer
+  (`InGameMainInputContext`) was unbound while it was open, so the game's own D-pad and face-button actions stood
+  aside.
+- **Out of combat:** D-pad up planned a free takeoff to 3.0 m, and A took off. D-pad up then planned a climb, and B
+  cancelled it with nothing changed. B with nothing planned closed flight mode. The game's in-game layer was then
+  current and bound again, and Flight ignored D-pad up, Y and a short tap of D-pad right.
+- **Combat:** on the flyer's turn with 11.1 ft of movement left, four D-pad up presses planned a climb to 7.0 m, shown
+  refused with the reason. A refused it and spent nothing. One D-pad down recovered a climb to 6.0 m costing 9.8 ft, and
+  A spent exactly that.
+- **Landing:** on the next turn, with flight mode reopened, Y landed the flyer for the 19.7 ft shown, leaving 20.3 ft.
+  B then closed flight mode, and the game's in-game layer had the input again.
+- **No movement from presses:** no gamepad press dispatched a move order or moved the flyer.
+
+| Screenshot | What it shows |
+|---|---|
+| `gamepad-02-flight-mode-open.png` | Flight mode open: the hint says "D-pad up/down: height   B: close". |
+| `gamepad-03-took-off.png` | After A: flying at 3.0 m. |
+| `gamepad-04-combat-start-window.png` | The console UI's "Get Ready for Battle" window, waiting for A. |
+| `gamepad-05-climb-refused.png` | The refused climb, with the hint naming A, B and Y. The panel sits right of the console UI's portraits. |
+| `gamepad-06-climb-recovered.png` | The affordable climb after D-pad down. |
+| `gamepad-07-landed.png` | Landed; the panel shows the grounded flyer. |
+
+## The game's gamepad layers (probe `20261208T044921Z`)
+- **Mid-game switch:** switching to gamepad mode mid-game loads no gamepad layer. The layers come with an area load,
+  so the scenario switches before the open-area transition.
+- **In play:**
+  - The base layer (`InGameBaseInputContext`) binds RT, LT and Options.
+  - The in-game layer (`InGameMainInputContext`) is pushed above it and binds the other 17 actions, the right-stick
+    click included.
+  - No action is free. D-pad right is bound only on release.
+- **Pushing Flight's layer:** the in-game layer is unbound while Flight's layer is on top, and the base layer stays
+  bound. Popping restores the in-game layer.
+
+## Not shown here
+- **A real controller:** that physical presses reach Flight's poll, and that the game's own controls behave around
+  flight mode. That means selecting the flyer, choosing a destination, the release after the hold, and the combat-start
+  window. This is the owner playtest, `GAMEPAD-PLAYTEST.md`.
+- **Game windows:** what happens when a game window opens while flight mode is open. Flight's layer is then no longer
+  current and Flight reads no buttons. The playtest asks for this too.
