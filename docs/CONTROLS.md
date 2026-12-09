@@ -27,6 +27,7 @@ character gains Wings.
 - **Held click.** A press is bound to what the icon showed when the button went down. The click does nothing, and says
   so, if any of these changes before you let go:
   - the selection;
+  - the button itself (the bar was rearranged under it);
   - what the click would do (a key took the character off meanwhile, so the click would now land);
   - the character's height or the cost (a key changed the height meanwhile).
 
