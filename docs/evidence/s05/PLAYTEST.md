@@ -21,6 +21,10 @@ area. If you use Tenebrous Depths, note the floor and scene.
 6. Press on A's Wings icon, keep the button down, select B (keyboard or portrait), release: nothing happens, and the
    message says the selection changed.
 
+   Held press that showed a refusal: in a real-time fight (turn-based mode off), with A on the ground, press on the
+   icon and keep the button down (the hint says flight orders are not available in real-time combat). Keep holding
+   until the fight ends, then release: A does not take off.
+
    Held press, same character:
    - A on the ground: press on the icon and keep the button down, press **Page Up** (A takes off), release. A stays in
      the air, and the message says what the button would do changed while it was held.
@@ -72,6 +76,8 @@ With A flying:
 5. **Windows and dialogue.** With a preview showing, open the inventory (keep Shift down): the preview disappears, and
    it does not come back when the window closes until Shift is pressed again. Click to fly and open the inventory in the
    same instant: A does not fly afterwards. With Shift held, start a dialogue or open the menu: no preview there.
+6. **A window during the flight.** Order a long move with a descent and open the inventory while A is on its way. Close
+   it: A stands where it stopped, does not go on, and does not descend.
 
 ## 4. Physical input regression (from Sprint 04)
 

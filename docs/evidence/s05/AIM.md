@@ -46,24 +46,18 @@ ground order.
 
 ## Native evidence
 
-**Status.** The runs below are on build `1f207f2`. The branch head adds three fixes from the owner's second review of
-2026-12-09 that have passed the offline gate and have not been run natively yet:
-- an order that ends for any reason stops its own unfinished native move (a window opened during travel, a queued
-  command);
-- the region check judges the exact node the pinned point was snapped to, with no second lookup under or over it;
-- a Wings press that showed a refusal does not carry the order out when the refusal clears while held (S05-2).
-
-This section is updated when those runs are in.
-
-Runs `20261209T160359Z-s05-aim-open` (Flight alone) and `20261209T160732Z-s05-aim-open` (with Call of the Wild
-1.14.4c-2.1) passed all 29 checks, on build `1f207f2`, DLL `905084f2…`. Figures below are from `160359Z`; the other
-run's are given where they differ.
+Runs `20261209T174223Z-s05-aim-open` (Flight alone) and `20261209T174705Z-s05-aim-open` (with Call of the Wild
+1.14.4c-2.1) passed all 31 checks, on build `e48b46e`, DLL `c31f2b30…`. The cases of the owner's second review are
+from these two runs. The other figures below are from `160359Z` and `160732Z` on the earlier build `1f207f2`, where
+the same checks passed; the new runs' figures agree with them (the owner's example spent 6.00 m in both; around the
+gap, 6.25 m and 6.27 m of a 6.32 m quote).
 
 This build is the combined candidate: it carries S05-1 and S05-2 as well. On it, both stacks also passed:
-- `s05-source-stack`: `20261209T161425Z` and `161601Z`, 13 of 13 each;
-- `s05-toolbar-open`: `20261209T161804Z` and `163503Z`, 19 of 19 each.
+- `s05-source-stack`: `20261209T175645Z` and `175905Z`, 13 of 13 each;
+- `s05-toolbar-open`: `20261209T180210Z` and `180453Z`, 20 of 20 each.
 
-The earlier build `db82344` (DLL `d22ce8c0…`) passed the 26 checks it had in `20261209T143718Z` and `143105Z`.
+Earlier builds passed the checks they had: `1f207f2` (DLL `905084f2…`; `160359Z`, `160732Z`, 29 of 29) and `db82344`
+(DLL `d22ce8c0…`; `143718Z`, `143105Z`, 26 of 26). The screenshots are from `160359Z`.
 
 ### The gesture and the order
 
@@ -89,6 +83,38 @@ The game's Stop here is the selection manager's own Stop, the call the Stop butt
 | A height key during the move | A move with a descent from 5 m to 3 m; the key command climbed to 6.0 m after 0.5 m of travel. A arrived at its point and stayed at 6.0 m: "the character's height was changed since the order; the descent was not made" |
 | Commands interrupted early in a move | A move with a descent, its commands interrupted after 0.7 to 0.9 m: "the order was stopped; the descent was not made", and A stayed at 5.0 m |
 | The game stopping the character itself | One out-of-combat flight ended 3.8 m short of its point each run: the area's own scripted control lock interrupted the character's commands there (the cutscene command that locks controls). Flight ended the order: "the order was stopped; the rest of the move was not made" |
+
+### Owner review 2, finding 2: an order that ends stops its own move
+
+Both cases ran on the 5-point route of 7.3 m around the natural gap in the navmesh, from the point before it.
+
+| Case | Observed |
+|---|---|
+| The inventory window opened after travel began | A move with a descent from 5 m; the window was opened after 1.04 m of travel, on the first segment. Flight's native move was finished (interrupted) at once, inside the window. After the window closed A had moved 0.10 m more and then stood still, 3.0 m from its point. No later waypoint was ordered and A stayed at 5.0 m: "the game left ordinary play; the descent was not made" |
+| A command queued during a segment | A move alone; after 1.04 m of travel an ordinary move order back to the start was added to the character's queue (`AddToQueue`, which does not itself stop a running move). Flight's move was finished one frame later, A went no farther towards Flight's point (0.02 m), no later waypoint was ordered, and the queued command ran and brought A back to the start: "the order was replaced by a newer order; the rest of the move was not made" |
+
+The rule is general: whenever a pending leg is dropped, for any reason, Flight's own native move is interrupted if it
+is not finished.
+
+### Owner review 2, finding 3: the region check judges the destination's own node
+
+The pinned point is snapped to one navmesh node when Shift goes down. That node is kept, and the region check compares
+it with the node under the flyer. Nothing else is looked up for the destination.
+
+| Case | Observed |
+|---|---|
+| The point's own triangle cut off after its preview (turn-based combat) | A point 6.8 m away was pinned while connected: "6.0 m (climbs on arrival) · costs 25.6 ft of 32.8 ft left". With Shift still held, the harness cut that point's own triangle off from its 4 neighbours (region 2 against the flyer's 1). The click was refused, "no route to that point", with nothing ordered, spent or changed. A fresh preview of the point was red with the same reason |
+
+The preview itself stayed green between the cut and the click: its route is searched again at the click, not every
+frame.
+
+**Not built: a cut-off destination under or over a connected node.** The review asked for a regression with a
+disconnected destination vertically aligned with a connected node on another floor or graph. The test area cannot give
+one. It is a single level; its second graph (a grid graph) is never the flyer's; and a point looked up 3 m to 12 m
+above an open spot of the floor returned the flyer's own graph and region every time (run `20261209T173315Z`). The
+earlier refusal of a point at flight height (run `154841Z`) was therefore not reproduced by height alone, and its
+cause is not established. The second lookup is removed from the product, so no other node can stand in for the
+destination's.
 
 ### Owner review, finding 3: only in ordinary play
 
@@ -128,9 +154,9 @@ The area's navmesh was surveyed in the run: one walkable region (913 triangles) 
 | Out of combat, routes with several points | A flew a 3-point route of 12.3 m (2 segments), then a 5-point route of 7.3 m around a natural gap in the navmesh and back (4 segments each way). Each arrived within 0.05 m of its point. The flown track stayed within 0.09 m, 0.22 m and 0.33 m of the previewed route; out of combat the character rounds its corners a little |
 | Turn-based combat, around the gap | From 4 m back, the owner's example brought A to the point before the gap. On the next turn, an order to the point behind it: a 4-point route of 5.31 m and a climb from 5 m to 6 m, quoted 6.31 m with exactly that left. The native move orders' targets were the route's three waypoints, in order. A stayed on the previewed route (deviation under a millimetre), held 5.0 m until arrival, arrived on the point and climbed to 6.0 m (`aim-a04-route-around-obstacle.png`; the route lines are hidden under the tree canopy there, the label shows) |
 | No route, then a valid order (out of combat) | A point 4.5 m away that the pathfinder could not reach was shown "5.0 m · refused: no route to that point" (`aim-a05-no-route.png`); the click was refused with nothing ordered, moved or changed. The next order, to a reachable point, was carried out |
-| No route (turn-based combat) | A point 6.8 m away in another navmesh region was shown "6.0 m · refused: no route to that point" and refused at the click, with nothing ordered, spent or changed. Without the region check the game's turn-based search drew a straight route to such a point and A flew there (runs `141653Z`, `142357Z`) |
+| No route (turn-based combat) | See the region check above: a point whose own triangle was cut off was refused at the click and in a fresh preview. Without the region check the game's turn-based search drew a straight route to such a point and A flew there (runs `141653Z`, `142357Z`). On the earlier build `1f207f2`, a point cut off before it was pinned was shown refused from the start |
 
-**Test setup for the two "no route" cases.** The area's navmesh is one connected region, so every point the pointer can
+**Test setup for the "no route" cases.** The area's navmesh is one connected region, so every point the pointer can
 give is reachable. The harness cut one navmesh triangle off from its neighbours (links removed both ways through the
 pathfinder's own work queue, regions flood-filled: region 2 against the flyer's 1) and put the links back afterwards.
 
@@ -183,9 +209,13 @@ Runs `20261209T134026Z` to `155730Z`, for the owner review:
 - **Turn-based route search.** In turn-based combat the game's route search drew a straight route to a navmesh triangle
   whose neighbours were flagged unwalkable, and to one whose links were removed, and the character flew there. The
   region check now refuses such a point before any route is accepted.
-- **The region check and a point's height.** Looked up at flight height, a pinned point found a node of the area's
-  second graph and an ordinary point was refused (run `154841Z`, a harness pin at flight height). The check now looks
-  the point up at its own height and at the flyer's ground height, and the harness gives its points on the floor.
+- **The region check and a point's height.** With the harness giving its points at flight height, the first region check
+  refused an ordinary point (run `154841Z`). A second lookup at the flyer's ground height was added, and the harness
+  was corrected to give its points on the floor, as the game's pointer does. The owner's second review showed the
+  second lookup could validate a different node; it is removed, and the check now judges the snapped node itself.
+- **The window changed size during a run.** In run `173315Z` the game window went from 1600 × 900 to 1920 × 1080
+  mid-run, and the edge case's fixed pointer height was no longer at the edge. The case now follows the window's
+  current height.
 - **Two runs lost outside Flight.** Run `20261209T143026Z` crashed while loading the save, inside the game's own
   achievements library, before any scenario step. Run `20261209T162029Z` saw the game exit by itself with code 0 just
   after its input initialised, before any mod loaded. Each rerun on the same build was clean.
@@ -194,6 +224,13 @@ Runs `20261209T134026Z` to `155730Z`, for the owner review:
 
 Owner review, 2026-12-09: four medium findings on this PR, answered in `f97b5c2` (2 to 5) and `b1f5c5f` (routes), with
 the native cases above.
+
+Owner review 2, 2026-12-09: two medium findings on this PR, answered in `70fff35`:
+- ending an aimed order left its native move running;
+- the region guard's second lookup could validate a node other than the destination's.
+
+The review that first raised the first of these did not reach this session; only the five-item review and this one
+did.
 
 Codex, read-only and confined to the worktree:
 
@@ -214,7 +251,7 @@ Round 6, not taken:
 - **A tighter connector tolerance.** The connector from where the character stands (within 0.15 m of a waypoint) to the
   next waypoint must stay within 0.3 m of the approved route, as before.
 
-Not re-reviewed after round 6.
+Not re-reviewed by Codex after round 6.
 
 ## Limits
 
@@ -223,8 +260,12 @@ Not re-reviewed after round 6.
   is held against an edge; the pinned point does not move.
 - **Stop and Hold.** Stop was exercised through the selection manager's own Stop. Hold, and the physical button or key,
   were not.
-- **Other interface modes.** The inventory window was exercised. Dialogue, the menu and cutscenes use the same guard
-  and were not exercised, except the area's scripted control lock, which ended an order.
+- **Other interface modes.** The inventory window was exercised: during a preview, during a pending click, and during
+  travel. Dialogue, the menu and cutscenes use the same guard and were not exercised, except the area's scripted
+  control lock, which ended an order.
+- **A cut-off destination under or over a connected node.** Not built natively (see above).
+- **The preview after the navmesh changes.** The preview's route and region are checked when the route is searched, and
+  again at the click, not every frame. A point cut off while Shift is held stays green until the click refuses it.
 - **No natural unreachable point.** Both "no route" cases needed test setup in this area.
 - **Stops near a point.** A move that ends on its own within 0.15 m of a waypoint or of its point counts as arriving
   there. A stop the player asks for never does.

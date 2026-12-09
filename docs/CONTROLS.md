@@ -86,7 +86,11 @@ once, with whatever was already done, when:
 - the game itself stops the character (a scripted event, for example).
 
 Nothing more of it happens after that: no later move, no next piece of the route, and no climb or descent on arrival,
-even if the character had almost reached the point. A click that has not started yet is cancelled the same way.
+even if the character had almost reached the point. A click that has not started yet is cancelled the same way. If
+the character was still flying a piece of the route, it stops there.
+
+Opening the inventory or another full-screen window, the menu, a dialogue or a cutscene while the character is on its
+way ends the order the same way: the character stops where it is, and does not go on when the window closes.
 
 **Changing height on the way.** If you change the character's height yourself while it is flying to the point (Page Up
 or Page Down, the panel, the Wings icon), that height stands. The climb or descent that was to follow on arrival is
