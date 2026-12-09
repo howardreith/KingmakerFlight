@@ -577,7 +577,15 @@ namespace KingmakerFlight.Native
         private static UnitMoveTo MoveCommand(UnitEntityData unit, List<Vector3> route, Vector3 destination)
         {
             var move = new UnitMoveTo(destination, 0.3f);
-            if (route != null && route.Count >= 2) move.ForcedPath = new ForcedPath(route);
+            if (route != null && route.Count >= 2)
+            {
+                // The forced path starts where the unit is (its airborne position over the route's first point): in turn-based
+                // combat a forced path starting at the ground point below the flyer did not move it (run 20261209T011951Z).
+                var forced = new List<Vector3>(route);
+                forced[0] = unit.Position;
+                move.ForcedPath = new ForcedPath(forced);
+            }
+
             LastCommittedRoute = route?.ToArray();
             unit.Commands.Run(move);
             return move;
