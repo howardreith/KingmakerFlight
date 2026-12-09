@@ -202,6 +202,7 @@ namespace KingmakerFlight.Native
             public int RouteRequest;
             public bool Waiting;
             public bool CommitRequested;
+            public int PendingCompleteFrame = -1;
             public List<Vector3> ShownRoute;
             public string Selection;
             public object Turn;
@@ -282,7 +283,13 @@ namespace KingmakerFlight.Native
             if (aim == null) return;
             string gone = Invalidated();
             if (gone != null) { Clear(gone); return; }
-            if (aim.Waiting && aim.Pending != null && aim.Pending.CompleteState != PathCompleteState.NotCalculated) Accept(aim, aim.Pending);
+            // The agent's callback (with its path post-processing) takes precedence; a search that has stayed complete for
+            // five frames without it (turn-based combat) is taken as it stands.
+            if (aim.Waiting && aim.Pending != null && aim.Pending.CompleteState != PathCompleteState.NotCalculated)
+            {
+                if (aim.PendingCompleteFrame < 0) aim.PendingCompleteFrame = Time.frameCount;
+                else if (Time.frameCount - aim.PendingCompleteFrame >= 5) Accept(aim, aim.Pending);
+            }
             if (aim.CommitRequested)
             {
                 // The click asked for the route again (asynchronously; a blocking search left later turn-based searches
@@ -382,6 +389,7 @@ namespace KingmakerFlight.Native
             // path object cannot be the key (runs 20261209T004041Z/004232Z: in turn-based combat the route never arrived).
             int request = ++state.RouteRequest;
             state.Waiting = true;
+            state.PendingCompleteFrame = -1;
             Path started = agent.FindPath(destination, path =>
             {
                 routeCallbacks++;
