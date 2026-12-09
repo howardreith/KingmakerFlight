@@ -182,7 +182,9 @@ namespace KingmakerFlight.RuntimeHarness
             own["heightKeyDuringMove"] = key;
             yield return HeightOnly(a, 53f);
             start = a.Position;
-            target = Node(a.Position + forward * 4f);
+            // Away from the spot ahead where the area's scripted control lock stops a character (run 20261209T153322Z).
+            target = Node(a.Position - forward * 4f);
+            int supersededBeforeKey = product.AimOrdersSuperseded;
             yield return AimTo(a, target, -53f, key);
             yield return ClickAim(key, "click");
             yield return ReleaseAim();
@@ -196,6 +198,8 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1.5f);
             key["arrived"] = Arrival(a, target, 6f);
             key["lastOrder"] = product.AimLastOrder;
+            key["superseded"] = product.AimOrdersSuperseded - supersededBeforeKey;
+            key["supersededBy"] = (int)key["superseded"] > 0 ? product.AimLastSuperseded : null;
             Check("aim ownership: a height key pressed during the move of a move with a descent kept its own height: the descent quoted from 5.0 m was not made from 6.0 m",
                 (string)key["preview"]["sequence"] == "MoveThenDescend" && (int)key["click"]["committed"] == 1 && (float)key["movedAtKey"] >= 0.5f && (float?)key["heightAfterKey"] == 6f
                 && (float)key["arrived"]["horizontalFromPoint"] <= 0.3f && (bool)key["arrived"]["atHeight"]
@@ -206,7 +210,7 @@ namespace KingmakerFlight.RuntimeHarness
             var early = new JObject();
             own["stopWhileClickWaits"] = early;
             start = a.Position;
-            target = Node(a.Position - forward * 4f);
+            target = Node(a.Position + forward * 3f);
             superseded = product.AimOrdersSuperseded;
             yield return AimTo(a, target, 53f, early);
             int committedBefore = product.AimOrdersCommitted;
