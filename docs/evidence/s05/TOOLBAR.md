@@ -23,6 +23,8 @@ border from the toggle, so Flight sets it after the slot's own update.
 the character's height and the cost. The click that ends it orders nothing, and says so, if any of these changed while
 the button was held:
 - the selection (this applies whenever the gesture touches a Wings action at either end);
+- the button itself (it now holds anything other than that Wings ability, another ability of the same character
+  included);
 - the order (a key took the character off meanwhile, so the click would now land);
 - the height or the cost (a key changed the height meanwhile).
 
@@ -37,11 +39,15 @@ behaviour. Granting the feature, loading and redrawing never take off.
 
 ## Native evidence
 
-Runs `20261209T134336Z-s05-toolbar-open` (Flight alone) and `20261209T143418Z-s05-toolbar-open` (with Call of the Wild
-1.14.4c-2.1) passed all 18 checks on both stacks, on build `4584e7b`, DLL `45c65635…`. This build answers the owner
-review's finding on the held press. The earlier build `ae01682` (DLL `3dbf3700…`) passed the checks it had in runs
-`20261209T003539Z` and `003745Z`. The screenshots are from run `20261209T002015Z` on `e2ff9c2`; the rendering code is
-unchanged since. Every check passed:
+Runs `20261209T154521Z-s05-toolbar-open` (Flight alone) and `20261209T161131Z-s05-toolbar-open` (with Call of the Wild
+1.14.4c-2.1) passed all 19 checks on both stacks, on build `051e651`, DLL `9b9dec28…`. Earlier builds passed the checks
+they had:
+- `4584e7b` (DLL `45c65635…`), the owner review's finding on the held press: `20261209T134336Z` and `143418Z`, 18 of
+  18 each;
+- `ae01682` (DLL `3dbf3700…`): `20261209T003539Z` and `003745Z`.
+
+The screenshots are from run `20261209T002015Z` on `e2ff9c2`; the rendering code is unchanged since. Every check
+passed:
 
 - **Setup.** The game placed both Wings icons on the bar itself. Granting the ability and redrawing the bar took nobody
   off. The loaded stack matches the staging receipt.
@@ -65,6 +71,11 @@ unchanged since. Every check passed:
   - each release was refused with "what the Wings button would do changed while it was held; nothing was done. Click
     it again", with no move order and no movement;
   - a fresh, unchanged press then landed A, with the Wings still on.
+- **Held press, the button rebound.** A press on A's Wings icon; while it was held, the bar position and the physical
+  button were given another of A's abilities, with the same selection. The release triggered nothing: "the button
+  changed while the Wings button was held; nothing was done", no command started, no toggle changed, A stayed on the
+  ground. The bar does not redraw from its settings without a selection change, so the harness rebound the button
+  itself.
 - **Turn-based combat, on A's turn:**
   - the drawn hint read "Click to take off to 3.0 m. Costs 9.8 ft of movement; 40 ft left this turn.";
   - the click spent exactly 1.476 s, the quote at the live speed.
@@ -99,6 +110,9 @@ Codex, read-only and confined to the worktree:
 
 Owner review (2026-12-09), one medium finding, answered in `4584e7b`: a held Wings press could change from takeoff to
 landing, or land from another height. The key command in the test is Flight's own key path, called by the harness.
+
+Codex after the owner review, one medium finding on this PR, answered in `ebf7aa1`: a held Wings press whose button is
+rebound to a non-Wings action dispatched the replacement.
 
 Native findings fixed on the way:
 - the hover patch's parameter name, which made the install fail (`1ae8b05`);
