@@ -496,6 +496,24 @@ namespace KingmakerFlight.Native
 
         private static int routeCallbacks, routeCallbacksDiscarded;
 
+        private static UnitMoveTo lastMove;
+        private static UnitEntityData lastMoveUnit;
+        private static Vector3 lastMoveStart;
+
+        /// <summary>The last move Flight ordered (diagnostics): finished, result, the unit moving, distance moved and left.</summary>
+        public static string LastMoveState
+        {
+            get
+            {
+                if (lastMove == null || lastMoveUnit == null) return null;
+                bool moving = lastMoveUnit.View?.MovementAgent != null && lastMoveUnit.View.MovementAgent.IsReallyMoving;
+                return "finished=" + lastMove.IsFinished + " result=" + lastMove.Result + " started=" + lastMove.IsStarted + " moving=" + moving
+                    + " moved=" + (lastMoveUnit.Position - lastMoveStart).To2D().magnitude.ToString("0.00")
+                    + " left=" + (lastMoveUnit.Position - lastMove.Target).To2D().magnitude.ToString("0.00")
+                    + " current=" + (lastMoveUnit.Commands.Raw.FirstOrDefault(c => c != null)?.GetType().Name ?? "none");
+            }
+        }
+
         /// <summary>The pending leg's last observed state (diagnostics).</summary>
         public static string LegState { get; private set; }
 
@@ -588,6 +606,9 @@ namespace KingmakerFlight.Native
 
             LastCommittedRoute = route?.ToArray();
             unit.Commands.Run(move);
+            lastMove = move;
+            lastMoveUnit = unit;
+            lastMoveStart = unit.Position;
             return move;
         }
 

@@ -229,7 +229,11 @@ namespace KingmakerFlight.RuntimeHarness
             float beforeRecovered = turn.GetRemainingTime();
             Vector3 startRecovered = a.Position;
             yield return CommitAim(a, p2, 13f, combat, "recovered");
+            combat["moveStateAfterClick"] = product.AimLastMoveState;
+            yield return Seconds(1f);
+            combat["moveStateAfter1s"] = product.AimLastMoveState;
             yield return WaitArrived(a, p2, 15f);
+            combat["moveStateAtEnd"] = product.AimLastMoveState;
             yield return Seconds(1f);
             float spentMetres = (beforeRecovered - turn.GetRemainingTime()) * speed;
             float walked = (a.Position - startRecovered).To2D().magnitude;

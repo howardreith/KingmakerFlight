@@ -308,6 +308,8 @@ namespace KingmakerFlight.Native
 
         public static string AimRouteState => FlightAim.RouteState;
 
+        public static string AimLastMoveState => FlightAim.LastMoveState;
+
         public static string AimLastOrder => FlightAim.LastOrder;
 
         public static int AimOrdersCommitted => FlightAim.OrdersCommitted;
