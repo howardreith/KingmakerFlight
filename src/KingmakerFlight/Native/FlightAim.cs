@@ -199,6 +199,8 @@ namespace KingmakerFlight.Native
             public string RouteProblem = "finding the route...";
             public Vector3 RouteFrom;
             public Path Pending;
+            public int RouteRequest;
+            public bool Waiting;
             public string Selection;
             public object Turn;
             public CombatMode Mode;
@@ -284,7 +286,7 @@ namespace KingmakerFlight.Native
 
             float from = FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight;
             aim.Target = AimGesture.TargetHeight(aim.StartHeight, input.Pointer.y - aim.StartPointerY, Main.Limits);
-            if (!aim.VerticalOnly && aim.Pending == null && (aim.Unit.Position - aim.RouteFrom).To2D().magnitude > 0.1f) RequestRoute(); // the flyer moved: the route is redone
+            if (!aim.VerticalOnly && !aim.Waiting && (aim.Unit.Position - aim.RouteFrom).To2D().magnitude > 0.1f) RequestRoute(); // the flyer moved: the route is redone
             aim.Quote = Quote(from);
             Draw();
             if (input.ConfirmPressed)
@@ -342,9 +344,14 @@ namespace KingmakerFlight.Native
             }
 
             Vector3 destination = state.Ground;
-            state.Pending = agent.FindPath(destination, path =>
+            // Each request carries its own number: the callback may run inside FindPath itself (before it returns), so the
+            // path object cannot be the key (runs 20261209T004041Z/004232Z: in turn-based combat the route never arrived).
+            int request = ++state.RouteRequest;
+            state.Waiting = true;
+            Path started = agent.FindPath(destination, path =>
             {
-                if (!ReferenceEquals(aim, state) || !ReferenceEquals(state.Pending, path)) return;
+                if (!ReferenceEquals(aim, state) || state.RouteRequest != request) return;
+                state.Waiting = false;
                 state.Pending = null;
                 // Only a complete path that ends at the pinned point is a route; anything else is "no route".
                 if (path == null || path.error || path.CompleteState != PathCompleteState.Complete || path.vectorPath == null || path.vectorPath.Count < 2
@@ -358,6 +365,7 @@ namespace KingmakerFlight.Native
                 state.RouteMetres = Length(state.Route);
                 state.RouteProblem = null;
             }, null, false, 0);
+            if (state.Waiting && state.RouteRequest == request) state.Pending = started;
         }
 
         // The unit's own path to the point, computed now (the movement agent's search, then blocked until it completes).
