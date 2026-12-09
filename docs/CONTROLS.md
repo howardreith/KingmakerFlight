@@ -92,6 +92,9 @@ the character was still flying a piece of the route, it stops there.
 Opening the inventory or another full-screen window, the menu, a dialogue or a cutscene while the character is on its
 way ends the order the same way: the character stops where it is, and does not go on when the window closes.
 
+Leaving the area, or anything that lands the character (a real-time fight starting, the Wings ending), ends the order
+at that moment too. Nothing of it carries over into the next area or goes on after the landing.
+
 **Changing height on the way.** If you change the character's height yourself while it is flying to the point (Page Up
 or Page Down, the panel, the Wings icon), that height stands. The climb or descent that was to follow on arrival is
 not made, because its cost was shown for the height you started from.

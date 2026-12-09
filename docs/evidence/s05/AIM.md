@@ -46,25 +46,21 @@ ground order.
 
 ## Native evidence
 
-**Status.** The runs below are on build `e48b46e`. The branch head adds two fixes from the owner's third review of
-2026-12-09 that have passed the offline gate and have not been run natively yet:
-- an accepted route keeps the pathfinder's own points and must end on the destination's own node (no point of it is
-  looked up again);
-- an area unload, and any release of a flight, ends that flight's order in the same call.
-
-This section is updated when those runs are in.
-
-Runs `20261209T174223Z-s05-aim-open` (Flight alone) and `20261209T174705Z-s05-aim-open` (with Call of the Wild
-1.14.4c-2.1) passed all 31 checks, on build `e48b46e`, DLL `c31f2b30…`. The cases of the owner's second review are
-from these two runs. The other figures below are from `160359Z` and `160732Z` on the earlier build `1f207f2`, where
-the same checks passed; the new runs' figures agree with them (the owner's example spent 6.00 m in both; around the
-gap, 6.25 m and 6.27 m of a 6.32 m quote).
+The final build is `de651b8`, DLL `584ade8c…`. On it, with Flight alone and with Call of the Wild 1.14.4c-2.1:
+- `s05-aim-open`: `20261209T193158Z` and `193613Z`, 31 of 31 each;
+- `s05-transition-open` (new, owner review 3): `20261209T194127Z` and `195923Z`, 8 of 8 each.
 
 This build is the combined candidate: it carries S05-1 and S05-2 as well. On it, both stacks also passed:
-- `s05-source-stack`: `20261209T175645Z` and `175905Z`, 13 of 13 each;
-- `s05-toolbar-open`: `20261209T180210Z` and `180453Z`, 20 of 20 each.
+- `s05-source-stack`: `20261209T194413Z` and `195719Z`, 13 of 13 each;
+- `s05-toolbar-open`: `20261209T195056Z` and `195330Z`, 20 of 20 each.
 
-Earlier builds passed the checks they had: `1f207f2` (DLL `905084f2…`; `160359Z`, `160732Z`, 29 of 29) and `db82344`
+Where the figures come from: the cases of owner review 3 are from the runs above; those of owner review 2 from
+`174223Z` and `174705Z` on `e48b46e` (31 of 31); the rest from `160359Z` and `160732Z` on `1f207f2` (29 of 29). Every
+one of those checks passed again on the final build. Two figures changed with the final build, because the route is
+no longer re-snapped: around the gap the route is 5.0 m (it was 5.3 m), quoted 6.00 m, and 5.97 m and 5.94 m were
+spent; the owner's example spent 5.99 m in both runs.
+
+Earlier builds passed the checks they had: `e48b46e` (DLL `c31f2b30…`), `1f207f2` (DLL `905084f2…`) and `db82344`
 (DLL `d22ce8c0…`; `143718Z`, `143105Z`, 26 of 26). The screenshots are from `160359Z`.
 
 ### The gesture and the order
@@ -91,6 +87,46 @@ The game's Stop here is the selection manager's own Stop, the call the Stop butt
 | A height key during the move | A move with a descent from 5 m to 3 m; the key command climbed to 6.0 m after 0.5 m of travel. A arrived at its point and stayed at 6.0 m: "the character's height was changed since the order; the descent was not made" |
 | Commands interrupted early in a move | A move with a descent, its commands interrupted after 0.7 to 0.9 m: "the order was stopped; the descent was not made", and A stayed at 5.0 m |
 | The game stopping the character itself | One out-of-combat flight ended 3.8 m short of its point each run: the area's own scripted control lock interrupted the character's commands there (the cutscene command that locks controls). Flight ended the order: "the order was stopped; the rest of the move was not made" |
+
+### Owner review 3, finding 1: the route is the pathfinder's own, and ends on the destination's own node
+
+A finished search is accepted by `AimRoute.Accept`, which has no game types and is tested offline:
+- the path must end on the node the pinned point was snapped to: the search's own end node, or the last node of its
+  node list, or failing both its last point within 0.25 m, in three dimensions, of that node's own surface;
+- the pathfinder's points are kept as they are, and only the last is set to the pinned point;
+- no point of the route is looked up again. The unrestricted nearest-node lookup of every route point is gone.
+
+**Offline.** Two nodes one above the other, with a lookup that prefers the wrong one: a path ending on the floor above,
+exactly over the pinned point, is refused; an accepted route keeps the pathfinder's points and the pinned end; a last
+point 2 m off the destination node's surface is refused.
+
+**Native, how the searches were judged** (run `193158Z`; `193613Z` agrees):
+
+| Search | Count | End node | Last point from the destination node |
+|---|---|---|---|
+| Out of combat (`ABPath`) | 82 | the destination's own node | 0.000 m |
+| Out of combat (`ABPath`) | 3 | another node | 0.002 m |
+| Turn-based combat (`ABPathWithClearance`) | 26 | another node, by its end node and by its node list | at most 0.03 m |
+
+In turn-based combat the game's path never names the destination's node, so there the decision rests on the surface
+test. A point on another floor is metres from the destination node's surface.
+
+### Owner review 3, finding 2: a transition ends the order inside itself
+
+`FlightApi.OnAreaBeginUnloading` resets the aim (its moves interrupted, its legs, gesture and preview dropped), cancels
+the Wings action, closes the gamepad mode, hides the panel and only then releases the flyers, all inside the unload
+callback. Beyond the area unload, every release of a flight by the controller ends that unit's order in the same
+call: a landing, real-time combat starting, the combat mode changing, a lost source, another writer.
+
+Scenario `s05-transition-open`, runs `194127Z` and `195923Z`:
+
+| Case | Observed |
+|---|---|
+| The area unloading during a running segment, with a preview shown | A flew a move with a descent from 5 m along the 5-point route around the gap. After 1.0 m, with a preview shown for another point, the game loaded another area (`Game.LoadArea`, no autosave). Read by the product inside the unload callback, 3 frames after the load call: before its cleanup an aim, one leg and one unfinished move of Flight's; after it no aim, no leg, no unfinished move, and the pointer free. In the destination area A did not move, held no height, and nothing more was ordered |
+| Real-time combat starting on the way | In the destination area, turn-based mode off, A flew a move with a descent; after 1.1 m an enemy was spawned and combat started. The order ended with the forced landing: "the flight ended (CombatStarted); the descent was not made". Its move was finished, A went 0.12 m farther and stood 5 m from its point, landed, and no later segment or descent of the order followed |
+
+Not exercised natively: the combat mode switching to real time during a turn-based fight, which releases through the
+same call.
 
 ### Owner review 2, finding 2: an order that ends stops its own move
 
@@ -224,9 +260,12 @@ Runs `20261209T134026Z` to `155730Z`, for the owner review:
 - **The window changed size during a run.** In run `173315Z` the game window went from 1600 × 900 to 1920 × 1080
   mid-run, and the edge case's fixed pointer height was no longer at the edge. The case now follows the window's
   current height.
-- **Two runs lost outside Flight.** Run `20261209T143026Z` crashed while loading the save, inside the game's own
-  achievements library, before any scenario step. Run `20261209T162029Z` saw the game exit by itself with code 0 just
-  after its input initialised, before any mod loaded. Each rerun on the same build was clean.
+- **Runs lost outside Flight.** Each rerun on the same build was clean:
+  - `20261209T143026Z` crashed while loading the save, inside the game's own achievements library, before any scenario
+    step;
+  - `162029Z` and `194336Z` saw the game exit by itself with code 0 at startup, before the scenario began;
+  - `194614Z` (`s05-source-stack` with Call of the Wild) ran with the game world stalled: a plain move ordered by the
+    harness did not move, an area effect held nobody, and combat never became turn-based. The cause was not found.
 
 ## Review
 
@@ -239,6 +278,10 @@ Owner review 2, 2026-12-09: two medium findings on this PR, answered in `70fff35
 
 The review that first raised the first of these did not reach this session; only the five-item review and this one
 did.
+
+Owner review 3, 2026-12-09: two medium findings on this PR, answered in `9410949` (with `06ef744` and `de651b8`):
+- the accepted route could be re-snapped onto another floor or graph, and its end was checked horizontally only;
+- an area unload released the flyer without synchronously cancelling its order.
 
 Codex, read-only and confined to the worktree:
 
@@ -271,7 +314,12 @@ Not re-reviewed by Codex after round 6.
 - **Other interface modes.** The inventory window was exercised: during a preview, during a pending click, and during
   travel. Dialogue, the menu and cutscenes use the same guard and were not exercised, except the area's scripted
   control lock, which ended an order.
-- **A cut-off destination under or over a connected node.** Not built natively (see above).
+- **A cut-off destination under or over a connected node.** Not built natively (see above). The route-acceptance rule
+  for stacked floors is tested offline; a multi-level native area remains a qualification gap.
+- **Turn-based paths and node identity.** In turn-based combat the game's path never named the destination's node, so
+  acceptance there rests on the last point lying on that node's surface (within 0.25 m; measured at most 0.03 m).
+- **The combat mode switching to real time.** It ends the order through the same call as real-time combat starting, and
+  was not exercised natively.
 - **The preview after the navmesh changes.** The preview's route and region are checked when the route is searched, and
   again at the click, not every frame. A point cut off while Shift is held stays green until the click refuses it.
 - **No natural unreachable point.** Both "no route" cases needed test setup in this area.
