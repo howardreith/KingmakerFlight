@@ -527,6 +527,8 @@ namespace KingmakerFlight.Native
             public int Reruns;
             public bool Segmented;
             public int SegmentIndex = 1;
+            public CombatMode Mode;
+            public int ModeWaits;
             public string Sequence = "MoveThenDescend";
         }
 
@@ -664,7 +666,7 @@ namespace KingmakerFlight.Native
         private static PendingLeg NewLeg(UnitEntityData unit, bool isMove, List<Vector3> route, Vector3 destination, float target) => new PendingLeg
         {
             Unit = unit, IsMove = isMove, Route = route, Destination = destination, Target = target,
-            FlightSerial = FlightApi.FlightSerialOf(unit), Turn = CurrentTurn(),
+            FlightSerial = FlightApi.FlightSerialOf(unit), Turn = CurrentTurn(), Mode = FlightInput.CurrentCombatMode(),
         };
 
         // Turn-based combat walks the route as two-point forced segments, from the unit to each next waypoint in turn: the
@@ -840,6 +842,16 @@ namespace KingmakerFlight.Native
             {
                 if (pending.Move != null && !pending.Move.IsFinished) pending.Move.Interrupt(false); // no stale move stays queued
                 Report(pending.Unit, pending.Sequence, "the move was interrupted; the " + (pending.Sequence == "MoveThenClimb" ? "climb" : "descent") + " was not made (move " + moveResult + ", " + off.ToString("0.00") + " m from the point).");
+                return;
+            }
+
+            // Just after a turn-based move ends the game can read as out of its turn-based mode for a moment (run
+            // 20261209T042129Z: the climb was refused "needs the game's turn-based mode" with the turn still running): the
+            // height change waits up to 60 frames for the mode the order was given in, on the same turn.
+            if (pending.Mode == CombatMode.TurnBased && FlightInput.CurrentCombatMode() != CombatMode.TurnBased && pending.ModeWaits < 60)
+            {
+                pending.ModeWaits++;
+                leg = pending;
                 return;
             }
 
