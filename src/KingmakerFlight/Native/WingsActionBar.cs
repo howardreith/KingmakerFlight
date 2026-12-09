@@ -311,6 +311,33 @@ namespace KingmakerFlight.Native
             public ActivatableAbility Ability;
             public float Until;
             public bool RollbackOnly;
+
+            /// <summary>The token of the exact Wings buff this activation applied, once seen (FlightSourceRegistry.TokenFor).</summary>
+            public string SourceToken;
+        }
+
+        // The exact buff instance the toggle applied (the unit's buff of this source's blueprint), as a source token.
+        private static string AppliedToken(PendingTakeoff entry)
+        {
+            try
+            {
+                FlightSource source = SourceOf(entry.Ability);
+                Kingmaker.UnitLogic.Buffs.Buff buff = entry.Unit?.Descriptor.Buffs.Enumerable.FirstOrDefault(b => b?.Blueprint != null && source != null
+                    && string.Equals(b.Blueprint.AssetGuid, source.BuffGuid, StringComparison.OrdinalIgnoreCase));
+                return buff == null ? null : FlightSourceRegistry.TokenFor(buff);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        // Whether the unit is flying on the very buff this activation applied (then the toggle stays on: it powers the flight).
+        private static bool FlyingOnOwnActivation(PendingTakeoff entry)
+        {
+            if (entry.Unit == null || !FlightApi.IsHeldAirborne(entry.Unit)) return false;
+            string token = entry.SourceToken ?? AppliedToken(entry);
+            return token != null && string.Equals(FlightApi.SourcedFlightOf(entry.Unit), token, StringComparison.Ordinal);
         }
 
         private static readonly Dictionary<string, PendingTakeoff> pending = new Dictionary<string, PendingTakeoff>(StringComparer.Ordinal);
@@ -365,6 +392,9 @@ namespace KingmakerFlight.Native
                 case WingsClick.Native:
                     return false;
                 case WingsClick.Busy:
+                    outcome = unit.CharacterName + ": " + refusal + ".";
+                    FlightInput.ShowMessage(outcome);
+                    break;
                 case WingsClick.Refuse:
                     outcome = unit.CharacterName + ": cannot " + (state.Airborne ? "land" : "takeoff") + ": " + refusal + ".";
                     FlightInput.ShowMessage(outcome);
@@ -399,8 +429,22 @@ namespace KingmakerFlight.Native
                     }
 
                     // The rollback is registered before the toggle changes, so an exception from here on still turns it back.
-                    pending[unit.UniqueId] = new PendingTakeoff { Unit = unit, Ability = ability, Until = Time.realtimeSinceStartup + WingsAction.ActivationWaitSeconds };
-                    ability.IsOn = true;
+                    var entry = new PendingTakeoff { Unit = unit, Ability = ability, Until = Time.realtimeSinceStartup + WingsAction.ActivationWaitSeconds };
+                    pending[unit.UniqueId] = entry;
+                    try
+                    {
+                        ability.IsOn = true;
+                    }
+                    catch (Exception exception)
+                    {
+                        // The toggle failed part-way (it may have applied the buff): never a takeoff on it; roll back now.
+                        Rollback(entry);
+                        outcome = unit.CharacterName + ": cannot takeoff: the Wings could not be turned on (" + exception.Message + ").";
+                        FlightInput.ShowMessage(outcome);
+                        break;
+                    }
+
+                    entry.SourceToken = AppliedToken(entry);
                     outcome = unit.CharacterName + ": turning the Wings on to take off...";
                     FlightInput.ShowMessage(outcome);
                     Tick();
@@ -426,7 +470,7 @@ namespace KingmakerFlight.Native
                 if (entry.RollbackOnly)
                 {
                     // A rollback that failed earlier is retried until it succeeds or the Wings power a flight.
-                    if (unit == null || FlightApi.IsHeldAirborne(unit) || TurnOff(entry)) pending.Remove(key);
+                    if (unit == null || FlyingOnOwnActivation(entry) || TurnOff(entry)) pending.Remove(key);
                     continue;
                 }
 
@@ -437,8 +481,10 @@ namespace KingmakerFlight.Native
                     else if (unit == null || unit.Destroyed || !FlightInput.PartyControllable(unit)) refusal = "the character can no longer be controlled";
                     else if (FlightApi.IsHeldAirborne(unit))
                     {
-                        // Another command took off on these Wings meanwhile: the Wings now power that flight and stay on.
-                        pending.Remove(key);
+                        // Another command took off meanwhile: on the very buff this activation applied, the Wings power that
+                        // flight and stay on; on another source, this activation's unused toggle is turned back off.
+                        if (FlyingOnOwnActivation(entry)) pending.Remove(key);
+                        else Rollback(entry);
                         LastClick = unit.CharacterName + "|ActivateThenTakeOff|already airborne";
                         continue;
                     }
@@ -446,9 +492,10 @@ namespace KingmakerFlight.Native
                     else if (Time.realtimeSinceStartup >= entry.Until) refusal = "the Wings did not become an active flight source in time (" + FlightSourceRegistry.Diagnose(unit) + ")";
                     else if (FlightSourceRegistry.ActiveSource(unit) != null)
                     {
+                        if (entry.SourceToken == null) entry.SourceToken = AppliedToken(entry);
                         ControlResult result = FlightApi.ExecuteTo(unit, Main.TakeoffAltitude, null);
                         MarkTransition(unit, result, "taking off");
-                        if (result.Accepted || FlightApi.IsHeldAirborne(unit)) pending.Remove(key);
+                        if (result.Accepted || FlyingOnOwnActivation(entry)) pending.Remove(key);
                         else Rollback(entry); // roll back only what this action changed
                         FlightInput.ShowMessage(unit.CharacterName + ": " + FlightInput.Describe(result));
                         LastClick = unit.CharacterName + "|ActivateThenTakeOff|" + FlightInput.Describe(result);
@@ -461,7 +508,7 @@ namespace KingmakerFlight.Native
                     refusal = "the takeoff failed: " + exception.Message;
                 }
 
-                if (unit != null && FlightApi.IsHeldAirborne(unit)) pending.Remove(key);
+                if (FlyingOnOwnActivation(entry)) pending.Remove(key);
                 else Rollback(entry);
                 string text = (unit?.CharacterName ?? "Wings") + ": cannot takeoff: " + refusal + ".";
                 FlightInput.ShowMessage(text);
@@ -497,7 +544,7 @@ namespace KingmakerFlight.Native
             foreach (PendingTakeoff entry in pending.Values.ToList())
             {
                 string key = entry.Unit?.UniqueId ?? "";
-                if (entry.Unit != null && FlightApi.IsHeldAirborne(entry.Unit)) pending.Remove(key);
+                if (FlyingOnOwnActivation(entry)) pending.Remove(key);
                 else if (TurnOff(entry)) pending.Remove(key);
                 else entry.RollbackOnly = true; // kept, and retried every frame (RetryRollbacks) until it succeeds
             }
@@ -517,7 +564,7 @@ namespace KingmakerFlight.Native
             {
                 string key = entry.Unit?.UniqueId ?? "";
                 if (!entry.RollbackOnly) { pending.Remove(key); continue; }
-                if (entry.Unit == null || FlightApi.IsHeldAirborne(entry.Unit) || TurnOff(entry)) pending.Remove(key);
+                if (entry.Unit == null || FlyingOnOwnActivation(entry) || TurnOff(entry)) pending.Remove(key);
             }
         }
 

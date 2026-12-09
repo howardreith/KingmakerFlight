@@ -1,0 +1,91 @@
+# S05-2 evidence: the Wings icon takes off and lands
+
+## What the player gets
+
+The character's own **Wings** ability on the action bar becomes Flight's control. The game places it there when the
+character gains Wings.
+
+**Takeoff.** A grounded click takes off to 3 m. If the Wings are off, the same click turns them on through the game's
+own toggle and takes off. The toggle keeps the ability's restrictions.
+
+**Landing.** An airborne click lands at the quoted cost. The Wings stay on.
+
+**The light.** The icon's animated border is lit exactly while Flight holds the character airborne. The game draws that
+border from the toggle, so Flight sets it after the slot's own update.
+
+**The hover hint.** It shows the next click's order and cost, or the refusal reason. The game's tooltip stays as it is.
+
+**Refusals.** A refusal says why and changes nothing.
+
+**Busy.** Each accepted order makes the icon busy for 0.6 s, so a double click never takes off and lands at once.
+
+**The held press.** A press held while the selection changes orders nobody. This applies whenever the gesture touches
+a Wings action at either end, and it is decided at the physical button's own click. Hotkeys are unaffected.
+
+**One command path.** Every order goes through `FlightApi.ExecuteTo`, the same path the panel and the controller use.
+
+**What is unchanged.** Other abilities, characters the player does not control, and Flight disabled all keep the game's
+behaviour. Granting the feature, loading and redrawing never take off.
+
+## Native evidence
+
+Runs `20261209T001819Z-s05-toolbar-open` (Flight alone) and `20261209T002015Z-s05-toolbar-open` (with Call of the Wild
+1.14.4c-2.1) passed on both stacks, on build `e2ff9c2`, DLL `d7abd7a1…`. Every check passed:
+
+- **Setup.** The game placed both Wings icons on the bar itself. Granting the ability and redrawing the bar took nobody
+  off. The loaded stack matches the staging receipt.
+- **Grounded.** With the Wings on, the icon is unlit. The drawn hint reads "Click to take off to 3.0 m. Free out of
+  combat."
+- **Takeoff and landing.** A click took A off to a measured 3 m and lit the icon, whose hint then offered "land from
+  3.0 m". The next click landed A, unlit, with the Wings still on.
+- **Wings off.** One click turned them on and took off:
+  - outcome: "turning the Wings on to take off...";
+  - a second click in the same frame was busy: "already taking off";
+  - exactly one takeoff.
+- **B independently.** B's own icon took B off and landed it while A stayed grounded.
+- **Held press.** A press on A's icon was held while the selection changed to B, and B's Wings had been placed in the
+  same bar position. The release ordered nobody ("the selection changed while the Wings button was held; nothing was
+  done"). No move order was issued and nothing moved.
+- **Turn-based combat, on A's turn:**
+  - the drawn hint read "Click to take off to 3.0 m. Costs 9.8 ft of movement; 40 ft left this turn.";
+  - the click spent exactly 1.476 s, the quote at the live speed.
+- **Too little movement.** After walking, the hint read "land from 3.0 m … Refused: not enough movement left: 9.8 ft of
+  altitude needs 9.8 ft of movement, 4.9 ft left". The click refused with the same reason. Height, light and movement
+  were unchanged.
+- **Fresh turn.** The landing, quoted "Costs 9.8 ft of movement; 40 ft left this turn.", landed A and spent exactly the
+  quote. The icon was unlit afterwards.
+- **Every click** was the game's UGUI event sequence (pointer down, up, click) on the slot's own button. Each was released
+  and dispatched once, with no move order and no movement.
+
+**Input tier.** UGUI events sent through the game's event system to the real slot button. No physical mouse.
+
+**Screenshots.**
+- `toolbar-t01-hover-takeoff.png`: grounded, with the hint.
+- `toolbar-t02-airborne-lit.png`: airborne.
+- `toolbar-t03-landed-in-combat.png`: landed on a fresh turn.
+
+Enlarged action bars are in `toolbar-*-bar.png`. Slot 7, the Wings, is unlit on the ground and lit in the air. In these
+runs the hint is drawn at the screen centre, because the harness doesn't move the real pointer.
+
+## Review
+
+Codex, read-only and confined to the worktree:
+
+| Round | Blocking | Medium | Low | Answered in |
+|---|---|---|---|---|
+| 1 | 2 | 4 | 3 | `82be779` |
+| 2 | 1 | 3 | 3 | `8ef67f8` |
+| 3 | 1 | 2 | 1 | `e2ff9c2` |
+
+Native findings fixed on the way:
+- the hover patch's parameter name, which made the install fail (`1ae8b05`);
+- the same-frame turn-on takeoff, followed by a second click that landed, fixed by the transition (`82be779`);
+- the game drawing the lit border from the toggle, so it now follows Flight's airborne state (`24d296e`).
+
+## Limits
+
+- No physical mouse or hotkey press. Hotkeys are expected to reach the same slot click; not observed.
+- The console UI's action bar (gamepad mode) was not exercised. The panel and D-pad flight mode remain the controller
+  path.
+- The ability's own restrictions were exercised offline only: a resource-limited or blocked toggle refuses.
+- The mutagen Wings have no toggle, so they keep the panel, keys and controller only.

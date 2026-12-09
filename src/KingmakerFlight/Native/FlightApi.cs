@@ -253,6 +253,8 @@ namespace KingmakerFlight.Native
         /// <summary>The hint the last drawn frame showed for the hovered Wings icon (what the player saw).</summary>
         public static string WingsLastDrawnHint => WingsActionBar.LastDrawnHint;
 
+        public static int WingsLastDrawnFrame => WingsActionBar.LastDrawnFrame;
+
         /// <summary>Whether a takeoff for the unit is waiting for Wings the icon turned on.</summary>
         public static bool WingsTakeoffPending(UnitEntityData unit) => WingsActionBar.TakeoffPending(unit);
 
