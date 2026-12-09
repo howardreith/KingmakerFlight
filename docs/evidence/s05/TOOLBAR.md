@@ -19,8 +19,16 @@ border from the toggle, so Flight sets it after the slot's own update.
 
 **Busy.** Each accepted order makes the icon busy for 0.6 s, so a double click never takes off and lands at once.
 
-**The held press.** A press held while the selection changes orders nobody. This applies whenever the gesture touches
-a Wings action at either end, and it is decided at the physical button's own click. Hotkeys are unaffected.
+**The held press.** A press is bound to what the icon showed when the button went down: the order a click would give,
+the character's height and the cost. The click that ends it orders nothing, and says so, if any of these changed while
+the button was held:
+- the selection (this applies whenever the gesture touches a Wings action at either end);
+- the order (a key took the character off meanwhile, so the click would now land);
+- the height or the cost (a key changed the height meanwhile).
+
+A landing by pointer click is ordered from the height the press showed, so the command path's own stale-plan check
+applies as it does for the panel. The movement left is still checked by the order itself. Hotkeys have no press and
+decide at the key.
 
 **One command path.** Every order goes through `FlightApi.ExecuteTo`, the same path the panel and the controller use.
 
@@ -29,9 +37,11 @@ behaviour. Granting the feature, loading and redrawing never take off.
 
 ## Native evidence
 
-Runs `20261209T003539Z-s05-toolbar-open` (Flight alone) and `20261209T003745Z-s05-toolbar-open` (with Call of the Wild
-1.14.4c-2.1) passed on both stacks, on build `ae01682`, DLL `3dbf3700…`. The screenshots are from the earlier run
-`20261209T002015Z` on `e2ff9c2`, which passed the same checks; the rendering code is unchanged since. Every check passed:
+Runs `20261209T134336Z-s05-toolbar-open` (Flight alone) and `20261209T143418Z-s05-toolbar-open` (with Call of the Wild
+1.14.4c-2.1) passed all 18 checks on both stacks, on build `4584e7b`, DLL `45c65635…`. This build answers the owner
+review's finding on the held press. The earlier build `ae01682` (DLL `3dbf3700…`) passed the checks it had in runs
+`20261209T003539Z` and `003745Z`. The screenshots are from run `20261209T002015Z` on `e2ff9c2`; the rendering code is
+unchanged since. Every check passed:
 
 - **Setup.** The game placed both Wings icons on the bar itself. Granting the ability and redrawing the bar took nobody
   off. The loaded stack matches the staging receipt.
@@ -49,6 +59,12 @@ Runs `20261209T003539Z-s05-toolbar-open` (Flight alone) and `20261209T003745Z-s0
   done"). No move order was issued and nothing moved.
 - **Held press from another ability.** A press on another of A's abilities, held while the selection changed to B's
   Wings in that position, ordered nobody either. It changed no toggle of A's or B's.
+- **Held press, same character (owner review, finding 1).** Both runs:
+  - pressed while grounded, then the key command took A off to 3.0 m: the release did not land (A stayed at 3.0 m);
+  - pressed while flying at 3.0 m, then the key command climbed to 4.0 m: the release did not land (A stayed at 4.0 m);
+  - each release was refused with "what the Wings button would do changed while it was held; nothing was done. Click
+    it again", with no move order and no movement;
+  - a fresh, unchanged press then landed A, with the Wings still on.
 - **Turn-based combat, on A's turn:**
   - the drawn hint read "Click to take off to 3.0 m. Costs 9.8 ft of movement; 40 ft left this turn.";
   - the click spent exactly 1.476 s, the quote at the live speed.
@@ -81,6 +97,9 @@ Codex, read-only and confined to the worktree:
 | 3 | 1 | 2 | 1 | `e2ff9c2` |
 | 4 | 0 | 2 | 2 | `ae01682` |
 
+Owner review (2026-12-09), one medium finding, answered in `4584e7b`: a held Wings press could change from takeoff to
+landing, or land from another height. The key command in the test is Flight's own key path, called by the harness.
+
 Native findings fixed on the way:
 - the hover patch's parameter name, which made the install fail (`1ae8b05`);
 - the same-frame turn-on takeoff, followed by a second click that landed, fixed by the transition (`82be779`);
@@ -88,7 +107,9 @@ Native findings fixed on the way:
 
 ## Limits
 
-- No physical mouse or hotkey press. Hotkeys are expected to reach the same slot click; not observed.
+- No physical mouse or hotkey press. Hotkeys are expected to reach the same slot click; not observed. The held-press
+  cases used the game's UGUI pointer events on the slot's own button and Flight's key command path, not a physical
+  Page Up.
 - The console UI's action bar (gamepad mode) was not exercised. The panel and D-pad flight mode remain the controller
   path.
 - The ability's own restrictions were exercised offline only: a resource-limited or blocked toggle refuses.
