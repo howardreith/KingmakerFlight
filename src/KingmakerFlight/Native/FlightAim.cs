@@ -614,7 +614,13 @@ namespace KingmakerFlight.Native
             // The path must end on the destination's own node (AimRoute): the search's end node, or failing that the last
             // point lying on that node's own surface. No point of the route is looked up again: the pathfinder's points are
             // kept, and the last is the pinned point.
-            GraphNode terminal = (path as ABPath)?.endNode ?? (path.path != null && path.path.Count > 0 ? path.path[path.path.Count - 1] : null);
+            // The search's end node, as the path gives it: its end node, or the last node of its node list. In turn-based
+            // combat the game's path (ABPathWithClearance) named another node every time while its last point lay on the
+            // destination node (run 20261209T191829Z), so both are asked, and the surface test stands behind them.
+            GraphNode endNode = (path as ABPath)?.endNode;
+            GraphNode lastListed = path.path != null && path.path.Count > 0 ? path.path[path.path.Count - 1] : null;
+            GraphNode terminal = ReferenceEquals(endNode, state.GroundNode) || lastListed == null ? endNode ?? lastListed
+                : ReferenceEquals(lastListed, state.GroundNode) ? lastListed : endNode ?? lastListed;
             Vector3 last = path.vectorPath[path.vectorPath.Count - 1];
             float onNode = float.MaxValue;
             try
@@ -627,6 +633,7 @@ namespace KingmakerFlight.Native
             }
 
             LastTerminalCheck = path.GetType().Name + " end node " + (terminal == null ? "unknown" : ReferenceEquals(terminal, state.GroundNode) ? "is the destination's" : "is another node")
+                + " (listed last: " + (lastListed == null ? "none" : ReferenceEquals(lastListed, state.GroundNode) ? "the destination's" : "another") + ")"
                 + ", last point " + (onNode == float.MaxValue ? "unmeasured" : onNode.ToString("0.000") + " m") + " from the destination node";
             var points = new List<RoutePoint>(path.vectorPath.Count);
             foreach (Vector3 point in path.vectorPath) points.Add(new RoutePoint(point.x, point.y, point.z));
