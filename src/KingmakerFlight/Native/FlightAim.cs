@@ -480,6 +480,7 @@ namespace KingmakerFlight.Native
             public float NotBeforeTime;
             public int StillFrames;
             public bool Watching;
+            public Vector3 WatchFrom;
             public float WatchUntil;
             public bool Reissued;
         }
@@ -511,7 +512,9 @@ namespace KingmakerFlight.Native
             {
                 if (lastMove == null || lastMoveUnit == null) return null;
                 bool moving = lastMoveUnit.View?.MovementAgent != null && lastMoveUnit.View.MovementAgent.IsReallyMoving;
-                return "finished=" + lastMove.IsFinished + " result=" + lastMove.Result + " started=" + lastMove.IsStarted + " moving=" + moving
+                return "finished=" + lastMove.IsFinished + " result=" + lastMove.Result + " started=" + lastMove.IsStarted + " canStart=" + lastMove.CanStart
+                    + " running=" + lastMove.IsRunning + " equip=" + lastMove.NeedEquipWeapons + " hands=" + lastMove.DontWaitForHands
+                    + " byPlayer=" + lastMove.CreatedByPlayer + " moving=" + moving
                     + " moved=" + (lastMoveUnit.Position - lastMoveStart).To2D().magnitude.ToString("0.00")
                     + " left=" + (lastMoveUnit.Position - lastMove.Target).To2D().magnitude.ToString("0.00")
                     + " current=" + (lastMoveUnit.Commands.Raw.FirstOrDefault(c => c != null)?.GetType().Name ?? "none");
@@ -627,7 +630,11 @@ namespace KingmakerFlight.Native
             {
                 // The move after a climb, ordered: in turn-based combat a move queued while the climb was still settling
                 // never started (run 20261209T013856Z); one that has not started within a second is ordered again, once.
-                if (pending.Move == null || pending.Move.IsStarted || pending.Move.IsFinished || !sameFlight) { leg = null; return; }
+                // Started means the unit has moved or is moving (the command's own start flag stays false for this move: run
+                // 20261209T014432Z).
+                bool moved = pending.Unit != null && ((pending.Unit.Position - pending.WatchFrom).To2D().magnitude > 0.05f
+                    || (pending.Unit.View?.MovementAgent != null && pending.Unit.View.MovementAgent.IsReallyMoving));
+                if (pending.Move == null || moved || pending.Move.IsFinished || !sameFlight) { leg = null; return; }
                 if (Time.realtimeSinceStartup < pending.WatchUntil) return;
                 if (pending.Reissued)
                 {
@@ -639,6 +646,7 @@ namespace KingmakerFlight.Native
                 pending.Reissued = true;
                 pending.Unit.Commands.InterruptAll();
                 pending.Move = MoveCommand(pending.Unit, pending.Route, pending.Destination);
+                pending.WatchFrom = pending.Unit.Position;
                 pending.WatchUntil = Time.realtimeSinceStartup + 1f;
                 return;
             }
@@ -672,6 +680,7 @@ namespace KingmakerFlight.Native
 
                 pending.Move = MoveCommand(pending.Unit, pending.Route, pending.Destination);
                 pending.Watching = true;
+                pending.WatchFrom = pending.Unit.Position;
                 pending.WatchUntil = Time.realtimeSinceStartup + 1f;
                 LastOrder = pending.Unit.CharacterName + "|ClimbThenMove|moving.";
                 return;
