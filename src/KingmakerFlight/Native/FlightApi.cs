@@ -50,6 +50,7 @@ namespace KingmakerFlight.Native
                 Controller = new FlightController(limits);
                 Controller.Changed += Record;
                 Controller.Changed += EndOrdersOnRelease;
+                Controller.ReleaseStarting += EndOrdersOnRelease;
                 Controller.SourceStillActive = (body, source) => body is UnitFlightBody unit && FlightSourceRegistry.IsActive(unit.Unit, source);
                 Controls = new FlightControls(Controller, takeoffAltitude, step);
             }
@@ -102,6 +103,7 @@ namespace KingmakerFlight.Native
             if (host != null) UnityEngine.Object.Destroy(host.gameObject);
             host = null;
             if (Controller != null) Controller.Changed -= EndOrdersOnRelease;
+            if (Controller != null) Controller.ReleaseStarting -= EndOrdersOnRelease;
             if (Controller != null) Controller.Changed -= Record;
             Controller = null;
             Controls = null;
@@ -831,10 +833,13 @@ namespace KingmakerFlight.Native
         }
 
         // Every release of a flight, whatever its reason, ends that unit's flight order in the same call (FlightAim.EndFor):
-        // nothing of the order waits for a later frame's poll.
+        // nothing of the order waits for a later frame's poll, or for the restoration to succeed. The controller announces
+        // the start of each release once (ReleaseStarting), also for a release queued from inside another operation whose
+        // restoration then stays pending; the outcome events are heard as well (a flight forgotten without ever entering
+        // the releasing state: its entity gone, or a native writer acting on it).
         private static void EndOrdersOnRelease(FlightEvent change)
         {
-            if (change == null || (change.Kind != "released" && change.Kind != "release-pending")) return;
+            if (change == null || (change.Kind != "release-starting" && change.Kind != "released" && change.Kind != "release-pending")) return;
             try
             {
                 string why = change.Detail ?? "released";

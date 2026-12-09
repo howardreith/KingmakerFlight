@@ -156,6 +156,9 @@ namespace KingmakerFlight.Core
         /// <summary>Set once a release has begun; the record stays until the carrier and placement are both restored.</summary>
         public ReleaseReason? Releasing { get; internal set; }
 
+        /// <summary>The start of this flight's release has been announced (FlightController.ReleaseStarting, once per flight).</summary>
+        internal bool ReleaseStartAnnounced { get; set; }
+
         /// <summary>The carrier is restored but the engine has not yet placed the unit (no view, or placement failed).</summary>
         public bool PlacementPending { get; internal set; }
 
@@ -234,6 +237,31 @@ namespace KingmakerFlight.Core
         public AltitudeLimits Limits { get; }
 
         public event Action<FlightEvent> Changed;
+
+        /// <summary>
+        /// Raised once per flight, the first time its record enters the releasing state: whatever starts the release (a
+        /// landing, a release of every flight, a lost source, a fault, a release queued from inside another operation), and
+        /// whether or not the restoration then completes. Whoever must stop acting on the flight at once (an aimed order)
+        /// listens here; "released" and "release-pending" on <see cref="Changed"/> remain the outcome and diagnostic
+        /// events. The event's kind is "release-starting" and its detail the release reason.
+        /// </summary>
+        public event Action<FlightEvent> ReleaseStarting;
+
+        // The one place a record enters (or changes its reason within) the releasing state.
+        private void MarkReleasing(FlightRecord record, ReleaseReason reason)
+        {
+            record.Releasing = reason;
+            if (record.ReleaseStartAnnounced) return;
+            record.ReleaseStartAnnounced = true;
+            try
+            {
+                ReleaseStarting?.Invoke(new FlightEvent(record.Body.Id, "release-starting", record.Altitude, reason.ToString()));
+            }
+            catch (Exception)
+            {
+                // A failing listener must not abort the release; the record's state already says it is releasing.
+            }
+        }
 
         /// <summary>Units this controller still holds, including releases that have not completed.</summary>
         public int OwnedCount => owned.Count;
@@ -835,7 +863,7 @@ namespace KingmakerFlight.Core
                 if (observed == false)
                 {
                     record.Charge?.Cancel();
-                    record.Releasing = ReleaseReason.SourceLost;
+                    MarkReleasing(record, ReleaseReason.SourceLost);
                     return TryRelease(record, ReleaseReason.SourceLost) == ReleaseOutcome.Pending;
                 }
 
@@ -955,7 +983,7 @@ namespace KingmakerFlight.Core
         {
             foreach (FlightRecord record in Snapshot())
             {
-                if (!record.Releasing.HasValue) record.Releasing = reason;
+                if (!record.Releasing.HasValue) MarkReleasing(record, reason);
                 else if (record.Releasing.Value == ReleaseReason.Landed && !record.InterruptedBy.HasValue) record.InterruptedBy = reason;
             }
             if (!queuedRelease.HasValue) queuedRelease = reason;
@@ -976,7 +1004,7 @@ namespace KingmakerFlight.Core
             }
             catch (Exception exception)
             {
-                if (!record.Releasing.HasValue) record.Releasing = reason;
+                if (!record.Releasing.HasValue) MarkReleasing(record, reason);
                 if (first) RaiseSafely(record.Body.Id, "release-pending", record.Altitude, reason + "; release step failed: " + exception.Message);
                 return ReleaseOutcome.Pending;
             }
@@ -1043,7 +1071,7 @@ namespace KingmakerFlight.Core
         private ReleaseOutcome ReleaseOnce(FlightRecord record, ReleaseReason reason, float? carrierRead)
         {
             bool first = !record.Releasing.HasValue;
-            record.Releasing = reason;
+            MarkReleasing(record, reason);
             IFlightBody body = record.Body;
             if (!body.Exists)
             {
@@ -1074,7 +1102,7 @@ namespace KingmakerFlight.Core
                     {
                         record.Charge?.Cancel();
                         reason = ReleaseReason.SourceLost;
-                        record.Releasing = reason;
+                        MarkReleasing(record, reason);
                         landTurnedFree = true;
                     }
                     else
@@ -1096,7 +1124,7 @@ namespace KingmakerFlight.Core
                 {
                     record.Charge?.Cancel(); // a descent the source no longer pays for is free
                     reason = ReleaseReason.SourceLost;
-                    record.Releasing = reason;
+                    MarkReleasing(record, reason);
                     landTurnedFree = true;
                 }
                 else
@@ -1140,7 +1168,7 @@ namespace KingmakerFlight.Core
                     {
                         record.Charge?.Cancel();
                         reason = ReleaseReason.SourceLost;
-                        record.Releasing = reason;
+                        MarkReleasing(record, reason);
                         landTurnedFree = true;
                     }
                 }
@@ -1153,7 +1181,7 @@ namespace KingmakerFlight.Core
                 {
                     record.Charge?.Cancel();
                     reason = interrupt.Value;
-                    record.Releasing = reason;
+                    MarkReleasing(record, reason);
                     landReleasedFree = true;
                 }
 
@@ -1234,7 +1262,7 @@ namespace KingmakerFlight.Core
                         {
                             record.Charge?.Cancel();
                             reason = ReleaseReason.SourceLost;
-                            record.Releasing = reason;
+                            MarkReleasing(record, reason);
                             landTurnedFree = true;
                         }
                     }
