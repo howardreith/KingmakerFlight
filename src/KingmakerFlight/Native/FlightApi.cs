@@ -321,6 +321,9 @@ namespace KingmakerFlight.Native
         /// <summary>Two-point segments ordered since load.</summary>
         public static int AimSegmentsIssued => FlightAim.SegmentsIssued;
 
+        /// <summary>Native moves of Flight's stopped because their order ended while they were unfinished.</summary>
+        public static int AimMovesStoppedWithTheirOrder => FlightAim.MovesStoppedWithTheirOrder;
+
         /// <summary>The gesture's accumulated vertical motion (pixels), and where the label was last drawn and when.</summary>
         public static float? AimOffset => FlightAim.PreviewOffset;
 

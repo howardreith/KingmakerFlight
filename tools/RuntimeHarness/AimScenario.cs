@@ -187,6 +187,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return AimOwnership(a, forward, record);
             yield return AimModes(a, forward, record);
             yield return AimEdges(a, forward, record);
+            yield return AimExactNode(a, -forward, record);
             yield return AimUnreachable(a, -forward, record, terrain);
             // The fight is set 4 m back from a natural gap in the navmesh, if the area has one that serves: the owner's
             // example then flies A to the point before the gap, and the enemy stands to the side.
@@ -383,13 +384,14 @@ namespace KingmakerFlight.RuntimeHarness
         private GameObject aimInjector;
 
         /// <summary>Shift down on the ground point, then the pointer moved by <paramref name="pixels"/>; the preview is recorded once the route is known.</summary>
-        private IEnumerator AimTo(UnitEntityData unit, Vector3 ground, float pixels, JObject into, string label = "preview", float startY = AimPointerY)
+        private IEnumerator AimTo(UnitEntityData unit, Vector3 ground, float pixels, JObject into, string label = "preview", float startY = AimPointerY, bool pointAsGiven = false)
         {
             StartInjector();
             AimInjector.Modifier = false;
             AimInjector.PointerY = startY;
-            // The world point as the game's pointer gives it: on the floor, not at the flyer's height.
-            ground.y = unit.Position.y - (product.OwnedAltitude(unit) ?? 0f);
+            // The world point as the game's pointer gives it: on the floor, not at the flyer's height (unless a case gives
+            // a point at a height of its own on purpose).
+            if (!pointAsGiven) ground.y = unit.Position.y - (product.OwnedAltitude(unit) ?? 0f);
             AimInjector.Ground = ground;
             yield return Frames(3);
             AimInjector.Modifier = true;

@@ -310,6 +310,9 @@ namespace KingmakerFlight.Native
         {
             public UnitEntityData Unit;
             public Vector3 Ground;
+
+            /// <summary>The navmesh node the pinned point was snapped to (the destination's own node).</summary>
+            public GraphNode GroundNode;
             public float StartHeight;
 
             /// <summary>The gesture's accumulated vertical motion (pixels; AimGesture.Advance) and the pointer's last height.</summary>
@@ -527,7 +530,10 @@ namespace KingmakerFlight.Native
 
         private static void Start(UnitEntityData flyer, Vector3 ground, float pointerY)
         {
-            Vector3 snapped = ObstacleAnalyzer.GetNearestNode(ground).clampedPosition;
+            // The pointer's point is snapped to one navmesh node, once: that node is the destination's own, and the region
+            // check judges it and no other.
+            NNInfo nearest = ObstacleAnalyzer.GetNearestNode(ground);
+            Vector3 snapped = nearest.clampedPosition;
             // The flyer's own ground point: its position less its carrier height (a planar navmesh keeps a raised query's Y).
             Vector3 anchor = flyer.Position - Vector3.up * (FlightApi.OwnedAltitude(flyer) ?? 0f);
             float height = FlightApi.OwnedAltitude(flyer) ?? Main.TakeoffAltitude;
@@ -535,6 +541,7 @@ namespace KingmakerFlight.Native
             {
                 Unit = flyer,
                 Ground = snapped,
+                GroundNode = nearest.node,
                 StartHeight = height,
                 LastPointerY = pointerY,
                 Target = height,
@@ -604,7 +611,7 @@ namespace KingmakerFlight.Native
             // Reachable at all: the pinned point's navmesh node is in the flyer's own graph and connected region (the
             // game's flood-filled regions). The search's own answer is not enough: in turn-based combat it drew a straight
             // route to a triangle cut off from all its neighbours (runs 20261209T141653Z and 142357Z).
-            if (!SameRegion(state.Unit, destination))
+            if (!SameRegion(state.Unit, state.GroundNode))
             {
                 state.RouteProblem = "no route to that point";
                 return;
@@ -616,24 +623,17 @@ namespace KingmakerFlight.Native
             state.RouteProblem = null;
         }
 
-        // Whether the point's navmesh node and the node under the unit are in one graph and one connected region. The point
-        // is looked up at its own height and at the unit's ground height: a point given well above the floor found a node
-        // of the area's other graph (run 20261209T154841Z, a pin at flight height), and either lookup in the unit's region
-        // leaves the decision to the route search, as before.
-        private static bool SameRegion(UnitEntityData unit, Vector3 point)
+        // Whether the destination's own navmesh node (the one its point was snapped to) and the node under the unit are in
+        // one graph and one connected region. No other node stands in for the destination's: one looked up under or over
+        // it could be a connected floor of another level or graph while the destination itself is cut off.
+        private static bool SameRegion(UnitEntityData unit, GraphNode destination)
         {
             try
             {
+                if (destination == null || destination.Destroyed) return false;
                 Vector3 ground = unit.Position - Vector3.up * (FlightApi.OwnedAltitude(unit) ?? 0f);
                 GraphNode from = ObstacleAnalyzer.GetNearestNode(ground).node;
-                if (from == null) return false;
-                foreach (Vector3 query in new[] { point, new Vector3(point.x, ground.y, point.z) })
-                {
-                    GraphNode to = ObstacleAnalyzer.GetNearestNode(query).node;
-                    if (to != null && from.GraphIndex == to.GraphIndex && from.Area == to.Area) return true;
-                }
-
-                return false;
+                return from != null && from.GraphIndex == destination.GraphIndex && from.Area == destination.Area;
             }
             catch (Exception)
             {
@@ -990,9 +990,34 @@ namespace KingmakerFlight.Native
                     Main.Log("Flight aim: a pending leg failed: " + exception.Message);
                 }
 
-                if (!keep && legs.TryGetValue(entry.Key, out PendingLeg current) && ReferenceEquals(current, entry.Value)) legs.Remove(entry.Key);
+                if (keep) continue;
+                Abandon(entry.Value);
+                if (legs.TryGetValue(entry.Key, out PendingLeg current) && ReferenceEquals(current, entry.Value)) legs.Remove(entry.Key);
             }
         }
+
+        // An order that is over supervises nothing, so nothing of it may still be running: its own native move, if not
+        // finished, is stopped with it. This holds however the order ended (something else asked of the character, the
+        // game leaving ordinary play, a changed flight or turn, a failure, or its ordinary completion with a move the
+        // game never reported finished): the move never goes on, or resumes, after Flight has said the order ended.
+        private static void Abandon(PendingLeg pending)
+        {
+            try
+            {
+                if (pending?.Move != null && !pending.Move.IsFinished)
+                {
+                    pending.Move.Interrupt(false);
+                    MovesStoppedWithTheirOrder++;
+                }
+            }
+            catch (Exception exception)
+            {
+                Main.Log("Flight aim could not stop its move: " + exception.Message);
+            }
+        }
+
+        /// <summary>Native moves of Flight's that were still unfinished when their order ended, and were stopped with it.</summary>
+        public static int MovesStoppedWithTheirOrder { get; private set; }
 
         // What of the order is left undone when it ends early.
         private static string Rest(PendingLeg pending) =>
@@ -1005,7 +1030,8 @@ namespace KingmakerFlight.Native
         {
             // The order is the player's current instruction only until something else is asked of the character (the game's
             // Stop or Hold, any interruption, any command Flight did not issue): then nothing more of it is dispatched, at
-            // any stage (the delayed move, a retry, the next segment, the height change on arrival).
+            // any stage (the delayed move, a retry, the next segment, the height change on arrival), and its own move, if
+            // still running (a queued command does not stop it), is stopped as the leg is dropped (Abandon).
             if (pending.Cancelled != null)
             {
                 Report(pending.Unit, pending.Sequence, "the order was " + pending.Cancelled + "; " + Rest(pending) + ".");

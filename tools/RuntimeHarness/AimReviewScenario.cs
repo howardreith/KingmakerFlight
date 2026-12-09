@@ -802,6 +802,9 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return FlyTo(a, pair.Key, back);
                 flights.Add(back);
                 if ((float)back["fromPoint"] > 0.3f) continue;
+                // Owner review: an order that ends while its native move is running, on this several-point route.
+                yield return AimAbandonWhileMoving(a, pair.Key, pair.Value, record);
+                if ((GroundOf(a) - pair.Key).To2D().magnitude > 0.3f || !ReachedStep(a, 3f)) continue;
                 // The fight starts 4 m back from the gap, on the line the flyer came along.
                 Vector3 away = pair.Key - pair.Value;
                 away.y = 0f;
@@ -833,6 +836,158 @@ namespace KingmakerFlight.RuntimeHarness
             Check(name, bent.Count >= 1 && stopped.All(f => ((string)f["lastOrder"] ?? "").Contains("the order was stopped"))
                 && bent.All(f => (float)f["fromPoint"] <= 0.3f && (float)f["maxDeviationFromPreviewRoute"] <= 0.5f
                 && (int)f["segmentsOrdered"] >= (int)f["routePoints"] - 1 && (int)f["flyCommit"]["committed"] == 1), summary);
+        }
+
+        /// <summary>
+        /// An aimed order that ends while its own native move is running, on a route of several points around the gap:
+        /// the game's inventory window opened after travel began, and a command queued (AddToQueue) during a segment. In
+        /// both the running segment must stop, no later waypoint may be ordered, and no height change may follow.
+        /// </summary>
+        private IEnumerator AimAbandonWhileMoving(UnitEntityData a, Vector3 home, Vector3 far, JObject record)
+        {
+            var abandon = new JObject();
+            record["abandonWhileMoving"] = abandon;
+            Select(a);
+            yield return Seconds(0.5f);
+
+            // (a) The inventory window after travel began: a move with a descent from 5 m.
+            var window = new JObject();
+            abandon["windowDuringTravel"] = window;
+            yield return HeightOnly(a, 53f);
+            Vector3 start = a.Position;
+            yield return AimTo(a, far, -53f, window);
+            window["routePoints"] = product.AimPreviewRoute == null ? 0 : product.AimPreviewRoute.Length / 3;
+            int segments = product.AimSegmentsIssued, stopped = product.AimMovesStoppedWithTheirOrder;
+            yield return ClickAim(window, "click");
+            yield return ReleaseAim();
+            for (float w = 0f; w < 8f && (a.Position - start).To2D().magnitude < 1f; w += 0.02f) yield return Seconds(0.02f);
+            window["movedAtOpen"] = (a.Position - start).To2D().magnitude;
+            window["segmentsAtOpen"] = product.AimSegmentsIssued - segments;
+            window["legPendingAtOpen"] = product.AimDescentPending;
+            window["moveStateAtOpen"] = product.AimLastMoveState;
+            Vector3 atOpen = a.Position;
+            yield return OpenInventory(window, "window");
+            yield return Frames(10);
+            window["legPendingInWindow"] = product.AimDescentPending;
+            window["moveStateInWindow"] = product.AimLastMoveState;
+            window["movedInWindow"] = (a.Position - atOpen).To2D().magnitude;
+            yield return CloseInventory(window, "closed");
+            yield return Seconds(3f);
+            window["movedAfterOpen"] = (a.Position - atOpen).To2D().magnitude;
+            window["fromItsPoint"] = (a.Position - far).To2D().magnitude;
+            window["segmentsAfterOpen"] = product.AimSegmentsIssued - segments - (int)window["segmentsAtOpen"];
+            window["movesStoppedWithTheirOrder"] = product.AimMovesStoppedWithTheirOrder - stopped;
+            window["measuredAt5"] = ReachedStep(a, 5f);
+            window["movingAfter"] = a.View.MovementAgent.IsReallyMoving;
+            window["moveStateAfter"] = product.AimLastMoveState;
+            window["lastOrder"] = product.AimLastOrder;
+            Check("aim abandon: the inventory window opened after an aimed order's move had begun stopped that move: it did not go on or resume, no later waypoint was ordered and the descent was not made",
+                (string)window["preview"]["sequence"] == "MoveThenDescend" && (int)window["routePoints"] >= 3 && (int)window["click"]["committed"] == 1 && (float)window["movedAtOpen"] >= 1f
+                && (bool)window["legPendingAtOpen"] && (string)window["windowMode"] == "FullScreenUi" && !(bool)window["legPendingInWindow"]
+                && ((string)window["moveStateInWindow"] ?? "").StartsWith("finished=True")
+                && (float)window["movedAfterOpen"] <= 0.5f && (float)window["fromItsPoint"] > 1f && (int)window["segmentsAfterOpen"] == 0 && (bool)window["measuredAt5"]
+                && !(bool)window["movingAfter"] && ((string)window["lastOrder"] ?? "").Contains("left ordinary play") && ((string)window["lastOrder"] ?? "").Contains("descent was not made"), window);
+            var returning = new JObject();
+            window["return"] = returning;
+            yield return FlyTo(a, home, returning);
+            yield return HeightOnly(a, -53f);
+
+            // (b) A command queued behind the running segment (AddToQueue does not itself stop the move).
+            var queued = new JObject();
+            abandon["queuedDuringSegment"] = queued;
+            start = a.Position;
+            yield return AimTo(a, far, 0f, queued);
+            queued["routePoints"] = product.AimPreviewRoute == null ? 0 : product.AimPreviewRoute.Length / 3;
+            segments = product.AimSegmentsIssued;
+            stopped = product.AimMovesStoppedWithTheirOrder;
+            int superseded = product.AimOrdersSuperseded;
+            yield return ClickAim(queued, "click");
+            yield return ReleaseAim();
+            for (float w = 0f; w < 8f && (a.Position - start).To2D().magnitude < 1f; w += 0.02f) yield return Seconds(0.02f);
+            queued["movedAtQueue"] = (a.Position - start).To2D().magnitude;
+            queued["segmentsAtQueue"] = product.AimSegmentsIssued - segments;
+            queued["legPendingAtQueue"] = product.AimDescentPending;
+            Vector3 atQueue = a.Position;
+            var back = new UnitMoveTo(home, 0.3f);
+            a.Commands.AddToQueue(back);
+            int framesToStop = 0;
+            for (; framesToStop < 60 && !(product.AimLastMoveState ?? "").StartsWith("finished=True"); framesToStop++) yield return null;
+            queued["framesUntilFlightsMoveStopped"] = framesToStop;
+            queued["movedTowardsItsPointAfterQueue"] = (atQueue - far).To2D().magnitude - (a.Position - far).To2D().magnitude;
+            for (float w = 0f; w < 12f && !back.IsFinished; w += 0.1f) yield return Seconds(0.1f);
+            yield return Seconds(1.5f);
+            queued["queuedCommandResult"] = back.Result.ToString();
+            queued["fromHome"] = (a.Position - home).To2D().magnitude;
+            queued["fromItsPoint"] = (a.Position - far).To2D().magnitude;
+            queued["segmentsAfterQueue"] = product.AimSegmentsIssued - segments - (int)queued["segmentsAtQueue"];
+            queued["movesStoppedWithTheirOrder"] = product.AimMovesStoppedWithTheirOrder - stopped;
+            queued["superseded"] = product.AimOrdersSuperseded - superseded;
+            queued["supersededBy"] = product.AimLastSuperseded;
+            queued["legPending"] = product.AimDescentPending;
+            queued["lastOrder"] = product.AimLastOrder;
+            Check("aim abandon: a command queued during an aimed order's segment ended the order and stopped that segment at once: no later waypoint was ordered and the queued command ran",
+                (int)queued["routePoints"] >= 3 && (int)queued["click"]["committed"] == 1 && (float)queued["movedAtQueue"] >= 1f && (bool)queued["legPendingAtQueue"]
+                && framesToStop <= 5 && (float)queued["movedTowardsItsPointAfterQueue"] <= 0.3f && (int)queued["superseded"] == 1
+                && (int)queued["segmentsAfterQueue"] == 0 && !(bool)queued["legPending"] && ((string)queued["lastOrder"] ?? "").Contains("replaced by a newer order")
+                && (float)queued["fromItsPoint"] > 1f && (float)queued["fromHome"] <= 0.6f, queued);
+            if ((GroundOf(a) - home).To2D().magnitude > 0.3f)
+            {
+                var again = new JObject();
+                queued["return"] = again;
+                yield return FlyTo(a, home, again);
+            }
+        }
+
+        /// <summary>
+        /// The region check judges the destination's own node. A point given 5 m or more above an open spot of the floor
+        /// snaps to a node of the area's other navmesh graph, which the flyer's graph does not connect to, while the node
+        /// under it on the flyer's graph is connected: the point must be refused, and the floor point under it allowed.
+        /// </summary>
+        private IEnumerator AimExactNode(UnitEntityData a, Vector3 direction, JObject record)
+        {
+            const string name = "aim route: a point whose own navmesh node is on another graph was refused as no route, although the node under it on A's graph is connected";
+            var exact = new JObject();
+            record["exactDestinationNode"] = exact;
+            Select(a);
+            yield return Seconds(0.5f);
+            Vector3 ground = GroundOf(a);
+            GraphNode flyer = ObstacleAnalyzer.GetNearestNode(ground).node;
+            Vector3 floor = Node(ground + direction * 3f);
+            GraphNode under = ObstacleAnalyzer.GetNearestNode(floor).node;
+            exact["flyerNode"] = new JObject { ["graph"] = flyer?.GraphIndex, ["region"] = flyer?.Area };
+            exact["floorNode"] = new JObject { ["graph"] = under?.GraphIndex, ["region"] = under?.Area };
+            Vector3? raised = null;
+            foreach (float lift in new[] { 5f, 7f, 9f, 12f, 3f })
+            {
+                Vector3 candidate = floor + Vector3.up * lift;
+                GraphNode node = ObstacleAnalyzer.GetNearestNode(candidate).node;
+                if (node == null || flyer == null || (node.GraphIndex == flyer.GraphIndex && node.Area == flyer.Area)) continue;
+                raised = candidate;
+                exact["raisedBy"] = lift;
+                exact["raisedNode"] = new JObject { ["graph"] = node.GraphIndex, ["region"] = node.Area };
+                break;
+            }
+
+            bool floorConnected = flyer != null && under != null && under.GraphIndex == flyer.GraphIndex && under.Area == flyer.Area;
+            if (!raised.HasValue || !floorConnected)
+            {
+                exact["error"] = "no height over the open spot gave a node of another graph or region";
+                Check(name, false, exact);
+                yield break;
+            }
+
+            Vector3 before = a.Position;
+            yield return AimTo(a, raised.Value, 53f, exact, "preview", AimPointerY, true);
+            yield return CommitAim(a, raised.Value, 53f, exact);
+            yield return Seconds(1f);
+            exact["moved"] = (a.Position - before).To2D().magnitude;
+            exact["measuredAt3"] = ReachedStep(a, 3f);
+            yield return AimTo(a, floor, 53f, exact, "floorPreview");
+            yield return ReleaseAim();
+            Check(name,
+                (bool)exact["preview"]["active"] && !(bool)exact["preview"]["allowed"] && ((string)exact["preview"]["label"] ?? "").Contains("no route")
+                && (int)exact["commit"]["refused"] == 1 && (int)exact["commit"]["committed"] == 0 && (int)exact["moveOrders"] == 0 && (float)exact["moved"] < 0.05f && (bool)exact["measuredAt3"]
+                && (bool)exact["floorPreview"]["allowed"] && ((float?)exact["floorPreview"]["routeMetres"] ?? 0f) > 2f, exact);
         }
 
         /// <summary>

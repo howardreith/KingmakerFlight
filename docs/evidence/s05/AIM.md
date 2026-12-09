@@ -46,6 +46,15 @@ ground order.
 
 ## Native evidence
 
+**Status.** The runs below are on build `1f207f2`. The branch head adds three fixes from the owner's second review of
+2026-12-09 that have passed the offline gate and have not been run natively yet:
+- an order that ends for any reason stops its own unfinished native move (a window opened during travel, a queued
+  command);
+- the region check judges the exact node the pinned point was snapped to, with no second lookup under or over it;
+- a Wings press that showed a refusal does not carry the order out when the refusal clears while held (S05-2).
+
+This section is updated when those runs are in.
+
 Runs `20261209T160359Z-s05-aim-open` (Flight alone) and `20261209T160732Z-s05-aim-open` (with Call of the Wild
 1.14.4c-2.1) passed all 29 checks, on build `1f207f2`, DLL `905084f2…`. Figures below are from `160359Z`; the other
 run's are given where they differ.

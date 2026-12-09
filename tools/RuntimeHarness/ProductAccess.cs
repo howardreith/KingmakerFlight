@@ -310,6 +310,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public int AimSegmentsIssued => (int)api.GetProperty("AimSegmentsIssued").GetValue(null, null);
 
+        public int AimMovesStoppedWithTheirOrder => (int)api.GetProperty("AimMovesStoppedWithTheirOrder").GetValue(null, null);
+
         public float? AimOffset => (float?)api.GetProperty("AimOffset").GetValue(null, null);
 
         public float[] AimLabelRect => (float[])api.GetProperty("AimLabelRect").GetValue(null, null);
