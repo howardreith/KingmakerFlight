@@ -407,11 +407,19 @@ namespace KingmakerFlight.RuntimeHarness
             into["moveOrders"] = MoveOrderCounter.Count - orders;
         }
 
+        // The committed route is the click's fresh search of the shown one: the same end (0.3 m) and every point within 0.5 m
+        // of the preview's course, and the preview's within 0.5 m of it.
         private static bool SameRoute(float[] a, float[] b)
         {
-            if (a == null || b == null || a.Length != b.Length || a.Length < 6) return false;
-            for (int i = 0; i < a.Length; i++) if (Math.Abs(a[i] - b[i]) > 0.001f) return false;
-            return true;
+            if (a == null || b == null || a.Length < 6 || b.Length < 6) return false;
+            var endA = new Vector2(a[a.Length - 3], a[a.Length - 1]);
+            var endB = new Vector2(b[b.Length - 3], b[b.Length - 1]);
+            if ((endA - endB).magnitude > 0.3f) return false;
+            var pa = new List<Vector3>();
+            for (int i = 0; i + 2 < a.Length; i += 3) pa.Add(new Vector3(a[i], a[i + 1], a[i + 2]));
+            var pb = new List<Vector3>();
+            for (int i = 0; i + 2 < b.Length; i += 3) pb.Add(new Vector3(b[i], b[i + 1], b[i + 2]));
+            return MaxDeviation(pa, b) <= 0.5f && MaxDeviation(pb, a) <= 0.5f;
         }
 
         /// <summary>The largest horizontal distance of a sampled track from the route polyline (x,y,z triples).</summary>
