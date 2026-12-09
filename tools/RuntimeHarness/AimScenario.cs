@@ -228,12 +228,16 @@ namespace KingmakerFlight.RuntimeHarness
             float quoted = (float?)combat["recoveredPreview"]["costMetres"] ?? -1f;
             float beforeRecovered = turn.GetRemainingTime();
             Vector3 startRecovered = a.Position;
+            combat["recoveredSequence"] = product.AimSequenceName;
             yield return CommitAim(a, p2, 13f, combat, "recovered");
             combat["moveStateAfterClick"] = product.AimLastMoveState;
             yield return Seconds(1f);
             combat["moveStateAfter1s"] = product.AimLastMoveState;
             yield return WaitArrived(a, p2, 15f);
+            for (float w = 0f; w < 4f && product.AimDescentPending; w += 0.1f) yield return Seconds(0.1f);
+            yield return Seconds(1f);
             combat["moveStateAtEnd"] = product.AimLastMoveState;
+            combat["legState"] = product.AimLegState;
             // Control: the harness's own two-point forced walk (as the toolbar scenario's turn-based walks), 1 m ahead.
             {
                 Vector3 from = a.Position;

@@ -45,6 +45,12 @@ namespace KingmakerFlight.Core
 
         /// <summary>The move first at the current height, then the descent at the destination.</summary>
         MoveThenDescend,
+
+        /// <summary>
+        /// Turn-based combat: the move first at the current height, then the climb at the destination (the game starts a
+        /// move ordered after a climb in the same order only out of combat).
+        /// </summary>
+        MoveThenClimb,
     }
 
     /// <summary>What the aimed order would do and cost, decided from the game's route and the live turn, changing nothing.</summary>
@@ -83,12 +89,12 @@ namespace KingmakerFlight.Core
         /// <summary>A destination this close (horizontally, metres) to the flyer's ground point is a vertical-only order.</summary>
         public const float VerticalOnlyRadius = 0.5f;
 
-        /// <summary>The leg order for a route length and a height change.</summary>
-        public static AimSequence SequenceFor(float routeMetres, float fromHeight, float toHeight)
+        /// <summary>The leg order for a route length and a height change (in turn-based combat a climb follows the move).</summary>
+        public static AimSequence SequenceFor(float routeMetres, float fromHeight, float toHeight, bool turnBased = false)
         {
             bool moves = routeMetres > 0f;
             if (!moves) return AimSequence.VerticalOnly;
-            if (toHeight > fromHeight) return AimSequence.ClimbThenMove;
+            if (toHeight > fromHeight) return turnBased ? AimSequence.MoveThenClimb : AimSequence.ClimbThenMove;
             if (toHeight < fromHeight) return AimSequence.MoveThenDescend;
             return AimSequence.MoveOnly;
         }
@@ -108,7 +114,7 @@ namespace KingmakerFlight.Core
                 RouteMetres = Math.Max(0f, routeMetres),
                 Mode = mode,
             };
-            quote.Sequence = SequenceFor(quote.RouteMetres, fromHeight, toHeight);
+            quote.Sequence = SequenceFor(quote.RouteMetres, fromHeight, toHeight, mode == CombatMode.TurnBased);
             quote.Charged = mode == CombatMode.TurnBased && ownTurn;
             quote.CostMetres = quote.Charged ? quote.RouteMetres + quote.VerticalMetres : 0f;
             quote.RemainingMetres = quote.Charged ? Math.Max(0f, remainingMetres) : 0f;
@@ -124,7 +130,7 @@ namespace KingmakerFlight.Core
         /// <summary>The label at the elevated endpoint: the target height, then the cost line or the refusal.</summary>
         public static string Label(AimQuote quote)
         {
-            string height = quote.ToHeight.ToString("0.0") + " m";
+            string height = quote.ToHeight.ToString("0.0") + " m" + (quote.Sequence == AimSequence.MoveThenClimb ? " (climbs on arrival)" : "");
             if (!quote.Allowed) return height + " · refused: " + quote.Refusal;
             if (quote.Mode == CombatMode.OutOfCombat) return height + " · free out of combat";
             if (!quote.Charged) return height + " · no movement cost";

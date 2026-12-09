@@ -506,6 +506,7 @@ namespace KingmakerFlight.Native
             public Vector3 WatchFrom;
             public float WatchUntil;
             public bool Reissued;
+            public string Sequence = "MoveThenDescend";
         }
 
         /// <summary>The route search's state (diagnostics): request number, waiting, the pending path's pipeline state and error.</summary>
@@ -597,10 +598,14 @@ namespace KingmakerFlight.Native
                 }
 
                 case AimSequence.MoveThenDescend:
+                case AimSequence.MoveThenClimb:
                 {
+                    // The move first (in turn-based combat a move ordered after a climb did not start: runs 20261209T013856Z,
+                    // 014432Z), then the height change on arrival.
                     leg = NewLeg(unit, false, route, destination, target);
                     leg.Move = MoveCommand(unit, route, destination);
-                    outcome = "moving, then descending to " + target.ToString("0.0") + " m.";
+                    leg.Sequence = quote.Sequence.ToString();
+                    outcome = "moving, then " + (quote.Sequence == AimSequence.MoveThenClimb ? "climbing" : "descending") + " to " + target.ToString("0.0") + " m.";
                     break;
                 }
 
@@ -625,32 +630,13 @@ namespace KingmakerFlight.Native
         // turn-based combat, charges the distance walked.
         private static UnitMoveTo MoveCommand(UnitEntityData unit, List<Vector3> route, Vector3 destination)
         {
-            if (FlightInput.CurrentCombatMode() == CombatMode.TurnBased)
-            {
-                // In turn-based combat the move is the game's own ground order (what a player's click runs): a forced path
-                // ordered by Flight stayed queued and never started there (runs 20261209T013856Z, 014432Z), while the game's
-                // own order to the same point follows its turn-based path and charges it natively. The route it walks is the
-                // same agent's path the preview showed (found again at the click).
-                LastCommittedRoute = route?.ToArray();
-                MethodInfo run = typeof(Kingmaker.Controllers.Clicks.Handlers.ClickGroundHandler).GetMethod("RunCommand",
-                    BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                if (run == null) throw new InvalidOperationException("the game's ground order (ClickGroundHandler.RunCommand) was not found");
-                object handler = run.IsStatic ? null : new Kingmaker.Controllers.Clicks.Handlers.ClickGroundHandler();
-                run.Invoke(handler, new object[] { unit, destination, null, unit.Orientation, 0f, false });
-                UnitMoveTo issued = unit.Commands.Raw.OfType<UnitMoveTo>().LastOrDefault();
-                lastMove = issued;
-                lastMoveUnit = unit;
-                lastMoveStart = unit.Position;
-                return issued;
-            }
-
             var move = new UnitMoveTo(destination, 0.3f);
             if (route != null && route.Count >= 2)
             {
-                // The forced path starts where the unit is (its airborne position over the route's first point): in turn-based
-                // combat a forced path starting at the ground point below the flyer did not move it (run 20261209T011951Z).
-                var forced = new List<Vector3>(route);
-                forced[0] = unit.Position;
+                // The forced path starts where the unit is (its airborne position over the route's first point) and runs
+                // through the route's points on the navmesh, as the game's own two-point turn-based walks do.
+                var forced = new List<Vector3> { unit.Position };
+                for (int i = 1; i < route.Count; i++) forced.Add(ObstacleAnalyzer.GetNearestNode(route[i]).clampedPosition);
                 move.ForcedPath = new ForcedPath(forced);
             }
 
@@ -745,12 +731,12 @@ namespace KingmakerFlight.Native
             bool arrived = pending.Move != null && off <= 0.3f;
             if (!arrived || !sameFlight)
             {
-                Report(pending.Unit, "MoveThenDescend", "the move was interrupted; the descent was not made (move " + moveResult + ", " + off.ToString("0.00") + " m from the point).");
+                Report(pending.Unit, pending.Sequence, "the move was interrupted; the " + (pending.Sequence == "MoveThenClimb" ? "climb" : "descent") + " was not made (move " + moveResult + ", " + off.ToString("0.00") + " m from the point).");
                 return;
             }
 
             ControlResult result = FlightApi.ExecuteTo(pending.Unit, pending.Target, FlightApi.OwnedAltitude(pending.Unit));
-            Report(pending.Unit, "MoveThenDescend", FlightInput.Describe(result));
+            Report(pending.Unit, pending.Sequence, FlightInput.Describe(result));
         }
 
         private static void Report(UnitEntityData unit, string sequence, string text)

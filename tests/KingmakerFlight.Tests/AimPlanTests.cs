@@ -34,8 +34,9 @@ namespace KingmakerFlight.Tests
             Assert.True(!AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 5.995f).Allowed, "no slack: 5.995 m does not cover 6 m");
             AimQuote six = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 6f);
             Assert.True(six.Allowed, "6 m left: allowed");
-            Assert.Equal(AimSequence.ClimbThenMove, six.Sequence, "the climb first, then the move");
-            Assert.Equal("5.0 m · costs 19.7 ft of 19.7 ft left", AimPlan.Label(six), "label");
+            Assert.Equal(AimSequence.MoveThenClimb, six.Sequence, "in turn-based combat the move first, then the climb");
+            Assert.Equal("5.0 m (climbs on arrival) · costs 19.7 ft of 19.7 ft left", AimPlan.Label(six), "label names the sequence");
+            Assert.Equal(AimSequence.ClimbThenMove, AimPlan.Quote(3f, 5f, 4f, null, CombatMode.OutOfCombat, false, 0f).Sequence, "out of combat the climb first");
         }
 
         public static void TheLegOrderFollowsTheHeightChange()
