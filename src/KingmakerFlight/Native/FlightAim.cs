@@ -592,9 +592,10 @@ namespace KingmakerFlight.Native
             LegState = "move finished=" + finished + " result=" + moveResult + " moving=" + moving + " still=" + pending.StillFrames + " off=" + off.ToString("0.000");
             if (sameFlight && !finished && pending.StillFrames < 10) return;
             leg = null;
-            // Arrived: the move ended within 0.3 m of the destination and the game did not report it interrupted or failed.
-            bool interrupted = finished && (moveResult == UnitCommand.ResultType.Interrupt || moveResult == UnitCommand.ResultType.Fail);
-            bool arrived = pending.Move != null && !interrupted && off <= 0.3f;
+            // Arrived: the move ended within 0.3 m of its point. The result code cannot tell (runs 20261209T002854Z and
+            // 003049Z: the game ends an airborne forced-path move that arrived 4 cm from its point with Interrupt), so a
+            // move that ends farther away, interrupted or failed, skips the descent.
+            bool arrived = pending.Move != null && off <= 0.3f;
             if (!arrived || !sameFlight)
             {
                 Report(pending.Unit, "MoveThenDescend", "the move was interrupted; the descent was not made (move " + moveResult + ", " + off.ToString("0.00") + " m from the point).");
