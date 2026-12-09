@@ -32,11 +32,13 @@ namespace KingmakerFlight.Core
     /// (ActivationType Immediately, IsOnByDefault, DeactivateImmediately) that a Wings feature grants, plus the mutagen's,
     /// which no activatable ability applies through its own buff slot (indirect grants were not traced). Each of the 13 toggled buffs is marked a class feature and applied with no duration of
     /// its own, and is not expected to be dispellable (S03-2 tests this natively; nothing here assumes it); the mutagen's
-    /// duration and dispel behaviour were not traced. All 14 have exactly the same three-component
+    /// duration and dispel behaviour were not traced. In the installed game all 14 have exactly the same three-component
     /// graph: +3 dodge AC against melee, immunity to difficult terrain and immunity to buffs with the Ground descriptor.
+    /// Call of the Wild 1.14.4c rewrites that graph on all 14 (<see cref="CallOfTheWildWingsGraph"/>); a recognized buff
+    /// must have exactly one verified graph (<see cref="Variants"/>), and any other change is not recognized.
     /// <para>
     /// A buff counts as a source only by identity: its GUID, the canonical blueprint object it resolves to, and that
-    /// object's exact component graph (<see cref="WingsGraph"/>). A similar name, a copied GUID on another object or a
+    /// object's exact component graph (one of the verified <see cref="Variants"/>). A similar name, a copied GUID on another object or a
     /// matching descriptor elsewhere is not a source. The Gunslinger lab's Wings of Air buff has the same graph but is
     /// another mod's identity and is not recognized here.
     /// </para>
@@ -72,6 +74,98 @@ namespace KingmakerFlight.Core
             "BuffDescriptorImmunity:Ground:no-fact-check:no-ignore-feature",
         });
 
+        /// <summary>The name of the vanilla Wings graph among the <see cref="Variants"/>.</summary>
+        public const string Vanilla = "vanilla";
+
+        /// <summary>The name of Call of the Wild's rewritten Wings graph among the <see cref="Variants"/>.</summary>
+        public const string CallOfTheWild = "Call of the Wild 1.14.4c";
+
+        /// <summary>
+        /// Call of the Wild 1.14.4c-2.1's Wings graph (its FixFlying, observed natively in run 20261208T221924Z on every one
+        /// of the 14 sources): the vanilla dodge bonus removed (Call of the Wild grants its own +3 against melee and touch
+        /// attacks from a non-flying attacker through its RuleCalculateAC patch) and the five components of its rewritten
+        /// Airborne feature appended after the two vanilla immunities, which it repeats. The native layer accepts this graph
+        /// only when those five are the installed Airborne feature's own component objects (<see cref="AirborneFeatureGuid"/>).
+        /// </summary>
+        public static readonly IReadOnlyList<string> CallOfTheWildWingsGraph = new ReadOnlyCollection<string>(new[]
+        {
+            "AddConditionImmunity:DifficultTerrain",
+            "BuffDescriptorImmunity:Ground:no-fact-check:no-ignore-feature",
+            "AddConditionImmunity:DifficultTerrain",
+            "BuffDescriptorImmunity:Ground:no-fact-check:no-ignore-feature",
+            "SpellImmunityToSpellDescriptor:Ground:no-caster-ignore-fact",
+            "CallOfTheWild.AddFlying",
+            "ManeuverImmunity:Trip",
+        });
+
+        /// <summary>The number of trailing components the Call of the Wild graph takes from the Airborne feature.</summary>
+        public const int CallOfTheWildAirborneComponents = 5;
+
+        /// <summary>The game's Airborne feature, whose components Call of the Wild appends to every Wings buff.</summary>
+        public const string AirborneFeatureGuid = "70cffb448c132fa409e49156d013b175";
+
+        private static readonly KeyValuePair<string, IReadOnlyList<string>>[] variants =
+        {
+            new KeyValuePair<string, IReadOnlyList<string>>(Vanilla, WingsGraph),
+            new KeyValuePair<string, IReadOnlyList<string>>(CallOfTheWild, CallOfTheWildWingsGraph),
+        };
+
+        /// <summary>The verified Wings graphs, by name: a recognized buff must have exactly one of them.</summary>
+        public static IReadOnlyList<KeyValuePair<string, IReadOnlyList<string>>> Variants => new ReadOnlyCollection<KeyValuePair<string, IReadOnlyList<string>>>(variants);
+
+        // Each verified graph sorted once (the identity rule runs every frame for the panel and the source check).
+        private static readonly string[][] sortedVariants = variants.Select(v => v.Value.OrderBy(x => x, StringComparer.Ordinal).ToArray()).ToArray();
+
+        /// <summary>The verified variant whose graph the signatures are exactly (as a multiset: order free, counts exact), or null.</summary>
+        public static string VariantOf(IList<string> componentSignatures)
+        {
+            if (componentSignatures == null) return null;
+            string[] sorted = componentSignatures.OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            for (int i = 0; i < variants.Length; i++)
+            {
+                if (sortedVariants[i].SequenceEqual(sorted, StringComparer.Ordinal)) return variants[i].Key;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The structure Call of the Wild's graph must have, beyond its signatures: exactly the two retained vanilla immunities
+        /// first, in order, then the five components of the installed Airborne feature, which must itself be the game's
+        /// feature under <see cref="AirborneFeatureGuid"/> (exact BlueprintFeature type) with exactly those five signatures,
+        /// each appended component the very object Airborne holds at that position, and AddFlying from the CallOfTheWild
+        /// assembly. Null when it holds; otherwise why not.
+        /// </summary>
+        /// <param name="buffSignatures">The buff's component signatures, in the buff's order.</param>
+        /// <param name="airborneGuid">The GUID of the object the library holds for <see cref="AirborneFeatureGuid"/> (null: none).</param>
+        /// <param name="airborneIsExactFeature">Whether that object's runtime type is exactly the game's BlueprintFeature.</param>
+        /// <param name="airborneSignatures">That object's component signatures, in order.</param>
+        /// <param name="suffixSameObjects">Per appended component: whether it is the very object Airborne holds at that position.</param>
+        /// <param name="addFlyingAssembly">The assembly name of the appended AddFlying component's type (null: none).</param>
+        public static string CallOfTheWildStructure(IList<string> buffSignatures, string airborneGuid, bool airborneIsExactFeature, IList<string> airborneSignatures,
+            IList<bool> suffixSameObjects, string addFlyingAssembly)
+        {
+            int appended = CallOfTheWildAirborneComponents;
+            int retained = CallOfTheWildWingsGraph.Count - appended;
+            if (buffSignatures == null || buffSignatures.Count != CallOfTheWildWingsGraph.Count) return "the buff does not have Call of the Wild's " + CallOfTheWildWingsGraph.Count + " components";
+            for (int i = 0; i < retained; i++)
+            {
+                if (!string.Equals(buffSignatures[i], CallOfTheWildWingsGraph[i], StringComparison.Ordinal)) return "its first components are not the two retained vanilla immunities";
+            }
+
+            if (!string.Equals(airborneGuid, AirborneFeatureGuid, StringComparison.OrdinalIgnoreCase) || !airborneIsExactFeature) return "the installed Airborne feature is not the game's feature under its GUID";
+            if (airborneSignatures == null || airborneSignatures.Count != appended) return "the installed Airborne feature does not have Call of the Wild's " + appended + " components";
+            for (int i = 0; i < appended; i++)
+            {
+                if (!string.Equals(airborneSignatures[i], CallOfTheWildWingsGraph[retained + i], StringComparison.Ordinal)) return "the installed Airborne feature's components are not Call of the Wild's";
+                if (!string.Equals(buffSignatures[retained + i], airborneSignatures[i], StringComparison.Ordinal)) return "its appended components are not the Airborne feature's, in order";
+            }
+
+            if (suffixSameObjects == null || suffixSameObjects.Count != appended || suffixSameObjects.Any(same => !same)) return "its appended components are not the installed Airborne feature's own objects";
+            if (addFlyingAssembly != "CallOfTheWild") return "its AddFlying component is not Call of the Wild's";
+            return null;
+        }
+
         private static readonly ReadOnlyCollection<FlightSource> supported = new ReadOnlyCollection<FlightSource>(wings);
 
         /// <summary>The recognized sources, the Wings family of the installed game (a read-only view; the list cannot be changed).</summary>
@@ -88,11 +182,20 @@ namespace KingmakerFlight.Core
             if (resolvedType != "BlueprintBuff") return expected.BuffName + " resolves to a " + resolvedType + ", not a buff";
             if (!string.Equals(resolvedName, expected.BuffName, StringComparison.Ordinal)) return expected.BuffGuid + " is named " + resolvedName + ", not " + expected.BuffName;
             if (componentSignatures == null) return expected.BuffName + ": its components could not be read";
-            List<string> missing = WingsGraph.Where(s => !componentSignatures.Contains(s)).ToList();
-            List<string> extra = componentSignatures.Where(s => !WingsGraph.Contains(s)).ToList();
-            if (missing.Count == 0 && extra.Count == 0 && componentSignatures.Count == WingsGraph.Count) return null;
-            return expected.BuffName + ": component graph differs (missing: " + (missing.Count == 0 ? "none" : string.Join(", ", missing))
-                + "; unexpected: " + (extra.Count == 0 ? "none" : string.Join(", ", extra)) + ")";
+            if (VariantOf(componentSignatures) != null) return null;
+            // Reported against the vanilla graph, counting duplicates (a repeated component is a difference too).
+            List<string> missing = MultisetMinus(WingsGraph, componentSignatures);
+            List<string> extra = MultisetMinus(componentSignatures, WingsGraph);
+            return expected.BuffName + ": component graph matches no verified variant (" + string.Join(", ", variants.Select(v => v.Key).ToArray())
+                + "); against vanilla, missing: " + (missing.Count == 0 ? "none" : string.Join(", ", missing))
+                + "; unexpected: " + (extra.Count == 0 ? "none" : string.Join(", ", extra));
+        }
+
+        private static List<string> MultisetMinus(IEnumerable<string> from, IEnumerable<string> remove)
+        {
+            List<string> left = from.ToList();
+            foreach (string item in remove) left.Remove(item);
+            return left;
         }
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Classes;
 using Kingmaker.Blueprints.Facts;
 using Kingmaker.Designers.Mechanics.Facts;
 using Kingmaker.EntitySystem.Entities;
@@ -15,15 +16,19 @@ namespace KingmakerFlight.Native
     /// <summary>
     /// Resolves the recognized flight sources (<see cref="FlightSources"/>) against the installed blueprint library. Nothing
     /// is cached as authority: every readiness query re-resolves all 14 sources (GUID → the library's current object, the
-    /// expected buff name, the exact Wings graph with the exact vanilla component types), so a lookup that failed once is
-    /// retried and a blueprint changed later stops counting. A unit's active source is a buff on it whose blueprint is, at
-    /// that moment, the library's object for a recognized GUID (reference identity), with the exact graph, active and not
-    /// suppressed. Partial resolution is explicit: a source that does not match is never recognized, and readiness needs
-    /// all 14.
+    /// expected buff name and exact vanilla buff type, and one verified Wings graph with the exact component types), so a
+    /// lookup that failed once is retried and a blueprint changed later stops counting. A unit's active source is a buff on
+    /// it whose blueprint is, at that moment, the library's object for a recognized GUID (reference identity), with a
+    /// verified graph, active and not suppressed. Each source is decided alone: one that does not match is never recognized
+    /// and never affects another (readiness means the pass completed; <see cref="RecognizedCount"/> says how many matched).
     /// </summary>
     internal static class FlightSourceRegistry
     {
+        /// <summary>Whether the last resolution pass completed against a loaded library (each source has its own verdict).</summary>
         public static bool Ready { get; private set; }
+
+        /// <summary>How many of the recognized sources matched in the last resolution.</summary>
+        public static int RecognizedCount { get; private set; }
 
         public static string Status { get; private set; } = "not resolved yet";
 
@@ -32,15 +37,21 @@ namespace KingmakerFlight.Native
         /// <summary>One line per recognized source from the last resolution: "guid|name|signatures(;)|verdict" (a copy).</summary>
         public static string[] Report => (string[])report.Clone();
 
-        /// <summary>Re-resolves every recognized source; true when all of them matched exactly now.</summary>
+        /// <summary>
+        /// Re-resolves every recognized source; true when the pass completed against the loaded library. Sources that do not
+        /// match are listed in <see cref="Status"/> and are not recognized; the others still are.
+        /// </summary>
         public static bool Resolve()
         {
             if (ResourcesLibrary.LibraryObject == null)
             {
                 Ready = false;
+                RecognizedCount = 0;
                 Status = "not resolved yet: the blueprint library is not loaded";
                 return false;
             }
+
+            var variantCounts = new SortedDictionary<string, int>(StringComparer.Ordinal);
 
             var problems = new List<string>();
             var report = new List<string>();
@@ -56,6 +67,11 @@ namespace KingmakerFlight.Native
                     var buff = blueprint as BlueprintBuff;
                     signatures = buff == null ? null : Signatures(buff);
                     problem = Identify(source, blueprint, signatures);
+                    if (problem == null)
+                    {
+                        string variant = FlightSources.VariantOf(signatures);
+                        variantCounts[variant] = variantCounts.TryGetValue(variant, out int n) ? n + 1 : 1;
+                    }
                 }
                 catch (Exception exception)
                 {
@@ -68,14 +84,20 @@ namespace KingmakerFlight.Native
 
             // Published only after the whole pass.
             FlightSourceRegistry.report = report.ToArray();
-            Ready = problems.Count == 0;
-            Status = Ready ? "resolved " + report.Count + " Wings sources by identity and exact graph" : "not ready: " + string.Join("; ", problems.ToArray());
+            Ready = true;
+            RecognizedCount = report.Count - problems.Count;
+            string graphs = string.Join(", ", variantCounts.Select(v => v.Value + " " + v.Key).ToArray());
+            Status = "recognized " + RecognizedCount + " of " + report.Count + " Wings sources by identity and verified graph"
+                + (graphs.Length == 0 ? "" : " (" + graphs + ")")
+                + (problems.Count == 0 ? "" : "; not recognized: " + string.Join("; ", problems.ToArray()));
             return Ready;
         }
 
         /// <summary>
-        /// The one identity rule both readiness and active-source detection use: the blueprint the library holds for the
-        /// source's GUID must itself carry that GUID, be a buff of the expected name, and have exactly the Wings graph.
+        /// The one identity rule readiness, active-source detection and the source check use: the blueprint the library
+        /// holds for the source's GUID must itself carry that GUID, be a buff of the expected name, and have exactly one
+        /// verified Wings graph; Call of the Wild's graph counts only when its appended components are the installed Airborne
+        /// feature's own objects, in order, with AddFlying from the CallOfTheWild assembly.
         /// </summary>
         private static string Identify(FlightSource source, BlueprintScriptableObject blueprint, List<string> signatures)
         {
@@ -84,7 +106,98 @@ namespace KingmakerFlight.Native
             // Exactly the vanilla buff type: a subclass sharing the short name could behave differently.
             if (blueprint != null && blueprint.GetType() != typeof(BlueprintBuff) && blueprint.GetType().Name == nameof(BlueprintBuff))
                 return source.BuffName + ": the library holds a " + blueprint.GetType().FullName + ", not the game's BlueprintBuff";
-            return FlightSources.Mismatch(source, blueprint?.name, blueprint?.GetType().Name, signatures);
+            string mismatch = FlightSources.Mismatch(source, blueprint?.name, blueprint?.GetType().Name, signatures);
+            if (mismatch != null) return mismatch;
+            if (FlightSources.VariantOf(signatures) == FlightSources.CallOfTheWild) return CallOfTheWildProvenance(source, (BlueprintBuff)blueprint, signatures);
+            return null;
+        }
+
+        /// <summary>Null when the buff has Call of the Wild's structure (FlightSources.CallOfTheWildStructure); otherwise why not.</summary>
+        private static string CallOfTheWildProvenance(FlightSource source, BlueprintBuff buff, List<string> buffSignatures)
+        {
+            BlueprintScriptableObject airborne = ResourcesLibrary.TryGetBlueprint(FlightSources.AirborneFeatureGuid);
+            var feature = airborne as BlueprintFeature;
+            BlueprintComponent[] own = buff.ComponentsArray ?? new BlueprintComponent[0];
+            BlueprintComponent[] appended = feature?.ComponentsArray ?? new BlueprintComponent[0];
+            int count = FlightSources.CallOfTheWildAirborneComponents;
+            var same = new List<bool>();
+            for (int i = 0; i < count; i++)
+            {
+                int index = own.Length - count + i;
+                same.Add(index >= 0 && i < appended.Length && own[index] != null && ReferenceEquals(own[index], appended[i]));
+            }
+
+            // AddFlying must come from the assembly the loader loaded for Call of the Wild itself (by reference), not merely
+            // from an assembly of that name.
+            BlueprintComponent flying = own.FirstOrDefault(c => c != null && c.GetType().FullName == "CallOfTheWild.AddFlying");
+            System.Reflection.Assembly loaded = UnityModManagerNet.UnityModManager.FindMod("CallOfTheWild")?.Assembly;
+            string flyingAssembly = flying == null ? null : loaded != null && ReferenceEquals(flying.GetType().Assembly, loaded) ? "CallOfTheWild" : "another assembly";
+            string problem = FlightSources.CallOfTheWildStructure(buffSignatures, airborne?.AssetGuid, airborne != null && airborne.GetType() == typeof(BlueprintFeature),
+                feature == null ? null : Signatures(feature), same, flyingAssembly);
+            return problem == null ? null : source.BuffName + ": " + problem;
+        }
+
+        /// <summary>
+        /// One line for the player's log when a takeoff is refused for want of a source: each Wings buff on the unit and why
+        /// it does not count (or that it does), or that the unit has none and what its Wings toggle is doing. Read-only.
+        /// </summary>
+        public static string Diagnose(UnitEntityData unit)
+        {
+            if (unit == null) return "no unit";
+            if (ResourcesLibrary.LibraryObject == null) return "the blueprint library is not loaded";
+            var parts = new List<string>();
+            List<Buff> buffs;
+            try { buffs = unit.Descriptor.Buffs.Enumerable.ToList(); }
+            catch (Exception exception)
+            {
+                Fail(exception);
+                return "the unit's buffs could not be read (" + exception.GetType().Name + ")";
+            }
+
+            foreach (Buff buff in buffs)
+            {
+                try
+                {
+                    BlueprintBuff blueprint = buff?.Blueprint;
+                    if (blueprint == null) continue;
+                    FlightSource source = FlightSources.ByBuffGuid(blueprint.AssetGuid);
+                    if (source == null)
+                    {
+                        if (blueprint.name.IndexOf("Wings", StringComparison.OrdinalIgnoreCase) >= 0) parts.Add(blueprint.name + " (" + blueprint.AssetGuid + "): not a recognized flight source");
+                        continue;
+                    }
+
+                    if (!buff.Active) { parts.Add(source.BuffName + ": inactive"); continue; }
+                    if (buff.IsSuppressed) { parts.Add(source.BuffName + ": suppressed"); continue; }
+                    BlueprintScriptableObject current = ResourcesLibrary.TryGetBlueprint(source.BuffGuid);
+                    if (!ReferenceEquals(current, blueprint)) { parts.Add(source.BuffName + ": not the library's object for its GUID"); continue; }
+                    List<string> signatures = Signatures(blueprint);
+                    string problem = Identify(source, current, signatures);
+                    parts.Add(problem ?? source.BuffName + ": recognized (" + FlightSources.VariantOf(signatures) + " graph)");
+                }
+                catch (Exception exception)
+                {
+                    Fail(exception);
+                    parts.Add("a buff could not be read: " + exception.GetType().Name);
+                }
+            }
+
+            if (parts.Count > 0) return string.Join("; ", parts.ToArray());
+            var toggles = new List<string>();
+            try
+            {
+                foreach (var ability in unit.Descriptor.ActivatableAbilities.Enumerable)
+                {
+                    if (FlightSources.Supported.Any(s => s.AbilityGuid != null && string.Equals(s.AbilityGuid, ability.Blueprint.AssetGuid, StringComparison.OrdinalIgnoreCase)))
+                        toggles.Add(ability.Blueprint.name + (ability.IsOn ? " is on" : " is off"));
+                }
+            }
+            catch (Exception exception)
+            {
+                Fail(exception);
+            }
+
+            return "no Wings buff on the unit" + (toggles.Count == 0 ? " and no Wings ability" : " (" + string.Join(", ", toggles.ToArray()) + ")");
         }
 
         /// <summary>Lookup or component-read failures while checking a unit's buffs (each candidate fails alone).</summary>
@@ -185,8 +298,8 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>
-        /// One signature per component, in the form <see cref="FlightSources.WingsGraph"/> lists. The three vanilla
-        /// components count only with their exact runtime type: a subclass (which could override their behaviour) or any
+        /// One signature per component, in the form <see cref="FlightSources.Variants"/> list. The vanilla components
+        /// count only with their exact runtime type: a subclass (which could override their behaviour) or any
         /// other component yields its own full type name, which no graph accepts.
         /// </summary>
         internal static List<string> Signatures(BlueprintUnitFact fact)
@@ -219,6 +332,15 @@ namespace KingmakerFlight.Native
                     var descriptor = (BuffDescriptorImmunity)component;
                     list.Add("BuffDescriptorImmunity:" + descriptor.Descriptor.Value + ":" + (descriptor.CheckFact ? "fact-check" : "no-fact-check")
                         + ":" + (descriptor.IgnoreFeature == null ? "no-ignore-feature" : "ignore-feature"));
+                }
+                else if (type == typeof(SpellImmunityToSpellDescriptor))
+                {
+                    var immunity = (SpellImmunityToSpellDescriptor)component;
+                    list.Add("SpellImmunityToSpellDescriptor:" + immunity.Descriptor.Value + ":" + (immunity.CasterIgnoreImmunityFact == null ? "no-caster-ignore-fact" : "caster-ignore-fact"));
+                }
+                else if (type == typeof(ManeuverImmunity))
+                {
+                    list.Add("ManeuverImmunity:" + ((ManeuverImmunity)component).Type);
                 }
                 else
                 {

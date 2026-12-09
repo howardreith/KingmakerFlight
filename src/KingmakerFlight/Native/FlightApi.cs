@@ -137,8 +137,9 @@ namespace KingmakerFlight.Native
             : null;
 
         /// <summary>
-        /// Whether every recognized flight source (the installed Wings buffs, see FlightSources) resolved by identity and
-        /// exact component graph. Resolved on first use, once the blueprint library is loaded.
+        /// Whether the recognized flight sources (the installed Wings buffs, see FlightSources) were resolved against the
+        /// loaded blueprint library; each source is recognized or not on its own (see FlightSourcesStatus). Resolved on
+        /// every read, once the library is loaded.
         /// </summary>
         public static bool FlightSourcesReady
         {
@@ -150,6 +151,40 @@ namespace KingmakerFlight.Native
         }
 
         public static string FlightSourcesStatus => FlightSourceRegistry.Status;
+
+        /// <summary>
+        /// Why the unit has or lacks a flight source, in one line: each Wings buff on it with its identity verdict, or that
+        /// it has none (and its Wings toggle's state). Read-only; also logged once per distinct answer when a takeoff is
+        /// refused for want of a source.
+        /// </summary>
+        public static string SourceDiagnosis(UnitEntityData unit)
+        {
+            try { FlightSourceRegistry.Resolve(); }
+            catch (Exception exception) { return "flight sources could not be resolved: " + exception.Message; }
+            return FlightSourceRegistry.Diagnose(unit);
+        }
+
+        // The diagnoses already logged, per unit (each distinct answer once per session; at most 8 kept per unit).
+        private static readonly Dictionary<string, HashSet<string>> loggedDiagnoses = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+
+        /// <summary>After a refusal for want of a source, logs the unit's diagnosis unless that answer was already logged for it.</summary>
+        private static void LogNoSource(UnitEntityData unit, string refusal)
+        {
+            if (unit == null || refusal != FlightControls.NoSource) return;
+            try
+            {
+                // The registry was resolved by the refused command's own source lookup: the per-unit diagnosis only.
+                string diagnosis = FlightSourceRegistry.Diagnose(unit);
+                if (!loggedDiagnoses.TryGetValue(unit.UniqueId, out HashSet<string> logged)) loggedDiagnoses[unit.UniqueId] = logged = new HashSet<string>(StringComparer.Ordinal);
+                if (logged.Contains(diagnosis) || logged.Count >= 8) return;
+                logged.Add(diagnosis);
+                Main.Log(unit.CharacterName + ": no flight source: " + diagnosis);
+            }
+            catch (Exception exception)
+            {
+                Main.Log("Flight source diagnosis failed: " + exception.Message);
+            }
+        }
 
         /// <summary>The last resolution, one line per recognized source: "guid|name|signatures(;)|verdict".</summary>
         public static string[] FlightSourcesReport() => FlightSourceRegistry.Report;
@@ -169,11 +204,13 @@ namespace KingmakerFlight.Native
         public static string ActiveFlightSourceObservation(UnitEntityData unit)
         {
             if (unit == null) return "lookup failed";
-            if (!FlightSourcesReady) return "lookup failed"; // without resolved sources nothing was searched
+            if (!FlightSourcesReady) return "lookup failed"; // without a completed resolution nothing was searched
             int failuresBefore = FlightSourceRegistry.CandidateFailures;
             string name = FlightSourceRegistry.ActiveSource(unit)?.Blueprint.name;
-            if (FlightSourceRegistry.CandidateFailures != failuresBefore) return "lookup failed";
-            return name ?? "none";
+            // A source found is the answer even if another candidate could not be read (takeoff uses it); a failure is only
+            // reported when nothing was found.
+            if (name != null) return name;
+            return FlightSourceRegistry.CandidateFailures != failuresBefore ? "lookup failed" : "none";
         }
 
         /// <summary>Whether the ground-hazard guard is installed (see GroundHazardGuard).</summary>
@@ -209,7 +246,11 @@ namespace KingmakerFlight.Native
                     if (unavailable != null) return unavailable;
                     if (unit == null) return "no unit";
                     string source = FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit));
-                    if (source == null && !AllowUnsourcedFlight) return FlightControls.NoSource;
+                    if (source == null && !AllowUnsourcedFlight)
+                    {
+                        LogNoSource(unit, FlightControls.NoSource);
+                        return FlightControls.NoSource;
+                    }
                     return CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude,
                         () => !Active || !ReferenceEquals(controller, Controller) ? "flight was disabled while the takeoff was prepared"
                             : controller.TryTakeOff(new UnitFlightBody(unit), altitude, source), out float _);
@@ -448,7 +489,9 @@ namespace KingmakerFlight.Native
                     FlightControls controls = Controls;
                     ControlContext context = Context(unit);
                     if (!Active || !ReferenceEquals(controls, Controls)) return new ControlResult(action, "flight was disabled while the command was prepared", null);
-                    return run(controls, unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), context);
+                    ControlResult result = run(controls, unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), context);
+                    if (!result.Accepted) LogNoSource(unit, result.Refusal);
+                    return result;
                 }
                 finally
                 {
