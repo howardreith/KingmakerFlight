@@ -1054,7 +1054,20 @@ namespace KingmakerFlight.RuntimeHarness
             around["fromGapStartPoint"] = (GroundOf(a) - terrain.Start).To2D().magnitude;
             // The route as the product previews it (the budget set generously first), then exactly the quote left.
             SetRemainingMetres(a, turn, 12f);
+            yield return Seconds(0.3f);
             yield return AimTo(a, point, 13f, around, "routeOnly");
+            // In run 20261209T202734Z this first preview showed "no route" straight after the movement left was raised, and
+            // the next preview found the 5.0 m route. The route is asked for once more if it is not there, and that is
+            // recorded.
+            around["routeOnlyRetried"] = false;
+            if (!product.AimRouteMetres.HasValue)
+            {
+                around["routeOnlyRetried"] = true;
+                yield return ReleaseAim();
+                yield return Seconds(0.5f);
+                yield return AimTo(a, point, 13f, around, "routeOnlySecondLook");
+            }
+
             float metres = product.AimRouteMetres ?? 0f;
             yield return ReleaseAim();
             float? from = product.OwnedAltitude(a);
