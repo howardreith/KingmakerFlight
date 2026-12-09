@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace KingmakerFlight.Core
 {
@@ -58,6 +59,62 @@ namespace KingmakerFlight.Core
             int steps = magnitude <= DeadZonePixels ? 0 : (int)Math.Floor((magnitude - DeadZonePixels) / PixelsPerMetre) + 1;
             float target = startHeight + Math.Sign(deltaPixels) * steps;
             return Math.Max(limits.Minimum, Math.Min(limits.Maximum, target));
+        }
+    }
+
+    /// <summary>A point of a route, with no game types.</summary>
+    public struct RoutePoint
+    {
+        public float X, Y, Z;
+
+        public RoutePoint(float x, float y, float z)
+        {
+            X = x;
+            Y = y;
+            Z = z;
+        }
+    }
+
+    /// <summary>
+    /// Whether a finished route search is the route to the pinned destination, and the route as it is then shown,
+    /// compared at the click and flown. The destination is one navmesh node, chosen once when the point was pinned. The
+    /// path must end on that node: either the search's own end node is that node, or the path's last point lies on that
+    /// node's own surface (a point on an edge or corner it shares with a neighbour). Nothing else is looked up for any
+    /// point of the route: on stacked floors or overlapping graphs a node found under or over a point could be another
+    /// floor's, so the pathfinder's own points are kept as they are, and only the last is set to the pinned point.
+    /// </summary>
+    public static class AimRoute
+    {
+        public const string NoRoute = "no route to that point";
+
+        /// <summary>The path's last point must be within this horizontal distance of the pinned point (metres).</summary>
+        public const float EndTolerance = 0.3f;
+
+        /// <summary>A last point this close (in three dimensions, metres) to the destination node's own surface lies on it.</summary>
+        public const float OnNodeTolerance = 0.05f;
+
+        /// <param name="complete">The search finished with a complete path and no error.</param>
+        /// <param name="path">The pathfinder's own points.</param>
+        /// <param name="terminalNode">The node the search itself ended on, or null when the path does not say.</param>
+        /// <param name="destinationNode">The node the pinned point was snapped to.</param>
+        /// <param name="endToDestinationNode">The distance, in three dimensions, from the path's last point to the destination
+        /// node's own surface; float.MaxValue when it cannot be measured.</param>
+        /// <param name="destination">The pinned point.</param>
+        /// <param name="route">The accepted route, or null.</param>
+        /// <returns>Null when the route is accepted, else the refusal.</returns>
+        public static string Accept(bool complete, IList<RoutePoint> path, object terminalNode, object destinationNode, float endToDestinationNode,
+            RoutePoint destination, out List<RoutePoint> route)
+        {
+            route = null;
+            if (!complete || path == null || path.Count < 2 || destinationNode == null) return NoRoute;
+            bool endsOnDestinationNode = ReferenceEquals(terminalNode, destinationNode) || endToDestinationNode <= OnNodeTolerance;
+            if (!endsOnDestinationNode) return NoRoute;
+            RoutePoint end = path[path.Count - 1];
+            double dx = end.X - destination.X, dz = end.Z - destination.Z;
+            if (Math.Sqrt(dx * dx + dz * dz) > EndTolerance) return NoRoute;
+            route = new List<RoutePoint>(path);
+            route[route.Count - 1] = destination;
+            return null;
         }
     }
 

@@ -49,6 +49,7 @@ namespace KingmakerFlight.Native
             {
                 Controller = new FlightController(limits);
                 Controller.Changed += Record;
+                Controller.Changed += EndOrdersOnRelease;
                 Controller.SourceStillActive = (body, source) => body is UnitFlightBody unit && FlightSourceRegistry.IsActive(unit.Unit, source);
                 Controls = new FlightControls(Controller, takeoffAltitude, step);
             }
@@ -100,6 +101,7 @@ namespace KingmakerFlight.Native
             FlightPanel.Destroy();
             if (host != null) UnityEngine.Object.Destroy(host.gameObject);
             host = null;
+            if (Controller != null) Controller.Changed -= EndOrdersOnRelease;
             if (Controller != null) Controller.Changed -= Record;
             Controller = null;
             Controls = null;
@@ -827,6 +829,61 @@ namespace KingmakerFlight.Native
                 Main.Log("Flight source check failed: " + exception.Message);
             }
         }
+
+        // Every release of a flight, whatever its reason, ends that unit's flight order in the same call (FlightAim.EndFor):
+        // nothing of the order waits for a later frame's poll.
+        private static void EndOrdersOnRelease(FlightEvent change)
+        {
+            if (change == null || (change.Kind != "released" && change.Kind != "release-pending")) return;
+            try
+            {
+                string why = change.Detail ?? "released";
+                int cut = why.IndexOf(';');
+                FlightAim.EndFor(change.UnitId, cut > 0 ? why.Substring(0, cut) : why);
+            }
+            catch (Exception exception)
+            {
+                Main.Log("Flight aim could not end an order at its flight's release: " + exception.Message);
+            }
+        }
+
+        /// <summary>
+        /// The area is unloading. Every flight order and every hold on input ends here, inside the unload itself, and only
+        /// then are the flyers released: no later frame is relied on (the units, their commands and the navmesh may be gone
+        /// before one comes, and Flight's host and preview outlive the scene).
+        /// </summary>
+        internal static int OnAreaBeginUnloading()
+        {
+            try { FlightAim.Reset(); }
+            catch (Exception exception) { Main.Log("Flight aim could not reset at the area unload: " + exception.Message); }
+            try { WingsActionBar.CancelAll(); }
+            catch (Exception exception) { Main.Log("Wings action could not cancel at the area unload: " + exception.Message); }
+            try { GamepadFlightInput.Close("The area is unloading", finishRelease: true); }
+            catch (Exception exception) { Main.Log("Gamepad flight mode could not close at the area unload: " + exception.Message); }
+            try { FlightPanel.Hide(); }
+            catch (Exception exception) { Main.Log("The flight panel could not hide at the area unload: " + exception.Message); }
+            int pending = ReleaseAll(ReleaseReason.AreaUnloading);
+            AreaUnloadsHandled++;
+            try
+            {
+                LastAreaUnload = "frame=" + Time.frameCount + " aim=" + (FlightAim.Current != null) + " legs=" + FlightAim.LegCount + " unfinishedMoves=" + FlightAim.UnfinishedMoves
+                    + " capturing=" + FlightAim.Capturing + " releasesPending=" + pending;
+            }
+            catch (Exception exception)
+            {
+                LastAreaUnload = "state unreadable: " + exception.Message;
+            }
+
+            return pending;
+        }
+
+        /// <summary>Area unloads handled since load, and Flight's own state as it left the last one (read inside the unload).</summary>
+        public static int AreaUnloadsHandled { get; private set; }
+
+        public static string LastAreaUnload { get; private set; }
+
+        /// <summary>Flight orders ended because their unit's flight was released.</summary>
+        public static int AimOrdersEndedByRelease => FlightAim.OrdersEndedByRelease;
 
         internal static int ReleaseAll(ReleaseReason reason)
         {

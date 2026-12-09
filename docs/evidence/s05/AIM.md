@@ -46,6 +46,14 @@ ground order.
 
 ## Native evidence
 
+**Status.** The runs below are on build `e48b46e`. The branch head adds two fixes from the owner's third review of
+2026-12-09 that have passed the offline gate and have not been run natively yet:
+- an accepted route keeps the pathfinder's own points and must end on the destination's own node (no point of it is
+  looked up again);
+- an area unload, and any release of a flight, ends that flight's order in the same call.
+
+This section is updated when those runs are in.
+
 Runs `20261209T174223Z-s05-aim-open` (Flight alone) and `20261209T174705Z-s05-aim-open` (with Call of the Wild
 1.14.4c-2.1) passed all 31 checks, on build `e48b46e`, DLL `c31f2b30…`. The cases of the owner's second review are
 from these two runs. The other figures below are from `160359Z` and `160732Z` on the earlier build `1f207f2`, where

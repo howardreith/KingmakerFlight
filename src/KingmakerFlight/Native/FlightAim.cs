@@ -600,28 +600,51 @@ namespace KingmakerFlight.Native
             if (!state.Waiting) return;
             state.Waiting = false;
             state.Pending = null;
-            Vector3 destination = state.Ground;
-            if (path == null || path.error || path.CompleteState != PathCompleteState.Complete || path.vectorPath == null || path.vectorPath.Count < 2
-                || (path.vectorPath[path.vectorPath.Count - 1] - destination).To2D().magnitude > 0.3f)
+            bool complete = path != null && !path.error && path.CompleteState == PathCompleteState.Complete && path.vectorPath != null && path.vectorPath.Count >= 2;
+            // Reachable at all: the pinned point's own navmesh node is in the flyer's graph and connected region (the game's
+            // flood-filled regions). The search's own answer is not enough: in turn-based combat it drew a straight route to
+            // a triangle cut off from all its neighbours (runs 20261209T141653Z and 142357Z).
+            if (!complete || !SameRegion(state.Unit, state.GroundNode))
             {
-                state.RouteProblem = "no route to that point";
+                LastTerminalCheck = complete ? "region differs" : "search not complete";
+                state.RouteProblem = AimRoute.NoRoute;
                 return;
             }
 
-            // Reachable at all: the pinned point's navmesh node is in the flyer's own graph and connected region (the
-            // game's flood-filled regions). The search's own answer is not enough: in turn-based combat it drew a straight
-            // route to a triangle cut off from all its neighbours (runs 20261209T141653Z and 142357Z).
-            if (!SameRegion(state.Unit, state.GroundNode))
+            // The path must end on the destination's own node (AimRoute): the search's end node, or failing that the last
+            // point lying on that node's own surface. No point of the route is looked up again: the pathfinder's points are
+            // kept, and the last is the pinned point.
+            GraphNode terminal = (path as ABPath)?.endNode ?? (path.path != null && path.path.Count > 0 ? path.path[path.path.Count - 1] : null);
+            Vector3 last = path.vectorPath[path.vectorPath.Count - 1];
+            float onNode = float.MaxValue;
+            try
             {
-                state.RouteProblem = "no route to that point";
+                if (state.GroundNode is MeshNode mesh) onNode = (mesh.ClosestPointOnNode(last) - last).magnitude;
+            }
+            catch (Exception)
+            {
+                onNode = float.MaxValue;
+            }
+
+            LastTerminalCheck = path.GetType().Name + " end node " + (terminal == null ? "unknown" : ReferenceEquals(terminal, state.GroundNode) ? "is the destination's" : "is another node")
+                + ", last point " + (onNode == float.MaxValue ? "unmeasured" : onNode.ToString("0.000") + " m") + " from the destination node";
+            var points = new List<RoutePoint>(path.vectorPath.Count);
+            foreach (Vector3 point in path.vectorPath) points.Add(new RoutePoint(point.x, point.y, point.z));
+            string problem = AimRoute.Accept(true, points, terminal, state.GroundNode, onNode, new RoutePoint(state.Ground.x, state.Ground.y, state.Ground.z), out List<RoutePoint> accepted);
+            if (problem != null)
+            {
+                state.RouteProblem = problem;
                 return;
             }
 
-            // The route on the navmesh, as it is drawn, quoted, compared at the click and submitted.
-            state.Route = path.vectorPath.Select(p => ObstacleAnalyzer.GetNearestNode(p).clampedPosition).ToList();
+            // The route as it is drawn, quoted, compared at the click and submitted.
+            state.Route = accepted.Select(point => new Vector3(point.X, point.Y, point.Z)).ToList();
             state.RouteMetres = Length(state.Route);
             state.RouteProblem = null;
         }
+
+        /// <summary>How the last finished search was judged against the destination's own node (diagnostics).</summary>
+        public static string LastTerminalCheck { get; private set; }
 
         // Whether the destination's own navmesh node (the one its point was snapped to) and the node under the unit are in
         // one graph and one connected region. No other node stands in for the destination's: one looked up under or over
@@ -786,7 +809,7 @@ namespace KingmakerFlight.Native
                 Path p = state.Pending;
                 return "request=" + state.RouteRequest + " waiting=" + state.Waiting + " problem=" + (state.RouteProblem ?? "none")
                     + (p == null ? " pending=none" : " pending=" + p.CompleteState + " error=" + p.error + " log=" + (p.errorLog ?? ""))
-                    + " callbacks=" + routeCallbacks + " discarded=" + routeCallbacksDiscarded;
+                    + " callbacks=" + routeCallbacks + " discarded=" + routeCallbacksDiscarded + " | " + (LastTerminalCheck ?? "no search judged");
             }
         }
 
@@ -1214,6 +1237,34 @@ namespace KingmakerFlight.Native
             FlightInput.ShowMessage((unit?.CharacterName ?? "Flight") + ": " + text);
         }
 
+        /// <summary>
+        /// A unit's flight is being released, for whatever reason (a landing, real-time combat starting or the combat mode
+        /// changing, a lost source, another writer, the area unloading): its flight order ends here, in the same call, not
+        /// on a later frame. Its pending leg is dropped with its unfinished native move stopped, and an aim for that unit
+        /// (its preview, a click waiting for its route) is cleared.
+        /// </summary>
+        internal static void EndFor(string unitId, string why)
+        {
+            if (unitId == null) return;
+            if (legs.TryGetValue(unitId, out PendingLeg pending))
+            {
+                legs.Remove(unitId);
+                Abandon(pending);
+                OrdersEndedByRelease++;
+                Report(pending.Unit, pending.Sequence, "the flight ended (" + (why ?? "released") + "); " + Rest(pending) + ".");
+            }
+
+            if (aim != null && aim.Unit != null && aim.Unit.UniqueId == unitId) Clear("flight order cancelled: the flight ended");
+        }
+
+        /// <summary>Orders ended because their unit's flight was released.</summary>
+        public static int OrdersEndedByRelease { get; private set; }
+
+        /// <summary>Pending legs, and Flight's native moves not yet finished (diagnostics).</summary>
+        public static int LegCount => legs.Count;
+
+        public static int UnfinishedMoves => issued.Count(m => m != null && !m.IsFinished);
+
         /// <summary>Whether a later leg (the move after a climb, or the descent after a move) is still to be made.</summary>
         public static bool DescentPending => legs.Count > 0;
 
@@ -1250,7 +1301,8 @@ namespace KingmakerFlight.Native
             legs.Clear();
             holdUntilRelease = false;
             admitted = false;
-            lastModifier = false;
+            // A Shift still down after this starts nothing: only a new press does.
+            lastModifier = true;
             injected = null;
             DestroyPreview();
         }

@@ -114,7 +114,7 @@ namespace KingmakerFlight
             /// <summary>Switching to real time during combat lands every flyer.</summary>
             public void HandleTurnBasedModeStateChanged(bool enabled) => FlightApi.OnCombatModeChanged(enabled);
 
-            public void OnAreaBeginUnloading() => FlightApi.ReleaseAll(ReleaseReason.AreaUnloading);
+            public void OnAreaBeginUnloading() => FlightApi.OnAreaBeginUnloading();
 
             public void OnAreaDidLoad()
             {

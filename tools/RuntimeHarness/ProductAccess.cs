@@ -312,6 +312,12 @@ namespace KingmakerFlight.RuntimeHarness
 
         public int AimMovesStoppedWithTheirOrder => (int)api.GetProperty("AimMovesStoppedWithTheirOrder").GetValue(null, null);
 
+        public int AimOrdersEndedByRelease => (int)api.GetProperty("AimOrdersEndedByRelease").GetValue(null, null);
+
+        public int AreaUnloadsHandled => (int)api.GetProperty("AreaUnloadsHandled").GetValue(null, null);
+
+        public string LastAreaUnload => (string)api.GetProperty("LastAreaUnload").GetValue(null, null);
+
         public float? AimOffset => (float?)api.GetProperty("AimOffset").GetValue(null, null);
 
         public float[] AimLabelRect => (float[])api.GetProperty("AimLabelRect").GetValue(null, null);

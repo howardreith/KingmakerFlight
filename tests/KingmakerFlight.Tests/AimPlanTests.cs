@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using KingmakerFlight.Core;
 
 namespace KingmakerFlight.Tests
@@ -72,6 +74,52 @@ namespace KingmakerFlight.Tests
             AimQuote quote = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.OutOfCombat, false, 0f, AimPlan.Busy);
             Assert.True(!quote.Allowed && quote.Refusal == AimPlan.Busy, "the previous order refuses the new one");
             Assert.True(AimPlan.Label(quote).Contains("refused") && AimPlan.Label(quote).Contains("still being carried out"), "the label says so before the click: " + AimPlan.Label(quote));
+        }
+
+        // Two navmesh nodes one above the other: the destination is the lower floor's node; the upper floor's node is
+        // connected to the flyer.
+        private static readonly object LowerFloorNode = new object(), UpperFloorNode = new object();
+        private static readonly RoutePoint Pinned = new RoutePoint(10f, 0f, 4f);
+
+        private static List<RoutePoint> PathEndingAt(float y) => new List<RoutePoint>
+        {
+            new RoutePoint(0f, y, 0f), new RoutePoint(5f, y, 1f), new RoutePoint(10f, y, 4f),
+        };
+
+        public static void ARouteMustEndOnTheDestinationsOwnNodeNotOnOneAboveOrBelowIt()
+        {
+            // The search ended on the upper floor, 4 m straight above the pinned point: horizontally it is exactly there.
+            string refusal = AimRoute.Accept(true, PathEndingAt(4f), UpperFloorNode, LowerFloorNode, 4f, Pinned, out List<RoutePoint> route);
+            Assert.Equal(AimRoute.NoRoute, refusal, "a path ending on the floor above is not the route to the pinned point");
+            Assert.True(route == null, "and no route is produced");
+            // A resolver that looks the end point up without regard to floor would prefer the upper node (it is the one the
+            // path ends on); the decision does not consult one, so it cannot be led to the wrong node.
+            Func<RoutePoint, object> unrestrictedNearest = point => UpperFloorNode;
+            Assert.True(!ReferenceEquals(unrestrictedNearest(Pinned), LowerFloorNode), "the unrestricted lookup prefers the wrong node here");
+            // The search's end node unknown, and the last point 4 m off the destination node's surface: still refused.
+            Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(true, PathEndingAt(4f), null, LowerFloorNode, 4f, Pinned, out route), "an unknown end node far from the destination's surface");
+        }
+
+        public static void AnAcceptedRouteKeepsThePathfindersPointsAndEndsAtThePinnedPoint()
+        {
+            List<RoutePoint> path = PathEndingAt(0.02f);
+            string refusal = AimRoute.Accept(true, path, LowerFloorNode, LowerFloorNode, 0.02f, Pinned, out List<RoutePoint> route);
+            Assert.Null(refusal, "the search ended on the destination's own node");
+            Assert.Equal(3, route.Count, "every point of the path is kept");
+            Assert.True(route[0].X == 0f && route[0].Y == 0.02f && route[1].X == 5f && route[1].Y == 0.02f && route[1].Z == 1f, "the pathfinder's own points, not looked up again");
+            Assert.True(route[2].X == Pinned.X && route[2].Y == Pinned.Y && route[2].Z == Pinned.Z, "the last point is the pinned point itself");
+            // The end node unknown, but the last point lies on the destination node's own surface (a shared edge or corner).
+            Assert.Null(AimRoute.Accept(true, PathEndingAt(0f), null, LowerFloorNode, 0f, Pinned, out route), "a last point on the destination node itself");
+            Assert.Null(AimRoute.Accept(true, PathEndingAt(0f), UpperFloorNode, LowerFloorNode, 0.03f, Pinned, out route), "another node's name, the same place on the destination node");
+        }
+
+        public static void AnIncompleteOrMisplacedPathIsNoRoute()
+        {
+            Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(false, PathEndingAt(0f), LowerFloorNode, LowerFloorNode, 0f, Pinned, out List<RoutePoint> route), "an incomplete search");
+            Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(true, new List<RoutePoint> { Pinned }, LowerFloorNode, LowerFloorNode, 0f, Pinned, out route), "a path of one point");
+            Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(true, PathEndingAt(0f), LowerFloorNode, null, 0f, Pinned, out route), "no destination node");
+            var elsewhere = new List<RoutePoint> { new RoutePoint(0f, 0f, 0f), new RoutePoint(9.5f, 0f, 4f) };
+            Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(true, elsewhere, LowerFloorNode, LowerFloorNode, 0f, Pinned, out route), "a path that ends half a metre from the pinned point");
         }
 
         public static void TheOwnersExampleQuotesSixMetresAndNeedsAllOfThem()
