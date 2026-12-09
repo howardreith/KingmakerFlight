@@ -1900,7 +1900,7 @@ $script:RequiredChecks = @{
     's05-toolbar-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
-        'toolbar setup: A and B have their Wings icon on the action bar; granting and redrawing took nobody off' = 1
+        'toolbar setup: A and B have their Wings icon on the action bar; granting and redrawing took nobody off; the stack is the one the launcher staged' = 1
         'toolbar: grounded with Wings on, A''s icon is unlit and hovering it offers Take off to 3.0 m' = 1
         'toolbar: a click on A''s Wings icon took A off to 3.0 m and lit the icon' = 1
         'toolbar: the next click landed A, the icon is unlit, and the Wings are still on' = 1

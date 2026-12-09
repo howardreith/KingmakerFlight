@@ -145,7 +145,7 @@ namespace KingmakerFlight.Native
 
         // --- the press gesture ------------------------------------------------------------------------------------------
 
-        // A left press that went down on a Wings slot's button: the button, the pointer, the slot, the character it showed,
+        // A left press that went down on an action bar slot's button: the button, the pointer, the slot, the character it showed,
         // the selection then, whether the selection changed while it was held, and the frame it was released on (-1 while
         // held). Only that gesture's own pointer click on that button consults it; hotkeys never do.
         private sealed class Press
@@ -156,6 +156,7 @@ namespace KingmakerFlight.Native
             public UnitEntityData Unit;
             public string Selection;
             public bool SelectionChanged;
+            public bool PressedOnWings;
             public int ReleasedFrame = -1;
         }
 
@@ -173,9 +174,10 @@ namespace KingmakerFlight.Native
             {
                 if (eventData == null || eventData.button != PointerEventData.InputButton.Left || __instance == null) return;
                 ActionBarSlot slot = __instance.GetComponentInParent<ActionBarSlot>();
-                var bound = slot?.MechanicSlot as MechanicActionBarSlotActivableAbility;
-                press = slot == null || !Handles(bound) ? null
-                    : new Press { Button = __instance.gameObject, PointerId = eventData.pointerId, Slot = slot, Unit = bound.Unit, Selection = SelectionKey() };
+                // Every action bar press is recorded (Codex S05-2 round 3: a press on another ability can end on a Wings slot).
+                press = slot == null ? null
+                    : new Press { Button = __instance.gameObject, PointerId = eventData.pointerId, Slot = slot, Unit = slot.MechanicSlot?.Unit, Selection = SelectionKey(),
+                        PressedOnWings = Handles(slot.MechanicSlot as MechanicActionBarSlotActivableAbility) };
             }
             catch (Exception)
             {
@@ -221,7 +223,10 @@ namespace KingmakerFlight.Native
                 press = null;
                 UnitEntityData shown = current.Slot?.MechanicSlot?.Unit;
                 bool changed = current.SelectionChanged || SelectionKey() != current.Selection || !ReferenceEquals(current.Unit, shown);
-                if (!changed) return true;
+                // Flight's guard covers a gesture that touched a Wings action at either end; any other changed-selection
+                // click is the game's own behaviour.
+                bool wings = current.PressedOnWings || Handles(current.Slot?.MechanicSlot as MechanicActionBarSlotActivableAbility);
+                if (!changed || !wings) return true;
                 HeldSelectionRefusals++;
                 string text = (shown ?? current.Unit)?.CharacterName + ": the selection changed while the Wings button was held; nothing was done. Click it again.";
                 FlightInput.ShowMessage(text);
@@ -491,13 +496,29 @@ namespace KingmakerFlight.Native
         {
             foreach (PendingTakeoff entry in pending.Values.ToList())
             {
-                if (entry.Unit == null || !FlightApi.IsHeldAirborne(entry.Unit)) TurnOff(entry);
+                string key = entry.Unit?.UniqueId ?? "";
+                if (entry.Unit != null && FlightApi.IsHeldAirborne(entry.Unit)) pending.Remove(key);
+                else if (TurnOff(entry)) pending.Remove(key);
+                else entry.RollbackOnly = true; // kept, and retried every frame (RetryRollbacks) until it succeeds
             }
 
-            pending.Clear();
             busyUntil.Clear();
             hovered = null;
             press = null;
+        }
+
+        /// <summary>Whether a rollback of a toggle this action turned on is still to be made (an unload waits for it).</summary>
+        internal static bool RollbackPending => pending.Values.Any(e => e.RollbackOnly);
+
+        /// <summary>While Flight is disabled: retries the rollbacks that failed (no new order is made).</summary>
+        internal static void RetryRollbacks()
+        {
+            foreach (PendingTakeoff entry in pending.Values.ToList())
+            {
+                string key = entry.Unit?.UniqueId ?? "";
+                if (!entry.RollbackOnly) { pending.Remove(key); continue; }
+                if (entry.Unit == null || FlightApi.IsHeldAirborne(entry.Unit) || TurnOff(entry)) pending.Remove(key);
+            }
         }
 
         private static int hintFrame = -1;
@@ -551,8 +572,6 @@ namespace KingmakerFlight.Native
                 style.normal.textColor = Color.white;
             }
 
-            LastDrawnHint = hint;
-            LastDrawnFrame = Time.frameCount;
             var content = new GUIContent("Flight: " + hint);
             float width = 340f;
             float height = style.CalcHeight(content, width) + 6f;
@@ -560,6 +579,11 @@ namespace KingmakerFlight.Native
             float x = Mathf.Clamp(mouse.x - width / 2f, 4f, Screen.width - width - 4f);
             float y = Mathf.Clamp(Screen.height - mouse.y - height - 40f, 4f, Screen.height - height - 4f);
             GUI.Box(new Rect(x, y, width, height), content, style);
+            if (Event.current != null && Event.current.type == EventType.Repaint)
+            {
+                LastDrawnHint = hint;
+                LastDrawnFrame = Time.frameCount;
+            }
         }
     }
 }

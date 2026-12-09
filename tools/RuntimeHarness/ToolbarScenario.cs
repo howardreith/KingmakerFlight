@@ -86,9 +86,10 @@ namespace KingmakerFlight.RuntimeHarness
             setup["aSlotAfterRedraw"] = SlotState(slotA);
             setup["aGroundedAfterRedraw"] = LandedUnit(a);
             setup["bGroundedAfterRedraw"] = LandedUnit(b);
-            bool ready = product.WingsActionReady && wingsA != null && wingsB != null && slotA != null && (bool)setup["aGroundedAfterGrant"] && (bool)setup["bGroundedAfterGrant"]
+            setup["expectedGraph"] = ExpectedGraph(setup);
+            bool ready = (string)setup["expectedGraph"] != null && product.WingsActionReady && wingsA != null && wingsB != null && slotA != null && (bool)setup["aGroundedAfterGrant"] && (bool)setup["bGroundedAfterGrant"]
                 && (bool)setup["aGroundedAfterRedraw"] && (bool)setup["bGroundedAfterRedraw"];
-            Check("toolbar setup: A and B have their Wings icon on the action bar; granting and redrawing took nobody off", ready, setup);
+            Check("toolbar setup: A and B have their Wings icon on the action bar; granting and redrawing took nobody off; the stack is the one the launcher staged", ready, setup);
             if (!ready) yield break;
 
             // 1. Grounded with Wings: unlit, and the hover offers the takeoff.
@@ -252,7 +253,7 @@ namespace KingmakerFlight.RuntimeHarness
             combat["takeoffExpectedSeconds"] = 3f / speed;
             combat["altitude"] = product.OwnedAltitude(a);
             Check("toolbar combat: the Wings icon showed the takeoff's cost, took A off to 3.0 m and spent exactly the quoted movement",
-                ((string)hoverPaid["drawn"] ?? "").Contains(expectedTakeoffCost) && Near(product.OwnedAltitude(a), 3f) && Near(before - after, 3f / speed, 0.01f), combat);
+                ((string)hoverPaid["drawn"] ?? "").Contains("take off to 3.0 m") && ((string)hoverPaid["drawn"] ?? "").Contains(expectedTakeoffCost) && Near(product.OwnedAltitude(a), 3f) && Near(before - after, 3f / speed, 0.01f), combat);
 
             // Walk until less than 3 m of movement is left, then try to land.
             var walks = new JArray();
@@ -284,7 +285,7 @@ namespace KingmakerFlight.RuntimeHarness
             combat["remainingAfterRefused"] = turn.GetRemainingTime();
             combat["refusedMessage"] = product.WingsLastClick;
             Check("toolbar combat: with too little movement the Wings icon refused the landing with its reason; height, light and movement unchanged",
-                short_ * speed < 3f && ((string)hoverRefused["drawn"] ?? "").Contains("Refused: not enough movement left") && ((string)combat["refusedMessage"] ?? "").Contains("not enough movement left")
+                short_ * speed < 3f && ((string)hoverRefused["drawn"] ?? "").Contains("land from 3.0 m") && ((string)hoverRefused["drawn"] ?? "").Contains("Refused: not enough movement left") && ((string)combat["refusedMessage"] ?? "").Contains("not enough movement left")
                 && Near(product.OwnedAltitude(a), 3f) && (bool?)combat["afterRefused"]["lit"] == true && (bool?)combat["afterRefused"]["activeMarkShown"] == true && turn.GetRemainingTime() == short_, combat);
 
             yield return EndTurn(turn);
@@ -317,7 +318,7 @@ namespace KingmakerFlight.RuntimeHarness
             combat["afterLanding"] = SlotState(slotA);
             yield return Shot("t03-landed-in-combat");
             Check("toolbar combat: on a fresh turn the Wings icon landed A and spent exactly the quoted movement",
-                ((string)hoverLand["drawn"] ?? "").Contains(expectedLandCost) && (bool)combat["landed"] && (bool?)combat["afterLanding"]["lit"] == false && (bool?)combat["afterLanding"]["activeMarkShown"] == false
+                ((string)hoverLand["drawn"] ?? "").Contains("land from 3.0 m") && ((string)hoverLand["drawn"] ?? "").Contains(expectedLandCost) && (bool)combat["landed"] && (bool?)combat["afterLanding"]["lit"] == false && (bool?)combat["afterLanding"]["activeMarkShown"] == false
                 && Near(landBefore - next.GetRemainingTime(), 3f / landSpeed, 0.01f), combat);
 
             record["clicks"] = new JArray(toolbarClicks);
