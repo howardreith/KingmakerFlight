@@ -383,7 +383,8 @@ namespace KingmakerFlight.Native
             state.Waiting = true;
             Path started = agent.FindPath(destination, path =>
             {
-                if (!ReferenceEquals(aim, state) || state.RouteRequest != request) return;
+                routeCallbacks++;
+                if (!ReferenceEquals(aim, state) || state.RouteRequest != request) { routeCallbacksDiscarded++; return; }
                 state.Waiting = false;
                 state.Pending = null;
                 // Only a complete path that ends at the pinned point is a route; anything else is "no route".
@@ -460,6 +461,22 @@ namespace KingmakerFlight.Native
             public int NotBeforeFrame;
             public int StillFrames;
         }
+
+        /// <summary>The route search's state (diagnostics): request number, waiting, the pending path's pipeline state and error.</summary>
+        public static string RouteState
+        {
+            get
+            {
+                AimState state = aim;
+                if (state == null) return null;
+                Path p = state.Pending;
+                return "request=" + state.RouteRequest + " waiting=" + state.Waiting + " problem=" + (state.RouteProblem ?? "none")
+                    + (p == null ? " pending=none" : " pending=" + p.CompleteState + " error=" + p.error + " log=" + (p.errorLog ?? ""))
+                    + " callbacks=" + routeCallbacks + " discarded=" + routeCallbacksDiscarded;
+            }
+        }
+
+        private static int routeCallbacks, routeCallbacksDiscarded;
 
         /// <summary>The pending leg's last observed state (diagnostics).</summary>
         public static string LegState { get; private set; }

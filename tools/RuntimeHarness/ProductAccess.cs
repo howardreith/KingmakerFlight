@@ -312,6 +312,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string AimLegState => (string)api.GetProperty("AimLegState").GetValue(null, null);
 
+        public string AimRouteState => (string)api.GetProperty("AimRouteState").GetValue(null, null);
+
         public bool AimPreviewDrawn => (bool)api.GetProperty("AimPreviewDrawn").GetValue(null, null);
 
         public float[] AimPreviewRoute => (float[])api.GetProperty("AimPreviewRoute").GetValue(null, null);

@@ -355,6 +355,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["active"] = product.AimActive, ["target"] = product.AimTarget, ["routeMetres"] = product.AimRouteMetres, ["sequence"] = product.AimSequenceName,
                 ["costMetres"] = product.AimCostMetres, ["allowed"] = product.AimAllowed, ["label"] = product.AimLabel, ["capturing"] = product.AimCapturing,
                 ["ground"] = product.AimGround == null ? null : new JArray(product.AimGround),
+                ["routeState"] = product.AimRouteState,
             };
         }
 
