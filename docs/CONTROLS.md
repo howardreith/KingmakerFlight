@@ -29,6 +29,8 @@ character gains Wings.
   - the selection;
   - the button itself (the bar was rearranged under it);
   - what the click would do (a key took the character off meanwhile, so the click would now land);
+  - whether the click was refused (a click the icon showed as refused when you pressed stays refused, even if the
+    reason has gone by the time you let go);
   - the character's height or the cost (a key changed the height meanwhile).
 
   Click again to give the order you mean.

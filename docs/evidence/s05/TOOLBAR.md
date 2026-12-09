@@ -26,6 +26,8 @@ the button was held:
 - the button itself (it now holds anything other than that Wings ability, another ability of the same character
   included);
 - the order (a key took the character off meanwhile, so the click would now land);
+- whether the order was shown as allowed (a press that showed a refusal never carries the order out because the
+  refusal cleared meanwhile: real-time combat ended, or the movement came back);
 - the height or the cost (a key changed the height meanwhile).
 
 A landing by pointer click is ordered from the height the press showed, so the command path's own stale-plan check
@@ -39,9 +41,10 @@ behaviour. Granting the feature, loading and redrawing never take off.
 
 ## Native evidence
 
-Runs `20261209T154521Z-s05-toolbar-open` (Flight alone) and `20261209T161131Z-s05-toolbar-open` (with Call of the Wild
-1.14.4c-2.1) passed all 19 checks on both stacks, on build `051e651`, DLL `9b9dec28…`. Earlier builds passed the checks
+Runs `20261209T173009Z-s05-toolbar-open` (Flight alone) and `20261209T175236Z-s05-toolbar-open` (with Call of the Wild
+1.14.4c-2.1) passed all 20 checks on both stacks, on build `05453d6`, DLL `edd6c217…`. Earlier builds passed the checks
 they had:
+- `051e651` (DLL `9b9dec28…`), the rebound button: `20261209T154521Z` and `161131Z`, 19 of 19 each;
 - `4584e7b` (DLL `45c65635…`), the owner review's finding on the held press: `20261209T134336Z` and `143418Z`, 18 of
   18 each;
 - `ae01682` (DLL `3dbf3700…`): `20261209T003539Z` and `003745Z`.
@@ -71,6 +74,12 @@ passed:
   - each release was refused with "what the Wings button would do changed while it was held; nothing was done. Click
     it again", with no move order and no movement;
   - a fresh, unchanged press then landed A, with the Wings still on.
+- **Held press that showed a refusal (owner review 2, finding 1).** In turn-based combat, flying at 3.0 m with 1.5 m of
+  movement left, the icon showed "Click to land from 3.0 m. Refused: not enough movement left". The button went down;
+  while it was held the turn's movement was raised to 6.0 m (the engine's own movement cooldown, test setup), so the
+  hint read "Click to land from 3.0 m. Costs 9.8 ft of movement; 19.7 ft left this turn". The order, height, charge
+  and cost were the same as at the press. The release did not land: "what the Wings button would do changed while it
+  was held; nothing was done", A stayed at 3.0 m and the movement was unchanged.
 - **Held press, the button rebound.** A press on A's Wings icon; while it was held, the bar position and the physical
   button were given another of A's abilities, with the same selection. The release triggered nothing: "the button
   changed while the Wings button was held; nothing was done", no command started, no toggle changed, A stayed on the
@@ -114,6 +123,9 @@ landing, or land from another height. The key command in the test is Flight's ow
 Codex after the owner review, one medium finding on this PR, answered in `ebf7aa1`: a held Wings press whose button is
 rebound to a non-Wings action dispatched the replacement.
 
+Owner review 2 (2026-12-09), one medium finding on this PR, answered in `05453d6`: a held press that showed a refusal
+could still carry the order out. The press now records whether the order it showed was allowed.
+
 Native findings fixed on the way:
 - the hover patch's parameter name, which made the install fail (`1ae8b05`);
 - the same-frame turn-on takeoff, followed by a second click that landed, fixed by the transition (`82be779`);
@@ -121,6 +133,8 @@ Native findings fixed on the way:
 
 ## Limits
 
+- The refusal that cleared while held was a movement refusal in turn-based combat. Real-time combat ending while the
+  button is held is the same comparison and was not exercised natively.
 - No physical mouse or hotkey press. Hotkeys are expected to reach the same slot click; not observed. The held-press
   cases used the game's UGUI pointer events on the slot's own button and Flight's key command path, not a physical
   Page Up.
