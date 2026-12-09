@@ -1780,6 +1780,31 @@ $script:RequiredChecks = @{
         'ui panel: every panel action reached its own button' = 1
         'ui panel: no panel action dispatched a move order or moved the flyer' = 1
     }
+    's04-gamepad-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'gamepad setup: the game is in gamepad mode with its gameplay input layers loaded' = 1
+        'gamepad: in the game''s gamepad mode the panel shows the selected flyer with its Wings and names the open button' = 1
+        'gamepad: holding the open button opened flight mode, which took the game''s input' = 1
+        'gamepad: D-pad up planned a free takeoff to 3.0 m and Confirm took off to it' = 1
+        'gamepad: Decline cancelled a planned climb, changed nothing, and kept flight mode open' = 1
+        'gamepad: Decline with nothing planned closed flight mode and every button is the game''s again' = 1
+        'gamepad: closing flight mode while the open button is still held keeps Flight''s layer' = 1
+        'gamepad: when the panel goes away while the open button is held' = 1
+        'gamepad: a player''s melee order on a flyer out of height reach is refused with its reason drawn on screen' = 1
+        'gamepad: disabling Flight while the open button is held' = 1
+        'gamepad combat setup: native turn-based combat on the flyer''s turn, at 3.0 m' = 1
+        'gamepad combat: a planned climb beyond the movement left is shown refused with the reason, and Confirm refuses it, spending nothing' = 1
+        'gamepad combat: D-pad down recovered an affordable climb, and Confirm spent exactly the quoted movement' = 1
+        'gamepad combat: the land button, with the landing cost shown, landed the flyer and spent exactly the quoted movement' = 1
+        'gamepad: after landing, Decline closed flight mode and the game''s in-game layer has the input again' = 1
+        'gamepad: every flight action was a gamepad press Flight''s gamepad mode handled from its poll' = 1
+        'gamepad: no gamepad press dispatched a move order or moved the flyer' = 1
+    }
+    's04-gamepad-probe' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'gamepad probe: the input state, Rewired and the gamepad layers were recorded, and the controller mode was restored' = 1
+    }
     's03-hover-unload' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'hover unload setup: the flyer took off on its Wings (override off, flight bound to the Red Wings instance) and the stance is posed' = 1

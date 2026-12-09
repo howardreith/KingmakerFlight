@@ -68,6 +68,10 @@ namespace KingmakerFlight.Native
         internal static int Disable(ReleaseReason reason)
         {
             Active = false;
+            // Closed at the disable itself (Codex gamepad round 4), not on the next frame: a re-enable before that frame
+            // cannot inherit the mode, its layer or a pending hold.
+            try { GamepadFlightInput.Close("Flight was disabled", finishRelease: true); }
+            catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
             return ReleaseAll(reason);
         }
 
@@ -77,6 +81,13 @@ namespace KingmakerFlight.Native
             // Never from inside one of Flight's own operations (another writer's hook): refused until it unwinds.
             if ((Controller != null && Controller.Busy) || commandsPreparing > 0) return false;
             if (ReleaseAll(ReleaseReason.Unloaded) > 0) return false;
+            // A hold of the open button still down keeps its protection (Pro S04-10-F1: a plain close here undid the one a
+            // disable set): the unload is refused until the release hands the input back.
+            try { GamepadFlightInput.Close("Flight was unloaded", finishRelease: true); }
+            catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
+            // Refused while Flight's layer is still on the game's stack (Codex gamepad round 3): the host keeps running and
+            // retries its removal every frame (the disabled path closes the mode), and the unload is asked again.
+            if (GamepadFlightInput.LayerHeld) return false;
             // The stance's own cleanup runs in LateUpdate, which a destroyed host never reaches (and a paused or culled
             // animator need not tick again): restore the still-owned leg rotations and forget every rig now.
             HoverPoseOverlay.RestoreAll();
@@ -285,6 +296,25 @@ namespace KingmakerFlight.Native
         /// A panel button's screen rectangle in pixels, origin at the bottom left: xMin, yMin, xMax, yMax; null when it is
         /// not shown. Names: higher, lower, confirm, cancel, land.
         /// </summary>
+        /// <summary>Whether gamepad flight mode is open.</summary>
+        public static bool GamepadModeOpen => GamepadFlightInput.Mode.IsOpen;
+
+        /// <summary>Whether Flight's gamepad layer is on the game's input stack (an unload is refused while it is).</summary>
+        public static bool GamepadLayerHeld => GamepadFlightInput.LayerHeld;
+
+        /// <summary>Whether the game is in its gamepad mode with its gamepad input present.</summary>
+        public static bool GamepadAvailable => GamepadFlightInput.Available;
+
+        /// <summary>Gamepad presses handled, oldest first ("source: button -> action").</summary>
+        public static string[] GamepadHandled => GamepadFlightInput.Handled.ToArray();
+
+        /// <summary>
+        /// Direct API exercise of one gamepad press (test only, reported apart from real or virtual gamepad input): the same
+        /// handler the gamepad's presses reach. Buttons: Open, DPadUp, DPadDown, Confirm, Decline, Land. Returns the panel
+        /// action taken.
+        /// </summary>
+        public static string GamepadPress(string button) => GamepadFlightInput.Handle((PadButton)Enum.Parse(typeof(PadButton), button), "api").ToString();
+
         /// <summary>
         /// Invokes a panel button's own click handler, as a click on it does (test fallback for a window without the
         /// foreground, where no mouse event is posted). False when the button is not shown or not interactable.
@@ -651,6 +681,10 @@ namespace KingmakerFlight.Native
 
                 if (!Active)
                 {
+                    // Disabled, or an unload waiting on a release (Codex gamepad round 1): the flight mode's input layer
+                    // goes back to the game at once, not on a poll this path never reaches.
+                    try { GamepadFlightInput.Close("Flight was disabled", finishRelease: true); }
+                    catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
                     FlightPanel.Hide();
                     return;
                 }
@@ -659,14 +693,24 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Flight controls failed: " + exception); }
                 try { FlightPanel.Refresh(); }
                 catch (Exception exception) { FlightPanel.Fail(exception); }
+                try { GamepadFlightInput.Poll(); }
+                catch (Exception exception) { Main.Log("Gamepad flight controls failed: " + exception.Message); }
             }
 
-            private void OnDestroy() => FlightPanel.Destroy();
+            private void OnDestroy()
+            {
+                try { GamepadFlightInput.Close("Flight's host was destroyed"); }
+                catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
+                FlightPanel.Destroy();
+            }
 
             private void OnGUI()
             {
                 if (!Active) return;
-                try { FlightInput.Draw(); }
+                // The keyboard readout names keys; in the game's gamepad mode the panel, with its gamepad hints, replaces
+                // it (run 20261208T050233Z showed both), but Flight's messages (an attack refused for height, whoever is
+                // selected) are still drawn (Pro S04-10-F2).
+                try { FlightInput.Draw(keyHints: !GamepadFlightInput.Available); }
                 catch (Exception exception) { Main.Log("Flight readout failed: " + exception.Message); }
             }
         }

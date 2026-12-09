@@ -31,6 +31,29 @@ have so far driven its buttons through their own handlers; a real mouse click on
 follows its normal ground path at its current height, and the game's own destination preview and movement cost apply
 to that path.
 
+## Gamepad
+
+In the game's own gamepad mode (the game's controller setting), the flight panel works from the controller alone.
+
+1. **Select the flyer** with the game's own gamepad controls. The panel appears with the hint "Hold D-pad right: flight
+   controls".
+2. **Open flight mode** by holding D-pad right for half a second. A short tap is still the game's. While flight mode is
+   open, Flight has the D-pad and the face buttons, and the game's own bindings for them stand aside. The game's
+   triggers and its menu button stay the game's.
+3. **Choose a height** with D-pad up and down. The panel shows the order and its cost, or why it would be refused.
+4. **Confirm** with A (Cross) or **cancel** with B (Circle). A refused order stays planned: lower it, or cancel it.
+5. **Land** with Y (Triangle).
+6. **Close flight mode** with B when nothing is planned. Every button is the
+   game's again, so you choose a destination and move with the game's own gamepad controls. A flying character keeps
+   its height along the way.
+
+The panel's last line always says what each button does at that moment.
+
+Flight mode also closes by itself when the panel goes away, when the panel shows another character, and when Flight is
+disabled or unloaded. If D-pad right is still held then, Flight keeps the game's D-pad bindings aside until you let
+go, so that release is not meant to reach the game. In gamepad mode the key readout is not shown, but Flight's messages are: for
+example, why a melee attack on a flyer out of reach was refused.
+
 ## Keys
 
 The keys reach the same controls directly, without a plan:

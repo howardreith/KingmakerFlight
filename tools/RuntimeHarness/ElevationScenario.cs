@@ -164,6 +164,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (request.Scenario == "s04-gamepad-probe")
+            {
+                yield return GamepadProbe(flyer, ally);
+                yield break;
+            }
+
             if (request.Scenario == "s03-source-survey")
             {
                 yield return SourceSurvey(flyer);
@@ -178,6 +184,9 @@ namespace KingmakerFlight.RuntimeHarness
 
             // The "-open" variants run the same scenario in a qualified open area (OpenAreaScenario).
             string scenario = BaseScenario(request.Scenario);
+            // The game's console UI and its gamepad layers load with an area, not on a runtime switch (run
+            // 20261208T034015Z): the gamepad scenario switches to gamepad mode before the area transition.
+            if (scenario == "s04-gamepad") EnterGamepadMode();
             if (IsOpenVariant(request.Scenario))
             {
                 yield return EnterOpenArea(flyer, ally, false);
@@ -206,6 +215,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s04-ui-panel")
             {
                 yield return UiPanel(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s04-gamepad")
+            {
+                yield return GamepadFlight(flyer, ally);
                 yield break;
             }
 

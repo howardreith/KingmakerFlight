@@ -14,6 +14,7 @@
     { "file": "Newtonsoft.Json.dll", "sha256": "3a23988f473e9e8304fbbcfff16872cca919bd1a1f3dee1e374acc1f0cbbbc80" },
     { "file": "UnityEngine.UI.dll", "sha256": "4dee942e8974492511733e5482f89fde39e3964008f072ec9c12d05e40a9080d" },
     { "file": "UnityEngine.UIModule.dll", "sha256": "51b32055e2a03c78d3e7b2d7d8a6425ee80d415c1e07ea0ec7b1dd84eddc9f12" },
-    { "file": "UnityEngine.TextRenderingModule.dll", "sha256": "9ece6f5f1d1221809aeee9c591d67a38d51cde32dc6f525719f2ae2b20bf7fac" }
+    { "file": "UnityEngine.TextRenderingModule.dll", "sha256": "9ece6f5f1d1221809aeee9c591d67a38d51cde32dc6f525719f2ae2b20bf7fac" },
+    { "file": "Rewired_Core.dll", "sha256": "3a149b2cfbbff63e1867b71bb211fcec5081214adefdc5ba05acc9763998e987" }
   ]
 }
