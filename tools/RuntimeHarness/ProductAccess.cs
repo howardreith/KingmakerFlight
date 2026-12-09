@@ -302,6 +302,20 @@ namespace KingmakerFlight.RuntimeHarness
 
         public bool AimDescentPending => (bool)api.GetProperty("AimDescentPending").GetValue(null, null);
 
+        public bool AimCommitPending => (bool)api.GetProperty("AimCommitPending").GetValue(null, null);
+
+        public int AimOrdersSuperseded => (int)api.GetProperty("AimOrdersSuperseded").GetValue(null, null);
+
+        public string AimLastSuperseded => (string)api.GetProperty("AimLastSuperseded").GetValue(null, null);
+
+        public int AimSegmentsIssued => (int)api.GetProperty("AimSegmentsIssued").GetValue(null, null);
+
+        public float? AimOffset => (float?)api.GetProperty("AimOffset").GetValue(null, null);
+
+        public float[] AimLabelRect => (float[])api.GetProperty("AimLabelRect").GetValue(null, null);
+
+        public int AimLabelFrame => (int)api.GetProperty("AimLabelFrame").GetValue(null, null);
+
         public string AimLastOrder => (string)api.GetProperty("AimLastOrder").GetValue(null, null);
 
         public int AimOrdersCommitted => (int)api.GetProperty("AimOrdersCommitted").GetValue(null, null);

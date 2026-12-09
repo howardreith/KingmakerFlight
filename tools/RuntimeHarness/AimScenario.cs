@@ -92,6 +92,7 @@ namespace KingmakerFlight.RuntimeHarness
             var descend = new JObject();
             record["moveDescend"] = descend;
             yield return AimTo(a, p0, -53f, descend);
+            int supersededBeforeDescend = product.AimOrdersSuperseded;
             yield return CommitAim(a, p0, -53f, descend);
             // The descent comes after the move: while A travels (more than 0.3 m from the point) it stays at 5 m.
             float lowestWhileTravelling = float.MaxValue;
@@ -106,10 +107,14 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             descend["legState"] = product.AimLegState;
             descend["lastOrder"] = product.AimLastOrder;
+            // The ordinary arrival: the game's own result for the move (it reports Interrupt for an arrived airborne move),
+            // with nothing else asked of A meanwhile.
+            descend["moveState"] = product.AimLastMoveState;
+            descend["superseded"] = product.AimOrdersSuperseded - supersededBeforeDescend;
             descend["arrived"] = Arrival(a, p0, 3f);
             Check("aim: a move with a descent arrived at the previewed point and then descended to 3.0 m",
                 (string)descend["preview"]["sequence"] == "MoveThenDescend" && (float?)descend["preview"]["target"] == 3f && (bool)descend["arrived"]["atPoint"] && (bool)descend["arrived"]["atHeight"]
-                && Math.Abs(lowestWhileTravelling - 5f) < 0.01f, descend);
+                && Math.Abs(lowestWhileTravelling - 5f) < 0.01f && (int)descend["superseded"] == 0, descend);
 
             // 3. Vertical only: aim at A's own ground point and raise 3 steps.
             var vertical = new JObject();
@@ -173,6 +178,13 @@ namespace KingmakerFlight.RuntimeHarness
             yield return AimTo(a, a.Position, -53f, interrupted, "lowerPreview");
             yield return CommitAim(a, a.Position, -53f, interrupted, "lower");
             yield return Seconds(2f);
+
+            // Owner review: whose order it is, the gameplay-mode guard, the screen's edges, an unreachable point.
+            Vector3? island = null;
+            yield return AimOwnership(a, forward, record);
+            yield return AimModes(a, forward, record);
+            yield return AimEdges(a, forward, record);
+            yield return AimUnreachable(a, -forward, record, p => island = p);
 
             // 6. Turn-based combat on A's turn, at 3 m.
             var combat = new JObject();
@@ -254,9 +266,11 @@ namespace KingmakerFlight.RuntimeHarness
                 ["arrival"] = Arrival(a, p2, 5f), ["spentMetres"] = spentMetres, ["remainingMetres"] = turn.GetRemainingTime() * speed,
                 ["walkedStraight"] = (a.Position - startAccepted).To2D().magnitude, ["lastOrder"] = product.AimLastOrder,
             };
-            Check("aim combat: the same order with the quote left arrived at the point at 5.0 m and spent the quoted movement once",
+            // The quote is the most the order spends: the climb is charged in full, and the walk is charged as walked (the
+            // game stops the move a little short of its point), so the spend is at or just under the quote, never over it.
+            Check("aim combat: the same order with the quote left arrived at the point at 5.0 m and spent no more than the quote, once (within 0.2 m under it)",
                 (bool)combat["acceptedPreview"]["allowed"] && (bool)combat["afterAccepted"]["arrival"]["atPoint"] && (bool)combat["afterAccepted"]["arrival"]["atHeight"]
-                && Math.Abs(((float?)combat["remainingMetresAtConfirm"] ?? 0f) - (quote + 0.001f)) <= 0.01f && Math.Abs(spentMetres - quote) <= 0.2f, combat);
+                && Math.Abs(((float?)combat["remainingMetresAtConfirm"] ?? 0f) - (quote + 0.001f)) <= 0.01f && spentMetres <= quote + 0.01f && spentMetres >= quote - 0.2f, combat);
 
             // A budget changed after the preview, height untouched: on A's next turn a 1 m climb above its own point is allowed
             // in the preview; the turn's movement is then debited through the engine's own movement cooldown (test setup) to
@@ -277,6 +291,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 Select(a);
                 yield return Seconds(1f);
+                yield return AimWindowWhileConfirming(a, next, forward, combat);
                 float? heightBefore = product.OwnedAltitude(a);
                 yield return AimTo(a, a.Position, 13f, changed, "allowedPreview");
                 float debit = Math.Max(0f, next.GetRemainingTime() - 0.5f / Math.Max(0.01f, a.CurrentSpeedMps));
@@ -292,6 +307,7 @@ namespace KingmakerFlight.RuntimeHarness
                 Check("aim combat: a plan allowed in its preview and refused at the click after the movement left changed (the click reads the live budget; height and movement unchanged)",
                     (bool)changed["allowedPreview"]["allowed"] && (int)changed["commit"]["refused"] == 1 && ((string)changed["commit"]["lastOrder"] ?? "").Contains("not enough movement left")
                     && product.OwnedAltitude(a) == heightBefore && next.GetRemainingTime() == remainingAfterDebit, changed);
+                yield return AimAroundObstacle(a, next, island, combat);
             }
             else
             {
@@ -318,6 +334,7 @@ namespace KingmakerFlight.RuntimeHarness
             public static bool ConfirmOnce;
             public static int ConfirmFrame = -1;
             public static bool CancelOnce;
+            public static bool OverUi;
             public static bool Running;
 
             private void Update()
@@ -327,7 +344,7 @@ namespace KingmakerFlight.RuntimeHarness
                 if (confirm) ConfirmFrame = Time.frameCount;
                 ConfirmOnce = false;
                 CancelOnce = false;
-                Product.AimInject(Modifier, AimPointerX, PointerY, confirm, confirm, cancel, false, new[] { Ground.x, Ground.y, Ground.z });
+                Product.AimInject(Modifier, AimPointerX, PointerY, confirm, confirm, cancel, OverUi, new[] { Ground.x, Ground.y, Ground.z });
             }
         }
 
@@ -354,17 +371,17 @@ namespace KingmakerFlight.RuntimeHarness
         private GameObject aimInjector;
 
         /// <summary>Shift down on the ground point, then the pointer moved by <paramref name="pixels"/>; the preview is recorded once the route is known.</summary>
-        private IEnumerator AimTo(UnitEntityData unit, Vector3 ground, float pixels, JObject into, string label = "preview")
+        private IEnumerator AimTo(UnitEntityData unit, Vector3 ground, float pixels, JObject into, string label = "preview", float startY = AimPointerY)
         {
             StartInjector();
             AimInjector.Modifier = false;
-            AimInjector.PointerY = AimPointerY;
+            AimInjector.PointerY = startY;
             AimInjector.Ground = ground;
             yield return Frames(3);
             AimInjector.Modifier = true;
             yield return Frames(2);
             for (int i = 0; i < 120 && product.AimActive && product.AimRouteMetres == null && (product.AimLabel ?? "").Contains("finding"); i++) yield return null;
-            AimInjector.PointerY = AimPointerY + pixels;
+            AimInjector.PointerY = startY + pixels;
             yield return Frames(10);
             into[label] = new JObject
             {
