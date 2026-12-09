@@ -430,13 +430,19 @@ namespace KingmakerFlight.RuntimeHarness
             yield return AimTo(a, pin, 79f, top, "preview", screenHeight - 80f);
             top["targetAfterTravel"] = (float?)top["preview"]["target"];
             float waited = 0f;
-            for (; waited < 6f && product.AimTarget != 9f; waited += 0.05f) yield return Seconds(0.05f);
+            for (; waited < 6f && product.AimTarget != 9f; waited += 0.05f)
+            {
+                AimInjector.PointerY = Screen.height - 1f; // the top edge of the window as it is now
+                yield return Seconds(0.05f);
+            }
+
             top["secondsHeldAtEdge"] = waited;
             top["targetAtEdge"] = product.AimTarget;
             top["offsetPixels"] = product.AimOffset;
             top["pinAtEdge"] = product.AimGround == null ? null : new JArray(product.AimGround);
             top["pinUnchanged"] = product.AimGround != null && (new Vector3(product.AimGround[0], product.AimGround[1], product.AimGround[2]) - pin).To2D().magnitude < 0.01f;
             top["label"] = LabelOnScreen();
+            top["screenHeightAtStartAndNow"] = new JArray(screenHeight, Screen.height);
             yield return Shot("a03-edge-top-9m");
             yield return CommitAim(a, pin, 79f, top);
             yield return WaitArrived(a, pin, 15f);
@@ -493,6 +499,10 @@ namespace KingmakerFlight.RuntimeHarness
 
             /// <summary>Navmesh nodes whose links the harness cut (test setup), with the links as they were, to be restored.</summary>
             public readonly List<NodeLinks> Cut = new List<NodeLinks>();
+
+            /// <summary>A node chosen to be cut off later, with its neighbours.</summary>
+            public MeshNode PendingNode;
+            public List<MeshNode> PendingNeighbours;
         }
 
         private sealed class NodeLinks
@@ -543,7 +553,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// the pathfinder's work queue, its regions flood-filled again), so the game's pathfinder cannot reach that point.
         /// The links are put back afterwards exactly as they were.
         /// </summary>
-        private Vector3? MakeIsland(UnitEntityData a, Vector3 direction, AimTerrain terrain, JObject into)
+        private Vector3? MakeIsland(UnitEntityData a, Vector3 direction, AimTerrain terrain, JObject into, bool cutNow = true)
         {
             Vector3 ground = GroundOf(a);
             GraphNode own = ObstacleAnalyzer.GetNearestNode(ground).node;
@@ -557,6 +567,15 @@ namespace KingmakerFlight.RuntimeHarness
                 if (node == null || own == null || ReferenceEquals(node, own) || node.connections == null) continue;
                 List<MeshNode> neighbours = node.connections.OfType<MeshNode>().ToList();
                 if (neighbours.Count == 0 || neighbours.Count != node.connections.Length || neighbours.Any(n => ReferenceEquals(n, own))) continue;
+                if (!cutNow)
+                {
+                    // Chosen now, cut off later (CutPendingIsland): the case pins the point while it is still connected.
+                    terrain.PendingNode = node;
+                    terrain.PendingNeighbours = neighbours;
+                    into["islandSetup"] = new JObject { ["distance"] = distance, ["neighbours"] = neighbours.Count, ["pointRegionBeforeCut"] = node.Area, ["flyerRegion"] = own.Area };
+                    return (Vector3)node.position;
+                }
+
                 terrain.Cut.Add(NodeLinks.Of(node));
                 foreach (MeshNode neighbour in neighbours) terrain.Cut.Add(NodeLinks.Of(neighbour));
                 InPathfinderQueue(() =>
@@ -585,6 +604,34 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             return null;
+        }
+
+        /// <summary>Cuts off the node chosen by MakeIsland(cutNow: false); true when it is then in a region of its own.</summary>
+        private bool CutPendingIsland(UnitEntityData a, AimTerrain terrain, JObject into)
+        {
+            MeshNode node = terrain.PendingNode;
+            List<MeshNode> neighbours = terrain.PendingNeighbours;
+            terrain.PendingNode = null;
+            terrain.PendingNeighbours = null;
+            GraphNode own = ObstacleAnalyzer.GetNearestNode(GroundOf(a)).node;
+            if (node == null || neighbours == null || own == null) return false;
+            terrain.Cut.Add(NodeLinks.Of(node));
+            foreach (MeshNode neighbour in neighbours) terrain.Cut.Add(NodeLinks.Of(neighbour));
+            InPathfinderQueue(() =>
+            {
+                foreach (MeshNode neighbour in neighbours)
+                {
+                    node.RemoveConnection(neighbour);
+                    neighbour.RemoveConnection(node);
+                }
+            });
+            into["cut"] = new JObject
+            {
+                ["kind"] = "test setup: the pinned point's own navmesh triangle cut off from its " + neighbours.Count
+                    + " neighbours while the preview was shown (links removed both ways through the pathfinder's work queue, regions flood-filled), and put back afterwards",
+                ["pointRegion"] = node.Area, ["flyerRegion"] = own.Area,
+            };
+            return node.Area != own.Area;
         }
 
         private static bool OnNavmesh(Vector3 sample) => (Node(sample) - sample).To2D().magnitude <= 0.35f;
@@ -877,7 +924,8 @@ namespace KingmakerFlight.RuntimeHarness
             window["fromItsPoint"] = (a.Position - far).To2D().magnitude;
             window["segmentsAfterOpen"] = product.AimSegmentsIssued - segments - (int)window["segmentsAtOpen"];
             window["movesStoppedWithTheirOrder"] = product.AimMovesStoppedWithTheirOrder - stopped;
-            window["measuredAt5"] = ReachedStep(a, 5f);
+            // The height Flight holds (the character stops over the gap, where the terrain under it is not the floor).
+            window["ownedHeightAfter"] = product.OwnedAltitude(a);
             window["movingAfter"] = a.View.MovementAgent.IsReallyMoving;
             window["moveStateAfter"] = product.AimLastMoveState;
             window["lastOrder"] = product.AimLastOrder;
@@ -885,7 +933,7 @@ namespace KingmakerFlight.RuntimeHarness
                 (string)window["preview"]["sequence"] == "MoveThenDescend" && (int)window["routePoints"] >= 3 && (int)window["click"]["committed"] == 1 && (float)window["movedAtOpen"] >= 1f
                 && (bool)window["legPendingAtOpen"] && (string)window["windowMode"] == "FullScreenUi" && !(bool)window["legPendingInWindow"]
                 && ((string)window["moveStateInWindow"] ?? "").StartsWith("finished=True")
-                && (float)window["movedAfterOpen"] <= 0.5f && (float)window["fromItsPoint"] > 1f && (int)window["segmentsAfterOpen"] == 0 && (bool)window["measuredAt5"]
+                && (float)window["movedAfterOpen"] <= 0.5f && (float)window["fromItsPoint"] > 1f && (int)window["segmentsAfterOpen"] == 0 && (float?)window["ownedHeightAfter"] == 5f
                 && !(bool)window["movingAfter"] && ((string)window["lastOrder"] ?? "").Contains("left ordinary play") && ((string)window["lastOrder"] ?? "").Contains("descent was not made"), window);
             var returning = new JObject();
             window["return"] = returning;
@@ -939,58 +987,6 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
-        /// The region check judges the destination's own node. A point given 5 m or more above an open spot of the floor
-        /// snaps to a node of the area's other navmesh graph, which the flyer's graph does not connect to, while the node
-        /// under it on the flyer's graph is connected: the point must be refused, and the floor point under it allowed.
-        /// </summary>
-        private IEnumerator AimExactNode(UnitEntityData a, Vector3 direction, JObject record)
-        {
-            const string name = "aim route: a point whose own navmesh node is on another graph was refused as no route, although the node under it on A's graph is connected";
-            var exact = new JObject();
-            record["exactDestinationNode"] = exact;
-            Select(a);
-            yield return Seconds(0.5f);
-            Vector3 ground = GroundOf(a);
-            GraphNode flyer = ObstacleAnalyzer.GetNearestNode(ground).node;
-            Vector3 floor = Node(ground + direction * 3f);
-            GraphNode under = ObstacleAnalyzer.GetNearestNode(floor).node;
-            exact["flyerNode"] = new JObject { ["graph"] = flyer?.GraphIndex, ["region"] = flyer?.Area };
-            exact["floorNode"] = new JObject { ["graph"] = under?.GraphIndex, ["region"] = under?.Area };
-            Vector3? raised = null;
-            foreach (float lift in new[] { 5f, 7f, 9f, 12f, 3f })
-            {
-                Vector3 candidate = floor + Vector3.up * lift;
-                GraphNode node = ObstacleAnalyzer.GetNearestNode(candidate).node;
-                if (node == null || flyer == null || (node.GraphIndex == flyer.GraphIndex && node.Area == flyer.Area)) continue;
-                raised = candidate;
-                exact["raisedBy"] = lift;
-                exact["raisedNode"] = new JObject { ["graph"] = node.GraphIndex, ["region"] = node.Area };
-                break;
-            }
-
-            bool floorConnected = flyer != null && under != null && under.GraphIndex == flyer.GraphIndex && under.Area == flyer.Area;
-            if (!raised.HasValue || !floorConnected)
-            {
-                exact["error"] = "no height over the open spot gave a node of another graph or region";
-                Check(name, false, exact);
-                yield break;
-            }
-
-            Vector3 before = a.Position;
-            yield return AimTo(a, raised.Value, 53f, exact, "preview", AimPointerY, true);
-            yield return CommitAim(a, raised.Value, 53f, exact);
-            yield return Seconds(1f);
-            exact["moved"] = (a.Position - before).To2D().magnitude;
-            exact["measuredAt3"] = ReachedStep(a, 3f);
-            yield return AimTo(a, floor, 53f, exact, "floorPreview");
-            yield return ReleaseAim();
-            Check(name,
-                (bool)exact["preview"]["active"] && !(bool)exact["preview"]["allowed"] && ((string)exact["preview"]["label"] ?? "").Contains("no route")
-                && (int)exact["commit"]["refused"] == 1 && (int)exact["commit"]["committed"] == 0 && (int)exact["moveOrders"] == 0 && (float)exact["moved"] < 0.05f && (bool)exact["measuredAt3"]
-                && (bool)exact["floorPreview"]["allowed"] && ((float?)exact["floorPreview"]["routeMetres"] ?? 0f) > 2f, exact);
-        }
-
-        /// <summary>
         /// Turn-based combat, on A's turn: a point in another navmesh region is refused with nothing spent (the game's own
         /// turn-based route search draws a straight route to it: runs 20261209T141653Z and 142357Z; the product's region
         /// check refuses it); then an order to the point behind the gap is walked as its route's segments, in order, along
@@ -1002,29 +998,40 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             yield return Seconds(0.5f);
 
-            const string unreachableName = "aim combat: a point in a navmesh region that does not connect to A's was shown and refused as no route in turn-based combat, with nothing ordered or spent";
+            // The destination's own node is what the region check judges, at the click as in the preview. The point is
+            // pinned while its triangle is still connected (the preview allows it); the triangle is then cut off while Shift
+            // is held; the click must refuse it. In turn-based combat the game's own search still draws a straight route to
+            // such a triangle (runs 20261209T141653Z, 142357Z), so the refusal here is the region check's alone.
+            const string unreachableName = "aim combat: a point whose own navmesh triangle was cut off after its preview was refused at the click as no route in turn-based combat, with nothing ordered or spent; a fresh preview refused it too";
             var unreachable = new JObject();
             combat["unreachable"] = unreachable;
-            Vector3? island = terrain.Unreachable ?? MakeIsland(a, islandDirection, terrain, unreachable);
+            Vector3? island = MakeIsland(a, islandDirection, terrain, unreachable, cutNow: false);
             if (island.HasValue)
             {
                 SetRemainingMetres(a, turn, 10f);
                 float remainingBefore = turn.GetRemainingTime();
                 Vector3 at = a.Position;
                 float? height = product.OwnedAltitude(a);
-                yield return AimTo(a, island.Value, 13f, unreachable);
+                yield return AimTo(a, island.Value, 13f, unreachable, "previewWhileConnected");
+                bool cut = CutPendingIsland(a, terrain, unreachable);
+                yield return Frames(3);
+                unreachable["previewAfterCutBeforeClick"] = product.AimLabel;
                 yield return CommitAim(a, island.Value, 13f, unreachable);
                 yield return Seconds(1f);
                 unreachable["movementUnchanged"] = turn.GetRemainingTime() == remainingBefore;
                 unreachable["moved"] = (a.Position - at).To2D().magnitude;
                 unreachable["heightUnchanged"] = product.OwnedAltitude(a) == height;
                 unreachable["legPending"] = product.AimDescentPending;
+                yield return AimTo(a, island.Value, 13f, unreachable);
+                yield return ReleaseAim();
                 RestoreNavmesh(terrain);
                 yield return Frames(3);
                 Check(unreachableName,
-                    (bool)unreachable["preview"]["active"] && !(bool)unreachable["preview"]["allowed"] && ((string)unreachable["preview"]["label"] ?? "").Contains("no route")
-                    && (int)unreachable["commit"]["refused"] == 1 && (int)unreachable["commit"]["committed"] == 0 && (int)unreachable["moveOrders"] == 0
-                    && (bool)unreachable["movementUnchanged"] && (float)unreachable["moved"] < 0.05f && (bool)unreachable["heightUnchanged"] && !(bool)unreachable["legPending"], unreachable);
+                    cut && (bool)unreachable["previewWhileConnected"]["allowed"] && (string)unreachable["previewWhileConnected"]["sequence"] == "MoveThenClimb"
+                    && (int)unreachable["commit"]["refused"] == 1 && (int)unreachable["commit"]["committed"] == 0 && ((string)unreachable["commit"]["lastOrder"] ?? "").Contains("no route")
+                    && (int)unreachable["moveOrders"] == 0 && (bool)unreachable["movementUnchanged"] && (float)unreachable["moved"] < 0.05f && (bool)unreachable["heightUnchanged"]
+                    && !(bool)unreachable["legPending"] && (bool)unreachable["preview"]["active"] && !(bool)unreachable["preview"]["allowed"]
+                    && ((string)unreachable["preview"]["label"] ?? "").Contains("no route"), unreachable);
             }
             else
             {

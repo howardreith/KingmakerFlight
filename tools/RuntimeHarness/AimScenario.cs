@@ -187,7 +187,6 @@ namespace KingmakerFlight.RuntimeHarness
             yield return AimOwnership(a, forward, record);
             yield return AimModes(a, forward, record);
             yield return AimEdges(a, forward, record);
-            yield return AimExactNode(a, -forward, record);
             yield return AimUnreachable(a, -forward, record, terrain);
             // The fight is set 4 m back from a natural gap in the navmesh, if the area has one that serves: the owner's
             // example then flies A to the point before the gap, and the enemy stands to the side.
