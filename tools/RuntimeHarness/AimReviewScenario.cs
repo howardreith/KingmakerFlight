@@ -472,14 +472,16 @@ namespace KingmakerFlight.RuntimeHarness
                 SetWalkable(neighbours, false);
                 terrain.Blocked.AddRange(neighbours);
                 Vector3 point = (Vector3)node.position;
-                bool cut = node.Walkable && own.Walkable && node.Area != own.Area;
-                tried.Add(new JObject { ["distance"] = distance, ["neighbours"] = neighbours.Count, ["pointRegion"] = node.Area, ["flyerRegion"] = own.Area, ["cutOff"] = cut });
+                // Whether the point is cut off is the pathfinder's to say (the product's own route search, in the case that
+                // follows); the region numbers are recorded as they are.
+                bool cut = node.Walkable && own.Walkable;
+                tried.Add(new JObject { ["distance"] = distance, ["neighbours"] = neighbours.Count, ["pointRegion"] = node.Area, ["flyerRegion"] = own.Area });
                 if (cut)
                 {
                     into["unreachablePoint"] = new JObject
                     {
                         ["kind"] = "test setup: the area's navmesh is one connected region, so the navmesh triangle at this point was walled off (its " + neighbours.Count
-                            + " neighbours made unwalkable through the pathfinder's work queue, regions flood-filled) and restored afterwards",
+                            + " neighbours made unwalkable through the pathfinder's work queue) and restored afterwards",
                         ["distance"] = (point - ground).To2D().magnitude, ["pinSnapsWithin"] = (Node(point) - point).To2D().magnitude,
                     };
                     return point;
