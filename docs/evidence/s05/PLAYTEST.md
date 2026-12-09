@@ -76,12 +76,12 @@ With A flying:
 5. **Windows and dialogue.** With a preview showing, open the inventory (keep Shift down): the preview disappears, and
    it does not come back when the window closes until Shift is pressed again. Click to fly and open the inventory in the
    same instant: A does not fly afterwards. With Shift held, start a dialogue or open the menu: no preview there.
+6. **A window during the flight.** Order a long move with a descent and open the inventory while A is on its way. Close
+   it: A stands where it stopped, does not go on, and does not descend.
 7. **Leaving the area and forced landings.** Order a long move with a descent and leave the area while A is on its way
    (an area exit, or the map): in the next area A stands still on the ground and nothing more happens. In a real-time
    fight (turn-based mode off), order a long move and let an enemy start the fight on the way: A lands and the rest of
    the order does not happen.
-6. **A window during the flight.** Order a long move with a descent and open the inventory while A is on its way. Close
-   it: A stands where it stopped, does not go on, and does not descend.
 
 ## 4. Physical input regression (from Sprint 04)
 
