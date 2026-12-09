@@ -58,6 +58,7 @@ namespace KingmakerFlight.RuntimeHarness
             int injectedBefore = product.AimInjectedFrames;
             int gameFramesBefore = product.AimGameFrames;
             var terrain = new AimTerrain();
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreAimNavmesh", () => RestoreNavmesh(terrain)));
             yield return SurveyTerrain(a, record, terrain);
 
             // 1. Climb with a move: aim 4 m ahead, raise the target to 5 m, click.
@@ -318,7 +319,7 @@ namespace KingmakerFlight.RuntimeHarness
                 Check("aim combat: a plan allowed in its preview and refused at the click after the movement left changed (the click reads the live budget; height and movement unchanged)",
                     (bool)changed["allowedPreview"]["allowed"] && (int)changed["commit"]["refused"] == 1 && ((string)changed["commit"]["lastOrder"] ?? "").Contains("not enough movement left")
                     && product.OwnedAltitude(a) == heightBefore && next.GetRemainingTime() == remainingAfterDebit, changed);
-                yield return AimAroundObstacle(a, next, terrain, combat);
+                yield return AimAroundObstacle(a, next, -forward, terrain, combat);
             }
             else
             {

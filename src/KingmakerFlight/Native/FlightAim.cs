@@ -857,9 +857,9 @@ namespace KingmakerFlight.Native
 
         // The route is walked as two-point forced segments, from the unit to each next waypoint in turn. In turn-based
         // combat it is the only shape a move has been seen to start in (the harness's walks), while Flight's multi-point
-        // orders stayed queued (runs 20261209T013856Z-022323Z); out of combat a multi-point order along a route with a bend
-        // stopped 4 m short of its point (run 20261209T135112Z), so routes are walked the same way there. Each segment is
-        // charged natively in turn-based combat; together they are the route.
+        // orders stayed queued (runs 20261209T013856Z-022323Z). Out of combat routes are walked the same way, so one mechanism
+        // carries every order and each piece of it is tracked (flown both ways around a natural gap in the navmesh in run
+        // 20261209T140241Z). Each segment is charged natively in turn-based combat; together they are the route.
         private static UnitMoveTo SegmentCommand(UnitEntityData unit, Vector3 waypoint)
         {
             var move = new UnitMoveTo(waypoint, 0.3f) { ForcedPath = new ForcedPath(new List<Vector3> { unit.Position, waypoint }) };
