@@ -195,10 +195,27 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             yield return Seconds(1f);
             float speed = a.CurrentSpeedMps;
+            // The owner's example shape: a 4 m route. The harness first walks (its own two-point turn-based walks, as the
+            // toolbar scenario does) until about 7 m of movement is left, so a climb to the ceiling exceeds it and a 1 m climb
+            // does not. (Turn-based moves Flight ordered on an 8.7 m route never started: runs 20261209T013856Z-022323Z.)
+            var walks = new JArray();
+            combat["walks"] = walks;
+            for (int leg = 0; leg < 4 && turn.GetRemainingTime() * speed > 7.5f; leg++)
+            {
+                Vector3 from = a.Position;
+                float metres = Math.Min(3f, turn.GetRemainingTime() * speed - 7f);
+                if (metres < 0.3f) break;
+                Vector3 dest = ObstacleAnalyzer.GetNearestNode(from - forward * metres).clampedPosition;
+                var walk = new Kingmaker.UnitLogic.Commands.UnitMoveTo(dest, 0.3f) { ForcedPath = new Pathfinding.ForcedPath(new List<Vector3> { from, dest }) };
+                a.Commands.Run(walk);
+                for (float w = 0f; w < 8f && !walk.IsFinished; w += Time.unscaledDeltaTime) yield return null;
+                yield return Seconds(0.5f);
+                walks.Add(new JObject { ["ordered"] = metres, ["remainingMetresAfter"] = turn.GetRemainingTime() * speed });
+            }
+
             float remainingMetres = turn.GetRemainingTime() * speed;
             combat["remainingMetres"] = remainingMetres;
-            // A destination about 3.5 m short of the movement left: the 6-step climb then exceeds it, a 1-step climb does not.
-            float ahead = Mathf.Clamp(remainingMetres - 3.5f, 2f, 15f);
+            float ahead = 4f;
             combat["ahead"] = ahead;
             Vector3 p2 = ObstacleAnalyzer.GetNearestNode(a.Position + forward * ahead).clampedPosition;
             // A climb large enough that the route plus the climb exceeds the movement left (at most to the 9 m ceiling).
