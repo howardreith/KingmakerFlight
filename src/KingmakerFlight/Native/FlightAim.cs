@@ -161,9 +161,16 @@ namespace KingmakerFlight.Native
             ConfirmPressed = Input.GetMouseButtonDown(0),
             ConfirmHeld = Input.GetMouseButton(0),
             CancelPressed = Input.GetKeyDown(KeyCode.Escape),
-            OverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(),
+            // The interface: a UGUI element under the pointer, an IMGUI control in use, or the mod manager's window open.
+            OverUi = (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) || GUIUtility.hotControl != 0 || ModManagerWindowOpen(),
             Ground = Game.Instance?.ClickEventsController?.WorldPosition,
         };
+
+        private static bool ModManagerWindowOpen()
+        {
+            try { return UnityModManagerNet.UnityModManager.UI.Instance != null && UnityModManagerNet.UnityModManager.UI.Instance.Opened; }
+            catch (Exception) { return false; }
+        }
 
         // This frame's input without consuming an injection (the pointer's tick may read it before Flight's poll).
         private static AimInput Peek() => injected ?? GameInput();
@@ -323,6 +330,10 @@ namespace KingmakerFlight.Native
                     return;
                 }
 
+                // The fresh search only confirms: the order follows the route the player approved.
+                aim.Route = aim.ShownRoute;
+                aim.RouteMetres = Length(aim.Route);
+                aim.RouteFrom = aim.Unit.Position;
                 Commit();
                 return;
             }
@@ -437,14 +448,24 @@ namespace KingmakerFlight.Native
             state.RouteProblem = null;
         }
 
-        // The same route for the order's purpose: the same end (0.3 m), a length within 0.5 m, and no point of either more
-        // than 0.5 m from the other (a search's smoothing may differ: run 20261209T015530Z; a door or blocker does not).
+        // The same route for the order's purpose: the same end (0.3 m), a length within 0.25 m, and no point of either more
+        // than 0.25 m from the other (a search's smoothing may differ: run 20261209T015530Z; a door or blocker does not).
         private static bool SameRoute(List<Vector3> a, List<Vector3> b)
         {
             if (a == null || b == null || a.Count < 2 || b.Count < 2) return false;
             if ((a[a.Count - 1] - b[b.Count - 1]).To2D().magnitude > 0.3f) return false;
             if (Math.Abs(Length(a) - Length(b)) > 0.25f) return false;
-            return MaxOffset(a, b) <= 0.5f && MaxOffset(b, a) <= 0.5f;
+            return MaxOffset(a, b) <= 0.25f && MaxOffset(b, a) <= 0.25f;
+        }
+
+        // Whether the straight connector from a point to a waypoint stays within 0.3 m of the route (sampled every 0.25 m).
+        private static bool ConnectorOnRoute(Vector3 from, Vector3 to, List<Vector3> route)
+        {
+            float length = (to - from).To2D().magnitude;
+            int samples = Math.Max(2, (int)Math.Ceiling(length / 0.25f) + 1);
+            var points = new List<Vector3>();
+            for (int i = 0; i < samples; i++) points.Add(Vector3.Lerp(from, to, i / (float)(samples - 1)));
+            return MaxOffset(points, route) <= 0.3f;
         }
 
         private static float MaxOffset(List<Vector3> points, List<Vector3> line)
@@ -820,6 +841,25 @@ namespace KingmakerFlight.Native
             bool segmentReplaced = pending.Unit != null && pending.Unit.Commands.Raw.Any(c => c != null && !ReferenceEquals(c, pending.Move) && !c.IsFinished);
             if (sameFlight && pending.Segmented && pending.Route != null && pending.SegmentIndex < pending.Route.Count - 1 && off <= 0.15f && !segmentReplaced)
             {
+                // The next segment is ordered only in the mode the order was given in (the game can read as out of it just
+                // after a move), and only if the straight connector from where the unit stands to the next waypoint stays on
+                // the approved route (within 0.3 m), so a stop short of a corner never cuts across it.
+                if (FlightInput.CurrentCombatMode() != pending.Mode)
+                {
+                    if (pending.ModeWaits++ < 60) return;
+                    leg = null;
+                    Report(pending.Unit, pending.Sequence, "the turn-based mode did not return; the order ended after the movement already made.");
+                    return;
+                }
+
+                if (!ConnectorOnRoute(pending.Unit.Position, pending.Route[pending.SegmentIndex + 1], pending.Route))
+                {
+                    leg = null;
+                    Report(pending.Unit, pending.Sequence, "the next leg would leave the approved route; the order ended after the movement already made.");
+                    return;
+                }
+
+                pending.ModeWaits = 0;
                 pending.SegmentIndex++;
                 pending.Started = false;
                 pending.Reruns = 0;
@@ -848,10 +888,15 @@ namespace KingmakerFlight.Native
             // Just after a turn-based move ends the game can read as out of its turn-based mode for a moment (run
             // 20261209T042129Z: the climb was refused "needs the game's turn-based mode" with the turn still running): the
             // height change waits up to 60 frames for the mode the order was given in, on the same turn.
-            if (pending.Mode == CombatMode.TurnBased && FlightInput.CurrentCombatMode() != CombatMode.TurnBased && pending.ModeWaits < 60)
+            if (pending.Mode == CombatMode.TurnBased && FlightInput.CurrentCombatMode() != CombatMode.TurnBased)
             {
-                pending.ModeWaits++;
-                leg = pending;
+                if (pending.ModeWaits++ < 60)
+                {
+                    leg = pending;
+                    return;
+                }
+
+                Report(pending.Unit, pending.Sequence, "the turn-based mode did not return; the height change was not made (the movement already made stands).");
                 return;
             }
 
@@ -889,6 +934,13 @@ namespace KingmakerFlight.Native
         internal static void Reset()
         {
             Clear(null);
+            // Flight's own outstanding move is cancelled (it must not start after Flight has let the flyer go).
+            if (leg?.Move != null && !leg.Move.IsFinished)
+            {
+                try { leg.Move.Interrupt(false); }
+                catch (Exception exception) { Main.Log("Flight aim could not cancel its move: " + exception.Message); }
+            }
+
             leg = null;
             holdUntilRelease = false;
             admitted = false;

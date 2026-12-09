@@ -227,6 +227,7 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 startAccepted = a.Position;
             yield return AimTo(a, p2, 53f, combat, "acceptedPreview");
             combat["acceptedSequence"] = product.AimSequenceName;
+            combat["remainingMetresAtConfirm"] = turn.GetRemainingTime() * speed;
             yield return CommitAim(a, p2, 53f, combat, "accepted");
             combat["moveStateAfterClick"] = product.AimLastMoveState;
             yield return Seconds(1f);
@@ -245,7 +246,7 @@ namespace KingmakerFlight.RuntimeHarness
             };
             Check("aim combat: the same order with the quote left arrived at the point at 5.0 m and spent the quoted movement once",
                 (bool)combat["acceptedPreview"]["allowed"] && (bool)combat["afterAccepted"]["arrival"]["atPoint"] && (bool)combat["afterAccepted"]["arrival"]["atHeight"]
-                && Math.Abs(spentMetres - quote) <= 0.35f, combat);
+                && Math.Abs(((float?)combat["remainingMetresAtConfirm"] ?? 0f) - (quote + 0.05f)) <= 0.02f && Math.Abs(spentMetres - quote) <= 0.2f, combat);
 
             // A budget changed after the preview, height untouched: on A's next turn a 1 m climb above its own point is allowed
             // in the preview; the turn's movement is then debited through the engine's own movement cooldown (test setup) to
