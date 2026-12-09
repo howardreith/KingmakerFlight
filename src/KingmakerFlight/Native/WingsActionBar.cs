@@ -25,7 +25,9 @@ namespace KingmakerFlight.Native
     /// (IsOn, which keeps the ability's restrictions); a takeoff that then fails turns them back off unless the character is
     /// flying on them by then, and nothing else is changed. A landing never removes the Wings buff. After each order the
     /// character's icon is busy for a moment, so a double click never takes off and lands at once. A left press on a slot is
-    /// bound to its gesture: if the selection changes before it is released, the click that ends it orders nobody.
+    /// bound to its gesture and to what it showed: if the selection changes before it is released, or the order, the
+    /// character's height or the cost the press showed no longer holds (a key took the character off or changed its height
+    /// meanwhile), the click that ends it orders nothing.
     /// Granting the feature, loading a character or redrawing the bar never reaches this path: only a click does.
     /// </summary>
     internal static class WingsActionBar
@@ -158,9 +160,33 @@ namespace KingmakerFlight.Native
             public bool SelectionChanged;
             public bool PressedOnWings;
             public int ReleasedFrame = -1;
+
+            /// <summary>For a press on a Wings action: the toggle and what the press showed (order, height, cost).</summary>
+            public ActivatableAbility Ability;
+            public WingsPress Shown;
         }
 
         private static Press press;
+
+        // The press whose own pointer click is being dispatched this frame (set by the button's click, read by the slot's).
+        private static Press dispatching;
+        private static int dispatchingFrame = -1;
+
+        /// <summary>Clicks refused because the order, height or cost changed while a Wings press was held.</summary>
+        public static int HeldChangeRefusals { get; private set; }
+
+        /// <summary>What a click on the unit's Wings action would do now: the order, the height it starts from and its cost.</summary>
+        private static WingsPress Snapshot(UnitEntityData unit, ActivatableAbility ability)
+        {
+            WingsClickState state = State(unit, ability, diagnose: false);
+            var shown = new WingsPress { Decision = WingsAction.Decide(state, out string _), From = FlightApi.OwnedAltitude(unit) };
+            if (shown.Decision != WingsClick.TakeOff && shown.Decision != WingsClick.ActivateThenTakeOff && shown.Decision != WingsClick.Land) return shown;
+            float? target = state.Airborne ? (float?)null : Main.TakeoffAltitude;
+            FlightQuote quote = shown.Decision == WingsClick.ActivateThenTakeOff ? FlightApi.QuoteAssumingSource(unit, target) : FlightApi.Quote(unit, target);
+            shown.Charged = quote.Charged;
+            shown.CostMetres = quote.CostMetres;
+            return shown;
+        }
 
         /// <summary>Clicks refused because the selection changed while a Wings press was held.</summary>
         public static int HeldSelectionRefusals { get; private set; }
@@ -175,9 +201,15 @@ namespace KingmakerFlight.Native
                 if (eventData == null || eventData.button != PointerEventData.InputButton.Left || __instance == null) return;
                 ActionBarSlot slot = __instance.GetComponentInParent<ActionBarSlot>();
                 // Every action bar press is recorded (Codex S05-2 round 3: a press on another ability can end on a Wings slot).
+                var wings = slot?.MechanicSlot as MechanicActionBarSlotActivableAbility;
                 press = slot == null ? null
                     : new Press { Button = __instance.gameObject, PointerId = eventData.pointerId, Slot = slot, Unit = slot.MechanicSlot?.Unit, Selection = SelectionKey(),
-                        PressedOnWings = Handles(slot.MechanicSlot as MechanicActionBarSlotActivableAbility) };
+                        PressedOnWings = Handles(wings) };
+                if (press != null && press.PressedOnWings)
+                {
+                    press.Ability = wings.ActivatableAbility;
+                    press.Shown = Snapshot(wings.Unit, wings.ActivatableAbility);
+                }
             }
             catch (Exception)
             {
@@ -226,7 +258,19 @@ namespace KingmakerFlight.Native
                 // Flight's guard covers a gesture that touched a Wings action at either end; any other changed-selection
                 // click is the game's own behaviour.
                 bool wings = current.PressedOnWings || Handles(current.Slot?.MechanicSlot as MechanicActionBarSlotActivableAbility);
-                if (!changed || !wings) return true;
+                if (!changed)
+                {
+                    // The slot's own click (dispatched by this button now) checks the press against what it showed.
+                    if (wings)
+                    {
+                        dispatching = current;
+                        dispatchingFrame = Time.frameCount;
+                    }
+
+                    return true;
+                }
+
+                if (!wings) return true;
                 HeldSelectionRefusals++;
                 string text = (shown ?? current.Unit)?.CharacterName + ": the selection changed while the Wings button was held; nothing was done. Click it again.";
                 FlightInput.ShowMessage(text);
@@ -384,6 +428,21 @@ namespace KingmakerFlight.Native
         internal static bool Click(UnitEntityData unit, ActivatableAbility ability)
         {
             if (unit == null || SourceOf(ability) == null) return false;
+            // A pointer click is bound to its press: the order, the height and the cost the press showed must still hold
+            // (a key can take the character off, or change its height, while the button is held). Hotkeys have no press.
+            Press gesture = dispatchingFrame == Time.frameCount ? dispatching : null;
+            dispatching = null;
+            if (gesture != null && FlightApi.Active && FlightInput.PartyControllable(unit)
+                && (!gesture.PressedOnWings || !ReferenceEquals(gesture.Unit, unit) || !ReferenceEquals(gesture.Ability, ability) || !WingsAction.PressHolds(gesture.Shown, Snapshot(unit, ability))))
+            {
+                HeldChangeRefusals++;
+                ClicksHandled++;
+                string changed = unit.CharacterName + ": " + WingsAction.HeldChanged + ".";
+                FlightInput.ShowMessage(changed);
+                LastClick = unit.CharacterName + "|HeldActionChanged|" + changed;
+                return true;
+            }
+
             WingsClickState state = State(unit, ability);
             WingsClick decision = WingsAction.Decide(state, out string refusal);
             string outcome;
@@ -401,7 +460,8 @@ namespace KingmakerFlight.Native
                     break;
                 case WingsClick.Land:
                 {
-                    ControlResult landed = FlightApi.ExecuteTo(unit, null, FlightApi.OwnedAltitude(unit));
+                    // From the height the press showed (a pointer click), so the order's own stale-plan check applies too.
+                    ControlResult landed = FlightApi.ExecuteTo(unit, null, gesture != null ? gesture.Shown.From : FlightApi.OwnedAltitude(unit));
                     MarkTransition(unit, landed, "landing");
                     outcome = unit.CharacterName + ": " + FlightInput.Describe(landed);
                     FlightInput.ShowMessage(outcome);
@@ -552,6 +612,7 @@ namespace KingmakerFlight.Native
             busyUntil.Clear();
             hovered = null;
             press = null;
+            dispatching = null;
         }
 
         /// <summary>Whether a rollback of a toggle this action turned on is still to be made (an unload waits for it).</summary>

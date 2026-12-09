@@ -256,6 +256,52 @@ namespace KingmakerFlight.RuntimeHarness
                 Check("toolbar: a press on another of A's abilities held while the selection changed to B's Wings in that position ordered nobody and changed no toggle", false, otherHeld);
             }
 
+            // 5c. A press bound to what it showed (owner review, finding 1): the same character's order or height changing
+            // between pointer-down and pointer-up (a key command, as Page Up gives) makes the release order nothing.
+            var bound = new JObject();
+            record["heldBound"] = bound;
+            Select(a);
+            Game.Instance.UI.SelectionManager.UnselectUnit(b);
+            yield return Seconds(1f);
+            slotA = WingsSlot(a, wingsA);
+            int changeBefore = product.WingsHeldChangeRefusals;
+            int boundOrders = MoveOrderCounter.Count;
+            Vector3 boundStart = a.Position;
+            // (i) Pressed while grounded (a takeoff); the key takes A off; the release must not land.
+            bound["groundedBefore"] = LandedUnit(a);
+            PointerEventData takeoffPress = SlotDown(slotA);
+            bound["keyTakeoff"] = product.Command(a, "ascend");
+            yield return Seconds(1.5f);
+            bound["heightAfterKey"] = product.OwnedAltitude(a);
+            bool takeoffReleased = SlotRelease(slotA, takeoffPress);
+            bound["takeoffPressOutcome"] = product.WingsLastClick;
+            yield return Seconds(2f);
+            bound["heightAfterTakeoffRelease"] = product.OwnedAltitude(a);
+            bound["refusalsAfterFirst"] = product.WingsHeldChangeRefusals - changeBefore;
+            // (ii) Pressed while flying at 3 m (a landing from 3 m); the key climbs to 4 m; the release must not land.
+            PointerEventData landPress = SlotDown(slotA);
+            bound["keyClimb"] = product.Command(a, "ascend");
+            yield return Seconds(1.5f);
+            bound["heightAfterClimb"] = product.OwnedAltitude(a);
+            bool landReleased = SlotRelease(slotA, landPress);
+            bound["landPressOutcome"] = product.WingsLastClick;
+            yield return Seconds(2f);
+            bound["heightAfterLandRelease"] = product.OwnedAltitude(a);
+            bound["refusals"] = product.WingsHeldChangeRefusals - changeBefore;
+            bound["moveOrders"] = MoveOrderCounter.Count - boundOrders;
+            bound["moved"] = (a.Position - boundStart).To2D().magnitude;
+            // (iii) A fresh, unchanged press still lands.
+            yield return ClickSlot(a, slotA, bound, "freshLand");
+            yield return Seconds(3f);
+            bound["groundedAfterFresh"] = LandedUnit(a);
+            bound["wingsStillOn"] = wingsA.IsOn;
+            Check("toolbar: a held press is bound to what it showed: a takeoff press released after a key took A off did not land; a landing press released after a key climb did not land; a fresh press landed",
+                (bool)bound["groundedBefore"] && takeoffPress != null && takeoffReleased && Near((float?)bound["heightAfterKey"], 3f) && Near((float?)bound["heightAfterTakeoffRelease"], 3f)
+                && (int)bound["refusalsAfterFirst"] == 1 && ((string)bound["takeoffPressOutcome"] ?? "").Contains("HeldActionChanged")
+                && landPress != null && landReleased && Near((float?)bound["heightAfterClimb"], 4f) && Near((float?)bound["heightAfterLandRelease"], 4f)
+                && (int)bound["refusals"] == 2 && ((string)bound["landPressOutcome"] ?? "").Contains("HeldActionChanged")
+                && (int)bound["moveOrders"] == 0 && (float)bound["moved"] < 0.05f && (int)bound["freshLand"]["handled"] == 1 && (bool)bound["groundedAfterFresh"] && (bool)bound["wingsStillOn"], bound);
+
             // 6. Native turn-based combat on A's turn, A grounded.
             var combat = new JObject();
             record["combat"] = combat;

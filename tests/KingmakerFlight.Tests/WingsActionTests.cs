@@ -57,6 +57,22 @@ namespace KingmakerFlight.Tests
             Assert.Equal(WingsClick.Busy, WingsAction.Decide(state, out refusal), "a second click while landing");
         }
 
+        public static void AHeldPressIsBoundToTheOrderHeightAndCostItShowed()
+        {
+            var takeoff = new WingsPress { Decision = WingsClick.TakeOff, From = null };
+            Assert.True(WingsAction.PressHolds(takeoff, takeoff), "an unchanged press still stands");
+            // Pressed while grounded; a key took the character off before the release: never a landing.
+            Assert.True(!WingsAction.PressHolds(takeoff, new WingsPress { Decision = WingsClick.Land, From = 3f }), "a takeoff press does not land");
+            // Pressed while flying at 3 m; a key climbed to 4 m before the release: never the larger descent.
+            var land = new WingsPress { Decision = WingsClick.Land, From = 3f, Charged = true, CostMetres = 3f };
+            Assert.True(!WingsAction.PressHolds(land, new WingsPress { Decision = WingsClick.Land, From = 4f, Charged = true, CostMetres = 4f }), "a landing from another height");
+            Assert.True(!WingsAction.PressHolds(land, new WingsPress { Decision = WingsClick.Land, From = 3f, Charged = true, CostMetres = 3.5f }), "another cost");
+            Assert.True(!WingsAction.PressHolds(land, new WingsPress { Decision = WingsClick.Land, From = 3f, Charged = false, CostMetres = 0f }), "free where it was charged");
+            Assert.True(WingsAction.PressHolds(land, new WingsPress { Decision = WingsClick.Land, From = 3f, Charged = true, CostMetres = 3.004f }), "float noise is not a change");
+            Assert.True(!WingsAction.PressHolds(new WingsPress { Decision = WingsClick.Busy }, takeoff), "a press that showed busy orders nothing later");
+            Assert.True(WingsAction.HeldChanged.Contains("changed while it was held") && WingsAction.HeldChanged.Contains("Click it again"), "the refusal says what to do");
+        }
+
         public static void FlightOffOrAnotherCharacterKeepsTheGamesToggle()
         {
             WingsClickState off = Grounded();
