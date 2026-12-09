@@ -302,6 +302,57 @@ namespace KingmakerFlight.RuntimeHarness
                 && (int)bound["refusals"] == 2 && ((string)bound["landPressOutcome"] ?? "").Contains("HeldActionChanged")
                 && (int)bound["moveOrders"] == 0 && (float)bound["moved"] < 0.05f && (int)bound["freshLand"]["handled"] == 1 && (bool)bound["groundedAfterFresh"] && (bool)bound["wingsStillOn"], bound);
 
+            // 5d. A press on A's Wings icon whose bar position is given another of A's abilities while the button is held
+            // (same selection): the release triggers nothing, neither the Wings nor the ability now shown.
+            var reboundCase = new JObject();
+            record["heldRebound"] = reboundCase;
+            Select(a);
+            yield return Seconds(1f);
+            slotA = WingsSlot(a, wingsA);
+            int wingsAt = WingsIndex(a, wingsA);
+            MechanicActionBarSlot replacement = null;
+            for (int index = 0; index < 12 && replacement == null; index++)
+            {
+                MechanicActionBarSlot m = a.UISettings.GetSlot(index, a);
+                if (index != wingsAt && !(m is MechanicActionBarSlotEmpty) && !(m is MechanicActionBarSlotActivableAbility w && ReferenceEquals(w.ActivatableAbility, wingsA))) replacement = m;
+            }
+
+            reboundCase["wingsIndex"] = wingsAt;
+            reboundCase["replacementType"] = replacement?.GetType().Name;
+            if (slotA != null && wingsAt >= 0 && replacement != null)
+            {
+                var togglesBefore = a.Descriptor.ActivatableAbilities.Enumerable.ToDictionary(x => x, x => x.IsOn);
+                int refusalsBeforeRebound = product.WingsHeldSelectionRefusals, handledBefore = product.WingsClicksHandled, ordersBeforeRebound = MoveOrderCounter.Count;
+                int commandsBefore = a.Commands.Raw.Count(c => c != null);
+                PointerEventData reboundPress = SlotDown(slotA);
+                a.UISettings.SetSlot(replacement, wingsAt);
+                yield return Seconds(1f);
+                reboundCase["buttonShowsAtRelease"] = SlotState(slotA);
+                bool reboundReleased = SlotRelease(slotA, reboundPress);
+                yield return Seconds(1.5f);
+                reboundCase["released"] = reboundReleased;
+                reboundCase["refusals"] = product.WingsHeldSelectionRefusals - refusalsBeforeRebound;
+                reboundCase["wingsClicksHandled"] = product.WingsClicksHandled - handledBefore;
+                reboundCase["lastClick"] = product.WingsLastClick;
+                reboundCase["moveOrders"] = MoveOrderCounter.Count - ordersBeforeRebound;
+                reboundCase["commandsStarted"] = a.Commands.Raw.Count(c => c != null) - commandsBefore;
+                reboundCase["togglesUnchanged"] = togglesBefore.All(kv => kv.Key.IsOn == kv.Value);
+                reboundCase["aGrounded"] = LandedUnit(a);
+                a.UISettings.SetSlot(new MechanicActionBarSlotActivableAbility { ActivatableAbility = wingsA, Unit = a }, wingsAt);
+                yield return Seconds(1f);
+                slotA = WingsSlot(a, wingsA);
+                reboundCase["wingsSlotRestored"] = slotA != null;
+                Check("toolbar: a press on A's Wings icon whose button was given another of A's abilities while held triggered nothing",
+                    reboundPress != null && reboundReleased && (string)reboundCase["buttonShowsAtRelease"]?["ability"] != wingsA.Blueprint.name
+                    && (int)reboundCase["refusals"] == 1 && (int)reboundCase["wingsClicksHandled"] == 0 && ((string)reboundCase["lastClick"] ?? "").Contains("HeldSlotChanged")
+                    && (int)reboundCase["moveOrders"] == 0 && (int)reboundCase["commandsStarted"] <= 0 && (bool)reboundCase["togglesUnchanged"] && (bool)reboundCase["aGrounded"]
+                    && (bool)reboundCase["wingsSlotRestored"], reboundCase);
+            }
+            else
+            {
+                Check("toolbar: a press on A's Wings icon whose button was given another of A's abilities while held triggered nothing", false, reboundCase);
+            }
+
             // 6. Native turn-based combat on A's turn, A grounded.
             var combat = new JObject();
             record["combat"] = combat;

@@ -254,7 +254,11 @@ namespace KingmakerFlight.Native
                 if (current == null || __instance == null || eventData == null || !ReferenceEquals(__instance.gameObject, current.Button) || eventData.pointerId != current.PointerId) return true;
                 press = null;
                 UnitEntityData shown = current.Slot?.MechanicSlot?.Unit;
-                bool changed = current.SelectionChanged || SelectionKey() != current.Selection || !ReferenceEquals(current.Unit, shown);
+                // A press on a Wings action whose button now holds anything else (another ability of the same character
+                // included) is not that press's click either.
+                bool rebound = current.PressedOnWings
+                    && !ReferenceEquals((current.Slot?.MechanicSlot as MechanicActionBarSlotActivableAbility)?.ActivatableAbility, current.Ability);
+                bool changed = current.SelectionChanged || SelectionKey() != current.Selection || !ReferenceEquals(current.Unit, shown) || rebound;
                 // Flight's guard covers a gesture that touched a Wings action at either end; any other changed-selection
                 // click is the game's own behaviour.
                 bool wings = current.PressedOnWings || Handles(current.Slot?.MechanicSlot as MechanicActionBarSlotActivableAbility);
@@ -272,9 +276,10 @@ namespace KingmakerFlight.Native
 
                 if (!wings) return true;
                 HeldSelectionRefusals++;
-                string text = (shown ?? current.Unit)?.CharacterName + ": the selection changed while the Wings button was held; nothing was done. Click it again.";
+                bool selection = current.SelectionChanged || SelectionKey() != current.Selection || !ReferenceEquals(current.Unit, shown);
+                string text = (shown ?? current.Unit)?.CharacterName + ": the " + (selection ? "selection" : "button") + " changed while the Wings button was held; nothing was done. Click it again.";
                 FlightInput.ShowMessage(text);
-                LastClick = (shown ?? current.Unit)?.CharacterName + "|HeldSelectionChanged|" + text;
+                LastClick = (shown ?? current.Unit)?.CharacterName + "|" + (selection ? "HeldSelectionChanged" : "HeldSlotChanged") + "|" + text;
                 return false;
             }
             catch (Exception)
