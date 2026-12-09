@@ -265,6 +265,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string WingsLastDrawnHint => (string)api.GetProperty("WingsLastDrawnHint").GetValue(null, null);
 
+        public int WingsLastDrawnFrame => (int)api.GetProperty("WingsLastDrawnFrame").GetValue(null, null);
+
         public bool WingsTakeoffPending(UnitEntityData unit) => (bool)Call("WingsTakeoffPending", unit);
 
         public bool AimReady => (bool)api.GetProperty("AimReady").GetValue(null, null);

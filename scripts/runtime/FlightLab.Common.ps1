@@ -1923,6 +1923,7 @@ $script:RequiredChecks = @{
         'toolbar: with the Wings off, one click turned them on and took A off to 3.0 m' = 1
         'toolbar: B''s own Wings icon took B off and landed it while A stayed grounded' = 1
         'toolbar: a press on A''s Wings icon held while the selection changed to B ordered nobody' = 1
+        'toolbar: a press on another of A''s abilities held while the selection changed to B''s Wings in that position ordered nobody' = 1
         'toolbar combat setup: native turn-based combat on A''s turn, A grounded' = 1
         'toolbar combat: the Wings icon showed the takeoff''s cost, took A off to 3.0 m and spent exactly the quoted movement' = 1
         'toolbar combat: with too little movement the Wings icon refused the landing with its reason' = 1

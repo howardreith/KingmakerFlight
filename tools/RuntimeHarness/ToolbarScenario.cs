@@ -96,10 +96,11 @@ namespace KingmakerFlight.RuntimeHarness
             if (!wingsA.IsOn) wingsA.IsOn = true;
             yield return Seconds(1f);
             JObject groundedState = SlotState(slotA);
+            int hoverTakeoffFrame = Time.frameCount;
             JObject hoverTakeoff = Hover(slotA);
             yield return null;
             yield return null;
-            hoverTakeoff["drawn"] = product.WingsLastDrawnHint;
+            hoverTakeoff["drawn"] = product.WingsLastDrawnFrame > hoverTakeoffFrame ? product.WingsLastDrawnHint : null;
             yield return Shot("t01-hover-takeoff");
             Unhover(slotA);
             record["groundedHover"] = new JObject { ["slot"] = groundedState, ["hover"] = hoverTakeoff };
@@ -113,10 +114,11 @@ namespace KingmakerFlight.RuntimeHarness
             JObject afterTakeoff = SlotState(slotA);
             afterTakeoff["altitude"] = product.OwnedAltitude(a);
             afterTakeoff["wingsOn"] = wingsA.IsOn;
+            int afterTakeoffFrame = Time.frameCount;
             afterTakeoff["hover"] = Hover(slotA);
             yield return null;
             yield return null;
-            afterTakeoff["hover"]["drawn"] = product.WingsLastDrawnHint;
+            afterTakeoff["hover"]["drawn"] = product.WingsLastDrawnFrame > afterTakeoffFrame ? product.WingsLastDrawnHint : null;
             yield return Shot("t02-airborne-lit");
             Unhover(slotA);
             record["afterTakeoff"] = afterTakeoff;
@@ -205,6 +207,55 @@ namespace KingmakerFlight.RuntimeHarness
                 press != null && released && (string)held["pressedSlotShows"]["unit"] == a.CharacterName && (string)held["slotShowsAtRelease"]["unit"] == b.CharacterName
                 && (string)held["slotShowsAtRelease"]["ability"] == wingsB.Blueprint.name && (int)held["refusals"] == 1 && (int)held["moveOrders"] == 0 && (float)held["moved"] < 0.05f && (bool)held["aGrounded"] && (bool)held["bGrounded"], held);
 
+            // 5b. A press on one of A's other abilities, held while the selection changes to B whose Wings sit in that bar
+            // position (test setup): the release orders nobody and changes no toggle.
+            var otherHeld = new JObject();
+            record["heldOtherToWings"] = otherHeld;
+            Select(a);
+            yield return Seconds(1f);
+            int otherIndex = -1;
+            for (int index = 0; index < 12 && otherIndex < 0; index++)
+            {
+                MechanicActionBarSlot m = a.UISettings.GetSlot(index, a);
+                if (!(m is MechanicActionBarSlotEmpty) && !(m is MechanicActionBarSlotActivableAbility w && ReferenceEquals(w.ActivatableAbility, wingsA))) otherIndex = index;
+            }
+
+            otherHeld["aOtherIndex"] = otherIndex;
+            if (otherIndex >= 0)
+            {
+                b.UISettings.SetSlot(new MechanicActionBarSlotActivableAbility { ActivatableAbility = wingsB, Unit = b }, otherIndex);
+                yield return Seconds(0.5f);
+                ActionBarSlot otherSlot = UnityEngine.Object.FindObjectsOfType<ActionBarSlot>().FirstOrDefault(sl => sl.MechanicSlot != null && ReferenceEquals(sl.MechanicSlot.Unit, a)
+                    && ReferenceEquals(sl.MechanicSlot, a.UISettings.GetSlot(otherIndex, a)));
+                otherHeld["slotFound"] = otherSlot != null;
+                otherHeld["pressedShows"] = otherSlot == null ? null : new JObject { ["unit"] = otherSlot.MechanicSlot?.Unit?.CharacterName, ["type"] = otherSlot.MechanicSlot?.GetType().Name };
+                var aToggles = a.Descriptor.ActivatableAbilities.Enumerable.ToDictionary(x => x, x => x.IsOn);
+                bool bOnBefore = wingsB.IsOn;
+                int refusalsBeforeOther = product.WingsHeldSelectionRefusals;
+                int ordersBeforeOther = MoveOrderCounter.Count;
+                PointerEventData otherPress = SlotDown(otherSlot);
+                Select(b);
+                Game.Instance.UI.SelectionManager.UnselectUnit(a);
+                yield return Seconds(1f);
+                otherHeld["releaseShows"] = otherSlot == null ? null : SlotState(otherSlot);
+                bool otherReleased = SlotRelease(otherSlot, otherPress);
+                yield return Seconds(2f);
+                otherHeld["released"] = otherReleased;
+                otherHeld["refusals"] = product.WingsHeldSelectionRefusals - refusalsBeforeOther;
+                otherHeld["moveOrders"] = MoveOrderCounter.Count - ordersBeforeOther;
+                otherHeld["aGrounded"] = LandedUnit(a);
+                otherHeld["bGrounded"] = LandedUnit(b);
+                otherHeld["bToggleUnchanged"] = wingsB.IsOn == bOnBefore;
+                otherHeld["aTogglesUnchanged"] = aToggles.All(kv => kv.Key.IsOn == kv.Value);
+                Check("toolbar: a press on another of A's abilities held while the selection changed to B's Wings in that position ordered nobody and changed no toggle",
+                    otherPress != null && otherReleased && (string)otherHeld["releaseShows"]?["ability"] == wingsB.Blueprint.name && (int)otherHeld["refusals"] == 1
+                    && (int)otherHeld["moveOrders"] == 0 && (bool)otherHeld["aGrounded"] && (bool)otherHeld["bGrounded"] && (bool)otherHeld["bToggleUnchanged"] && (bool)otherHeld["aTogglesUnchanged"], otherHeld);
+            }
+            else
+            {
+                Check("toolbar: a press on another of A's abilities held while the selection changed to B's Wings in that position ordered nobody and changed no toggle", false, otherHeld);
+            }
+
             // 6. Native turn-based combat on A's turn, A grounded.
             var combat = new JObject();
             record["combat"] = combat;
@@ -238,10 +289,11 @@ namespace KingmakerFlight.RuntimeHarness
 
             float speed = a.CurrentSpeedMps;
             float before = turn.GetRemainingTime();
+            int hoverPaidFrame = Time.frameCount;
             JObject hoverPaid = Hover(slotA);
             yield return null;
             yield return null;
-            hoverPaid["drawn"] = product.WingsLastDrawnHint;
+            hoverPaid["drawn"] = product.WingsLastDrawnFrame > hoverPaidFrame ? product.WingsLastDrawnHint : null;
             Unhover(slotA);
             string expectedTakeoffCost = "Costs " + FeetText(3f) + " of movement; " + FeetText(before * speed) + " left this turn.";
             hoverPaid["expected"] = expectedTakeoffCost;
@@ -271,10 +323,11 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             float short_ = turn.GetRemainingTime();
+            int hoverRefusedFrame = Time.frameCount;
             JObject hoverRefused = Hover(slotA);
             yield return null;
             yield return null;
-            hoverRefused["drawn"] = product.WingsLastDrawnHint;
+            hoverRefused["drawn"] = product.WingsLastDrawnFrame > hoverRefusedFrame ? product.WingsLastDrawnHint : null;
             Unhover(slotA);
             combat["refusedHover"] = hoverRefused;
             yield return ClickSlot(a, slotA, combat, "refusedLanding");
@@ -302,10 +355,11 @@ namespace KingmakerFlight.RuntimeHarness
             slotA = WingsSlot(a, wingsA);
             float landBefore = next.GetRemainingTime();
             float landSpeed = a.CurrentSpeedMps;
+            int hoverLandFrame = Time.frameCount;
             JObject hoverLand = Hover(slotA);
             yield return null;
             yield return null;
-            hoverLand["drawn"] = product.WingsLastDrawnHint;
+            hoverLand["drawn"] = product.WingsLastDrawnFrame > hoverLandFrame ? product.WingsLastDrawnHint : null;
             Unhover(slotA);
             string expectedLandCost = "Costs " + FeetText(3f) + " of movement; " + FeetText(landBefore * landSpeed) + " left this turn.";
             hoverLand["expected"] = expectedLandCost;
