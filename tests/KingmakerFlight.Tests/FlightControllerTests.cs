@@ -922,6 +922,70 @@ namespace KingmakerFlight.Tests
             Assert.Contains("during Flight's altitude change", events[events.Count - 1].Detail, "recorded as a takeover during the write");
         }
 
+        public static void AReleaseQueuedFromInsideAnOperationAnnouncesItsStartAtOnceAndOnlyOnceWhileItStaysPending()
+        {
+            var events = new List<FlightEvent>();
+            var controller = NewController(events);
+            var starts = new List<FlightEvent>();
+            controller.ReleaseStarting += starts.Add;
+            var climber = new FakeBody("valerie");
+            var other = new FakeBody("octavia");
+            Assert.Null(controller.TryTakeOff(climber, 3f), "the climber takes off");
+            Assert.Null(controller.TryTakeOff(other, 3f), "the other flyer takes off");
+            // The other flyer cannot be placed (out of the scene): its release can restore the carrier and must then wait.
+            other.InScene = false;
+            // The outer operation is the climber's altitude change. Inside its carrier write, another component asks for
+            // every flight to be released (a disable): that request is queued, not run.
+            int startsWhenTheRequestReturned = -1, pendingWhenTheRequestReturned = -1;
+            int outcomeEventsForTheOtherThen = -1;
+            climber.AfterSetterCall = () =>
+            {
+                controller.ReleaseAll(ReleaseReason.Disabled);
+                startsWhenTheRequestReturned = starts.Count;
+                pendingWhenTheRequestReturned = controller.PendingReleaseCount;
+                outcomeEventsForTheOtherThen = events.FindAll(e => e.UnitId == "octavia" && (e.Kind == "released" || e.Kind == "release-pending")).Count;
+            };
+            controller.TrySetAltitude(climber, 5f);
+
+            // The start of both releases was announced inside the re-entrant request itself, before the outer operation
+            // returned, although nothing had been restored yet and no outcome event had been raised.
+            Assert.Equal(2, startsWhenTheRequestReturned, "both flights' release starts were announced before the request returned");
+            Assert.Equal(2, pendingWhenTheRequestReturned, "both were marked releasing by the queued request");
+            Assert.Equal(0, outcomeEventsForTheOtherThen, "no outcome event had been raised for the flyer that cannot be placed");
+            FlightEvent start = starts.Find(e => e.UnitId == "octavia");
+            Assert.True(start != null && start.Kind == "release-starting" && start.Detail == "Disabled", "the start event names the flight and the reason");
+
+            // The flyer that cannot be placed stays legitimately pending through later retries, with no second start event.
+            controller.Tick();
+            controller.Tick();
+            controller.ReleaseAll(ReleaseReason.Unloaded);
+            Assert.Equal(1, controller.PendingReleaseCount, "the release of the flyer out of the scene is still pending");
+            Assert.True(!events.Exists(e => e.UnitId == "octavia" && e.Kind == "released"), "it has not been released");
+            Assert.Equal(1, starts.FindAll(e => e.UnitId == "octavia").Count, "one start event across the retries");
+            Assert.Equal(1, starts.FindAll(e => e.UnitId == "valerie").Count, "and one for the flight that was released");
+
+            // Back in the scene, the release completes; still one start event.
+            other.InScene = true;
+            controller.Tick();
+            Assert.Equal(0, controller.PendingReleaseCount, "the release completes once the unit can be placed");
+            Assert.True(events.Exists(e => e.UnitId == "octavia" && e.Kind == "released"), "released");
+            Assert.Equal(2, starts.Count, "two flights, two start events in all");
+        }
+
+        public static void AnOrdinaryReleaseAnnouncesItsStartBeforeItsOutcome()
+        {
+            var order = new List<string>();
+            var controller = NewController();
+            controller.ReleaseStarting += e => order.Add(e.Kind + ":" + e.Detail);
+            controller.Changed += e => { if (e.Kind == "released") order.Add(e.Kind); };
+            var body = new FakeBody("valerie");
+            controller.TryTakeOff(body, 3f);
+            Assert.True(controller.Land(body), "the landing completes");
+            Assert.Equal(2, order.Count, "one start and one outcome");
+            Assert.Equal("release-starting:Landed", order[0], "the start is announced first, with the reason");
+            Assert.Equal("released", order[1], "then the outcome");
+        }
+
         public static void ANestedCopyBackBeforeTheStoreOfALandingKeepsTheForeignBits()
         {
             // The landing analogue: the outer value is the zero baseline, the copy-back is the marked 3 m.

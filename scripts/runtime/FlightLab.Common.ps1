@@ -1897,6 +1897,45 @@ $script:RequiredChecks = @{
         'hover unload: a controlled landing (the probe''s known rotations as the stance''s base, no animator rewriting the legs) released the stance' = 1
         'hover unload: the product''s unload, with no animation tick after the stance was applied' = 1
     }
+    's05-transition-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'transition setup: the mouse aim is installed and A is airborne at 3.0 m on its Wings, on the stack the launcher staged' = 1
+        'transition setup: A stands before a gap in the navmesh with a route of several points around it' = 1
+        'transition: the area unloading ended the flight order inside the unload itself' = 1
+        'transition: real-time combat starting during an aimed order ended the order with the forced landing, in the same call' = 1
+    }
+    's05-aim-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'aim setup: the mouse aim is installed and A is airborne at 3.0 m on its Wings, on the stack the launcher staged' = 1
+        'aim: Shift on a point 4 m ahead and the mouse raised 2 steps show the native route' = 1
+        'aim: one click climbed A to 5.0 m and moved it along the previewed route to the previewed point' = 1
+        'aim combat: a plan allowed in its preview and refused at the click after the movement left changed' = 1
+        'aim: a move with a descent arrived at the previewed point and then descended to 3.0 m' = 1
+        'aim: Shift on A''s own ground point and the mouse raised 3 steps changed only the height' = 1
+        'aim: releasing Shift and pressing Escape each discarded the preview' = 1
+        'aim: a move with a descent interrupted after it started skipped the descent' = 1
+        'aim combat setup: native turn-based combat on A''s turn, at 3.0 m' = 1
+        'aim combat: the owner''s example (route plus climb from 3 m to 5 m) with a metre too little movement left was shown refused' = 1
+        'aim combat: the same order with the quote left arrived at the point at 5.0 m and spent no more than the quote, once' = 1
+        'aim ownership: the game''s Stop pressed before the move after a climb was ordered ended the order' = 1
+        'aim ownership: a newer order given before the move after a climb was ordered replaced it' = 1
+        'aim ownership: the game''s Stop pressed inside the arrival tolerance of a move with a descent ended the order' = 1
+        'aim ownership: a height key pressed during the move of a move with a descent kept its own height' = 1
+        'aim ownership: the game''s Stop pressed while a click waited for its route cancelled it' = 1
+        'aim abandon: the inventory window opened after an aimed order''s move had begun stopped that move' = 1
+        'aim abandon: a command queued during an aimed order''s segment ended the order and stopped that segment at once' = 1
+        'aim combat: a point whose own navmesh triangle was cut off after its preview was refused at the click as no route in turn-based combat' = 1
+        'aim modes: opening the game''s inventory window while the preview was shown cleared it and freed the pointer' = 1
+        'aim modes: Shift pressed over the interface started nothing, and a click over the interface during an aim committed nothing' = 1
+        'aim combat: the inventory window opened while a click waited for its route cancelled the order' = 1
+        'aim edges: a point pinned 80 px under the screen''s top edge still reached 9.0 m' = 1
+        'aim route: a point the game''s pathfinder cannot reach from A was shown and refused as no route' = 1
+        'aim route: out of combat, orders along routes with several points arrived at their points along the previewed routes' = 1
+        'aim combat: an order to a point behind a gap in the navmesh was walked as its route''s segments' = 1
+        'aim: every gesture frame was an injected read of the product''s own input' = 1
+    }
     's05-toolbar-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

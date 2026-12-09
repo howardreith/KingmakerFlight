@@ -1,0 +1,1463 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Harmony12;
+using Kingmaker;
+using Kingmaker.Controllers.Clicks;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic.Commands;
+using Kingmaker.UnitLogic.Commands.Base;
+using Kingmaker.Utility;
+using Kingmaker.View;
+using KingmakerFlight.Core;
+using Pathfinding;
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+namespace KingmakerFlight.Native
+{
+    /// <summary>
+    /// Choosing a destination and a height with the mouse (Sprint 05). With an airborne party flyer selected, holding Shift
+    /// pins the ground point under the pointer (the game's own pointer position, on the navmesh); vertical pointer motion
+    /// then sets the target height in whole metres (<see cref="AimGesture"/>); a left click while Shift is held commits one
+    /// order; releasing Shift or pressing Escape discards it for free. The preview draws the unit's own native ground route
+    /// (its movement agent's complete path) in green, a ring at the ground point, a vertical line up to the elevated endpoint
+    /// and a label with the height and the order's cost or refusal (<see cref="AimPlan"/>); a refused plan is red.
+    /// <para>
+    /// While Shift is held with such a flyer selected, and until a confirm click's button comes up, the game's pointer
+    /// controller does not tick, so neither the confirm click nor any other world click issues a ground order (decided in
+    /// the pointer's own tick, so a Shift and click in the same frame are Flight's too). The order is executed as the
+    /// preview says: a climb first then the move along that same route (a native move order on the forced route, issued on
+    /// a later frame once the climb has settled), or the move then the descent, or the height change alone above the flyer's
+    /// ground point. Every height change is FlightApi.ExecuteTo, the panel's command path, and the move is native, so in
+    /// turn-based combat each leg is charged by its own rule; the whole order is refused before either leg unless the
+    /// movement left covers both. A later leg is made only on the same flight and turn, and a descent only when its move
+    /// succeeded at the destination.
+    /// </para>
+    /// <para>
+    /// The order stays the player's current instruction only until something else is asked of the character: the game's
+    /// own Stop or Hold, any interruption of its commands, or any command Flight did not issue (prefixes on UnitCommands'
+    /// Run, AddToQueue, InterruptAll and InterruptMove note it). From then on nothing more of the order is dispatched: no
+    /// delayed move, no retry, no next segment and no height change on arrival. The gesture, the preview, a click waiting
+    /// for its route and every later leg need ordinary play (FlightInput.InOrdinaryPlay, as the keys and the panel do).
+    /// </para>
+    /// </summary>
+    internal static class FlightAim
+    {
+        private static readonly CarrierHookLifecycle lifecycle = new CarrierHookLifecycle();
+        private static readonly MethodInfo tickPrefix = typeof(FlightAim).GetMethod(nameof(PointerTickPrefix), BindingFlags.NonPublic | BindingFlags.Static);
+        private static readonly MethodInfo runPrefix = typeof(FlightAim).GetMethod(nameof(CommandRunPrefix), BindingFlags.NonPublic | BindingFlags.Static);
+        private static readonly MethodInfo interruptPrefix = typeof(FlightAim).GetMethod(nameof(CommandInterruptPrefix), BindingFlags.NonPublic | BindingFlags.Static);
+        private static HarmonyInstance harmony;
+        private static MethodInfo pointerTick;
+
+        // The game's ways of asking something else of a unit: a command run or queued, and an interruption (Stop is
+        // SelectionManagerBase.Stop, which interrupts all; Hold interrupts the move).
+        private static List<MethodInfo> commandRuns = new List<MethodInfo>();
+        private static List<MethodInfo> commandInterrupts = new List<MethodInfo>();
+
+        private static IEnumerable<KeyValuePair<MethodInfo, MethodInfo>> Hooks()
+        {
+            if (pointerTick != null) yield return new KeyValuePair<MethodInfo, MethodInfo>(pointerTick, tickPrefix);
+            foreach (MethodInfo run in commandRuns) yield return new KeyValuePair<MethodInfo, MethodInfo>(run, runPrefix);
+            foreach (MethodInfo interrupt in commandInterrupts) yield return new KeyValuePair<MethodInfo, MethodInfo>(interrupt, interruptPrefix);
+        }
+
+        public static bool Ready => lifecycle.Ready;
+
+        public static string Status => lifecycle.Status;
+
+        /// <summary>Pointer ticks the gesture held back (the game's world clicks and hover did not run on those frames).</summary>
+        public static int PointerTicksHeld { get; private set; }
+
+        private static readonly int[] heldFrames = new int[32];
+        private static int heldFrameIndex;
+
+        /// <summary>Whether the game's pointer tick was held back on the given frame (one of the last 32 held).</summary>
+        public static bool PointerHeldOnFrame(int frame) => heldFrames.Contains(frame) && frame > 0;
+
+        internal static void Install(string harmonyId)
+        {
+            if (!lifecycle.CanInstall) return;
+            const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            pointerTick = typeof(PointerController).GetMethod("Tick", any, null, Type.EmptyTypes, null);
+            MethodInfo[] commands = typeof(UnitCommands).GetMethods(any | BindingFlags.DeclaredOnly);
+            commandRuns = commands.Where(m => (m.Name == "Run" || m.Name == "AddToQueue" || m.Name == "AddToQueueFirst") && m.GetParameters().Length >= 1
+                && m.GetParameters()[0].ParameterType == typeof(UnitCommand) && m.GetParameters()[0].Name == "cmd").ToList();
+            commandInterrupts = commands.Where(m => m.Name == "InterruptAll" || m.Name == "InterruptMove").ToList();
+            if (pointerTick == null || !commandRuns.Any(m => m.Name == "Run") || !commandInterrupts.Any(m => m.Name == "InterruptAll"))
+            {
+                lifecycle.Unavailable("not installed: PointerController.Tick, or UnitCommands' Run or InterruptAll, was not found (nothing patched)");
+                return;
+            }
+
+            try
+            {
+                harmony = harmony ?? HarmonyInstance.Create(harmonyId);
+                foreach (KeyValuePair<MethodInfo, MethodInfo> hook in Hooks()) harmony.Patch(hook.Key, new HarmonyMethod(hook.Value), null, null);
+                bool listed = Hooks().All(h => Owned(h.Key));
+                lifecycle.Installed(listed, "prefixes installed on PointerController.Tick (held while aiming) and on UnitCommands' " + commandRuns.Count + " run and "
+                    + commandInterrupts.Count + " interrupt methods (an order ends when something else is asked of the character)" + (listed ? "" : " (not all listed)"));
+            }
+            catch (Exception exception)
+            {
+                // A failure part-way leaves no patch of Flight's behind.
+                UnpatchEach();
+                lifecycle.InstallFailed("installation failed: " + exception.GetType().Name + ": " + exception.Message);
+            }
+        }
+
+        // Each removal is attempted on its own; removal is confirmed only when none of Flight's patches remains.
+        internal static bool Remove() => lifecycle.TryRemove(UnpatchEach, () => Hooks().Any(h => Owned(h.Key)));
+
+        private static void UnpatchEach()
+        {
+            if (harmony == null) return;
+            foreach (KeyValuePair<MethodInfo, MethodInfo> hook in Hooks().ToList())
+            {
+                try { harmony.Unpatch(hook.Key, HarmonyPatchType.Prefix, harmony.Id); }
+                catch (Exception exception) { Main.Log("Flight aim: a patch could not be removed: " + exception.Message); }
+            }
+        }
+
+        private static bool Owned(MethodInfo method)
+        {
+            if (harmony == null || method == null) return false;
+            Patches info = harmony.GetPatchInfo(method);
+            return info != null && info.Prefixes.Any(p => p.owner == harmony.Id);
+        }
+
+        // --- whose order it is --------------------------------------------------------------------------------------------
+
+        // Above zero while Flight itself runs a command (its own moves are not "something else").
+        private static int issuing;
+
+        /// <summary>Orders ended because something else was asked of the character, and the last one: "what|by".</summary>
+        public static int OrdersSuperseded { get; private set; }
+
+        public static string LastSuperseded { get; private set; }
+
+        // A command run or queued for a unit. Never throws; the game's call always goes ahead.
+        private static void CommandRunPrefix(UnitCommands __instance, UnitCommand cmd)
+        {
+            try { NoteForeign(__instance, cmd, "replaced by a newer order"); }
+            catch (Exception) { }
+        }
+
+        // An interruption of a unit's commands (the game's Stop and Hold among them).
+        private static void CommandInterruptPrefix(UnitCommands __instance)
+        {
+            try { NoteForeign(__instance, null, "stopped"); }
+            catch (Exception) { }
+        }
+
+        private static void NoteForeign(UnitCommands commands, UnitCommand command, string what)
+        {
+            if (issuing > 0 || commands == null) return;
+            // A click still waiting for its route is an order too: it is not carried out after this.
+            AimState waiting = aim;
+            bool click = waiting != null && waiting.CommitRequested && waiting.Superseded == null && waiting.Unit != null && ReferenceEquals(waiting.Unit.Commands, commands);
+            if (!click && legs.Count == 0) return;
+            if (command != null && issued.Any(m => ReferenceEquals(m, command))) return;
+            if (click)
+            {
+                waiting.Superseded = what;
+                OrdersSuperseded++;
+                LastSuperseded = what + "|" + (command?.GetType().Name ?? "interrupt") + " from " + Caller();
+            }
+
+            foreach (PendingLeg pending in legs.Values)
+            {
+                if (pending.Cancelled != null || pending.Unit == null || !ReferenceEquals(pending.Unit.Commands, commands)) continue;
+                pending.Cancelled = what;
+                OrdersSuperseded++;
+                LastSuperseded = what + "|" + (command?.GetType().Name ?? "interrupt") + " from " + Caller();
+            }
+        }
+
+        // The game code that asked (diagnostics; computed only when an order of Flight's is ended by it).
+        private static string Caller()
+        {
+            try
+            {
+                var names = new List<string>();
+                foreach (System.Diagnostics.StackFrame frame in new System.Diagnostics.StackTrace(3, false).GetFrames() ?? new System.Diagnostics.StackFrame[0])
+                {
+                    MethodBase method = frame.GetMethod();
+                    Type type = method?.DeclaringType;
+                    if (type == null || type == typeof(FlightAim) || type == typeof(UnitCommands) || (type.Namespace ?? "").StartsWith("Harmony")) continue;
+                    names.Add(type.Name + "." + method.Name);
+                    if (names.Count == 3) break;
+                }
+
+                return names.Count == 0 ? "unknown" : string.Join(" < ", names.ToArray());
+            }
+            catch (Exception)
+            {
+                return "unknown";
+            }
+        }
+
+        // The pointer's tick: held back while Flight has the gesture. Never throws; on error the game's pointer runs.
+        private static bool PointerTickPrefix()
+        {
+            try
+            {
+                if (!Capturing) return true;
+                PointerTicksHeld++;
+                heldFrames[heldFrameIndex++ % heldFrames.Length] = Time.frameCount;
+                return false;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Whether Flight holds the pointer now: an aim in progress, a confirm click whose button is still down, or Shift held
+        /// (this frame's input) with an eligible flyer selected, decided here so a click in the same frame is Flight's.
+        /// </summary>
+        internal static bool Capturing
+        {
+            get
+            {
+                // A confirm click Flight consumed keeps the pointer until its button comes up, whatever the game does then;
+                // everything else needs ordinary play (never dialogue, a full-screen window, the menu or a cutscene).
+                if (holdUntilRelease) return true;
+                if (!FlightInput.InOrdinaryPlay()) return false;
+                if (aim != null) return true;
+                if (!Ready || !FlightApi.Active || GamepadMode()) return false;
+                AimInput input = Peek();
+                if (!input.ModifierHeld) return false;
+                // Shift held is Flight's only when it was admitted as it went down (not over the interface, an eligible
+                // flyer, the pointer in its ordinary mode): a Shift pressed over the interface, or kept after Escape, never is.
+                if (admitted) return true;
+                return !lastModifier && !input.OverUi && PointerModeDefault() && Flyer() != null;
+            }
+        }
+
+        /// <summary>One frame's input for the gesture: the game's input, or what a native test injected for this frame.</summary>
+        internal struct AimInput
+        {
+            public bool ModifierHeld;
+            public Vector2 Pointer;
+            public bool ConfirmPressed;
+            public bool ConfirmHeld;
+            public bool CancelPressed;
+            public bool OverUi;
+
+            /// <summary>The world point under the pointer: the game's own pointer position (what a click would use).</summary>
+            public Vector3? Ground;
+        }
+
+        private static AimInput? injected;
+        private static bool lastModifier;
+
+        // Whether the current Shift press was admitted as Flight's gesture when it went down (kept until Shift is released;
+        // withdrawn by Escape or a cancelled aim).
+        private static bool admitted;
+
+        /// <summary>Frames read from injected input (native tests) and from the game's input.</summary>
+        public static int InjectedFrames { get; private set; }
+
+        public static int GameFrames { get; private set; }
+
+        /// <summary>A native test's input for the next frame (consumed once; labelled as injected input).</summary>
+        internal static void Inject(AimInput input) => injected = input;
+
+        private static AimInput GameInput() => new AimInput
+        {
+            ModifierHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift),
+            Pointer = Input.mousePosition,
+            ConfirmPressed = Input.GetMouseButtonDown(0),
+            ConfirmHeld = Input.GetMouseButton(0),
+            CancelPressed = Input.GetKeyDown(KeyCode.Escape),
+            // The interface: a UGUI element under the pointer, an IMGUI control in use, or the mod manager's window open.
+            OverUi = (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) || GUIUtility.hotControl != 0 || ModManagerWindowOpen(),
+            Ground = Game.Instance?.ClickEventsController?.WorldPosition,
+        };
+
+        private static bool ModManagerWindowOpen()
+        {
+            try { return UnityModManagerNet.UnityModManager.UI.Instance != null && UnityModManagerNet.UnityModManager.UI.Instance.Opened; }
+            catch (Exception) { return false; }
+        }
+
+        // This frame's input without consuming an injection (the pointer's tick may read it before Flight's poll).
+        private static AimInput Peek() => injected ?? GameInput();
+
+        private static AimInput Read()
+        {
+            if (injected.HasValue)
+            {
+                AimInput value = injected.Value;
+                injected = null;
+                InjectedFrames++;
+                return value;
+            }
+
+            GameFrames++;
+            return GameInput();
+        }
+
+        private static bool GamepadMode() => GamepadFlightInput.Available || (Game.Instance != null && Game.Instance.IsControllerGamepad);
+
+        private static bool PointerModeDefault() => Game.Instance?.ClickEventsController == null || Game.Instance.ClickEventsController.Mode == PointerMode.Default;
+
+        internal sealed class AimState
+        {
+            public UnitEntityData Unit;
+            public Vector3 Ground;
+
+            /// <summary>The navmesh node the pinned point was snapped to (the destination's own node).</summary>
+            public GraphNode GroundNode;
+            public float StartHeight;
+
+            /// <summary>The gesture's accumulated vertical motion (pixels; AimGesture.Advance) and the pointer's last height.</summary>
+            public float Offset;
+            public float LastPointerY;
+            public float Target;
+            public bool VerticalOnly;
+            public List<Vector3> Route;
+            public float RouteMetres;
+            public string RouteProblem = "finding the route...";
+            public Vector3 RouteFrom;
+            public Path Pending;
+            public int RouteRequest;
+            public bool Waiting;
+            public bool CommitRequested;
+
+            /// <summary>Set when something else was asked of the character while the click waited for its route.</summary>
+            public string Superseded;
+            public Vector3 ShownFrom;
+            public float CommitDeadline;
+            public int PendingCompleteFrame = -1;
+            public List<Vector3> ShownRoute;
+            public string Selection;
+            public object Turn;
+            public CombatMode Mode;
+            public AimQuote Quote;
+        }
+
+        private static AimState aim;
+        private static bool holdUntilRelease;
+
+        /// <summary>The order the last commit carried out or refused (diagnostics and native tests): "unit|sequence|outcome".</summary>
+        public static string LastOrder { get; private set; }
+
+        /// <summary>Orders committed (accepted) and refused at the click since load.</summary>
+        public static int OrdersCommitted { get; private set; }
+
+        public static int OrdersRefused { get; private set; }
+
+        /// <summary>The route the last committed move was ordered along (world points), for native comparison with the preview.</summary>
+        public static Vector3[] LastCommittedRoute { get; private set; }
+
+        /// <summary>The forced path actually submitted with the last move (its first point is the unit's position).</summary>
+        public static Vector3[] LastSubmittedPath { get; private set; }
+
+        internal static AimState Current => aim;
+
+        public static string PreviewLabel => aim == null ? null : AimPlan.Label(aim.Quote);
+
+        public static float? PreviewTarget => aim?.Target;
+
+        public static float? PreviewRouteMetres => aim == null || aim.RouteProblem != null ? (float?)null : aim.RouteMetres;
+
+        public static Vector3? PreviewGround => aim?.Ground;
+
+        public static Vector3[] PreviewRoute => aim?.Route?.ToArray();
+
+        public static string PreviewSequence => aim?.Quote.Sequence.ToString();
+
+        public static float? PreviewCostMetres => aim?.Quote.CostMetres;
+
+        public static bool PreviewAllowed => aim != null && aim.Quote.Allowed;
+
+        /// <summary>The flyer the gesture would aim for: the first selected party character Flight holds airborne.</summary>
+        private static UnitEntityData Flyer()
+        {
+            List<UnitEntityData> selected = Game.Instance?.UI?.SelectionManager?.SelectedUnits?.Where(u => u != null && FlightInput.PartyControllable(u)).ToList();
+            return selected?.FirstOrDefault(u => FlightApi.IsHeldAirborne(u));
+        }
+
+        private static string SelectionKey() =>
+            string.Join(",", (Game.Instance?.UI?.SelectionManager?.SelectedUnits?.Where(u => u != null).Select(u => u.UniqueId) ?? Enumerable.Empty<string>()).ToArray());
+
+        private static object CurrentTurn() => Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+
+        /// <summary>Per frame (mouse mode only): later legs, then starts, updates, commits or discards the aim.</summary>
+        internal static void Poll()
+        {
+            issued.RemoveAll(m => m == null || m.IsFinished);
+            TickPendingLegs();
+            AimInput input = Read();
+            bool ordinary = FlightInput.InOrdinaryPlay();
+            bool modifierDown = input.ModifierHeld && !lastModifier;
+            lastModifier = input.ModifierHeld;
+            if (!input.ModifierHeld) admitted = false;
+            else if (modifierDown) admitted = ordinary && !input.OverUi && PointerModeDefault() && Flyer() != null && Ready && FlightApi.Active && !GamepadMode();
+            if (holdUntilRelease && !input.ConfirmHeld && !input.ConfirmPressed) holdUntilRelease = false;
+            if (!Ready || !FlightApi.Active || GamepadMode())
+            {
+                Clear(null);
+                return;
+            }
+
+            if (!ordinary)
+            {
+                // Dialogue, a full-screen window, the menu, a cutscene: the preview and a click waiting for its route are
+                // dropped, and a Shift kept down through it starts nothing afterwards. (A consumed click's hold on the
+                // pointer lasts until its button comes up: above.)
+                Clear(aim != null ? "flight order cancelled: the game left ordinary play" : null);
+                return;
+            }
+
+            if (aim == null)
+            {
+                if (!modifierDown || input.OverUi || !PointerModeDefault()) return;
+                UnitEntityData flyer = Flyer();
+                Vector3? ground = input.Ground;
+                if (flyer == null || !ground.HasValue || ground.Value == Vector3.zero) { admitted = false; return; }
+                Start(flyer, ground.Value, input.Pointer.y);
+            }
+
+            if (aim == null) return;
+            string gone = Invalidated();
+            if (gone != null) { Clear(gone); return; }
+            // The agent's callback (with its path post-processing) takes precedence; a search that has stayed complete for
+            // five frames without it (turn-based combat) is taken as it stands.
+            if (aim.Waiting && aim.Pending != null && aim.Pending.CompleteState != PathCompleteState.NotCalculated)
+            {
+                if (aim.PendingCompleteFrame < 0) aim.PendingCompleteFrame = Time.frameCount;
+                else if (Time.frameCount - aim.PendingCompleteFrame >= 5) Accept(aim, aim.Pending);
+            }
+            if (aim.CommitRequested)
+            {
+                // The click asked for the route again (asynchronously; a blocking search left later turn-based searches
+                // unanswered in runs 20261209T004041Z-005053Z): the order goes ahead only if it is the route that was shown.
+                // Escape or ability targeting still cancels meanwhile, and a search that does not return within 1.5 s
+                // refuses the order (the pointer is never held by a search alone).
+                if (input.CancelPressed) { admitted = false; Clear("flight order cancelled"); return; }
+                if (!PointerModeDefault()) { admitted = false; Clear("flight order cancelled: ability targeting started"); return; }
+                if (aim.Superseded != null)
+                {
+                    // The game's Stop or Hold, or another order, came while the click waited: the click is not carried out.
+                    string why = aim.Superseded == "stopped" ? "the character was stopped" : "the character was given another order";
+                    LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|flight order cancelled: " + why + ".";
+                    admitted = false;
+                    Clear("flight order cancelled: " + why);
+                    return;
+                }
+
+                if (aim.Waiting && Time.realtimeSinceStartup < aim.CommitDeadline) return;
+                aim.CommitRequested = false;
+                if (aim.Waiting)
+                {
+                    aim.Waiting = false;
+                    aim.Pending = null;
+                    aim.Route = null;
+                    aim.RouteProblem = "the route could not be checked again; try again";
+                }
+
+                if (aim.Route == null || !SameRoute(aim.Route, aim.ShownRoute))
+                {
+                    OrdersRefused++;
+                    string why = aim.Route == null ? (aim.RouteProblem ?? "no route to that point") : "the route changed since the preview; check it again";
+                    string refusedText = aim.Unit.CharacterName + ": cannot fly there: " + why + ".";
+                    LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|" + refusedText;
+                    FlightInput.ShowMessage(refusedText);
+                    aim.Quote = Quote(FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
+                    Draw();
+                    return;
+                }
+
+                // The fresh search only confirms: the order follows the route the player approved, from where it was approved.
+                // That the game's pathfinder finds the same route now, piece for piece in the same order (SameRoute), is the
+                // check that it can still be walked. (A straight-line trace of each piece along the navmesh was tried and
+                // refused a route the pathfinder had just found again: run 20261209T135112Z, a 34 m route hugging corners.)
+                string blocked = (aim.Unit.Position - aim.ShownFrom).To2D().magnitude > 0.1f ? "the character has moved since the click; aim again" : null;
+                if (blocked != null)
+                {
+                    OrdersRefused++;
+                    string refusedText = aim.Unit.CharacterName + ": cannot fly there: " + blocked + ".";
+                    LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|" + refusedText;
+                    FlightInput.ShowMessage(refusedText);
+                    Draw();
+                    return;
+                }
+
+                aim.Route = aim.ShownRoute;
+                aim.RouteMetres = Length(aim.Route);
+                Commit();
+                return;
+            }
+
+            if (!input.ModifierHeld) { Clear(null); return; }
+            if (input.CancelPressed) { admitted = false; Clear("flight order cancelled"); return; }
+            if (!PointerModeDefault()) { admitted = false; Clear("flight order cancelled: ability targeting started"); return; }
+
+            float from = FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight;
+            // The pointer's motion accumulates (it is not read from where Shift went down), and keeps going while the pointer
+            // is pushed against the screen's top or bottom edge, so a point pinned near an edge reaches every height.
+            aim.Offset = AimGesture.Advance(aim.Offset, input.Pointer.y - aim.LastPointerY, input.Pointer.y, Screen.height, Time.unscaledDeltaTime, aim.StartHeight, Main.Limits);
+            aim.LastPointerY = input.Pointer.y;
+            aim.Target = AimGesture.TargetHeight(aim.StartHeight, aim.Offset, Main.Limits);
+            if (!aim.VerticalOnly && !aim.Waiting && (aim.Unit.Position - aim.RouteFrom).To2D().magnitude > 0.1f) RequestRoute(); // the flyer moved: the route is redone
+            aim.Quote = Quote(from);
+            Draw();
+            if (input.ConfirmPressed)
+            {
+                // A click on the interface is the interface's: the aim ignores it.
+                if (input.OverUi) return;
+                holdUntilRelease = true;
+                if (aim.VerticalOnly || !aim.Quote.Allowed || aim.Route == null)
+                {
+                    Commit();
+                    return;
+                }
+
+                // A plan with a route: the route is found again, and the order is decided once it is back.
+                aim.ShownRoute = new List<Vector3>(aim.Route);
+                aim.ShownFrom = aim.RouteFrom;
+                aim.CommitRequested = true;
+                aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
+                RequestRoute();
+            }
+        }
+
+        private static void Start(UnitEntityData flyer, Vector3 ground, float pointerY)
+        {
+            // The pointer's point is snapped to one navmesh node, once: that node is the destination's own, and the region
+            // check judges it and no other.
+            NNInfo nearest = ObstacleAnalyzer.GetNearestNode(ground);
+            Vector3 snapped = nearest.clampedPosition;
+            // The flyer's own ground point: its position less its carrier height (a planar navmesh keeps a raised query's Y).
+            Vector3 anchor = flyer.Position - Vector3.up * (FlightApi.OwnedAltitude(flyer) ?? 0f);
+            float height = FlightApi.OwnedAltitude(flyer) ?? Main.TakeoffAltitude;
+            aim = new AimState
+            {
+                Unit = flyer,
+                Ground = snapped,
+                GroundNode = nearest.node,
+                StartHeight = height,
+                LastPointerY = pointerY,
+                Target = height,
+                Selection = SelectionKey(),
+                Turn = CurrentTurn(),
+                Mode = FlightInput.CurrentCombatMode(),
+            };
+            aim.VerticalOnly = (snapped - anchor).To2D().magnitude <= AimPlan.VerticalOnlyRadius;
+            if (aim.VerticalOnly)
+            {
+                aim.Ground = anchor;
+                aim.Route = new List<Vector3>();
+                aim.RouteMetres = 0f;
+                aim.RouteProblem = null;
+                aim.RouteFrom = flyer.Position;
+            }
+            else
+            {
+                RequestRoute();
+            }
+        }
+
+        private static void RequestRoute()
+        {
+            AimState state = aim;
+            state.RouteFrom = state.Unit.Position;
+            state.Route = null;
+            state.RouteProblem = "finding the route...";
+            UnitMovementAgent agent = state.Unit.View?.AgentASP;
+            if (agent == null)
+            {
+                state.RouteProblem = "the character has no movement agent";
+                return;
+            }
+
+            Vector3 destination = state.Ground;
+            // Each request carries its own number: the callback may run inside FindPath itself (before it returns), so the
+            // path object cannot be the key (runs 20261209T004041Z/004232Z: in turn-based combat the route never arrived).
+            int request = ++state.RouteRequest;
+            state.Waiting = true;
+            state.PendingCompleteFrame = -1;
+            Path started = agent.FindPath(destination, path =>
+            {
+                routeCallbacks++;
+                if (!ReferenceEquals(aim, state) || state.RouteRequest != request) { routeCallbacksDiscarded++; return; }
+                Accept(state, path);
+            }, null, false, 0);
+            if (state.Waiting && state.RouteRequest == request) state.Pending = started;
+        }
+
+        // A finished search for the current request: only a complete path that ends at the pinned point is a route;
+        // anything else is "no route". Reached from the agent's callback or, when the callback does not come (in
+        // turn-based combat the search completes without calling back: run 20261209T010514Z), from the frame's poll.
+        private static void Accept(AimState state, Path path)
+        {
+            if (!state.Waiting) return;
+            state.Waiting = false;
+            state.Pending = null;
+            bool complete = path != null && !path.error && path.CompleteState == PathCompleteState.Complete && path.vectorPath != null && path.vectorPath.Count >= 2;
+            // Reachable at all: the pinned point's own navmesh node is in the flyer's graph and connected region (the game's
+            // flood-filled regions). The search's own answer is not enough: in turn-based combat it drew a straight route to
+            // a triangle cut off from all its neighbours (runs 20261209T141653Z and 142357Z).
+            if (!complete || !SameRegion(state.Unit, state.GroundNode))
+            {
+                LastTerminalCheck = complete ? "region differs" : "search not complete";
+                state.RouteProblem = AimRoute.NoRoute;
+                return;
+            }
+
+            // The path must end on the destination's own node (AimRoute): the search's end node, or failing that the last
+            // point lying on that node's own surface. No point of the route is looked up again: the pathfinder's points are
+            // kept, and the last is the pinned point.
+            // The search's end node, as the path gives it: its end node, or the last node of its node list. In turn-based
+            // combat the game's path (ABPathWithClearance) named another node every time while its last point lay on the
+            // destination node (run 20261209T191829Z), so both are asked, and the surface test stands behind them.
+            GraphNode endNode = (path as ABPath)?.endNode;
+            GraphNode lastListed = path.path != null && path.path.Count > 0 ? path.path[path.path.Count - 1] : null;
+            GraphNode terminal = ReferenceEquals(endNode, state.GroundNode) || lastListed == null ? endNode ?? lastListed
+                : ReferenceEquals(lastListed, state.GroundNode) ? lastListed : endNode ?? lastListed;
+            Vector3 last = path.vectorPath[path.vectorPath.Count - 1];
+            float onNode = float.MaxValue;
+            try
+            {
+                if (state.GroundNode is MeshNode mesh) onNode = (mesh.ClosestPointOnNode(last) - last).magnitude;
+            }
+            catch (Exception)
+            {
+                onNode = float.MaxValue;
+            }
+
+            LastTerminalCheck = path.GetType().Name + " end node " + (terminal == null ? "unknown" : ReferenceEquals(terminal, state.GroundNode) ? "is the destination's" : "is another node")
+                + " (listed last: " + (lastListed == null ? "none" : ReferenceEquals(lastListed, state.GroundNode) ? "the destination's" : "another") + ")"
+                + ", last point " + (onNode == float.MaxValue ? "unmeasured" : onNode.ToString("0.000") + " m") + " from the destination node";
+            var points = new List<RoutePoint>(path.vectorPath.Count);
+            foreach (Vector3 point in path.vectorPath) points.Add(new RoutePoint(point.x, point.y, point.z));
+            string problem = AimRoute.Accept(true, points, terminal, state.GroundNode, onNode, new RoutePoint(state.Ground.x, state.Ground.y, state.Ground.z), out List<RoutePoint> accepted);
+            if (problem != null)
+            {
+                state.RouteProblem = problem;
+                return;
+            }
+
+            // The route as it is drawn, quoted, compared at the click and submitted.
+            state.Route = accepted.Select(point => new Vector3(point.X, point.Y, point.Z)).ToList();
+            state.RouteMetres = Length(state.Route);
+            state.RouteProblem = null;
+        }
+
+        /// <summary>How the last finished search was judged against the destination's own node (diagnostics).</summary>
+        public static string LastTerminalCheck { get; private set; }
+
+        // Whether the destination's own navmesh node (the one its point was snapped to) and the node under the unit are in
+        // one graph and one connected region. No other node stands in for the destination's: one looked up under or over
+        // it could be a connected floor of another level or graph while the destination itself is cut off.
+        private static bool SameRegion(UnitEntityData unit, GraphNode destination)
+        {
+            try
+            {
+                if (destination == null || destination.Destroyed) return false;
+                Vector3 ground = unit.Position - Vector3.up * (FlightApi.OwnedAltitude(unit) ?? 0f);
+                GraphNode from = ObstacleAnalyzer.GetNearestNode(ground).node;
+                return from != null && from.GraphIndex == destination.GraphIndex && from.Area == destination.Area;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        // The same route for the order's purpose: the same end (0.3 m), a length within 0.25 m, no point of either more than
+        // 0.25 m from the other's course (a search's smoothing may differ: run 20261209T015530Z; a door or blocker does not),
+        // and walked in step: every 0.25 m along, the two are within 0.4 m of each other, so the same pieces are taken in
+        // the same order.
+        private static bool SameRoute(List<Vector3> a, List<Vector3> b)
+        {
+            if (a == null || b == null || a.Count < 2 || b.Count < 2) return false;
+            if ((a[a.Count - 1] - b[b.Count - 1]).To2D().magnitude > 0.3f) return false;
+            float lengthA = Length(a), lengthB = Length(b);
+            if (Math.Abs(lengthA - lengthB) > 0.25f) return false;
+            if (MaxOffset(a, b) > 0.25f || MaxOffset(b, a) > 0.25f) return false;
+            for (float along = 0f; along <= Math.Min(lengthA, lengthB); along += 0.25f)
+            {
+                if ((PointAlong(a, along) - PointAlong(b, along)).To2D().magnitude > 0.4f) return false;
+            }
+
+            return true;
+        }
+
+        // The point a given distance along a polyline (horizontal distance; clamped to its ends).
+        private static Vector3 PointAlong(List<Vector3> line, float distance)
+        {
+            for (int i = 1; i < line.Count; i++)
+            {
+                float piece = (line[i] - line[i - 1]).To2D().magnitude;
+                if (distance <= piece) return piece < 1e-4f ? line[i] : Vector3.Lerp(line[i - 1], line[i], distance / piece);
+                distance -= piece;
+            }
+
+            return line[line.Count - 1];
+        }
+
+        // Whether the straight connector from a point to a waypoint stays within 0.3 m of the route (sampled every 0.25 m).
+        private static bool ConnectorOnRoute(Vector3 from, Vector3 to, List<Vector3> route)
+        {
+            float length = (to - from).To2D().magnitude;
+            int samples = Math.Max(2, (int)Math.Ceiling(length / 0.25f) + 1);
+            var points = new List<Vector3>();
+            for (int i = 0; i < samples; i++) points.Add(Vector3.Lerp(from, to, i / (float)(samples - 1)));
+            return MaxOffset(points, route) <= 0.3f;
+        }
+
+        private static float MaxOffset(List<Vector3> points, List<Vector3> line)
+        {
+            float worst = 0f;
+            foreach (Vector3 p in points)
+            {
+                float best = float.MaxValue;
+                for (int i = 0; i + 1 < line.Count; i++)
+                {
+                    Vector2 a = line[i].To2D(), b = line[i + 1].To2D(), q = p.To2D();
+                    Vector2 ab = b - a;
+                    float t = ab.sqrMagnitude < 1e-6f ? 0f : Mathf.Clamp01(Vector2.Dot(q - a, ab) / ab.sqrMagnitude);
+                    best = Math.Min(best, (a + ab * t - q).magnitude);
+                }
+
+                worst = Math.Max(worst, best);
+            }
+
+            return worst;
+        }
+
+        private static float Length(List<Vector3> points)
+        {
+            float metres = 0f;
+            for (int i = 1; i < points.Count; i++) metres += (points[i] - points[i - 1]).To2D().magnitude;
+            return metres;
+        }
+
+        private static AimQuote Quote(float from)
+        {
+            AimState state = aim;
+            var budget = new TurnBudget();
+            string id = state.Unit.UniqueId;
+            bool ownTurn = budget.IsActing(id);
+            float remaining = Math.Max(0f, budget.RemainingSeconds(id)) * budget.SpeedMetresPerSecond(id);
+            CombatMode mode = FlightInput.CurrentCombatMode();
+            string other = !FlightApi.IsHeldAirborne(state.Unit) ? "the character is not airborne"
+                : FlightSourceRegistry.ActiveSource(state.Unit) == null ? FlightController.SourceEndedDuring
+                : mode == CombatMode.RealTime ? "flight orders are not available in real-time combat"
+                // The same decision the click makes: a previous order of this character still being carried out refuses a new
+                // one, and the preview says so before the click.
+                : legs.ContainsKey(id) ? AimPlan.Busy
+                : state.VerticalOnly && (state.Unit.Position - state.Ground).To2D().magnitude > AimPlan.VerticalOnlyRadius ? "the character has moved off that point; aim again"
+                : !state.VerticalOnly && state.Route != null && (state.Unit.Position - state.RouteFrom).To2D().magnitude > 0.1f ? "the character has moved since the route was found; aim again"
+                : null;
+            return AimPlan.Quote(from, state.Target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other);
+        }
+
+        /// <summary>Why the aim no longer applies (the preview is cleared), or null.</summary>
+        private static string Invalidated()
+        {
+            AimState state = aim;
+            if (!FlightInput.InOrdinaryPlay()) return "flight order cancelled: the game left ordinary play";
+            if (state.Unit == null || state.Unit.Destroyed) return "flight order cancelled: the character is gone";
+            if (!FlightApi.IsHeldAirborne(state.Unit)) return "flight order cancelled: the character is not airborne";
+            if (SelectionKey() != state.Selection || !ReferenceEquals(Flyer(), state.Unit)) return "flight order cancelled: the selection changed";
+            if (FlightInput.CurrentCombatMode() != state.Mode) return "flight order cancelled: the combat mode changed";
+            if (!ReferenceEquals(CurrentTurn(), state.Turn)) return "flight order cancelled: the turn changed";
+            if (FlightSourceRegistry.ActiveSource(state.Unit) == null) return "flight order cancelled: " + FlightController.SourceEndedDuring;
+            return null;
+        }
+
+        // A leg carried out after the first: the move after a climb (on a later frame, once the climb has settled), or the
+        // descent after a move. Bound to the flight and the turn it was ordered on.
+        private sealed class PendingLeg
+        {
+            public UnitEntityData Unit;
+            public bool IsMove;
+            public UnitMoveTo Move;
+            public List<Vector3> Route;
+            public Vector3 Destination;
+            public float Target;
+            public long FlightSerial;
+            public object Turn;
+            public int NotBeforeFrame;
+            public float NotBeforeTime;
+            public int StillFrames;
+            public Vector3 WatchFrom;
+            public float WatchUntil;
+            public bool Started;
+            public int Reruns;
+            public bool Segmented;
+            public int SegmentIndex = 1;
+            public CombatMode Mode;
+            public int ModeWaits;
+            public string Sequence = "MoveThenDescend";
+
+            /// <summary>Why the order is no longer the player's current instruction ("stopped", "replaced by a newer order"), or null.</summary>
+            public string Cancelled;
+
+            /// <summary>The owned height the later leg was approved at: the height change on arrival starts from it or is not made.</summary>
+            public float? HeightAtOrder;
+        }
+
+        /// <summary>The route search's state (diagnostics): request number, waiting, the pending path's pipeline state and error.</summary>
+        public static string RouteState
+        {
+            get
+            {
+                AimState state = aim;
+                if (state == null) return null;
+                Path p = state.Pending;
+                return "request=" + state.RouteRequest + " waiting=" + state.Waiting + " problem=" + (state.RouteProblem ?? "none")
+                    + (p == null ? " pending=none" : " pending=" + p.CompleteState + " error=" + p.error + " log=" + (p.errorLog ?? ""))
+                    + " callbacks=" + routeCallbacks + " discarded=" + routeCallbacksDiscarded + " | " + (LastTerminalCheck ?? "no search judged");
+            }
+        }
+
+        private static int routeCallbacks, routeCallbacksDiscarded;
+
+        private static UnitMoveTo lastMove;
+        private static UnitEntityData lastMoveUnit;
+        private static Vector3 lastMoveStart;
+
+        /// <summary>The last move Flight ordered (diagnostics): finished, result, the unit moving, distance moved and left.</summary>
+        public static string LastMoveState
+        {
+            get
+            {
+                if (lastMove == null || lastMoveUnit == null) return null;
+                bool moving = lastMoveUnit.View?.MovementAgent != null && lastMoveUnit.View.MovementAgent.IsReallyMoving;
+                return "finished=" + lastMove.IsFinished + " result=" + lastMove.Result + " started=" + lastMove.IsStarted + " canStart=" + lastMove.CanStart
+                    + " running=" + lastMove.IsRunning + " equip=" + lastMove.NeedEquipWeapons + " hands=" + lastMove.DontWaitForHands
+                    + " byPlayer=" + lastMove.CreatedByPlayer + " moving=" + moving
+                    + " moved=" + (lastMoveUnit.Position - lastMoveStart).To2D().magnitude.ToString("0.00")
+                    + " left=" + (lastMoveUnit.Position - lastMove.Target).To2D().magnitude.ToString("0.00")
+                    + " current=" + (lastMoveUnit.Commands.Raw.FirstOrDefault(c => c != null)?.GetType().Name ?? "none");
+            }
+        }
+
+        /// <summary>The pending leg's last observed state (diagnostics).</summary>
+        public static string LegState { get; private set; }
+
+        // The later legs still to be made, by unit: one flyer's order never blocks another's.
+        private static readonly Dictionary<string, PendingLeg> legs = new Dictionary<string, PendingLeg>(StringComparer.Ordinal);
+
+        /// <summary>Two-point segments ordered since load (turn-based routes are walked in them).</summary>
+        public static int SegmentsIssued { get; private set; }
+
+        private static void Commit()
+        {
+            AimState state = aim;
+            UnitEntityData unit = state.Unit;
+            float? from = FlightApi.OwnedAltitude(unit);
+            // Revalidated at the click: the bound unit (Invalidated ran this frame), the route from where it is now, the
+            // height, the source, the turn and the movement left (the quote is recomputed now).
+            AimQuote quote = from.HasValue ? Quote(from.Value) : AimPlan.Quote(0f, state.Target, 0f, null, FlightInput.CurrentCombatMode(), false, 0f, "the character is not airborne");
+            state.Quote = quote;
+            if (!quote.Allowed || legs.ContainsKey(unit.UniqueId) || !FlightInput.InOrdinaryPlay())
+            {
+                OrdersRefused++;
+                string reason = !quote.Allowed ? quote.Refusal : legs.ContainsKey(unit.UniqueId) ? AimPlan.Busy : "the game left ordinary play";
+                string refused = unit.CharacterName + ": cannot fly there: " + reason + ".";
+                LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + refused;
+                FlightInput.ShowMessage(refused);
+                Draw();
+                return; // the preview stays, so a valid plan can follow at once
+            }
+
+            List<Vector3> route = state.Route == null ? null : new List<Vector3>(state.Route);
+            Vector3 destination = state.Ground;
+            float target = state.Target;
+            Clear(null);
+            string outcome;
+            switch (quote.Sequence)
+            {
+                case AimSequence.VerticalOnly:
+                    outcome = FlightInput.Describe(FlightApi.ExecuteTo(unit, target, from));
+                    break;
+                case AimSequence.ClimbThenMove:
+                {
+                    ControlResult climb = FlightApi.ExecuteTo(unit, target, from);
+                    outcome = FlightInput.Describe(climb);
+                    if (climb.Accepted)
+                    {
+                        // In turn-based combat a move ordered in the climb's own frame does not run (run 20261208T235854Z):
+                        // it is ordered once the climb has settled.
+                        PendingLeg move = NewLeg(unit, true, route, destination, target);
+                        move.Sequence = "ClimbThenMove";
+                        move.NotBeforeFrame = Time.frameCount + 2;
+                        move.NotBeforeTime = Time.realtimeSinceStartup + 0.6f;
+                        legs[unit.UniqueId] = move;
+                        outcome += " Then moving.";
+                    }
+
+                    break;
+                }
+
+                case AimSequence.MoveThenDescend:
+                case AimSequence.MoveThenClimb:
+                {
+                    // The move first (in turn-based combat a move ordered after a climb did not start: runs 20261209T013856Z,
+                    // 014432Z), then the height change on arrival.
+                    PendingLeg then = NewLeg(unit, false, route, destination, target);
+                    then.WatchFrom = unit.Position;
+                    then.WatchUntil = Time.realtimeSinceStartup + 0.3f;
+                    then.Segmented = route != null && route.Count >= 2;
+                    then.Sequence = quote.Sequence.ToString();
+                    LastCommittedRoute = route?.ToArray();
+                    // Registered before its move is run, so the run is known as Flight's own and anything after it is not.
+                    legs[unit.UniqueId] = then;
+                    then.Move = IssueMove(then);
+                    outcome = "moving, then " + (quote.Sequence == AimSequence.MoveThenClimb ? "climbing" : "descending") + " to " + target.ToString("0.0") + " m.";
+                    break;
+                }
+
+                default:
+                {
+                    // The move alone, tracked like a move before a height change (the height "change" on arrival is the same
+                    // height: nothing to do).
+                    PendingLeg only = NewLeg(unit, false, route, destination, target);
+                    only.WatchFrom = unit.Position;
+                    only.WatchUntil = Time.realtimeSinceStartup + 0.3f;
+                    only.Sequence = "MoveOnly";
+                    only.Segmented = route != null && route.Count >= 2;
+                    LastCommittedRoute = route?.ToArray();
+                    legs[unit.UniqueId] = only;
+                    only.Move = IssueMove(only);
+                    outcome = "moving.";
+                    break;
+                }
+            }
+
+            OrdersCommitted++;
+            LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + outcome;
+            FlightInput.ShowMessage(unit.CharacterName + ": " + outcome);
+        }
+
+        private static PendingLeg NewLeg(UnitEntityData unit, bool isMove, List<Vector3> route, Vector3 destination, float target) => new PendingLeg
+        {
+            Unit = unit, IsMove = isMove, Route = route, Destination = destination, Target = target,
+            FlightSerial = FlightApi.FlightSerialOf(unit), Turn = CurrentTurn(), Mode = FlightInput.CurrentCombatMode(),
+            HeightAtOrder = FlightApi.OwnedAltitude(unit),
+        };
+
+        // The route is walked as two-point forced segments, from the unit to each next waypoint in turn. In turn-based
+        // combat it is the only shape a move has been seen to start in (the harness's walks), while Flight's multi-point
+        // orders stayed queued (runs 20261209T013856Z-022323Z). Out of combat routes are walked the same way, so one mechanism
+        // carries every order and each piece of it is tracked (flown both ways around a natural gap in the navmesh in run
+        // 20261209T140241Z). Each segment is charged natively in turn-based combat; together they are the route.
+        private static UnitMoveTo SegmentCommand(UnitEntityData unit, Vector3 waypoint)
+        {
+            var move = new UnitMoveTo(waypoint, 0.3f) { ForcedPath = new ForcedPath(new List<Vector3> { unit.Position, waypoint }) };
+            LastSubmittedPath = new[] { unit.Position, waypoint };
+            SegmentsIssued++;
+            RunOwn(unit, move);
+            return move;
+        }
+
+        // Every move Flight ordered that has not finished (cancelled at disable or unload).
+        private static readonly List<UnitMoveTo> issued = new List<UnitMoveTo>();
+
+        // Runs one of Flight's own moves: known as Flight's before the game sees it, so it never counts as "something else".
+        private static void RunOwn(UnitEntityData unit, UnitMoveTo move)
+        {
+            issued.Add(move);
+            lastMove = move;
+            lastMoveUnit = unit;
+            lastMoveStart = unit.Position;
+            issuing++;
+            try { unit.Commands.Run(move); }
+            finally { issuing--; }
+        }
+
+        /// <summary>Orders the leg's current move: its next segment in turn-based combat, else the whole forced route.</summary>
+        private static UnitMoveTo IssueMove(PendingLeg pending)
+        {
+            if (pending.Segmented && pending.Route != null && pending.SegmentIndex < pending.Route.Count)
+                return SegmentCommand(pending.Unit, pending.Route[pending.SegmentIndex]);
+            return MoveCommand(pending.Unit, pending.Route, pending.Destination);
+        }
+
+        // The native move order on the previewed route: the game moves the unit along it at its carrier height and, in
+        // turn-based combat, charges the distance walked.
+        private static UnitMoveTo MoveCommand(UnitEntityData unit, List<Vector3> route, Vector3 destination)
+        {
+            var move = new UnitMoveTo(destination, 0.3f);
+            if (route != null && route.Count >= 2)
+            {
+                // The forced path starts where the unit is (its airborne position over the route's first point) and runs
+                // through the route's points on the navmesh, as the game's own two-point turn-based walks do.
+                var forced = new List<Vector3> { unit.Position };
+                for (int i = 1; i < route.Count; i++) forced.Add(route[i]);
+                move.ForcedPath = new ForcedPath(forced);
+                LastSubmittedPath = forced.ToArray();
+            }
+
+            LastCommittedRoute = route?.ToArray();
+            RunOwn(unit, move);
+            return move;
+        }
+
+        private static void TickPendingLegs()
+        {
+            if (legs.Count == 0) return;
+            foreach (KeyValuePair<string, PendingLeg> entry in legs.ToList())
+            {
+                bool keep;
+                try
+                {
+                    keep = TickLeg(entry.Value);
+                }
+                catch (Exception exception)
+                {
+                    keep = false; // a leg that fails is dropped: nothing more of its order is dispatched
+                    Main.Log("Flight aim: a pending leg failed: " + exception.Message);
+                }
+
+                if (keep) continue;
+                Abandon(entry.Value);
+                if (legs.TryGetValue(entry.Key, out PendingLeg current) && ReferenceEquals(current, entry.Value)) legs.Remove(entry.Key);
+            }
+        }
+
+        // An order that is over supervises nothing, so nothing of it may still be running: its own native move, if not
+        // finished, is stopped with it. This holds however the order ended (something else asked of the character, the
+        // game leaving ordinary play, a changed flight or turn, a failure, or its ordinary completion with a move the
+        // game never reported finished): the move never goes on, or resumes, after Flight has said the order ended.
+        private static void Abandon(PendingLeg pending)
+        {
+            try
+            {
+                if (pending?.Move != null && !pending.Move.IsFinished)
+                {
+                    pending.Move.Interrupt(false);
+                    MovesStoppedWithTheirOrder++;
+                }
+            }
+            catch (Exception exception)
+            {
+                Main.Log("Flight aim could not stop its move: " + exception.Message);
+            }
+        }
+
+        /// <summary>Native moves of Flight's that were still unfinished when their order ended, and were stopped with it.</summary>
+        public static int MovesStoppedWithTheirOrder { get; private set; }
+
+        // What of the order is left undone when it ends early.
+        private static string Rest(PendingLeg pending) =>
+            pending.IsMove ? "the move was not made (the climb stands)"
+            : pending.Sequence == "MoveOnly" || pending.Sequence == "ClimbThenMove" ? "the rest of the move was not made"
+            : "the " + (pending.Sequence == "MoveThenClimb" ? "climb" : "descent") + " was not made";
+
+        /// <summary>One frame of a later leg: false when the order is over (carried out, ended early or abandoned).</summary>
+        private static bool TickLeg(PendingLeg pending)
+        {
+            // The order is the player's current instruction only until something else is asked of the character (the game's
+            // Stop or Hold, any interruption, any command Flight did not issue): then nothing more of it is dispatched, at
+            // any stage (the delayed move, a retry, the next segment, the height change on arrival), and its own move, if
+            // still running (a queued command does not stop it), is stopped as the leg is dropped (Abandon).
+            if (pending.Cancelled != null)
+            {
+                Report(pending.Unit, pending.Sequence, "the order was " + pending.Cancelled + "; " + Rest(pending) + ".");
+                return false;
+            }
+
+            // Nothing is dispatched outside ordinary play (dialogue, a full-screen window, the menu, a cutscene): the order
+            // ends with what was already done.
+            if (!FlightInput.InOrdinaryPlay())
+            {
+                Report(pending.Unit, pending.Sequence, "the game left ordinary play; " + Rest(pending) + ".");
+                return false;
+            }
+
+            bool sameFlight = pending.Unit != null && !pending.Unit.Destroyed && FlightApi.IsHeldAirborne(pending.Unit)
+                && FlightApi.FlightSerialOf(pending.Unit) == pending.FlightSerial && ReferenceEquals(CurrentTurn(), pending.Turn);
+            if (pending.IsMove && FlightInput.CurrentCombatMode() != pending.Mode)
+            {
+                // The combat mode changed since the order: nothing more is dispatched (the climb already made stands).
+                if (pending.Move != null && !pending.Move.IsFinished) pending.Move.Interrupt(false);
+                Report(pending.Unit, pending.Sequence, "the combat mode changed; the move was not made.");
+                return false;
+            }
+
+            if (pending.IsMove)
+            {
+                // Ordered once the climb has settled (two frames and 0.6 s of real time, the placement complete).
+                bool settled = Time.frameCount >= pending.NotBeforeFrame && Time.realtimeSinceStartup >= pending.NotBeforeTime
+                    && !(FlightApi.PlacementPending(pending.Unit));
+                if (!settled && sameFlight) return true;
+                if (!sameFlight)
+                {
+                    Report(pending.Unit, pending.Sequence, "the flight or the turn changed after the climb; the move was not made.");
+                    return false;
+                }
+
+                // Never over another order: a command of the character's that is not finished is newer than this move.
+                if (pending.Unit.Commands.Raw.Any(c => c != null && !c.IsFinished))
+                {
+                    Report(pending.Unit, pending.Sequence, "the order was replaced by a newer order; the move was not made (the climb stands).");
+                    return false;
+                }
+
+                // Checked again before the move: it starts where the route starts, and in turn-based combat the movement left
+                // still covers the route (else only the climb, already charged, is kept).
+                var budget = new TurnBudget();
+                string id = pending.Unit.UniqueId;
+                float remaining = budget.IsActing(id) ? Math.Max(0f, budget.RemainingSeconds(id)) * budget.SpeedMetresPerSecond(id) : float.MaxValue;
+                bool atStart = pending.Route == null || pending.Route.Count == 0 || (pending.Unit.Position - pending.Route[0]).To2D().magnitude <= 0.3f;
+                float metres = pending.Route == null ? 0f : Length(pending.Route);
+                if (!atStart || (FlightInput.CurrentCombatMode() == CombatMode.TurnBased && remaining < metres))
+                {
+                    Report(pending.Unit, pending.Sequence, "the move was not made after the climb (" + (!atStart ? "the character is no longer at the route's start" : "not enough movement left") + ").");
+                    return false;
+                }
+
+                // The move itself, from here on tracked like any other: the route's segments, one after another (the height
+                // "change" on arrival is the height already reached).
+                pending.IsMove = false;
+                pending.Segmented = pending.Route != null && pending.Route.Count >= 2;
+                pending.StillFrames = 0;
+                pending.WatchFrom = pending.Unit.Position;
+                pending.WatchUntil = Time.realtimeSinceStartup + 0.3f;
+                LastCommittedRoute = pending.Route?.ToArray();
+                pending.Move = IssueMove(pending);
+                LastOrder = pending.Unit.CharacterName + "|ClimbThenMove|moving.";
+                return true;
+            }
+
+            // In turn-based combat a move Flight ordered can stay queued without starting (runs 20261209T013856Z-021400Z),
+            // while the same order run again over it starts (the harness's control walk): with no motion after 0.3 s it is
+            // ordered again, without interrupting, at most twice.
+            if (sameFlight && pending.Move != null && !pending.Move.IsFinished && FlightInput.CurrentCombatMode() == CombatMode.TurnBased)
+            {
+                bool movedYet = (pending.Unit.Position - pending.WatchFrom).To2D().magnitude > 0.05f
+                    || (pending.Unit.View?.MovementAgent != null && pending.Unit.View.MovementAgent.IsReallyMoving);
+                if (movedYet) pending.Started = true;
+                bool onlyOurs = pending.Unit.Commands.Raw.Where(c => c != null && !c.IsFinished).All(c => ReferenceEquals(c, pending.Move));
+                if (!pending.Started && pending.Reruns < 2 && Time.realtimeSinceStartup >= pending.WatchUntil && onlyOurs)
+                {
+                    pending.Reruns++;
+                    pending.Move = IssueMove(pending);
+                    pending.WatchUntil = Time.realtimeSinceStartup + 0.3f;
+                    pending.StillFrames = 0;
+                    return true;
+                }
+
+                if (!pending.Started && Time.realtimeSinceStartup < pending.WatchUntil + 0.3f) return true;
+            }
+
+            // The move is over when the game finishes the command, or when the unit has stood still for 10 frames after the
+            // order (runs 20261209T000728Z and 002230Z: an airborne forced-path move that arrived within millimetres never
+            // reported itself finished).
+            UnitCommand.ResultType moveResult = pending.Move?.Result ?? UnitCommand.ResultType.Fail;
+            Vector3 segmentEnd = pending.Segmented && pending.Route != null && pending.SegmentIndex < pending.Route.Count ? pending.Route[pending.SegmentIndex] : pending.Destination;
+            float off = pending.Unit == null ? float.MaxValue : (pending.Unit.Position - segmentEnd).To2D().magnitude;
+            bool moving = pending.Unit?.View?.MovementAgent != null && pending.Unit.View.MovementAgent.IsReallyMoving;
+            pending.StillFrames = moving ? 0 : pending.StillFrames + 1;
+            bool finished = pending.Move == null || pending.Move.IsFinished;
+            LegState = "move finished=" + finished + " result=" + moveResult + " moving=" + moving + " still=" + pending.StillFrames + " off=" + off.ToString("0.000")
+                + " segment=" + pending.SegmentIndex + "/" + ((pending.Route?.Count ?? 1) - 1);
+            if (sameFlight && !finished && pending.StillFrames < 10) return true;
+            // A segment that arrived (within 0.15 m, nothing else run since) is followed by the next one.
+            bool segmentReplaced = pending.Unit != null && pending.Unit.Commands.Raw.Any(c => c != null && !ReferenceEquals(c, pending.Move) && !c.IsFinished);
+            if (sameFlight && pending.Segmented && pending.Route != null && pending.SegmentIndex < pending.Route.Count - 1 && off <= 0.15f && !segmentReplaced)
+            {
+                // The next segment is ordered only in the mode the order was given in (the game can read as out of it just
+                // after a move), and only if the straight connector from where the unit stands to the next waypoint stays on
+                // the approved route (within 0.3 m), so a stop short of a corner never cuts across it.
+                if (FlightInput.CurrentCombatMode() != pending.Mode)
+                {
+                    if (pending.ModeWaits++ < 60) return true;
+                    Report(pending.Unit, pending.Sequence, "the turn-based mode did not return; the order ended after the movement already made.");
+                    return false;
+                }
+
+                if (!ConnectorOnRoute(pending.Unit.Position, pending.Route[pending.SegmentIndex + 1], pending.Route))
+                {
+                    Report(pending.Unit, pending.Sequence, "the next leg would leave the approved route; the order ended after the movement already made.");
+                    return false;
+                }
+
+                pending.ModeWaits = 0;
+                pending.SegmentIndex++;
+                pending.Started = false;
+                pending.Reruns = 0;
+                pending.StillFrames = 0;
+                pending.WatchFrom = pending.Unit.Position;
+                pending.WatchUntil = Time.realtimeSinceStartup + 0.3f;
+                pending.Move = IssueMove(pending);
+                return true;
+            }
+
+            // Arrived: the move ended within 0.15 m of its point (arrived moves ended 0.004-0.05 m away) with no other
+            // command run for the unit. The result code cannot tell (runs 20261209T002854Z and 003049Z: the game ends an
+            // airborne forced-path move that arrived 4 cm from its point with Interrupt). A stop or a newer order is not an
+            // arrival wherever it happens: those ended the order above (Cancelled), before this point.
+            bool replaced = pending.Unit != null && pending.Unit.Commands.Raw.Any(c => c != null && !ReferenceEquals(c, pending.Move) && !c.IsFinished);
+            bool arrived = pending.Move != null && off <= 0.15f && !replaced;
+            if (!arrived || !sameFlight)
+            {
+                if (pending.Move != null && !pending.Move.IsFinished) pending.Move.Interrupt(false); // no stale move stays queued
+                Report(pending.Unit, pending.Sequence, "the move was interrupted; " + Rest(pending) + " (move " + moveResult + ", " + off.ToString("0.00") + " m from the point).");
+                return false;
+            }
+
+            // Just after a turn-based move ends the game can read as out of its turn-based mode for a moment (run
+            // 20261209T042129Z: the climb was refused "needs the game's turn-based mode" with the turn still running): the
+            // height change waits up to 60 frames for the mode the order was given in, on the same turn.
+            if (pending.Mode == CombatMode.TurnBased && FlightInput.CurrentCombatMode() != CombatMode.TurnBased)
+            {
+                if (pending.ModeWaits++ < 60) return true;
+                Report(pending.Unit, pending.Sequence, "the turn-based mode did not return; the height change was not made (the movement already made stands).");
+                return false;
+            }
+
+            float? at = FlightApi.OwnedAltitude(pending.Unit);
+            if (pending.Sequence == "MoveOnly" || pending.Sequence == "ClimbThenMove" || (at.HasValue && Math.Abs(at.Value - pending.Target) < 0.001f))
+            {
+                Report(pending.Unit, pending.Sequence, "arrived.");
+                return false;
+            }
+
+            // The height change was quoted from the height the order was given at. A height command since then (a key, the
+            // panel, the Wings icon) is a newer instruction about height: the change on arrival is not made, at any cost.
+            if (!at.HasValue || !pending.HeightAtOrder.HasValue || Math.Abs(at.Value - pending.HeightAtOrder.Value) > 0.001f)
+            {
+                Report(pending.Unit, pending.Sequence, "the character's height was changed since the order; " + Rest(pending) + ".");
+                return false;
+            }
+
+            ControlResult result = FlightApi.ExecuteTo(pending.Unit, pending.Target, at);
+            Report(pending.Unit, pending.Sequence, FlightInput.Describe(result));
+            return false;
+        }
+
+        private static void Report(UnitEntityData unit, string sequence, string text)
+        {
+            LastOrder = (unit?.CharacterName ?? "") + "|" + sequence + "|" + text;
+            FlightInput.ShowMessage((unit?.CharacterName ?? "Flight") + ": " + text);
+        }
+
+        /// <summary>
+        /// A unit's flight is being released, for whatever reason (a landing, real-time combat starting or the combat mode
+        /// changing, a lost source, another writer, the area unloading): its flight order ends here, in the same call, not
+        /// on a later frame. Its pending leg is dropped with its unfinished native move stopped, and an aim for that unit
+        /// (its preview, a click waiting for its route) is cleared.
+        /// </summary>
+        internal static void EndFor(string unitId, string why)
+        {
+            if (unitId == null) return;
+            if (legs.TryGetValue(unitId, out PendingLeg pending))
+            {
+                legs.Remove(unitId);
+                Abandon(pending);
+                OrdersEndedByRelease++;
+                Report(pending.Unit, pending.Sequence, "the flight ended (" + (why ?? "released") + "); " + Rest(pending) + ".");
+            }
+
+            if (aim != null && aim.Unit != null && aim.Unit.UniqueId == unitId) Clear("flight order cancelled: the flight ended");
+        }
+
+        /// <summary>Orders ended because their unit's flight was released.</summary>
+        public static int OrdersEndedByRelease { get; private set; }
+
+        /// <summary>Pending legs, and Flight's native moves not yet finished (diagnostics).</summary>
+        public static int LegCount => legs.Count;
+
+        public static int UnfinishedMoves => issued.Count(m => m != null && !m.IsFinished);
+
+        /// <summary>Whether a later leg (the move after a climb, or the descent after a move) is still to be made.</summary>
+        public static bool DescentPending => legs.Count > 0;
+
+        /// <summary>Whether a click is waiting for its route to be found again (the order is decided when it returns).</summary>
+        public static bool CommitPending => aim != null && aim.CommitRequested;
+
+        /// <summary>The gesture's accumulated vertical motion in pixels (diagnostics).</summary>
+        public static float? PreviewOffset => aim?.Offset;
+
+        /// <summary>Discards the aim and its preview (free); a reason is shown when there is one.</summary>
+        internal static void Clear(string reason)
+        {
+            admitted = false; // a gesture that ended keeps no hold on Shift
+            if (aim == null) return;
+            aim = null;
+            HidePreview();
+            if (reason != null) FlightInput.ShowMessage(reason + ".");
+        }
+
+        /// <summary>Flight disabled or unloading: the aim, its preview and any later leg are dropped.</summary>
+        internal static void Reset()
+        {
+            Clear(null);
+            // Flight's own outstanding moves are cancelled (none may run on after Flight has let the flyer go).
+            foreach (UnitMoveTo move in issued.ToList())
+            {
+                if (move == null || move.IsFinished) continue;
+                try { move.Interrupt(false); }
+                catch (Exception exception) { Main.Log("Flight aim could not cancel its move: " + exception.Message); }
+            }
+
+            issued.Clear();
+
+            legs.Clear();
+            holdUntilRelease = false;
+            admitted = false;
+            // A Shift still down after this starts nothing: only a new press does.
+            lastModifier = true;
+            injected = null;
+            DestroyPreview();
+        }
+
+        // --- preview ---------------------------------------------------------------------------------------------------
+
+        private static readonly Color Legal = new Color(0.25f, 1f, 0.35f, 0.95f);
+        private static readonly Color Refused = new Color(1f, 0.3f, 0.25f, 0.95f);
+        private static GameObject previewRoot;
+        private static LineRenderer routeLine, verticalLine, ringLine, endLine;
+        private static LineRenderer[] lines = new LineRenderer[0];
+
+        private static LineRenderer NewLine(string name, float width)
+        {
+            var child = new GameObject(name);
+            child.transform.SetParent(previewRoot.transform, false);
+            LineRenderer line = child.AddComponent<LineRenderer>();
+            Shader shader = Shader.Find("Sprites/Default") ?? Shader.Find("Hidden/Internal-Colored");
+            if (shader != null) line.material = new Material(shader);
+            line.startWidth = width;
+            line.endWidth = width;
+            line.useWorldSpace = true;
+            line.positionCount = 0;
+            return line;
+        }
+
+        private static void EnsurePreview()
+        {
+            if (previewRoot != null) return;
+            previewRoot = new GameObject("KingmakerFlight.AimPreview");
+            UnityEngine.Object.DontDestroyOnLoad(previewRoot);
+            routeLine = NewLine("Route", 0.08f);
+            verticalLine = NewLine("Vertical", 0.06f);
+            ringLine = NewLine("GroundRing", 0.06f);
+            ringLine.loop = true;
+            endLine = NewLine("Endpoint", 0.06f);
+            lines = new[] { routeLine, verticalLine, ringLine, endLine };
+        }
+
+        private static void Draw()
+        {
+            AimState state = aim;
+            if (state == null) return;
+            EnsurePreview();
+            if (!previewRoot.activeSelf) previewRoot.SetActive(true);
+            Color color = state.Quote.Allowed ? Legal : Refused;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                lines[i].startColor = color;
+                lines[i].endColor = color;
+            }
+
+            Vector3 ground = state.Ground;
+            List<Vector3> route = state.Route;
+            int count = route?.Count ?? 0;
+            routeLine.positionCount = count;
+            for (int i = 0; i < count; i++) routeLine.SetPosition(i, route[i] + Vector3.up * 0.05f);
+            Vector3 top = ground + Vector3.up * state.Target;
+            verticalLine.positionCount = 2;
+            verticalLine.SetPosition(0, ground + Vector3.up * 0.05f);
+            verticalLine.SetPosition(1, top);
+            const int segments = 24;
+            ringLine.positionCount = segments;
+            for (int i = 0; i < segments; i++)
+            {
+                float angle = i * Mathf.PI * 2f / segments;
+                ringLine.SetPosition(i, ground + new Vector3(Mathf.Cos(angle) * 0.45f, 0.05f, Mathf.Sin(angle) * 0.45f));
+            }
+
+            endLine.positionCount = 4;
+            endLine.SetPosition(0, top + new Vector3(-0.35f, 0f, 0f));
+            endLine.SetPosition(1, top + new Vector3(0.35f, 0f, 0f));
+            endLine.SetPosition(2, top + new Vector3(0f, 0f, 0.35f));
+            endLine.SetPosition(3, top + new Vector3(0f, 0f, -0.35f));
+        }
+
+        private static void HidePreview()
+        {
+            if (previewRoot != null && previewRoot.activeSelf) previewRoot.SetActive(false);
+        }
+
+        private static void DestroyPreview()
+        {
+            foreach (LineRenderer line in lines)
+            {
+                if (line != null && line.material != null) UnityEngine.Object.Destroy(line.material);
+            }
+
+            if (previewRoot != null) UnityEngine.Object.Destroy(previewRoot);
+            previewRoot = null;
+            lines = new LineRenderer[0];
+        }
+
+        /// <summary>Whether the preview is drawn now (its lines active), for native tests.</summary>
+        public static bool PreviewDrawn => previewRoot != null && previewRoot.activeSelf && aim != null;
+
+        private static GUIStyle labelStyle, hintStyle;
+
+        /// <summary>The endpoint label and the one-line hint (IMGUI).</summary>
+        internal static void DrawGui()
+        {
+            if (hintStyle == null)
+            {
+                hintStyle = new GUIStyle(GUI.skin.box) { fontSize = 14, alignment = TextAnchor.MiddleCenter, wordWrap = false };
+                hintStyle.normal.textColor = Color.white;
+                labelStyle = new GUIStyle(GUI.skin.box) { fontSize = 15, alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            }
+
+            if (!FlightInput.InOrdinaryPlay()) return;
+            AimState state = aim;
+            if (state == null)
+            {
+                if (Ready && !GamepadMode() && Flyer() != null)
+                {
+                    var hint = new GUIContent("Flight: hold Shift to aim a move and a height");
+                    Vector2 size = hintStyle.CalcSize(hint);
+                    GUI.Box(new Rect((Screen.width - size.x) / 2f - 8f, Screen.height - 218f, size.x + 16f, size.y + 6f), hint, hintStyle);
+                }
+
+                return;
+            }
+
+            var line = new GUIContent(AimGesture.Hint);
+            Vector2 lineSize = hintStyle.CalcSize(line);
+            GUI.Box(new Rect((Screen.width - lineSize.x) / 2f - 8f, Screen.height - 218f, lineSize.x + 16f, lineSize.y + 6f), line, hintStyle);
+            Camera camera = Camera.main;
+            if (camera == null) return;
+            Vector3 screen = camera.WorldToScreenPoint(state.Ground + Vector3.up * (state.Target + 0.4f));
+            labelStyle.normal.textColor = state.Quote.Allowed ? Legal : Refused;
+            var label = new GUIContent(AimPlan.Label(state.Quote));
+            Vector2 labelSize = labelStyle.CalcSize(label);
+            float width = labelSize.x + 12f, height = labelSize.y + 6f;
+            // At the elevated endpoint; kept wholly on screen when the endpoint projects beyond the view (a high target
+            // near the top, a point near a side), and under the top edge's middle when it is behind the camera.
+            float x = screen.z > 0f ? screen.x - width / 2f : (Screen.width - width) / 2f;
+            float y = screen.z > 0f ? Screen.height - screen.y - height : 40f;
+            var rect = new Rect(Mathf.Clamp(x, 4f, Math.Max(4f, Screen.width - width - 4f)), Mathf.Clamp(y, 4f, Math.Max(4f, Screen.height - height - 4f)), width, height);
+            GUI.Box(rect, label, labelStyle);
+            if (Event.current != null && Event.current.type == EventType.Repaint)
+            {
+                LastLabelRect = new[] { rect.x, rect.y, rect.width, rect.height };
+                LastLabelFrame = Time.frameCount;
+            }
+        }
+
+        /// <summary>Where the label was last drawn (x, y, width, height in screen pixels from the top left) and on which frame.</summary>
+        public static float[] LastLabelRect { get; private set; }
+
+        public static int LastLabelFrame { get; private set; } = -1;
+    }
+}

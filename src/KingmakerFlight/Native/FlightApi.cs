@@ -49,6 +49,8 @@ namespace KingmakerFlight.Native
             {
                 Controller = new FlightController(limits);
                 Controller.Changed += Record;
+                Controller.Changed += EndOrdersOnRelease;
+                Controller.ReleaseStarting += EndOrdersOnRelease;
                 Controller.SourceStillActive = (body, source) => body is UnitFlightBody unit && FlightSourceRegistry.IsActive(unit.Unit, source);
                 Controls = new FlightControls(Controller, takeoffAltitude, step);
             }
@@ -74,6 +76,8 @@ namespace KingmakerFlight.Native
             catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
             try { WingsActionBar.CancelAll(); }
             catch (Exception exception) { Main.Log("Wings action could not cancel: " + exception.Message); }
+            try { FlightAim.Reset(); }
+            catch (Exception exception) { Main.Log("Flight aim could not reset: " + exception.Message); }
             return ReleaseAll(reason);
         }
 
@@ -98,6 +102,8 @@ namespace KingmakerFlight.Native
             FlightPanel.Destroy();
             if (host != null) UnityEngine.Object.Destroy(host.gameObject);
             host = null;
+            if (Controller != null) Controller.Changed -= EndOrdersOnRelease;
+            if (Controller != null) Controller.ReleaseStarting -= EndOrdersOnRelease;
             if (Controller != null) Controller.Changed -= Record;
             Controller = null;
             Controls = null;
@@ -228,6 +234,9 @@ namespace KingmakerFlight.Native
         /// <summary>The ground-hazard area blueprints the guard names.</summary>
         public static string[] GroundHazardGuids => System.Linq.Enumerable.ToArray(GroundHazards.Guids);
 
+        /// <summary>Whether the unit's flight still has a placement to complete (its height not yet settled).</summary>
+        internal static bool PlacementPending(UnitEntityData unit) => unit != null && (Controller?.Find(unit.UniqueId)?.PlacementPending ?? false);
+
         /// <summary>Whether the unit's landing has begun and not yet completed.</summary>
         internal static bool LandingPending(UnitEntityData unit) => unit != null && (Controller?.Find(unit.UniqueId)?.Releasing.HasValue ?? false);
 
@@ -263,6 +272,98 @@ namespace KingmakerFlight.Native
 
         private static Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility WingsToggle(UnitEntityData unit) =>
             unit == null ? null : System.Linq.Enumerable.FirstOrDefault(unit.Descriptor.ActivatableAbilities.Enumerable, a => WingsActionBar.SourceOf(a) != null);
+
+        /// <summary>Whether the mouse aim is installed (the pointer hold while aiming).</summary>
+        public static bool AimReady => FlightAim.Ready;
+
+        public static string AimStatus => FlightAim.Status;
+
+        /// <summary>
+        /// Native tests: the mouse gesture's input for the next frame, injected instead of the game's input (labelled; the
+        /// frames read each way are counted).
+        /// </summary>
+        public static void AimInject(bool modifierHeld, float pointerX, float pointerY, bool confirmPressed, bool confirmHeld, bool cancelPressed, bool overUi, float[] ground) =>
+            FlightAim.Inject(new FlightAim.AimInput
+            {
+                ModifierHeld = modifierHeld, Pointer = new Vector2(pointerX, pointerY), ConfirmPressed = confirmPressed, ConfirmHeld = confirmHeld,
+                CancelPressed = cancelPressed, OverUi = overUi, Ground = ground == null ? (Vector3?)null : new Vector3(ground[0], ground[1], ground[2]),
+            });
+
+        public static int AimInjectedFrames => FlightAim.InjectedFrames;
+
+        public static int AimGameFrames => FlightAim.GameFrames;
+
+        /// <summary>The preview now: active, target height, route metres (null until the route is known), ground point, sequence, cost, allowed, label.</summary>
+        public static bool AimActive => FlightAim.Current != null;
+
+        public static float? AimTarget => FlightAim.PreviewTarget;
+
+        public static float? AimRouteMetres => FlightAim.PreviewRouteMetres;
+
+        public static float[] AimGround => FlightAim.PreviewGround.HasValue ? new[] { FlightAim.PreviewGround.Value.x, FlightAim.PreviewGround.Value.y, FlightAim.PreviewGround.Value.z } : null;
+
+        public static string AimSequenceName => FlightAim.PreviewSequence;
+
+        public static float? AimCostMetres => FlightAim.PreviewCostMetres;
+
+        public static bool AimAllowed => FlightAim.PreviewAllowed;
+
+        public static string AimLabel => FlightAim.PreviewLabel;
+
+        public static bool AimCapturing => FlightAim.Capturing;
+
+        public static bool AimDescentPending => FlightAim.DescentPending;
+
+        /// <summary>Whether a click is waiting for its route to be found again.</summary>
+        public static bool AimCommitPending => FlightAim.CommitPending;
+
+        /// <summary>Orders ended because something else was asked of the character, and the last one ("what|by").</summary>
+        public static int AimOrdersSuperseded => FlightAim.OrdersSuperseded;
+
+        public static string AimLastSuperseded => FlightAim.LastSuperseded;
+
+        /// <summary>Two-point segments ordered since load.</summary>
+        public static int AimSegmentsIssued => FlightAim.SegmentsIssued;
+
+        /// <summary>Native moves of Flight's stopped because their order ended while they were unfinished.</summary>
+        public static int AimMovesStoppedWithTheirOrder => FlightAim.MovesStoppedWithTheirOrder;
+
+        /// <summary>The gesture's accumulated vertical motion (pixels), and where the label was last drawn and when.</summary>
+        public static float? AimOffset => FlightAim.PreviewOffset;
+
+        public static float[] AimLabelRect => FlightAim.LastLabelRect;
+
+        public static int AimLabelFrame => FlightAim.LastLabelFrame;
+
+        public static string AimLegState => FlightAim.LegState;
+
+        public static string AimRouteState => FlightAim.RouteState;
+
+        public static string AimLastMoveState => FlightAim.LastMoveState;
+
+        public static string AimLastOrder => FlightAim.LastOrder;
+
+        public static int AimOrdersCommitted => FlightAim.OrdersCommitted;
+
+        public static int AimOrdersRefused => FlightAim.OrdersRefused;
+
+        /// <summary>Pointer ticks the gesture held back (the game's world clicks did not run on those frames).</summary>
+        public static int AimPointerTicksHeld => FlightAim.PointerTicksHeld;
+
+        /// <summary>Whether the game's pointer tick was held back on that frame (one of the last 32 held frames).</summary>
+        public static bool AimPointerHeldOnFrame(int frame) => FlightAim.PointerHeldOnFrame(frame);
+
+        /// <summary>Whether the preview's lines are drawn now.</summary>
+        public static bool AimPreviewDrawn => FlightAim.PreviewDrawn;
+
+        /// <summary>The preview's route and the last committed move's route, as x,y,z triples.</summary>
+        public static float[] AimPreviewRoute => Flatten(FlightAim.PreviewRoute);
+
+        public static float[] AimLastCommittedRoute => Flatten(FlightAim.LastCommittedRoute);
+
+        public static float[] AimLastSubmittedPath => Flatten(FlightAim.LastSubmittedPath);
+
+        private static float[] Flatten(Vector3[] points) => points == null ? null : System.Linq.Enumerable.ToArray(System.Linq.Enumerable.SelectMany(points, p => new[] { p.x, p.y, p.z }));
 
         /// <summary>Whether Flight holds the unit airborne now.</summary>
         internal static bool IsHeldAirborne(UnitEntityData unit) => unit != null && (Controller?.IsAirborne(unit.UniqueId) ?? false);
@@ -731,6 +832,67 @@ namespace KingmakerFlight.Native
             }
         }
 
+        // Every release of a flight, whatever its reason, ends that unit's flight order in the same call (FlightAim.EndFor):
+        // nothing of the order waits for a later frame's poll, or for the restoration to succeed. The controller announces
+        // the start of each release once (ReleaseStarting), also for a release queued from inside another operation whose
+        // restoration then stays pending; the outcome events are heard as well (a flight forgotten without ever entering
+        // the releasing state: its entity gone, or a native writer acting on it).
+        private static void EndOrdersOnRelease(FlightEvent change)
+        {
+            if (change == null || (change.Kind != "release-starting" && change.Kind != "released" && change.Kind != "release-pending")) return;
+            try
+            {
+                string why = change.Detail ?? "released";
+                int cut = why.IndexOf(';');
+                FlightAim.EndFor(change.UnitId, cut > 0 ? why.Substring(0, cut) : why);
+            }
+            catch (Exception exception)
+            {
+                Main.Log("Flight aim could not end an order at its flight's release: " + exception.Message);
+            }
+        }
+
+        /// <summary>
+        /// The area is unloading. Every flight order and every hold on input ends here, inside the unload itself, and only
+        /// then are the flyers released: no later frame is relied on (the units, their commands and the navmesh may be gone
+        /// before one comes, and Flight's host and preview outlive the scene).
+        /// </summary>
+        internal static int OnAreaBeginUnloading()
+        {
+            string before;
+            try { before = "aimBefore=" + (FlightAim.Current != null) + " legsBefore=" + FlightAim.LegCount + " unfinishedMovesBefore=" + FlightAim.UnfinishedMoves + " "; }
+            catch (Exception) { before = ""; }
+            try { FlightAim.Reset(); }
+            catch (Exception exception) { Main.Log("Flight aim could not reset at the area unload: " + exception.Message); }
+            try { WingsActionBar.CancelAll(); }
+            catch (Exception exception) { Main.Log("Wings action could not cancel at the area unload: " + exception.Message); }
+            try { GamepadFlightInput.Close("The area is unloading", finishRelease: true); }
+            catch (Exception exception) { Main.Log("Gamepad flight mode could not close at the area unload: " + exception.Message); }
+            try { FlightPanel.Hide(); }
+            catch (Exception exception) { Main.Log("The flight panel could not hide at the area unload: " + exception.Message); }
+            int pending = ReleaseAll(ReleaseReason.AreaUnloading);
+            AreaUnloadsHandled++;
+            try
+            {
+                LastAreaUnload = "frame=" + Time.frameCount + " " + before + "aim=" + (FlightAim.Current != null) + " legs=" + FlightAim.LegCount + " unfinishedMoves=" + FlightAim.UnfinishedMoves
+                    + " capturing=" + FlightAim.Capturing + " segments=" + FlightAim.SegmentsIssued + " releasesPending=" + pending;
+            }
+            catch (Exception exception)
+            {
+                LastAreaUnload = "state unreadable: " + exception.Message;
+            }
+
+            return pending;
+        }
+
+        /// <summary>Area unloads handled since load, and Flight's own state as it left the last one (read inside the unload).</summary>
+        public static int AreaUnloadsHandled { get; private set; }
+
+        public static string LastAreaUnload { get; private set; }
+
+        /// <summary>Flight orders ended because their unit's flight was released.</summary>
+        public static int AimOrdersEndedByRelease => FlightAim.OrdersEndedByRelease;
+
         internal static int ReleaseAll(ReleaseReason reason)
         {
             if (Controller == null) return 0;
@@ -799,6 +961,8 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Gamepad flight controls failed: " + exception.Message); }
                 try { WingsActionBar.Tick(); }
                 catch (Exception exception) { Main.Log("Wings action failed: " + exception.Message); }
+                try { FlightAim.Poll(); }
+                catch (Exception exception) { Main.Log("Flight aim failed: " + exception.Message); FlightAim.Clear(null); }
             }
 
             private void OnDestroy()
@@ -818,6 +982,8 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Flight readout failed: " + exception.Message); }
                 try { WingsActionBar.Draw(); }
                 catch (Exception exception) { Main.Log("Wings hint failed: " + exception.Message); }
+                try { FlightAim.DrawGui(); }
+                catch (Exception exception) { Main.Log("Flight aim display failed: " + exception.Message); }
             }
         }
     }

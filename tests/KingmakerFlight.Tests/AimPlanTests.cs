@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using KingmakerFlight.Core;
+
+namespace KingmakerFlight.Tests
+{
+    /// <summary>The mouse elevation gesture and the combined order's quote.</summary>
+    public static class AimPlanTests
+    {
+        private static readonly AltitudeLimits Limits = new AltitudeLimits(0.5f, 9f);
+
+        public static void VerticalMotionStepsWholeMetresAfterADeadZone()
+        {
+            Assert.Equal(3f, AimGesture.TargetHeight(3f, 0f, Limits), "no motion");
+            Assert.Equal(3f, AimGesture.TargetHeight(3f, 12f, Limits), "inside the dead zone");
+            Assert.Equal(3f, AimGesture.TargetHeight(3f, -11f, Limits), "inside the dead zone, down");
+            Assert.Equal(4f, AimGesture.TargetHeight(3f, 13f, Limits), "just past it: one metre up");
+            Assert.Equal(4f, AimGesture.TargetHeight(3f, 51f, Limits), "still one metre (stable steps)");
+            Assert.Equal(5f, AimGesture.TargetHeight(3f, 53f, Limits), "two metres");
+            Assert.Equal(2f, AimGesture.TargetHeight(3f, -13f, Limits), "down lowers");
+        }
+
+        public static void TheTargetStaysWithinTheAltitudeLimits()
+        {
+            Assert.Equal(9f, AimGesture.TargetHeight(8f, 400f, Limits), "ceiling");
+            Assert.Equal(0.5f, AimGesture.TargetHeight(1f, -400f, Limits), "lowest airborne height, never the ground");
+            Assert.Equal(0.5f, AimGesture.TargetHeight(0.5f, -13f, Limits), "already lowest");
+        }
+
+        // One second of frames with the pointer where it is (no pointer motion), at 60 frames a second.
+        private static float Hold(float offset, float pointerY, float screenHeight, float startHeight, float seconds)
+        {
+            for (int frame = 0; frame < (int)(seconds * 60f); frame++) offset = AimGesture.Advance(offset, 0f, pointerY, screenHeight, 1f / 60f, startHeight, Limits);
+            return offset;
+        }
+
+        public static void APointPinnedNearTheTopEdgeStillReachesTheCeiling()
+        {
+            // The owner review's example: a 1080 px screen, Shift down at y = 1000 while flying at 3 m. The pointer can rise
+            // only to y = 1079: 79 px, which is two steps (5 m).
+            float offset = AimGesture.Advance(0f, 79f, 1079f, 1080f, 0f, 3f, Limits);
+            Assert.Equal(5f, AimGesture.TargetHeight(3f, offset, Limits), "the pointer's own travel reaches 5 m");
+            // Pushed against the top edge, the motion keeps accumulating: the ceiling is reached, and no farther.
+            offset = Hold(offset, 1079f, 1080f, 3f, 3f);
+            Assert.Equal(9f, AimGesture.TargetHeight(3f, offset, Limits), "held at the top edge: 9 m");
+            // Moving back down responds at once: the motion never ran past the ceiling's reach.
+            float back = AimGesture.Advance(offset, -20f, 1059f, 1080f, 1f / 60f, 3f, Limits);
+            Assert.Equal(8f, AimGesture.TargetHeight(3f, back, Limits), "20 px back down: one metre lower at once");
+        }
+
+        public static void APointPinnedNearTheBottomEdgeStillReachesTheLowestHeight()
+        {
+            // Shift down at y = 60 while flying at 9 m: the pointer can fall only 60 px (two steps, 7 m).
+            float offset = AimGesture.Advance(0f, -60f, 0f, 1080f, 0f, 9f, Limits);
+            Assert.Equal(7f, AimGesture.TargetHeight(9f, offset, Limits), "the pointer's own travel reaches 7 m");
+            offset = Hold(offset, 0f, 1080f, 9f, 5f);
+            Assert.Equal(0.5f, AimGesture.TargetHeight(9f, offset, Limits), "held at the bottom edge: the lowest airborne height");
+        }
+
+        public static void AwayFromTheEdgesOnlyThePointersOwnMotionCounts()
+        {
+            float offset = AimGesture.Advance(0f, 53f, 353f, 1080f, 1f / 60f, 3f, Limits);
+            Assert.Equal(53f, offset, "the pointer's motion, as before");
+            Assert.Equal(53f, Hold(offset, 353f, 1080f, 3f, 5f), "holding still in mid-screen changes nothing");
+            Assert.Equal(5f, AimGesture.TargetHeight(3f, offset, Limits), "two steps");
+            // A long frame never jumps: the edge's push is capped at a tenth of a second per frame.
+            float jump = AimGesture.Advance(0f, 0f, 1079f, 1080f, 5f, 3f, Limits);
+            Assert.True(jump <= 8.01f, "one long frame at the edge adds at most 8 px: " + jump);
+            Assert.True(AimGesture.Hint.Contains("edge"), "the hint says how to keep going: " + AimGesture.Hint);
+        }
+
+        public static void ABusyCharacterIsRefusedInThePreviewAsAtTheClick()
+        {
+            AimQuote quote = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.OutOfCombat, false, 0f, AimPlan.Busy);
+            Assert.True(!quote.Allowed && quote.Refusal == AimPlan.Busy, "the previous order refuses the new one");
+            Assert.True(AimPlan.Label(quote).Contains("refused") && AimPlan.Label(quote).Contains("still being carried out"), "the label says so before the click: " + AimPlan.Label(quote));
+        }
+
+        // Two navmesh nodes one above the other: the destination is the lower floor's node; the upper floor's node is
+        // connected to the flyer.
+        private static readonly object LowerFloorNode = new object(), UpperFloorNode = new object();
+        private static readonly RoutePoint Pinned = new RoutePoint(10f, 0f, 4f);
+
+        private static List<RoutePoint> PathEndingAt(float y) => new List<RoutePoint>
+        {
+            new RoutePoint(0f, y, 0f), new RoutePoint(5f, y, 1f), new RoutePoint(10f, y, 4f),
+        };
+
+        public static void ARouteMustEndOnTheDestinationsOwnNodeNotOnOneAboveOrBelowIt()
+        {
+            // The search ended on the upper floor, 4 m straight above the pinned point: horizontally it is exactly there.
+            string refusal = AimRoute.Accept(true, PathEndingAt(4f), UpperFloorNode, LowerFloorNode, 4f, Pinned, out List<RoutePoint> route);
+            Assert.Equal(AimRoute.NoRoute, refusal, "a path ending on the floor above is not the route to the pinned point");
+            Assert.True(route == null, "and no route is produced");
+            // A resolver that looks the end point up without regard to floor would prefer the upper node (it is the one the
+            // path ends on); the decision does not consult one, so it cannot be led to the wrong node.
+            Func<RoutePoint, object> unrestrictedNearest = point => UpperFloorNode;
+            Assert.True(!ReferenceEquals(unrestrictedNearest(Pinned), LowerFloorNode), "the unrestricted lookup prefers the wrong node here");
+            // The search's end node unknown, and the last point 4 m off the destination node's surface: still refused.
+            Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(true, PathEndingAt(4f), null, LowerFloorNode, 4f, Pinned, out route), "an unknown end node far from the destination's surface");
+        }
+
+        public static void AnAcceptedRouteKeepsThePathfindersPointsAndEndsAtThePinnedPoint()
+        {
+            List<RoutePoint> path = PathEndingAt(0.02f);
+            string refusal = AimRoute.Accept(true, path, LowerFloorNode, LowerFloorNode, 0.02f, Pinned, out List<RoutePoint> route);
+            Assert.Null(refusal, "the search ended on the destination's own node");
+            Assert.Equal(3, route.Count, "every point of the path is kept");
+            Assert.True(route[0].X == 0f && route[0].Y == 0.02f && route[1].X == 5f && route[1].Y == 0.02f && route[1].Z == 1f, "the pathfinder's own points, not looked up again");
+            Assert.True(route[2].X == Pinned.X && route[2].Y == Pinned.Y && route[2].Z == Pinned.Z, "the last point is the pinned point itself");
+            // The end node unknown, but the last point lies on the destination node's own surface (a shared edge or corner).
+            Assert.Null(AimRoute.Accept(true, PathEndingAt(0f), null, LowerFloorNode, 0f, Pinned, out route), "a last point on the destination node itself");
+            Assert.Null(AimRoute.Accept(true, PathEndingAt(0f), UpperFloorNode, LowerFloorNode, 0.03f, Pinned, out route), "another node's name, the same place on the destination node");
+            // A pinned point given a little above the terrain: the last point is within the tolerance of the node's surface.
+            Assert.Null(AimRoute.Accept(true, PathEndingAt(0.2f), null, LowerFloorNode, 0.2f, Pinned, out route), "0.2 m off the surface is still that node");
+            Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(true, PathEndingAt(0.3f), null, LowerFloorNode, 0.3f, Pinned, out route), "0.3 m off the surface is not");
+            Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(true, PathEndingAt(2f), null, LowerFloorNode, 2f, Pinned, out route), "2 m off the surface is another level");
+        }
+
+        public static void AnIncompleteOrMisplacedPathIsNoRoute()
+        {
+            Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(false, PathEndingAt(0f), LowerFloorNode, LowerFloorNode, 0f, Pinned, out List<RoutePoint> route), "an incomplete search");
+            Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(true, new List<RoutePoint> { Pinned }, LowerFloorNode, LowerFloorNode, 0f, Pinned, out route), "a path of one point");
+            Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(true, PathEndingAt(0f), LowerFloorNode, null, 0f, Pinned, out route), "no destination node");
+            var elsewhere = new List<RoutePoint> { new RoutePoint(0f, 0f, 0f), new RoutePoint(9.5f, 0f, 4f) };
+            Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(true, elsewhere, LowerFloorNode, LowerFloorNode, 0f, Pinned, out route), "a path that ends half a metre from the pinned point");
+        }
+
+        public static void TheOwnersExampleQuotesSixMetresAndNeedsAllOfThem()
+        {
+            // A 4 m ordinary route and a climb from 3 m to 5 m, on the flyer's own turn.
+            AimQuote five = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 5f);
+            Assert.Equal(6f, five.CostMetres, "route plus the climb");
+            Assert.True(!five.Allowed && five.Refusal.Contains("not enough movement left"), "5 m left: refused before either leg: " + five.Refusal);
+            Assert.True(!AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 5.995f).Allowed, "no slack: 5.995 m does not cover 6 m");
+            AimQuote six = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 6f);
+            Assert.True(six.Allowed, "6 m left: allowed");
+            Assert.Equal(AimSequence.MoveThenClimb, six.Sequence, "in turn-based combat the move first, then the climb");
+            Assert.Equal("5.0 m (climbs on arrival) · costs 19.7 ft of 19.7 ft left", AimPlan.Label(six), "label names the sequence");
+            Assert.Equal(AimSequence.ClimbThenMove, AimPlan.Quote(3f, 5f, 4f, null, CombatMode.OutOfCombat, false, 0f).Sequence, "out of combat the climb first");
+        }
+
+        public static void TheLegOrderFollowsTheHeightChange()
+        {
+            Assert.Equal(AimSequence.MoveThenDescend, AimPlan.SequenceFor(4f, 5f, 3f), "descent after the move");
+            Assert.Equal(AimSequence.MoveOnly, AimPlan.SequenceFor(4f, 3f, 3f), "level move");
+            Assert.Equal(AimSequence.VerticalOnly, AimPlan.SequenceFor(0f, 3f, 6f), "above its own ground point");
+            Assert.Equal(3f, AimPlan.Quote(3f, 6f, 0f, null, CombatMode.TurnBased, true, 10f).CostMetres, "a vertical-only order costs its height");
+        }
+
+        public static void OutOfCombatIsFreeAndOtherTurnsOrBadRoutesAreRefused()
+        {
+            AimQuote free = AimPlan.Quote(3f, 5f, 12f, null, CombatMode.OutOfCombat, false, 0f);
+            Assert.True(free.Allowed && !free.Charged && free.CostMetres == 0f, "free out of combat");
+            Assert.True(AimPlan.Label(free).Contains("free out of combat"), AimPlan.Label(free));
+            AimQuote notMine = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, false, 30f);
+            Assert.True(!notMine.Allowed && notMine.Refusal.Contains("not this character's turn"), "out of turn");
+            AimQuote unreachable = AimPlan.Quote(3f, 5f, 0f, "no route to that point", CombatMode.TurnBased, true, 30f);
+            Assert.True(!unreachable.Allowed && AimPlan.Label(unreachable).Contains("refused: no route to that point"), "unreachable");
+            AimQuote nothing = AimPlan.Quote(3f, 3f, 0f, null, CombatMode.OutOfCombat, false, 0f);
+            Assert.True(!nothing.Allowed, "no route and no height change is nothing to do");
+            AimQuote blocked = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 30f, "the character is not airborne");
+            Assert.True(blocked.Refusal == "the character is not airborne", "another refusal comes first");
+        }
+    }
+}

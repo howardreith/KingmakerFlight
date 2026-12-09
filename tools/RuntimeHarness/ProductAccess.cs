@@ -271,6 +271,83 @@ namespace KingmakerFlight.RuntimeHarness
 
         public bool WingsTakeoffPending(UnitEntityData unit) => (bool)Call("WingsTakeoffPending", unit);
 
+        public bool AimReady => (bool)api.GetProperty("AimReady").GetValue(null, null);
+
+        public string AimStatus => (string)api.GetProperty("AimStatus").GetValue(null, null);
+
+        public void AimInject(bool modifier, float x, float y, bool confirmPressed, bool confirmHeld, bool cancel, bool overUi, float[] ground) =>
+            Call("AimInject", modifier, x, y, confirmPressed, confirmHeld, cancel, overUi, ground);
+
+        public int AimInjectedFrames => (int)api.GetProperty("AimInjectedFrames").GetValue(null, null);
+
+        public int AimGameFrames => (int)api.GetProperty("AimGameFrames").GetValue(null, null);
+
+        public bool AimActive => (bool)api.GetProperty("AimActive").GetValue(null, null);
+
+        public float? AimTarget => (float?)api.GetProperty("AimTarget").GetValue(null, null);
+
+        public float? AimRouteMetres => (float?)api.GetProperty("AimRouteMetres").GetValue(null, null);
+
+        public float[] AimGround => (float[])api.GetProperty("AimGround").GetValue(null, null);
+
+        public string AimSequenceName => (string)api.GetProperty("AimSequenceName").GetValue(null, null);
+
+        public float? AimCostMetres => (float?)api.GetProperty("AimCostMetres").GetValue(null, null);
+
+        public bool AimAllowed => (bool)api.GetProperty("AimAllowed").GetValue(null, null);
+
+        public string AimLabel => (string)api.GetProperty("AimLabel").GetValue(null, null);
+
+        public bool AimCapturing => (bool)api.GetProperty("AimCapturing").GetValue(null, null);
+
+        public bool AimDescentPending => (bool)api.GetProperty("AimDescentPending").GetValue(null, null);
+
+        public bool AimCommitPending => (bool)api.GetProperty("AimCommitPending").GetValue(null, null);
+
+        public int AimOrdersSuperseded => (int)api.GetProperty("AimOrdersSuperseded").GetValue(null, null);
+
+        public string AimLastSuperseded => (string)api.GetProperty("AimLastSuperseded").GetValue(null, null);
+
+        public int AimSegmentsIssued => (int)api.GetProperty("AimSegmentsIssued").GetValue(null, null);
+
+        public int AimMovesStoppedWithTheirOrder => (int)api.GetProperty("AimMovesStoppedWithTheirOrder").GetValue(null, null);
+
+        public int AimOrdersEndedByRelease => (int)api.GetProperty("AimOrdersEndedByRelease").GetValue(null, null);
+
+        public int AreaUnloadsHandled => (int)api.GetProperty("AreaUnloadsHandled").GetValue(null, null);
+
+        public string LastAreaUnload => (string)api.GetProperty("LastAreaUnload").GetValue(null, null);
+
+        public float? AimOffset => (float?)api.GetProperty("AimOffset").GetValue(null, null);
+
+        public float[] AimLabelRect => (float[])api.GetProperty("AimLabelRect").GetValue(null, null);
+
+        public int AimLabelFrame => (int)api.GetProperty("AimLabelFrame").GetValue(null, null);
+
+        public string AimLastOrder => (string)api.GetProperty("AimLastOrder").GetValue(null, null);
+
+        public int AimOrdersCommitted => (int)api.GetProperty("AimOrdersCommitted").GetValue(null, null);
+
+        public int AimOrdersRefused => (int)api.GetProperty("AimOrdersRefused").GetValue(null, null);
+
+        public int AimPointerTicksHeld => (int)api.GetProperty("AimPointerTicksHeld").GetValue(null, null);
+
+        public bool AimPointerHeldOnFrame(int frame) => (bool)Call("AimPointerHeldOnFrame", frame);
+
+        public string AimLegState => (string)api.GetProperty("AimLegState").GetValue(null, null);
+
+        public string AimRouteState => (string)api.GetProperty("AimRouteState").GetValue(null, null);
+
+        public string AimLastMoveState => (string)api.GetProperty("AimLastMoveState").GetValue(null, null);
+
+        public bool AimPreviewDrawn => (bool)api.GetProperty("AimPreviewDrawn").GetValue(null, null);
+
+        public float[] AimPreviewRoute => (float[])api.GetProperty("AimPreviewRoute").GetValue(null, null);
+
+        public float[] AimLastCommittedRoute => (float[])api.GetProperty("AimLastCommittedRoute").GetValue(null, null);
+
+        public float[] AimLastSubmittedPath => (float[])api.GetProperty("AimLastSubmittedPath").GetValue(null, null);
+
         /// <summary>Whether the product offers its own source diagnosis (absent before S05-1).</summary>
         public bool HasSourceDiagnosis => api.GetMethod("SourceDiagnosis", BindingFlags.Public | BindingFlags.Static) != null;
 
