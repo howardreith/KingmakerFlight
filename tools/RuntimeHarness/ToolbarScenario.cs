@@ -325,7 +325,12 @@ namespace KingmakerFlight.RuntimeHarness
                 int refusalsBeforeRebound = product.WingsHeldSelectionRefusals, handledBefore = product.WingsClicksHandled, ordersBeforeRebound = MoveOrderCounter.Count;
                 int commandsBefore = a.Commands.Raw.Count(c => c != null);
                 PointerEventData reboundPress = SlotDown(slotA);
+                // The bar position and the physical button are both given the other ability (the bar does not redraw from
+                // its settings without a selection change: run 20261209T153026Z).
+                ActionBarSlot heldButton = slotA;
+                MechanicActionBarSlot wingsBinding = heldButton.MechanicSlot;
                 a.UISettings.SetSlot(replacement, wingsAt);
+                heldButton.MechanicSlot = replacement;
                 yield return Seconds(1f);
                 reboundCase["buttonShowsAtRelease"] = SlotState(slotA);
                 bool reboundReleased = SlotRelease(slotA, reboundPress);
@@ -338,7 +343,8 @@ namespace KingmakerFlight.RuntimeHarness
                 reboundCase["commandsStarted"] = a.Commands.Raw.Count(c => c != null) - commandsBefore;
                 reboundCase["togglesUnchanged"] = togglesBefore.All(kv => kv.Key.IsOn == kv.Value);
                 reboundCase["aGrounded"] = LandedUnit(a);
-                a.UISettings.SetSlot(new MechanicActionBarSlotActivableAbility { ActivatableAbility = wingsA, Unit = a }, wingsAt);
+                a.UISettings.SetSlot(wingsBinding, wingsAt);
+                heldButton.MechanicSlot = wingsBinding;
                 yield return Seconds(1f);
                 slotA = WingsSlot(a, wingsA);
                 reboundCase["wingsSlotRestored"] = slotA != null;
