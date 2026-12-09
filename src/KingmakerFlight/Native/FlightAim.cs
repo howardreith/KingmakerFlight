@@ -616,14 +616,24 @@ namespace KingmakerFlight.Native
             state.RouteProblem = null;
         }
 
-        // Whether the point's navmesh node and the node under the unit are in one graph and one connected region.
+        // Whether the point's navmesh node and the node under the unit are in one graph and one connected region. The point
+        // is looked up at its own height and at the unit's ground height: a point given well above the floor found a node
+        // of the area's other graph (run 20261209T154841Z, a pin at flight height), and either lookup in the unit's region
+        // leaves the decision to the route search, as before.
         private static bool SameRegion(UnitEntityData unit, Vector3 point)
         {
             try
             {
                 Vector3 ground = unit.Position - Vector3.up * (FlightApi.OwnedAltitude(unit) ?? 0f);
-                GraphNode from = ObstacleAnalyzer.GetNearestNode(ground).node, to = ObstacleAnalyzer.GetNearestNode(point).node;
-                return from != null && to != null && from.GraphIndex == to.GraphIndex && from.Area == to.Area;
+                GraphNode from = ObstacleAnalyzer.GetNearestNode(ground).node;
+                if (from == null) return false;
+                foreach (Vector3 query in new[] { point, new Vector3(point.x, ground.y, point.z) })
+                {
+                    GraphNode to = ObstacleAnalyzer.GetNearestNode(query).node;
+                    if (to != null && from.GraphIndex == to.GraphIndex && from.Area == to.Area) return true;
+                }
+
+                return false;
             }
             catch (Exception)
             {

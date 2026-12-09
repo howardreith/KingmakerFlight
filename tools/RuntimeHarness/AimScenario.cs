@@ -388,6 +388,8 @@ namespace KingmakerFlight.RuntimeHarness
             StartInjector();
             AimInjector.Modifier = false;
             AimInjector.PointerY = startY;
+            // The world point as the game's pointer gives it: on the floor, not at the flyer's height.
+            ground.y = unit.Position.y - (product.OwnedAltitude(unit) ?? 0f);
             AimInjector.Ground = ground;
             yield return Frames(3);
             AimInjector.Modifier = true;
