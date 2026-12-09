@@ -46,22 +46,22 @@ ground order.
 
 ## Native evidence
 
-The final build is `de651b8`, DLL `584ade8c…`. On it, with Flight alone and with Call of the Wild 1.14.4c-2.1:
-- `s05-aim-open`: `20261209T193158Z` and `193613Z`, 31 of 31 each;
-- `s05-transition-open` (new, owner review 3): `20261209T194127Z` and `195923Z`, 8 of 8 each.
+The final build is `f7193cd`, DLL `1b066e51…`. On it, with Flight alone and with Call of the Wild 1.14.4c-2.1:
+- `s05-aim-open`: `20261209T204740Z` and `205123Z`, 31 of 31 each;
+- `s05-transition-open` (owner review 3): `20261209T205553Z` and `205803Z`, 8 of 8 each.
 
 This build is the combined candidate: it carries S05-1 and S05-2 as well. On it, both stacks also passed:
-- `s05-source-stack`: `20261209T194413Z` and `195719Z`, 13 of 13 each;
-- `s05-toolbar-open`: `20261209T195056Z` and `195330Z`, 20 of 20 each.
+- `s05-source-stack`: `20261209T210119Z` and `210326Z`, 13 of 13 each;
+- `s05-toolbar-open`: `20261209T210611Z` and `210908Z`, 20 of 20 each.
 
-Where the figures come from: the cases of owner review 3 are from the runs above; those of owner review 2 from
-`174223Z` and `174705Z` on `e48b46e` (31 of 31); the rest from `160359Z` and `160732Z` on `1f207f2` (29 of 29). Every
-one of those checks passed again on the final build. Two figures changed with the final build, because the route is
+Where the figures come from: the cases of owner review 3 are from `193158Z`, `193613Z`, `194127Z` and `195923Z` on
+`de651b8` (DLL `584ade8c…`); those of owner review 2 from `174223Z` and `174705Z` on `e48b46e` (31 of 31); the rest
+from `160359Z` and `160732Z` on `1f207f2` (29 of 29). Every one of those checks passed again on the final build. Two figures changed with the final build, because the route is
 no longer re-snapped: around the gap the route is 5.0 m (it was 5.3 m), quoted 6.00 m, and 5.97 m and 5.94 m were
 spent; the owner's example spent 5.99 m in both runs.
 
-Earlier builds passed the checks they had: `e48b46e` (DLL `c31f2b30…`), `1f207f2` (DLL `905084f2…`) and `db82344`
-(DLL `d22ce8c0…`; `143718Z`, `143105Z`, 26 of 26). The screenshots are from `160359Z`.
+Earlier builds passed the checks they had: `de651b8` (DLL `584ade8c…`), `e48b46e` (DLL `c31f2b30…`), `1f207f2` (DLL
+`905084f2…`) and `db82344` (DLL `d22ce8c0…`; `143718Z`, `143105Z`, 26 of 26). The screenshots are from `160359Z`.
 
 ### The gesture and the order
 
@@ -127,6 +127,28 @@ Scenario `s05-transition-open`, runs `194127Z` and `195923Z`:
 
 Not exercised natively: the combat mode switching to real time during a turn-based fight, which releases through the
 same call.
+
+### Owner review 4: a release announces its start, once, whatever follows
+
+The order used to end on the controller's outcome events ("released", "release-pending"). A release requested from
+inside another controller operation is queued: its record was marked releasing silently, and if its restoration then
+stayed pending, no event was raised at all, so the order was not ended in that call.
+
+The controller now raises `ReleaseStarting` once per flight, the first time its record enters the releasing state.
+Every such assignment goes through one helper, the queued path included. `FlightApi` ends the unit's order on that
+event as well as on the outcome events, so ending an order does not depend on the restoration succeeding. The start
+event is a separate controller event, so the recorded event stream is unchanged.
+
+**Offline** (`FlightControllerTests`):
+- a release of every flight requested from inside another flyer's altitude change, with one flyer out of the scene:
+  both release starts are announced before the request returns, while no outcome event has been raised for the flyer
+  that cannot be placed;
+- that record stays pending through two ticks and another release request, with one start event per flight in all,
+  and completes once the unit can be placed;
+- an ordinary landing announces its start before its outcome.
+
+**Native.** The transition scenario passed again on both stacks on the final build (the runs above). It does not reach
+the queued branch itself; that branch is covered by the offline test.
 
 ### Owner review 2, finding 2: an order that ends stops its own move
 
@@ -266,6 +288,11 @@ Runs `20261209T134026Z` to `155730Z`, for the owner review:
   - `162029Z` and `194336Z` saw the game exit by itself with code 0 at startup, before the scenario began;
   - `194614Z` (`s05-source-stack` with Call of the Wild) ran with the game world stalled: a plain move ordered by the
     harness did not move, an area effect held nobody, and combat never became turn-based. The cause was not found.
+  - `202721Z` saw the game exit by itself at startup as well;
+  - `202734Z` (`s05-aim-open` with Call of the Wild, on `3043b75`, the same DLL as the final build) passed 30 of 31: one
+    turn-based preview showed a transient "no route" (see Limits), which left the harness with the wrong budget for
+    the route around the gap. The harness now asks for that route once more if it is missing; in the final runs it
+    was not needed.
 
 ## Review
 
@@ -282,6 +309,10 @@ did.
 Owner review 3, 2026-12-09: two medium findings on this PR, answered in `9410949` (with `06ef744` and `de651b8`):
 - the accepted route could be re-snapped onto another floor or graph, and its end was checked horizontally only;
 - an area unload released the flyer without synchronously cancelling its order.
+
+Owner review 4, 2026-12-09: the two findings above cleared; one medium finding remained, answered in `3043b75`: a
+release queued from inside another operation that then stays pending raised no event, so the order was not ended in
+that call.
 
 Codex, read-only and confined to the worktree:
 
@@ -320,6 +351,10 @@ Not re-reviewed by Codex after round 6.
   acceptance there rests on the last point lying on that node's surface (within 0.25 m; measured at most 0.03 m).
 - **The combat mode switching to real time.** It ends the order through the same call as real-time combat starting, and
   was not exercised natively.
+- **A queued release that stays pending.** Covered offline only; no native scenario reaches that branch.
+- **A transient "no route" in turn-based combat.** Seen once (run `202734Z`): one preview of a reachable point showed
+  "no route" straight after the test raised the movement left, and the next preview found the route. The cause is not
+  established. Aiming again clears it.
 - **The preview after the navmesh changes.** The preview's route and region are checked when the route is searched, and
   again at the click, not every frame. A point cut off while Shift is held stays green until the click refuses it.
 - **No natural unreachable point.** Both "no route" cases needed test setup in this area.
