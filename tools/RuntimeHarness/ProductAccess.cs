@@ -306,6 +306,10 @@ namespace KingmakerFlight.RuntimeHarness
 
         public int AimPointerTicksHeld => (int)api.GetProperty("AimPointerTicksHeld").GetValue(null, null);
 
+        public bool AimPointerHeldOnFrame(int frame) => (bool)Call("AimPointerHeldOnFrame", frame);
+
+        public string AimLegState => (string)api.GetProperty("AimLegState").GetValue(null, null);
+
         public bool AimPreviewDrawn => (bool)api.GetProperty("AimPreviewDrawn").GetValue(null, null);
 
         public float[] AimPreviewRoute => (float[])api.GetProperty("AimPreviewRoute").GetValue(null, null);

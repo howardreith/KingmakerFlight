@@ -96,6 +96,8 @@ namespace KingmakerFlight.RuntimeHarness
             yield return WaitArrived(a, p0, 15f);
             for (float w = 0f; w < 3f && product.AimDescentPending; w += 0.1f) yield return Seconds(0.1f);
             yield return Seconds(1f);
+            descend["legState"] = product.AimLegState;
+            descend["lastOrder"] = product.AimLastOrder;
             descend["arrived"] = Arrival(a, p0, 3f);
             Check("aim: a move with a descent arrived at the previewed point and then descended to 3.0 m",
                 (string)descend["preview"]["sequence"] == "MoveThenDescend" && (float?)descend["preview"]["target"] == 3f && (bool)descend["arrived"]["atPoint"] && (bool)descend["arrived"]["atHeight"], descend);
@@ -145,8 +147,10 @@ namespace KingmakerFlight.RuntimeHarness
             yield return CommitAim(a, a.Position, 53f, interrupted, "raise");
             yield return Seconds(2f);
             yield return AimTo(a, far, -53f, interrupted);
+            Vector3 interruptStart = a.Position;
             yield return CommitAim(a, far, -53f, interrupted);
-            yield return Seconds(0.6f);
+            for (float w = 0f; w < 5f && (a.Position - interruptStart).To2D().magnitude < 0.5f; w += 0.05f) yield return Seconds(0.05f);
+            interrupted["movedBeforeInterrupt"] = (a.Position - interruptStart).To2D().magnitude;
             a.Commands.InterruptAll();
             yield return Seconds(2f);
             interrupted["descentPending"] = product.AimDescentPending;
@@ -154,7 +158,7 @@ namespace KingmakerFlight.RuntimeHarness
             interrupted["measuredAt5"] = ReachedStep(a, 5f);
             interrupted["fromTarget"] = (a.Position - far).To2D().magnitude;
             Check("aim: a move with a descent interrupted after it started skipped the descent (A stayed at 5.0 m, away from the destination)",
-                (string)interrupted["preview"]["sequence"] == "MoveThenDescend" && !(bool)interrupted["descentPending"] && ((string)interrupted["lastOrder"] ?? "").Contains("interrupted")
+                (string)interrupted["preview"]["sequence"] == "MoveThenDescend" && (float)interrupted["movedBeforeInterrupt"] >= 0.5f && !(bool)interrupted["descentPending"] && ((string)interrupted["lastOrder"] ?? "").Contains("interrupted")
                 && (bool)interrupted["measuredAt5"] && (float)interrupted["fromTarget"] > 0.6f, interrupted);
             yield return AimTo(a, a.Position, -53f, interrupted, "lowerPreview");
             yield return CommitAim(a, a.Position, -53f, interrupted, "lower");
@@ -191,32 +195,6 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             yield return Seconds(1f);
             float speed = a.CurrentSpeedMps;
-            // A budget changed after the preview: a destination about 2 m short of the movement left with a 1-step climb is
-            // allowed; a descent of 1 m by the keys' command then spends 1 m and makes the same aim 2 m of height, so the
-            // click must refuse it with the live budget (nothing moves).
-            float startMetres = turn.GetRemainingTime() * speed;
-            var changed = new JObject { ["remainingMetres"] = startMetres };
-            combat["budgetChanged"] = changed;
-            Vector3 pb = ObstacleAnalyzer.GetNearestNode(a.Position + forward * Mathf.Clamp(startMetres - 2f, 2f, 15f)).clampedPosition;
-            yield return AimTo(a, pb, 13f, changed, "allowedPreview");
-            changed["descend"] = product.Command(a, "descend");
-            yield return Frames(12);
-            changed["afterSpend"] = new JObject
-            {
-                ["allowed"] = product.AimAllowed, ["label"] = product.AimLabel, ["active"] = product.AimActive, ["remainingMetres"] = turn.GetRemainingTime() * speed,
-            };
-            Vector3 beforeChanged = a.Position;
-            float remainingBeforeClick = turn.GetRemainingTime();
-            yield return CommitAim(a, pb, 13f, changed, "commit");
-            yield return Seconds(1f);
-            changed["moved"] = (a.Position - beforeChanged).To2D().magnitude;
-            changed["remainingAfterClick"] = turn.GetRemainingTime() * speed;
-            Check("aim combat: a plan allowed in its preview and refused at the click after the movement left changed (the click reads the live budget; nothing moved or was spent)",
-                (bool)changed["allowedPreview"]["allowed"] && (bool?)changed["afterSpend"]["allowed"] == false && (int)changed["commit"]["refused"] == 1
-                && (int)changed["commit"]["moveOrders"] == 0 && (float)changed["moved"] < 0.05f && turn.GetRemainingTime() == remainingBeforeClick, changed);
-            // Back to 3 m for the next plans.
-            product.Command(a, "ascend");
-            yield return Seconds(1f);
             float remainingMetres = turn.GetRemainingTime() * speed;
             combat["remainingMetres"] = remainingMetres;
             // A destination about 3.5 m short of the movement left: the 6-step climb then exceeds it, a 1-step climb does not.
@@ -264,6 +242,46 @@ namespace KingmakerFlight.RuntimeHarness
                 (bool)combat["recoveredPreview"]["allowed"] && quoted > 1f && (bool)combat["afterRecovered"]["arrival"]["atPoint"] && (bool)combat["afterRecovered"]["arrival"]["atHeight"]
                 && Math.Abs(spentMetres - quoted) <= 0.35f, combat);
 
+            // A budget changed after the preview, height untouched: on A's next turn a 1 m climb above its own point is allowed
+            // in the preview; the turn's movement is then debited through the engine's own movement cooldown (test setup) to
+            // 0.5 m, and the click comes on the very next frame: it must refuse with the live budget, nothing changed.
+            var changed = new JObject();
+            combat["budgetChanged"] = changed;
+            yield return EndTurn(turn);
+            TurnController next = null;
+            for (int round = 0; round < 3 && next?.Unit != a; round++)
+            {
+                TurnController seen = null;
+                yield return FlyerTurn(a, next ?? turn, t => seen = t);
+                if (seen != null) next = seen;
+            }
+
+            changed["aTurn"] = next?.Unit == a;
+            if (next?.Unit == a)
+            {
+                Select(a);
+                yield return Seconds(1f);
+                float? heightBefore = product.OwnedAltitude(a);
+                yield return AimTo(a, a.Position, 13f, changed, "allowedPreview");
+                float debit = Math.Max(0f, next.GetRemainingTime() - 0.5f / Math.Max(0.01f, a.CurrentSpeedMps));
+                a.CombatState.Cooldown.MoveAction += debit;
+                next.ActionsStates.UpdateMoveDistance();
+                float remainingAfterDebit = next.GetRemainingTime();
+                changed["debitSeconds"] = debit;
+                changed["remainingMetresAfterDebit"] = remainingAfterDebit * a.CurrentSpeedMps;
+                yield return CommitAim(a, a.Position, 13f, changed, "commit");
+                yield return Seconds(1f);
+                changed["heightAfter"] = product.OwnedAltitude(a);
+                changed["remainingAfterClick"] = next.GetRemainingTime();
+                Check("aim combat: a plan allowed in its preview and refused at the click after the movement left changed (the click reads the live budget; height and movement unchanged)",
+                    (bool)changed["allowedPreview"]["allowed"] && (int)changed["commit"]["refused"] == 1 && ((string)changed["commit"]["lastOrder"] ?? "").Contains("not enough movement left")
+                    && product.OwnedAltitude(a) == heightBefore && next.GetRemainingTime() == remainingAfterDebit, changed);
+            }
+            else
+            {
+                Check("aim combat: a plan allowed in its preview and refused at the click after the movement left changed", false, changed);
+            }
+
             record["injectedFrames"] = product.AimInjectedFrames - injectedBefore;
             record["gameFrames"] = product.AimGameFrames;
             record["fallbackGameFrames"] = product.AimGameFrames - gameFramesBefore;
@@ -282,6 +300,7 @@ namespace KingmakerFlight.RuntimeHarness
             public static float PointerY = AimPointerY;
             public static Vector3 Ground;
             public static bool ConfirmOnce;
+            public static int ConfirmFrame = -1;
             public static bool CancelOnce;
             public static bool Running;
 
@@ -289,6 +308,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 if (!Running || Product == null) return;
                 bool confirm = ConfirmOnce, cancel = CancelOnce;
+                if (confirm) ConfirmFrame = Time.frameCount;
                 ConfirmOnce = false;
                 CancelOnce = false;
                 Product.AimInject(Modifier, AimPointerX, PointerY, confirm, confirm, cancel, false, new[] { Ground.x, Ground.y, Ground.z });
@@ -356,11 +376,13 @@ namespace KingmakerFlight.RuntimeHarness
             bool capturedAfter = product.AimCapturing;
             yield return Frames(2);
             yield return ReleaseAim();
-            into["capturedAtClick"] = captured && capturedAfter;
+            int frame = AimInjector.ConfirmFrame;
+            bool heldOnClickFrames = frame > 0 && product.AimPointerHeldOnFrame(frame) && product.AimPointerHeldOnFrame(frame + 1);
+            into["capturedAtClick"] = captured && capturedAfter && heldOnClickFrames;
             into[label] = new JObject
             {
                 ["committed"] = product.AimOrdersCommitted - committed, ["refused"] = product.AimOrdersRefused - refused, ["lastOrder"] = product.AimLastOrder,
-                ["capturedAtClick"] = captured && capturedAfter, ["ordersBefore"] = orders,
+                ["capturedAtClick"] = captured && capturedAfter, ["confirmFrame"] = frame, ["pointerHeldOnClickFrames"] = heldOnClickFrames, ["ordersBefore"] = orders,
             };
             yield return Seconds(0.3f);
             ((JObject)into[label])["moveOrders"] = MoveOrderCounter.Count - orders;

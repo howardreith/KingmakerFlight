@@ -302,6 +302,8 @@ namespace KingmakerFlight.Native
 
         public static bool AimDescentPending => FlightAim.DescentPending;
 
+        public static string AimLegState => FlightAim.LegState;
+
         public static string AimLastOrder => FlightAim.LastOrder;
 
         public static int AimOrdersCommitted => FlightAim.OrdersCommitted;
@@ -310,6 +312,9 @@ namespace KingmakerFlight.Native
 
         /// <summary>Pointer ticks the gesture held back (the game's world clicks did not run on those frames).</summary>
         public static int AimPointerTicksHeld => FlightAim.PointerTicksHeld;
+
+        /// <summary>Whether the game's pointer tick was held back on that frame (one of the last 32 held frames).</summary>
+        public static bool AimPointerHeldOnFrame(int frame) => FlightAim.PointerHeldOnFrame(frame);
 
         /// <summary>Whether the preview's lines are drawn now.</summary>
         public static bool AimPreviewDrawn => FlightAim.PreviewDrawn;
