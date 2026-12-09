@@ -32,6 +32,15 @@ ground order.
 Runs `20261209T042835Z-s05-aim-open` (Flight alone) and `20261209T043025Z-s05-aim-open` (with Call of the Wild
 1.14.4c-2.1) passed every check, on build `132eb09`, DLL `185f91a3…`. Figures below are from `042835Z`.
 
+After review rounds 4 and 5, the final build `e152bba` (DLL `f0717b8c…`) passed every check again:
+- `20261209T052804Z` (alone) and `053003Z` (with Call of the Wild);
+- the turn-based budget set to exactly the quote (6.001 m at the click) and spent once (5.83 m and 5.86 m);
+- A held 5.0 m throughout the descent move until arrival;
+- each cancel came after a drawn preview.
+
+This build is the combined candidate: it carries S05-1 and S05-2 as well. On it, `s05-source-stack` (`053255Z`,
+`053427Z`) and `s05-toolbar-open` (`053644Z`, `053843Z`) also passed on both stacks.
+
 | Step | Observed |
 |---|---|
 | Preview | Shift on a point 4 m ahead, mouse up 2 steps: a 4.0 m native route, target 5.0 m, climb-then-move, "5.0 m · free out of combat" (`aim-a01-preview-climb-move.png`) |
@@ -72,9 +81,13 @@ Codex, read-only and confined to the worktree:
 | 1 | 2 | 7 | 1 | `439a4ee` |
 | 2 | 1 | 4 | 2 | `e0cf672` |
 | 3 | 3 | 4 | 1 | `dabdd1c` |
+| 4 | 2 | 3 | 1 | `e1ac59f` |
+| 5 | 2 | 2 | 2 | `e152bba` |
 
 ## Limits
 
+- **Stops near a point.** A move that stops within 0.15 m of a waypoint or of its point counts as arriving there. The
+  next segment, or the height change, then follows from that spot.
 - **No physical mouse.** The Shift gesture, the drawn line's readability and the camera behaviour need the owner's
   check.
 - **Real-time combat.** Flight's orders are refused there, as before.
