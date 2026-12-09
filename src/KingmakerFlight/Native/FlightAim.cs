@@ -501,11 +501,14 @@ namespace KingmakerFlight.Native
 
             if (sameFlight && pending.Move != null && !pending.Move.IsFinished) return;
             leg = null;
-            bool arrived = pending.Move != null && pending.Move.Result == UnitCommand.ResultType.Success
-                && (pending.Unit.Position - pending.Destination).To2D().magnitude <= 0.6f;
+            // Arrived: the move ended at the destination (within 0.3 m) and the game did not report it interrupted or
+            // failed. (Run 20261209T000728Z: a forced-path move that arrived 2 cm from its point did not report Success.)
+            UnitCommand.ResultType result = pending.Move?.Result ?? UnitCommand.ResultType.Fail;
+            float off = pending.Unit == null ? float.MaxValue : (pending.Unit.Position - pending.Destination).To2D().magnitude;
+            bool arrived = pending.Move != null && result != UnitCommand.ResultType.Interrupt && result != UnitCommand.ResultType.Fail && off <= 0.3f;
             if (!arrived || !sameFlight)
             {
-                Report(pending.Unit, "MoveThenDescend", "the move was interrupted; the descent was not made.");
+                Report(pending.Unit, "MoveThenDescend", "the move was interrupted; the descent was not made (move " + result + ", " + off.ToString("0.00") + " m from the point).");
                 return;
             }
 
