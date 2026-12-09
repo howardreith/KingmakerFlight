@@ -90,8 +90,11 @@ namespace KingmakerFlight.Core
         /// <summary>The path's last point must be within this horizontal distance of the pinned point (metres).</summary>
         public const float EndTolerance = 0.3f;
 
-        /// <summary>A last point this close (in three dimensions, metres) to the destination node's own surface lies on it.</summary>
-        public const float OnNodeTolerance = 0.05f;
+        /// <summary>
+        /// A last point this close (in three dimensions, metres) to the destination node's own surface lies on it. Half a
+        /// metre allows for a pinned point given a little above or below the terrain; another floor is metres away.
+        /// </summary>
+        public const float OnNodeTolerance = 0.5f;
 
         /// <param name="complete">The search finished with a complete path and no error.</param>
         /// <param name="path">The pathfinder's own points.</param>

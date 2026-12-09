@@ -105,7 +105,8 @@ namespace KingmakerFlight.RuntimeHarness
             int segments = product.AimSegmentsIssued, unloads = product.AreaUnloadsHandled, flightMoves = MoveOrderCounter.Count;
             long eventsBefore = product.EventsRecorded;
             BlueprintAreaEnterPoint other = null;
-            foreach (string[] candidate in OpenAreaCandidates)
+            // The tutorial encounter arrives paused and in a fight, so it is tried last.
+            foreach (string[] candidate in OpenAreaCandidates.OrderBy(c => c[0].Contains("Tutorial") ? 1 : 0))
             {
                 BlueprintAreaEnterPoint enter = ResourcesLibrary.TryGetBlueprint<BlueprintAreaEnterPoint>(candidate[1]);
                 if (enter == null || enter.Area == null || ReferenceEquals(enter.Area, Game.Instance.CurrentlyLoadedArea)) continue;

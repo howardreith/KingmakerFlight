@@ -111,6 +111,9 @@ namespace KingmakerFlight.Tests
             // The end node unknown, but the last point lies on the destination node's own surface (a shared edge or corner).
             Assert.Null(AimRoute.Accept(true, PathEndingAt(0f), null, LowerFloorNode, 0f, Pinned, out route), "a last point on the destination node itself");
             Assert.Null(AimRoute.Accept(true, PathEndingAt(0f), UpperFloorNode, LowerFloorNode, 0.03f, Pinned, out route), "another node's name, the same place on the destination node");
+            // A pinned point given a little above the terrain: the last point is within the tolerance of the node's surface.
+            Assert.Null(AimRoute.Accept(true, PathEndingAt(0.3f), null, LowerFloorNode, 0.3f, Pinned, out route), "0.3 m off the surface is still that node");
+            Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(true, PathEndingAt(2f), null, LowerFloorNode, 2f, Pinned, out route), "2 m off the surface is another level");
         }
 
         public static void AnIncompleteOrMisplacedPathIsNoRoute()
