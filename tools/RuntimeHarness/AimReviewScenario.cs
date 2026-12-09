@@ -410,67 +410,199 @@ namespace KingmakerFlight.RuntimeHarness
 
         // ------------------------------------------------------------------------------------------ movement evidence
 
-        /// <summary>The navmesh around the flyer: its connected regions, and the nearest walkable node of another region.</summary>
-        private Vector3? SurveyOtherRegion(UnitEntityData a, JObject into)
+        /// <summary>What the area's navmesh offers for the route cases, found once out of combat.</summary>
+        private sealed class AimTerrain
         {
+            /// <summary>A point of the flyer's own navmesh graph in a region that does not connect to the flyer's, if the area has one.</summary>
+            public Vector3? NaturalIsland;
+
+            /// <summary>Pairs of navmesh points on either side of a gap in the navmesh (a natural obstacle), nearest first.</summary>
+            public readonly List<KeyValuePair<Vector3, Vector3>> GapPairs = new List<KeyValuePair<Vector3, Vector3>>();
+
+            /// <summary>The chosen pair: the flyer stands at Start, and its native route to Target bends around the obstacle.</summary>
+            public bool PairChosen;
+            public Vector3 Start, Target;
+
+            /// <summary>Navmesh nodes the harness made unwalkable (test setup), to be restored.</summary>
+            public readonly List<GraphNode> Blocked = new List<GraphNode>();
+        }
+
+        private static bool OnNavmesh(Vector3 sample) => (Node(sample) - sample).To2D().magnitude <= 0.35f;
+
+        private void RestoreNavmesh(AimTerrain terrain)
+        {
+            if (terrain.Blocked.Count == 0) return;
+            foreach (GraphNode node in terrain.Blocked) node.Walkable = true;
+            terrain.Blocked.Clear();
+            AstarPath.active.FloodFill();
+        }
+
+        /// <summary>
+        /// The navmesh around the flyer: its graphs and their connected regions, a point of another region of the flyer's own
+        /// graph (if any), and gaps in the navmesh along 24 rays (a point before each gap and one after it, with the game's
+        /// own path between them).
+        /// </summary>
+        private IEnumerator SurveyTerrain(UnitEntityData a, JObject record, AimTerrain terrain)
+        {
+            var survey = new JObject();
+            record["terrain"] = survey;
             Vector3 ground = GroundOf(a);
             GraphNode own = ObstacleAnalyzer.GetNearestNode(ground).node;
             if (own == null || AstarPath.active == null)
             {
-                into["error"] = "no navmesh node under the flyer";
-                return null;
+                survey["error"] = "no navmesh node under the flyer";
+                yield break;
             }
 
-            uint area = own.Area;
-            var counts = new Dictionary<uint, int>();
+            uint graphIndex = own.GraphIndex, area = own.Area;
+            var graphs = new JArray();
             GraphNode other = null;
             float best = float.MaxValue;
+            int index = 0;
             foreach (NavGraph graph in AstarPath.active.graphs)
             {
-                if (graph == null) continue;
-                graph.GetNodes(node =>
+                if (graph != null)
                 {
-                    if (!node.Walkable) return true;
-                    counts[node.Area] = counts.TryGetValue(node.Area, out int n) ? n + 1 : 1;
-                    if (node.Area == area) return true;
-                    float distance = ((Vector3)node.position - ground).To2D().magnitude;
-                    if (distance < best)
+                    int nodes = 0;
+                    var regions = new HashSet<uint>();
+                    graph.GetNodes(node =>
                     {
-                        best = distance;
-                        other = node;
-                    }
+                        if (!node.Walkable) return true;
+                        nodes++;
+                        regions.Add(node.Area);
+                        if (node.GraphIndex != graphIndex || node.Area == area) return true;
+                        float distance = ((Vector3)node.position - ground).To2D().magnitude;
+                        if (distance < best)
+                        {
+                            best = distance;
+                            other = node;
+                        }
 
-                    return true;
-                });
+                        return true;
+                    });
+                    graphs.Add(new JObject { ["index"] = index, ["type"] = graph.GetType().Name, ["walkableNodes"] = nodes, ["regions"] = regions.Count });
+                }
+
+                index++;
             }
 
-            into["ownRegion"] = area;
-            into["ownRegionNodes"] = counts.TryGetValue(area, out int ownCount) ? ownCount : 0;
-            into["regions"] = counts.Count;
-            into["otherRegionNodes"] = counts.Where(kv => kv.Key != area).Sum(kv => kv.Value);
-            if (other == null) return null;
-            Vector3 point = (Vector3)other.position;
-            into["otherRegion"] = other.Area;
-            into["otherRegionPoint"] = new JArray(point.x, point.y, point.z);
-            into["otherRegionDistance"] = best;
-            return point;
+            survey["graphs"] = graphs;
+            survey["ownGraph"] = graphIndex;
+            survey["ownRegion"] = area;
+            if (other != null)
+            {
+                terrain.NaturalIsland = (Vector3)other.position;
+                survey["naturalIsland"] = new JObject { ["distance"] = best, ["region"] = other.Area };
+            }
+
+            var found = new List<KeyValuePair<float, KeyValuePair<Vector3, Vector3>>>();
+            for (int step = 0; step < 24; step++)
+            {
+                float angle = step * Mathf.PI / 12f;
+                var direction = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                float gapStart = -1f;
+                for (float t = 1f; t <= 45f; t += 0.5f)
+                {
+                    bool on = OnNavmesh(ground + direction * t);
+                    if (gapStart < 0f)
+                    {
+                        if (on) continue;
+                        if (t < 3.5f) break;
+                        gapStart = t;
+                    }
+                    else if (on)
+                    {
+                        Vector3 before = ground + direction * (gapStart - 1.5f), after = ground + direction * (t + 1f);
+                        if (OnNavmesh(before) && OnNavmesh(after)) found.Add(new KeyValuePair<float, KeyValuePair<Vector3, Vector3>>(gapStart, new KeyValuePair<Vector3, Vector3>(Node(before), Node(after))));
+                        break;
+                    }
+                    else if (t - gapStart > 6f)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            var gaps = new JArray();
+            survey["gaps"] = gaps;
+            foreach (KeyValuePair<float, KeyValuePair<Vector3, Vector3>> entry in found.OrderBy(f => f.Key).Take(8))
+            {
+                Vector3 from = entry.Value.Key, to = entry.Value.Value;
+                ABPath path = ABPath.Construct(from, to, null);
+                AstarPath.StartPath(path, false);
+                int frames = 0;
+                for (; frames < 120 && path.CompleteState == PathCompleteState.NotCalculated; frames++) yield return null;
+                bool complete = path.CompleteState == PathCompleteState.Complete && !path.error && path.vectorPath != null && path.vectorPath.Count >= 2;
+                float endOff = complete ? (path.vectorPath[path.vectorPath.Count - 1] - to).To2D().magnitude : -1f;
+                float traceOff = (ObstacleAnalyzer.TraceAlongNavmesh(from, to) - to).To2D().magnitude;
+                gaps.Add(new JObject
+                {
+                    ["distance"] = entry.Key, ["before"] = new JArray(from.x, from.y, from.z), ["after"] = new JArray(to.x, to.y, to.z), ["straight"] = (to - from).To2D().magnitude,
+                    ["pathState"] = path.CompleteState.ToString(), ["pathEndsAtPoint"] = complete && endOff <= 0.3f, ["straightTraceStopsShortBy"] = traceOff,
+                });
+                if (complete && endOff <= 0.3f) terrain.GapPairs.Add(entry.Value);
+            }
+
+            survey["gapsFound"] = found.Count;
+            survey["gapsWithARouteAround"] = terrain.GapPairs.Count;
+        }
+
+        /// <summary>
+        /// Test setup when the area's navmesh is one connected region: walls off the navmesh triangle at a point near the
+        /// flyer (its neighbours made unwalkable, the game's own flood fill run), so the point is in a region of its own.
+        /// </summary>
+        private Vector3? MakeIsland(UnitEntityData a, Vector3 direction, AimTerrain terrain, JObject into)
+        {
+            Vector3 ground = GroundOf(a);
+            GraphNode own = ObstacleAnalyzer.GetNearestNode(ground).node;
+            foreach (float distance in new[] { 6f, 8f, 10f, 12f, 5f, 4f })
+            {
+                Vector3 sample = ground + direction * distance;
+                if (!OnNavmesh(sample)) continue;
+                GraphNode node = ObstacleAnalyzer.GetNearestNode(sample).node;
+                if (node == null || ReferenceEquals(node, own)) continue;
+                var neighbours = new List<GraphNode>();
+                node.GetConnections(n => { if (n != null && n.Walkable) neighbours.Add(n); });
+                if (neighbours.Count == 0 || neighbours.Any(n => ReferenceEquals(n, own))) continue;
+                foreach (GraphNode neighbour in neighbours)
+                {
+                    neighbour.Walkable = false;
+                    terrain.Blocked.Add(neighbour);
+                }
+
+                AstarPath.active.FloodFill();
+                Vector3 point = (Vector3)node.position;
+                into["island"] = new JObject
+                {
+                    ["kind"] = "test setup: the navmesh triangle at this point walled off (its " + neighbours.Count + " neighbours made unwalkable, the game's flood fill run)",
+                    ["distance"] = (point - ground).To2D().magnitude, ["region"] = node.Area, ["flyerRegion"] = own.Area,
+                    ["pinSnapsWithin"] = (Node(point) - point).To2D().magnitude,
+                };
+                return node.Area != own.Area ? point : (Vector3?)null;
+            }
+
+            into["island"] = "no navmesh triangle near the flyer could be walled off";
+            return null;
         }
 
         /// <summary>
         /// Out of combat: a point in a navmesh region that does not connect to the flyer's is shown refused ("no route") and
         /// the click orders nothing; the next order, to a reachable point, is carried out.
         /// </summary>
-        private IEnumerator AimUnreachable(UnitEntityData a, Vector3 forward, JObject record, Action<Vector3?> found)
+        private IEnumerator AimUnreachable(UnitEntityData a, Vector3 direction, JObject record, AimTerrain terrain)
         {
+            const string name = "aim route: a point in a navmesh region that does not connect to A's was shown and refused as no route, with nothing ordered; the next order, to a reachable point, was carried out";
             var unreachable = new JObject();
             record["unreachable"] = unreachable;
             Select(a);
             yield return Seconds(0.5f);
-            Vector3? island = SurveyOtherRegion(a, unreachable);
-            found(island);
+            Vector3? island = terrain.NaturalIsland;
+            if (island.HasValue) unreachable["island"] = "a region of the area's own navmesh that does not connect to A's";
+            else island = MakeIsland(a, direction, terrain, unreachable);
             if (!island.HasValue)
             {
-                Check("aim route: a point in a navmesh region that does not connect to A's was shown and refused as no route, with nothing ordered; the next order, to a reachable point, was carried out", false, unreachable);
+                RestoreNavmesh(terrain);
+                Check(name, false, unreachable);
                 yield break;
             }
 
@@ -484,7 +616,9 @@ namespace KingmakerFlight.RuntimeHarness
             unreachable["events"] = product.EventsRecorded - events;
             unreachable["measuredAt3"] = ReachedStep(a, 3f);
             unreachable["legPending"] = product.AimDescentPending;
-            Vector3 valid = Node(GroundOf(a) + forward * 3f);
+            RestoreNavmesh(terrain);
+            yield return Frames(3);
+            Vector3 valid = Node(GroundOf(a) - direction * 3f);
             var then = new JObject();
             unreachable["thenValid"] = then;
             yield return AimTo(a, valid, 53f, then);
@@ -492,61 +626,87 @@ namespace KingmakerFlight.RuntimeHarness
             yield return WaitArrived(a, valid, 15f);
             yield return Seconds(1.5f);
             then["arrived"] = Arrival(a, valid, 5f);
-            Check("aim route: a point in a navmesh region that does not connect to A's was shown and refused as no route, with nothing ordered; the next order, to a reachable point, was carried out",
-                (bool)unreachable["preview"]["active"] && !(bool)unreachable["preview"]["allowed"] && ((string)unreachable["preview"]["label"] ?? "").Contains("no route")
+            bool refusedAsNoRoute = (bool)unreachable["preview"]["active"] && !(bool)unreachable["preview"]["allowed"] && ((string)unreachable["preview"]["label"] ?? "").Contains("no route")
                 && (int)unreachable["commit"]["refused"] == 1 && (int)unreachable["commit"]["committed"] == 0 && ((string)unreachable["commit"]["lastOrder"] ?? "").Contains("no route")
-                && (int)unreachable["moveOrders"] == 0 && (float)unreachable["moved"] < 0.05f && (long)unreachable["events"] == 0 && (bool)unreachable["measuredAt3"] && !(bool)unreachable["legPending"]
-                && (bool)then["preview"]["allowed"] && (int)then["commit"]["committed"] == 1 && (bool)then["arrived"]["atPoint"] && (bool)then["arrived"]["atHeight"], unreachable);
-            yield return HeightOnly(a, -53f);
+                && (int)unreachable["moveOrders"] == 0 && (float)unreachable["moved"] < 0.05f && (long)unreachable["events"] == 0 && (bool)unreachable["measuredAt3"] && !(bool)unreachable["legPending"];
+            Check(name, refusedAsNoRoute && (bool)then["preview"]["allowed"] && (int)then["commit"]["committed"] == 1 && (bool)then["arrived"]["atPoint"] && (bool)then["arrived"]["atHeight"], unreachable);
+            if (ReachedStep(a, 5f)) yield return HeightOnly(a, -53f);
         }
 
         /// <summary>
-        /// Looks, through the product's own preview, for a pinned point near the flyer whose straight line is blocked on the
-        /// navmesh and whose native route has at least three points (two segments) within 9 m.
+        /// Out of combat, before the fight: flies the flyer (the product's own move order) to a point before a natural gap in
+        /// the navmesh from which its previewed route to the point after the gap has at least three points within 6.5 m.
         /// </summary>
-        private IEnumerator FindRouteAroundObstacle(UnitEntityData a, JObject into, Action<Vector3?, float> found)
+        private IEnumerator GoToObstacle(UnitEntityData a, JObject record, AimTerrain terrain)
+        {
+            var approach = new JArray();
+            record["obstacleApproach"] = approach;
+            foreach (KeyValuePair<Vector3, Vector3> pair in terrain.GapPairs.Take(3))
+            {
+                var attempt = new JObject();
+                approach.Add(attempt);
+                yield return AimTo(a, pair.Key, 0f, attempt, "fly");
+                yield return CommitAim(a, pair.Key, 0f, attempt, "flyCommit");
+                yield return WaitArrived(a, pair.Key, 40f);
+                yield return Seconds(1f);
+                attempt["fromStart"] = (a.Position - pair.Key).To2D().magnitude;
+                if ((a.Position - pair.Key).To2D().magnitude > 0.6f) continue;
+                yield return AimTo(a, pair.Value, 13f, attempt, "probe");
+                float[] route = product.AimPreviewRoute;
+                float? metres = product.AimRouteMetres;
+                yield return ReleaseAim();
+                attempt["routePoints"] = route == null ? 0 : route.Length / 3;
+                attempt["routeMetres"] = metres;
+                if (route != null && route.Length / 3 >= 3 && metres.HasValue && metres.Value <= 6.5f)
+                {
+                    terrain.PairChosen = true;
+                    terrain.Start = pair.Key;
+                    terrain.Target = pair.Value;
+                    attempt["chosen"] = true;
+                    yield break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Test setup when no natural gap serves: one navmesh triangle between the flyer and a point 5 m away is made
+        /// unwalkable (the game's own flood fill run), so the native route to that point has to go around it.
+        /// </summary>
+        private Vector3? MakeObstacle(UnitEntityData a, AimTerrain terrain, JObject into)
         {
             Vector3 ground = GroundOf(a);
+            GraphNode own = ObstacleAnalyzer.GetNearestNode(ground).node;
             var tried = new JArray();
-            into["candidates"] = tried;
-            int blocked = 0, sampled = 0;
-            foreach (float radius in new[] { 3f, 4f, 5f, 6f, 7f, 8f })
+            into["obstacleSetup"] = tried;
+            foreach (float reach in new[] { 5f, 6f, 7f, 4f })
             {
                 for (int step = 0; step < 16; step++)
                 {
                     float angle = step * Mathf.PI / 8f;
-                    Vector3 sample = ground + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
-                    Vector3 candidate = Node(sample);
-                    sampled++;
-                    if ((candidate - sample).To2D().magnitude > 0.4f) continue; // not on the navmesh there
-                    Vector3 reach = ObstacleAnalyzer.TraceAlongNavmesh(ground, candidate);
-                    if ((reach - candidate).To2D().magnitude <= 0.3f) continue; // the straight line is open
-                    blocked++;
-                    if (tried.Count >= 16) continue;
-                    var probe = new JObject();
-                    yield return AimTo(a, candidate, 13f, probe, "p");
-                    float[] route = product.AimPreviewRoute;
-                    float? metres = product.AimRouteMetres;
-                    yield return ReleaseAim();
-                    int points = route == null ? 0 : route.Length / 3;
-                    tried.Add(new JObject
+                    var direction = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                    bool open = true;
+                    for (float t = 0.5f; t <= reach + 1f && open; t += 0.5f) open = OnNavmesh(ground + direction * t);
+                    if (!open) continue;
+                    Vector3 target = Node(ground + direction * reach);
+                    GraphNode end = ObstacleAnalyzer.GetNearestNode(target).node;
+                    GraphNode middle = ObstacleAnalyzer.GetNearestNode(ground + direction * (reach / 2f)).node;
+                    if (middle == null || end == null || ReferenceEquals(middle, own) || ReferenceEquals(middle, end)) continue;
+                    middle.Walkable = false;
+                    terrain.Blocked.Add(middle);
+                    AstarPath.active.FloodFill();
+                    bool sameRegion = own.Area == end.Area;
+                    tried.Add(new JObject { ["reach"] = reach, ["step"] = step, ["targetStillConnected"] = sameRegion });
+                    if (sameRegion)
                     {
-                        ["radius"] = radius, ["step"] = step, ["point"] = new JArray(candidate.x, candidate.y, candidate.z), ["routePoints"] = points, ["routeMetres"] = metres,
-                        ["label"] = (string)probe["p"]["label"],
-                    });
-                    if (points >= 3 && metres.HasValue && metres.Value <= 9f)
-                    {
-                        into["sampled"] = sampled;
-                        into["straightLineBlocked"] = blocked;
-                        found(candidate, metres.Value);
-                        yield break;
+                        into["obstacle"] = "test setup: the navmesh triangle half-way to the point made unwalkable (the game's flood fill run); the area's navmesh has no gap that served";
+                        return target;
                     }
+
+                    RestoreNavmesh(terrain);
                 }
             }
 
-            into["sampled"] = sampled;
-            into["straightLineBlocked"] = blocked;
-            found(null, 0f);
+            return null;
         }
 
         /// <summary>
@@ -554,14 +714,18 @@ namespace KingmakerFlight.RuntimeHarness
         /// behind an obstacle is walked as its route's segments, along the previewed route, and climbs on arrival, within
         /// the quote.
         /// </summary>
-        private IEnumerator AimAroundObstacle(UnitEntityData a, TurnController turn, Vector3? island, JObject combat)
+        private IEnumerator AimAroundObstacle(UnitEntityData a, TurnController turn, Vector3 direction, AimTerrain terrain, JObject combat)
         {
             float speed = a.CurrentSpeedMps;
             Select(a);
             yield return Seconds(0.5f);
 
+            const string unreachableName = "aim combat: an unreachable point was shown and refused as no route in turn-based combat, with nothing ordered or spent";
             var unreachable = new JObject();
             combat["unreachable"] = unreachable;
+            Vector3? island = terrain.NaturalIsland;
+            if (island.HasValue) unreachable["island"] = "a region of the area's own navmesh that does not connect to A's";
+            else island = MakeIsland(a, direction, terrain, unreachable);
             if (island.HasValue)
             {
                 SetRemainingMetres(a, turn, 8f);
@@ -574,28 +738,45 @@ namespace KingmakerFlight.RuntimeHarness
                 unreachable["movementUnchanged"] = turn.GetRemainingTime() == remaining;
                 unreachable["moved"] = (a.Position - at).To2D().magnitude;
                 unreachable["heightUnchanged"] = product.OwnedAltitude(a) == height;
-                Check("aim combat: an unreachable point was shown and refused as no route in turn-based combat, with nothing ordered or spent",
+                RestoreNavmesh(terrain);
+                yield return Frames(3);
+                Check(unreachableName,
                     (bool)unreachable["preview"]["active"] && !(bool)unreachable["preview"]["allowed"] && ((string)unreachable["preview"]["label"] ?? "").Contains("no route")
                     && (int)unreachable["commit"]["refused"] == 1 && (int)unreachable["moveOrders"] == 0 && (bool)unreachable["movementUnchanged"] && (float)unreachable["moved"] < 0.05f
                     && (bool)unreachable["heightUnchanged"], unreachable);
             }
             else
             {
-                Check("aim combat: an unreachable point was shown and refused as no route in turn-based combat, with nothing ordered or spent", false, unreachable);
+                RestoreNavmesh(terrain);
+                Check(unreachableName, false, unreachable);
             }
 
+            const string name = "aim combat: an order to a point behind an obstacle was walked as its route's segments, along the previewed route, and climbed on arrival within the quote";
             var around = new JObject();
             combat["aroundObstacle"] = around;
-            const string name = "aim combat: an order to a point behind an obstacle was walked as its route's segments, along the previewed route, and climbed on arrival within the quote";
             Vector3? point = null;
-            float metres = 0f;
-            yield return FindRouteAroundObstacle(a, around, (p, m) => { point = p; metres = m; });
+            if (terrain.PairChosen)
+            {
+                point = terrain.Target;
+                around["obstacle"] = "a natural gap in the area's navmesh";
+            }
+            else
+            {
+                point = MakeObstacle(a, terrain, around);
+            }
+
             if (!point.HasValue)
             {
+                RestoreNavmesh(terrain);
                 Check(name, false, around);
                 yield break;
             }
 
+            // The route as the product previews it (the budget set generously first), then exactly the quote left.
+            SetRemainingMetres(a, turn, 12f);
+            yield return AimTo(a, point.Value, 13f, around, "routeOnly");
+            float metres = product.AimRouteMetres ?? 0f;
+            yield return ReleaseAim();
             float? from = product.OwnedAltitude(a);
             float to = (from ?? 0f) + 1f;
             float quote = metres + 1f;
@@ -611,13 +792,11 @@ namespace KingmakerFlight.RuntimeHarness
             float before = turn.GetRemainingTime();
             yield return CommitAim(a, point.Value, 13f, around);
             var track = new List<Vector3>();
-            float lowest = float.MaxValue, highestWhileTravelling = 0f;
+            float highestWhileTravelling = 0f;
             for (float w = 0f; w < 25f && !((a.Position - point.Value).To2D().magnitude <= 0.3f && !a.View.MovementAgent.IsReallyMoving); w += 0.05f)
             {
                 track.Add(a.Position);
-                float h = product.OwnedAltitude(a) ?? 0f;
-                lowest = Math.Min(lowest, h);
-                if ((a.Position - point.Value).To2D().magnitude > 0.3f) highestWhileTravelling = Math.Max(highestWhileTravelling, h);
+                if ((a.Position - point.Value).To2D().magnitude > 0.3f) highestWhileTravelling = Math.Max(highestWhileTravelling, product.OwnedAltitude(a) ?? 0f);
                 yield return Seconds(0.05f);
             }
 
@@ -636,6 +815,7 @@ namespace KingmakerFlight.RuntimeHarness
             around["legState"] = product.AimLegState;
             around["superseded"] = product.AimOrdersSuperseded - superseded;
             around["supersededBy"] = product.AimLastSuperseded;
+            RestoreNavmesh(terrain);
             Check(name,
                 previewPoints >= 3 && (bool)around["preview"]["allowed"] && (string)around["preview"]["sequence"] == "MoveThenClimb" && (int)around["commit"]["committed"] == 1
                 && walked >= previewPoints - 1 && (float)around["maxDeviationFromPreviewRoute"] <= 0.3f && Math.Abs(highestWhileTravelling - (from ?? 0f)) < 0.01f

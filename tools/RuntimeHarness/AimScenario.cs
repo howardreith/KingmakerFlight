@@ -57,6 +57,9 @@ namespace KingmakerFlight.RuntimeHarness
             forward.Normalize();
             int injectedBefore = product.AimInjectedFrames;
             int gameFramesBefore = product.AimGameFrames;
+            var terrain = new AimTerrain();
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreAimNavmesh", () => RestoreNavmesh(terrain)));
+            yield return SurveyTerrain(a, record, terrain);
 
             // 1. Climb with a move: aim 4 m ahead, raise the target to 5 m, click.
             Vector3 p1 = ObstacleAnalyzer.GetNearestNode(a.Position + forward * 4f).clampedPosition;
@@ -173,24 +176,33 @@ namespace KingmakerFlight.RuntimeHarness
             interrupted["measuredAt5"] = ReachedStep(a, 5f);
             interrupted["fromTarget"] = (a.Position - far).To2D().magnitude;
             Check("aim: a move with a descent interrupted after it started skipped the descent (A stayed at 5.0 m, away from the destination)",
-                (string)interrupted["preview"]["sequence"] == "MoveThenDescend" && (float)interrupted["movedBeforeInterrupt"] >= 0.5f && !(bool)interrupted["descentPending"] && ((string)interrupted["lastOrder"] ?? "").Contains("interrupted")
+                (string)interrupted["preview"]["sequence"] == "MoveThenDescend" && (float)interrupted["movedBeforeInterrupt"] >= 0.5f && !(bool)interrupted["descentPending"]
+                && ((string)interrupted["lastOrder"] ?? "").Contains("stopped") && ((string)interrupted["lastOrder"] ?? "").Contains("descent was not made")
                 && (bool)interrupted["measuredAt5"] && (float)interrupted["fromTarget"] > 0.6f, interrupted);
             yield return AimTo(a, a.Position, -53f, interrupted, "lowerPreview");
             yield return CommitAim(a, a.Position, -53f, interrupted, "lower");
             yield return Seconds(2f);
 
             // Owner review: whose order it is, the gameplay-mode guard, the screen's edges, an unreachable point.
-            Vector3? island = null;
             yield return AimOwnership(a, forward, record);
             yield return AimModes(a, forward, record);
             yield return AimEdges(a, forward, record);
-            yield return AimUnreachable(a, -forward, record, p => island = p);
+            yield return AimUnreachable(a, forward, record, terrain);
+            // The fight is set where a natural gap in the navmesh lies ahead, if the area has one that serves: A then faces
+            // away from it for the owner's example, and the enemy stands to the side.
+            yield return GoToObstacle(a, record, terrain);
+            if (terrain.PairChosen)
+            {
+                forward = terrain.Start - terrain.Target;
+                forward.y = 0f;
+                forward.Normalize();
+            }
 
             // 6. Turn-based combat on A's turn, at 3 m.
             var combat = new JObject();
             record["combat"] = combat;
             EnableTurnBased();
-            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, a.Position - forward * 4f);
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, terrain.PairChosen ? a.Position + new Vector3(-forward.z, 0f, forward.x) * 4f : a.Position - forward * 4f);
             if (enemy == null)
             {
                 Check("aim combat setup: native turn-based combat on A's turn, at 3.0 m", false, combat);
@@ -307,7 +319,7 @@ namespace KingmakerFlight.RuntimeHarness
                 Check("aim combat: a plan allowed in its preview and refused at the click after the movement left changed (the click reads the live budget; height and movement unchanged)",
                     (bool)changed["allowedPreview"]["allowed"] && (int)changed["commit"]["refused"] == 1 && ((string)changed["commit"]["lastOrder"] ?? "").Contains("not enough movement left")
                     && product.OwnedAltitude(a) == heightBefore && next.GetRemainingTime() == remainingAfterDebit, changed);
-                yield return AimAroundObstacle(a, next, island, combat);
+                yield return AimAroundObstacle(a, next, forward, terrain, combat);
             }
             else
             {
