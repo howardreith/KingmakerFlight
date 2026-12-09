@@ -420,11 +420,34 @@ namespace KingmakerFlight.Native
             state.RouteProblem = null;
         }
 
+        // The same route for the order's purpose: the same end (0.3 m), a length within 0.5 m, and no point of either more
+        // than 0.5 m from the other (a search's smoothing may differ: run 20261209T015530Z; a door or blocker does not).
         private static bool SameRoute(List<Vector3> a, List<Vector3> b)
         {
-            if (a == null || b == null || a.Count != b.Count) return false;
-            for (int i = 0; i < a.Count; i++) if ((a[i] - b[i]).magnitude > 0.15f) return false;
-            return true;
+            if (a == null || b == null || a.Count < 2 || b.Count < 2) return false;
+            if ((a[a.Count - 1] - b[b.Count - 1]).To2D().magnitude > 0.3f) return false;
+            if (Math.Abs(Length(a) - Length(b)) > 0.5f) return false;
+            return MaxOffset(a, b) <= 0.5f && MaxOffset(b, a) <= 0.5f;
+        }
+
+        private static float MaxOffset(List<Vector3> points, List<Vector3> line)
+        {
+            float worst = 0f;
+            foreach (Vector3 p in points)
+            {
+                float best = float.MaxValue;
+                for (int i = 0; i + 1 < line.Count; i++)
+                {
+                    Vector2 a = line[i].To2D(), b = line[i + 1].To2D(), q = p.To2D();
+                    Vector2 ab = b - a;
+                    float t = ab.sqrMagnitude < 1e-6f ? 0f : Mathf.Clamp01(Vector2.Dot(q - a, ab) / ab.sqrMagnitude);
+                    best = Math.Min(best, (a + ab * t - q).magnitude);
+                }
+
+                worst = Math.Max(worst, best);
+            }
+
+            return worst;
         }
 
         private static float Length(List<Vector3> points)
@@ -602,6 +625,25 @@ namespace KingmakerFlight.Native
         // turn-based combat, charges the distance walked.
         private static UnitMoveTo MoveCommand(UnitEntityData unit, List<Vector3> route, Vector3 destination)
         {
+            if (FlightInput.CurrentCombatMode() == CombatMode.TurnBased)
+            {
+                // In turn-based combat the move is the game's own ground order (what a player's click runs): a forced path
+                // ordered by Flight stayed queued and never started there (runs 20261209T013856Z, 014432Z), while the game's
+                // own order to the same point follows its turn-based path and charges it natively. The route it walks is the
+                // same agent's path the preview showed (found again at the click).
+                LastCommittedRoute = route?.ToArray();
+                MethodInfo run = typeof(Kingmaker.Controllers.Clicks.Handlers.ClickGroundHandler).GetMethod("RunCommand",
+                    BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (run == null) throw new InvalidOperationException("the game's ground order (ClickGroundHandler.RunCommand) was not found");
+                object handler = run.IsStatic ? null : new Kingmaker.Controllers.Clicks.Handlers.ClickGroundHandler();
+                run.Invoke(handler, new object[] { unit, destination, null, unit.Orientation, 0f, false });
+                UnitMoveTo issued = unit.Commands.Raw.OfType<UnitMoveTo>().LastOrDefault();
+                lastMove = issued;
+                lastMoveUnit = unit;
+                lastMoveStart = unit.Position;
+                return issued;
+            }
+
             var move = new UnitMoveTo(destination, 0.3f);
             if (route != null && route.Count >= 2)
             {
