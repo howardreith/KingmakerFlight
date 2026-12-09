@@ -234,6 +234,19 @@ namespace KingmakerFlight.RuntimeHarness
             combat["moveStateAfter1s"] = product.AimLastMoveState;
             yield return WaitArrived(a, p2, 15f);
             combat["moveStateAtEnd"] = product.AimLastMoveState;
+            // Control: the harness's own two-point forced walk (as the toolbar scenario's turn-based walks), 1 m ahead.
+            {
+                Vector3 from = a.Position;
+                Vector3 dest = ObstacleAnalyzer.GetNearestNode(from + forward * 1f).clampedPosition;
+                var control = new Kingmaker.UnitLogic.Commands.UnitMoveTo(dest, 0.3f) { ForcedPath = new Pathfinding.ForcedPath(new List<Vector3> { from, dest }) };
+                a.Commands.Run(control);
+                for (float w = 0f; w < 4f && !control.IsFinished; w += Time.unscaledDeltaTime) yield return null;
+                combat["controlWalk"] = new JObject
+                {
+                    ["moved"] = (a.Position - from).To2D().magnitude, ["finished"] = control.IsFinished, ["result"] = control.Result.ToString(),
+                    ["canStart"] = control.CanStart, ["running"] = control.IsRunning, ["remaining"] = turn.GetRemainingTime(),
+                };
+            }
             yield return Seconds(1f);
             float spentMetres = (beforeRecovered - turn.GetRemainingTime()) * speed;
             float walked = (a.Position - startRecovered).To2D().magnitude;
