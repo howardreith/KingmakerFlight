@@ -444,6 +444,35 @@ namespace KingmakerFlight.RuntimeHarness
                 short_ * speed < 3f && ((string)hoverRefused["drawn"] ?? "").Contains("land from 3.0 m") && ((string)hoverRefused["drawn"] ?? "").Contains("Refused: not enough movement left") && ((string)combat["refusedMessage"] ?? "").Contains("not enough movement left")
                 && Near(product.OwnedAltitude(a), 3f) && (bool?)combat["afterRefused"]["lit"] == true && (bool?)combat["afterRefused"]["activeMarkShown"] == true && turn.GetRemainingTime() == short_, combat);
 
+            // A press that showed a refusal (owner review): the landing is refused for too little movement when the button
+            // goes down; while it is held, the turn's movement is raised through the engine's own movement cooldown (test
+            // setup), so the same landing, from the same height at the same cost, is now allowed. The release must not land.
+            var cleared = new JObject();
+            combat["refusalClearedWhileHeld"] = cleared;
+            int changeRefusalsBefore = product.WingsHeldChangeRefusals;
+            cleared["hintAtPress"] = product.WingsHint(a);
+            PointerEventData refusedPress = SlotDown(slotA);
+            float raise = Math.Max(0f, 6f / Math.Max(0.01f, speed) - turn.GetRemainingTime());
+            a.CombatState.Cooldown.MoveAction -= raise;
+            turn.ActionsStates.UpdateMoveDistance();
+            yield return Seconds(0.5f);
+            float raised = turn.GetRemainingTime();
+            cleared["remainingMetresAtPress"] = short_ * speed;
+            cleared["remainingMetresAtRelease"] = raised * speed;
+            cleared["hintAtRelease"] = product.WingsHint(a);
+            bool refusedReleased = SlotRelease(slotA, refusedPress);
+            cleared["outcome"] = product.WingsLastClick;
+            yield return Seconds(2f);
+            cleared["released"] = refusedReleased;
+            cleared["refusals"] = product.WingsHeldChangeRefusals - changeRefusalsBefore;
+            cleared["altitudeAfter"] = product.OwnedAltitude(a);
+            cleared["movementUnchangedByRelease"] = turn.GetRemainingTime() == raised;
+            cleared["slotAfter"] = SlotState(slotA);
+            Check("toolbar combat: a press that showed a refused landing did not land when the refusal cleared while the button was held",
+                refusedPress != null && refusedReleased && ((string)cleared["hintAtPress"] ?? "").Contains("Refused") && !((string)cleared["hintAtRelease"] ?? "").Contains("Refused")
+                && ((string)cleared["hintAtRelease"] ?? "").Contains("land from 3.0 m") && (int)cleared["refusals"] == 1 && ((string)cleared["outcome"] ?? "").Contains("HeldActionChanged")
+                && Near(product.OwnedAltitude(a), 3f) && (bool)cleared["movementUnchangedByRelease"] && (bool?)cleared["slotAfter"]["lit"] == true, cleared);
+
             yield return EndTurn(turn);
             TurnController next = null;
             yield return FlyerTurn(a, turn, t => next = t);

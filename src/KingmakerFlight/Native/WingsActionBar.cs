@@ -183,6 +183,7 @@ namespace KingmakerFlight.Native
             if (shown.Decision != WingsClick.TakeOff && shown.Decision != WingsClick.ActivateThenTakeOff && shown.Decision != WingsClick.Land) return shown;
             float? target = state.Airborne ? (float?)null : Main.TakeoffAltitude;
             FlightQuote quote = shown.Decision == WingsClick.ActivateThenTakeOff ? FlightApi.QuoteAssumingSource(unit, target) : FlightApi.Quote(unit, target);
+            shown.Allowed = quote.Allowed;
             shown.Charged = quote.Charged;
             shown.CostMetres = quote.CostMetres;
             return shown;
