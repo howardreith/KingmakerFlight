@@ -818,15 +818,20 @@ namespace KingmakerFlight.RuntimeHarness
                 break;
             }
 
-            var bent = flights.Where(f => ((int?)f["routePoints"] ?? 0) >= 3).ToList();
+            // A flight the game itself ended (the area's scripted control lock stops a character at one spot: its commands
+            // are interrupted, and Flight ends the order) is not an arrival to judge; it is counted on its own.
+            var stopped = flights.Where(f => (string)f["supersededBy"] != null).ToList();
+            var bent = flights.Where(f => ((int?)f["routePoints"] ?? 0) >= 3 && (string)f["supersededBy"] == null).ToList();
             var summary = new JObject
             {
-                ["flights"] = flights.Count, ["flightsWithSeveralPoints"] = bent.Count, ["attempts"] = approach,
+                ["flights"] = flights.Count, ["flightsWithSeveralPoints"] = bent.Count, ["flightsTheGameStopped"] = stopped.Count,
+                ["stoppedBy"] = new JArray(stopped.Select(f => (string)f["supersededBy"]).Distinct()), ["attempts"] = approach,
                 ["worstArrival"] = bent.Count == 0 ? (float?)null : bent.Max(f => (float)f["fromPoint"]),
                 ["worstDeviation"] = bent.Count == 0 ? (float?)null : bent.Max(f => (float)f["maxDeviationFromPreviewRoute"]),
             };
             // Out of combat the flyer rounds its corners a little: the flown track is held to 0.5 m of the previewed route.
-            Check(name, bent.Count >= 1 && bent.All(f => (float)f["fromPoint"] <= 0.3f && (float)f["maxDeviationFromPreviewRoute"] <= 0.5f
+            Check(name, bent.Count >= 1 && stopped.All(f => ((string)f["lastOrder"] ?? "").Contains("the order was stopped"))
+                && bent.All(f => (float)f["fromPoint"] <= 0.3f && (float)f["maxDeviationFromPreviewRoute"] <= 0.5f
                 && (int)f["segmentsOrdered"] >= (int)f["routePoints"] - 1 && (int)f["flyCommit"]["committed"] == 1), summary);
         }
 
