@@ -854,6 +854,9 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static int OnAreaBeginUnloading()
         {
+            string before;
+            try { before = "aimBefore=" + (FlightAim.Current != null) + " legsBefore=" + FlightAim.LegCount + " unfinishedMovesBefore=" + FlightAim.UnfinishedMoves + " "; }
+            catch (Exception) { before = ""; }
             try { FlightAim.Reset(); }
             catch (Exception exception) { Main.Log("Flight aim could not reset at the area unload: " + exception.Message); }
             try { WingsActionBar.CancelAll(); }
@@ -866,8 +869,8 @@ namespace KingmakerFlight.Native
             AreaUnloadsHandled++;
             try
             {
-                LastAreaUnload = "frame=" + Time.frameCount + " aim=" + (FlightAim.Current != null) + " legs=" + FlightAim.LegCount + " unfinishedMoves=" + FlightAim.UnfinishedMoves
-                    + " capturing=" + FlightAim.Capturing + " releasesPending=" + pending;
+                LastAreaUnload = "frame=" + Time.frameCount + " " + before + "aim=" + (FlightAim.Current != null) + " legs=" + FlightAim.LegCount + " unfinishedMoves=" + FlightAim.UnfinishedMoves
+                    + " capturing=" + FlightAim.Capturing + " segments=" + FlightAim.SegmentsIssued + " releasesPending=" + pending;
             }
             catch (Exception exception)
             {
