@@ -506,6 +506,8 @@ namespace KingmakerFlight.Native
             public Vector3 WatchFrom;
             public float WatchUntil;
             public bool Reissued;
+            public bool Started;
+            public int Reruns;
             public string Sequence = "MoveThenDescend";
         }
 
@@ -603,6 +605,8 @@ namespace KingmakerFlight.Native
                     // The move first (in turn-based combat a move ordered after a climb did not start: runs 20261209T013856Z,
                     // 014432Z), then the height change on arrival.
                     leg = NewLeg(unit, false, route, destination, target);
+                    leg.WatchFrom = unit.Position;
+                    leg.WatchUntil = Time.realtimeSinceStartup + 0.3f;
                     leg.Move = MoveCommand(unit, route, destination);
                     leg.Sequence = quote.Sequence.ToString();
                     outcome = "moving, then " + (quote.Sequence == AimSequence.MoveThenClimb ? "climbing" : "descending") + " to " + target.ToString("0.0") + " m.";
@@ -610,7 +614,21 @@ namespace KingmakerFlight.Native
                 }
 
                 default:
-                    MoveCommand(unit, route, destination);
+                    if (FlightInput.CurrentCombatMode() == CombatMode.TurnBased)
+                    {
+                        // Tracked like a move before a height change, so an order that stays queued is run again; the height
+                        // "change" on arrival is the same height (nothing to do).
+                        leg = NewLeg(unit, false, route, destination, target);
+                        leg.WatchFrom = unit.Position;
+                        leg.WatchUntil = Time.realtimeSinceStartup + 0.3f;
+                        leg.Sequence = "MoveOnly";
+                        leg.Move = MoveCommand(unit, route, destination);
+                    }
+                    else
+                    {
+                        MoveCommand(unit, route, destination);
+                    }
+
                     outcome = "moving.";
                     break;
             }
@@ -714,6 +732,26 @@ namespace KingmakerFlight.Native
                 return;
             }
 
+            // In turn-based combat a move Flight ordered can stay queued without starting (runs 20261209T013856Z-021400Z),
+            // while the same order run again over it starts (the harness's control walk): with no motion after 0.3 s it is
+            // ordered again, without interrupting, at most twice.
+            if (sameFlight && pending.Move != null && !pending.Move.IsFinished && FlightInput.CurrentCombatMode() == CombatMode.TurnBased)
+            {
+                bool movedYet = (pending.Unit.Position - pending.WatchFrom).To2D().magnitude > 0.05f
+                    || (pending.Unit.View?.MovementAgent != null && pending.Unit.View.MovementAgent.IsReallyMoving);
+                if (movedYet) pending.Started = true;
+                if (!pending.Started && pending.Reruns < 2 && Time.realtimeSinceStartup >= pending.WatchUntil)
+                {
+                    pending.Reruns++;
+                    pending.Move = MoveCommand(pending.Unit, pending.Route, pending.Destination);
+                    pending.WatchUntil = Time.realtimeSinceStartup + 0.3f;
+                    pending.StillFrames = 0;
+                    return;
+                }
+
+                if (!pending.Started && Time.realtimeSinceStartup < pending.WatchUntil + 0.3f) return;
+            }
+
             // The move is over when the game finishes the command, or when the unit has stood still for 10 frames after the
             // order (runs 20261209T000728Z and 002230Z: an airborne forced-path move that arrived within millimetres never
             // reported itself finished).
@@ -735,7 +773,14 @@ namespace KingmakerFlight.Native
                 return;
             }
 
-            ControlResult result = FlightApi.ExecuteTo(pending.Unit, pending.Target, FlightApi.OwnedAltitude(pending.Unit));
+            float? at = FlightApi.OwnedAltitude(pending.Unit);
+            if (pending.Sequence == "MoveOnly" || (at.HasValue && Math.Abs(at.Value - pending.Target) < 0.001f))
+            {
+                Report(pending.Unit, pending.Sequence, "arrived.");
+                return;
+            }
+
+            ControlResult result = FlightApi.ExecuteTo(pending.Unit, pending.Target, at);
             Report(pending.Unit, pending.Sequence, FlightInput.Describe(result));
         }
 
