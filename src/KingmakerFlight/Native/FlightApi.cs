@@ -92,6 +92,8 @@ namespace KingmakerFlight.Native
             // Refused while Flight's layer is still on the game's stack (Codex gamepad round 3): the host keeps running and
             // retries its removal every frame (the disabled path closes the mode), and the unload is asked again.
             if (GamepadFlightInput.LayerHeld) return false;
+            // A Wings toggle the icon turned on for a takeoff that never happened is turned back off before unloading.
+            if (WingsActionBar.RollbackPending) return false;
             // The stance's own cleanup runs in LateUpdate, which a destroyed host never reaches (and a paused or culled
             // animator need not tick again): restore the still-owned leg rotations and forget every rig now.
             HoverPoseOverlay.RestoreAll();
@@ -840,6 +842,8 @@ namespace KingmakerFlight.Native
                     // goes back to the game at once, not on a poll this path never reaches.
                     try { GamepadFlightInput.Close("Flight was disabled", finishRelease: true); }
                     catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
+                    try { WingsActionBar.RetryRollbacks(); }
+                    catch (Exception exception) { Main.Log("Wings action rollback failed: " + exception.Message); }
                     FlightPanel.Hide();
                     return;
                 }
