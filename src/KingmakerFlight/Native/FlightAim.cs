@@ -202,6 +202,7 @@ namespace KingmakerFlight.Native
             public int RouteRequest;
             public bool Waiting;
             public bool CommitRequested;
+            public float CommitDeadline;
             public int PendingCompleteFrame = -1;
             public List<Vector3> ShownRoute;
             public string Selection;
@@ -223,6 +224,9 @@ namespace KingmakerFlight.Native
 
         /// <summary>The route the last committed move was ordered along (world points), for native comparison with the preview.</summary>
         public static Vector3[] LastCommittedRoute { get; private set; }
+
+        /// <summary>The forced path actually submitted with the last move (its first point is the unit's position).</summary>
+        public static Vector3[] LastSubmittedPath { get; private set; }
 
         internal static AimState Current => aim;
 
@@ -274,9 +278,8 @@ namespace KingmakerFlight.Native
             {
                 if (!modifierDown || input.OverUi || !PointerModeDefault()) return;
                 UnitEntityData flyer = Flyer();
-                if (flyer == null) return;
                 Vector3? ground = input.Ground;
-                if (!ground.HasValue || ground.Value == Vector3.zero) return;
+                if (flyer == null || !ground.HasValue || ground.Value == Vector3.zero) { admitted = false; return; }
                 Start(flyer, ground.Value, input.Pointer.y);
             }
 
@@ -294,8 +297,20 @@ namespace KingmakerFlight.Native
             {
                 // The click asked for the route again (asynchronously; a blocking search left later turn-based searches
                 // unanswered in runs 20261209T004041Z-005053Z): the order goes ahead only if it is the route that was shown.
-                if (aim.Waiting) return;
+                // Escape or ability targeting still cancels meanwhile, and a search that does not return within 1.5 s
+                // refuses the order (the pointer is never held by a search alone).
+                if (input.CancelPressed) { admitted = false; Clear("flight order cancelled"); return; }
+                if (!PointerModeDefault()) { admitted = false; Clear("flight order cancelled: ability targeting started"); return; }
+                if (aim.Waiting && Time.realtimeSinceStartup < aim.CommitDeadline) return;
                 aim.CommitRequested = false;
+                if (aim.Waiting)
+                {
+                    aim.Waiting = false;
+                    aim.Pending = null;
+                    aim.Route = null;
+                    aim.RouteProblem = "the route could not be checked again; try again";
+                }
+
                 if (aim.Route == null || !SameRoute(aim.Route, aim.ShownRoute))
                 {
                     OrdersRefused++;
@@ -335,6 +350,7 @@ namespace KingmakerFlight.Native
                 // A plan with a route: the route is found again, and the order is decided once it is back.
                 aim.ShownRoute = new List<Vector3>(aim.Route);
                 aim.CommitRequested = true;
+                aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
                 RequestRoute();
             }
         }
@@ -415,7 +431,8 @@ namespace KingmakerFlight.Native
                 return;
             }
 
-            state.Route = path.vectorPath.ToList();
+            // The route on the navmesh, as it is drawn, quoted, compared at the click and submitted.
+            state.Route = path.vectorPath.Select(p => ObstacleAnalyzer.GetNearestNode(p).clampedPosition).ToList();
             state.RouteMetres = Length(state.Route);
             state.RouteProblem = null;
         }
@@ -426,7 +443,7 @@ namespace KingmakerFlight.Native
         {
             if (a == null || b == null || a.Count < 2 || b.Count < 2) return false;
             if ((a[a.Count - 1] - b[b.Count - 1]).To2D().magnitude > 0.3f) return false;
-            if (Math.Abs(Length(a) - Length(b)) > 0.5f) return false;
+            if (Math.Abs(Length(a) - Length(b)) > 0.25f) return false;
             return MaxOffset(a, b) <= 0.5f && MaxOffset(b, a) <= 0.5f;
         }
 
@@ -654,8 +671,9 @@ namespace KingmakerFlight.Native
                 // The forced path starts where the unit is (its airborne position over the route's first point) and runs
                 // through the route's points on the navmesh, as the game's own two-point turn-based walks do.
                 var forced = new List<Vector3> { unit.Position };
-                for (int i = 1; i < route.Count; i++) forced.Add(ObstacleAnalyzer.GetNearestNode(route[i]).clampedPosition);
+                for (int i = 1; i < route.Count; i++) forced.Add(route[i]);
                 move.ForcedPath = new ForcedPath(forced);
+                LastSubmittedPath = forced.ToArray();
             }
 
             LastCommittedRoute = route?.ToArray();
@@ -685,12 +703,16 @@ namespace KingmakerFlight.Native
                 if (pending.Reissued)
                 {
                     leg = null;
+                    if (!pending.Move.IsFinished) pending.Move.Interrupt(false); // no stale move stays queued
                     Report(pending.Unit, "ClimbThenMove", "the move after the climb did not start; only the climb was made.");
                     return;
                 }
 
+                // Only our own move, still current with nothing newer, is ordered again (never over another order).
+                bool ours = pending.Unit.Commands.Raw.Where(c => c != null && !c.IsFinished).All(c => ReferenceEquals(c, pending.Move));
+                if (!ours) { leg = null; return; }
                 pending.Reissued = true;
-                pending.Unit.Commands.InterruptAll();
+                pending.Move.Interrupt(false);
                 pending.Move = MoveCommand(pending.Unit, pending.Route, pending.Destination);
                 pending.WatchFrom = pending.Unit.Position;
                 pending.WatchUntil = Time.realtimeSinceStartup + 1f;
@@ -740,7 +762,8 @@ namespace KingmakerFlight.Native
                 bool movedYet = (pending.Unit.Position - pending.WatchFrom).To2D().magnitude > 0.05f
                     || (pending.Unit.View?.MovementAgent != null && pending.Unit.View.MovementAgent.IsReallyMoving);
                 if (movedYet) pending.Started = true;
-                if (!pending.Started && pending.Reruns < 2 && Time.realtimeSinceStartup >= pending.WatchUntil)
+                bool onlyOurs = pending.Unit.Commands.Raw.Where(c => c != null && !c.IsFinished).All(c => ReferenceEquals(c, pending.Move));
+                if (!pending.Started && pending.Reruns < 2 && Time.realtimeSinceStartup >= pending.WatchUntil && onlyOurs)
                 {
                     pending.Reruns++;
                     pending.Move = MoveCommand(pending.Unit, pending.Route, pending.Destination);
@@ -766,9 +789,13 @@ namespace KingmakerFlight.Native
             // Arrived: the move ended within 0.3 m of its point. The result code cannot tell (runs 20261209T002854Z and
             // 003049Z: the game ends an airborne forced-path move that arrived 4 cm from its point with Interrupt), so a
             // move that ends farther away, interrupted or failed, skips the descent.
-            bool arrived = pending.Move != null && off <= 0.3f;
+            // Positive evidence: within 0.15 m of the point (arrived moves ended 0.004-0.05 m away), and no other command run
+            // for the unit since (a replacement or cancellation is not an arrival).
+            bool replaced = pending.Unit != null && pending.Unit.Commands.Raw.Any(c => c != null && !ReferenceEquals(c, pending.Move) && !c.IsFinished);
+            bool arrived = pending.Move != null && off <= 0.15f && !replaced;
             if (!arrived || !sameFlight)
             {
+                if (pending.Move != null && !pending.Move.IsFinished) pending.Move.Interrupt(false); // no stale move stays queued
                 Report(pending.Unit, pending.Sequence, "the move was interrupted; the " + (pending.Sequence == "MoveThenClimb" ? "climb" : "descent") + " was not made (move " + moveResult + ", " + off.ToString("0.00") + " m from the point).");
                 return;
             }
@@ -796,6 +823,7 @@ namespace KingmakerFlight.Native
         /// <summary>Discards the aim and its preview (free); a reason is shown when there is one.</summary>
         internal static void Clear(string reason)
         {
+            admitted = false; // a gesture that ended keeps no hold on Shift
             if (aim == null) return;
             aim = null;
             HidePreview();
@@ -808,6 +836,8 @@ namespace KingmakerFlight.Native
             Clear(null);
             leg = null;
             holdUntilRelease = false;
+            admitted = false;
+            lastModifier = false;
             injected = null;
             DestroyPreview();
         }

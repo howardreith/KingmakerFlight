@@ -195,58 +195,39 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             yield return Seconds(1f);
             float speed = a.CurrentSpeedMps;
-            // The owner's example shape: a 4 m route. The harness first walks (its own two-point turn-based walks, as the
-            // toolbar scenario does) until about 7 m of movement is left, so a climb to the ceiling exceeds it and a 1 m climb
-            // does not. (Turn-based moves Flight ordered on an 8.7 m route never started: runs 20261209T013856Z-022323Z.)
-            var walks = new JArray();
-            combat["walks"] = walks;
-            for (int leg = 0; leg < 4 && turn.GetRemainingTime() * speed > 7.5f; leg++)
-            {
-                Vector3 from = a.Position;
-                float metres = Math.Min(3f, turn.GetRemainingTime() * speed - 7f);
-                if (metres < 0.3f) break;
-                Vector3 dest = ObstacleAnalyzer.GetNearestNode(from - forward * metres).clampedPosition;
-                var walk = new Kingmaker.UnitLogic.Commands.UnitMoveTo(dest, 0.3f) { ForcedPath = new Pathfinding.ForcedPath(new List<Vector3> { from, dest }) };
-                a.Commands.Run(walk);
-                for (float w = 0f; w < 8f && !walk.IsFinished; w += Time.unscaledDeltaTime) yield return null;
-                yield return Seconds(0.5f);
-                walks.Add(new JObject { ["ordered"] = metres, ["remainingMetresAfter"] = turn.GetRemainingTime() * speed });
-            }
-
-            float remainingMetres = turn.GetRemainingTime() * speed;
-            combat["remainingMetres"] = remainingMetres;
-            float ahead = 4f;
-            combat["ahead"] = ahead;
-            Vector3 p2 = ObstacleAnalyzer.GetNearestNode(a.Position + forward * ahead).clampedPosition;
-            // A climb large enough that the route plus the climb exceeds the movement left (at most to the 9 m ceiling).
+            // The owner's example: a 4 m route and a climb from 3 m to 5 m quote 6 m. With 5 m of movement left (the turn's
+            // movement set through the engine's own movement cooldown, test setup) it is shown refused and refused before either
+            // leg; with 6 m left it is carried out and spends the 6 m once.
+            Vector3 p2 = ObstacleAnalyzer.GetNearestNode(a.Position + forward * 4f).clampedPosition;
             yield return AimTo(a, p2, 0f, combat, "routeOnly");
-            float route = (float?)combat["routeOnly"]["routeMetres"] ?? 4f;
-            int refusedSteps = Math.Max(1, Math.Min(6, (int)Math.Ceiling(remainingMetres - route) + 1));
-            float refusedPixels = 12f + 40f * (refusedSteps - 1) + 1f;
             yield return ReleaseAim();
-            yield return AimTo(a, p2, refusedPixels, combat, "refusedPreview");
+            float route = (float?)combat["routeOnly"]["routeMetres"] ?? 4f;
+            float quote = route + 2f;
+            combat["routeMetres"] = route;
+            combat["quoteMetres"] = quote;
+            SetRemainingMetres(a, turn, quote - 1f);
+            combat["remainingForRefusal"] = turn.GetRemainingTime() * speed;
+            yield return AimTo(a, p2, 53f, combat, "refusedPreview");
             yield return Shot("a02-preview-refused");
             float beforeRefused = turn.GetRemainingTime();
-            yield return CommitAim(a, p2, refusedPixels, combat, "refused");
+            yield return CommitAim(a, p2, 53f, combat, "refused");
             yield return Seconds(1f);
             combat["afterRefused"] = new JObject
             {
                 ["measuredAt3"] = ReachedStep(a, 3f), ["remaining"] = turn.GetRemainingTime(), ["lastOrder"] = product.AimLastOrder,
             };
-            bool refusedOk = route + refusedSteps > remainingMetres && !(bool)combat["refusedPreview"]["allowed"] && ((string)combat["refusedPreview"]["label"] ?? "").Contains("not enough movement left")
-                && ((string)combat["afterRefused"]["lastOrder"] ?? "").Contains("not enough movement left") && (bool)combat["afterRefused"]["measuredAt3"]
-                && turn.GetRemainingTime() == beforeRefused && (int)combat["refused"]["moveOrders"] == 0;
-            Check("aim combat: a climb with a move beyond the movement left was shown refused with the reason, and the click refused it before either leg",
-                refusedOk, combat);
+            Check("aim combat: the owner's example (route plus climb from 3 m to 5 m) with a metre too little movement left was shown refused and refused before either leg",
+                (float?)combat["refusedPreview"]["target"] == 5f && !(bool)combat["refusedPreview"]["allowed"] && Math.Abs(((float?)combat["refusedPreview"]["costMetres"] ?? 0f) - quote) < 0.05f
+                && ((string)combat["refusedPreview"]["label"] ?? "").Contains("not enough movement left") && ((string)combat["afterRefused"]["lastOrder"] ?? "").Contains("not enough movement left")
+                && (bool)combat["afterRefused"]["measuredAt3"] && turn.GetRemainingTime() == beforeRefused && (int)combat["refused"]["moveOrders"] == 0, combat);
 
-            // Recovery: the same point with a climb of one metre, affordable; one click spends route plus climb once.
-            yield return ReleaseAim();
-            yield return AimTo(a, p2, 13f, combat, "recoveredPreview");
-            float quoted = (float?)combat["recoveredPreview"]["costMetres"] ?? -1f;
-            float beforeRecovered = turn.GetRemainingTime();
-            Vector3 startRecovered = a.Position;
-            combat["recoveredSequence"] = product.AimSequenceName;
-            yield return CommitAim(a, p2, 13f, combat, "recovered");
+            // The same order with exactly the quote (plus 5 cm) left.
+            SetRemainingMetres(a, turn, quote + 0.05f);
+            float beforeAccepted = turn.GetRemainingTime();
+            Vector3 startAccepted = a.Position;
+            yield return AimTo(a, p2, 53f, combat, "acceptedPreview");
+            combat["acceptedSequence"] = product.AimSequenceName;
+            yield return CommitAim(a, p2, 53f, combat, "accepted");
             combat["moveStateAfterClick"] = product.AimLastMoveState;
             yield return Seconds(1f);
             combat["moveStateAfter1s"] = product.AimLastMoveState;
@@ -255,30 +236,16 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             combat["moveStateAtEnd"] = product.AimLastMoveState;
             combat["legState"] = product.AimLegState;
-            // Control: the harness's own two-point forced walk (as the toolbar scenario's turn-based walks), 1 m ahead.
+            combat["submittedPath"] = product.AimLastSubmittedPath == null ? null : new JArray(product.AimLastSubmittedPath);
+            float spentMetres = (beforeAccepted - turn.GetRemainingTime()) * speed;
+            combat["afterAccepted"] = new JObject
             {
-                Vector3 from = a.Position;
-                Vector3 dest = ObstacleAnalyzer.GetNearestNode(from + forward * 1f).clampedPosition;
-                var control = new Kingmaker.UnitLogic.Commands.UnitMoveTo(dest, 0.3f) { ForcedPath = new Pathfinding.ForcedPath(new List<Vector3> { from, dest }) };
-                a.Commands.Run(control);
-                for (float w = 0f; w < 4f && !control.IsFinished; w += Time.unscaledDeltaTime) yield return null;
-                combat["controlWalk"] = new JObject
-                {
-                    ["moved"] = (a.Position - from).To2D().magnitude, ["finished"] = control.IsFinished, ["result"] = control.Result.ToString(),
-                    ["canStart"] = control.CanStart, ["running"] = control.IsRunning, ["remaining"] = turn.GetRemainingTime(),
-                };
-            }
-            yield return Seconds(1f);
-            float spentMetres = (beforeRecovered - turn.GetRemainingTime()) * speed;
-            float walked = (a.Position - startRecovered).To2D().magnitude;
-            combat["afterRecovered"] = new JObject
-            {
-                ["arrival"] = Arrival(a, p2, 4f), ["quotedMetres"] = quoted, ["spentMetres"] = spentMetres, ["walkedStraight"] = walked,
-                ["lastOrder"] = product.AimLastOrder,
+                ["arrival"] = Arrival(a, p2, 5f), ["spentMetres"] = spentMetres, ["remainingMetres"] = turn.GetRemainingTime() * speed,
+                ["walkedStraight"] = (a.Position - startAccepted).To2D().magnitude, ["lastOrder"] = product.AimLastOrder,
             };
-            Check("aim combat: lowering to an affordable plan and clicking climbed to 4.0 m, arrived at the point and spent the quoted movement once (route plus 1 m)",
-                (bool)combat["recoveredPreview"]["allowed"] && quoted > 1f && (bool)combat["afterRecovered"]["arrival"]["atPoint"] && (bool)combat["afterRecovered"]["arrival"]["atHeight"]
-                && Math.Abs(spentMetres - quoted) <= 0.35f, combat);
+            Check("aim combat: the same order with the quote left arrived at the point at 5.0 m and spent the quoted movement once",
+                (bool)combat["acceptedPreview"]["allowed"] && (bool)combat["afterAccepted"]["arrival"]["atPoint"] && (bool)combat["afterAccepted"]["arrival"]["atHeight"]
+                && Math.Abs(spentMetres - quote) <= 0.35f, combat);
 
             // A budget changed after the preview, height untouched: on A's next turn a 1 m climb above its own point is allowed
             // in the preview; the turn's movement is then debited through the engine's own movement cooldown (test setup) to
@@ -465,6 +432,15 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             return worst;
+        }
+
+        /// <summary>Test setup: sets the turn's movement left (in metres) through the engine's own movement cooldown.</summary>
+        private static void SetRemainingMetres(UnitEntityData unit, TurnController turn, float metres)
+        {
+            float speed = Math.Max(0.01f, unit.CurrentSpeedMps);
+            float delta = turn.GetRemainingTime() - metres / speed;
+            unit.CombatState.Cooldown.MoveAction += delta;
+            turn.ActionsStates.UpdateMoveDistance();
         }
 
         private static IEnumerator WaitArrived(UnitEntityData unit, Vector3 point, float timeout)

@@ -333,6 +333,8 @@ namespace KingmakerFlight.Native
 
         public static float[] AimLastCommittedRoute => Flatten(FlightAim.LastCommittedRoute);
 
+        public static float[] AimLastSubmittedPath => Flatten(FlightAim.LastSubmittedPath);
+
         private static float[] Flatten(Vector3[] points) => points == null ? null : System.Linq.Enumerable.ToArray(System.Linq.Enumerable.SelectMany(points, p => new[] { p.x, p.y, p.z }));
 
         /// <summary>Whether Flight holds the unit airborne now.</summary>

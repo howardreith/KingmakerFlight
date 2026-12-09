@@ -322,6 +322,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public float[] AimLastCommittedRoute => (float[])api.GetProperty("AimLastCommittedRoute").GetValue(null, null);
 
+        public float[] AimLastSubmittedPath => (float[])api.GetProperty("AimLastSubmittedPath").GetValue(null, null);
+
         /// <summary>Whether the product offers its own source diagnosis (absent before S05-1).</summary>
         public bool HasSourceDiagnosis => api.GetMethod("SourceDiagnosis", BindingFlags.Public | BindingFlags.Static) != null;
 

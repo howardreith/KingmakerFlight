@@ -1909,8 +1909,8 @@ $script:RequiredChecks = @{
         'aim: releasing Shift and pressing Escape each discarded the preview' = 1
         'aim: a move with a descent interrupted after it started skipped the descent' = 1
         'aim combat setup: native turn-based combat on A''s turn, at 3.0 m' = 1
-        'aim combat: a climb with a move beyond the movement left was shown refused with the reason' = 1
-        'aim combat: lowering to an affordable plan and clicking climbed to 4.0 m' = 1
+        'aim combat: the owner''s example (route plus climb from 3 m to 5 m) with a metre too little movement left was shown refused' = 1
+        'aim combat: the same order with the quote left arrived at the point at 5.0 m and spent the quoted movement once' = 1
         'aim: every gesture frame was an injected read of the product''s own input' = 1
     }
     's05-toolbar-open' = [ordered]@{
