@@ -154,8 +154,19 @@ namespace KingmakerFlight.Native
 
         private static void NoteForeign(UnitCommands commands, UnitCommand command, string what)
         {
-            if (issuing > 0 || legs.Count == 0 || commands == null) return;
+            if (issuing > 0 || commands == null) return;
+            // A click still waiting for its route is an order too: it is not carried out after this.
+            AimState waiting = aim;
+            bool click = waiting != null && waiting.CommitRequested && waiting.Superseded == null && waiting.Unit != null && ReferenceEquals(waiting.Unit.Commands, commands);
+            if (!click && legs.Count == 0) return;
             if (command != null && issued.Any(m => ReferenceEquals(m, command))) return;
+            if (click)
+            {
+                waiting.Superseded = what;
+                OrdersSuperseded++;
+                LastSuperseded = what + "|" + (command?.GetType().Name ?? "interrupt") + " from " + Caller();
+            }
+
             foreach (PendingLeg pending in legs.Values)
             {
                 if (pending.Cancelled != null || pending.Unit == null || !ReferenceEquals(pending.Unit.Commands, commands)) continue;
@@ -314,6 +325,9 @@ namespace KingmakerFlight.Native
             public int RouteRequest;
             public bool Waiting;
             public bool CommitRequested;
+
+            /// <summary>Set when something else was asked of the character while the click waited for its route.</summary>
+            public string Superseded;
             public Vector3 ShownFrom;
             public float CommitDeadline;
             public int PendingCompleteFrame = -1;
@@ -425,6 +439,16 @@ namespace KingmakerFlight.Native
                 // refuses the order (the pointer is never held by a search alone).
                 if (input.CancelPressed) { admitted = false; Clear("flight order cancelled"); return; }
                 if (!PointerModeDefault()) { admitted = false; Clear("flight order cancelled: ability targeting started"); return; }
+                if (aim.Superseded != null)
+                {
+                    // The game's Stop or Hold, or another order, came while the click waited: the click is not carried out.
+                    string why = aim.Superseded == "stopped" ? "the character was stopped" : "the character was given another order";
+                    LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|flight order cancelled: " + why + ".";
+                    admitted = false;
+                    Clear("flight order cancelled: " + why);
+                    return;
+                }
+
                 if (aim.Waiting && Time.realtimeSinceStartup < aim.CommitDeadline) return;
                 aim.CommitRequested = false;
                 if (aim.Waiting)
@@ -577,10 +601,34 @@ namespace KingmakerFlight.Native
                 return;
             }
 
+            // Reachable at all: the pinned point's navmesh node is in the flyer's own graph and connected region (the
+            // game's flood-filled regions). The search's own answer is not enough: in turn-based combat it drew a straight
+            // route to a triangle cut off from all its neighbours (runs 20261209T141653Z and 142357Z).
+            if (!SameRegion(state.Unit, destination))
+            {
+                state.RouteProblem = "no route to that point";
+                return;
+            }
+
             // The route on the navmesh, as it is drawn, quoted, compared at the click and submitted.
             state.Route = path.vectorPath.Select(p => ObstacleAnalyzer.GetNearestNode(p).clampedPosition).ToList();
             state.RouteMetres = Length(state.Route);
             state.RouteProblem = null;
+        }
+
+        // Whether the point's navmesh node and the node under the unit are in one graph and one connected region.
+        private static bool SameRegion(UnitEntityData unit, Vector3 point)
+        {
+            try
+            {
+                Vector3 ground = unit.Position - Vector3.up * (FlightApi.OwnedAltitude(unit) ?? 0f);
+                GraphNode from = ObstacleAnalyzer.GetNearestNode(ground).node, to = ObstacleAnalyzer.GetNearestNode(point).node;
+                return from != null && to != null && from.GraphIndex == to.GraphIndex && from.Area == to.Area;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         // The same route for the order's purpose: the same end (0.3 m), a length within 0.25 m, no point of either more than
@@ -713,6 +761,9 @@ namespace KingmakerFlight.Native
 
             /// <summary>Why the order is no longer the player's current instruction ("stopped", "replaced by a newer order"), or null.</summary>
             public string Cancelled;
+
+            /// <summary>The owned height the later leg was approved at: the height change on arrival starts from it or is not made.</summary>
+            public float? HeightAtOrder;
         }
 
         /// <summary>The route search's state (diagnostics): request number, waiting, the pending path's pipeline state and error.</summary>
@@ -853,6 +904,7 @@ namespace KingmakerFlight.Native
         {
             Unit = unit, IsMove = isMove, Route = route, Destination = destination, Target = target,
             FlightSerial = FlightApi.FlightSerialOf(unit), Turn = CurrentTurn(), Mode = FlightInput.CurrentCombatMode(),
+            HeightAtOrder = FlightApi.OwnedAltitude(unit),
         };
 
         // The route is walked as two-point forced segments, from the unit to each next waypoint in turn. In turn-based
@@ -1104,6 +1156,14 @@ namespace KingmakerFlight.Native
             if (pending.Sequence == "MoveOnly" || pending.Sequence == "ClimbThenMove" || (at.HasValue && Math.Abs(at.Value - pending.Target) < 0.001f))
             {
                 Report(pending.Unit, pending.Sequence, "arrived.");
+                return false;
+            }
+
+            // The height change was quoted from the height the order was given at. A height command since then (a key, the
+            // panel, the Wings icon) is a newer instruction about height: the change on arrival is not made, at any cost.
+            if (!at.HasValue || !pending.HeightAtOrder.HasValue || Math.Abs(at.Value - pending.HeightAtOrder.Value) > 0.001f)
+            {
+                Report(pending.Unit, pending.Sequence, "the character's height was changed since the order; " + Rest(pending) + ".");
                 return false;
             }
 

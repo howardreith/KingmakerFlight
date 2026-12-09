@@ -319,7 +319,7 @@ namespace KingmakerFlight.RuntimeHarness
                 Check("aim combat: a plan allowed in its preview and refused at the click after the movement left changed (the click reads the live budget; height and movement unchanged)",
                     (bool)changed["allowedPreview"]["allowed"] && (int)changed["commit"]["refused"] == 1 && ((string)changed["commit"]["lastOrder"] ?? "").Contains("not enough movement left")
                     && product.OwnedAltitude(a) == heightBefore && next.GetRemainingTime() == remainingAfterDebit, changed);
-                yield return AimAroundObstacle(a, next, terrain, combat);
+                yield return AimAroundObstacle(a, next, -forward, terrain, combat);
             }
             else
             {

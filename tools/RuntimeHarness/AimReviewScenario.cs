@@ -175,6 +175,67 @@ namespace KingmakerFlight.RuntimeHarness
                 && (bool)near["measuredAt5"] && ((string)near["lastOrder"] ?? "").Contains("stopped") && ((string)near["lastOrder"] ?? "").Contains("descent was not made")
                 && (int)near["superseded"] == 1, near);
             yield return HeightOnly(a, -53f);
+
+            // (d) A height key during the move of a move with a descent: the descent was quoted from 5 m, so it is not made
+            // from the new height.
+            var key = new JObject();
+            own["heightKeyDuringMove"] = key;
+            yield return HeightOnly(a, 53f);
+            start = a.Position;
+            target = Node(a.Position + forward * 4f);
+            yield return AimTo(a, target, -53f, key);
+            yield return ClickAim(key, "click");
+            yield return ReleaseAim();
+            for (float w = 0f; w < 5f && (a.Position - start).To2D().magnitude < 0.5f; w += 0.02f) yield return Seconds(0.02f);
+            key["movedAtKey"] = (a.Position - start).To2D().magnitude;
+            key["keyCommand"] = product.Command(a, "ascend");
+            yield return Seconds(0.3f);
+            key["heightAfterKey"] = product.OwnedAltitude(a);
+            yield return WaitArrived(a, target, 15f);
+            for (float w = 0f; w < 4f && product.AimDescentPending; w += 0.1f) yield return Seconds(0.1f);
+            yield return Seconds(1.5f);
+            key["arrived"] = Arrival(a, target, 6f);
+            key["lastOrder"] = product.AimLastOrder;
+            Check("aim ownership: a height key pressed during the move of a move with a descent kept its own height: the descent quoted from 5.0 m was not made from 6.0 m",
+                (string)key["preview"]["sequence"] == "MoveThenDescend" && (int)key["click"]["committed"] == 1 && (float)key["movedAtKey"] >= 0.5f && (float?)key["heightAfterKey"] == 6f
+                && (float)key["arrived"]["horizontalFromPoint"] <= 0.3f && (bool)key["arrived"]["atHeight"]
+                && ((string)key["lastOrder"] ?? "").Contains("height was changed") && ((string)key["lastOrder"] ?? "").Contains("descent was not made"), key);
+            yield return HeightOnly(a, -93f);
+
+            // (e) Stop while the click still waits for its route to be found again.
+            var early = new JObject();
+            own["stopWhileClickWaits"] = early;
+            start = a.Position;
+            target = Node(a.Position - forward * 4f);
+            superseded = product.AimOrdersSuperseded;
+            yield return AimTo(a, target, 53f, early);
+            int committedBefore = product.AimOrdersCommitted;
+            orders = MoveOrderCounter.Count;
+            AimInjector.ConfirmOnce = true;
+            bool waitingSeen = false;
+            for (int frame = 0; frame < 30 && !waitingSeen && product.AimOrdersCommitted == committedBefore; frame++)
+            {
+                yield return null;
+                waitingSeen = product.AimCommitPending;
+            }
+
+            early["clickWaitingAtStop"] = waitingSeen;
+            if (waitingSeen) Game.Instance.UI.SelectionManager.Stop();
+            yield return Frames(5);
+            early["aimActiveAfter"] = product.AimActive;
+            yield return ReleaseAim();
+            yield return Seconds(2f);
+            early["committed"] = product.AimOrdersCommitted - committedBefore;
+            early["moveOrders"] = MoveOrderCounter.Count - orders;
+            early["moved"] = (a.Position - start).To2D().magnitude;
+            early["measuredAt3"] = ReachedStep(a, 3f);
+            early["lastOrder"] = product.AimLastOrder;
+            early["superseded"] = product.AimOrdersSuperseded - superseded;
+            early["legPending"] = product.AimDescentPending;
+            Check("aim ownership: the game's Stop pressed while a click waited for its route cancelled it: nothing was committed, no climb, no move",
+                (bool)early["preview"]["allowed"] && waitingSeen && (int)early["committed"] == 0 && !(bool)early["aimActiveAfter"] && (int)early["moveOrders"] == 0
+                && (float)early["moved"] < 0.05f && (bool)early["measuredAt3"] && ((string)early["lastOrder"] ?? "").Contains("the character was stopped")
+                && (int)early["superseded"] == 1 && !(bool)early["legPending"], early);
         }
 
         // ------------------------------------------------------------------------------------------------ finding 3
@@ -766,17 +827,46 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
-        /// Turn-based combat, on A's turn: an order to the point behind the gap is walked as its route's segments, along the
-        /// previewed route, and climbs on arrival, within the quote. (An unreachable point is not set up here: the area's
-        /// navmesh is one connected region, and in turn-based combat the game's route search drew a straight route to a
-        /// triangle whose neighbours were flagged unwalkable, and to one whose links were removed: runs 20261209T141653Z and
-        /// 142357Z. The out-of-combat case covers the pathfinder's refusal.)
+        /// Turn-based combat, on A's turn: a point in another navmesh region is refused with nothing spent (the game's own
+        /// turn-based route search draws a straight route to it: runs 20261209T141653Z and 142357Z; the product's region
+        /// check refuses it); then an order to the point behind the gap is walked as its route's segments, in order, along
+        /// the previewed route, and climbs on arrival, within the quote.
         /// </summary>
-        private IEnumerator AimAroundObstacle(UnitEntityData a, TurnController turn, AimTerrain terrain, JObject combat)
+        private IEnumerator AimAroundObstacle(UnitEntityData a, TurnController turn, Vector3 islandDirection, AimTerrain terrain, JObject combat)
         {
             float speed = a.CurrentSpeedMps;
             Select(a);
             yield return Seconds(0.5f);
+
+            const string unreachableName = "aim combat: a point in a navmesh region that does not connect to A's was shown and refused as no route in turn-based combat, with nothing ordered or spent";
+            var unreachable = new JObject();
+            combat["unreachable"] = unreachable;
+            Vector3? island = terrain.Unreachable ?? MakeIsland(a, islandDirection, terrain, unreachable);
+            if (island.HasValue)
+            {
+                SetRemainingMetres(a, turn, 10f);
+                float remainingBefore = turn.GetRemainingTime();
+                Vector3 at = a.Position;
+                float? height = product.OwnedAltitude(a);
+                yield return AimTo(a, island.Value, 13f, unreachable);
+                yield return CommitAim(a, island.Value, 13f, unreachable);
+                yield return Seconds(1f);
+                unreachable["movementUnchanged"] = turn.GetRemainingTime() == remainingBefore;
+                unreachable["moved"] = (a.Position - at).To2D().magnitude;
+                unreachable["heightUnchanged"] = product.OwnedAltitude(a) == height;
+                unreachable["legPending"] = product.AimDescentPending;
+                RestoreNavmesh(terrain);
+                yield return Frames(3);
+                Check(unreachableName,
+                    (bool)unreachable["preview"]["active"] && !(bool)unreachable["preview"]["allowed"] && ((string)unreachable["preview"]["label"] ?? "").Contains("no route")
+                    && (int)unreachable["commit"]["refused"] == 1 && (int)unreachable["commit"]["committed"] == 0 && (int)unreachable["moveOrders"] == 0
+                    && (bool)unreachable["movementUnchanged"] && (float)unreachable["moved"] < 0.05f && (bool)unreachable["heightUnchanged"] && !(bool)unreachable["legPending"], unreachable);
+            }
+            else
+            {
+                RestoreNavmesh(terrain);
+                Check(unreachableName, false, unreachable);
+            }
 
             const string name = "aim combat: an order to a point behind a gap in the navmesh was walked as its route's segments, along the previewed route, and climbed on arrival within the quote";
             var around = new JObject();
@@ -808,6 +898,7 @@ namespace KingmakerFlight.RuntimeHarness
             around["previewRoute"] = previewRoute == null ? null : new JArray(previewRoute);
             int previewPoints = previewRoute == null ? 0 : previewRoute.Length / 3;
             int segments = product.AimSegmentsIssued, superseded = product.AimOrdersSuperseded;
+            int movesBefore = MoveOrderCounter.Moves.Count;
             float before = turn.GetRemainingTime();
             yield return CommitAim(a, point, 13f, around);
             var track = new List<Vector3>();
@@ -832,11 +923,28 @@ namespace KingmakerFlight.RuntimeHarness
             around["lastOrder"] = product.AimLastOrder;
             around["legState"] = product.AimLegState;
             around["superseded"] = product.AimOrdersSuperseded - superseded;
+            // The native move orders' own targets, in the order they were given (an order run again repeats its target):
+            // exactly the previewed route's waypoints, one after another.
+            var targets = new List<Vector3>();
+            foreach (KeyValuePair<string, Vector3> move in MoveOrderCounter.Moves.Skip(movesBefore).Where(m => m.Key == a.UniqueId))
+            {
+                if (targets.Count == 0 || (targets[targets.Count - 1] - move.Value).To2D().magnitude > 0.05f) targets.Add(move.Value);
+            }
+
+            bool inOrder = previewPoints >= 2 && targets.Count == previewPoints - 1;
+            for (int i = 0; inOrder && i < targets.Count; i++)
+            {
+                var waypoint = new Vector3(previewRoute[(i + 1) * 3], previewRoute[(i + 1) * 3 + 1], previewRoute[(i + 1) * 3 + 2]);
+                inOrder = (targets[i] - waypoint).To2D().magnitude <= 0.1f;
+            }
+
+            around["moveTargets"] = new JArray(targets.Select(t => new JArray(t.x, t.y, t.z)));
+            around["moveTargetsAreTheWaypointsInOrder"] = inOrder;
             Check(name,
                 previewPoints >= 3 && (bool)around["preview"]["allowed"] && (string)around["preview"]["sequence"] == "MoveThenClimb" && (int)around["commit"]["committed"] == 1
                 && walked >= previewPoints - 1 && (float)around["maxDeviationFromPreviewRoute"] <= 0.3f && Math.Abs(highestWhileTravelling - (from ?? 0f)) < 0.01f
                 && (float)around["arrival"]["horizontalFromPoint"] <= 0.3f && (bool)around["arrival"]["atHeight"]
-                && spent <= quote + 0.01f && spent >= quote - 0.2f * Math.Max(1, previewPoints - 1) && (int)around["superseded"] == 0, around);
+                && spent <= quote + 0.01f && spent >= quote - 0.2f * Math.Max(1, previewPoints - 1) && (int)around["superseded"] == 0 && inOrder, around);
         }
     }
 }
