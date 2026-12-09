@@ -1,10 +1,44 @@
 # Flight controls (experimental)
 
 Kingmaker Flight 0.0.x is an experimental prototype. A party character with active Wings can take off, hold a chosen
-height while it moves along its ordinary ground route, change height and land. Flight recognizes the 13 toggled
+height while it moves along its ordinary ground route, change height and land. With the Call of the Wild mod
+(1.14.4c), whose rewritten Wings Flight recognizes, too. Flight recognizes the 13 toggled
 `BuffWings*` buffs and the mutagen's wings (`FLIGHT-SOURCE.md`). Red Draconic Wings is the one played end to end. The
 mutagen's lifetime and a Fly spell are not qualified. In turn-based combat every height change costs movement. A flying
 humanoid holds a hover stance (see `HOVER-POSE.md`).
+
+## The Wings icon
+
+The quickest way to fly is the character's own **Wings** ability on the action bar. The game places it there when the
+character gains Wings.
+
+- **Take off.** Click the icon while the character is on the ground: it takes off to 3 m.
+  - If the Wings are switched off, the same click switches them on and takes off. One click is enough, and the
+    ability's own requirements still apply.
+- **Land.** Click it again in the air to land, at the landing's cost. The Wings stay on.
+- **Lit icon.** The icon is lit only while the character is flying. Visible wings on the ground do not light it.
+- **Hover hint.** Hovering the icon shows what the next click does and what it costs, or why it would be refused.
+  For example: "Click to take off to 3.0 m. Costs 9.8 ft of movement; 40 ft left this turn." The game's own Wings
+  tooltip still appears beside it.
+- **Busy.** Right after a takeoff or landing the icon is busy for a moment, so a double click never takes off and lands
+  again.
+- **Refused clicks.** A refused click (too little movement, another character's turn) says why. Nothing changes: height,
+  Wings and movement stay as they were.
+- **Held click.** A press is bound to what the icon showed when the button went down. The click does nothing, and says
+  so, if any of these changes before you let go:
+  - the selection;
+  - the button itself (the bar was rearranged under it);
+  - what the click would do (a key took the character off meanwhile, so the click would now land);
+  - whether the click was refused (a click the icon showed as refused when you pressed stays refused, even if the
+    reason has gone by the time you let go);
+  - the character's height or the cost (a key changed the height meanwhile).
+
+  Click again to give the order you mean.
+- **Other characters.** The icon works only for your own party characters with recognized Wings. Every other icon
+  behaves as before.
+
+Flight never switches on, takes off or lands when a character gains Wings, loads or redraws the bar: only a click does.
+The icon, the panel, the keys and the controller all use the same orders, costs and refusals.
 
 ## The flight panel
 

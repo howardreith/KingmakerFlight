@@ -72,6 +72,8 @@ namespace KingmakerFlight.Native
             // cannot inherit the mode, its layer or a pending hold.
             try { GamepadFlightInput.Close("Flight was disabled", finishRelease: true); }
             catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
+            try { WingsActionBar.CancelAll(); }
+            catch (Exception exception) { Main.Log("Wings action could not cancel: " + exception.Message); }
             return ReleaseAll(reason);
         }
 
@@ -88,6 +90,8 @@ namespace KingmakerFlight.Native
             // Refused while Flight's layer is still on the game's stack (Codex gamepad round 3): the host keeps running and
             // retries its removal every frame (the disabled path closes the mode), and the unload is asked again.
             if (GamepadFlightInput.LayerHeld) return false;
+            // A Wings toggle the icon turned on for a takeoff that never happened is turned back off before unloading.
+            if (WingsActionBar.RollbackPending) return false;
             // The stance's own cleanup runs in LateUpdate, which a destroyed host never reaches (and a paused or culled
             // animator need not tick again): restore the still-owned leg rotations and forget every rig now.
             HoverPoseOverlay.RestoreAll();
@@ -223,6 +227,42 @@ namespace KingmakerFlight.Native
 
         /// <summary>The ground-hazard area blueprints the guard names.</summary>
         public static string[] GroundHazardGuids => System.Linq.Enumerable.ToArray(GroundHazards.Guids);
+
+        /// <summary>Whether the unit's landing has begun and not yet completed.</summary>
+        internal static bool LandingPending(UnitEntityData unit) => unit != null && (Controller?.Find(unit.UniqueId)?.Releasing.HasValue ?? false);
+
+        /// <summary>Whether the action bar's Wings icon is Flight's (its slot patches installed).</summary>
+        public static bool WingsActionReady => WingsActionBar.Ready;
+
+        public static string WingsActionStatus => WingsActionBar.Status;
+
+        /// <summary>Wings icon clicks Flight handled since load, and the last one ("unit|decision|outcome").</summary>
+        public static int WingsClicksHandled => WingsActionBar.ClicksHandled;
+
+        public static string WingsLastClick => WingsActionBar.LastClick;
+
+        /// <summary>Wings clicks refused because the selection changed while the press was held.</summary>
+        public static int WingsHeldSelectionRefusals => WingsActionBar.HeldSelectionRefusals;
+
+        /// <summary>Wings clicks refused because the order, height or cost changed while the press was held.</summary>
+        public static int WingsHeldChangeRefusals => WingsActionBar.HeldChangeRefusals;
+
+        /// <summary>The hint the unit's Wings icon shows for its next click (null without a recognized Wings toggle).</summary>
+        public static string WingsHint(UnitEntityData unit) => WingsActionBar.Hint(unit, WingsToggle(unit));
+
+        /// <summary>The hint shown for the Wings icon under the pointer now, or null.</summary>
+        public static string WingsHoverHint => WingsActionBar.HoverHint;
+
+        /// <summary>The hint the last drawn frame showed for the hovered Wings icon (what the player saw).</summary>
+        public static string WingsLastDrawnHint => WingsActionBar.LastDrawnHint;
+
+        public static int WingsLastDrawnFrame => WingsActionBar.LastDrawnFrame;
+
+        /// <summary>Whether a takeoff for the unit is waiting for Wings the icon turned on.</summary>
+        public static bool WingsTakeoffPending(UnitEntityData unit) => WingsActionBar.TakeoffPending(unit);
+
+        private static Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility WingsToggle(UnitEntityData unit) =>
+            unit == null ? null : System.Linq.Enumerable.FirstOrDefault(unit.Descriptor.ActivatableAbilities.Enumerable, a => WingsActionBar.SourceOf(a) != null);
 
         /// <summary>Whether Flight holds the unit airborne now.</summary>
         internal static bool IsHeldAirborne(UnitEntityData unit) => unit != null && (Controller?.IsAirborne(unit.UniqueId) ?? false);
@@ -471,6 +511,23 @@ namespace KingmakerFlight.Native
             // check), so that is the order's refusal whatever else would apply (Codex round 3).
             if (controls.Controller.SourceLost(body)) return new FlightQuote { Action = action, From = from, To = target, Refusal = FlightController.SourceEndedDuring };
             return controls.Quote(body, target, Context(unit, true));
+        }
+
+        /// <summary>
+        /// <see cref="Quote"/> as if the unit had an active flight source: what a takeoff would cost or why it would be refused
+        /// once the Wings the action is about to turn on are there (the Wings icon's hint and preflight). Changes nothing.
+        /// </summary>
+        internal static FlightQuote QuoteAssumingSource(UnitEntityData unit, float? target)
+        {
+            FlightControls controls = Controls;
+            float? from = OwnedAltitude(unit);
+            string action = !target.HasValue ? "land" : from.HasValue ? "altitude" : "takeoff";
+            if (!Active || controls == null) return new FlightQuote { Action = action, From = from, To = target, Refusal = "flight is disabled" };
+            if (target.HasValue && Unavailability() != null) return new FlightQuote { Action = action, From = from, To = target, Refusal = Unavailability() };
+            IFlightBody body = unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit));
+            ControlContext context = Context(unit, true);
+            context.Source = FlightController.PreviewSource;
+            return controls.Quote(body, target, context);
         }
 
         private static ControlResult Prepared(UnitEntityData unit, string action, bool landing, Func<FlightControls, IFlightBody, ControlContext, ControlResult> run) =>
@@ -728,6 +785,8 @@ namespace KingmakerFlight.Native
                     // goes back to the game at once, not on a poll this path never reaches.
                     try { GamepadFlightInput.Close("Flight was disabled", finishRelease: true); }
                     catch (Exception exception) { Main.Log("Gamepad flight mode could not close: " + exception.Message); }
+                    try { WingsActionBar.RetryRollbacks(); }
+                    catch (Exception exception) { Main.Log("Wings action rollback failed: " + exception.Message); }
                     FlightPanel.Hide();
                     return;
                 }
@@ -738,6 +797,8 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { FlightPanel.Fail(exception); }
                 try { GamepadFlightInput.Poll(); }
                 catch (Exception exception) { Main.Log("Gamepad flight controls failed: " + exception.Message); }
+                try { WingsActionBar.Tick(); }
+                catch (Exception exception) { Main.Log("Wings action failed: " + exception.Message); }
             }
 
             private void OnDestroy()
@@ -755,6 +816,8 @@ namespace KingmakerFlight.Native
                 // selected) are still drawn (Pro S04-10-F2).
                 try { FlightInput.Draw(keyHints: !GamepadFlightInput.Available); }
                 catch (Exception exception) { Main.Log("Flight readout failed: " + exception.Message); }
+                try { WingsActionBar.Draw(); }
+                catch (Exception exception) { Main.Log("Wings hint failed: " + exception.Message); }
             }
         }
     }

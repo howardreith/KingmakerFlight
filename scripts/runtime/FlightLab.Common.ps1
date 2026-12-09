@@ -1897,6 +1897,26 @@ $script:RequiredChecks = @{
         'hover unload: a controlled landing (the probe''s known rotations as the stance''s base, no animator rewriting the legs) released the stance' = 1
         'hover unload: the product''s unload, with no animation tick after the stance was applied' = 1
     }
+    's05-toolbar-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'toolbar setup: A and B have their Wings icon on the action bar; granting and redrawing took nobody off; the stack is the one the launcher staged' = 1
+        'toolbar: grounded with Wings on, A''s icon is unlit and hovering it offers Take off to 3.0 m' = 1
+        'toolbar: a click on A''s Wings icon took A off to 3.0 m and lit the icon' = 1
+        'toolbar: the next click landed A, the icon is unlit, and the Wings are still on' = 1
+        'toolbar: with the Wings off, one click turned them on and took A off to 3.0 m' = 1
+        'toolbar: B''s own Wings icon took B off and landed it while A stayed grounded' = 1
+        'toolbar: a press on A''s Wings icon held while the selection changed to B ordered nobody' = 1
+        'toolbar: a press on another of A''s abilities held while the selection changed to B''s Wings in that position ordered nobody' = 1
+        'toolbar: a held press is bound to what it showed' = 1
+        'toolbar combat: a press that showed a refused landing did not land when the refusal cleared while the button was held' = 1
+        'toolbar: a press on A''s Wings icon whose button was given another of A''s abilities while held triggered nothing' = 1
+        'toolbar combat setup: native turn-based combat on A''s turn, A grounded' = 1
+        'toolbar combat: the Wings icon showed the takeoff''s cost, took A off to 3.0 m and spent exactly the quoted movement' = 1
+        'toolbar combat: with too little movement the Wings icon refused the landing with its reason' = 1
+        'toolbar combat: on a fresh turn the Wings icon landed A and spent exactly the quoted movement' = 1
+        'toolbar: every click was the game''s UGUI event sequence on the slot''s own button' = 1
+    }
     's05-source-stack' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'stack setup: A and B each have active Wings the product recognizes, the developer override off, on the stack the launcher staged' = 1
