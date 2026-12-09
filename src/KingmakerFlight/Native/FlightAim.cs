@@ -477,7 +477,11 @@ namespace KingmakerFlight.Native
             public long FlightSerial;
             public object Turn;
             public int NotBeforeFrame;
+            public float NotBeforeTime;
             public int StillFrames;
+            public bool Watching;
+            public float WatchUntil;
+            public bool Reissued;
         }
 
         /// <summary>The route search's state (diagnostics): request number, waiting, the pending path's pipeline state and error.</summary>
@@ -559,6 +563,7 @@ namespace KingmakerFlight.Native
                         // it is ordered once the climb has settled.
                         leg = NewLeg(unit, true, route, destination, target);
                         leg.NotBeforeFrame = Time.frameCount + 2;
+                        leg.NotBeforeTime = Time.realtimeSinceStartup + 0.6f;
                         outcome += " Then moving.";
                     }
 
@@ -618,12 +623,35 @@ namespace KingmakerFlight.Native
             if (pending == null) return;
             bool sameFlight = pending.Unit != null && !pending.Unit.Destroyed && FlightApi.IsHeldAirborne(pending.Unit)
                 && FlightApi.FlightSerialOf(pending.Unit) == pending.FlightSerial && ReferenceEquals(CurrentTurn(), pending.Turn);
+            if (pending.IsMove && pending.Watching)
+            {
+                // The move after a climb, ordered: in turn-based combat a move queued while the climb was still settling
+                // never started (run 20261209T013856Z); one that has not started within a second is ordered again, once.
+                if (pending.Move == null || pending.Move.IsStarted || pending.Move.IsFinished || !sameFlight) { leg = null; return; }
+                if (Time.realtimeSinceStartup < pending.WatchUntil) return;
+                if (pending.Reissued)
+                {
+                    leg = null;
+                    Report(pending.Unit, "ClimbThenMove", "the move after the climb did not start; only the climb was made.");
+                    return;
+                }
+
+                pending.Reissued = true;
+                pending.Unit.Commands.InterruptAll();
+                pending.Move = MoveCommand(pending.Unit, pending.Route, pending.Destination);
+                pending.WatchUntil = Time.realtimeSinceStartup + 1f;
+                return;
+            }
+
             if (pending.IsMove)
             {
-                if (Time.frameCount < pending.NotBeforeFrame && sameFlight) return;
-                leg = null;
+                // Ordered once the climb has settled (two frames and 0.6 s of real time, the placement complete).
+                bool settled = Time.frameCount >= pending.NotBeforeFrame && Time.realtimeSinceStartup >= pending.NotBeforeTime
+                    && !(FlightApi.PlacementPending(pending.Unit));
+                if (!settled && sameFlight) return;
                 if (!sameFlight)
                 {
+                    leg = null;
                     Report(pending.Unit, "ClimbThenMove", "the flight or the turn changed after the climb; the move was not made.");
                     return;
                 }
@@ -637,11 +665,14 @@ namespace KingmakerFlight.Native
                 float metres = pending.Route == null ? 0f : Length(pending.Route);
                 if (!atStart || (FlightInput.CurrentCombatMode() == CombatMode.TurnBased && remaining < metres))
                 {
+                    leg = null;
                     Report(pending.Unit, "ClimbThenMove", "the move was not made after the climb (" + (!atStart ? "the character is no longer at the route's start" : "not enough movement left") + ").");
                     return;
                 }
 
-                MoveCommand(pending.Unit, pending.Route, pending.Destination);
+                pending.Move = MoveCommand(pending.Unit, pending.Route, pending.Destination);
+                pending.Watching = true;
+                pending.WatchUntil = Time.realtimeSinceStartup + 1f;
                 LastOrder = pending.Unit.CharacterName + "|ClimbThenMove|moving.";
                 return;
             }

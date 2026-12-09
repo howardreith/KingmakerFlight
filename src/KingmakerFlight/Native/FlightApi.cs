@@ -230,6 +230,9 @@ namespace KingmakerFlight.Native
         /// <summary>The ground-hazard area blueprints the guard names.</summary>
         public static string[] GroundHazardGuids => System.Linq.Enumerable.ToArray(GroundHazards.Guids);
 
+        /// <summary>Whether the unit's flight still has a placement to complete (its height not yet settled).</summary>
+        internal static bool PlacementPending(UnitEntityData unit) => unit != null && (Controller?.Find(unit.UniqueId)?.PlacementPending ?? false);
+
         /// <summary>Whether the unit's landing has begun and not yet completed.</summary>
         internal static bool LandingPending(UnitEntityData unit) => unit != null && (Controller?.Find(unit.UniqueId)?.Releasing.HasValue ?? false);
 
