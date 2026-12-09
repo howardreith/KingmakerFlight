@@ -209,6 +209,7 @@ namespace KingmakerFlight.Native
             public int RouteRequest;
             public bool Waiting;
             public bool CommitRequested;
+            public Vector3 ShownFrom;
             public float CommitDeadline;
             public int PendingCompleteFrame = -1;
             public List<Vector3> ShownRoute;
@@ -268,6 +269,7 @@ namespace KingmakerFlight.Native
         /// <summary>Per frame (mouse mode only): later legs, then starts, updates, commits or discards the aim.</summary>
         internal static void Poll()
         {
+            issued.RemoveAll(m => m == null || m.IsFinished);
             TickPendingLeg();
             AimInput input = Read();
             bool modifierDown = input.ModifierHeld && !lastModifier;
@@ -330,10 +332,23 @@ namespace KingmakerFlight.Native
                     return;
                 }
 
-                // The fresh search only confirms: the order follows the route the player approved.
+                // The fresh search only confirms: the order follows the route the player approved, from where it was approved,
+                // and every straight piece of it (from the unit to the first waypoint, then waypoint to waypoint) must be clear
+                // on the navmesh now.
+                string blocked = (aim.Unit.Position - aim.ShownFrom).To2D().magnitude > 0.1f ? "the character has moved since the click; aim again"
+                    : !RouteClear(aim.Unit.Position, aim.ShownRoute) ? "the route is blocked now; check it again" : null;
+                if (blocked != null)
+                {
+                    OrdersRefused++;
+                    string refusedText = aim.Unit.CharacterName + ": cannot fly there: " + blocked + ".";
+                    LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|" + refusedText;
+                    FlightInput.ShowMessage(refusedText);
+                    Draw();
+                    return;
+                }
+
                 aim.Route = aim.ShownRoute;
                 aim.RouteMetres = Length(aim.Route);
-                aim.RouteFrom = aim.Unit.Position;
                 Commit();
                 return;
             }
@@ -360,6 +375,7 @@ namespace KingmakerFlight.Native
 
                 // A plan with a route: the route is found again, and the order is decided once it is back.
                 aim.ShownRoute = new List<Vector3>(aim.Route);
+                aim.ShownFrom = aim.RouteFrom;
                 aim.CommitRequested = true;
                 aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
                 RequestRoute();
@@ -456,6 +472,35 @@ namespace KingmakerFlight.Native
             if ((a[a.Count - 1] - b[b.Count - 1]).To2D().magnitude > 0.3f) return false;
             if (Math.Abs(Length(a) - Length(b)) > 0.25f) return false;
             return MaxOffset(a, b) <= 0.25f && MaxOffset(b, a) <= 0.25f;
+        }
+
+        // Whether the straight piece from a to b is open on the navmesh now (the game's own trace reaches b).
+        private static bool SegmentClear(Vector3 a, Vector3 b)
+        {
+            try
+            {
+                // Traced on the ground: a flyer's position is snapped to the navmesh below it first.
+                Vector3 start = ObstacleAnalyzer.GetNearestNode(new Vector3(a.x, b.y, a.z)).clampedPosition;
+                return (ObstacleAnalyzer.TraceAlongNavmesh(start, b) - b).To2D().magnitude <= 0.15f;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        // Every straight piece of the route as it will be walked: from the unit to the first waypoint, then each next one.
+        private static bool RouteClear(Vector3 unit, List<Vector3> route)
+        {
+            if (route == null || route.Count < 2) return false;
+            Vector3 from = unit;
+            for (int i = 1; i < route.Count; i++)
+            {
+                if (!SegmentClear(from, route[i])) return false;
+                from = route[i];
+            }
+
+            return true;
         }
 
         // Whether the straight connector from a point to a waypoint stays within 0.3 m of the route (sampled every 0.25 m).
@@ -701,8 +746,12 @@ namespace KingmakerFlight.Native
             lastMove = move;
             lastMoveUnit = unit;
             lastMoveStart = unit.Position;
+            issued.Add(move);
             return move;
         }
+
+        // Every move Flight ordered that has not finished (cancelled at disable or unload).
+        private static readonly List<UnitMoveTo> issued = new List<UnitMoveTo>();
 
         /// <summary>Orders the leg's current move: its next segment in turn-based combat, else the whole forced route.</summary>
         private static UnitMoveTo IssueMove(PendingLeg pending)
@@ -732,6 +781,7 @@ namespace KingmakerFlight.Native
             lastMove = move;
             lastMoveUnit = unit;
             lastMoveStart = unit.Position;
+            issued.Add(move);
             return move;
         }
 
@@ -741,6 +791,15 @@ namespace KingmakerFlight.Native
             if (pending == null) return;
             bool sameFlight = pending.Unit != null && !pending.Unit.Destroyed && FlightApi.IsHeldAirborne(pending.Unit)
                 && FlightApi.FlightSerialOf(pending.Unit) == pending.FlightSerial && ReferenceEquals(CurrentTurn(), pending.Turn);
+            if (pending.IsMove && FlightInput.CurrentCombatMode() != pending.Mode)
+            {
+                // The combat mode changed since the order: nothing more is dispatched (the climb already made stands).
+                leg = null;
+                if (pending.Move != null && !pending.Move.IsFinished) pending.Move.Interrupt(false);
+                Report(pending.Unit, "ClimbThenMove", "the combat mode changed; the move was not made.");
+                return;
+            }
+
             if (pending.IsMove && pending.Watching)
             {
                 // The move after a climb, ordered: in turn-based combat a move queued while the climb was still settling
@@ -852,7 +911,8 @@ namespace KingmakerFlight.Native
                     return;
                 }
 
-                if (!ConnectorOnRoute(pending.Unit.Position, pending.Route[pending.SegmentIndex + 1], pending.Route))
+                if (!ConnectorOnRoute(pending.Unit.Position, pending.Route[pending.SegmentIndex + 1], pending.Route)
+                    || !SegmentClear(pending.Unit.Position, pending.Route[pending.SegmentIndex + 1]))
                 {
                     leg = null;
                     Report(pending.Unit, pending.Sequence, "the next leg would leave the approved route; the order ended after the movement already made.");
@@ -934,12 +994,15 @@ namespace KingmakerFlight.Native
         internal static void Reset()
         {
             Clear(null);
-            // Flight's own outstanding move is cancelled (it must not start after Flight has let the flyer go).
-            if (leg?.Move != null && !leg.Move.IsFinished)
+            // Flight's own outstanding moves are cancelled (none may run on after Flight has let the flyer go).
+            foreach (UnitMoveTo move in issued.ToList())
             {
-                try { leg.Move.Interrupt(false); }
+                if (move == null || move.IsFinished) continue;
+                try { move.Interrupt(false); }
                 catch (Exception exception) { Main.Log("Flight aim could not cancel its move: " + exception.Message); }
             }
+
+            issued.Clear();
 
             leg = null;
             holdUntilRelease = false;

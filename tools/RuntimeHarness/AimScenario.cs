@@ -93,14 +93,23 @@ namespace KingmakerFlight.RuntimeHarness
             record["moveDescend"] = descend;
             yield return AimTo(a, p0, -53f, descend);
             yield return CommitAim(a, p0, -53f, descend);
-            yield return WaitArrived(a, p0, 15f);
+            // The descent comes after the move: while A travels (more than 0.3 m from the point) it stays at 5 m.
+            float lowestWhileTravelling = float.MaxValue;
+            for (float w = 0f; w < 15f && !((a.Position - p0).To2D().magnitude <= 0.6f && !a.View.MovementAgent.IsReallyMoving); w += 0.05f)
+            {
+                if ((a.Position - p0).To2D().magnitude > 0.3f) lowestWhileTravelling = Math.Min(lowestWhileTravelling, product.OwnedAltitude(a) ?? 0f);
+                yield return Seconds(0.05f);
+            }
+
+            descend["lowestOwnedHeightWhileTravelling"] = lowestWhileTravelling;
             for (float w = 0f; w < 3f && product.AimDescentPending; w += 0.1f) yield return Seconds(0.1f);
             yield return Seconds(1f);
             descend["legState"] = product.AimLegState;
             descend["lastOrder"] = product.AimLastOrder;
             descend["arrived"] = Arrival(a, p0, 3f);
             Check("aim: a move with a descent arrived at the previewed point and then descended to 3.0 m",
-                (string)descend["preview"]["sequence"] == "MoveThenDescend" && (float?)descend["preview"]["target"] == 3f && (bool)descend["arrived"]["atPoint"] && (bool)descend["arrived"]["atHeight"], descend);
+                (string)descend["preview"]["sequence"] == "MoveThenDescend" && (float?)descend["preview"]["target"] == 3f && (bool)descend["arrived"]["atPoint"] && (bool)descend["arrived"]["atHeight"]
+                && Math.Abs(lowestWhileTravelling - 5f) < 0.01f, descend);
 
             // 3. Vertical only: aim at A's own ground point and raise 3 steps.
             var vertical = new JObject();
@@ -136,7 +145,8 @@ namespace KingmakerFlight.RuntimeHarness
             cancel["moved"] = (a.Position - before).To2D().magnitude;
             cancel["measuredAt3"] = ReachedStep(a, 3f);
             Check("aim: releasing Shift and pressing Escape each discarded the preview; nothing moved, nothing was ordered, the height stayed 3.0 m",
-                !(bool)cancel["afterRelease"] && !(bool)cancel["afterEscape"] && (long)cancel["eventsDuring"] == 0 && (int)cancel["ordersDuring"] == 0
+                (bool)cancel["releasePreview"]["active"] && (bool)cancel["escapePreview"]["active"]
+                && !(bool)cancel["afterRelease"] && !(bool)cancel["afterEscape"] && (long)cancel["eventsDuring"] == 0 && (int)cancel["ordersDuring"] == 0
                 && (float)cancel["moved"] < 0.05f && (bool)cancel["measuredAt3"], cancel);
 
             // 5. Interrupted: a move with a descent stopped after it starts skips the descent.
@@ -221,8 +231,8 @@ namespace KingmakerFlight.RuntimeHarness
                 && ((string)combat["refusedPreview"]["label"] ?? "").Contains("not enough movement left") && ((string)combat["afterRefused"]["lastOrder"] ?? "").Contains("not enough movement left")
                 && (bool)combat["afterRefused"]["measuredAt3"] && turn.GetRemainingTime() == beforeRefused && (int)combat["refused"]["moveOrders"] == 0, combat);
 
-            // The same order with exactly the quote (plus 5 cm) left.
-            SetRemainingMetres(a, turn, quote + 0.05f);
+            // The same order with exactly the quote left (a millimetre over, for float rounding).
+            SetRemainingMetres(a, turn, quote + 0.001f);
             float beforeAccepted = turn.GetRemainingTime();
             Vector3 startAccepted = a.Position;
             yield return AimTo(a, p2, 53f, combat, "acceptedPreview");
@@ -246,7 +256,7 @@ namespace KingmakerFlight.RuntimeHarness
             };
             Check("aim combat: the same order with the quote left arrived at the point at 5.0 m and spent the quoted movement once",
                 (bool)combat["acceptedPreview"]["allowed"] && (bool)combat["afterAccepted"]["arrival"]["atPoint"] && (bool)combat["afterAccepted"]["arrival"]["atHeight"]
-                && Math.Abs(((float?)combat["remainingMetresAtConfirm"] ?? 0f) - (quote + 0.05f)) <= 0.02f && Math.Abs(spentMetres - quote) <= 0.2f, combat);
+                && Math.Abs(((float?)combat["remainingMetresAtConfirm"] ?? 0f) - (quote + 0.001f)) <= 0.01f && Math.Abs(spentMetres - quote) <= 0.2f, combat);
 
             // A budget changed after the preview, height untouched: on A's next turn a 1 m climb above its own point is allowed
             // in the preview; the turn's movement is then debited through the engine's own movement cooldown (test setup) to
