@@ -310,6 +310,24 @@ namespace KingmakerFlight.Native
 
         public static bool AimDescentPending => FlightAim.DescentPending;
 
+        /// <summary>Whether a click is waiting for its route to be found again.</summary>
+        public static bool AimCommitPending => FlightAim.CommitPending;
+
+        /// <summary>Orders ended because something else was asked of the character, and the last one ("what|by").</summary>
+        public static int AimOrdersSuperseded => FlightAim.OrdersSuperseded;
+
+        public static string AimLastSuperseded => FlightAim.LastSuperseded;
+
+        /// <summary>Two-point segments ordered since load.</summary>
+        public static int AimSegmentsIssued => FlightAim.SegmentsIssued;
+
+        /// <summary>The gesture's accumulated vertical motion (pixels), and where the label was last drawn and when.</summary>
+        public static float? AimOffset => FlightAim.PreviewOffset;
+
+        public static float[] AimLabelRect => FlightAim.LastLabelRect;
+
+        public static int AimLabelFrame => FlightAim.LastLabelFrame;
+
         public static string AimLegState => FlightAim.LegState;
 
         public static string AimRouteState => FlightAim.RouteState;

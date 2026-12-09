@@ -16,7 +16,37 @@ namespace KingmakerFlight.Core
         public const float PixelsPerMetre = 40f;
 
         /// <summary>The one-line hint shown while aiming.</summary>
-        public const string Hint = "Hold Shift and move the mouse to set height · Click to fly · Release Shift or press Esc to cancel";
+        public const string Hint = "Hold Shift and move the mouse to set height (push against the screen's top or bottom edge to keep going) · Click to fly · Release Shift or press Esc to cancel";
+
+        /// <summary>A pointer this close (pixels) to the screen's top or bottom edge is pushed against it.</summary>
+        public const float EdgePixels = 3f;
+
+        /// <summary>While the pointer is pushed against an edge, the motion keeps accumulating at this rate (two metres of height a second).</summary>
+        public const float EdgePixelsPerSecond = 80f;
+
+        /// <summary>The motion (pixels) that reaches <paramref name="steps"/> whole-metre steps, plus a pixel.</summary>
+        private static float Reach(int steps) => steps <= 0 ? DeadZonePixels : DeadZonePixels + PixelsPerMetre * (steps - 1) + 1f;
+
+        /// <summary>
+        /// The gesture's accumulated vertical motion after one frame. The pointer's own motion is added; while the pointer is
+        /// pushed against the screen's top (bottom) edge, where it cannot move farther, the motion keeps growing (shrinking)
+        /// with time, so a point pinned near an edge still reaches every height. The pinned point is not part of this: it
+        /// never changes. The result stays within the motion that spans the altitude limits, so reversing responds at once.
+        /// </summary>
+        public static float Advance(float offsetPixels, float pointerDeltaPixels, float pointerY, float screenHeight, float seconds, float startHeight, AltitudeLimits limits)
+        {
+            float next = offsetPixels + pointerDeltaPixels;
+            if (screenHeight > 0f && seconds > 0f)
+            {
+                float push = EdgePixelsPerSecond * Math.Min(seconds, 0.1f);
+                if (pointerY >= screenHeight - 1f - EdgePixels) next += push;
+                else if (pointerY <= EdgePixels) next -= push;
+            }
+
+            float up = Reach((int)Math.Ceiling(Math.Max(0f, limits.Maximum - startHeight)));
+            float down = Reach((int)Math.Ceiling(Math.Max(0f, startHeight - limits.Minimum)));
+            return Math.Max(-down, Math.Min(up, next));
+        }
 
         /// <summary>
         /// The target height for a vertical pointer motion of <paramref name="deltaPixels"/> (positive: up) since the modifier
@@ -126,6 +156,9 @@ namespace KingmakerFlight.Core
                 quote.Refusal = "not enough movement left: " + FlightPanelText.Feet(quote.CostMetres) + " needed, " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
             return quote;
         }
+
+        /// <summary>The refusal of a new order while the character's previous flight order is still being carried out.</summary>
+        public const string Busy = "the previous flight order is still being carried out; wait for it, or stop the character first";
 
         /// <summary>The label at the elevated endpoint: the target height, then the cost line or the refusal.</summary>
         public static string Label(AimQuote quote)

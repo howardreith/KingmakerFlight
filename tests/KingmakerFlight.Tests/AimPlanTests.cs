@@ -25,6 +25,55 @@ namespace KingmakerFlight.Tests
             Assert.Equal(0.5f, AimGesture.TargetHeight(0.5f, -13f, Limits), "already lowest");
         }
 
+        // One second of frames with the pointer where it is (no pointer motion), at 60 frames a second.
+        private static float Hold(float offset, float pointerY, float screenHeight, float startHeight, float seconds)
+        {
+            for (int frame = 0; frame < (int)(seconds * 60f); frame++) offset = AimGesture.Advance(offset, 0f, pointerY, screenHeight, 1f / 60f, startHeight, Limits);
+            return offset;
+        }
+
+        public static void APointPinnedNearTheTopEdgeStillReachesTheCeiling()
+        {
+            // The owner review's example: a 1080 px screen, Shift down at y = 1000 while flying at 3 m. The pointer can rise
+            // only to y = 1079: 79 px, which is two steps (5 m).
+            float offset = AimGesture.Advance(0f, 79f, 1079f, 1080f, 0f, 3f, Limits);
+            Assert.Equal(5f, AimGesture.TargetHeight(3f, offset, Limits), "the pointer's own travel reaches 5 m");
+            // Pushed against the top edge, the motion keeps accumulating: the ceiling is reached, and no farther.
+            offset = Hold(offset, 1079f, 1080f, 3f, 3f);
+            Assert.Equal(9f, AimGesture.TargetHeight(3f, offset, Limits), "held at the top edge: 9 m");
+            // Moving back down responds at once: the motion never ran past the ceiling's reach.
+            float back = AimGesture.Advance(offset, -20f, 1059f, 1080f, 1f / 60f, 3f, Limits);
+            Assert.Equal(8f, AimGesture.TargetHeight(3f, back, Limits), "20 px back down: one metre lower at once");
+        }
+
+        public static void APointPinnedNearTheBottomEdgeStillReachesTheLowestHeight()
+        {
+            // Shift down at y = 60 while flying at 9 m: the pointer can fall only 60 px (two steps, 7 m).
+            float offset = AimGesture.Advance(0f, -60f, 0f, 1080f, 0f, 9f, Limits);
+            Assert.Equal(7f, AimGesture.TargetHeight(9f, offset, Limits), "the pointer's own travel reaches 7 m");
+            offset = Hold(offset, 0f, 1080f, 9f, 5f);
+            Assert.Equal(0.5f, AimGesture.TargetHeight(9f, offset, Limits), "held at the bottom edge: the lowest airborne height");
+        }
+
+        public static void AwayFromTheEdgesOnlyThePointersOwnMotionCounts()
+        {
+            float offset = AimGesture.Advance(0f, 53f, 353f, 1080f, 1f / 60f, 3f, Limits);
+            Assert.Equal(53f, offset, "the pointer's motion, as before");
+            Assert.Equal(53f, Hold(offset, 353f, 1080f, 3f, 5f), "holding still in mid-screen changes nothing");
+            Assert.Equal(5f, AimGesture.TargetHeight(3f, offset, Limits), "two steps");
+            // A long frame never jumps: the edge's push is capped at a tenth of a second per frame.
+            float jump = AimGesture.Advance(0f, 0f, 1079f, 1080f, 5f, 3f, Limits);
+            Assert.True(jump <= 8.01f, "one long frame at the edge adds at most 8 px: " + jump);
+            Assert.True(AimGesture.Hint.Contains("edge"), "the hint says how to keep going: " + AimGesture.Hint);
+        }
+
+        public static void ABusyCharacterIsRefusedInThePreviewAsAtTheClick()
+        {
+            AimQuote quote = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.OutOfCombat, false, 0f, AimPlan.Busy);
+            Assert.True(!quote.Allowed && quote.Refusal == AimPlan.Busy, "the previous order refuses the new one");
+            Assert.True(AimPlan.Label(quote).Contains("refused") && AimPlan.Label(quote).Contains("still being carried out"), "the label says so before the click: " + AimPlan.Label(quote));
+        }
+
         public static void TheOwnersExampleQuotesSixMetresAndNeedsAllOfThem()
         {
             // A 4 m ordinary route and a climb from 3 m to 5 m, on the flyer's own turn.
