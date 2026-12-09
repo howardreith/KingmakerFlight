@@ -2,7 +2,8 @@
 
 Native runs covered these flows with injected input (UGUI events on the real slot button, and the gesture's own per-frame
 reads); no physical mouse, keyboard or controller was used. This sheet is the physical check, on the candidate build named
-in the S05 handoff, with a **disposable profile** (never the campaign). Write "pass", "fail: what happened", or
+in the S05 handoff (`KingmakerFlight-0.1.0-alpha.2-candidate.5.zip`, DLL `1b066e51…`), with a **disposable profile**
+(never the campaign). Write "pass", "fail: what happened", or
 "not observed" for each step.
 
 **Setup.** A disposable save in a level, walkable area, with two party characters that each have Wings (A and B) and one
@@ -62,6 +63,13 @@ With A flying:
      Up gave it, with no descent and nothing more spent.
 8. **One order at a time.** While A is still flying an order, hold Shift on another point: the label is red ("the
    previous flight order is still being carried out") until A arrives, then turns green.
+
+**If a reachable point shows "no route".** This was seen once in a native run, in turn-based combat, straight after the
+movement left changed; the next preview found the route. If it happens, note:
+- where (the area and roughly the spot);
+- the combat state (out of combat, turn-based, whose turn);
+- whether the character or the camera had just moved;
+- whether aiming again clears it at once.
 
 ## 3. Cancel, refuse, recover, ordinary input
 
