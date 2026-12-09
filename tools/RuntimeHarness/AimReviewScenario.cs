@@ -766,44 +766,17 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
-        /// Turn-based combat, on A's turn: an unreachable point is refused with nothing spent; then an order to the point
-        /// behind the gap is walked as its route's segments, along the previewed route, and climbs on arrival, within the
-        /// quote.
+        /// Turn-based combat, on A's turn: an order to the point behind the gap is walked as its route's segments, along the
+        /// previewed route, and climbs on arrival, within the quote. (An unreachable point is not set up here: the area's
+        /// navmesh is one connected region, and in turn-based combat the game's route search drew a straight route to a
+        /// triangle whose neighbours were flagged unwalkable, and to one whose links were removed: runs 20261209T141653Z and
+        /// 142357Z. The out-of-combat case covers the pathfinder's refusal.)
         /// </summary>
-        private IEnumerator AimAroundObstacle(UnitEntityData a, TurnController turn, Vector3 islandDirection, AimTerrain terrain, JObject combat)
+        private IEnumerator AimAroundObstacle(UnitEntityData a, TurnController turn, AimTerrain terrain, JObject combat)
         {
             float speed = a.CurrentSpeedMps;
             Select(a);
             yield return Seconds(0.5f);
-
-            const string unreachableName = "aim combat: a point the pathfinder cannot reach was shown and refused as no route in turn-based combat, with nothing ordered or spent";
-            var unreachable = new JObject();
-            combat["unreachable"] = unreachable;
-            Vector3? island = terrain.Unreachable ?? MakeIsland(a, islandDirection, terrain, unreachable);
-            if (island.HasValue)
-            {
-                SetRemainingMetres(a, turn, 8f);
-                float remaining = turn.GetRemainingTime();
-                Vector3 at = a.Position;
-                float? height = product.OwnedAltitude(a);
-                yield return AimTo(a, island.Value, 13f, unreachable);
-                yield return CommitAim(a, island.Value, 13f, unreachable);
-                yield return Seconds(1f);
-                RestoreNavmesh(terrain);
-                yield return Frames(3);
-                unreachable["movementUnchanged"] = turn.GetRemainingTime() == remaining;
-                unreachable["moved"] = (a.Position - at).To2D().magnitude;
-                unreachable["heightUnchanged"] = product.OwnedAltitude(a) == height;
-                Check(unreachableName,
-                    (bool)unreachable["preview"]["active"] && !(bool)unreachable["preview"]["allowed"] && ((string)unreachable["preview"]["label"] ?? "").Contains("no route")
-                    && (int)unreachable["commit"]["refused"] == 1 && (int)unreachable["moveOrders"] == 0 && (bool)unreachable["movementUnchanged"] && (float)unreachable["moved"] < 0.05f
-                    && (bool)unreachable["heightUnchanged"], unreachable);
-            }
-            else
-            {
-                RestoreNavmesh(terrain);
-                Check(unreachableName, false, unreachable);
-            }
 
             const string name = "aim combat: an order to a point behind a gap in the navmesh was walked as its route's segments, along the previewed route, and climbed on arrival within the quote";
             var around = new JObject();

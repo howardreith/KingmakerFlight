@@ -1920,7 +1920,6 @@ $script:RequiredChecks = @{
         'aim edges: a point pinned 80 px under the screen''s top edge still reached 9.0 m' = 1
         'aim route: a point the game''s pathfinder cannot reach from A was shown and refused as no route' = 1
         'aim route: out of combat, orders along routes with several points arrived at their points along the previewed routes' = 1
-        'aim combat: a point the pathfinder cannot reach was shown and refused as no route in turn-based combat' = 1
         'aim combat: an order to a point behind a gap in the navmesh was walked as its route''s segments' = 1
         'aim: every gesture frame was an injected read of the product''s own input' = 1
     }
