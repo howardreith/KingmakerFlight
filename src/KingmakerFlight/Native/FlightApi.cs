@@ -306,6 +306,19 @@ namespace KingmakerFlight.Native
 
         public static int AimOrdersRefused => FlightAim.OrdersRefused;
 
+        /// <summary>Pointer ticks the gesture held back (the game's world clicks did not run on those frames).</summary>
+        public static int AimPointerTicksHeld => FlightAim.PointerTicksHeld;
+
+        /// <summary>Whether the preview's lines are drawn now.</summary>
+        public static bool AimPreviewDrawn => FlightAim.PreviewDrawn;
+
+        /// <summary>The preview's route and the last committed move's route, as x,y,z triples.</summary>
+        public static float[] AimPreviewRoute => Flatten(FlightAim.PreviewRoute);
+
+        public static float[] AimLastCommittedRoute => Flatten(FlightAim.LastCommittedRoute);
+
+        private static float[] Flatten(Vector3[] points) => points == null ? null : System.Linq.Enumerable.ToArray(System.Linq.Enumerable.SelectMany(points, p => new[] { p.x, p.y, p.z }));
+
         /// <summary>Whether Flight holds the unit airborne now.</summary>
         internal static bool IsHeldAirborne(UnitEntityData unit) => unit != null && (Controller?.IsAirborne(unit.UniqueId) ?? false);
 

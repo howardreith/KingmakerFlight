@@ -31,6 +31,7 @@ namespace KingmakerFlight.Tests
             AimQuote five = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 5f);
             Assert.Equal(6f, five.CostMetres, "route plus the climb");
             Assert.True(!five.Allowed && five.Refusal.Contains("not enough movement left"), "5 m left: refused before either leg: " + five.Refusal);
+            Assert.True(!AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 5.995f).Allowed, "no slack: 5.995 m does not cover 6 m");
             AimQuote six = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 6f);
             Assert.True(six.Allowed, "6 m left: allowed");
             Assert.Equal(AimSequence.ClimbThenMove, six.Sequence, "the climb first, then the move");

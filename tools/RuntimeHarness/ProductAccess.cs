@@ -304,6 +304,14 @@ namespace KingmakerFlight.RuntimeHarness
 
         public int AimOrdersRefused => (int)api.GetProperty("AimOrdersRefused").GetValue(null, null);
 
+        public int AimPointerTicksHeld => (int)api.GetProperty("AimPointerTicksHeld").GetValue(null, null);
+
+        public bool AimPreviewDrawn => (bool)api.GetProperty("AimPreviewDrawn").GetValue(null, null);
+
+        public float[] AimPreviewRoute => (float[])api.GetProperty("AimPreviewRoute").GetValue(null, null);
+
+        public float[] AimLastCommittedRoute => (float[])api.GetProperty("AimLastCommittedRoute").GetValue(null, null);
+
         /// <summary>Whether the product offers its own source diagnosis (absent before S05-1).</summary>
         public bool HasSourceDiagnosis => api.GetMethod("SourceDiagnosis", BindingFlags.Public | BindingFlags.Static) != null;
 

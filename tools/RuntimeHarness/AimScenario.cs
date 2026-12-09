@@ -46,14 +46,17 @@ namespace KingmakerFlight.RuntimeHarness
             StartInjector();
             yield return Seconds(2.5f);
             var setup = new JObject { ["aimReady"] = product.AimReady, ["aimStatus"] = product.AimStatus, ["takeoff"] = record["takeoff"], ["measuredAt3"] = ReachedStep(a, 3f) };
+            setup["expectedGraph"] = ExpectedGraph(setup);
             record["setup"] = setup;
-            Check("aim setup: the mouse aim is installed and A is airborne at 3.0 m on its Wings", product.AimReady && takeoff != null && takeoff.Accepted && (bool)setup["measuredAt3"], setup);
+            Check("aim setup: the mouse aim is installed and A is airborne at 3.0 m on its Wings, on the stack the launcher staged",
+                product.AimReady && takeoff != null && takeoff.Accepted && (bool)setup["measuredAt3"] && (string)setup["expectedGraph"] != null, setup);
             if (!(bool)setup["measuredAt3"]) yield break;
 
             Vector3 forward = a.View.transform.forward;
             forward.y = 0f;
             forward.Normalize();
             int injectedBefore = product.AimInjectedFrames;
+            int gameFramesBefore = product.AimGameFrames;
 
             // 1. Climb with a move: aim 4 m ahead, raise the target to 5 m, click.
             Vector3 p1 = ObstacleAnalyzer.GetNearestNode(a.Position + forward * 4f).clampedPosition;
@@ -64,11 +67,25 @@ namespace KingmakerFlight.RuntimeHarness
             Check("aim: Shift on a point 4 m ahead and the mouse raised 2 steps show the native route, a 5.0 m target and a free order",
                 (bool)climb["preview"]["active"] && (float?)climb["preview"]["target"] == 5f && ((float?)climb["preview"]["routeMetres"] ?? 0f) > 2.5f
                 && (string)climb["preview"]["sequence"] == "ClimbThenMove" && (bool)climb["preview"]["allowed"] && ((string)climb["preview"]["label"] ?? "").Contains("free out of combat"), climb);
+            float[] previewRoute = product.AimPreviewRoute;
+            int ticksHeldBefore = product.AimPointerTicksHeld;
             yield return CommitAim(a, p1, 53f, climb);
-            yield return WaitArrived(a, p1, 15f);
+            climb["pointerTicksHeldDuringClick"] = product.AimPointerTicksHeld - ticksHeldBefore;
+            var track = new List<Vector3>();
+            for (float w = 0f; w < 15f && !((a.Position - p1).To2D().magnitude <= 0.6f && !a.View.MovementAgent.IsReallyMoving); w += 0.1f)
+            {
+                track.Add(a.Position);
+                yield return Seconds(0.1f);
+            }
+
+            yield return Seconds(1f);
+            climb["moveOrders"] = MoveOrderCounter.Count - (int)climb["commit"]["ordersBefore"];
             climb["arrived"] = Arrival(a, p1, 5f);
-            Check("aim: one click climbed A to 5.0 m and moved it along the route to the previewed point, with one native move order and the game's pointer held",
-                (bool)climb["arrived"]["atPoint"] && (bool)climb["arrived"]["atHeight"] && (int)climb["moveOrders"] == 1 && (bool)climb["capturedAtClick"], climb);
+            climb["committedRouteMatchesPreview"] = SameRoute(previewRoute, product.AimLastCommittedRoute);
+            climb["maxDeviationFromPreviewRoute"] = MaxDeviation(track, previewRoute);
+            Check("aim: one click climbed A to 5.0 m and moved it along the previewed route to the previewed point, with one native move order and the game's pointer held",
+                (bool)climb["arrived"]["atPoint"] && (bool)climb["arrived"]["atHeight"] && (int)climb["moveOrders"] == 1 && (bool)climb["capturedAtClick"]
+                && (int)climb["pointerTicksHeldDuringClick"] > 0 && (bool)climb["committedRouteMatchesPreview"] && (float)climb["maxDeviationFromPreviewRoute"] <= 0.6f, climb);
 
             // 2. Move with a descent: aim back at the start, lower the target to 3 m.
             Vector3 p0 = ObstacleAnalyzer.GetNearestNode(p1 - forward * 4f).clampedPosition;
@@ -174,6 +191,32 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             yield return Seconds(1f);
             float speed = a.CurrentSpeedMps;
+            // A budget changed after the preview: a destination about 2 m short of the movement left with a 1-step climb is
+            // allowed; a descent of 1 m by the keys' command then spends 1 m and makes the same aim 2 m of height, so the
+            // click must refuse it with the live budget (nothing moves).
+            float startMetres = turn.GetRemainingTime() * speed;
+            var changed = new JObject { ["remainingMetres"] = startMetres };
+            combat["budgetChanged"] = changed;
+            Vector3 pb = ObstacleAnalyzer.GetNearestNode(a.Position + forward * Mathf.Clamp(startMetres - 2f, 2f, 15f)).clampedPosition;
+            yield return AimTo(a, pb, 13f, changed, "allowedPreview");
+            changed["descend"] = product.Command(a, "descend");
+            yield return Frames(12);
+            changed["afterSpend"] = new JObject
+            {
+                ["allowed"] = product.AimAllowed, ["label"] = product.AimLabel, ["active"] = product.AimActive, ["remainingMetres"] = turn.GetRemainingTime() * speed,
+            };
+            Vector3 beforeChanged = a.Position;
+            float remainingBeforeClick = turn.GetRemainingTime();
+            yield return CommitAim(a, pb, 13f, changed, "commit");
+            yield return Seconds(1f);
+            changed["moved"] = (a.Position - beforeChanged).To2D().magnitude;
+            changed["remainingAfterClick"] = turn.GetRemainingTime() * speed;
+            Check("aim combat: a plan allowed in its preview and refused at the click after the movement left changed (the click reads the live budget; nothing moved or was spent)",
+                (bool)changed["allowedPreview"]["allowed"] && (bool?)changed["afterSpend"]["allowed"] == false && (int)changed["commit"]["refused"] == 1
+                && (int)changed["commit"]["moveOrders"] == 0 && (float)changed["moved"] < 0.05f && turn.GetRemainingTime() == remainingBeforeClick, changed);
+            // Back to 3 m for the next plans.
+            product.Command(a, "ascend");
+            yield return Seconds(1f);
             float remainingMetres = turn.GetRemainingTime() * speed;
             combat["remainingMetres"] = remainingMetres;
             // A destination about 3.5 m short of the movement left: the 6-step climb then exceeds it, a 1-step climb does not.
@@ -223,7 +266,9 @@ namespace KingmakerFlight.RuntimeHarness
 
             record["injectedFrames"] = product.AimInjectedFrames - injectedBefore;
             record["gameFrames"] = product.AimGameFrames;
-            Check("aim: every gesture frame was an injected read of the product's own input (no physical mouse in this run)", product.AimInjectedFrames - injectedBefore > 50, record["injectedFrames"]);
+            record["fallbackGameFrames"] = product.AimGameFrames - gameFramesBefore;
+            Check("aim: every gesture frame was an injected read of the product's own input (no physical mouse in this run, no fallback read)",
+                product.AimInjectedFrames - injectedBefore > 50 && product.AimGameFrames - gameFramesBefore == 0, record);
         }
 
         /// <summary>
@@ -315,11 +360,42 @@ namespace KingmakerFlight.RuntimeHarness
             into[label] = new JObject
             {
                 ["committed"] = product.AimOrdersCommitted - committed, ["refused"] = product.AimOrdersRefused - refused, ["lastOrder"] = product.AimLastOrder,
-                ["capturedAtClick"] = captured && capturedAfter,
+                ["capturedAtClick"] = captured && capturedAfter, ["ordersBefore"] = orders,
             };
             yield return Seconds(0.3f);
             ((JObject)into[label])["moveOrders"] = MoveOrderCounter.Count - orders;
             into["moveOrders"] = MoveOrderCounter.Count - orders;
+        }
+
+        private static bool SameRoute(float[] a, float[] b)
+        {
+            if (a == null || b == null || a.Length != b.Length || a.Length < 6) return false;
+            for (int i = 0; i < a.Length; i++) if (Math.Abs(a[i] - b[i]) > 0.001f) return false;
+            return true;
+        }
+
+        /// <summary>The largest horizontal distance of a sampled track from the route polyline (x,y,z triples).</summary>
+        private static float MaxDeviation(List<Vector3> track, float[] route)
+        {
+            if (route == null || route.Length < 6 || track.Count == 0) return float.MaxValue;
+            float worst = 0f;
+            foreach (Vector3 p in track)
+            {
+                float best = float.MaxValue;
+                for (int i = 0; i + 5 < route.Length; i += 3)
+                {
+                    var a = new Vector2(route[i], route[i + 2]);
+                    var b = new Vector2(route[i + 3], route[i + 5]);
+                    var q = new Vector2(p.x, p.z);
+                    Vector2 ab = b - a;
+                    float t = ab.sqrMagnitude < 1e-6f ? 0f : Mathf.Clamp01(Vector2.Dot(q - a, ab) / ab.sqrMagnitude);
+                    best = Math.Min(best, (a + ab * t - q).magnitude);
+                }
+
+                worst = Math.Max(worst, best);
+            }
+
+            return worst;
         }
 
         private static IEnumerator WaitArrived(UnitEntityData unit, Vector3 point, float timeout)

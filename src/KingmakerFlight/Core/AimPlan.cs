@@ -116,7 +116,7 @@ namespace KingmakerFlight.Core
             else if (routeProblem != null) quote.Refusal = routeProblem;
             else if (quote.Sequence == AimSequence.VerticalOnly && quote.VerticalMetres == 0f) quote.Refusal = "nothing to do: that is where the character is";
             else if (mode == CombatMode.TurnBased && !ownTurn) quote.Refusal = "it is not this character's turn";
-            else if (quote.Charged && quote.CostMetres > quote.RemainingMetres + 0.01f)
+            else if (quote.Charged && quote.CostMetres > quote.RemainingMetres)
                 quote.Refusal = "not enough movement left: " + FlightPanelText.Feet(quote.CostMetres) + " needed, " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
             return quote;
         }
