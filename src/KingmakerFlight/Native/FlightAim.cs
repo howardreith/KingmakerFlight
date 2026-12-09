@@ -525,6 +525,8 @@ namespace KingmakerFlight.Native
             public bool Reissued;
             public bool Started;
             public int Reruns;
+            public bool Segmented;
+            public int SegmentIndex = 1;
             public string Sequence = "MoveThenDescend";
         }
 
@@ -624,7 +626,9 @@ namespace KingmakerFlight.Native
                     leg = NewLeg(unit, false, route, destination, target);
                     leg.WatchFrom = unit.Position;
                     leg.WatchUntil = Time.realtimeSinceStartup + 0.3f;
-                    leg.Move = MoveCommand(unit, route, destination);
+                    leg.Segmented = FlightInput.CurrentCombatMode() == CombatMode.TurnBased && route != null && route.Count >= 2;
+                    LastCommittedRoute = route?.ToArray();
+                    leg.Move = IssueMove(leg);
                     leg.Sequence = quote.Sequence.ToString();
                     outcome = "moving, then " + (quote.Sequence == AimSequence.MoveThenClimb ? "climbing" : "descending") + " to " + target.ToString("0.0") + " m.";
                     break;
@@ -639,7 +643,9 @@ namespace KingmakerFlight.Native
                         leg.WatchFrom = unit.Position;
                         leg.WatchUntil = Time.realtimeSinceStartup + 0.3f;
                         leg.Sequence = "MoveOnly";
-                        leg.Move = MoveCommand(unit, route, destination);
+                        leg.Segmented = route != null && route.Count >= 2;
+                        LastCommittedRoute = route?.ToArray();
+                        leg.Move = IssueMove(leg);
                     }
                     else
                     {
@@ -660,6 +666,28 @@ namespace KingmakerFlight.Native
             Unit = unit, IsMove = isMove, Route = route, Destination = destination, Target = target,
             FlightSerial = FlightApi.FlightSerialOf(unit), Turn = CurrentTurn(),
         };
+
+        // Turn-based combat walks the route as two-point forced segments, from the unit to each next waypoint in turn: the
+        // only shape a turn-based move has been seen to start in (the harness's walks), while Flight's multi-point orders
+        // stayed queued (runs 20261209T013856Z-022323Z). Each segment is charged natively; together they are the route.
+        private static UnitMoveTo SegmentCommand(UnitEntityData unit, Vector3 waypoint)
+        {
+            var move = new UnitMoveTo(waypoint, 0.3f) { ForcedPath = new ForcedPath(new List<Vector3> { unit.Position, waypoint }) };
+            LastSubmittedPath = new[] { unit.Position, waypoint };
+            unit.Commands.Run(move);
+            lastMove = move;
+            lastMoveUnit = unit;
+            lastMoveStart = unit.Position;
+            return move;
+        }
+
+        /// <summary>Orders the leg's current move: its next segment in turn-based combat, else the whole forced route.</summary>
+        private static UnitMoveTo IssueMove(PendingLeg pending)
+        {
+            if (pending.Segmented && pending.Route != null && pending.SegmentIndex < pending.Route.Count)
+                return SegmentCommand(pending.Unit, pending.Route[pending.SegmentIndex]);
+            return MoveCommand(pending.Unit, pending.Route, pending.Destination);
+        }
 
         // The native move order on the previewed route: the game moves the unit along it at its carrier height and, in
         // turn-based combat, charges the distance walked.
@@ -766,7 +794,7 @@ namespace KingmakerFlight.Native
                 if (!pending.Started && pending.Reruns < 2 && Time.realtimeSinceStartup >= pending.WatchUntil && onlyOurs)
                 {
                     pending.Reruns++;
-                    pending.Move = MoveCommand(pending.Unit, pending.Route, pending.Destination);
+                    pending.Move = IssueMove(pending);
                     pending.WatchUntil = Time.realtimeSinceStartup + 0.3f;
                     pending.StillFrames = 0;
                     return;
@@ -779,12 +807,27 @@ namespace KingmakerFlight.Native
             // order (runs 20261209T000728Z and 002230Z: an airborne forced-path move that arrived within millimetres never
             // reported itself finished).
             UnitCommand.ResultType moveResult = pending.Move?.Result ?? UnitCommand.ResultType.Fail;
-            float off = pending.Unit == null ? float.MaxValue : (pending.Unit.Position - pending.Destination).To2D().magnitude;
+            Vector3 segmentEnd = pending.Segmented && pending.Route != null && pending.SegmentIndex < pending.Route.Count ? pending.Route[pending.SegmentIndex] : pending.Destination;
+            float off = pending.Unit == null ? float.MaxValue : (pending.Unit.Position - segmentEnd).To2D().magnitude;
             bool moving = pending.Unit?.View?.MovementAgent != null && pending.Unit.View.MovementAgent.IsReallyMoving;
             pending.StillFrames = moving ? 0 : pending.StillFrames + 1;
             bool finished = pending.Move == null || pending.Move.IsFinished;
             LegState = "move finished=" + finished + " result=" + moveResult + " moving=" + moving + " still=" + pending.StillFrames + " off=" + off.ToString("0.000");
             if (sameFlight && !finished && pending.StillFrames < 10) return;
+            // A segment that arrived (within 0.15 m, nothing else run since) is followed by the next one.
+            bool segmentReplaced = pending.Unit != null && pending.Unit.Commands.Raw.Any(c => c != null && !ReferenceEquals(c, pending.Move) && !c.IsFinished);
+            if (sameFlight && pending.Segmented && pending.Route != null && pending.SegmentIndex < pending.Route.Count - 1 && off <= 0.15f && !segmentReplaced)
+            {
+                pending.SegmentIndex++;
+                pending.Started = false;
+                pending.Reruns = 0;
+                pending.StillFrames = 0;
+                pending.WatchFrom = pending.Unit.Position;
+                pending.WatchUntil = Time.realtimeSinceStartup + 0.3f;
+                pending.Move = IssueMove(pending);
+                return;
+            }
+
             leg = null;
             // Arrived: the move ended within 0.3 m of its point. The result code cannot tell (runs 20261209T002854Z and
             // 003049Z: the game ends an airborne forced-path move that arrived 4 cm from its point with Interrupt), so a
