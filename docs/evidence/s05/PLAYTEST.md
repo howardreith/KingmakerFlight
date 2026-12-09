@@ -20,6 +20,12 @@ area. If you use Tenebrous Depths, note the floor and scene.
 5. Repeat 2 and 3 with B.
 6. Press on A's Wings icon, keep the button down, select B (keyboard or portrait), release: nothing happens, and the
    message says the selection changed.
+
+   Held press, same character:
+   - A on the ground: press on the icon and keep the button down, press **Page Up** (A takes off), release. A stays in
+     the air, and the message says what the button would do changed while it was held.
+   - A flying at 3 m: press and hold, press Page Up (A climbs to 4 m), release. A stays at 4 m, same message.
+   - Click the icon again normally: A lands.
 7. In a turn-based encounter on A's turn, take off from the icon (hover first: the cost is shown). Walk until less than
    10 ft of movement is left, then hover and click the icon to land: refused with "not enough movement left", the icon
    stays lit, A stays up and the movement is unchanged. On A's next turn, land from the icon: it spends the shown cost.
@@ -34,7 +40,22 @@ With A flying:
 3. Point at the spot under A itself, hold Shift and move up: only the height changes.
 4. In a turn-based encounter on A's turn: plan a long move with a big climb until the label turns **red** ("not enough
    movement left"); click: refused, nothing moves. Lower the plan until it is green and click: A arrives and the movement
-   spent equals the label's cost.
+   spent is the label's cost or a little under it (never over).
+5. **Screen edges.** Pin a point with the pointer near the top of the screen, move the pointer up to the edge and keep
+   pushing: the height keeps rising to 9 m, the ring stays on the point, and the label stays readable. Note whether the
+   camera scrolls while you push, and whether that gets in the way. Repeat near the bottom edge, down to 0.5 m.
+6. **Around an obstacle.** Pin a point behind a rock, tree or wall so the green route bends. Out of combat, and again in
+   a turn-based encounter: A follows the shown route around it, corner by corner, and the label's cost holds. Note any
+   pause at the corners, and whether the route lines are hidden by foliage.
+7. **Stop and newer orders.** For each of these, nothing more of the flight order should happen afterwards:
+   - order a climb with a move, and press the game's **Stop** at once, before A starts moving: A stays put at the new
+     height;
+   - order a climb with a move, and at once right-click or click an ordinary ground move elsewhere: A goes there
+     instead;
+   - order a move with a descent, and press Stop just as A reaches the point: A does not descend;
+   - the same three with **Hold**.
+8. **One order at a time.** While A is still flying an order, hold Shift on another point: the label is red ("the
+   previous flight order is still being carried out") until A arrives, then turns green.
 
 ## 3. Cancel, refuse, recover, ordinary input
 
@@ -46,6 +67,9 @@ With A flying:
    character selected, the game's own Shift behaviour is unchanged.
 4. While holding Shift over the action bar or a panel, then moving onto the floor: no plan starts until Shift is pressed
    again over the floor.
+5. **Windows and dialogue.** With a preview showing, open the inventory (keep Shift down): the preview disappears, and
+   it does not come back when the window closes until Shift is pressed again. Click to fly and open the inventory in the
+   same instant: A does not fly afterwards. With Shift held, start a dialogue or open the menu: no preview there.
 
 ## 4. Physical input regression (from Sprint 04)
 

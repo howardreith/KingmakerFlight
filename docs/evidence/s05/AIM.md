@@ -6,12 +6,14 @@ With a flying party character selected:
 
 1. **Pin the point.** Hold **Shift** over the floor: the game's own pointer position, snapped to the navmesh, is pinned.
 2. **Set the height.** Move the mouse up or down: the target changes in whole metres, after a 12 px dead zone, at 40 px
-   per metre, between 0.5 m and 9 m. Ground level is never a target.
+   per metre, between 0.5 m and 9 m. Ground level is never a target. The pointer's motion accumulates, and it keeps
+   going (80 px a second, two metres) while the pointer is pushed against the screen's top or bottom edge, so a point
+   pinned near an edge still reaches every height.
 3. **Read the preview.** It shows:
    - the character's own route from its movement agent, in green;
    - a ring at the pinned point;
    - a vertical line up to the endpoint;
-   - a label with the height and the cost, or the refusal in red.
+   - a label with the height and the cost, or the refusal in red. The label is kept on screen.
 4. **Fly or cancel.** A left click while Shift is held commits one order. Releasing Shift or pressing Esc cancels.
 
 **How the order is carried out.** The order runs as previewed:
@@ -20,59 +22,159 @@ With a flying party character selected:
 - a descent after the move;
 - pointing at the character's own spot changes only the height.
 
-Height changes use the panel's command path. Moves are native forced paths. In turn-based combat they are walked as
-two-point segments, each charged natively. At the click, the route is searched again and the movement left is read
-again.
+Height changes use the panel's command path. Moves are native forced paths, walked as two-point segments in and out of
+combat, each next one ordered on arrival at its waypoint. In turn-based combat each segment is charged natively. At the
+click, the route is searched again and must match the one shown piece for piece, and the movement left is read again.
+
+**Whose order it is.** The order is the player's current instruction only until something else is asked of the
+character. The game's Stop or Hold, any interruption of its commands, or any command Flight did not issue ends it there:
+no later move, no next segment, no height change on arrival.
+
+**One order at a time.** While a character's order is still being carried out, a new one for that character is shown
+red and refused, in the preview as at the click. Another flyer can be ordered meanwhile.
+
+**Only in ordinary play.** The gesture, the preview, a click waiting for its route and every later step need the game's
+normal or paused play, as the keys and the panel do.
 
 **The game's clicks.** While Shift is held with an eligible flyer, the game's pointer does not tick, so no click issues a
 ground order.
 
 ## Native evidence
 
-Runs `20261209T042835Z-s05-aim-open` (Flight alone) and `20261209T043025Z-s05-aim-open` (with Call of the Wild
-1.14.4c-2.1) passed every check, on build `132eb09`, DLL `185f91a3…`. Figures below are from `042835Z`.
+**Status.** The runs below are on build `db82344`. The branch head `c626dbb` adds four fixes from an independent review
+that have passed the offline gate and have not been run natively yet:
+- a point outside the flyer's connected navmesh region is refused as "no route", whatever the route search returns;
+- a Stop or a newer order ends a click that is still waiting for its route;
+- a climb or descent on arrival is made only from the height the order was given at;
+- a held Wings press whose button is rebound to another ability triggers nothing (S05-2).
 
-After review rounds 4 and 5, the final build `e152bba` (DLL `f0717b8c…`) passed every check again:
-- `20261209T052804Z` (alone) and `053003Z` (with Call of the Wild);
-- the turn-based budget set to exactly the quote (6.001 m at the click) and spent once (5.83 m and 5.86 m);
-- A held 5.0 m throughout the descent move until arrival;
-- each cancel came after a drawn preview.
+This section is updated when those runs are in.
 
-This build is the combined candidate: it carries S05-1 and S05-2 as well. On it, `s05-source-stack` (`053255Z`,
-`053427Z`) and `s05-toolbar-open` (`053644Z`, `053843Z`) also passed on both stacks.
+Runs `20261209T143718Z-s05-aim-open` (Flight alone) and `20261209T143105Z-s05-aim-open` (with Call of the Wild
+1.14.4c-2.1) passed all 26 checks, on build `db82344`, DLL `d22ce8c0…`. Figures below are from `143718Z`; the other
+run's are given where they differ.
+
+This build is the combined candidate: it carries S05-1 and S05-2 as well. On it, `s05-source-stack` (`144021Z`,
+`144211Z`, 13 of 13) and `s05-toolbar-open` (`144434Z`, `144703Z`, 18 of 18) also passed on both stacks.
+
+### The gesture and the order
 
 | Step | Observed |
 |---|---|
 | Preview | Shift on a point 4 m ahead, mouse up 2 steps: a 4.0 m native route, target 5.0 m, climb-then-move, "5.0 m · free out of combat" (`aim-a01-preview-climb-move.png`) |
-| Climb and move | One click: A climbed to a measured 5.0 m and arrived 0.01 m from the point. The flown track stayed within a micrometre of the previewed route, with one native move order. The game's pointer was held on the click frames |
-| Move and descend | Arrived 0.04 m from the point, then descended to 3.0 m |
+| Climb and move | One click: A climbed to a measured 5.0 m and arrived at the point along the previewed route, with one native move order. The game's pointer was held on the click frames |
+| Move and descend | Arrived, then descended to 3.0 m; A held 5.0 m until arrival. The game reported this ordinary arrival as `Interrupt` (moved 3.92 m, 0.04 m left), and nothing else had been asked of A |
 | Vertical only | Shift on A's own ground point, mouse up 3 steps: the height alone changed, to 6.0 m, with no move order |
-| Cancel | Releasing Shift, and Esc, each cleared the preview: no event, no order, no movement, height 3.0 m |
-| Interruption | A move with a descent, interrupted after 0.83 m of motion: the descent was skipped ("the move was interrupted"), and A stayed at 5.0 m |
-| The owner's example, turn-based | A 4.0 m route and a climb from 3 m to 5 m quote 6.0 m (19.7 ft). With a metre less left (16.4 ft) it was shown red and refused before either leg, with height and movement unchanged (`aim-a02-preview-refused.png`). With the quote left it arrived at the point at 5.0 m and spent 5.86 m once (the quote was 6.0 m; the walked segment was a few cm short of the route length) |
-| Budget changed after the preview | On A's next turn, a 1 m climb shown allowed; the turn's movement then debited to 0.5 m; the click on the next frame refused it, with height and movement unchanged |
-| Input | 1,523 gesture frames read from injected input, 0 from the game's input |
+| Cancel | Releasing Shift, and Esc, each cleared a drawn preview: no event, no order, no movement, height 3.0 m |
+| Input | 12,440 gesture frames read from injected input, 0 from the game's input |
 
-**Input tier.** The product's own per-frame read of Shift, the pointer, the left button and Esc, replaced by the harness
-each frame, with the world point under the pointer given as the game's pointer would give it. No physical mouse.
+### Owner review, finding 2: whose order it is
+
+The game's Stop here is the selection manager's own Stop, the call the Stop button makes.
+
+| Case | Observed |
+|---|---|
+| Stop before the move after a climb | A climb with a move was committed; Stop was pressed before the move was ordered. No move was ever ordered, A did not move, and the climb to 5.0 m stood: "the order was stopped; the move was not made (the climb stands)" |
+| A newer order in that window | The same order, then an ordinary move order elsewhere. Flight ordered no move to its own target; A followed the newer order and ended 6.5 m from Flight's target (4.0 m at the start): "the order was replaced by a newer order" |
+| Stop inside the arrival tolerance | A move with a descent; Stop was pressed while A was still moving, 0.148 m from its point (0.141 m with Call of the Wild). A ended 0.13 m from the point, and the descent was not made: "the order was stopped; the descent was not made" |
+| Commands interrupted early in a move | A move with a descent, its commands interrupted after 0.7 m: "the order was stopped; the descent was not made", and A stayed at 5.0 m |
+| The game stopping the character itself | One out-of-combat flight on a straight 11 m route ended 4.2 m short each run: the area's own scripted control lock interrupted the character's commands there (the cutscene command that locks controls). Flight ended the order: "the order was stopped; the rest of the move was not made" |
+
+### Owner review, finding 3: only in ordinary play
+
+The window is the game's own inventory window, opened by the event its hotkey raises. It puts the game in its
+full-screen interface mode.
+
+| Case | Observed |
+|---|---|
+| The window opened while the preview was shown | The preview was cleared ("flight order cancelled: the game left ordinary play"), the pointer was no longer held, and nothing was ordered |
+| Shift pressed while the window was open, and kept down through its closing | No preview and no hold on the pointer, in the window or after it. Pressed again afterwards, the gesture worked |
+| The window opened while a click waited for its route (turn-based combat) | The click's route search was pending when the window opened. The order was never carried out: nothing ordered, nothing spent, height and place unchanged |
+| The interface under the pointer | Shift pressed over the interface started nothing. A click over the interface during an aim committed nothing, and the aim stayed |
+
+### Owner review, finding 4: the screen's edges
+
+Screen 1600 × 900.
+
+| Case | Observed |
+|---|---|
+| Pinned 80 px under the top edge, at 3 m | The pointer's own travel (79 px) is worth 5 m; the first reading, a sixth of a second after reaching the edge, was 5 m (6 m with Call of the Wild). Held against the edge for 1.1 to 1.5 s, the target reached 9.0 m. The pin had not moved, the label was wholly on screen, and the order arrived at the point at a measured 9.0 m (`aim-a03-edge-top-9m.png`) |
+| Pinned 60 px over the bottom edge, at 9 m | The pointer's own travel gave 7 m. Held against the edge for 2.5 to 3 s, the target reached 0.5 m. The pin had not moved, the label was on screen, and the order arrived at the point at a measured 0.5 m |
+
+### Owner review, finding 5: a busy character
+
+Covered offline (the quote carries the refusal, so the label shows it) and by the product's own state in the runs: an
+order refused as busy is refused the same way in the preview and at the click. It was seen natively in a discarded run
+(`20261209T142357Z`), where a new order during another's move showed "refused: the previous flight order is still being
+carried out; wait for it, or stop the character first" in the preview and was refused at the click. There is no
+dedicated native check for it.
+
+### Routes: several points, around an obstacle, and no route
+
+The area's navmesh was surveyed in the run: one walkable region (913 triangles) with nine gaps along 24 rays within
+45 m, six of them with a route around.
+
+| Case | Observed |
+|---|---|
+| Out of combat, routes with several points | A flew a 3-point route of 12.8 m (2 segments), then a 5-point route of 7.3 m around a natural gap in the navmesh and back (4 segments each way). Each arrived within 0.05 m of its point. The flown track stayed within 0.08 m, 0.24 m and 0.35 m of the previewed route (0.33 m at most with Call of the Wild); out of combat the character rounds its corners a little |
+| Turn-based combat, around the gap | From 4 m back, the owner's example brought A to the point before the gap. On the next turn, an order to the point behind it: a 4-point route of 5.28 m and a climb from 5 m to 6 m, quoted 6.28 m with exactly that left. It was walked as 3 segments on the previewed route (deviation under a millimetre), A held 5.0 m until arrival, arrived on the point and climbed to 6.0 m (`aim-a04-route-around-obstacle.png`; the route lines are hidden under the tree canopy there, the label shows) |
+| No route, then a valid order (out of combat) | A point 8.3 m away that the pathfinder could not reach was shown "5.0 m · refused: no route to that point" (`aim-a05-no-route.png`); the click was refused with nothing ordered, moved or changed. The next order, to a reachable point, was carried out. **Test setup:** the area's navmesh is one connected region, so the harness cut that point's navmesh triangle off from its three neighbours (links removed through the pathfinder's own work queue, regions flood-filled: region 2 against the flyer's 1) and put the links back afterwards |
+
+### Movement spent against the quote
+
+The quote is the most an order spends. The height change is charged in full; the walk is charged as walked, and the
+game stops a move a little short of its point.
+
+| Order (turn-based) | Quote | Left at the click | Spent, Flight alone | Spent, with Call of the Wild |
+|---|---|---|---|---|
+| The owner's example: 4.0 m route, climb 3 m to 5 m | 6.00 m | 6.001 m | 5.95 m | 5.97 m |
+| Around the gap: 5.28 m (5.30 m) route, climb 5 m to 6 m | 6.28 m (6.30 m) | 6.281 m | 6.15 m | 6.19 m |
+
+With a metre less than the quote, the owner's example was shown red and refused before either leg, with height and
+movement unchanged (`aim-a02-preview-refused.png`). Earlier runs of the same example spent 5.83 m and 5.86 m. The
+harness requires the spend to be no more than the quote and within 0.2 m under it per segment.
+
+A plan allowed in its preview was refused at the click after the turn's movement was debited in between.
+
+**Input tier.** The product's own per-frame read of Shift, the pointer, the left button, Esc and whether the pointer is
+over the interface, replaced by the harness each frame, with the world point under the pointer given as the game's
+pointer would give it. No physical mouse.
 
 The turn-based figures used the engine's own movement cooldown as test setup, to set the movement left exactly.
 
 ## Native findings on the way
 
-These are runs `20261208T234818Z` to `20261209T042129Z`:
+Runs `20261208T234818Z` to `20261209T042129Z`:
 
 - Frames without injected input fell back to the game's input, so the harness now supplies input every frame.
 - The game ends an arrived airborne forced-path move with `Interrupt`. Arrival is judged by distance (within 0.15 m,
-  nothing newer).
+  nothing newer, nothing else asked of the character).
 - In turn-based combat:
   - route searches complete without the agent's callback, so the search is read back after 5 frames;
   - a blocking path wait broke later searches;
-  - multi-point forced moves ordered by Flight never started. The game's own ground order did not follow the route, and
-    two-point forced segments do start, so the route is walked in segments;
+  - multi-point forced moves ordered by Flight never started, and two-point forced segments do, so the route is walked
+    in segments;
   - the game briefly reads as out of turn-based mode right after a move, so the climb waits for the mode.
 
+Runs `20261209T134026Z` to `142357Z`, for the owner review:
+
+- **A walkable route refused as blocked.** A straight-line trace of each route piece along the navmesh, added after
+  review round 5, refused a 34 m route the pathfinder had just found again ("the route is blocked now", run `135112Z`).
+  The trace is gone. The click's fresh search must now match the shown route in step: every 0.25 m along, the two are
+  within 0.4 m of each other, with the same end, length and course as before.
+- **A wrong first diagnosis.** A flight that ended 4 m short of its point was first read as a multi-point move failing
+  at a corner. It was a straight route, ended by the area's own scripted control lock (above). Routes are walked in
+  segments out of combat all the same, so one mechanism carries every order.
+- **Turn-based route search.** In turn-based combat the game's route search drew a straight route to a navmesh triangle
+  whose neighbours were flagged unwalkable, and to one whose links were removed. A point unreachable in turn-based
+  combat could therefore not be set up in this area.
+- **One crash outside Flight.** Run `20261209T143026Z` crashed while loading the save, inside the game's own
+  achievements library, before any scenario step. The next run on the same build loaded normally.
+
 ## Review
+
+Owner review, 2026-12-09: four medium findings on this PR, answered in `f97b5c2` (2 to 5) and `b1f5c5f` (routes), with
+the native cases above.
 
 Codex, read-only and confined to the worktree:
 
@@ -86,15 +188,21 @@ Codex, read-only and confined to the worktree:
 
 ## Limits
 
-- **Stops near a point.** A move that stops within 0.15 m of a waypoint or of its point counts as arriving there. The
-  next segment, or the height change, then follows from that spot.
-- **No physical mouse.** The Shift gesture, the drawn line's readability and the camera behaviour need the owner's
-  check.
+- **No physical mouse.** The Shift gesture, pushing against a real screen edge, the drawn line's readability and the
+  camera behaviour need the owner's check. With the game's edge scrolling on, the camera may scroll while the pointer
+  is held against an edge; the pinned point does not move.
+- **Stop and Hold.** Stop was exercised through the selection manager's own Stop. Hold, and the physical button or key,
+  were not.
+- **Other interface modes.** The inventory window was exercised. Dialogue, the menu and cutscenes use the same guard
+  and were not exercised, except the area's scripted control lock, which ended an order.
+- **No route in turn-based combat.** Not set up natively (see above). The refusal is the same code path as out of
+  combat.
+- **No natural unreachable point.** The out-of-combat case needed test setup in this area.
+- **Stops near a point.** A move that ends on its own within 0.15 m of a waypoint or of its point counts as arriving
+  there. A stop the player asks for never does.
+- **Busy.** A new aimed order for a character whose order is still being carried out is refused, not substituted. Any
+  ordinary order, or Stop, ends the earlier one.
+- **Preview under tree canopy.** The world-space route lines can be hidden under foliage; the label is still drawn.
 - **Real-time combat.** Flight's orders are refused there, as before.
-- **Unreachable destinations.** "No route" is covered offline and in the label wording. A natively unreachable pin was
-  not set up.
-- **Long turn-based routes.** In turn-based combat a long route with many corners is walked segment by segment. Only an
-  open-field route (one segment) was exercised natively.
-- **Obstacles.** A route around an obstacle was not exercised natively.
 - **Controllers.** The controller keeps its own path: destination by the game's controls, height by the panel's D-pad
   flight mode.
