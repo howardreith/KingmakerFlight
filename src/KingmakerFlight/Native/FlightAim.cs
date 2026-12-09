@@ -447,11 +447,11 @@ namespace KingmakerFlight.Native
                     return;
                 }
 
-                // The fresh search only confirms: the order follows the route the player approved, from where it was approved,
-                // and every straight piece of it (from the unit to the first waypoint, then waypoint to waypoint) must be clear
-                // on the navmesh now.
-                string blocked = (aim.Unit.Position - aim.ShownFrom).To2D().magnitude > 0.1f ? "the character has moved since the click; aim again"
-                    : !RouteClear(aim.Unit.Position, aim.ShownRoute) ? "the route is blocked now; check it again" : null;
+                // The fresh search only confirms: the order follows the route the player approved, from where it was approved.
+                // That the game's pathfinder finds the same route now, piece for piece in the same order (SameRoute), is the
+                // check that it can still be walked. (A straight-line trace of each piece along the navmesh was tried and
+                // refused a route the pathfinder had just found again: run 20261209T135112Z, a 34 m route hugging corners.)
+                string blocked = (aim.Unit.Position - aim.ShownFrom).To2D().magnitude > 0.1f ? "the character has moved since the click; aim again" : null;
                 if (blocked != null)
                 {
                     OrdersRefused++;
@@ -583,43 +583,36 @@ namespace KingmakerFlight.Native
             state.RouteProblem = null;
         }
 
-        // The same route for the order's purpose: the same end (0.3 m), a length within 0.25 m, and no point of either more
-        // than 0.25 m from the other (a search's smoothing may differ: run 20261209T015530Z; a door or blocker does not).
+        // The same route for the order's purpose: the same end (0.3 m), a length within 0.25 m, no point of either more than
+        // 0.25 m from the other's course (a search's smoothing may differ: run 20261209T015530Z; a door or blocker does not),
+        // and walked in step: every 0.25 m along, the two are within 0.4 m of each other, so the same pieces are taken in
+        // the same order.
         private static bool SameRoute(List<Vector3> a, List<Vector3> b)
         {
             if (a == null || b == null || a.Count < 2 || b.Count < 2) return false;
             if ((a[a.Count - 1] - b[b.Count - 1]).To2D().magnitude > 0.3f) return false;
-            if (Math.Abs(Length(a) - Length(b)) > 0.25f) return false;
-            return MaxOffset(a, b) <= 0.25f && MaxOffset(b, a) <= 0.25f;
-        }
-
-        // Whether the straight piece from a to b is open on the navmesh now (the game's own trace reaches b).
-        private static bool SegmentClear(Vector3 a, Vector3 b)
-        {
-            try
+            float lengthA = Length(a), lengthB = Length(b);
+            if (Math.Abs(lengthA - lengthB) > 0.25f) return false;
+            if (MaxOffset(a, b) > 0.25f || MaxOffset(b, a) > 0.25f) return false;
+            for (float along = 0f; along <= Math.Min(lengthA, lengthB); along += 0.25f)
             {
-                // Traced on the ground: a flyer's position is snapped to the navmesh below it first.
-                Vector3 start = ObstacleAnalyzer.GetNearestNode(new Vector3(a.x, b.y, a.z)).clampedPosition;
-                return (ObstacleAnalyzer.TraceAlongNavmesh(start, b) - b).To2D().magnitude <= 0.15f;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
-        // Every straight piece of the route as it will be walked: from the unit to the first waypoint, then each next one.
-        private static bool RouteClear(Vector3 unit, List<Vector3> route)
-        {
-            if (route == null || route.Count < 2) return false;
-            Vector3 from = unit;
-            for (int i = 1; i < route.Count; i++)
-            {
-                if (!SegmentClear(from, route[i])) return false;
-                from = route[i];
+                if ((PointAlong(a, along) - PointAlong(b, along)).To2D().magnitude > 0.4f) return false;
             }
 
             return true;
+        }
+
+        // The point a given distance along a polyline (horizontal distance; clamped to its ends).
+        private static Vector3 PointAlong(List<Vector3> line, float distance)
+        {
+            for (int i = 1; i < line.Count; i++)
+            {
+                float piece = (line[i] - line[i - 1]).To2D().magnitude;
+                if (distance <= piece) return piece < 1e-4f ? line[i] : Vector3.Lerp(line[i - 1], line[i], distance / piece);
+                distance -= piece;
+            }
+
+            return line[line.Count - 1];
         }
 
         // Whether the straight connector from a point to a waypoint stays within 0.3 m of the route (sampled every 0.25 m).
@@ -708,10 +701,8 @@ namespace KingmakerFlight.Native
             public int NotBeforeFrame;
             public float NotBeforeTime;
             public int StillFrames;
-            public bool Watching;
             public Vector3 WatchFrom;
             public float WatchUntil;
-            public bool Reissued;
             public bool Started;
             public int Reruns;
             public bool Segmented;
@@ -826,7 +817,7 @@ namespace KingmakerFlight.Native
                     PendingLeg then = NewLeg(unit, false, route, destination, target);
                     then.WatchFrom = unit.Position;
                     then.WatchUntil = Time.realtimeSinceStartup + 0.3f;
-                    then.Segmented = FlightInput.CurrentCombatMode() == CombatMode.TurnBased && route != null && route.Count >= 2;
+                    then.Segmented = route != null && route.Count >= 2;
                     then.Sequence = quote.Sequence.ToString();
                     LastCommittedRoute = route?.ToArray();
                     // Registered before its move is run, so the run is known as Flight's own and anything after it is not.
@@ -837,26 +828,20 @@ namespace KingmakerFlight.Native
                 }
 
                 default:
-                    if (FlightInput.CurrentCombatMode() == CombatMode.TurnBased)
-                    {
-                        // Tracked like a move before a height change, so an order that stays queued is run again; the height
-                        // "change" on arrival is the same height (nothing to do).
-                        PendingLeg only = NewLeg(unit, false, route, destination, target);
-                        only.WatchFrom = unit.Position;
-                        only.WatchUntil = Time.realtimeSinceStartup + 0.3f;
-                        only.Sequence = "MoveOnly";
-                        only.Segmented = route != null && route.Count >= 2;
-                        LastCommittedRoute = route?.ToArray();
-                        legs[unit.UniqueId] = only;
-                        only.Move = IssueMove(only);
-                    }
-                    else
-                    {
-                        MoveCommand(unit, route, destination);
-                    }
-
+                {
+                    // The move alone, tracked like a move before a height change (the height "change" on arrival is the same
+                    // height: nothing to do).
+                    PendingLeg only = NewLeg(unit, false, route, destination, target);
+                    only.WatchFrom = unit.Position;
+                    only.WatchUntil = Time.realtimeSinceStartup + 0.3f;
+                    only.Sequence = "MoveOnly";
+                    only.Segmented = route != null && route.Count >= 2;
+                    LastCommittedRoute = route?.ToArray();
+                    legs[unit.UniqueId] = only;
+                    only.Move = IssueMove(only);
                     outcome = "moving.";
                     break;
+                }
             }
 
             OrdersCommitted++;
@@ -870,9 +855,11 @@ namespace KingmakerFlight.Native
             FlightSerial = FlightApi.FlightSerialOf(unit), Turn = CurrentTurn(), Mode = FlightInput.CurrentCombatMode(),
         };
 
-        // Turn-based combat walks the route as two-point forced segments, from the unit to each next waypoint in turn: the
-        // only shape a turn-based move has been seen to start in (the harness's walks), while Flight's multi-point orders
-        // stayed queued (runs 20261209T013856Z-022323Z). Each segment is charged natively; together they are the route.
+        // The route is walked as two-point forced segments, from the unit to each next waypoint in turn. In turn-based
+        // combat it is the only shape a move has been seen to start in (the harness's walks), while Flight's multi-point
+        // orders stayed queued (runs 20261209T013856Z-022323Z); out of combat a multi-point order along a route with a bend
+        // stopped 4 m short of its point (run 20261209T135112Z), so routes are walked the same way there. Each segment is
+        // charged natively in turn-based combat; together they are the route.
         private static UnitMoveTo SegmentCommand(UnitEntityData unit, Vector3 waypoint)
         {
             var move = new UnitMoveTo(waypoint, 0.3f) { ForcedPath = new ForcedPath(new List<Vector3> { unit.Position, waypoint }) };
@@ -947,8 +934,8 @@ namespace KingmakerFlight.Native
 
         // What of the order is left undone when it ends early.
         private static string Rest(PendingLeg pending) =>
-            pending.IsMove ? (pending.Watching ? "the move was not ordered again" : "the move was not made (the climb stands)")
-            : pending.Sequence == "MoveOnly" ? "the rest of the move was not made"
+            pending.IsMove ? "the move was not made (the climb stands)"
+            : pending.Sequence == "MoveOnly" || pending.Sequence == "ClimbThenMove" ? "the rest of the move was not made"
             : "the " + (pending.Sequence == "MoveThenClimb" ? "climb" : "descent") + " was not made";
 
         /// <summary>One frame of a later leg: false when the order is over (carried out, ended early or abandoned).</summary>
@@ -979,34 +966,6 @@ namespace KingmakerFlight.Native
                 if (pending.Move != null && !pending.Move.IsFinished) pending.Move.Interrupt(false);
                 Report(pending.Unit, pending.Sequence, "the combat mode changed; the move was not made.");
                 return false;
-            }
-
-            if (pending.IsMove && pending.Watching)
-            {
-                // The move after a climb, ordered: in turn-based combat a move queued while the climb was still settling
-                // never started (run 20261209T013856Z); one that has not started within a second is ordered again, once.
-                // Started means the unit has moved or is moving (the command's own start flag stays false for this move: run
-                // 20261209T014432Z).
-                bool moved = pending.Unit != null && ((pending.Unit.Position - pending.WatchFrom).To2D().magnitude > 0.05f
-                    || (pending.Unit.View?.MovementAgent != null && pending.Unit.View.MovementAgent.IsReallyMoving));
-                if (pending.Move == null || moved || pending.Move.IsFinished || !sameFlight) return false;
-                if (Time.realtimeSinceStartup < pending.WatchUntil) return true;
-                if (pending.Reissued)
-                {
-                    if (!pending.Move.IsFinished) pending.Move.Interrupt(false); // no stale move stays queued
-                    Report(pending.Unit, pending.Sequence, "the move after the climb did not start; only the climb was made.");
-                    return false;
-                }
-
-                // Only our own move, still current with nothing newer, is ordered again (never over another order).
-                bool ours = pending.Unit.Commands.Raw.Where(c => c != null && !c.IsFinished).All(c => ReferenceEquals(c, pending.Move));
-                if (!ours) return false;
-                pending.Reissued = true;
-                pending.Move.Interrupt(false);
-                pending.Move = MoveCommand(pending.Unit, pending.Route, pending.Destination);
-                pending.WatchFrom = pending.Unit.Position;
-                pending.WatchUntil = Time.realtimeSinceStartup + 1f;
-                return true;
             }
 
             if (pending.IsMove)
@@ -1041,10 +1000,15 @@ namespace KingmakerFlight.Native
                     return false;
                 }
 
-                pending.Move = MoveCommand(pending.Unit, pending.Route, pending.Destination);
-                pending.Watching = true;
+                // The move itself, from here on tracked like any other: the route's segments, one after another (the height
+                // "change" on arrival is the height already reached).
+                pending.IsMove = false;
+                pending.Segmented = pending.Route != null && pending.Route.Count >= 2;
+                pending.StillFrames = 0;
                 pending.WatchFrom = pending.Unit.Position;
-                pending.WatchUntil = Time.realtimeSinceStartup + 1f;
+                pending.WatchUntil = Time.realtimeSinceStartup + 0.3f;
+                LastCommittedRoute = pending.Route?.ToArray();
+                pending.Move = IssueMove(pending);
                 LastOrder = pending.Unit.CharacterName + "|ClimbThenMove|moving.";
                 return true;
             }
@@ -1096,8 +1060,7 @@ namespace KingmakerFlight.Native
                     return false;
                 }
 
-                if (!ConnectorOnRoute(pending.Unit.Position, pending.Route[pending.SegmentIndex + 1], pending.Route)
-                    || !SegmentClear(pending.Unit.Position, pending.Route[pending.SegmentIndex + 1]))
+                if (!ConnectorOnRoute(pending.Unit.Position, pending.Route[pending.SegmentIndex + 1], pending.Route))
                 {
                     Report(pending.Unit, pending.Sequence, "the next leg would leave the approved route; the order ended after the movement already made.");
                     return false;
@@ -1138,7 +1101,7 @@ namespace KingmakerFlight.Native
             }
 
             float? at = FlightApi.OwnedAltitude(pending.Unit);
-            if (pending.Sequence == "MoveOnly" || (at.HasValue && Math.Abs(at.Value - pending.Target) < 0.001f))
+            if (pending.Sequence == "MoveOnly" || pending.Sequence == "ClimbThenMove" || (at.HasValue && Math.Abs(at.Value - pending.Target) < 0.001f))
             {
                 Report(pending.Unit, pending.Sequence, "arrived.");
                 return false;

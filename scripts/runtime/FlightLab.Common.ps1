@@ -1918,9 +1918,10 @@ $script:RequiredChecks = @{
         'aim modes: Shift pressed over the interface started nothing, and a click over the interface during an aim committed nothing' = 1
         'aim combat: the inventory window opened while a click waited for its route cancelled the order' = 1
         'aim edges: a point pinned 80 px under the screen''s top edge still reached 9.0 m' = 1
-        'aim route: a point in a navmesh region that does not connect to A''s was shown and refused as no route' = 1
-        'aim combat: an unreachable point was shown and refused as no route in turn-based combat' = 1
-        'aim combat: an order to a point behind an obstacle was walked as its route''s segments' = 1
+        'aim route: a point the game''s pathfinder cannot reach from A was shown and refused as no route' = 1
+        'aim route: out of combat, orders along routes with several points arrived at their points along the previewed routes' = 1
+        'aim combat: a point the pathfinder cannot reach was shown and refused as no route in turn-based combat' = 1
+        'aim combat: an order to a point behind a gap in the navmesh was walked as its route''s segments' = 1
         'aim: every gesture frame was an injected read of the product''s own input' = 1
     }
     's05-toolbar-open' = [ordered]@{
