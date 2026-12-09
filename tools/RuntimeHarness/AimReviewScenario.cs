@@ -426,16 +426,38 @@ namespace KingmakerFlight.RuntimeHarness
             public bool PairChosen;
             public Vector3 Start, Target;
 
-            /// <summary>Navmesh nodes the harness made unwalkable (test setup), to be restored.</summary>
-            public readonly List<GraphNode> Blocked = new List<GraphNode>();
+            /// <summary>Navmesh nodes whose links the harness cut (test setup), with the links as they were, to be restored.</summary>
+            public readonly List<NodeLinks> Cut = new List<NodeLinks>();
         }
 
-        private static void SetWalkable(List<GraphNode> nodes, bool walkable)
+        private sealed class NodeLinks
         {
-            // Through the pathfinder's own work queue, with its flood fill of the regions, and finished before returning.
+            public MeshNode Node;
+            public GraphNode[] Connections;
+            public uint[] Costs;
+            public int[] From, To;
+
+            public static NodeLinks Of(MeshNode node) => new NodeLinks
+            {
+                Node = node, Connections = (GraphNode[])node.connections?.Clone(), Costs = (uint[])node.connectionCosts?.Clone(),
+                From = (int[])node.connectionFrom?.Clone(), To = (int[])node.connectionTo?.Clone(),
+            };
+
+            public void Restore()
+            {
+                Node.connections = Connections;
+                Node.connectionCosts = Costs;
+                Node.connectionFrom = From;
+                Node.connectionTo = To;
+            }
+        }
+
+        // Through the pathfinder's own work queue, with its flood fill of the regions, and finished before returning.
+        private static void InPathfinderQueue(Action change)
+        {
             AstarPath.active.AddWorkItem(new AstarPath.AstarWorkItem(force =>
             {
-                foreach (GraphNode node in nodes) node.Walkable = walkable;
+                change();
                 AstarPath.active.QueueWorkItemFloodFill();
                 return true;
             }));
@@ -444,15 +466,17 @@ namespace KingmakerFlight.RuntimeHarness
 
         private static void RestoreNavmesh(AimTerrain terrain)
         {
-            if (terrain.Blocked.Count == 0 || AstarPath.active == null) return;
-            SetWalkable(terrain.Blocked.ToList(), true);
-            terrain.Blocked.Clear();
+            if (terrain.Cut.Count == 0 || AstarPath.active == null) return;
+            List<NodeLinks> saved = terrain.Cut.ToList();
+            terrain.Cut.Clear();
+            InPathfinderQueue(() => { foreach (NodeLinks links in saved) links.Restore(); });
         }
 
         /// <summary>
         /// Test setup, for an area whose navmesh is one connected region (every point the pointer can give is reachable):
-        /// walls off the navmesh triangle at a point near the flyer (its neighbours made unwalkable through the pathfinder's
-        /// work queue, its regions flood-filled again), so the game's pathfinder cannot reach that point. Restored after.
+        /// cuts the navmesh triangle at a point near the flyer off from its neighbours (their links removed both ways through
+        /// the pathfinder's work queue, its regions flood-filled again), so the game's pathfinder cannot reach that point.
+        /// The links are put back afterwards exactly as they were.
         /// </summary>
         private Vector3? MakeIsland(UnitEntityData a, Vector3 direction, AimTerrain terrain, JObject into)
         {
@@ -464,24 +488,29 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 Vector3 sample = ground + direction * distance;
                 if (!OnNavmesh(sample)) continue;
-                GraphNode node = ObstacleAnalyzer.GetNearestNode(sample).node;
-                if (node == null || own == null || ReferenceEquals(node, own)) continue;
-                var neighbours = new List<GraphNode>();
-                node.GetConnections(n => { if (n != null && n.Walkable) neighbours.Add(n); });
-                if (neighbours.Count == 0 || neighbours.Any(n => ReferenceEquals(n, own))) continue;
-                SetWalkable(neighbours, false);
-                terrain.Blocked.AddRange(neighbours);
+                var node = ObstacleAnalyzer.GetNearestNode(sample).node as MeshNode;
+                if (node == null || own == null || ReferenceEquals(node, own) || node.connections == null) continue;
+                List<MeshNode> neighbours = node.connections.OfType<MeshNode>().ToList();
+                if (neighbours.Count == 0 || neighbours.Count != node.connections.Length || neighbours.Any(n => ReferenceEquals(n, own))) continue;
+                terrain.Cut.Add(NodeLinks.Of(node));
+                foreach (MeshNode neighbour in neighbours) terrain.Cut.Add(NodeLinks.Of(neighbour));
+                InPathfinderQueue(() =>
+                {
+                    foreach (MeshNode neighbour in neighbours)
+                    {
+                        node.RemoveConnection(neighbour);
+                        neighbour.RemoveConnection(node);
+                    }
+                });
                 Vector3 point = (Vector3)node.position;
-                // Whether the point is cut off is the pathfinder's to say (the product's own route search, in the case that
-                // follows); the region numbers are recorded as they are.
-                bool cut = node.Walkable && own.Walkable;
-                tried.Add(new JObject { ["distance"] = distance, ["neighbours"] = neighbours.Count, ["pointRegion"] = node.Area, ["flyerRegion"] = own.Area });
+                bool cut = node.Area != own.Area;
+                tried.Add(new JObject { ["distance"] = distance, ["neighbours"] = neighbours.Count, ["pointRegion"] = node.Area, ["flyerRegion"] = own.Area, ["cutOff"] = cut });
                 if (cut)
                 {
                     into["unreachablePoint"] = new JObject
                     {
-                        ["kind"] = "test setup: the area's navmesh is one connected region, so the navmesh triangle at this point was walled off (its " + neighbours.Count
-                            + " neighbours made unwalkable through the pathfinder's work queue) and restored afterwards",
+                        ["kind"] = "test setup: the area's navmesh is one connected region, so the navmesh triangle at this point was cut off from its " + neighbours.Count
+                            + " neighbours (links removed both ways through the pathfinder's work queue, regions flood-filled) and put back afterwards",
                         ["distance"] = (point - ground).To2D().magnitude, ["pinSnapsWithin"] = (Node(point) - point).To2D().magnitude,
                     };
                     return point;
