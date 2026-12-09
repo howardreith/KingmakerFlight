@@ -282,6 +282,7 @@ namespace KingmakerFlight.Native
             if (aim == null) return;
             string gone = Invalidated();
             if (gone != null) { Clear(gone); return; }
+            if (aim.Waiting && aim.Pending != null && aim.Pending.CompleteState != PathCompleteState.NotCalculated) Accept(aim, aim.Pending);
             if (aim.CommitRequested)
             {
                 // The click asked for the route again (asynchronously; a blocking search left later turn-based searches
@@ -385,21 +386,30 @@ namespace KingmakerFlight.Native
             {
                 routeCallbacks++;
                 if (!ReferenceEquals(aim, state) || state.RouteRequest != request) { routeCallbacksDiscarded++; return; }
-                state.Waiting = false;
-                state.Pending = null;
-                // Only a complete path that ends at the pinned point is a route; anything else is "no route".
-                if (path == null || path.error || path.CompleteState != PathCompleteState.Complete || path.vectorPath == null || path.vectorPath.Count < 2
-                    || (path.vectorPath[path.vectorPath.Count - 1] - destination).To2D().magnitude > 0.3f)
-                {
-                    state.RouteProblem = "no route to that point";
-                    return;
-                }
-
-                state.Route = path.vectorPath.ToList();
-                state.RouteMetres = Length(state.Route);
-                state.RouteProblem = null;
+                Accept(state, path);
             }, null, false, 0);
             if (state.Waiting && state.RouteRequest == request) state.Pending = started;
+        }
+
+        // A finished search for the current request: only a complete path that ends at the pinned point is a route;
+        // anything else is "no route". Reached from the agent's callback or, when the callback does not come (in
+        // turn-based combat the search completes without calling back: run 20261209T010514Z), from the frame's poll.
+        private static void Accept(AimState state, Path path)
+        {
+            if (!state.Waiting) return;
+            state.Waiting = false;
+            state.Pending = null;
+            Vector3 destination = state.Ground;
+            if (path == null || path.error || path.CompleteState != PathCompleteState.Complete || path.vectorPath == null || path.vectorPath.Count < 2
+                || (path.vectorPath[path.vectorPath.Count - 1] - destination).To2D().magnitude > 0.3f)
+            {
+                state.RouteProblem = "no route to that point";
+                return;
+            }
+
+            state.Route = path.vectorPath.ToList();
+            state.RouteMetres = Length(state.Route);
+            state.RouteProblem = null;
         }
 
         private static bool SameRoute(List<Vector3> a, List<Vector3> b)
