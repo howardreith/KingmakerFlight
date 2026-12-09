@@ -259,6 +259,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public int WingsHeldSelectionRefusals => (int)api.GetProperty("WingsHeldSelectionRefusals").GetValue(null, null);
 
+        public int WingsHeldChangeRefusals => (int)api.GetProperty("WingsHeldChangeRefusals").GetValue(null, null);
+
         public string WingsHint(UnitEntityData unit) => (string)Call("WingsHint", unit);
 
         public string WingsHoverHint => (string)api.GetProperty("WingsHoverHint").GetValue(null, null);

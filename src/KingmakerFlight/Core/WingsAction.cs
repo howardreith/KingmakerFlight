@@ -53,6 +53,20 @@ namespace KingmakerFlight.Core
         public string SourceProblem;
     }
 
+    /// <summary>What a press on the Wings icon showed the player: the order a click would give, from what height, at what cost.</summary>
+    public struct WingsPress
+    {
+        public WingsClick Decision;
+
+        /// <summary>The owned altitude at the press (null: on the ground).</summary>
+        public float? From;
+
+        /// <summary>Whether the order was charged movement (native turn-based combat), and how much (metres).</summary>
+        public bool Charged;
+
+        public float CostMetres;
+    }
+
     /// <summary>
     /// The Wings action's decision and wording, with no game types. The icon is lit exactly when Flight holds the character
     /// airborne. A grounded click takes off to the default height (turning the Wings on first if they are off and the game
@@ -89,6 +103,18 @@ namespace KingmakerFlight.Core
 
             return WingsClick.ActivateThenTakeOff;
         }
+
+        /// <summary>The refusal of a release whose press showed another order, height or cost.</summary>
+        public const string HeldChanged = "what the Wings button would do changed while it was held; nothing was done. Click it again";
+
+        /// <summary>
+        /// Whether a held press still stands at its release: the same order, from the same height, at the same cost. A press
+        /// is bound to what it showed, so a takeoff press never lands and a landing never starts from another height. The
+        /// movement left is not part of it: the order's own check decides whether it can still be paid.
+        /// </summary>
+        public static bool PressHolds(WingsPress pressed, WingsPress now) =>
+            pressed.Decision == now.Decision && pressed.From.HasValue == now.From.HasValue && (!pressed.From.HasValue || pressed.From.Value == now.From.Value)
+            && pressed.Charged == now.Charged && System.Math.Abs(pressed.CostMetres - now.CostMetres) <= 0.01f;
 
         /// <summary>The icon's light: on exactly when Flight holds the character airborne.</summary>
         public static bool Lit(bool flightActive, bool airborne) => flightActive && airborne;

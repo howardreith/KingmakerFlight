@@ -249,6 +249,9 @@ namespace KingmakerFlight.Native
         /// <summary>Wings clicks refused because the selection changed while the press was held.</summary>
         public static int WingsHeldSelectionRefusals => WingsActionBar.HeldSelectionRefusals;
 
+        /// <summary>Wings clicks refused because the order, height or cost changed while the press was held.</summary>
+        public static int WingsHeldChangeRefusals => WingsActionBar.HeldChangeRefusals;
+
         /// <summary>The hint the unit's Wings icon shows for its next click (null without a recognized Wings toggle).</summary>
         public static string WingsHint(UnitEntityData unit) => WingsActionBar.Hint(unit, WingsToggle(unit));
 

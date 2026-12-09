@@ -29,8 +29,9 @@ behaviour. Granting the feature, loading and redrawing never take off.
 
 ## Native evidence
 
-Runs `20261209T001819Z-s05-toolbar-open` (Flight alone) and `20261209T002015Z-s05-toolbar-open` (with Call of the Wild
-1.14.4c-2.1) passed on both stacks, on build `e2ff9c2`, DLL `d7abd7a1…`. Every check passed:
+Runs `20261209T003539Z-s05-toolbar-open` (Flight alone) and `20261209T003745Z-s05-toolbar-open` (with Call of the Wild
+1.14.4c-2.1) passed on both stacks, on build `ae01682`, DLL `3dbf3700…`. The screenshots are from the earlier run
+`20261209T002015Z` on `e2ff9c2`, which passed the same checks; the rendering code is unchanged since. Every check passed:
 
 - **Setup.** The game placed both Wings icons on the bar itself. Granting the ability and redrawing the bar took nobody
   off. The loaded stack matches the staging receipt.
@@ -40,12 +41,14 @@ Runs `20261209T001819Z-s05-toolbar-open` (Flight alone) and `20261209T002015Z-s0
   3.0 m". The next click landed A, unlit, with the Wings still on.
 - **Wings off.** One click turned them on and took off:
   - outcome: "turning the Wings on to take off...";
-  - a second click in the same frame was busy: "already taking off";
+  - a second click in the same frame was busy: "already taking off; wait for it to finish";
   - exactly one takeoff.
 - **B independently.** B's own icon took B off and landed it while A stayed grounded.
 - **Held press.** A press on A's icon was held while the selection changed to B, and B's Wings had been placed in the
   same bar position. The release ordered nobody ("the selection changed while the Wings button was held; nothing was
   done"). No move order was issued and nothing moved.
+- **Held press from another ability.** A press on another of A's abilities, held while the selection changed to B's
+  Wings in that position, ordered nobody either. It changed no toggle of A's or B's.
 - **Turn-based combat, on A's turn:**
   - the drawn hint read "Click to take off to 3.0 m. Costs 9.8 ft of movement; 40 ft left this turn.";
   - the click spent exactly 1.476 s, the quote at the live speed.
@@ -76,6 +79,7 @@ Codex, read-only and confined to the worktree:
 | 1 | 2 | 4 | 3 | `82be779` |
 | 2 | 1 | 3 | 3 | `8ef67f8` |
 | 3 | 1 | 2 | 1 | `e2ff9c2` |
+| 4 | 0 | 2 | 2 | `ae01682` |
 
 Native findings fixed on the way:
 - the hover patch's parameter name, which made the install fail (`1ae8b05`);

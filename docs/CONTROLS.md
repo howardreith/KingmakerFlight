@@ -24,8 +24,13 @@ character gains Wings.
   again.
 - **Refused clicks.** A refused click (too little movement, another character's turn) says why. Nothing changes: height,
   Wings and movement stay as they were.
-- **Held click.** If the selection changes while you hold the button down, the click does nothing. Click again on the
-  character you mean.
+- **Held click.** A press is bound to what the icon showed when the button went down. The click does nothing, and says
+  so, if any of these changes before you let go:
+  - the selection;
+  - what the click would do (a key took the character off meanwhile, so the click would now land);
+  - the character's height or the cost (a key changed the height meanwhile).
+
+  Click again to give the order you mean.
 - **Other characters.** The icon works only for your own party characters with recognized Wings. Every other icon
   behaves as before.
 
