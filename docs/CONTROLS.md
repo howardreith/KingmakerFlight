@@ -32,6 +32,52 @@ character gains Wings.
 Flight never switches on, takes off or lands when a character gains Wings, loads or redraws the bar: only a click does.
 The icon, the panel, the keys and the controller all use the same orders, costs and refusals.
 
+## Choosing a point and a height with the mouse
+
+With a flying character selected:
+
+1. **Pin the point.** Point at the floor where the character should go, and hold **Shift**. The point under the
+   pointer is pinned.
+2. **Set the height.** Move the mouse up to climb or down to descend. The target changes in whole metres, after a small
+   dead zone, between 0.5 m and 9 m. The pinned point stays put while you do this.
+3. **Read the preview.** It shows, in green:
+   - the character's own ground route;
+   - a ring at the pinned point;
+   - a vertical line up to where the character will be;
+   - a label with the target height and the cost, for example "5.0 m · costs 19.7 ft of 40 ft left", or "free out of
+     combat".
+
+   A plan that would be refused turns red and says why: no route, another character's turn, or not enough movement left.
+4. **Fly or cancel.** Click while still holding Shift to fly there. Release Shift first, or press Esc, to cancel. Nothing
+   moves and nothing is spent.
+
+**How the order is carried out.** The order follows the route the preview showed:
+- out of combat, a climb is made first, then the move;
+- in turn-based combat, the move is made first and the climb on arrival, and the label says "(climbs on arrival)";
+- a descent is made after the move;
+- pointing at the character's own spot changes only the height.
+
+At the click the route is searched again. If it has changed, the order is refused and the preview shows the new route.
+
+**Cost.** In turn-based combat the order costs the route's movement plus a metre for each metre of height. It is refused
+before anything happens unless the movement left covers all of it. For example, a 4 m route and a climb from 3 m to 5 m
+cost 6 m: with 5 m left it is refused, with 6 m it is made. The check runs again at the click, against the movement
+left at that moment.
+
+**Interruption.** If the move is interrupted on the way, the descent is skipped and only the movement actually walked
+is spent.
+
+**The game's own clicks.** While Shift is held with a flying character selected, the game's world clicks stand aside, so
+the click that flies never also issues a ground order. Ground level is not a target: land with the Wings icon, the
+panel or End.
+
+**Hints.** A one-line hint names the gesture while aiming. When a flying character is selected, "Flight: hold Shift to
+aim a move and a height" appears above the bar.
+
+**Shift for other uses.** The gesture takes Shift only while a flying party character is selected and the pointer is
+not over the interface. The game's other uses of Shift work as before otherwise. The Shift key and this gesture are a
+proposed default, to be checked with a real mouse.
+
 ## The flight panel
 
 Select a party character with active Wings. A **Flight** panel appears at the left of the screen and names the character
