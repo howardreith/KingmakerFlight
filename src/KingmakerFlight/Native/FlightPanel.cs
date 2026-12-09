@@ -1,0 +1,453 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.EntitySystem.Entities;
+using KingmakerFlight.Core;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace KingmakerFlight.Native
+{
+    /// <summary>
+    /// The flight panel: the gameplay UI for one selected character that can fly. It appears when a selected party
+    /// character has active Wings or is flying, says so, and offers the whole flight order:
+    /// <list type="bullet">
+    /// <item>Higher and Lower choose a height (from the ground, Higher plans the takeoff);</item>
+    /// <item>the panel shows what confirming would do and what it costs (free out of combat; movement on the character's
+    /// own turn in turn-based combat), or why it would be refused, from the same decision the order itself uses
+    /// (<see cref="FlightApi.Quote"/>);</item>
+    /// <item>Confirm carries the order out; Cancel discards it and changes nothing;</item>
+    /// <item>Land, with its own cost shown, lands the character.</item>
+    /// </list>
+    /// The panel is a UGUI canvas: the game's event system treats a click on it as a click on its interface, not on the
+    /// world. The keys (PageUp, PageDown, End) keep working as before; the panel and the keys reach the same controls.
+    /// </summary>
+    internal static class FlightPanel
+    {
+        private const float Width = 360f;
+        private const float RowHeight = 24f;
+        private const float TallRowHeight = 42f;
+        private const float Margin = 10f;
+        private static readonly Color Background = new Color(0.08f, 0.07f, 0.06f, 0.88f);
+        private static readonly Color ButtonColour = new Color(0.30f, 0.25f, 0.18f, 1f);
+        private static readonly Color TextColour = new Color(0.93f, 0.89f, 0.80f, 1f);
+        private static readonly Color RefusalColour = new Color(1f, 0.55f, 0.45f, 1f);
+
+        private static GameObject root;
+        private static Text title, state, order, cost, landCost;
+        private static Button raise, lower, confirm, cancel, land;
+        private static Text raiseLabel;
+        private static FlightPlan plan;
+        private static UnitEntityData unit;
+        private static bool failed;
+
+        /// <summary>The owned altitude the panel last showed (null: on the ground); a click acts only on that.</summary>
+        private static float? shownAltitude;
+        private static readonly Dictionary<string, Button> Buttons = new Dictionary<string, Button>();
+
+        /// <summary>A mouse press on a button: what the panel showed for it, and the frame the press ended (-1 while held).</summary>
+        private sealed class HeldPress
+        {
+            public PanelView View;
+            public int ReleasedFrame = -1;
+        }
+
+        private static readonly Dictionary<string, HeldPress> Presses = new Dictionary<string, HeldPress>();
+
+        /// <summary>
+        /// True while a button's own click listener runs for an event the event system sent (a click or a submit), not for a
+        /// direct invocation (<see cref="Press"/>) or a gamepad action: only that click may consume a held press.
+        /// </summary>
+        private static bool viaButtonEvent;
+
+        private static bool directInvocation;
+
+        /// <summary>The character the panel shows (null when hidden).</summary>
+        internal static UnitEntityData Unit => Visible ? unit : null;
+
+        /// <summary>The planned altitude, or null when nothing is planned.</summary>
+        internal static float? PlannedAltitude => plan?.Target;
+
+        internal static bool Visible => root != null && root.activeSelf;
+
+        /// <summary>The text lines the panel shows now, top to bottom (diagnostics for native tests).</summary>
+        internal static string[] Lines =>
+            !Visible ? new string[0]
+            : new[] { title, state, order, cost, landCost }.Where(t => t != null && t.gameObject.activeSelf && !string.IsNullOrEmpty(t.text)).Select(t => t.text)
+                .Concat(Buttons.Where(b => b.Value.gameObject.activeSelf).Select(b => "[" + b.Key + (b.Value.interactable ? "" : ", disabled") + "] " + b.Value.GetComponentInChildren<Text>().text)).ToArray();
+
+        /// <summary>Panel actions taken (diagnostics): button, outcome.</summary>
+        internal static readonly List<string> Actions = new List<string>();
+
+        /// <summary>
+        /// A button's rectangle in screen pixels (origin at the bottom left), or null when it is not shown. The names are
+        /// higher, lower, confirm, cancel and land.
+        /// </summary>
+        internal static Rect? ScreenRect(string name)
+        {
+            if (!Visible || !Buttons.TryGetValue(name, out Button button) || !button.gameObject.activeInHierarchy) return null;
+            var corners = new Vector3[4];
+            ((RectTransform)button.transform).GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+        }
+
+        internal static void Refresh()
+        {
+            if (failed) return;
+            FlightControls controls = FlightApi.Controls;
+            UnitEntityData shown = controls != null && Game.Instance?.Player != null && FlightInput.InOrdinaryPlay() ? Choose() : null;
+            if (shown == null)
+            {
+                Hide();
+                unit = null;
+                return;
+            }
+
+            if (plan == null || !plan.Limits.Equals(controls.Controller.Limits) || plan.TakeoffAltitude != controls.TakeoffAltitude || plan.Step != controls.Step)
+                plan = new FlightPlan(controls.Controller.Limits, controls.TakeoffAltitude, controls.Step);
+            unit = shown;
+            float? owned = FlightApi.OwnedAltitude(shown);
+            plan.Follow(shown.UniqueId, owned);
+            Build();
+            if (!root.activeSelf) root.SetActive(true);
+            Render(owned);
+        }
+
+        /// <summary>The first selected party character that is flying, else the first that has active Wings.</summary>
+        private static UnitEntityData Choose()
+        {
+            List<UnitEntityData> selected = Game.Instance?.UI?.SelectionManager?.SelectedUnits?.Where(u => u != null && FlightInput.PartyControllable(u)).ToList();
+            if (selected == null || selected.Count == 0) return null;
+            return selected.FirstOrDefault(u => FlightApi.OwnedAltitude(u).HasValue)
+                ?? selected.FirstOrDefault(u => FlightSourceRegistry.ActiveSource(u) != null);
+        }
+
+        private static void Render(float? owned)
+        {
+            shownAltitude = owned;
+            string name = unit.CharacterName;
+            title.text = "Flight: " + name;
+            string movement = "";
+            var budget = new TurnBudget();
+            if (FlightInput.CurrentCombatMode() == CombatMode.TurnBased && budget.IsActing(unit.UniqueId))
+                movement = "  Movement left: " + FlightPanelText.Feet(Math.Max(0f, budget.RemainingSeconds(unit.UniqueId)) * budget.SpeedMetresPerSecond(unit.UniqueId)) + ".";
+            state.text = owned.HasValue
+                ? "Flying at " + FlightPanelText.Height(owned) + " (" + FlightPanelText.Feet(owned.Value) + ")." + movement
+                : SourceName() + ": can fly." + movement;
+
+            raiseLabel.text = owned.HasValue || plan.Pending ? "Higher +" + plan.Step.ToString("0.#") + " m" : "Take off";
+            lower.interactable = owned.HasValue || plan.Pending;
+            if (plan.Pending)
+            {
+                FlightQuote quote = FlightApi.Quote(unit, plan.Target);
+                order.text = FlightPanelText.Order(quote) + "?";
+                cost.text = FlightPanelText.Cost(quote);
+                cost.color = quote.Allowed ? TextColour : RefusalColour;
+            }
+            else
+            {
+                order.text = owned.HasValue ? "Choose a new height with Higher or Lower." : "Take off plans a takeoff to " + FlightPanelText.Height(plan.TakeoffAltitude) + ".";
+                cost.text = "";
+            }
+
+            confirm.gameObject.SetActive(plan.Pending);
+            cancel.gameObject.SetActive(plan.Pending);
+            land.gameObject.SetActive(owned.HasValue);
+            landCost.gameObject.SetActive(owned.HasValue);
+            if (owned.HasValue)
+            {
+                FlightQuote landing = FlightApi.Quote(unit, null);
+                landCost.text = "Landing: " + FlightPanelText.Cost(landing).Replace("Refused: ", "refused: ");
+                landCost.color = landing.Allowed ? TextColour : RefusalColour;
+            }
+        }
+
+        /// <summary>
+        /// The name the player knows the source by: the toggle that applies it (the Wings buffs themselves have no display
+        /// name), else the buff's own name, else its blueprint name made readable.
+        /// </summary>
+        private static string SourceName()
+        {
+            Kingmaker.UnitLogic.Buffs.Buff buff = FlightSourceRegistry.ActiveSource(unit);
+            if (buff == null) return "Wings";
+            try
+            {
+                string toggle = unit.Descriptor.ActivatableAbilities.Enumerable.FirstOrDefault(a => a.Blueprint.Buff == buff.Blueprint)?.Blueprint.Name;
+                if (!string.IsNullOrEmpty(toggle)) return toggle;
+                string own = buff.Blueprint.Name;
+                if (!string.IsNullOrEmpty(own)) return own;
+            }
+            catch (Exception)
+            {
+                // The localized names are decoration; the blueprint name below is enough.
+            }
+
+            return FlightPanelText.Readable(buff.Blueprint.name);
+        }
+
+        /// <summary>Plans one step higher (from the ground, the takeoff).</summary>
+        internal static void Raise() => Act("higher", () => { plan.Raise(); return null; });
+
+        /// <summary>Plans one step lower.</summary>
+        internal static void Lower() => Act("lower", () => { plan.Lower(); return null; });
+
+        /// <summary>Discards the plan; nothing in the game changes.</summary>
+        internal static void Cancel() => Act("cancel", () => plan.Cancel() ? unit.CharacterName + ": order cancelled; nothing changed." : null);
+
+        /// <summary>
+        /// Carries the planned order out, from the altitude it was planned at; a refusal keeps the plan, so the player can
+        /// change or cancel it.
+        /// </summary>
+        internal static void Confirm() => Act("confirm", () =>
+        {
+            if (!plan.Pending) return null;
+            ControlResult result = FlightApi.ExecuteTo(unit, plan.Target, plan.Basis);
+            if (result.Accepted) plan.Cancel();
+            return unit.CharacterName + ": " + FlightInput.Describe(result);
+        });
+
+        /// <summary>Lands the character (its cost shown beside the button), from the altitude the panel showed.</summary>
+        internal static void Land() => Act("land", () =>
+        {
+            ControlResult result = FlightApi.ExecuteTo(unit, null, plan.Basis);
+            if (result.Accepted) plan.Cancel();
+            return unit.CharacterName + ": " + FlightInput.Describe(result);
+        });
+
+        /// <summary>
+        /// Why a click cannot act on what the panel showed (the game left ordinary play, the selection changed, or the
+        /// character's altitude changed since the last refresh); null when it can. A changed altitude discards the plan.
+        /// </summary>
+        private static string Stale()
+        {
+            if (FlightApi.Controls == null || plan == null || !FlightInput.InOrdinaryPlay()) return "flight orders are not available now";
+            if (!ReferenceEquals(Choose(), unit)) return "the selection changed; check the panel again";
+            // Against what the panel showed, not only against the plan: with nothing planned, Land must not act from an
+            // altitude the player has not seen (Codex round 2).
+            float? owned = FlightApi.OwnedAltitude(unit);
+            bool changed = owned.HasValue != shownAltitude.HasValue || (owned.HasValue && owned.Value != shownAltitude.Value);
+            if (plan.Follow(unit.UniqueId, owned) || changed) return "the character's height changed; check the panel again";
+            return null;
+        }
+
+        /// <summary>
+        /// What the panel shows now for <paramref name="button"/>: Land acts on the landing's cost line, Confirm on the
+        /// order and its cost; the others on the character, its height and the plan.
+        /// </summary>
+        private static PanelView View(string button) =>
+            new PanelView(unit?.UniqueId, shownAltitude, plan?.Target,
+                button == "land" ? landCost?.text : button == "confirm" ? order?.text + " | " + cost?.text : null);
+
+        /// <summary>A mouse press began on <paramref name="button"/>: records what the panel showed for it.</summary>
+        internal static void PointerDown(string button)
+        {
+            if (!Visible || unit == null) return;
+            Presses[button] = new HeldPress { View = View(button) };
+        }
+
+        /// <summary>The mouse press on <paramref name="button"/> ended (its click, if any, follows in this frame).</summary>
+        internal static void PointerUp(string button)
+        {
+            if (Presses.TryGetValue(button, out HeldPress press)) press.ReleasedFrame = Time.frameCount;
+        }
+
+        /// <summary>
+        /// For a click that ends a mouse press on <paramref name="button"/> (released this frame): why it must not act,
+        /// because the panel no longer shows what the press began on; null when it may, or when the click did not come from
+        /// a mouse press (a keyboard submit or a direct invocation acts on what the panel shows, as before).
+        /// </summary>
+        private static string ChangedSincePress(string button)
+        {
+            if (!Presses.TryGetValue(button, out HeldPress press)) return null;
+            // Only the click that ends the press consumes it: a submit, a gamepad action or a direct invocation of the same
+            // button while the mouse is still down leaves it in place (Codex review of the rereview corrections).
+            if (press.ReleasedFrame != Time.frameCount) return null;
+            Presses.Remove(button);
+            string changed = PanelView.Changed(press.View, View(button));
+            return changed == null ? null : changed + " while the button was held; nothing was done. Press it again";
+        }
+
+        private static void Act(string button, Func<string> action)
+        {
+            if (!Visible || unit == null) return;
+            string message;
+            // Only the button's own event consults (and consumes) a held press (Codex round 2 of the rereview corrections: a
+            // direct invocation between the pointer-up and the click of one frame consumed it, and the click then acted).
+            string stale = (viaButtonEvent && !directInvocation ? ChangedSincePress(button) : null) ?? Stale();
+            if (stale != null)
+            {
+                message = "Flight: " + stale + ".";
+            }
+            else
+            {
+                try { message = action(); }
+                catch (Exception exception)
+                {
+                    message = "Flight panel action failed: " + exception.Message;
+                    Main.Log("Flight panel " + button + " failed: " + exception);
+                }
+            }
+
+            Actions.Add(button + (message == null ? "" : ": " + message));
+            if (Actions.Count > 64) Actions.RemoveAt(0);
+            if (message != null) FlightInput.ShowMessage(message);
+            try { Render(FlightApi.OwnedAltitude(unit)); }
+            catch (Exception exception) { Fail(exception); }
+        }
+
+        /// <summary>Hides the panel; a hidden panel keeps no plan (shown again, it starts from what the character holds).</summary>
+        internal static void Hide()
+        {
+            plan?.Cancel();
+            // A press held while the panel hides cannot act when it is shown again: its view is gone.
+            foreach (HeldPress press in Presses.Values) press.View = null;
+            if (root != null && root.activeSelf) root.SetActive(false);
+        }
+
+        /// <summary>Invokes a shown, interactable button's own click handler (see <see cref="FlightApi.PanelPress"/>).</summary>
+        internal static bool Press(string name)
+        {
+            if (!Visible || !Buttons.TryGetValue(name, out Button button) || !button.gameObject.activeInHierarchy || !button.interactable) return false;
+            directInvocation = true;
+            try { button.onClick.Invoke(); }
+            finally { directInvocation = false; }
+            return true;
+        }
+
+        /// <summary>A failure while drawing: logged once, and the panel stays hidden (the keys still work).</summary>
+        internal static void Fail(Exception exception)
+        {
+            if (failed) return;
+            failed = true;
+            Main.Log("Flight panel failed and is hidden; the flight keys still work: " + exception);
+            Hide();
+        }
+
+        internal static void Destroy()
+        {
+            if (root != null) UnityEngine.Object.Destroy(root);
+            root = null;
+            Buttons.Clear();
+            Presses.Clear();
+            unit = null;
+            plan = null;
+        }
+
+        private static void Build()
+        {
+            if (root != null) return;
+            Font font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            root = new GameObject("KingmakerFlight.Panel");
+            UnityEngine.Object.DontDestroyOnLoad(root);
+            var canvas = root.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 400;
+            var scaler = root.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 1f;
+            root.AddComponent<GraphicRaycaster>();
+
+            float height = Margin * 2f + 6f * RowHeight + 3f * TallRowHeight + 22f;
+            GameObject panel = Child(root, "Background", new Vector2(12f, -290f), new Vector2(Width, height));
+            var image = panel.AddComponent<Image>();
+            image.color = Background;
+            image.raycastTarget = true; // the whole panel is interface: a click on it never reaches the world
+
+            float y = -Margin;
+            // Every line wraps inside the panel and is cut at its row, so no text ever extends past the raycast background
+            // (Codex round 1: overflowing text was not interface, and a click on it reached the world).
+            Text Line(string key, FontStyle style = FontStyle.Normal, float rowHeight = RowHeight)
+            {
+                Text text = Label(panel, key, font, new Vector2(Margin, y), new Vector2(Width - 2f * Margin, rowHeight), style);
+                y -= rowHeight;
+                return text;
+            }
+
+            title = Line("Title", FontStyle.Bold);
+            state = Line("State", FontStyle.Normal, TallRowHeight);
+            float buttonY = y - 2f;
+            float half = (Width - 3f * Margin) / 2f;
+            raise = MakeButton(panel, "higher", font, new Vector2(Margin, buttonY), new Vector2(half, RowHeight), "Take off", Raise);
+            raiseLabel = raise.GetComponentInChildren<Text>();
+            lower = MakeButton(panel, "lower", font, new Vector2(2f * Margin + half, buttonY), new Vector2(half, RowHeight), "Lower -1 m", Lower);
+            y = buttonY - RowHeight - 6f;
+            order = Line("Order");
+            cost = Line("Cost", FontStyle.Normal, TallRowHeight);
+            float confirmY = y - 2f;
+            confirm = MakeButton(panel, "confirm", font, new Vector2(Margin, confirmY), new Vector2(half, RowHeight), "Confirm", Confirm);
+            cancel = MakeButton(panel, "cancel", font, new Vector2(2f * Margin + half, confirmY), new Vector2(half, RowHeight), "Cancel", Cancel);
+            y = confirmY - RowHeight - 6f;
+            land = MakeButton(panel, "land", font, new Vector2(Margin, y), new Vector2(half, RowHeight), "Land", Land);
+            y -= RowHeight + 2f;
+            landCost = Line("LandCost", FontStyle.Normal, TallRowHeight);
+            root.SetActive(false);
+        }
+
+        private static GameObject Child(GameObject parent, string name, Vector2 topLeft, Vector2 size)
+        {
+            var child = new GameObject(name, typeof(RectTransform));
+            child.transform.SetParent(parent.transform, false);
+            var rect = (RectTransform)child.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = topLeft;
+            rect.sizeDelta = size;
+            return child;
+        }
+
+        private static Text Label(GameObject parent, string name, Font font, Vector2 topLeft, Vector2 size, FontStyle style)
+        {
+            var text = Child(parent, name, topLeft, size).AddComponent<Text>();
+            text.font = font;
+            text.fontSize = 15;
+            text.fontStyle = style;
+            text.color = TextColour;
+            text.alignment = TextAnchor.MiddleLeft;
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            text.verticalOverflow = VerticalWrapMode.Truncate;
+            text.raycastTarget = false;
+            return text;
+        }
+
+        private static Button MakeButton(GameObject parent, string key, Font font, Vector2 topLeft, Vector2 size, string caption, Action onClick)
+        {
+            GameObject body = Child(parent, "Button." + key, topLeft, size);
+            var image = body.AddComponent<Image>();
+            image.color = ButtonColour;
+            var button = body.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.onClick.AddListener(() =>
+            {
+                bool outer = viaButtonEvent;
+                viaButtonEvent = true;
+                try { onClick(); }
+                finally { viaButtonEvent = outer; }
+            });
+            body.AddComponent<PressRecorder>().Key = key;
+            Text text = Label(body, "Caption", font, new Vector2(8f, 0f), new Vector2(size.x - 16f, size.y), FontStyle.Bold);
+            text.alignment = TextAnchor.MiddleCenter;
+            text.text = caption;
+            Buttons[key] = button;
+            return button;
+        }
+    }
+
+    /// <summary>Tells the panel when a mouse press on its button begins and ends (see <see cref="FlightPanel.PointerDown"/>).</summary>
+    internal sealed class PressRecorder : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
+    {
+        public string Key;
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left) FlightPanel.PointerDown(Key);
+        }
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left) FlightPanel.PointerUp(Key);
+        }
+    }
+}

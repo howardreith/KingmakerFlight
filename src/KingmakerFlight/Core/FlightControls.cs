@@ -92,6 +92,52 @@ namespace KingmakerFlight.Core
     }
 
     /// <summary>
+    /// What confirming a planned flight order would do now, and what it would cost: decided by the same rules, in the same
+    /// order, as carrying it out (<see cref="FlightControls.Quote"/>, <see cref="FlightControls.ExecuteTo"/>). Nothing is
+    /// changed by asking.
+    /// </summary>
+    public struct FlightQuote
+    {
+        /// <summary>What the order is: takeoff, altitude or land.</summary>
+        public string Action;
+
+        /// <summary>The owned altitude now (null when grounded).</summary>
+        public float? From;
+
+        /// <summary>The planned altitude (null for the ground).</summary>
+        public float? To;
+
+        /// <summary>The size of the height change, in metres.</summary>
+        public float Metres;
+
+        /// <summary>The combat situation the quote was decided in.</summary>
+        public CombatMode Mode;
+
+        /// <summary>The order spends movement (turn-based combat, on the unit's own turn).</summary>
+        public bool Charged;
+
+        /// <summary>The movement the order spends, in seconds (0 when it is not charged).</summary>
+        public float CostSeconds;
+
+        /// <summary>The unit's movement left this turn, in seconds (0 when it is not charged).</summary>
+        public float RemainingSeconds;
+
+        /// <summary>The unit's movement speed, metres per second (0 when it is not charged).</summary>
+        public float SpeedMetresPerSecond;
+
+        /// <summary>Why the order would be refused now; null when it would be carried out.</summary>
+        public string Refusal;
+
+        public bool Allowed => Refusal == null;
+
+        /// <summary>The movement the order spends, as walking distance in metres (one metre per metre of height).</summary>
+        public float CostMetres => Charged ? CostSeconds * SpeedMetresPerSecond : 0f;
+
+        /// <summary>The walking distance left this turn, in metres.</summary>
+        public float RemainingMetres => Charged ? Math.Max(0f, RemainingSeconds) * SpeedMetresPerSecond : 0f;
+    }
+
+    /// <summary>
     /// The Sprint 1 flight controls: take off, step altitude up and down, land. Every change goes through the single
     /// <see cref="FlightController"/>, so its ownership and restoration rules apply unchanged. Support boundary of this
     /// build: controllable party members; the supported combat mode is the game's native turn-based combat, where flyers
@@ -116,7 +162,7 @@ namespace KingmakerFlight.Core
 
         public float Step { get; }
 
-        private const string EndedByAnotherEffect = "another effect holds the unit's height; flight control has ended";
+        private const string EndedByAnotherEffect = FlightController.AnotherEffectEnded;
 
         /// <summary>The refusal of a takeoff without an active flight source.</summary>
         public const string NoSource = "no flight source: this character needs active wings to fly";
@@ -154,11 +200,16 @@ namespace KingmakerFlight.Core
                 DescentCharge charge = null;
                 if (mode == CombatMode.TurnBased)
                 {
-                    string unaffordable = CombatMovement.Refusal(mode, context.Budget, body.Id, current.Value);
+                    string unaffordable = CombatMovement.TurnRefusal(mode, context.Budget, body.Id);
                     if (unaffordable != null) return Result(unaffordable);
-                    charge = new DescentCharge(context.Budget, body.Id, CombatMovement.CostSeconds(current.Value, context.Budget.SpeedMetresPerSecond(body.Id)));
+                    // One reading of the speed decides both affordability and the charge (Codex round 2).
+                    float speed = context.Budget.SpeedMetresPerSecond(body.Id);
+                    unaffordable = CombatMovement.Affordability(current.Value, speed, context.Budget.RemainingSeconds(body.Id));
+                    if (unaffordable != null) return Result(unaffordable);
+                    charge = new DescentCharge(context.Budget, body.Id, CombatMovement.CostSeconds(current.Value, speed));
                 }
 
+                FlightRecord landing = Controller.Find(body.Id);
                 bool done = Controller.Land(body, charge, out string freeRelease);
                 // The source had ended, or Flight was disabled: the landing is a free release (finishing now or on later
                 // frames), never reported as a charged or pending paid landing.
@@ -175,17 +226,21 @@ namespace KingmakerFlight.Core
                 // is and ends Flight's control.
                 FlightRecord pending = Controller.Find(body.Id);
                 if (pending != null) return new ControlResult(action, null, pending.Altitude, current, spent, mode, true, charge);
+                // The record finished on a release pass queued during this landing (Codex round 8): reported by how that pass
+                // ended (Codex round 9), not by the charge. Restored by Flight: the landing completed (and was paid if the
+                // restore took effect on this turn). Yielded to another writer: another effect, with any movement already
+                // spent reported as spent.
+                spent = charge?.SpentSeconds ?? 0f;
+                if (landing != null && landing.RestoredByFlight == true) return new ControlResult(action, null, null, current, spent, mode, false, charge);
                 return new ControlResult(action, EndedByAnotherEffect, null, current, spent, mode, false, charge);
             }
 
-            if (!context.PartyControllable) return Result("only controllable party members can fly in this build");
+            if (!context.PartyControllable) return Result(NotControllable);
 
             if (!airborne)
             {
                 if (command == FlightCommand.Descend) return Result("the unit is not flying");
-                if (context.SourceRequired && context.Source == null) return Result(NoSource);
-                string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, TakeoffAltitude, () => Controller.TryTakeOff(body, TakeoffAltitude, context.Source), out float takeoffSpent);
-                return Result(refusal, takeoffSpent);
+                return ChangeTo(body, TakeoffAltitude, context);
             }
 
             float target = command == FlightCommand.Ascend
@@ -197,8 +252,126 @@ namespace KingmakerFlight.Core
                 return Result(limit);
             }
 
+            return ChangeTo(body, target, context);
+        }
+
+        /// <summary>The refusal for a unit outside this build's support boundary.</summary>
+        public const string NotControllable = "only controllable party members can fly in this build";
+
+        /// <summary>
+        /// Carries out a planned order: take off to, or move to, the altitude <paramref name="target"/>; null lands. The
+        /// same rules as the step commands, and as <see cref="Quote"/>, decide it.
+        /// </summary>
+        public ControlResult ExecuteTo(IFlightBody body, float? target, ControlContext context)
+        {
+            if (!target.HasValue) return Execute(body, FlightCommand.Land, context);
+            if (body == null) return new ControlResult("takeoff", "no unit selected", null);
+            if (!context.PartyControllable)
+            {
+                float? now = Controller.OwnedAltitude(body.Id);
+                return new ControlResult(now.HasValue ? "altitude" : "takeoff", NotControllable, now, now, 0f, context.Mode);
+            }
+
+            return ChangeTo(body, target.Value, context);
+        }
+
+        /// <summary>A takeoff to, or an altitude change to, <paramref name="target"/> for a controllable unit.</summary>
+        private ControlResult ChangeTo(IFlightBody body, float target, ControlContext context)
+        {
+            float? current = Controller.OwnedAltitude(body.Id);
+            CombatMode mode = context.Mode;
+            string action = current.HasValue ? "altitude" : "takeoff";
+            ControlResult Result(string refusal, float spent = 0f) => new ControlResult(action, refusal, Controller.OwnedAltitude(body.Id), current, spent, mode);
+            if (!current.HasValue)
+            {
+                if (context.SourceRequired && context.Source == null) return Result(NoSource);
+                string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, target, () => Controller.TryTakeOff(body, target, context.Source), out float takeoffSpent);
+                return Result(refusal, takeoffSpent);
+            }
+
+            if (target == current.Value) return Result(AlreadyAt(target));
             string change = CombatMovement.Apply(mode, context.Budget, body.Id, target - current.Value, () => Controller.TrySetAltitude(body, target), out float stepSpent);
             return Result(change, stepSpent);
+        }
+
+        private static string AlreadyAt(float altitude) => "already flying at " + altitude.ToString("0.0") + " m";
+
+        /// <summary>
+        /// What <see cref="ExecuteTo"/> would do with <paramref name="target"/> now (null lands), and what it would cost,
+        /// without changing anything. The refusals and their order are those of the command itself; the controller's own
+        /// checks are made from reads (<see cref="FlightController.TakeOffPrecheck"/>,
+        /// <see cref="FlightController.AltitudePrecheck"/>), so only a change between the quote and the command can refuse
+        /// a quoted order.
+        /// </summary>
+        public FlightQuote Quote(IFlightBody body, float? target, ControlContext context)
+        {
+            float? current = body == null ? null : Controller.OwnedAltitude(body.Id);
+            var quote = new FlightQuote
+            {
+                Action = !target.HasValue ? "land" : current.HasValue ? "altitude" : "takeoff",
+                From = current,
+                To = target,
+                Mode = context.Mode,
+            };
+            if (body == null)
+            {
+                quote.Refusal = "no unit selected";
+                return quote;
+            }
+
+            quote.Metres = !target.HasValue ? current.GetValueOrDefault() : Math.Abs(target.Value - current.GetValueOrDefault());
+            // The command's earlier refusals come first, before any budget is read.
+            string early = !target.HasValue ? LandRefusal(body, current) : ChangeRefusal(current, target.Value, context);
+            if (early != null)
+            {
+                quote.Refusal = early;
+                return quote;
+            }
+
+            // The movement rule (a landing is charged only in turn-based combat), affordability and the cost shown from one
+            // reading of the budget.
+            string movement = null;
+            if (target.HasValue || context.Mode == CombatMode.TurnBased)
+            {
+                if (context.Mode == CombatMode.TurnBased && context.Budget != null && context.Budget.IsActing(body.Id))
+                {
+                    quote.Charged = true;
+                    quote.SpeedMetresPerSecond = context.Budget.SpeedMetresPerSecond(body.Id);
+                    quote.RemainingSeconds = context.Budget.RemainingSeconds(body.Id);
+                    quote.CostSeconds = CombatMovement.CostSeconds(quote.Metres, quote.SpeedMetresPerSecond);
+                    movement = CombatMovement.Affordability(quote.Metres, quote.SpeedMetresPerSecond, quote.RemainingSeconds);
+                }
+                else
+                {
+                    movement = CombatMovement.Refusal(context.Mode, context.Budget, body.Id, quote.Metres);
+                }
+            }
+
+            quote.Refusal = movement
+                ?? (!target.HasValue ? Controller.LandPrecheck(body)
+                    : current.HasValue ? Controller.AltitudePrecheck(body, target.Value)
+                    : Controller.TakeOffPrecheck(body, target.Value, context.Source));
+            return quote;
+        }
+
+        private string LandRefusal(IFlightBody body, float? current)
+        {
+            if (!current.HasValue)
+            {
+                FlightRecord remaining = Controller.Find(body.Id);
+                if (remaining == null) return "the unit is not flying";
+                if (remaining.ForeignWriteSeen.HasValue) return EndedByAnotherEffect;
+                return "the unit's landing is still finishing";
+            }
+
+            return Controller.Busy ? FlightController.NestedCommand : null;
+        }
+
+        private static string ChangeRefusal(float? current, float target, ControlContext context)
+        {
+            if (!context.PartyControllable) return NotControllable;
+            if (!current.HasValue) return context.SourceRequired && context.Source == null ? NoSource : null;
+            return target == current.Value ? AlreadyAt(target) : null;
         }
 
         /// <summary>

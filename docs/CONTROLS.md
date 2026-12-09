@@ -1,12 +1,39 @@
-# Flight controls (Sprint 1, experimental)
+# Flight controls (experimental)
 
-Kingmaker Flight 0.0.x is an experimental prototype. It raises a selected party character to a chosen height, keeps it
-there while it moves along its ordinary ground route, and lands it again. It is not a flight spell and has no rules
-cost yet.
+Kingmaker Flight 0.0.x is an experimental prototype. A party character with active Wings can take off, hold a chosen
+height while it moves along its ordinary ground route, change height and land. Flight recognizes the 13 toggled
+`BuffWings*` buffs and the mutagen's wings (`FLIGHT-SOURCE.md`). Red Draconic Wings is the one played end to end. The
+mutagen's lifetime and a Fly spell are not qualified. In turn-based combat every height change costs movement. A flying
+humanoid holds a hover stance (see `HOVER-POSE.md`).
 
-## Use
+## The flight panel
 
-Select one or more party characters, then:
+Select a party character with active Wings. A **Flight** panel appears at the left of the screen and names the character
+and its Wings by the toggle's name (for Red Draconic Wings the game calls it "Wings": "Wings: can fly."). When several
+characters are selected, it shows the first one that is flying, otherwise the first one with Wings.
+
+1. **Choose a height.** On the ground, **Take off** plans a takeoff to 3 m. In the air, **Higher** and **Lower** plan
+   one metre up or down, between 0.5 m and 9 m. Choosing changes nothing in the game yet.
+2. **Inspect the cost.** Under the plan, the panel says what confirming will do ("Climb to 5.0 m?") and what it costs.
+   Out of combat it is free. In turn-based combat it shows the movement spent, a metre of movement for each metre of
+   height, and the movement left this turn. If the order cannot be carried out, the panel shows why in red, for
+   example "not enough movement left" or "only on this character's own turn".
+3. **Confirm or cancel.** **Confirm** carries the order out. **Cancel** discards it and nothing changes. A refused order
+   stays planned, so you can lower it or cancel it.
+4. **Land.** In the air, **Land** lands the character. The line beside it shows what landing costs.
+
+The panel's verdict is the order's own: confirming does exactly what the panel showed, unless the situation changed
+in between (for example another effect took the character's height).
+
+The panel is part of the game's interface layer, so a click on it is meant for the panel, not the world. Native tests
+have so far driven its buttons through their own handlers; a real mouse click on it is not yet verified (see
+`evidence/s04/README.md`). Move orders work as usual: a flying character
+follows its normal ground path at its current height, and the game's own destination preview and movement cost apply
+to that path.
+
+## Keys
+
+The keys reach the same controls directly, without a plan:
 
 | Key | Effect |
 |---|---|
@@ -14,21 +41,19 @@ Select one or more party characters, then:
 | **PageDown** | Descend 1 m (down to 0.5 m; landing is separate). |
 | **End** | Land. |
 
-While a selected character flies, a readout at the upper left shows its height; refused commands explain why there.
-Move orders work as usual: a flying character follows its normal ground path at its current height.
-
-Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod manager window has the keyboard.
+While a selected character flies, a readout at the upper left shows its height, and a key that is refused explains why
+there. Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod manager window has the keyboard.
 
 ## Support boundary of this build
 
 - Controllable party members only. Tested natively with one humanoid (the fixture's main character) in one open area.
 - **Combat: turn-based only.** The supported combat mode is the game's native turn-based combat. A character flying
   when turn-based combat starts stays airborne. When real-time combat starts, every flying character lands, and so does
-  every flyer if combat switches from turn-based to real time. In real-time combat the flight keys are refused.
-- **Altitude costs movement in turn-based combat.** On the character's own turn, PageUp (take off or climb), PageDown
-  (descend) and End (land) each spend movement, a metre of movement for each metre of height, from the same budget the
+  every flyer if combat switches from turn-based to real time. In real-time combat the flight orders are refused.
+- **Altitude costs movement in turn-based combat.** On the character's own turn, the panel's orders and the keys (take
+  off, climb, descend, land) each spend movement, a metre of movement for each metre of height, from the same budget the
   character walks with. If the remaining movement does not cover the change, or it is another character's turn, the
-  key is refused and nothing changes. Out of combat altitude changes are free. Automatic landings (when combat switches
+  order is refused and nothing changes. Out of combat altitude changes are free. Automatic landings (when combat switches
   to real time, when Flight is disabled or unloaded) are never charged.
 - **Ground hazards.** A character Flight holds in the air is not inside the named ground hazard (Grease) below it; after
   landing, it is. Other area effects are unchanged.
@@ -43,7 +68,8 @@ Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod
   Flight does not own: PageUp refuses to take off over it, PageDown and End have nothing of Flight's to change, and
   Flight does not clear it. Airborne save and reload is unsupported in this build: land every character before
   saving, and test with disposable saves. Area changes land every flying character first.
-- No hover pose; the character keeps its ordinary animation at height.
+- **Hover stance.** A flying humanoid holds a hover stance: legs relaxed, feet trailing, clear of the floor. It is
+  presentation only and changes no height, reach or cost. Qualified on one human body (see `HOVER-POSE.md`).
 - **Other effects on a character's height win.** If anything else sets a flying character's height (a pit, a flight
   ability, another mod), Flight stops controlling that character and leaves the height as it is, even when the value
   is the same. End then reports "another effect holds the unit's height; flight control has ended" and changes

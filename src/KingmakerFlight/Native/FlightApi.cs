@@ -80,6 +80,7 @@ namespace KingmakerFlight.Native
             // The stance's own cleanup runs in LateUpdate, which a destroyed host never reaches (and a paused or culled
             // animator need not tick again): restore the still-owned leg rotations and forget every rig now.
             HoverPoseOverlay.RestoreAll();
+            FlightPanel.Destroy();
             if (host != null) UnityEngine.Object.Destroy(host.gameObject);
             host = null;
             if (Controller != null) Controller.Changed -= Record;
@@ -252,6 +253,50 @@ namespace KingmakerFlight.Native
         /// <summary>The message the player's display shows now (null when none).</summary>
         public static string PlayerMessage => FlightInput.CurrentMessage;
 
+        /// <summary>Whether the flight panel is shown (diagnostics for native tests).</summary>
+        public static bool PanelVisible => FlightPanel.Visible;
+
+        /// <summary>The flight panel's text and buttons, top to bottom (diagnostics).</summary>
+        public static string[] PanelLines => FlightPanel.Lines;
+
+        /// <summary>The unique id of the character the panel shows, or null.</summary>
+        public static string PanelUnitId => FlightPanel.Unit?.UniqueId;
+
+        /// <summary>The panel's planned altitude, or null when nothing is planned.</summary>
+        public static float? PanelPlannedAltitude => FlightPanel.PlannedAltitude;
+
+        /// <summary>
+        /// The quote the panel shows for its plan, or null when nothing is planned: planned altitude, metres, cost seconds,
+        /// remaining seconds, speed (m/s), charged (1 or 0), allowed (1 or 0).
+        /// </summary>
+        public static float[] PanelQuote()
+        {
+            UnitEntityData shown = FlightPanel.Unit;
+            float? target = FlightPanel.PlannedAltitude;
+            if (shown == null || !target.HasValue) return null;
+            FlightQuote quote = Quote(shown, target);
+            return new[] { target.Value, quote.Metres, quote.CostSeconds, quote.RemainingSeconds, quote.SpeedMetresPerSecond, quote.Charged ? 1f : 0f, quote.Allowed ? 1f : 0f };
+        }
+
+        /// <summary>The panel actions taken so far, oldest first: button, then the message shown.</summary>
+        public static string[] PanelActions => FlightPanel.Actions.ToArray();
+
+        /// <summary>
+        /// A panel button's screen rectangle in pixels, origin at the bottom left: xMin, yMin, xMax, yMax; null when it is
+        /// not shown. Names: higher, lower, confirm, cancel, land.
+        /// </summary>
+        /// <summary>
+        /// Invokes a panel button's own click handler, as a click on it does (test fallback for a window without the
+        /// foreground, where no mouse event is posted). False when the button is not shown or not interactable.
+        /// </summary>
+        public static bool PanelPress(string name) => FlightPanel.Press(name);
+
+        public static float[] PanelButtonRect(string name)
+        {
+            Rect? rect = FlightPanel.ScreenRect(name);
+            return rect.HasValue ? new[] { rect.Value.xMin, rect.Value.yMin, rect.Value.xMax, rect.Value.yMax } : null;
+        }
+
         internal static void ReportAttackRefused(UnitEntityData executor, UnitEntityData target, int commandId, bool playerIssued, string refusal)
         {
             LastAttackRefusal = executor.CharacterName + " -> " + target.CharacterName + ": " + refusal;
@@ -305,6 +350,59 @@ namespace KingmakerFlight.Native
         /// restores) while flight is unavailable, as <see cref="TryTakeOff"/> is.
         /// </summary>
         internal static ControlResult Execute(UnitEntityData unit, FlightCommand command) =>
+            Prepared(unit, command.ToString().ToLowerInvariant(), command == FlightCommand.Land, (controls, body, context) => controls.Execute(body, command, context));
+
+        /// <summary>
+        /// A planned order from the flight panel: take off to, or move to, <paramref name="target"/> metres; null lands. The
+        /// same preparation and guards as the key commands (<see cref="Execute"/>), and the same rules as
+        /// <see cref="Quote"/>.
+        /// </summary>
+        /// <param name="plannedFrom">The owned altitude the order was planned at (null: on the ground). If the unit's
+        /// altitude is different once the command is prepared (another command, a release, a lost source), the order is
+        /// refused: it was decided for a situation that no longer holds.</param>
+        internal static ControlResult ExecuteTo(UnitEntityData unit, float? target, float? plannedFrom)
+        {
+            string action = !target.HasValue ? "land" : plannedFrom.HasValue ? "altitude" : "takeoff";
+            float? before = OwnedAltitude(unit);
+            if (!SameAltitude(before, plannedFrom)) return new ControlResult(action, PlanOutdated, before, before);
+            // Whether the flight's source had already ended as the click arrived (the cause of a release by the preparation).
+            bool sourceLost = Controller != null && unit != null && Controller.SourceLost(Find(unit));
+            return Prepared(unit, action, !target.HasValue, (controls, body, context) =>
+            {
+                // The altitude held when the click arrived was the planned one, so a change now was made during the
+                // preparation: its source check released a flight whose Wings had ended (Codex rounds 2 and 3), which is the
+                // refusal the quote showed, or something else did (the plan is then outdated). Either way the order (a climb
+                // or landing, never a takeoff on another source) is not carried out.
+                float? now = body == null ? null : controls.Controller.OwnedAltitude(body.Id);
+                if (!SameAltitude(now, plannedFrom)) return new ControlResult(action, sourceLost ? FlightController.SourceEndedDuring : PlanOutdated, now, plannedFrom, 0f, context.Mode);
+                return controls.ExecuteTo(body, target, context);
+            });
+        }
+
+        private static bool SameAltitude(float? a, float? b) => a.HasValue == b.HasValue && (!a.HasValue || a.Value == b.Value);
+
+        /// <summary>The refusal of a planned order whose starting altitude no longer holds.</summary>
+        internal const string PlanOutdated = "the character's height changed since the order was planned; check it again";
+
+        /// <summary>
+        /// What <see cref="ExecuteTo"/> would do now and what it would cost, changing nothing: the panel shows it before the
+        /// player confirms. The same availability refusals come first.
+        /// </summary>
+        internal static FlightQuote Quote(UnitEntityData unit, float? target)
+        {
+            FlightControls controls = Controls;
+            float? from = OwnedAltitude(unit);
+            string action = !target.HasValue ? "land" : from.HasValue ? "altitude" : "takeoff";
+            if (!Active || controls == null) return new FlightQuote { Action = action, From = from, To = target, Refusal = "flight is disabled" };
+            if (target.HasValue && Unavailability() != null) return new FlightQuote { Action = action, From = from, To = target, Refusal = Unavailability() };
+            IFlightBody body = unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit));
+            // The command's preparation releases a flight whose source has ended before anything else is decided (its source
+            // check), so that is the order's refusal whatever else would apply (Codex round 3).
+            if (controls.Controller.SourceLost(body)) return new FlightQuote { Action = action, From = from, To = target, Refusal = FlightController.SourceEndedDuring };
+            return controls.Quote(body, target, Context(unit, true));
+        }
+
+        private static ControlResult Prepared(UnitEntityData unit, string action, bool landing, Func<FlightControls, IFlightBody, ControlContext, ControlResult> run) =>
             Guarded(() =>
             {
                 // The command's whole preparation is inside a lifecycle guard: an unload requested from a hook during it is
@@ -315,12 +413,12 @@ namespace KingmakerFlight.Native
                     // A lost source is handled before any command acts on the flight (a landing ordered after the Wings went
                     // off is then the free SourceLost release, not a paid descent).
                     CheckSources();
-                    if (!Active || Controls == null) return new ControlResult(command.ToString().ToLowerInvariant(), "flight is disabled", null);
-                    if (command != FlightCommand.Land && Unavailability() != null) return new ControlResult(command.ToString().ToLowerInvariant(), Unavailability(), null);
+                    if (!Active || Controls == null) return new ControlResult(action, "flight is disabled", null);
+                    if (!landing && Unavailability() != null) return new ControlResult(action, Unavailability(), null);
                     FlightControls controls = Controls;
                     ControlContext context = Context(unit);
-                    if (!Active || !ReferenceEquals(controls, Controls)) return new ControlResult(command.ToString().ToLowerInvariant(), "flight was disabled while the command was prepared", null);
-                    return controls.Execute(unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), command, context);
+                    if (!Active || !ReferenceEquals(controls, Controls)) return new ControlResult(action, "flight was disabled while the command was prepared", null);
+                    return run(controls, unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), context);
                 }
                 finally
                 {
@@ -335,7 +433,9 @@ namespace KingmakerFlight.Native
         /// The command context from one reading of the game: out of combat, real-time combat, or the game's native
         /// turn-based combat (CombatController.IsInTurnBasedCombat), with the live turn's movement budget in the last case.
         /// </summary>
-        private static ControlContext Context(UnitEntityData unit)
+        /// <param name="preview">For a quote: an active source is reported without binding its exact instance (binding
+        /// allocates a token; the command binds and checks it).</param>
+        private static ControlContext Context(UnitEntityData unit, bool preview = false)
         {
             CombatMode mode = FlightInput.CurrentCombatMode();
             return new ControlContext
@@ -344,7 +444,7 @@ namespace KingmakerFlight.Native
                 InCombat = mode != CombatMode.OutOfCombat,
                 TurnBased = mode == CombatMode.TurnBased,
                 Budget = mode == CombatMode.TurnBased ? new TurnBudget() : null,
-                Source = FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit)),
+                Source = preview ? (FlightSourceRegistry.ActiveSource(unit) != null ? FlightController.PreviewSource : null) : FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit)),
                 SourceRequired = !AllowUnsourcedFlight,
             };
         }
@@ -549,10 +649,19 @@ namespace KingmakerFlight.Native
                 try { Tick(); }
                 catch (Exception) { /* Guarded logged it and released every owned unit. */ }
 
-                if (!Active) return;
+                if (!Active)
+                {
+                    FlightPanel.Hide();
+                    return;
+                }
+
                 try { FlightInput.Poll(); }
                 catch (Exception exception) { Main.Log("Flight controls failed: " + exception); }
+                try { FlightPanel.Refresh(); }
+                catch (Exception exception) { FlightPanel.Fail(exception); }
             }
+
+            private void OnDestroy() => FlightPanel.Destroy();
 
             private void OnGUI()
             {

@@ -135,17 +135,28 @@ namespace KingmakerFlight.Core
             speedMetresPerSecond > 0f ? Math.Abs(metres) / speedMetresPerSecond : float.PositiveInfinity;
 
         /// <summary>Null when the change is allowed now; otherwise why it is refused.</summary>
-        public static string Refusal(CombatMode mode, IMovementBudget budget, string unitId, float metres)
+        public static string Refusal(CombatMode mode, IMovementBudget budget, string unitId, float metres) =>
+            TurnRefusal(mode, budget, unitId) ?? (mode == CombatMode.TurnBased ? Affordability(metres, budget.SpeedMetresPerSecond(unitId), budget.RemainingSeconds(unitId)) : null);
+
+        /// <summary>The mode and turn part of <see cref="Refusal"/>: null out of combat and on the unit's own turn.</summary>
+        public static string TurnRefusal(CombatMode mode, IMovementBudget budget, string unitId)
         {
             if (mode == CombatMode.OutOfCombat) return null;
             if (mode == CombatMode.RealTime) return "flight in combat needs the game's turn-based mode in this build";
             if (budget == null || !budget.IsActing(unitId)) return "in turn-based combat, altitude changes only on this character's own turn";
-            float speed = budget.SpeedMetresPerSecond(unitId);
-            float cost = CostSeconds(metres, speed);
-            float remaining = budget.RemainingSeconds(unitId);
-            if (cost <= remaining + 1e-4f) return null;
+            return null;
+        }
+
+        /// <summary>
+        /// Null when a change of <paramref name="metres"/> fits the movement left at this speed; otherwise the refusal. The
+        /// turn and mode checks of <see cref="Refusal(CombatMode, IMovementBudget, string, float)"/> come first.
+        /// </summary>
+        public static string Affordability(float metres, float speedMetresPerSecond, float remainingSeconds)
+        {
+            float cost = CostSeconds(metres, speedMetresPerSecond);
+            if (cost <= remainingSeconds + 1e-4f) return null;
             return "not enough movement left: " + Feet(Math.Abs(metres)) + " ft of altitude needs " + Feet(Math.Abs(metres)) + " ft of movement, "
-                + Feet(Math.Max(0f, remaining) * speed) + " ft left";
+                + Feet(Math.Max(0f, remainingSeconds) * speedMetresPerSecond) + " ft left";
         }
 
         /// <summary>
@@ -155,12 +166,23 @@ namespace KingmakerFlight.Core
         public static string Apply(CombatMode mode, IMovementBudget budget, string unitId, float metres, Func<string> change, out float spent)
         {
             spent = 0f;
-            string refusal = Refusal(mode, budget, unitId, metres);
+            string refusal = TurnRefusal(mode, budget, unitId);
             if (refusal != null) return refusal;
+            // In turn-based combat the cost is decided once, from one reading of the speed and the movement left, and that
+            // approved cost is what is spent (Codex round 2: a speed changed by the change itself must not alter the charge).
+            float cost = 0f;
+            if (mode == CombatMode.TurnBased)
+            {
+                float speed = budget.SpeedMetresPerSecond(unitId);
+                refusal = Affordability(metres, speed, budget.RemainingSeconds(unitId));
+                if (refusal != null) return refusal;
+                cost = CostSeconds(metres, speed);
+            }
+
             string result = change();
             if (result == null && mode == CombatMode.TurnBased && Math.Abs(metres) > 0f)
             {
-                spent = CostSeconds(metres, budget.SpeedMetresPerSecond(unitId));
+                spent = cost;
                 budget.Spend(unitId, spent);
             }
 

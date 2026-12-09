@@ -166,6 +166,30 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>The lines the product's altitude readout drew most recently.</summary>
         public string[] ReadoutLines() => (string[])Call("ReadoutLines");
 
+        /// <summary>Whether the product's flight panel is shown.</summary>
+        public bool PanelVisible => (bool)api.GetProperty("PanelVisible").GetValue(null, null);
+
+        /// <summary>The flight panel's text and buttons, top to bottom.</summary>
+        public string[] PanelLines => (string[])api.GetProperty("PanelLines").GetValue(null, null);
+
+        /// <summary>The unique id of the character the panel shows, or null.</summary>
+        public string PanelUnitId => (string)api.GetProperty("PanelUnitId").GetValue(null, null);
+
+        /// <summary>The panel's planned altitude, or null.</summary>
+        public float? PanelPlannedAltitude => (float?)api.GetProperty("PanelPlannedAltitude").GetValue(null, null);
+
+        /// <summary>The panel actions taken so far (button: message).</summary>
+        public string[] PanelActions => (string[])api.GetProperty("PanelActions").GetValue(null, null);
+
+        /// <summary>A panel button's screen rectangle (xMin, yMin, xMax, yMax; origin bottom left), or null.</summary>
+        public float[] PanelButtonRect(string name) => (float[])Call("PanelButtonRect", name);
+
+        /// <summary>Invokes a panel button's own click handler (no mouse event); false when it is not shown or not interactable.</summary>
+        public bool PanelPress(string name) => (bool)Call("PanelPress", name);
+
+        /// <summary>The panel's quote for its plan (see FlightApi.PanelQuote), or null.</summary>
+        public float[] PanelQuote() => (float[])Call("PanelQuote");
+
         /// <summary>Toggles the product through the loader, as the UMM window does (OnToggle).</summary>
         public void SetEnabled(bool enabled) => Entry.Active = enabled;
 

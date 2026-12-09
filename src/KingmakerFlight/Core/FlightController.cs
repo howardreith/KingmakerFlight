@@ -139,6 +139,20 @@ namespace KingmakerFlight.Core
         /// <summary>A write or placement of this controller failed; the unit is released as a fault.</summary>
         public bool Faulted { get; internal set; }
 
+        /// <summary>
+        /// How the record's release finished (Codex round 9): true when this controller restored the carrier and placed
+        /// the unit, false when it yielded to another writer or the entity went, null while unfinished or when the record
+        /// was removed without a release. Set once, by whichever release pass finished it (a queued pass included).
+        /// </summary>
+        public bool? RestoredByFlight { get; internal set; }
+
+        /// <summary>
+        /// A disable or unload requested from inside an operation while this record's paid landing was under way (Codex round
+        /// 12): kept on the record until a retry decides whether Flight's ground store had taken effect (the landing stays
+        /// paid) or not (it becomes this free release), however many retries that takes.
+        /// </summary>
+        internal ReleaseReason? InterruptedBy { get; set; }
+
         /// <summary>Set once a release has begun; the record stays until the carrier and placement are both restored.</summary>
         public ReleaseReason? Releasing { get; internal set; }
 
@@ -380,12 +394,18 @@ namespace KingmakerFlight.Core
             T result = Guard(operation);
             // A release pass requested from inside the operation (another writer's hook disabling or unloading Flight) runs
             // now that it has unwound.
-            if (queuedRelease.HasValue)
+            // A landing the disable interrupted carries it on its record (InterruptedBy; Codex rounds 11 and 12), so this pass
+            // and any later retry decide paid or free from Flight's ground store. A request queued again during the pass (a
+            // placement callback releasing again) is already on the records; it is drained here too and never left armed for a
+            // later command (Codex round 13).
+            for (int pass = 0; pass < 4 && queuedRelease.HasValue; pass++)
             {
                 ReleaseReason reason = queuedRelease.Value;
                 queuedRelease = null;
                 Guard(() => ReleaseRecords(reason));
             }
+
+            queuedRelease = null;
 
             return result;
         }
@@ -446,6 +466,96 @@ namespace KingmakerFlight.Core
             return "another writer took the unit's height during the " + operation + "; left unchanged";
         }
 
+        /// <summary>
+        /// The refusal a takeoff to <paramref name="altitude"/> would meet now, decided from reads only: nothing is written
+        /// and nothing is owned. Null when <see cref="TryTakeOff(IFlightBody, float, string)"/> would attempt the write, with the
+        /// same refusals in the same order. A change after this read (another writer, the source ending) can still refuse
+        /// the takeoff itself.
+        /// </summary>
+        public string TakeOffPrecheck(IFlightBody body, float altitude, string source = null)
+        {
+            if (Busy) return NestedCommand;
+            if (body == null || !body.Exists || !body.CanPlace) return "the unit is not in the loaded scene";
+            if (owned.TryGetValue(body.Id, out FlightRecord existing))
+                return existing.ForeignWriteSeen.HasValue ? "another writer holds the unit's height; Flight's control is ending"
+                    : existing.Releasing.HasValue ? "the unit's previous landing has not finished" : "the unit is already airborne";
+            if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
+            if (body.NativeWriterActive) return "a native writer (a pit or a flight ability) is acting on the unit's height";
+            float baseline;
+            try { baseline = body.NativeHeight; }
+            catch (Exception) { return UnreadableHeight; } // the takeoff itself would fail at this read
+            if (!(baseline == 0f)) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
+            // The exact source the takeoff would be granted for (a source a quote has seen but not yet bound is checked when
+            // the command binds it).
+            if (source != null && source != PreviewSource && SourceStillActive != null && !SafeSourceCheck(body, source)) return SourceEndedDuring;
+            return null;
+        }
+
+        /// <summary>
+        /// The source a quote passes for an active source it has seen but not bound to a flight (binding allocates the
+        /// exact instance's token, which a quote must not do). The command binds and checks it.
+        /// </summary>
+        public const string PreviewSource = "(active source, bound by the command)";
+
+        /// <summary>The refusal of a command on a flight another effect has taken over.</summary>
+        public const string AnotherEffectEnded = "another effect holds the unit's height; flight control has ended";
+
+        /// <summary>
+        /// The refusal an altitude change to <paramref name="altitude"/> would meet now, from reads only (see
+        /// <see cref="TakeOffPrecheck"/>); null when <see cref="TrySetAltitude"/> would attempt it.
+        /// </summary>
+        public string AltitudePrecheck(IFlightBody body, float altitude)
+        {
+            if (Busy) return NestedCommand;
+            if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return "the unit is not airborne";
+            if (record.SourceLossLatched || SourceGone(record)) return SourceEndedDuring;
+            if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
+            // Verify's conditions, read without acting on them: the command would release the flight instead.
+            if (!record.Body.Exists || record.Body.NativeWriterActive || !record.Body.CanPlace || record.Faulted) return "the unit's flight was released";
+            bool? ours = HoldsOurValueNow(record);
+            if (!ours.HasValue) return UnreadableHeight;
+            return ours.Value ? null : "the unit's flight was released";
+        }
+
+        /// <summary>
+        /// The refusal a landing would meet now, from reads only (see <see cref="TakeOffPrecheck"/>); null when
+        /// <see cref="Land(IFlightBody, DescentCharge, out string)"/> would land the unit (now, or over later frames while it
+        /// cannot be placed).
+        /// </summary>
+        public string LandPrecheck(IFlightBody body)
+        {
+            if (Busy) return NestedCommand;
+            if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return "the unit is not airborne";
+            if (record.SourceLossLatched || SourceGone(record)) return SourceEndedDuring;
+            // Release's conditions for leaving the unit to another writer, read without acting on them.
+            if (!record.Body.Exists || record.Body.NativeWriterActive) return AnotherEffectEnded;
+            if (record.PlacementPending) return null;
+            bool? ours = HoldsOurValueNow(record);
+            if (!ours.HasValue) return UnreadableHeight;
+            return ours.Value ? null : AnotherEffectEnded;
+        }
+
+        /// <summary>
+        /// The quote's refusal when the unit's height cannot be read: the command itself would fail at that read (its fault
+        /// handling then releases every flight), so the order is not offered.
+        /// </summary>
+        public const string UnreadableHeight = "the unit's height cannot be read";
+
+        /// <summary>Whether the carrier holds Flight's value; null when it cannot be read.</summary>
+        /// <summary>
+        /// Whether a held flight's source has ended (latched, or no longer active), read without acting on it: the per-frame
+        /// source check, and every command's preparation, would release the flight for free.
+        /// </summary>
+        public bool SourceLost(IFlightBody body) =>
+            body != null && owned.TryGetValue(body.Id, out FlightRecord record) && !record.Releasing.HasValue && !record.ForeignWriteSeen.HasValue
+            && (record.SourceLossLatched || SourceGone(record));
+
+        private static bool? HoldsOurValueNow(FlightRecord record)
+        {
+            try { return record.HoldsOurValue(record.Body.NativeHeight); }
+            catch (Exception) { return null; }
+        }
+
         /// <summary>Raises a grounded unit. Returns null on success, otherwise why it was refused (nothing written).</summary>
         public string TryTakeOff(IFlightBody body, float altitude) => TryTakeOff(body, altitude, null);
 
@@ -467,7 +577,10 @@ namespace KingmakerFlight.Core
             try
             {
                 if (body.NativeWriterActive) return "a native writer (a pit or a flight ability) is acting on the unit's height";
-                baseline = body.NativeHeight;
+                // An unreadable height is this takeoff's refusal, as its quote shows (Pro's #9 rereview): nothing is written
+                // or owned yet, so it must not reach the native guard, which would release every other flyer as a fault.
+                try { baseline = body.NativeHeight; }
+                catch (Exception) { return UnreadableHeight; }
                 // The carrier reads back exactly what was written: any value but an exact zero, however small, is another
                 // writer's height (and NaN is never ground).
                 if (!(baseline == 0f)) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
@@ -606,11 +719,13 @@ namespace KingmakerFlight.Core
         public bool Land(IFlightBody body, DescentCharge charge, out string freeRelease)
         {
             string lost = null;
+            FlightRecord landing = null;
             bool restored = Command(() =>
             {
                 landTurnedFree = false;
                 landReleasedFree = false;
                 if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return false;
+                landing = record;
                 if (record.SourceLossLatched || SourceGone(record))
                 {
                     lost = SourceEndedDuring;
@@ -629,12 +744,44 @@ namespace KingmakerFlight.Core
                     return false;
                 }
 
+                // The carrier must be readable before the charge is attached and the record marked Landed (Codex rounds 3 and
+                // 4): a landing whose height cannot be read is refused, charging nothing, and the flight stays held for the
+                // per-frame upkeep to judge. Read inside the command, so a getter hook cannot issue a nested command.
+                float? carrierRead = null;
+                if (!record.PlacementPending)
+                {
+                    try { carrierRead = record.Body.NativeHeight; } // the recorded body, which Release restores (Codex round 6)
+                    catch (Exception)
+                    {
+                        lost = UnreadableHeight;
+                        charge?.Cancel();
+                        return false;
+                    }
+
+                    // A hook in that read may have disabled Flight or ended the source: honoured before the charge.
+                    if (record.Releasing.HasValue)
+                    {
+                        lost = ReleasedDuring;
+                        charge?.Cancel();
+                        TryRelease(record, record.Releasing.Value);
+                        return false;
+                    }
+                }
+
                 record.Charge = charge;
-                bool done = Release(record, ReleaseReason.Landed) == ReleaseOutcome.Restored;
+                // The restore uses that one read (Codex round 5): no second read can fail after the landing is committed.
+                bool done = Release(record, ReleaseReason.Landed, carrierRead) == ReleaseOutcome.Restored;
                 if (landTurnedFree) lost = SourceEndedDuring;
                 else if (landReleasedFree) lost = ReleasedDuring;
                 return done;
             }, false);
+            // A release pass queued during the landing may have finished the record after the command's own decision
+            // (Codex round 10): finished as a free release (its source ended, or Flight was disabled or unloaded, and the
+            // charge cancelled), the landing is reported as that free release, never as an accepted paid landing.
+            // It also outranks a transient read error of the landing's own (Codex round 11), and is reported as soon as the
+            // conversion is known, even with its placement still pending (Codex round 12).
+            if ((lost == null || lost == UnreadableHeight) && landing != null && landing.Releasing.HasValue && landing.Releasing.Value != ReleaseReason.Landed)
+                lost = landing.Releasing.Value == ReleaseReason.SourceLost ? SourceEndedDuring : ReleasedDuring;
             freeRelease = lost;
             return restored;
         }
@@ -670,7 +817,10 @@ namespace KingmakerFlight.Core
                 return true;
             }
 
-            return Guard(() => HandleSourceLost(record));
+            // Through Command (Codex round 14, low): a release requested by a hook during this release is drained before
+            // returning, never left armed; pending is judged after that drain.
+            Command(() => HandleSourceLost(record), false);
+            return owned.TryGetValue(unitId, out FlightRecord still) && ReferenceEquals(still, record);
         }
 
         private bool HandleSourceLost(FlightRecord record)
@@ -773,13 +923,23 @@ namespace KingmakerFlight.Core
         /// Releases every owned unit (disable, unload, area change, fault). Each record is handled independently; returns
         /// how many could not be completed now (their records stay, and later ticks retry them).
         /// </summary>
-        public int ReleaseAll(ReleaseReason reason) => operationDepth > 0 ? QueueReleaseAll(reason) : Command(() => ReleaseRecords(reason), 0);
+        public int ReleaseAll(ReleaseReason reason)
+        {
+            if (operationDepth > 0) return QueueReleaseAll(reason);
+            Command(() => ReleaseRecords(reason), 0);
+            // Counted after the command's drain (Codex round 14, low): a queued pass may have finished records this pass left
+            // pending. Every record left is a release still pending.
+            return owned.Count;
+        }
 
         private int ReleaseRecords(ReleaseReason reason)
         {
             int unresolved = 0;
             foreach (FlightRecord record in Snapshot())
             {
+                // A pending paid landing interrupted by this release (a direct disable or unload included; Codex round 13) is
+                // decided by the same ground-store check: paid if Flight's ground store had taken effect, otherwise free.
+                if (record.Releasing == ReleaseReason.Landed && reason != ReleaseReason.Landed && !record.InterruptedBy.HasValue) record.InterruptedBy = reason;
                 if (TryRelease(record, record.Releasing ?? reason) == ReleaseOutcome.Pending) unresolved++;
             }
 
@@ -793,7 +953,11 @@ namespace KingmakerFlight.Core
         /// </summary>
         private int QueueReleaseAll(ReleaseReason reason)
         {
-            foreach (FlightRecord record in Snapshot()) if (!record.Releasing.HasValue) record.Releasing = reason;
+            foreach (FlightRecord record in Snapshot())
+            {
+                if (!record.Releasing.HasValue) record.Releasing = reason;
+                else if (record.Releasing.Value == ReleaseReason.Landed && !record.InterruptedBy.HasValue) record.InterruptedBy = reason;
+            }
             if (!queuedRelease.HasValue) queuedRelease = reason;
             // At least one pending: the operation under way may be creating a flight (an unload asked now must wait for it).
             return Math.Max(1, owned.Count);
@@ -867,7 +1031,16 @@ namespace KingmakerFlight.Core
         /// every other outcome finishes and removes it, and only <see cref="ReleaseOutcome.Restored"/> means this
         /// controller put the unit back on the ground.
         /// </summary>
-        private ReleaseOutcome Release(FlightRecord record, ReleaseReason reason)
+        /// <param name="carrierRead">The carrier value the caller has just read inside the same command (a landing), used
+        /// instead of reading it again; null reads it here.</param>
+        private ReleaseOutcome Release(FlightRecord record, ReleaseReason reason, float? carrierRead = null)
+        {
+            ReleaseOutcome outcome = ReleaseOnce(record, reason, carrierRead);
+            if (outcome != ReleaseOutcome.Pending && !record.RestoredByFlight.HasValue) record.RestoredByFlight = outcome == ReleaseOutcome.Restored;
+            return outcome;
+        }
+
+        private ReleaseOutcome ReleaseOnce(FlightRecord record, ReleaseReason reason, float? carrierRead)
         {
             bool first = !record.Releasing.HasValue;
             record.Releasing = reason;
@@ -940,7 +1113,7 @@ namespace KingmakerFlight.Core
 
             if (!record.PlacementPending)
             {
-                float native = body.NativeHeight;
+                float native = carrierRead ?? body.NativeHeight;
                 if (!record.HoldsOurValue(native))
                 {
                     Forget(record);
@@ -974,14 +1147,17 @@ namespace KingmakerFlight.Core
 
                 // A disable or unload requested during that lookup (Codex round 19): unless Flight's ground store had already
                 // taken effect, the landing becomes that free release (its charge cancelled) and is reported as refused.
-                if (reason == ReleaseReason.Landed && queuedRelease.HasValue && storedEarlier) achievedEarlier = true;
-                if (reason == ReleaseReason.Landed && queuedRelease.HasValue && !achievedEarlier)
+                ReleaseReason? interrupt = record.InterruptedBy ?? queuedRelease;
+                if (reason == ReleaseReason.Landed && interrupt.HasValue && storedEarlier) achievedEarlier = true;
+                if (reason == ReleaseReason.Landed && interrupt.HasValue && !achievedEarlier)
                 {
                     record.Charge?.Cancel();
-                    reason = queuedRelease.Value;
+                    reason = interrupt.Value;
                     record.Releasing = reason;
                     landReleasedFree = true;
                 }
+
+                if (interrupt.HasValue) record.InterruptedBy = null; // decided: paid (stored earlier) or this free release
 
                 // A write by another writer observed during that lookup (Codex round 17): its height is left as it is.
                 if (record.ForeignWriteSeen.HasValue)
@@ -990,6 +1166,11 @@ namespace KingmakerFlight.Core
                     Raise(body.Id, "released", record.Altitude, reason + "; another writer wrote before Flight's restore (" + record.ForeignDetail(native) + "), left unchanged");
                     return ReleaseOutcome.Yielded;
                 }
+
+                // A retry that finds Flight's earlier, unconfirmed ground write in effect (the carrier holds exactly that
+                // ground value and no other writer was seen) does not write again (Codex round 7: a read that fails after
+                // every write would otherwise loop): the release, paid or free, proceeds to placement.
+                if (record.UnknownWrite.HasValue && record.UnknownWrite.Value == record.Baseline && native == record.Baseline) achievedEarlier = true;
 
                 if (achievedEarlier)
                 {
@@ -1020,7 +1201,16 @@ namespace KingmakerFlight.Core
                     // The write returned, but it took effect only if no other writer called the setter during it (otherwise the
                     // store gate may have withheld Flight's store, as for a nested copy-back) and the carrier now holds the
                     // ground value. Anything else is another writer's height: left as it is, nothing placed, nothing charged.
-                    float stored = body.NativeHeight;
+                    float stored;
+                    try { stored = body.NativeHeight; }
+                    catch (Exception exception)
+                    {
+                        // The write's outcome cannot be confirmed (Codex round 6): pending, as for a write that threw; the
+                        // retry decides it from the carrier (UnknownWrite holds the ground value written).
+                        if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier read after the restore failed: " + exception.Message);
+                        return ReleaseOutcome.Pending;
+                    }
+
                     if (record.ForeignWriteSeen.HasValue || stored != record.Baseline)
                     {
                         Forget(record);
@@ -1059,7 +1249,15 @@ namespace KingmakerFlight.Core
                 return ReleaseOutcome.Pending;
             }
 
-            float current = body.NativeHeight;
+            float current;
+            try { current = body.NativeHeight; }
+            catch (Exception exception)
+            {
+                // Unreadable before placement (Codex round 7): pending, with the restore (and any settled charge) kept.
+                if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier read before placement failed: " + exception.Message);
+                return ReleaseOutcome.Pending;
+            }
+
             if (current != record.Altitude || record.ForeignWriteSeen.HasValue)
             {
                 // Another writer took the carrier while placement was pending (a different value, or an observed write of
@@ -1080,7 +1278,10 @@ namespace KingmakerFlight.Core
             }
 
             Forget(record);
-            Raise(body.Id, "released", record.Altitude, reason.ToString());
+            // Recorded before the notification (Codex round 10), which cannot fail the completed restore (Codex round 11): a
+            // subscriber that throws neither hides it nor turns it into a fault that releases the other flights.
+            record.RestoredByFlight = true;
+            RaiseSafely(body.Id, "released", record.Altitude, reason.ToString());
             return ReleaseOutcome.Restored;
         }
 
