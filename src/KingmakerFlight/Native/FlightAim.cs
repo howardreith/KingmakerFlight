@@ -201,6 +201,8 @@ namespace KingmakerFlight.Native
             public Path Pending;
             public int RouteRequest;
             public bool Waiting;
+            public bool CommitRequested;
+            public List<Vector3> ShownRoute;
             public string Selection;
             public object Turn;
             public CombatMode Mode;
@@ -280,6 +282,28 @@ namespace KingmakerFlight.Native
             if (aim == null) return;
             string gone = Invalidated();
             if (gone != null) { Clear(gone); return; }
+            if (aim.CommitRequested)
+            {
+                // The click asked for the route again (asynchronously; a blocking search left later turn-based searches
+                // unanswered in runs 20261209T004041Z-005053Z): the order goes ahead only if it is the route that was shown.
+                if (aim.Waiting) return;
+                aim.CommitRequested = false;
+                if (aim.Route == null || !SameRoute(aim.Route, aim.ShownRoute))
+                {
+                    OrdersRefused++;
+                    string why = aim.Route == null ? (aim.RouteProblem ?? "no route to that point") : "the route changed since the preview; check it again";
+                    string refusedText = aim.Unit.CharacterName + ": cannot fly there: " + why + ".";
+                    LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|" + refusedText;
+                    FlightInput.ShowMessage(refusedText);
+                    aim.Quote = Quote(FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
+                    Draw();
+                    return;
+                }
+
+                Commit();
+                return;
+            }
+
             if (!input.ModifierHeld) { Clear(null); return; }
             if (input.CancelPressed) { admitted = false; Clear("flight order cancelled"); return; }
             if (!PointerModeDefault()) { admitted = false; Clear("flight order cancelled: ability targeting started"); return; }
@@ -294,7 +318,16 @@ namespace KingmakerFlight.Native
                 // A click on the interface is the interface's: the aim ignores it.
                 if (input.OverUi) return;
                 holdUntilRelease = true;
-                Commit();
+                if (aim.VerticalOnly || !aim.Quote.Allowed || aim.Route == null)
+                {
+                    Commit();
+                    return;
+                }
+
+                // A plan with a route: the route is found again, and the order is decided once it is back.
+                aim.ShownRoute = new List<Vector3>(aim.Route);
+                aim.CommitRequested = true;
+                RequestRoute();
             }
         }
 
@@ -366,26 +399,6 @@ namespace KingmakerFlight.Native
                 state.RouteProblem = null;
             }, null, false, 0);
             if (state.Waiting && state.RouteRequest == request) state.Pending = started;
-        }
-
-        // The unit's own path to the point, computed now (the movement agent's search, then blocked until it completes).
-        private static List<Vector3> FreshRoute(UnitEntityData unit, Vector3 destination, out string problem)
-        {
-            problem = "no route to that point";
-            UnitMovementAgent agent = unit.View?.AgentASP;
-            if (agent == null) { problem = "the character has no movement agent"; return null; }
-            List<Vector3> found = null;
-            bool done = false;
-            Path path = agent.FindPath(destination, p =>
-            {
-                done = true;
-                if (p != null && !p.error && p.CompleteState == PathCompleteState.Complete && p.vectorPath != null && p.vectorPath.Count >= 2
-                    && (p.vectorPath[p.vectorPath.Count - 1] - destination).To2D().magnitude <= 0.3f)
-                    found = p.vectorPath.ToList();
-            }, null, false, 0);
-            if (path != null && !done) AstarPath.WaitForPath(path);
-            if (!done) problem = "the route could not be checked again; try again";
-            return found;
         }
 
         private static bool SameRoute(List<Vector3> a, List<Vector3> b)
@@ -471,26 +484,6 @@ namespace KingmakerFlight.Native
                 FlightInput.ShowMessage(refused);
                 Draw();
                 return; // the preview stays, so a valid plan can follow at once
-            }
-
-            // The route the preview showed is found again now (synchronously); if the game's path has changed (a door, a
-            // blocker), the order is refused and the preview shows the new route.
-            if (!state.VerticalOnly)
-            {
-                List<Vector3> fresh = FreshRoute(unit, state.Ground, out string freshProblem);
-                if (fresh == null || !SameRoute(fresh, state.Route))
-                {
-                    OrdersRefused++;
-                    string why = fresh == null ? freshProblem : "the route changed since the preview; check it again";
-                    if (fresh != null) { state.Route = fresh; state.RouteMetres = Length(fresh); state.RouteFrom = unit.Position; }
-                    else { state.Route = null; state.RouteProblem = freshProblem; }
-                    string refusedText = unit.CharacterName + ": cannot fly there: " + why + ".";
-                    LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + refusedText;
-                    FlightInput.ShowMessage(refusedText);
-                    state.Quote = Quote(from ?? state.StartHeight);
-                    Draw();
-                    return;
-                }
             }
 
             List<Vector3> route = state.Route == null ? null : new List<Vector3>(state.Route);
