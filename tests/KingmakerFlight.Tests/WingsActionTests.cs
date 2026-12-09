@@ -59,7 +59,7 @@ namespace KingmakerFlight.Tests
 
         public static void AHeldPressIsBoundToTheOrderHeightAndCostItShowed()
         {
-            var takeoff = new WingsPress { Decision = WingsClick.TakeOff, From = null };
+            var takeoff = new WingsPress { Decision = WingsClick.TakeOff, From = null, Allowed = true };
             Assert.True(WingsAction.PressHolds(takeoff, takeoff), "an unchanged press still stands");
             // Pressed while grounded; a key took the character off before the release: never a landing.
             Assert.True(!WingsAction.PressHolds(takeoff, new WingsPress { Decision = WingsClick.Land, From = 3f }), "a takeoff press does not land");
@@ -71,6 +71,22 @@ namespace KingmakerFlight.Tests
             Assert.True(WingsAction.PressHolds(land, new WingsPress { Decision = WingsClick.Land, From = 3f, Charged = true, CostMetres = 3.004f }), "float noise is not a change");
             Assert.True(!WingsAction.PressHolds(new WingsPress { Decision = WingsClick.Busy }, takeoff), "a press that showed busy orders nothing later");
             Assert.True(WingsAction.HeldChanged.Contains("changed while it was held") && WingsAction.HeldChanged.Contains("Click it again"), "the refusal says what to do");
+        }
+
+        public static void APressThatShowedARefusalNeverCarriesTheOrderOutWhenTheRefusalClears()
+        {
+            // Grounded with active Wings in real-time combat: the takeoff is shown refused, free, from the ground. Combat
+            // ends while the button is held: the same order, height, charge and cost, now allowed.
+            var refused = new WingsPress { Decision = WingsClick.TakeOff, From = null, Allowed = false, Charged = false, CostMetres = 0f };
+            var allowed = new WingsPress { Decision = WingsClick.TakeOff, From = null, Allowed = true, Charged = false, CostMetres = 0f };
+            Assert.True(!WingsAction.PressHolds(refused, allowed), "a press that showed a refused takeoff does not take off at its release");
+            // A landing shown refused for too little movement; the movement returns while the button is held.
+            var noBudget = new WingsPress { Decision = WingsClick.Land, From = 3f, Allowed = false, Charged = true, CostMetres = 3f };
+            var budget = new WingsPress { Decision = WingsClick.Land, From = 3f, Allowed = true, Charged = true, CostMetres = 3f };
+            Assert.True(!WingsAction.PressHolds(noBudget, budget), "a press that showed a refused landing does not land at its release");
+            Assert.True(!WingsAction.PressHolds(budget, noBudget), "and an allowed press whose order is refused by then is not that press either");
+            Assert.True(WingsAction.PressHolds(budget, budget), "an allowed press, still allowed, stands");
+            Assert.True(WingsAction.PressHolds(noBudget, noBudget), "a refused press, still refused, stands (its click shows the refusal)");
         }
 
         public static void FlightOffOrAnotherCharacterKeepsTheGamesToggle()

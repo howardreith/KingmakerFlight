@@ -61,6 +61,12 @@ namespace KingmakerFlight.Core
         /// <summary>The owned altitude at the press (null: on the ground).</summary>
         public float? From;
 
+        /// <summary>
+        /// Whether the press showed an order that would be carried out: a takeoff or landing whose quote was allowed. False
+        /// for a quote that was refused (real-time combat, too little movement, another writer), and for busy or refused.
+        /// </summary>
+        public bool Allowed;
+
         /// <summary>Whether the order was charged movement (native turn-based combat), and how much (metres).</summary>
         public bool Charged;
 
@@ -108,12 +114,15 @@ namespace KingmakerFlight.Core
         public const string HeldChanged = "what the Wings button would do changed while it was held; nothing was done. Click it again";
 
         /// <summary>
-        /// Whether a held press still stands at its release: the same order, from the same height, at the same cost. A press
-        /// is bound to what it showed, so a takeoff press never lands and a landing never starts from another height. The
-        /// movement left is not part of it: the order's own check decides whether it can still be paid.
+        /// Whether a held press still stands at its release: the same order, shown as allowed or as refused then as now,
+        /// from the same height, at the same cost. A press is bound to what it showed, so a takeoff press never lands, a
+        /// landing never starts from another height, and a press that showed a refusal never carries the order out
+        /// because the refusal cleared while the button was held. The movement left is not compared as a number: the
+        /// order's own check decides whether an order shown as allowed can still be paid.
         /// </summary>
         public static bool PressHolds(WingsPress pressed, WingsPress now) =>
-            pressed.Decision == now.Decision && pressed.From.HasValue == now.From.HasValue && (!pressed.From.HasValue || pressed.From.Value == now.From.Value)
+            pressed.Decision == now.Decision && pressed.Allowed == now.Allowed
+            && pressed.From.HasValue == now.From.HasValue && (!pressed.From.HasValue || pressed.From.Value == now.From.Value)
             && pressed.Charged == now.Charged && System.Math.Abs(pressed.CostMetres - now.CostMetres) <= 0.01f;
 
         /// <summary>The icon's light: on exactly when Flight holds the character airborne.</summary>
