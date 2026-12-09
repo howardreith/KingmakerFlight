@@ -53,7 +53,9 @@ With A flying:
    - order a climb with a move, and at once right-click or click an ordinary ground move elsewhere: A goes there
      instead;
    - order a move with a descent, and press Stop just as A reaches the point: A does not descend;
-   - the same three with **Hold**.
+   - the same three with **Hold**;
+   - order a move with a descent, and press **Page Up** while A is on its way: A arrives and stays at the height Page
+     Up gave it, with no descent and nothing more spent.
 8. **One order at a time.** While A is still flying an order, hold Shift on another point: the label is red ("the
    previous flight order is still being carried out") until A arrives, then turns green.
 

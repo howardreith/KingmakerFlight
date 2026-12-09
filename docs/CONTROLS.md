@@ -57,8 +57,9 @@ With a flying character selected:
    - a label with the target height and the cost, for example "5.0 m · costs 19.7 ft of 40 ft left", or "free out of
      combat".
 
-   A plan that would be refused turns red and says why: no route, another character's turn, not enough movement left,
-   or the character's previous flight order still being carried out. The label stays on screen even when its endpoint
+   A plan that would be refused turns red and says why: no route (the point cannot be reached on foot from where the
+   character is), another character's turn, not enough movement left, or the character's previous flight order still
+   being carried out. The label stays on screen even when its endpoint
    is above the view.
 4. **Fly or cancel.** Click while still holding Shift to fly there. Release Shift first, or press Esc, to cancel. Nothing
    moves and nothing is spent.
@@ -83,7 +84,11 @@ once, with whatever was already done, when:
 - the game itself stops the character (a scripted event, for example).
 
 Nothing more of it happens after that: no later move, no next piece of the route, and no climb or descent on arrival,
-even if the character had almost reached the point.
+even if the character had almost reached the point. A click that has not started yet is cancelled the same way.
+
+**Changing height on the way.** If you change the character's height yourself while it is flying to the point (Page Up
+or Page Down, the panel, the Wings icon), that height stands. The climb or descent that was to follow on arrival is
+not made, because its cost was shown for the height you started from.
 
 **Cost.** In turn-based combat the order costs the route's movement plus a metre for each metre of height. It is refused
 before anything happens unless the movement left covers all of it. For example, a 4 m route and a climb from 3 m to 5 m
