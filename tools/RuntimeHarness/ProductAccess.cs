@@ -166,6 +166,12 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Key commands the product handled since load.</summary>
         public int HandledKeys => (int)api.GetProperty("HandledKeys").GetValue(null, null);
 
+        /// <summary>The flight keys' own handler for the current selection, without key delivery (FlightApi.KeyCommand).</summary>
+        public bool KeyCommand(string command) => (bool)Call("KeyCommand", command);
+
+        /// <summary>The product's API type (for a test's own instrumentation of it).</summary>
+        public Type ApiType => api;
+
         /// <summary>The lines the product's altitude readout drew most recently.</summary>
         public string[] ReadoutLines() => (string[])Call("ReadoutLines");
 

@@ -68,7 +68,7 @@ namespace KingmakerFlight
         internal static void SetDiagnosticPanel(bool shown)
         {
             Settings.DiagnosticPanel = shown;
-            if (!shown && !PanelDisplay.Shown(GamepadFlightInput.Available, false)) FlightPanel.Hide();
+            if (!shown && !PanelDisplay.Shown(GamepadFlightInput.Mode.IsOpen, false)) FlightPanel.Hide();
         }
 
         private static void OnSaveGUI(UnityModManager.ModEntry modEntry)

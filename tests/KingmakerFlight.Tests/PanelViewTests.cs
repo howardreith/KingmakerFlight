@@ -50,11 +50,56 @@ namespace KingmakerFlight.Tests
             Assert.Equal("landed (1.6 ft of movement spent; 0 ft left this turn).", FlightPanelText.WithSpent("landed.", 0.5f, -0.01f), "never a negative remainder");
         }
 
+        public static void AnOrdersReceiptKeepsTheSpeedAndMovementItWasDecidedOn()
+        {
+            // Owner review of Sprint 06: the key message multiplied the seconds spent by the unit's speed read afterwards.
+            // Turn-based, 3 m/s, 4 s (12 m) left: takeoff to 0.5 m, climb to 1.5 m, then land; after each command the
+            // unit's speed changes (as a landing into Grease does), and the receipt must not follow it.
+            var limits = new AltitudeLimits(0.5f, 9f);
+            var controls = new FlightControls(new FlightController(limits), limits.Minimum, 1f);
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Speed = 3f, Remaining = 4f };
+            var turn = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = budget };
+
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, turn);
+            budget.Speed = 1f;
+            Assert.True(takeoff.Receipt.Charged, "the takeoff was charged");
+            Assert.Near(0.5f, takeoff.Receipt.SpentMetres, "0.5 m spent, at the speed it was decided on");
+            Assert.Near(11.5f, takeoff.Receipt.RemainingMetres, "11.5 m left, from the same reading");
+            Assert.Equal("flying at 0.5 m (1.6 ft of movement spent; 37.7 ft left this turn).",
+                FlightPanelText.WithSpent("flying at 0.5 m.", takeoff.Receipt.SpentMetres, takeoff.Receipt.RemainingMetres), "the message's figures");
+
+            budget.Speed = 3f;
+            ControlResult climb = controls.Execute(body, FlightCommand.Ascend, turn);
+            Assert.Near(1f, climb.Receipt.SpentMetres, "the climb's metre");
+            Assert.Near(10.5f, climb.Receipt.RemainingMetres, "10.5 m left");
+
+            ControlResult land = controls.Execute(body, FlightCommand.Land, turn);
+            budget.Speed = 0f; // prone in what it landed in
+            Assert.True(land.Accepted && land.Receipt.Charged, "the landing was charged: " + land);
+            Assert.Near(1.5f, land.Receipt.SpentMetres, "1.5 m spent by the landing, whatever the speed is now");
+            Assert.Near(9f, land.Receipt.RemainingMetres, "9 m left by the landing's own reading");
+
+            // Nothing charged: no receipt (a refusal; a free change out of combat).
+            budget.Speed = 3f;
+            budget.Remaining = 0.1f;
+            ControlResult refused = controls.Execute(body, FlightCommand.Ascend, turn);
+            Assert.True(!refused.Accepted && !refused.Receipt.Charged, "a refusal has no receipt");
+            ControlResult free = controls.Execute(body, FlightCommand.Ascend, new ControlContext { PartyControllable = true });
+            Assert.True(free.Accepted && !free.Receipt.Charged, "a free takeoff has no receipt");
+
+            // A settled arrival (the walk overran its route by 3 cm, so the turn truly had 0.97 m for the 1 m climb, and
+            // the budget the climb was decided on counted the 3 cm as still there): the waived part is in neither figure.
+            MovementReceipt settled = new MovementReceipt(3f, 1f / 3f, 1f / 3f).Less(0.01f);
+            Assert.Near(1f - 0.03f, settled.SpentMetres, "the climb less the waived 3 cm");
+            Assert.Near(0f, settled.RemainingMetres, "and nothing left, as the turn itself says");
+        }
+
         public static void OrdinaryMouseAndKeyboardPlayHasNoPanel()
         {
             Assert.True(!PanelDisplay.Shown(false, false), "no panel with mouse and keyboard by default");
             Assert.True(PanelDisplay.Shown(false, true), "the diagnostic option shows it with the mouse");
-            Assert.True(PanelDisplay.Shown(true, false), "the game's gamepad mode keeps it as the controller's overlay");
+            Assert.True(PanelDisplay.Shown(true, false), "open gamepad flight mode shows it as its overlay");
             Assert.True(PanelDisplay.Shown(true, true), "and so do both together");
             Assert.True(PanelDisplay.DiagnosticLabel.Contains("off by default"), "the option says it is off by default");
         }

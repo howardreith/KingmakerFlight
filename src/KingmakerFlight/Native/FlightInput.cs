@@ -37,6 +37,16 @@ namespace KingmakerFlight.Native
                 : (FlightCommand?)null;
             if (!command.HasValue) return;
             HandledKeys++;
+            Issue(command.Value);
+        }
+
+        /// <summary>
+        /// What a flight key does once it is read: the command for every selected character, and the message. The keys
+        /// reach it from <see cref="Poll"/>; a native test without key delivery calls it directly (FlightApi.KeyCommand),
+        /// reported as its own tier.
+        /// </summary>
+        internal static void Issue(FlightCommand command)
+        {
             List<UnitEntityData> selected = SelectedUnits();
             if (selected.Count == 0)
             {
@@ -47,8 +57,8 @@ namespace KingmakerFlight.Native
             var lines = new List<string>();
             foreach (UnitEntityData unit in selected)
             {
-                ControlResult result = FlightApi.Execute(unit, command.Value);
-                lines.Add(unit.CharacterName + ": " + DescribeWithSpent(result, unit));
+                ControlResult result = FlightApi.Execute(unit, command);
+                lines.Add(unit.CharacterName + ": " + DescribeWithSpent(result));
             }
 
             Show(string.Join("\n", lines.ToArray()));
@@ -69,6 +79,10 @@ namespace KingmakerFlight.Native
                 if (altitude.HasValue) lines.Add(unit.CharacterName + " flying at " + altitude.Value.ToString("0.0") + " m  (PgUp/PgDn altitude, End land)");
             }
 
+            // On a controller with flight mode closed: one line that says who can fly and how to open flight mode. It
+            // replaces the panel that used to stay on screen in the game's gamepad mode (owner review of Sprint 06).
+            string closedHint = keyHints ? null : GamepadFlightInput.ClosedHint();
+            if (closedHint != null) lines.Add(closedHint);
             if (message != null && Time.realtimeSinceStartup < messageUntil) lines.Add(message);
             if (lines.Count == 0)
             {
@@ -133,21 +147,13 @@ namespace KingmakerFlight.Native
         /// <summary>
         /// The keys show no quote before the order (the Wings icon's hint and the aerial label do), so their message says
         /// what a turn-based order spent and what is left: a character without a Wings icon is flown by the keys alone.
+        /// Both figures are the order's own receipt (the speed and the movement left it was decided on), never a reading
+        /// of the unit afterwards: a landing can change the speed within the same frame (owner review of Sprint 06).
         /// </summary>
-        internal static string DescribeWithSpent(ControlResult result, UnitEntityData unit)
+        internal static string DescribeWithSpent(ControlResult result)
         {
             string text = Describe(result);
-            if (!result.Accepted || !(result.SpentSeconds > 0f) || unit == null) return text;
-            try
-            {
-                var budget = new TurnBudget();
-                float speed = budget.SpeedMetresPerSecond(unit.UniqueId);
-                return FlightPanelText.WithSpent(text, result.SpentSeconds * speed, Math.Max(0f, budget.RemainingSeconds(unit.UniqueId)) * speed);
-            }
-            catch (Exception)
-            {
-                return text; // the message without its cost is still true
-            }
+            return result.Accepted && result.Receipt.Charged ? FlightPanelText.WithSpent(text, result.Receipt.SpentMetres, result.Receipt.RemainingMetres) : text;
         }
 
         internal static string Describe(ControlResult result)

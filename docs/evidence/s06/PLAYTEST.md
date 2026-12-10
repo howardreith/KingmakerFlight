@@ -60,7 +60,7 @@ With A flying:
 8. In a turn-based encounter on A's turn: the green route **is** drawn, with the cost in the label; the click spends
    the cost shown or a little less.
 
-## 4. No panel
+## 4. No panel with mouse and keyboard
 
 1. In all of the above (on the ground with Wings, hovering, aiming, moving, landed) there is no Flight panel at the left
    of the screen. The one-line readout at the upper left ("A flying at 0.5 m …") and Flight's short messages are still
@@ -77,15 +77,32 @@ With A flying:
 1. On the ground: **Page Up** takes A off to 0.5 m. **Page Up** again: 1.5 m. **Page Down**: 0.5 m. **Page Down** again:
    refused (already at the minimum; land instead). **End**: A lands.
 2. In a turn-based encounter on A's turn: each key's message says what it spent and what is left ("flying at 0.5 m
-   (1.6 ft of movement spent; … left this turn)").
+   (1.6 ft of movement spent; … left this turn)"). Take off, climb once, and land: the three "spent" figures are 1.6 ft,
+   3.3 ft and 4.9 ft, and each "left" figure is the previous one less what was spent.
+3. If you can cast Grease: with A at 1.5 m on its turn, put Grease under it and press **End**. Whether or not A falls,
+   the message says 4.9 ft spent.
 
 ## 6. Controller
 
-Use the Sprint 04 controller sheet (`docs/evidence/s04/GAMEPAD-PLAYTEST.md`) unchanged, except:
-- D-pad up on the ground plans the takeoff to **0.5 m**, and pressing it again on the ground does not raise that plan;
-  after the takeoff, D-pad up plans 1.5 m, 2.5 m and so on;
-- the panel is still shown in the game's gamepad mode (it is the controller's overlay); write down if you would rather
-  see it only while flight mode is open.
+Use the Sprint 04 controller sheet (`docs/evidence/s04/GAMEPAD-PLAYTEST.md`) with these differences:
+
+1. **Flight mode closed.** In the game's gamepad mode, select A (Wings on, on the ground): there is **no Flight panel**.
+   One line at the upper left reads "A: Hold D-pad right for Flight". Select only a character without Wings: no line.
+2. **Open.** Hold D-pad right for half a second: the Flight panel appears for A with its buttons, and its last line
+   names the controller's buttons; the one line at the upper left is gone. A short tap of D-pad right does nothing for
+   Flight.
+3. **Fly.** D-pad up plans the takeoff to **0.5 m**, and pressing it again on the ground does not raise that plan;
+   confirm. After the takeoff, D-pad up plans 1.5 m, 2.5 m and so on.
+4. **Close.** With nothing planned, press B (Circle): the panel disappears at once, the line reads "A flying at … m
+   (Hold D-pad right for Flight)", and the D-pad is the game's again.
+5. **Close while holding.** Hold D-pad right until the panel opens, keep holding, and press B: the panel disappears at
+   once; when you let go of D-pad right, the game does not act on that release (no formation change, no menu).
+6. **Closed by the game.** Open flight mode, plan a height (D-pad up), then open the inventory: no Flight panel over or
+   after the inventory; back in play the line is there, and opening flight mode again shows nothing planned. Do the
+   same and, instead of the inventory, select another character: the panel disappears, or shows nothing planned if the
+   new character can fly and you open flight mode for it.
+7. **Wings without an icon** (if you have such a character): the line names it, and flight mode takes it off, changes
+   its height and lands it.
 
 ## 7. Leaving the area and forced landings
 

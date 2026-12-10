@@ -142,14 +142,21 @@ namespace KingmakerFlight.Core
     /// Where the flight panel is shown (Sprint 06, charter 1.2). Ordinary mouse-and-keyboard play has no panel: the
     /// character's Wings icon takes off and lands, Shift with the mouse chooses a destination and a height, and PageUp,
     /// PageDown and End remain as keys; their quotes and refusals reach the player through the icon's hint, the aerial
-    /// preview's label and Flight's messages. The panel is still the controller's overlay in the game's gamepad mode
-    /// (its buttons are the gamepad's flight actions and its hint line names them), and a diagnostic option, off by
-    /// default, shows it with the mouse. Showing or hiding it never changes a flight: it only stops offering its buttons,
-    /// and a hidden panel keeps no plan.
+    /// preview's label and Flight's messages. On a controller the panel is flight mode's own overlay and nothing else
+    /// (owner review of Sprint 06): it is shown only while gamepad flight mode is open (its buttons are then the
+    /// gamepad's flight actions and its hint line names them), and goes away in the call that closes the mode. With the
+    /// mode closed, the controller's game shows one compact line in Flight's readout that says how to open it
+    /// (<see cref="GamepadHints.Closed"/>), never the panel. A diagnostic option, off by default, shows the panel
+    /// whatever the input. Showing or hiding it never changes a flight: it only stops offering its buttons, and a hidden
+    /// panel keeps no plan.
     /// </summary>
     public static class PanelDisplay
     {
-        public static bool Shown(bool gamepadMode, bool diagnosticPanel) => gamepadMode || diagnosticPanel;
+        /// <summary>
+        /// Whether the full panel is shown. <paramref name="flightModeOpen"/> is gamepad flight mode being open, not the
+        /// game merely being in its gamepad mode.
+        /// </summary>
+        public static bool Shown(bool flightModeOpen, bool diagnosticPanel) => flightModeOpen || diagnosticPanel;
 
         /// <summary>The diagnostic option's label in the mod manager.</summary>
         public const string DiagnosticLabel = "Show the diagnostic flight panel with mouse and keyboard (off by default: normal play uses the Wings icon, Shift + mouse, and PageUp / PageDown / End)";

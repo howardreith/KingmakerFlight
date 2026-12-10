@@ -11,10 +11,12 @@ using UnityEngine.UI;
 namespace KingmakerFlight.Native
 {
     /// <summary>
-    /// The flight panel: the controller's overlay in the game's gamepad mode, and a diagnostic option (off by default) with
-    /// the mouse (<see cref="PanelDisplay"/>). Ordinary mouse-and-keyboard play has no panel: nothing of it is built or
-    /// left in the scene, hidden or not, until one of the two asks for it. Where it is shown, it appears when a selected
-    /// party character has active Wings or is flying, says so, and offers the whole flight order:
+    /// The flight panel: gamepad flight mode's overlay, shown only while that mode is open, and a diagnostic option (off
+    /// by default) whatever the input (<see cref="PanelDisplay"/>). Ordinary mouse-and-keyboard play has no panel, and
+    /// neither has controller play with flight mode closed: the panel is not built until an open flight mode or the
+    /// diagnostic option first asks for it, and once hidden it is inactive (its objects stay in the scene, deactivated,
+    /// until Flight unloads). Where it is shown, it is for the selected party character that has active Wings or is
+    /// flying, says so, and offers the whole flight order:
     /// <list type="bullet">
     /// <item>Higher and Lower choose a height (from the ground, Higher plans the takeoff);</item>
     /// <item>the panel shows what confirming would do and what it costs (free out of combat; movement on the character's
@@ -79,6 +81,33 @@ namespace KingmakerFlight.Native
         /// <summary>The character the panel shows (null when hidden).</summary>
         internal static UnitEntityData Unit => Visible ? unit : null;
 
+        /// <summary>
+        /// The character a flight panel would be for now, shown or not: the selected party character that is flying or has
+        /// active Wings, in ordinary play (null otherwise, and once the panel has failed). Gamepad flight mode opens for
+        /// this character without the panel being visible first (owner review of Sprint 06).
+        /// </summary>
+        internal static UnitEntityData Candidate =>
+            !failed && FlightApi.Controls != null && Game.Instance?.Player != null && FlightInput.InOrdinaryPlay() ? Choose() : null;
+
+        /// <summary>The full panel is asked for: gamepad flight mode is open, or the diagnostic option is on.</summary>
+        private static bool Offered => PanelDisplay.Shown(GamepadFlightInput.Mode.IsOpen, Main.Settings.DiagnosticPanel);
+
+        /// <summary>Gamepad flight mode opened: the panel is shown in this same call, not at the next frame's refresh.</summary>
+        internal static void ShowNow()
+        {
+            try { Refresh(); }
+            catch (Exception exception) { Fail(exception); }
+        }
+
+        /// <summary>
+        /// Gamepad flight mode closed (by the player or forced): the panel is hidden in this same call, its plan dropped,
+        /// unless the diagnostic option shows it anyway.
+        /// </summary>
+        internal static void ModeClosed()
+        {
+            if (!Main.Settings.DiagnosticPanel) Hide();
+        }
+
         /// <summary>The planned altitude, or null when nothing is planned.</summary>
         internal static float? PlannedAltitude => plan?.Target;
 
@@ -115,10 +144,9 @@ namespace KingmakerFlight.Native
         {
             if (failed) return;
             FlightControls controls = FlightApi.Controls;
-            // Not in ordinary mouse-and-keyboard play (PanelDisplay): hidden, it keeps no plan and no held press, and
-            // its buttons take no pointer.
-            UnitEntityData shown = controls != null && Game.Instance?.Player != null && FlightInput.InOrdinaryPlay()
-                && PanelDisplay.Shown(GamepadFlightInput.Available, Main.Settings.DiagnosticPanel) ? Choose() : null;
+            // Only while gamepad flight mode is open, or with the diagnostic option (PanelDisplay): otherwise hidden, it
+            // keeps no plan and no held press, and its buttons take no pointer.
+            UnitEntityData shown = controls != null && Game.Instance?.Player != null && FlightInput.InOrdinaryPlay() && Offered ? Choose() : null;
             if (shown == null)
             {
                 Hide();
@@ -262,9 +290,9 @@ namespace KingmakerFlight.Native
         private static string Stale()
         {
             if (FlightApi.Controls == null || plan == null || !FlightInput.InOrdinaryPlay()) return "flight orders are not available now";
-            // A click that reaches a button after the panel stopped being offered (the option switched off, or the game left
-            // its gamepad mode, before the next refresh hid it) acts on nothing.
-            if (!PanelDisplay.Shown(GamepadFlightInput.Available, Main.Settings.DiagnosticPanel)) return "the flight panel is not shown now";
+            // A click that reaches a button after the panel stopped being offered (the option switched off, or gamepad
+            // flight mode closed, before the next refresh hid it) acts on nothing.
+            if (!Offered) return "the flight panel is not shown now";
             if (!ReferenceEquals(Choose(), unit)) return "the selection changed; check the panel again";
             // Against what the panel showed, not only against the plan: with nothing planned, Land must not act from an
             // altitude the player has not seen (Codex round 2).
