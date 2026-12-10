@@ -48,7 +48,7 @@ namespace KingmakerFlight.Native
             foreach (UnitEntityData unit in selected)
             {
                 ControlResult result = FlightApi.Execute(unit, command.Value);
-                lines.Add(unit.CharacterName + ": " + Describe(result));
+                lines.Add(unit.CharacterName + ": " + DescribeWithSpent(result, unit));
             }
 
             Show(string.Join("\n", lines.ToArray()));
@@ -128,6 +128,26 @@ namespace KingmakerFlight.Native
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// The keys show no quote before the order (the Wings icon's hint and the aerial label do), so their message says
+        /// what a turn-based order spent and what is left: a character without a Wings icon is flown by the keys alone.
+        /// </summary>
+        internal static string DescribeWithSpent(ControlResult result, UnitEntityData unit)
+        {
+            string text = Describe(result);
+            if (!result.Accepted || !(result.SpentSeconds > 0f) || unit == null) return text;
+            try
+            {
+                var budget = new TurnBudget();
+                float speed = budget.SpeedMetresPerSecond(unit.UniqueId);
+                return FlightPanelText.WithSpent(text, result.SpentSeconds * speed, Math.Max(0f, budget.RemainingSeconds(unit.UniqueId)) * speed);
+            }
+            catch (Exception)
+            {
+                return text; // the message without its cost is still true
+            }
         }
 
         internal static string Describe(ControlResult result)

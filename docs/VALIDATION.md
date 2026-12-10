@@ -273,7 +273,7 @@ identity, restoration) into the gate log.
   game's own UI raycast at the middle of where the panel was drawn hits nothing of Flight's. The cost and refusal
   feedback is read from the icon's hint, the aerial label and Flight's message. Then the option is switched on and off
   with a plan pending: the panel appears with working buttons and disappears with the plan dropped, and the flight's
-  serial, height and recorded events do not change. `s04-ui-panel` now switches the option on for itself (it is the
+  serial, height and recorded events do not change. Switching the option off hides the panel in that same call (its Confirm cannot be pressed before any frame passes). The option's window and save callbacks must be registered with the mod manager, and saving through that callback must write the value to the mod's settings file in the isolated copy. The Wings hint and the aerial label are required as drawn frames, and a sample without the game's event system does not count as a clear pointer. `s04-ui-panel` now switches the option on for itself (it is the
   diagnostic panel's scenario) and requires that it was off by default; `s04-gamepad` is unchanged (the panel is the
   controller's overlay in the game's gamepad mode).
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and

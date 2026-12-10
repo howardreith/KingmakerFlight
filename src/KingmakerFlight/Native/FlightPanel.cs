@@ -52,6 +52,9 @@ namespace KingmakerFlight.Native
         private static UnitEntityData unit;
         private static bool failed;
 
+        /// <summary>Whether the plan was last followed in the game's gamepad mode (a change of mode discards it).</summary>
+        private static bool plannedInGamepadMode;
+
         /// <summary>The owned altitude the panel last showed (null: on the ground); a click acts only on that.</summary>
         private static float? shownAltitude;
         private static readonly Dictionary<string, Button> Buttons = new Dictionary<string, Button>();
@@ -127,6 +130,16 @@ namespace KingmakerFlight.Native
                 plan = new FlightPlan(controls.Controller.Limits, controls.TakeoffAltitude, controls.Step);
             unit = shown;
             float? owned = FlightApi.OwnedAltitude(shown);
+            // A plan belongs to the input it was made with: a height planned on the controller is not left for a mouse
+            // click on the diagnostic panel (or the reverse) when the game changes between its gamepad and mouse modes.
+            bool gamepad = GamepadFlightInput.Available;
+            if (gamepad != plannedInGamepadMode)
+            {
+                plannedInGamepadMode = gamepad;
+                plan.Cancel();
+                foreach (HeldPress press in Presses.Values) press.View = null;
+            }
+
             plan.Follow(shown.UniqueId, owned);
             Build();
             Vector2 position = GamepadFlightInput.Available ? GamepadPosition : MousePosition;
@@ -249,6 +262,9 @@ namespace KingmakerFlight.Native
         private static string Stale()
         {
             if (FlightApi.Controls == null || plan == null || !FlightInput.InOrdinaryPlay()) return "flight orders are not available now";
+            // A click that reaches a button after the panel stopped being offered (the option switched off, or the game left
+            // its gamepad mode, before the next refresh hid it) acts on nothing.
+            if (!PanelDisplay.Shown(GamepadFlightInput.Available, Main.Settings.DiagnosticPanel)) return "the flight panel is not shown now";
             if (!ReferenceEquals(Choose(), unit)) return "the selection changed; check the panel again";
             // Against what the panel showed, not only against the plan: with nothing planned, Land must not act from an
             // altitude the player has not seen (Codex round 2).

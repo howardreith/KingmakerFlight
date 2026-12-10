@@ -1,0 +1,97 @@
+# S06 owner check: hover stance, 0.5 m takeoff, aerial aiming, no panel (physical mouse, keyboard and controller)
+
+Native runs covered these flows with injected input (UGUI events on the real slot button, the gesture's own per-frame
+reads, the controls' own key command); no physical mouse, keyboard or controller was used, and how the stance and the
+markers read to the eye is the owner's judgment. This sheet is the physical check, on the candidate build named in the
+S06 handoff (`CANDIDATE-ZIP`, DLL `CANDIDATE-DLL`), with a **disposable profile and save** (never the campaign;
+saving and loading in the air is still unsupported: land everyone before saving). Write "pass", "fail: what happened", or
+"not observed" for each step.
+
+**Setup.** A disposable save in a level, walkable outdoor area with a rock, wall or gap to fly around, and an area exit
+nearby. Two party characters with Wings (A and B) and one without; if you can, make one of them a woman and put one in
+a robe. Note the stack (Flight alone, or with Call of the Wild and which version) and the area.
+
+## 1. Takeoff and landing by the Wings icon
+
+1. Select A on the ground with its Wings on. Hover the Wings icon: "Flight: Click to take off to 0.5 m. Free out of
+   combat."
+2. Click the icon once. A rises just clear of the ground (0.5 m), not to a cruising height, and the icon lights.
+3. Hover again: "Click to land from 0.5 m." Click: A lands, the icon is unlit, the Wings stay on.
+4. Turn A's Wings off, then click the icon once: the Wings come on and A takes off to 0.5 m. A quick double click takes
+   off once and does not land again.
+5. In a turn-based encounter on A's turn, on the ground: the hint shows the takeoff costing 1.6 ft of movement; the
+   click spends that. Walk until under 1.6 ft is left, land (if you can afford it) and try again on the ground: refused,
+   "not enough movement left", nothing changes.
+
+## 2. The stance (your eye is the test)
+
+Look at A from the side and from the front, zoomed in. In each case the torso should look as it does on the ground, the
+legs should hang beneath the hips with the knees only slightly relaxed and the feet below the knees, toes a little
+down. It must not read as sitting, squatting, kneeling or riding.
+
+1. Hovering at 0.5 m, idle.
+2. Climb to 3 m (Page Up three times, or Shift and the mouse), idle.
+3. Travelling at each height: the legs sweep a little back and do not walk or run.
+4. A melee attack and a ranged attack or spell at 0.5 m and at 3 m. At 0.5 m the lunge may draw the legs up to keep the
+   feet off the ground: note whether that still reads as a flyer and not as a seat.
+5. Landing: the ordinary stance returns at once, with no leftover leg angle.
+6. The same on B, and on the woman and the robe if you have them. Note anything odd with a shield, a two-handed weapon
+   or a long robe.
+7. Take off while A is walking or running: note whether the feet hang at an odd angle for that flight.
+
+## 3. Aiming out of combat
+
+With A flying:
+1. Hold **Shift** over a floor point. You should see only: a faint ring on the ground at the point, a thin vertical line,
+   the marker in the air at the height shown, and the label beside the marker. **No line from A** across the ground or
+   through the air. Move the mouse up and down: the marker and the label follow in whole metres, the ground ring stays.
+2. Click while holding Shift. The marker stays in the air (paler) until A has arrived and finished its height change,
+   then disappears.
+3. **Screen edges.** Pin a point near the top of the screen and push the pointer against the edge: the height keeps
+   rising to 9 m, the label stays readable. Repeat near the bottom edge, down to 0.5 m. Note whether the marker or the
+   vertical line is hard to see against the scenery or hidden by foliage.
+4. **Around an obstacle.** Pin a point behind a rock, wall or gap. No route is drawn, yet after the click A flies around
+   the obstacle to the point. Note whether the missing route ever surprised you.
+5. **Invalid destination.** Pin a point A cannot reach: the ring, the line, the marker and the label turn red ("no route
+   to that point"), still with no route line. Click: refused, nothing moves, no marker stays.
+6. **Cancel.** Make a plan and release Shift: everything disappears, nothing moves. Again with Esc.
+7. **Stop.** Order a height change alone (point at A's own spot) and press the game's Stop at once: the marker goes at
+   once, the height stands. Order a move and press Stop on the way: A stops and the marker goes.
+8. In a turn-based encounter on A's turn: the green route **is** drawn, with the cost in the label; the click spends
+   the cost shown or a little less.
+
+## 4. No panel
+
+1. In all of the above (on the ground with Wings, hovering, aiming, moving, landed) there is no Flight panel at the left
+   of the screen. The one-line readout at the upper left ("A flying at 0.5 m …") and Flight's short messages are still
+   there.
+2. Open the mod manager (Ctrl+F10), find Kingmaker Flight, tick the diagnostic panel option: the panel appears for the
+   selected Wings character and nothing about the flight changes. Plan a height on it, then untick the option: the
+   panel disappears and nothing happened. Close the mod manager, restart the game: the option is as you left it.
+   Leave it off.
+3. A character whose Wings have no icon (mutagen wings, if you have one): **Page Up** takes it off, Shift and the mouse
+   fly it, **End** lands it.
+
+## 5. Keys
+
+1. On the ground: **Page Up** takes A off to 0.5 m. **Page Up** again: 1.5 m. **Page Down**: 0.5 m. **Page Down** again:
+   refused (already at the minimum; land instead). **End**: A lands.
+2. In a turn-based encounter on A's turn: each key's message says what it spent and what is left ("flying at 0.5 m
+   (1.6 ft of movement spent; … left this turn)").
+
+## 6. Controller
+
+Use the Sprint 04 controller sheet (`docs/evidence/s04/GAMEPAD-PLAYTEST.md`) unchanged, except:
+- D-pad up on the ground plans the takeoff to **0.5 m**, and pressing it again on the ground does not raise that plan;
+  after the takeoff, D-pad up plans 1.5 m, 2.5 m and so on;
+- the panel is still shown in the game's gamepad mode (it is the controller's overlay); write down if you would rather
+  see it only while flight mode is open.
+
+## 7. Leaving the area and forced landings
+
+1. Order a long move with a descent and leave the area while A is on its way (an area exit, or the map): in the next
+   area A stands on the ground, nothing more happens, and no marker or ring from the old area is left on screen.
+2. With turn-based mode off, order a long move and let an enemy start a fight on the way: A lands, the rest of the order
+   does not happen, and the marker goes.
+
+Keep each result open ("not observed") until it has been seen on the device.

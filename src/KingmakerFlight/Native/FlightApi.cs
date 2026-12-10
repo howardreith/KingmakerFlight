@@ -496,7 +496,7 @@ namespace KingmakerFlight.Native
         public static bool DiagnosticPanel
         {
             get => Main.Settings.DiagnosticPanel;
-            set => Main.Settings.DiagnosticPanel = value;
+            set => Main.SetDiagnosticPanel(value);
         }
 
         /// <summary>The flight panel's text and buttons, top to bottom (diagnostics).</summary>

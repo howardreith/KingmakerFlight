@@ -153,8 +153,9 @@ off with **PageUp** and lands with **End**; in the air, Shift and the mouse work
 
 The panel of earlier builds is still there for diagnosis. Open the mod manager (Ctrl+F10), find Kingmaker Flight, and
 tick **Show the diagnostic flight panel with mouse and keyboard**. Untick it to hide the panel again. Showing or hiding it
-changes no flight: a hidden panel only drops the height it was planning. In the game's gamepad mode the panel is always
-shown, because there it is the controller's overlay (see Gamepad).
+changes no flight: a hidden panel only drops the height it was planning. In the game's gamepad mode, once the game's
+controller interface is loaded (it loads with an area, not at the moment the setting is changed), the panel is shown
+whatever this option says, because there it is the controller's overlay (see Gamepad).
 
 With the option on, select a party character with active Wings. A **Flight** panel appears at the left of the screen and names the character
 and its Wings by the toggle's name (for Red Draconic Wings the game calls it "Wings": "Wings: can fly."). When several
@@ -216,7 +217,8 @@ The keys reach the same controls directly, without a plan:
 | **End** | Land. |
 
 While a selected character flies, a readout at the upper left shows its height, and a key that is refused explains why
-there. Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod manager window has the keyboard.
+there. In turn-based combat a key's message also says what the order spent and what is left, for example "flying at
+0.5 m (1.6 ft of movement spent; 38.4 ft left this turn)." Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod manager window has the keyboard.
 
 ## Support boundary of this build
 

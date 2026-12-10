@@ -43,6 +43,13 @@ namespace KingmakerFlight.Tests
             Assert.Equal("the panel changed", PanelView.Changed(null, new PanelView("a", 3f, null, LandAt3)), "view discarded when the panel hid");
         }
 
+        public static void AKeyOrdersMessageSaysWhatItSpent()
+        {
+            Assert.Equal("flying at 0.5 m (1.6 ft of movement spent; 38.4 ft left this turn).", FlightPanelText.WithSpent("flying at 0.5 m.", 0.5f, 11.7f), "the takeoff's cost and what is left");
+            Assert.Equal("landed.", FlightPanelText.WithSpent("landed.", 0f, 12f), "nothing spent (out of combat): the message as it was");
+            Assert.Equal("landed (1.6 ft of movement spent; 0 ft left this turn).", FlightPanelText.WithSpent("landed.", 0.5f, -0.01f), "never a negative remainder");
+        }
+
         public static void OrdinaryMouseAndKeyboardPlayHasNoPanel()
         {
             Assert.True(!PanelDisplay.Shown(false, false), "no panel with mouse and keyboard by default");

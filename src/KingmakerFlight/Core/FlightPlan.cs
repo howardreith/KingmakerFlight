@@ -185,6 +185,17 @@ namespace KingmakerFlight.Core
             : quote.Action == "takeoff" ? "Take off to " + Height(quote.To)
             : (quote.To > quote.From ? "Climb" : "Descend") + " to " + Height(quote.To);
 
+        /// <summary>
+        /// A carried-out order's message with what it spent, for the controls that show no quote beforehand (the keys):
+        /// "flying at 0.5 m (1.6 ft of movement spent; 38.4 ft left this turn)." Unchanged when nothing was spent.
+        /// </summary>
+        public static string WithSpent(string message, float spentMetres, float remainingMetres)
+        {
+            if (string.IsNullOrEmpty(message) || !(spentMetres > 0f)) return message;
+            string body = message.EndsWith(".", StringComparison.Ordinal) ? message.Substring(0, message.Length - 1) : message;
+            return body + " (" + Feet(spentMetres) + " of movement spent; " + Feet(Math.Max(0f, remainingMetres)) + " left this turn).";
+        }
+
         /// <summary>The cost line: what the order spends, or why it would be refused.</summary>
         public static string Cost(FlightQuote quote)
         {

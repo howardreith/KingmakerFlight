@@ -65,6 +65,8 @@ namespace KingmakerFlight.RuntimeHarness
             var grounded = new JObject { ["panel"] = NoPanel(), ["hint"] = Hover(slot)["hint"] };
             record["grounded"] = grounded;
             yield return Shot("p01-grounded-no-panel");
+            // The hint as a drawn frame showed it (review of S06-D: the hint's text alone does not show it was drawn).
+            grounded["drawnHint"] = DrawnHint();
             Unhover(slot);
 
             // 2. Take off by the Wings icon; hovering.
@@ -74,11 +76,14 @@ namespace KingmakerFlight.RuntimeHarness
             var hovering = new JObject { ["panel"] = NoPanel(), ["ownedAltitude"] = hoverHeight, ["readout"] = new JArray(product.ReadoutLines()), ["hint"] = Hover(slot)["hint"] };
             record["hovering"] = hovering;
             yield return Shot("p02-hovering-no-panel");
+            hovering["drawnHint"] = DrawnHint();
             Unhover(slot);
             Check("panel hidden: grounded with Wings and hovering after the Wings icon's takeoff, no panel is shown, none of its objects exists and nothing of Flight's is under the pointer where it used to be; the icon's hint carries the order and its cost",
                 Absent(grounded["panel"]) && Absent(hovering["panel"]) && hoverHeight.HasValue && LastToolbarClickReached()
                 && ((string)grounded["hint"] ?? "").Contains("Click to take off to") && ((string)grounded["hint"] ?? "").Contains("Free out of combat")
-                && ((string)hovering["hint"] ?? "").Contains("Click to land from") && hovering["readout"].Any(l => ((string)l).Contains("flying at")), record);
+                && (bool)grounded["drawnHint"]["drawnJustNow"] && ((string)grounded["drawnHint"]["text"] ?? "").Contains("Click to take off to")
+                && ((string)hovering["hint"] ?? "").Contains("Click to land from") && (bool)hovering["drawnHint"]["drawnJustNow"]
+                && ((string)hovering["drawnHint"]["text"] ?? "").Contains("Click to land from") && hovering["readout"].Any(l => ((string)l).Contains("flying at")), record);
             if (!hoverHeight.HasValue) yield break;
 
             // 3. Aiming: a point 4 m ahead, two steps up.
@@ -91,6 +96,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["aiming"] = aiming;
             yield return AimTo(a, point, 53f, aiming);
             aiming["panel"] = NoPanel();
+            aiming["label"] = LabelOnScreen();
             yield return Shot("p03-aiming-no-panel");
             float target = (float?)aiming["preview"]["target"] ?? -1f;
 
@@ -101,7 +107,7 @@ namespace KingmakerFlight.RuntimeHarness
             for (float w = 0f; w < 15f && !((a.Position - point).To2D().magnitude <= 0.6f && !a.View.MovementAgent.IsReallyMoving); w += 0.1f)
             {
                 samples++;
-                if (product.PanelVisible || product.PanelBuilt) withPanel++;
+                if (!Absent(NoPanel())) withPanel++;
                 if (!shot && (a.Position - point).To2D().magnitude < 2.5f)
                 {
                     shot = true;
@@ -117,20 +123,21 @@ namespace KingmakerFlight.RuntimeHarness
             aiming["arrived"] = Arrival(a, point, target);
             aiming["panelAfterArrival"] = NoPanel();
             Check("panel hidden: while aiming (the preview's label carries the height and the cost) and while the committed order moved A to the point and height, no panel was shown or built",
-                (bool)aiming["preview"]["active"] && ((string)aiming["preview"]["label"] ?? "").Contains("free out of combat") && Absent(aiming["panel"])
+                (bool)aiming["preview"]["active"] && ((string)aiming["preview"]["label"] ?? "").Contains("free out of combat") && (bool)aiming["label"]["whollyOnScreen"] && Absent(aiming["panel"])
                 && samples >= 5 && withPanel == 0 && (bool)aiming["arrived"]["atPoint"] && (bool)aiming["arrived"]["atHeight"] && Absent(aiming["panelAfterArrival"]), aiming);
 
             // 5. A refusal reaches the player without the panel: a height change to the height A already holds.
             var refused = new JObject();
             record["refused"] = refused;
             yield return AimTo(a, a.Position, 0f, refused);
+            refused["label"] = LabelOnScreen();
             yield return CommitAim(a, a.Position, 0f, refused);
             yield return Seconds(0.5f);
             refused["message"] = product.PlayerMessage;
             refused["readout"] = new JArray(product.ReadoutLines());
             refused["panel"] = NoPanel();
             Check("panel hidden: a refused order is shown refused in the preview's label and reported through Flight's message, with no panel",
-                !(bool)refused["preview"]["allowed"] && ((string)refused["preview"]["label"] ?? "").Contains("refused") && (int)refused["commit"]["refused"] == 1
+                !(bool)refused["preview"]["allowed"] && ((string)refused["preview"]["label"] ?? "").Contains("refused") && (bool)refused["label"]["whollyOnScreen"] && (int)refused["commit"]["refused"] == 1
                 && ((string)refused["message"] ?? "").Contains("cannot fly there") && refused["readout"].Any(l => ((string)l).Contains("cannot fly there")) && Absent(refused["panel"]), refused);
 
             // 6. The diagnostic option, on and off, with a plan pending: the panel comes and goes; the flight does not change.
@@ -142,13 +149,18 @@ namespace KingmakerFlight.RuntimeHarness
             int orders = MoveOrderCounter.Count;
             product.DiagnosticPanel = true;
             yield return Seconds(0.5f);
+            diagnostic["optionSavedOn"] = SaveOption();
             diagnostic["shown"] = PanelState(a);
             yield return ClickPanel(a, "higher", diagnostic, "higher", true);
             yield return Seconds(0.3f);
             diagnostic["planned"] = PanelState(a);
             yield return Shot("p05-diagnostic-panel-on");
+            // Switched off with the plan pending: hidden in the same call, before any frame (review of S06-D: a click
+            // arriving before the next refresh could still act).
             product.DiagnosticPanel = false;
+            diagnostic["hiddenInTheSameCall"] = new JObject { ["visible"] = product.PanelVisible, ["planned"] = product.PanelPlannedAltitude, ["pressAccepted"] = product.PanelPress("confirm") };
             yield return Seconds(0.5f);
+            diagnostic["optionSavedOff"] = SaveOption();
             diagnostic["hidden"] = PanelState(a);
             diagnostic["hiddenObjects"] = NoPanel(true);
             yield return Shot("p06-diagnostic-panel-off");
@@ -158,8 +170,15 @@ namespace KingmakerFlight.RuntimeHarness
             diagnostic["moveOrdersDuring"] = MoveOrderCounter.Count - orders;
             Check("panel hidden: the diagnostic option shows the panel for A with its buttons working (Higher planned a climb) and hides it again with the plan dropped; neither changes the flight (same flight, same height, no event, no move order)",
                 (bool)diagnostic["shown"]["visible"] && (bool)diagnostic["shown"]["showsFlyer"] && (bool)diagnostic["higher"]["received"] && (float?)diagnostic["planned"]["planned"] == height + 1f
+                && !(bool)diagnostic["hiddenInTheSameCall"]["visible"] && diagnostic["hiddenInTheSameCall"]["planned"].Type == JTokenType.Null && !(bool)diagnostic["hiddenInTheSameCall"]["pressAccepted"]
                 && !(bool)diagnostic["hidden"]["visible"] && diagnostic["hidden"]["planned"].Type == JTokenType.Null && (bool)diagnostic["hiddenObjects"]["nothingInteractive"]
                 && (bool)diagnostic["serialSame"] && (bool)diagnostic["heightSame"] && (long)diagnostic["eventsDuring"] == 0 && (int)diagnostic["moveOrdersDuring"] == 0, diagnostic);
+
+            // The option is the mod manager's: its drawing and saving callbacks are registered with the loader, and saving
+            // writes the option's value (review of S06-D: the scenario set the option through the API alone).
+            Check("panel hidden: the option is registered with the mod manager (its window and save callbacks) and saving wrote its value, on and then off, to the mod's settings file in the isolated copy",
+                (bool?)diagnostic["optionSavedOn"]["onGuiRegistered"] == true && (bool?)diagnostic["optionSavedOn"]["onSaveGuiRegistered"] == true
+                && (bool?)diagnostic["optionSavedOn"]["fileSaysOn"] == true && (bool?)diagnostic["optionSavedOff"]["fileSaysOff"] == true, diagnostic);
 
             // 7. Selection away and back, then the landing by the Wings icon.
             var landing = new JObject();
@@ -190,7 +209,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         private JObject NoPanel(bool mayBeBuilt = false)
         {
-            var json = new JObject { ["visible"] = product.PanelVisible, ["built"] = product.PanelBuilt, ["planned"] = product.PanelPlannedAltitude };
+            var json = new JObject { ["visible"] = product.PanelVisible, ["built"] = product.PanelBuilt, ["planned"] = product.PanelPlannedAltitude, ["raycastPerformed"] = EventSystem.current != null };
             json["activeObject"] = GameObject.Find("KingmakerFlight.Panel") != null; // Find returns active objects only
             var hits = new List<RaycastResult>();
             var names = new JArray();
@@ -205,8 +224,45 @@ namespace KingmakerFlight.RuntimeHarness
 
             json["underPointerWherePanelWas"] = names;
             bool flightUnderPointer = names.Any(n => ((string)n).StartsWith("KingmakerFlight", StringComparison.Ordinal));
-            json["nothingInteractive"] = !product.PanelVisible && !(bool)json["activeObject"] && !flightUnderPointer && product.PanelPlannedAltitude == null;
+            // Without the game's event system no raycast was made: that is no evidence, so it does not count as clear.
+            json["nothingInteractive"] = EventSystem.current != null && !product.PanelVisible && !(bool)json["activeObject"] && !flightUnderPointer && product.PanelPlannedAltitude == null;
             json["absent"] = (bool)json["nothingInteractive"] && (mayBeBuilt || !product.PanelBuilt);
+            return json;
+        }
+
+        /// <summary>The Wings hint as the last drawn frame showed it, and whether that frame is this one or the one before.</summary>
+        private JObject DrawnHint() => new JObject
+        {
+            ["text"] = product.WingsLastDrawnHint, ["frame"] = product.WingsLastDrawnFrame, ["now"] = Time.frameCount,
+            ["drawnJustNow"] = Time.frameCount - product.WingsLastDrawnFrame <= 2,
+        };
+
+        /// <summary>
+        /// Asks the mod manager to save Flight's options through the callback Flight registered, and reads the settings file
+        /// it wrote beside the mod in the isolated copy (the copy's Mods folder is emptied at restoration).
+        /// </summary>
+        private JObject SaveOption()
+        {
+            var json = new JObject();
+            try
+            {
+                UnityModManagerNet.UnityModManager.ModEntry mod = UnityModManagerNet.UnityModManager.FindMod("KingmakerFlight");
+                json["found"] = mod != null;
+                if (mod == null) return json;
+                json["onGuiRegistered"] = mod.OnGUI != null;
+                json["onSaveGuiRegistered"] = mod.OnSaveGUI != null;
+                mod.OnSaveGUI?.Invoke(mod);
+                string path = System.IO.Path.Combine(mod.Path, "Settings.xml");
+                json["file"] = System.IO.File.Exists(path);
+                string text = System.IO.File.Exists(path) ? System.IO.File.ReadAllText(path) : "";
+                json["fileSaysOn"] = text.Contains("<DiagnosticPanel>true</DiagnosticPanel>");
+                json["fileSaysOff"] = text.Contains("<DiagnosticPanel>false</DiagnosticPanel>");
+            }
+            catch (Exception exception)
+            {
+                json["error"] = exception.GetType().Name + ": " + exception.Message;
+            }
+
             return json;
         }
 

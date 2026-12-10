@@ -1873,6 +1873,7 @@ $script:RequiredChecks = @{
         'panel hidden: while aiming (the preview''s label carries the height and the cost) and while the committed order moved A' = 1
         'panel hidden: a refused order is shown refused in the preview''s label and reported through Flight''s message, with no panel' = 1
         'panel hidden: the diagnostic option shows the panel for A with its buttons working' = 1
+        'panel hidden: the option is registered with the mod manager (its window and save callbacks) and saving wrote its value' = 1
         'panel hidden: after a selection change and the Wings icon''s landing A is on the ground with no panel shown' = 1
     }
     's06-pose-bodies-open' = [ordered]@{

@@ -57,8 +57,18 @@ namespace KingmakerFlight
         {
             bool shown = UnityEngine.GUILayout.Toggle(Settings.DiagnosticPanel, " " + PanelDisplay.DiagnosticLabel);
             if (shown == Settings.DiagnosticPanel) return;
-            Settings.DiagnosticPanel = shown;
+            SetDiagnosticPanel(shown);
             Log("Diagnostic flight panel " + (shown ? "shown" : "hidden") + " (mod manager option).");
+        }
+
+        /// <summary>
+        /// Switches the diagnostic panel option. Switched off, the panel is hidden in this same call (its plan dropped, a
+        /// held press disowned), not at the next frame's refresh: nothing of it can act in between.
+        /// </summary>
+        internal static void SetDiagnosticPanel(bool shown)
+        {
+            Settings.DiagnosticPanel = shown;
+            if (!shown && !PanelDisplay.Shown(GamepadFlightInput.Available, false)) FlightPanel.Hide();
         }
 
         private static void OnSaveGUI(UnityModManager.ModEntry modEntry)
