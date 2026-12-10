@@ -120,64 +120,104 @@ namespace KingmakerFlight.RuntimeHarness
             FrameCamera(caster);
             CommandOutcome takeoff = Outcome(caster, "ascend", cast, "takeoff");
             yield return Seconds(1.2f);
-            // The caster's own first available spell that can target itself. A pregenerated sorcerer need not know one
-            // (run 20261210T050906Z: none); then a self-targeted spell is given for the test as an ability of its own (no
-            // spellbook slot), the first of a short list the game has. Which one, and from where, is recorded.
-            Kingmaker.UnitLogic.Abilities.AbilityData spell = null;
-            var self = new TargetWrapper(caster);
-            try
-            {
-                List<Kingmaker.UnitLogic.Abilities.AbilityData> known = caster.Descriptor.Spellbooks.SelectMany(b => b.GetAllKnownSpells()).ToList();
-                cast["knownSpells"] = new JArray(known.Select(a => a.Blueprint.name + (a.IsAvailableForCast ? "" : " (not available)") + (a.CanTarget(self) ? " (self)" : "")));
-                spell = known.FirstOrDefault(a => a.IsAvailableForCast && a.CanTarget(self));
-                cast["spellSource"] = spell != null ? "the caster's own spellbook" : null;
-                if (spell == null)
-                {
-                    foreach (string candidate in new[] { "MageShield", "MageArmor", "Resistance", "TrueStrike", "ExpeditiousRetreat" })
-                    {
-                        Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility blueprint = ResourcesLibrary.LibraryObject.GetAllBlueprints()
-                            .OfType<Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility>().FirstOrDefault(b => b.name == candidate);
-                        if (blueprint == null) continue;
-                        var given = new Kingmaker.UnitLogic.Abilities.AbilityData(blueprint, caster.Descriptor);
-                        if (!given.IsAvailableForCast || !given.CanTarget(self)) continue;
-                        spell = given;
-                        cast["spellSource"] = "given for the test (no spellbook slot)";
-                        break;
-                    }
-                }
-            }
-            catch (Exception exception)
-            {
-                cast["spellLookupError"] = exception.GetType().Name + ": " + exception.Message;
-            }
-
-            cast["spell"] = spell?.Blueprint?.name;
+            // A spell the caster casts on itself. The pregenerated sorcerer arrives knowing no spell (run
+            // 20261210T050906Z), so a self-targeted first-level spell is taught to his own spellbook for the test (cast
+            // from his own slots, as a spell he had picked would be); if that cannot be cast, the same spell as an ability
+            // of its own (no spellbook slot). Each attempt is recorded, with who held the caster's commands while it ran;
+            // the first attempt that plays the cast is the one measured.
             cast["ownedAltitude"] = product.OwnedAltitude(caster);
-            if (spell == null || takeoff == null || !takeoff.Accepted)
+            if (takeoff == null || !takeoff.Accepted)
             {
                 Check(name, false, cast);
                 yield break;
             }
 
-            var command = new Kingmaker.UnitLogic.Commands.UnitUseAbility(spell, self);
-            caster.Commands.Run(command);
+            var self = new TargetWrapper(caster);
+            var attempts = new JArray();
+            cast["attempts"] = attempts;
             var samples = new List<JObject>();
-            bool shot = false;
-            for (float end = Time.realtimeSinceStartup + 8f; Time.realtimeSinceStartup < end && !command.IsFinished;)
+            Kingmaker.UnitLogic.Commands.UnitUseAbility command = null;
+            foreach (string source in new[] { "taught to the caster's own spellbook for the test", "given for the test (no spellbook slot)" })
             {
-                Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(caster.Position);
-                yield return new WaitForEndOfFrame();
-                if (command.IsStarted && !command.IsFinished)
+                var attempt = new JObject { ["source"] = source };
+                attempts.Add(attempt);
+                Kingmaker.UnitLogic.Abilities.AbilityData spell = null;
+                try
                 {
-                    samples.Add(LegSample(caster));
-                    if (!shot && samples.Count >= 8)
+                    Kingmaker.UnitLogic.Spellbook book = caster.Descriptor.Spellbooks.FirstOrDefault();
+                    attempt["spellbook"] = book?.Blueprint?.name;
+                    attempt["casterLevel"] = book?.CasterLevel;
+                    foreach (string candidate in new[] { "MageShield", "MageArmor", "TrueStrike", "ExpeditiousRetreat" })
                     {
-                        shot = true;
-                        yield return Shot("body-male-robe-3-casting-0.5m");
+                        Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility blueprint = ResourcesLibrary.LibraryObject.GetAllBlueprints()
+                            .OfType<Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility>().FirstOrDefault(x => x.name == candidate);
+                        if (blueprint == null) continue;
+                        Kingmaker.UnitLogic.Abilities.AbilityData found;
+                        if (source.StartsWith("taught", StringComparison.Ordinal))
+                        {
+                            if (book == null) break;
+                            if (!book.IsKnown(blueprint)) book.AddKnown(1, blueprint);
+                            found = book.GetAllKnownSpells().FirstOrDefault(x => x.Blueprint == blueprint);
+                        }
+                        else
+                        {
+                            found = new Kingmaker.UnitLogic.Abilities.AbilityData(blueprint, caster.Descriptor);
+                        }
+
+                        if (found == null || !found.IsAvailableForCast || !found.CanTarget(self)) continue;
+                        spell = found;
+                        break;
                     }
                 }
+                catch (Exception exception)
+                {
+                    attempt["lookupError"] = exception.GetType().Name + ": " + exception.Message;
+                }
 
-                yield return null;
+                attempt["spell"] = spell?.Blueprint?.name;
+                if (spell == null) continue;
+                yield return Seconds(0.5f);
+                attempt["commandsBefore"] = new JArray(caster.Commands.Raw.Where(x => x != null).Select(x => x.GetType().Name + (x.IsFinished ? " (finished)" : "")));
+                var run = new Kingmaker.UnitLogic.Commands.UnitUseAbility(spell, self);
+                caster.Commands.Run(run);
+                var seen = new List<JObject>();
+                var frames = new JArray();
+                attempt["firstFrames"] = frames;
+                bool shot = false;
+                for (float end = Time.realtimeSinceStartup + 8f; Time.realtimeSinceStartup < end && !run.IsFinished;)
+                {
+                    Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(caster.Position);
+                    yield return new WaitForEndOfFrame();
+                    if (frames.Count < 6)
+                        frames.Add(new JObject { ["started"] = run.IsStarted, ["finished"] = run.IsFinished, ["commands"] = new JArray(caster.Commands.Raw.Where(x => x != null).Select(x => x.GetType().Name)) });
+                    if (run.IsStarted && !run.IsFinished)
+                    {
+                        seen.Add(LegSample(caster));
+                        if (!shot && seen.Count >= 8)
+                        {
+                            shot = true;
+                            yield return Shot("body-male-robe-3-casting-0.5m");
+                        }
+                    }
+
+                    yield return null;
+                }
+
+                attempt["finished"] = run.IsFinished;
+                attempt["result"] = run.Result.ToString();
+                attempt["samples"] = seen.Count;
+                command = run;
+                samples = seen;
+                cast["spell"] = spell.Blueprint.name;
+                cast["spellSource"] = source;
+                if (run.IsFinished && seen.Count >= 5) break;
+                yield return Seconds(1f);
+            }
+
+            if (command == null)
+            {
+                Check(name, false, cast);
+                yield break;
             }
 
             JObject summary = Summary(samples);
