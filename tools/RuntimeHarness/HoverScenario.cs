@@ -111,7 +111,7 @@ namespace KingmakerFlight.RuntimeHarness
             float groundedClearance = MinOf(grounded, "feetClearance");
             stages.Add(new JObject { ["label"] = "hover-grounded", ["summary"] = Summary(grounded) });
 
-            // 2. Up to the lowest airborne altitude by the player's commands: takeoff to 3 m, then down in 1 m steps to 0.5 m.
+            // 2. Up to the lowest airborne altitude by the player's commands: the takeoff itself reaches it (0.5 m; the loop below only acts if a build takes off higher).
             var climb = new JObject();
             // The takeoff blend, every frame (Codex rounds 20 to 23), measured by MeasureBlend from the last grounded frame.
             var takeoffBlend = new BlendMeasure();
