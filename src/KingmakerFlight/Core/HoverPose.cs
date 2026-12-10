@@ -177,31 +177,54 @@ namespace KingmakerFlight.Core
             return (float)Math.Max(0.0, Math.Min(wanted, limit));
         }
 
-        /// <summary>A measured clearance this close under the requirement still counts as met (metres; float noise).</summary>
-        public const float ClearanceTolerance = 0.001f;
+        /// <summary>
+        /// The stance is solved for this much more than <see cref="MinFootClearance"/> (metres), so that what is written
+        /// and then measured meets the 5 cm itself, with nothing allowed under it for rounding: the measurement of the
+        /// written feet (<see cref="FootClear"/>) has no tolerance (review of the Sprint 06 corrections).
+        /// </summary>
+        public const float SolveMargin = 0.005f;
+
+        /// <summary>After the stance was withheld, it is not tried again for this long (seconds), so it cannot flicker.</summary>
+        public const float WithholdSeconds = 0.25f;
 
         /// <summary>
         /// The fold for a frame, and whether it meets the clearance. <paramref name="lowerAnkleOverRequirementAtFold"/> is
-        /// the lower ankle's target height less what that foot needs, at a fold. When even full fold falls short the
-        /// decision says so (<see cref="FoldDecision.Clear"/> false) and the caller writes no stance that frame: the
+        /// the lower ankle's target height less what that foot needs for the 5 cm, at a fold. The fold is the least one
+        /// that leaves <see cref="SolveMargin"/> and <paramref name="extra"/> over that. When even full fold falls short
+        /// the decision says so (<see cref="FoldDecision.Clear"/> false) and the caller writes no stance that frame: the
         /// 5 cm is a rule, not a target, and a stance that would break it is not shown (owner review of Sprint 06).
+        /// <paramref name="extra"/> is what a written stance was measured short by (<see cref="Deeper"/>).
         /// </summary>
-        public static FoldDecision Resolve(Func<float, float> lowerAnkleOverRequirementAtFold)
+        public static FoldDecision Resolve(Func<float, float> lowerAnkleOverRequirementAtFold, float extra = 0f)
         {
-            float fold = Fold(lowerAnkleOverRequirementAtFold, 0f);
-            return new FoldDecision(fold, lowerAnkleOverRequirementAtFold(fold) >= -ClearanceTolerance);
+            float needed = SolveMargin + Math.Max(0f, extra);
+            float fold = Fold(lowerAnkleOverRequirementAtFold, needed);
+            return new FoldDecision(fold, lowerAnkleOverRequirementAtFold(fold) >= needed);
         }
 
         /// <summary>
-        /// The lowest point of a complete foot as it is posed: its lowest bone (the ankle, or a toe bone below it; pass NaN
-        /// when the foot has no bones below the ankle) less the sole around the bones, never further below the ankle than
-        /// <see cref="MaxFootDrop"/>.
+        /// What to ask of the next solve when the stance as written was measured at <paramref name="measuredClearance"/>
+        /// (the complete feet over the surface) with <paramref name="extraSoFar"/> already asked: the shortfall under the
+        /// 5 cm more, and the margin again. The feet as they are (toes the animation moved, a bone the solve did not know)
+        /// can reach lower than the solve assumed; the next solve draws the legs up by that much.
+        /// </summary>
+        public static float Deeper(float measuredClearance, float extraSoFar) =>
+            Math.Max(0f, extraSoFar) + Math.Max(0f, MinFootClearance - measuredClearance) + SolveMargin;
+
+        /// <summary>
+        /// The lowest point of a complete foot as it is posed, measured: its lowest bone (the ankle, or any bone below it;
+        /// pass NaN when the foot has no bones below the ankle, and the default reach is assumed) less the sole around the
+        /// bones. Nothing caps it: whatever hangs under the ankle is the foot as far as the clearance is concerned, and a
+        /// foot that reaches further than the stance can lift is a stance that is not written.
         /// </summary>
         public static float FootLowest(float ankleHeight, float lowestBoneHeight) =>
-            ankleHeight - FootDrop(float.IsNaN(lowestBoneHeight) ? -1f : Math.Max(0f, ankleHeight - lowestBoneHeight));
+            float.IsNaN(lowestBoneHeight) ? ankleHeight - DefaultFootDrop : Math.Min(ankleHeight, lowestBoneHeight) - SoleBelowBone;
 
-        /// <summary>Whether a posed foot whose lowest point is at <paramref name="footLowest"/> is clear of the surface by the rule.</summary>
-        public static bool FootClear(float footLowest, float surfaceHeight) => footLowest - surfaceHeight >= MinFootClearance - ClearanceTolerance;
+        /// <summary>
+        /// Whether a posed foot whose lowest point is at <paramref name="footLowest"/> is clear of the surface by the
+        /// rule: at least <see cref="MinFootClearance"/>, with no tolerance.
+        /// </summary>
+        public static bool FootClear(float footLowest, float surfaceHeight) => footLowest - surfaceHeight >= MinFootClearance;
 
         /// <summary>
         /// The least fold (0 to 1) that brings the lower posed ankle up to <paramref name="requiredHeight"/>, given the

@@ -165,7 +165,7 @@ namespace KingmakerFlight.RuntimeHarness
             cast["commandResult"] = command.Result.ToString();
             cast["samples"] = samples.Count;
             Check(name, command.IsFinished && samples.Count >= 5 && AppliedEveryFrame(samples)
-                && samples.All(x => HangingOrDrawnUp(x) && F(x["completeFootClearance"]) >= FootClearMinimum - 0.005f && (bool?)x["withheld"] != true
+                && samples.All(x => HangingOrDrawnUp(x) && F(x["completeFootClearance"]) >= FootClearMinimum && (bool?)x["withheld"] != true
                     && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.05f)), cast);
             Outcome(caster, "land", cast, "land");
             yield return Seconds(1.5f);
