@@ -398,12 +398,13 @@ namespace KingmakerFlight.Native
             public Vector3 ShownFrom;
 
             /// <summary>
-            /// Where the pathfinder itself began the route last found, and the route that was shown: the accepted route
-            /// begins at the flyer, so the pathfinder's own start is kept beside it, and a start that has shifted between
-            /// the shown route and the click's fresh search still counts as a changed route (as it did when the route
-            /// began at that start).
+            /// The route as the pathfinder itself gave it (beginning at its own snapped start), last found and as shown.
+            /// The accepted route begins at the flyer; whether the click's fresh search is still the shown route is
+            /// judged on the pathfinder's own two routes, exactly as before the route began at the flyer (SameRoute).
+            /// Two searches from one spot can snap their start differently along the way (seen up to 0.26 m apart, run
+            /// 20261210T213243Z), which that comparison has always allowed for.
             /// </summary>
-            public Vector3 FoundStart, ShownFoundStart;
+            public List<Vector3> FoundRoute, ShownFoundRoute;
             public float CommitDeadline;
             public int PendingCompleteFrame = -1;
             public List<Vector3> ShownRoute;
@@ -536,7 +537,7 @@ namespace KingmakerFlight.Native
                     aim.RouteProblem = "the route could not be checked again; try again";
                 }
 
-                if (aim.Route == null || !SameRoute(aim.Route, aim.ShownRoute) || (aim.FoundStart - aim.ShownFoundStart).To2D().magnitude > 0.25f)
+                if (aim.Route == null || !SameRoute(aim.FoundRoute, aim.ShownFoundRoute))
                 {
                     OrdersRefused++;
                     string why = aim.Route == null ? (aim.RouteProblem ?? "no route to that point") : "the route changed since the preview; check it again";
@@ -596,7 +597,7 @@ namespace KingmakerFlight.Native
                 // A plan with a route: the route is found again, and the order is decided once it is back.
                 aim.ShownRoute = new List<Vector3>(aim.Route);
                 aim.ShownFrom = aim.RouteFrom;
-                aim.ShownFoundStart = aim.FoundStart;
+                aim.ShownFoundRoute = aim.FoundRoute == null ? null : new List<Vector3>(aim.FoundRoute);
                 aim.CommitRequested = true;
                 RememberCommands(aim.Unit);
                 aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
@@ -724,8 +725,9 @@ namespace KingmakerFlight.Native
             }
 
             // The route as it is drawn, quoted, compared at the click and submitted.
-            state.FoundStart = path.vectorPath[0];
             state.Route = accepted.Select(point => new Vector3(point.X, point.Y, point.Z)).ToList();
+            state.FoundRoute = new List<Vector3>(state.Route);
+            state.FoundRoute[0] = path.vectorPath[0];
             state.RouteMetres = Length(state.Route);
             state.RouteProblem = null;
         }
