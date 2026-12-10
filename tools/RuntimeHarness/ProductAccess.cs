@@ -308,6 +308,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string AimLastSuperseded => (string)api.GetProperty("AimLastSuperseded").GetValue(null, null);
 
+        /// <summary>Calls on a command list that was not the character's own, which end no order (FlightApi.AimForeignListCalls).</summary>
+        public int AimForeignListCalls => (int)api.GetProperty("AimForeignListCalls").GetValue(null, null);
+
         public int AimSegmentsIssued => (int)api.GetProperty("AimSegmentsIssued").GetValue(null, null);
 
         public int AimMovesStoppedWithTheirOrder => (int)api.GetProperty("AimMovesStoppedWithTheirOrder").GetValue(null, null);

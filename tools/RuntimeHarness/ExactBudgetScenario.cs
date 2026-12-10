@@ -31,6 +31,12 @@ namespace KingmakerFlight.RuntimeHarness
     /// with the turn charged exactly the displayed total.</item>
     /// <item>One order whose walk is made to have cost 10 cm over its route: beyond the bound an approved order allows
     /// for, the height change is refused with that reason and nothing else changes.</item>
+    /// <item>One order during which the game's own click prediction is run on the flyer, as the turn-based controller
+    /// runs it whenever the acting character is idle and the pointer has moved: a temporary command list is put in the
+    /// flyer's place and interrupted, then the real one is put back (UnitCommands.Temporary, the game's own class, made
+    /// and disposed by the harness while the flyer is on its way). Run 20261210T164909Z showed what that did between two
+    /// segments of a route: Flight took it for the player's Stop, the move was made and the climb was not. The order
+    /// must now complete, with the call recorded as not the flyer's own.</item>
     /// </list>
     /// </summary>
     internal sealed partial class ElevationScenario
@@ -103,15 +109,16 @@ namespace KingmakerFlight.RuntimeHarness
             record["orders"] = orders;
             // The walk as it comes (3), then charged more than the route within the bound (4), then far over it (1). The
             // height change alternates up and down between 3 m and 4 m, the point between the two ends of the line.
-            float?[] over = { null, null, null, 0.005f, 0.0074f, 0.03f, 0.049f, 0.10f };
+            float?[] over = { null, null, null, null, 0.005f, 0.0074f, 0.03f, 0.049f, 0.10f };
+            const int predictionOrder = 3; // the fourth order as it comes, with the game's click prediction run on the way
             for (int i = 0; i < over.Length; i++)
             {
                 if (!ReferenceEquals(Game.Instance.TurnBasedCombatController?.CurrentTurn, turn)) break;
                 Vector3 point = i % 2 == 0 ? away : home;
                 float height = i % 2 == 0 ? 4f : 3f;
-                var order = new JObject { ["index"] = i, ["forcedOverRouteMetres"] = over[i], ["toHeight"] = height };
+                var order = new JObject { ["index"] = i, ["forcedOverRouteMetres"] = over[i], ["toHeight"] = height, ["prediction"] = i == predictionOrder };
                 orders.Add(order);
-                yield return OneExactOrder(a, turn, point, height, arrival == null ? null : over[i], order);
+                yield return OneExactOrder(a, turn, point, height, arrival == null ? null : over[i], order, i == predictionOrder);
                 // A comfortable budget between orders (test setup): nothing rides on what the last one left.
                 SetRemainingMetres(a, turn, 9f);
                 yield return Seconds(0.5f);
@@ -119,7 +126,8 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             List<JObject> all = orders.OfType<JObject>().ToList();
-            List<JObject> natural = all.Where(o => o["forcedOverRouteMetres"].Type == JTokenType.Null).ToList();
+            List<JObject> natural = all.Where(o => o["forcedOverRouteMetres"].Type == JTokenType.Null && !(bool)o["prediction"]).ToList();
+            List<JObject> predicted = all.Where(o => (bool)o["prediction"]).ToList();
             List<JObject> forced = all.Where(o => o["forcedOverRouteMetres"].Type != JTokenType.Null && (float)o["forcedOverRouteMetres"] < 0.05f).ToList();
             List<JObject> beyond = all.Where(o => o["forcedOverRouteMetres"].Type != JTokenType.Null && (float)o["forcedOverRouteMetres"] >= 0.05f).ToList();
             // Approved with exactly its displayed total: the aim that was clicked showed this route and this total with the
@@ -139,13 +147,16 @@ namespace KingmakerFlight.RuntimeHarness
                 beyond.Count == 1 && beyond.All(o => approvedExactly(o) && (bool?)o["atPoint"] == true && (bool?)o["atHeight"] == false && (bool?)o["heightUnchanged"] == true && (int?)o["forcedSets"] == 1
                     && ((string)o["settlement"] ?? "").Contains("outcome=refused") && ((string)o["lastOrder"] ?? "").Contains("more than its previewed route")
                     && (float)o["walkOverRouteMetres"] > 0.05f && Math.Abs((float)o["remainingAfterMetres"] - (float)o["remainingAtArrivalMetres"]) <= 0.001f), new JArray(beyond));
+            Check("exact budget: the game's own click prediction run on the flyer during an order (a temporary command list put in its place and interrupted, as the turn-based controller does when the acting character is idle) ended nothing: the order arrived at its point and height within its total, and Flight recorded the calls as not the flyer's own",
+                predicted.Count == 1 && predicted.All(o => approvedExactly(o) && completed(o) && (int?)o["settlements"] == 1 && (int?)o["superseded"] == 0
+                    && (bool?)o["predictionRun"] == true && (bool?)o["predictionWhileOrderRunning"] == true && (bool?)o["commandsRestored"] == true && (int?)o["foreignListCalls"] >= 1), new JArray(predicted));
             record["injectedFrames"] = product.AimInjectedFrames - injectedBefore;
             Check("exact budget: every gesture frame was an injected read of the product's own input (no physical mouse in this run, no fallback read)",
                 product.AimInjectedFrames - injectedBefore > 50 && product.AimGameFrames - gameFramesBefore == 0, record);
         }
 
         /// <summary>One order approved with exactly its displayed total, flown, and measured.</summary>
-        private IEnumerator OneExactOrder(UnitEntityData a, TurnController turn, Vector3 point, float height, float? overRoute, JObject order)
+        private IEnumerator OneExactOrder(UnitEntityData a, TurnController turn, Vector3 point, float height, float? overRoute, JObject order, bool prediction = false)
         {
             float speed = a.CurrentSpeedMps;
             float from = product.OwnedAltitude(a) ?? 0f;
@@ -175,8 +186,39 @@ namespace KingmakerFlight.RuntimeHarness
             int settlementsBefore = product.Settlements;
             int supersededBefore = product.AimOrdersSuperseded;
             if (overRoute.HasValue) ArrivalCharge.Arm(a, turn, total - route - overRoute.Value);
+            int foreignBefore = product.AimForeignListCalls;
+            Vector3 startedFrom = a.Position;
             yield return CommitAim(a, point, pixels, order);
             order["committed"] = (int?)order["commit"]["committed"];
+            if (prediction)
+            {
+                // On its way (a metre from where it started, or a second at most), the game's own prediction context.
+                for (float w = 0f; w < 1f && (a.Position - startedFrom).To2D().magnitude < 1f; w += Time.unscaledDeltaTime) yield return null;
+                order["predictionWhileOrderRunning"] = product.AimDescentPending;
+                order["predictionAtMetres"] = (a.Position - startedFrom).To2D().magnitude;
+                Kingmaker.UnitLogic.Commands.UnitCommands real = a.Commands;
+                try
+                {
+                    Type temporary = typeof(Kingmaker.UnitLogic.Commands.UnitCommands).GetNestedType("Temporary", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                    System.Reflection.ConstructorInfo make = temporary?.GetConstructors(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+                        .FirstOrDefault(x => x.GetParameters().Length == 2);
+                    order["predictionContextFound"] = make != null;
+                    if (make != null)
+                    {
+                        object context = make.Invoke(new object[] { null, a });
+                        order["temporaryListInPlace"] = !ReferenceEquals(a.Commands, real);
+                        ((IDisposable)context).Dispose();
+                        order["predictionRun"] = true;
+                    }
+                }
+                catch (Exception exception)
+                {
+                    order["predictionError"] = (exception.InnerException ?? exception).GetType().Name + ": " + (exception.InnerException ?? exception).Message;
+                }
+
+                order["commandsRestored"] = ReferenceEquals(a.Commands, real);
+            }
+
             for (float w = 0f; w < 20f && (product.AimDescentPending || w < 0.5f); w += 0.02f)
             {
                 yield return Seconds(0.02f);
@@ -204,6 +246,7 @@ namespace KingmakerFlight.RuntimeHarness
             order["superseded"] = product.AimOrdersSuperseded - supersededBefore;
             order["supersededBy"] = product.AimOrdersSuperseded > supersededBefore ? product.AimLastSuperseded : null;
             order["legState"] = product.AimLegState;
+            order["foreignListCalls"] = product.AimForeignListCalls - foreignBefore;
             JObject arrival = Arrival(a, point, height);
             order["atPoint"] = arrival["atPoint"];
             order["atHeight"] = arrival["atHeight"];

@@ -155,14 +155,53 @@ namespace KingmakerFlight.Native
             catch (Exception) { }
         }
 
+        // The command list each character with an order really has, as Flight's own frame last saw it. In turn-based
+        // combat the game predicts what a click would do whenever the acting character is idle and its prediction is
+        // stale (the pointer moved, a portrait was highlighted): it puts a temporary command list in the character's
+        // place, simulates the click on it, interrupts it and puts the real one back (TurnController.UpdateActionPredictions,
+        // UnitCommands.Temporary). Nothing was asked of the character by that. Compared with the character's current list,
+        // those calls looked like the player's Stop: between two segments of a route, or before the height change on
+        // arrival, the order was dropped as "stopped" with the move made and the climb not (run 20261210T164909Z, order 2).
+        // An order therefore belongs to the list the character had in Flight's own frame, which is never inside that
+        // prediction; calls on any other list are not about the order.
+        private static readonly Dictionary<string, UnitCommands> ownCommands = new Dictionary<string, UnitCommands>(StringComparer.Ordinal);
+
+        /// <summary>Calls on a command list that was not the character's own (the game's click prediction), since load.</summary>
+        public static int ForeignListCalls { get; private set; }
+
+        private static void RememberCommands(UnitEntityData unit)
+        {
+            if (unit != null) ownCommands[unit.UniqueId] = unit.Commands;
+        }
+
+        // Once per frame, from Flight's own update: every character with a click waiting, an order running or a
+        // confirmation shown.
+        private static void RefreshOwnCommands()
+        {
+            ownCommands.Clear();
+            if (aim != null) RememberCommands(aim.Unit);
+            foreach (PendingLeg pending in legs.Values) RememberCommands(pending.Unit);
+            if (orderMarker != null) RememberCommands(orderMarker.Unit);
+        }
+
+        private static bool IsOwnList(UnitEntityData unit, UnitCommands commands)
+        {
+            if (unit == null) return false;
+            if (!ownCommands.TryGetValue(unit.UniqueId, out UnitCommands own)) return ReferenceEquals(unit.Commands, commands);
+            if (ReferenceEquals(own, commands)) return true;
+            // The character's place holds this list now, but it is not the one its order belongs to: the prediction's.
+            if (ReferenceEquals(unit.Commands, commands)) ForeignListCalls++;
+            return false;
+        }
+
         private static void NoteForeign(UnitCommands commands, UnitCommand command, string what)
         {
             if (issuing > 0 || commands == null) return;
             // A click still waiting for its route is an order too: it is not carried out after this.
             AimState waiting = aim;
-            bool click = waiting != null && waiting.CommitRequested && waiting.Superseded == null && waiting.Unit != null && ReferenceEquals(waiting.Unit.Commands, commands);
+            bool click = waiting != null && waiting.CommitRequested && waiting.Superseded == null && IsOwnList(waiting.Unit, commands);
             OrderMarker marker = orderMarker;
-            bool confirmed = marker != null && marker.Unit != null && ReferenceEquals(marker.Unit.Commands, commands);
+            bool confirmed = marker != null && IsOwnList(marker.Unit, commands);
             if (!click && legs.Count == 0 && !confirmed) return;
             if (command != null && issued.Any(m => ReferenceEquals(m, command))) return;
             // The confirmation of that character's order ends with it, here and not a frame later, also when the order
@@ -177,7 +216,7 @@ namespace KingmakerFlight.Native
 
             foreach (PendingLeg pending in legs.Values)
             {
-                if (pending.Cancelled != null || pending.Unit == null || !ReferenceEquals(pending.Unit.Commands, commands)) continue;
+                if (pending.Cancelled != null || !IsOwnList(pending.Unit, commands)) continue;
                 pending.Cancelled = what;
                 OrdersSuperseded++;
                 LastSuperseded = what + "|" + (command?.GetType().Name ?? "interrupt") + " from " + Caller();
@@ -400,6 +439,7 @@ namespace KingmakerFlight.Native
         internal static void Poll()
         {
             issued.RemoveAll(m => m == null || m.IsFinished);
+            RefreshOwnCommands();
             TickPendingLegs();
             TickOrderMarker();
             AimInput input = Read();
@@ -532,6 +572,7 @@ namespace KingmakerFlight.Native
                 aim.ShownRoute = new List<Vector3>(aim.Route);
                 aim.ShownFrom = aim.RouteFrom;
                 aim.CommitRequested = true;
+                RememberCommands(aim.Unit);
                 aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
                 RequestRoute();
             }
@@ -969,12 +1010,16 @@ namespace KingmakerFlight.Native
                 ShowOrderMarker(unit, destination, target, legs.ContainsKey(unit.UniqueId));
         }
 
-        private static PendingLeg NewLeg(UnitEntityData unit, bool isMove, List<Vector3> route, Vector3 destination, float target) => new PendingLeg
+        private static PendingLeg NewLeg(UnitEntityData unit, bool isMove, List<Vector3> route, Vector3 destination, float target)
         {
-            Unit = unit, IsMove = isMove, Route = route, Destination = destination, Target = target,
-            FlightSerial = FlightApi.FlightSerialOf(unit), Turn = CurrentTurn(), Mode = FlightInput.CurrentCombatMode(),
-            HeightAtOrder = FlightApi.OwnedAltitude(unit),
-        };
+            RememberCommands(unit); // the order belongs to the command list the character has now (see ownCommands)
+            return new PendingLeg
+            {
+                Unit = unit, IsMove = isMove, Route = route, Destination = destination, Target = target,
+                FlightSerial = FlightApi.FlightSerialOf(unit), Turn = CurrentTurn(), Mode = FlightInput.CurrentCombatMode(),
+                HeightAtOrder = FlightApi.OwnedAltitude(unit),
+            };
+        }
 
         // The route is walked as two-point forced segments, from the unit to each next waypoint in turn. In turn-based
         // combat it is the only shape a move has been seen to start in (the harness's walks), while Flight's multi-point
@@ -1325,6 +1370,7 @@ namespace KingmakerFlight.Native
         internal static void Reset()
         {
             Clear(null);
+            ownCommands.Clear();
             // Flight's own outstanding moves are cancelled (none may run on after Flight has let the flyer go).
             foreach (UnitMoveTo move in issued.ToList())
             {
@@ -1566,6 +1612,7 @@ namespace KingmakerFlight.Native
 
         private static void ShowOrderMarker(UnitEntityData unit, Vector3 ground, float height, bool hasLaterLeg)
         {
+            RememberCommands(unit);
             orderMarker = new OrderMarker
             {
                 Unit = unit, Ground = ground, Height = height, HadLaterLeg = hasLaterLeg, ShownAt = Time.realtimeSinceStartup,
