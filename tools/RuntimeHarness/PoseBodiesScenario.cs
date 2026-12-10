@@ -137,7 +137,7 @@ namespace KingmakerFlight.RuntimeHarness
             cast["attempts"] = attempts;
             var samples = new List<JObject>();
             Kingmaker.UnitLogic.Commands.UnitUseAbility command = null;
-            foreach (string source in new[] { "taught to the caster's own spellbook for the test", "given for the test (no spellbook slot)" })
+            foreach (string source in new[] { "taught to the caster's own spellbook for the test", "given as an ability of the caster's for the test", "given for the test (no spellbook slot)" })
             {
                 var attempt = new JObject { ["source"] = source };
                 attempts.Add(attempt);
@@ -145,6 +145,22 @@ namespace KingmakerFlight.RuntimeHarness
                 try
                 {
                     Kingmaker.UnitLogic.Spellbook book = caster.Descriptor.Spellbooks.FirstOrDefault();
+                    if (book == null && source.StartsWith("taught", StringComparison.Ordinal))
+                    {
+                        // The recruited pregenerated character has no class level yet (run 20261210T055257Z: no spellbook):
+                        // one sorcerer level is given for the test, with its spellbook, rested.
+                        Kingmaker.Blueprints.Classes.BlueprintCharacterClass sorcerer = ResourcesLibrary.LibraryObject.GetAllBlueprints()
+                            .OfType<Kingmaker.Blueprints.Classes.BlueprintCharacterClass>().FirstOrDefault(x => x.name == "SorcererClass");
+                        attempt["classGiven"] = sorcerer?.name;
+                        if (sorcerer != null)
+                        {
+                            caster.Descriptor.Progression.AddClassLevel(sorcerer);
+                            book = caster.Descriptor.DemandSpellbook(sorcerer);
+                            book.AddCasterLevel();
+                            book.Rest();
+                        }
+                    }
+
                     attempt["spellbook"] = book?.Blueprint?.name;
                     attempt["casterLevel"] = book?.CasterLevel;
                     foreach (string candidate in new[] { "MageShield", "MageArmor", "TrueStrike", "ExpeditiousRetreat" })
@@ -158,6 +174,11 @@ namespace KingmakerFlight.RuntimeHarness
                             if (book == null) break;
                             if (!book.IsKnown(blueprint)) book.AddKnown(1, blueprint);
                             found = book.GetAllKnownSpells().FirstOrDefault(x => x.Blueprint == blueprint);
+                        }
+                        else if (source.StartsWith("given as an ability", StringComparison.Ordinal))
+                        {
+                            var fact = caster.Descriptor.Abilities.AddFact(blueprint, null) as Kingmaker.UnitLogic.Abilities.Ability;
+                            found = fact?.Data;
                         }
                         else
                         {
@@ -180,6 +201,7 @@ namespace KingmakerFlight.RuntimeHarness
                 attempt["commandsBefore"] = new JArray(caster.Commands.Raw.Where(x => x != null).Select(x => x.GetType().Name + (x.IsFinished ? " (finished)" : "")));
                 var run = new Kingmaker.UnitLogic.Commands.UnitUseAbility(spell, self);
                 caster.Commands.Run(run);
+                attempt["rightAfterRun"] = new JObject { ["started"] = run.IsStarted, ["finished"] = run.IsFinished, ["result"] = run.Result.ToString(), ["canAct"] = caster.Descriptor.State.CanAct };
                 var seen = new List<JObject>();
                 var frames = new JArray();
                 attempt["firstFrames"] = frames;
