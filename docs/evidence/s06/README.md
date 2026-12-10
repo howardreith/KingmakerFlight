@@ -1,110 +1,225 @@
 # Sprint 06 evidence: hover stance, 0.5 m takeoff, aerial aiming, no panel
 
-Final candidate: commit `683a7d5` (the tested head of PRs #14 to #17; the last product change is `a79311b`), product DLL
-SHA-256 `4552a40961e11523675318dd650bd060ac53884282db4c83d502017225734419`. Every run below was made from a clean
+**Replacement candidate after the owner's review of 2026-12-10** ("Do not merge or publish Sprint 06 yet"). It
+supersedes candidate 1 (commit `683a7d5`, DLL `4552a409…`), whose evidence is in this file's history (`61b957f`).
+
+Final candidate: commit `ccc02da` (the tested head of PRs #14 to #17; the last product change is `eaa4d93`, merged at `06442f3`; everything after it is the test harness), product
+DLL SHA-256 `863a3a381ef782bf82c072d66f01275b07b21b1e7db675414cbdfb9b8adc6183`. Every run below was made from a clean
 checkout of the commit named for it, in the isolated copy, with a clean restoration (no owner-state difference) and the
-reservation released. Evidence kinds are those of `docs/VALIDATION.md`: nothing here is physical input, and how the
-stance and the markers read to the eye is the owner's judgment (`PLAYTEST.md`).
+reservation released. Evidence kinds are those of `docs/VALIDATION.md`. How the stance and the markers read to the eye,
+and physical mouse, keyboard and controller input, are the owner's judgment (`PLAYTEST.md`).
+
+## What the review asked for, and where it is answered
+
+| Finding | Answer | Offline | Native |
+|---|---|---|---|
+| 1 (#14): the stance did not guarantee 5 cm at full fold | No stance is written when no fold clears; both complete feet are measured after writing, with no tolerance; the pelvis is never moved | `HoverPoseTests` (3 tests) | `s03-hover-open` (hips lowered 0.6 m and 1.0 m), `s06-pose-bodies-open` (casting) |
+| 2 (#16): a combined order approved with exactly its quote could walk and lose its climb | The arrival is settled against the approval (5 cm for each straight piece of the route); the route is measured from the flyer; an order is no longer ended by the game's own click prediction | `AimPlanTests` | `s06-exact-budget-open`, three runs per stack |
+| 3 (#17): the full panel persisted in controller mode | Panel only while flight mode is open; one line in the readout when closed | `GamepadFlightTests`, `PanelViewTests` | `s04-gamepad-open` (five proofs and a per-frame watch) |
+| 4 (#17): key cost text read the unit after the command | The text is the order's own receipt | `PanelViewTests`, `FlightPlanTests`, `CombatMovementTests` | `s06-key-cost-open` |
+
+**The aim key is now Ctrl.** During the round the owner asked for the aim gesture to move from Shift to Ctrl (Shift
+is the game's five-foot step in turn-based combat and its add-to-selection key). It is in the final candidate
+(`1cd039e`, `da371f2`): the key read, both on-screen hints, the documents and the check sheet. No run presses a real
+Ctrl key: the aim scenarios inject the gesture's own per-frame read, as they always have, and a unit test holds the
+hints to the key's name. The real key is step 0 of section 3 of `PLAYTEST.md`.
 
 ## Offline gate
 
-`scripts/Test.ps1` on `683a7d5` (and before it on `eceb810`): unit tests 344 of 344, build-input self-tests 7 of 7,
-runtime-transaction self-tests 79 of 79; gate passed.
+`scripts/Test.ps1` on `ccc02da` (clean checkout): unit tests 359 of 359, build-input self-tests 7 of 7,
+runtime-transaction self-tests 79 of 79; gate passed. (Candidate 1: 344 / 7 / 79. Main: 320 / 7 / 78.)
 
 ## Native runs on the final candidate
 
-Runs on `eceb810` unless a cell says otherwise; "n of n" is the scenario's own checks, and every run listed as passed
-also passed its transaction verdict. `683a7d5` is `eceb810` plus two harness-only corrections (below); its product DLL
-is byte-identical (`4552a409…`), and it is the head the candidate ZIP was rebuilt from.
+All on `ccc02da`, product DLL `863a3a38…`. "n of n" is the scenario's own checks; every run listed as passed also
+passed its transaction verdict.
 
 | Scenario | Flight alone | Flight + Call of the Wild 1.14.4c-2.1 |
 |---|---|---|
-| `s05-source-stack` | `20261210T022539Z` 13 of 13 | `20261210T025035Z` 13 of 13 |
-| `s05-toolbar-open` | `20261210T022716Z` 21 of 21 | `20261210T025232Z` 21 of 21 |
-| `s05-aim-open` | `20261210T022940Z` 31 of 31 | `20261210T025517Z` 30 of 31 **failed** (see below); again on `683a7d5`: `20261210T032749Z` 31 of 31 |
-| `s06-aim-marker-open` | `20261210T023324Z` 15 of 15 | `20261210T025928Z` 15 of 15 |
-| `s05-transition-open` | `20261210T023515Z` 9 of 9 | `20261210T030142Z` 9 of 9 |
-| `s03-hover-open` | `20261210T023649Z` 18 of 18 | `20261210T030343Z` 18 of 18 |
-| `s03-hover-unload` | `20261210T023829Z` 6 of 6 | `20261210T030552Z` 6 of 6 |
-| `s06-pose-bodies-open` | `20261210T023905Z` 9 of 9; again on `683a7d5`: `20261210T033304Z` 9 of 9 | `20261210T030706Z` 8 of 9 **failed** (see below); again on `683a7d5`: `20261210T032542Z` 9 of 9 |
-| `s04-ui-panel-open` | `20261210T024053Z` 21 of 21 | `20261210T030923Z` 21 of 21 |
-| `s06-panel-hidden-open` | `20261210T024238Z` 11 of 11 | `20261210T031135Z` 11 of 11 |
-| `s02-movement-open` | `20261210T024351Z` 16 of 16; again on `683a7d5`: `20261210T033200Z` 16 of 16 | `20261210T031345Z` 15 of 16 **failed** (see below); again on `683a7d5`: `20261210T032405Z` 16 of 16 |
-| `s06-takeoff-open` | `20261210T024506Z` 24 of 24 | `20261210T031601Z` 24 of 24 |
-| `s04-gamepad-open` | `20261210T024653Z` 22 of 22 | `20261210T031849Z` 22 of 22 |
-| `s03-source-play` | `20261210T024840Z` 17 of 17 | `20261210T032108Z` 17 of 17 |
-| `s01b-controls` | `20261210T024944Z` 16 of 16 | `20261210T032232Z` 16 of 16 |
+| `s05-source-stack` | `20261210T221241Z` 13 of 13 | `20261210T224739Z` 13 of 13 |
+| `s05-toolbar-open` | `20261210T221414Z` 21 of 21 | `20261210T224956Z` 21 of 21 |
+| `s05-aim-open` | `20261210T220710Z` 31 of 31; `20261210T221639Z` 31 of 31 | `20261210T225255Z` 31 of 31 |
+| `s06-aim-marker-open` | `20261210T220534Z` 15 of 15; `20261210T222001Z` 15 of 15 | `20261210T225652Z` 14 of 15 **did not pass**; `20261210T234659Z` 15 of 15; `20261210T234914Z` 15 of 15 |
+| `s06-exact-budget-open` | `20261210T222223Z` 10 of 10; `20261210T222416Z` 10 of 10; `20261210T222605Z` 10 of 10 | `20261210T225909Z` 10 of 10; `20261210T230118Z` 10 of 10; `20261210T230335Z` 10 of 10 |
+| `s05-transition-open` | `20261210T222754Z` 9 of 9 | `20261210T230554Z` 9 of 9 |
+| `s03-hover-open` | `20261210T222949Z` 20 of 20 | `20261210T230753Z` 20 of 20 |
+| `s03-hover-unload` | `20261210T223141Z` 6 of 6 | `20261210T232946Z` 6 of 6 |
+| `s06-pose-bodies-open` | `20261210T223223Z` 10 of 10 | `20261210T233047Z` 10 of 10 |
+| `s04-ui-panel-open` | `20261210T223433Z` 21 of 21 | `20261210T233254Z` 21 of 21 |
+| `s06-panel-hidden-open` | `20261210T223627Z` 11 of 11 | `20261210T233458Z` 11 of 11 |
+| `s06-key-cost-open` | `20261210T223807Z` 9 of 9 | `20261210T233635Z` 9 of 9 |
+| `s02-movement-open` | `20261210T223938Z` 16 of 16 | `20261210T233811Z` 16 of 16 |
+| `s06-takeoff-open` | `20261210T224105Z` 24 of 24 | `20261210T233947Z` 24 of 24 |
+| `s04-gamepad-open` | `20261210T224315Z` 26 of 26 | `20261210T234200Z` 26 of 26 |
+| `s03-source-play` | `20261210T224516Z` 17 of 17 | `20261210T234433Z` 17 of 17 |
+| `s01b-controls` | `20261210T224634Z` 15 of 15 | `20261210T234546Z` 16 of 16 |
+
+42 runs on the final DLL (21 alone, 21 with Call of the Wild): 41 passed, 1 did not (each explained below). No owner-state difference in any run; every reservation released.
 
 Stack identity, measured at each launch: game assembly `3b6450ff…` (the qualified 2.1.7 build), Unity Mod Manager
-0.33.0.0 as installed in the copy, Harmony12 1.2.0.1 (`aa1cd483…`); Call of the Wild 1.14.4c-2.1, assembly
-`4ebf8e1e…`, copied read-only from the owner's installation (266 files, manifest `584a8a34…`). 35 runs in all on these
-two commits: no owner-state difference, every reservation released.
-
-**The three failed runs, all with Call of the Wild, and what they were:**
-- `20261210T030706Z-s06-pose-bodies-open` (8 of 9): a harness expectation. The scenario required the recruited ranger
-  to arrive without an armour item, as she does on Flight alone; with Call of the Wild she arrives in her blueprint's
-  studded leather. The stance itself passed on her in that run (posed, legs hanging at 0.5 m and 3 m, released on
-  landing). The check now accepts whatever she arrives in, as long as it is not the robe. Rerun: 9 of 9 on both stacks.
-- `20261210T031345Z-s02-movement-open` (15 of 16): a harness read. The landing was accepted, charged 0.246 s (0.5 m) by
-  the product and by the engine, and left the flyer grounded and released, exactly as on Flight alone; the scenario then
-  computed the expected charge from the flyer's speed a second later, when the flyer lay prone in the Grease it had
-  landed in. The speed is now read with the command. Rerun: 16 of 16 on both stacks. (This scenario had never been run
-  with Call of the Wild before this sprint.)
-- `20261210T025517Z-s05-aim-open` (30 of 31): not a harness defect, and not new. The check gives the turn exactly the
-  order's quote plus one millimetre of movement. The native walk around the gap was charged 5.011 m for a previewed
-  route of 5.004 m (7 mm over), so 0.994 m was left for the 1 m climb on arrival and the climb was refused, cleanly
-  ("not enough movement left"; the move stands, nothing else changed). In the 20 earlier passing runs of this check since
-  Sprint 05 the walk was charged between 1 cm and 13 cm *under* its route. The movement accounting was not changed in
-  this sprint. Rerun `20261210T032749Z`: 31 of 31. See the limits.
+0.33.0.0 as installed in the copy (`63e5baf7…`), Harmony12 1.2.0.1 (`aa1cd483…`); Call of the Wild 1.14.4c-2.1, copied
+read-only from the owner's installation.
 
 Input tiers: clicks on the Wings icon and on the diagnostic panel are the game's UGUI events on the real buttons; the
-Shift aim is the product's own per-frame input read, injected; key commands are the controls' own command (key
-delivery itself is `s01b-controls`, window messages to the game's window); gamepad presses are injected Rewired action
-reads. No physical mouse, keyboard or controller was used.
+Ctrl aim is the product's own per-frame input read, injected; gamepad presses are injected Rewired action reads; keys
+are window messages to the game's window when the game holds the foreground, and otherwise the same command without
+key delivery, recorded per key (in the final matrix: window messages in the Call of the Wild runs, `20261210T233635Z` key cost and `20261210T234546Z` controls 16 of 16; the handler without key delivery in the Flight-alone runs, when the game did not hold the foreground). No physical mouse, keyboard or controller was used.
+
+## Runs that did not pass during the correction round, and what each was
+
+175 native runs were made in the correction round, on 15 commits, before and including the final matrix; 26 did not pass. No run left an owner-state difference or an unreleased reservation (leaks: 0, unreleased: 0). Three were product findings, fixed before the final matrix; the others were the new
+scenarios' own assumptions, the test area or the environment.
+
+An independent read-only review (Codex) was run twice in the round, on the first corrections and on the later ones;
+what it found is in the PR comments. The product changes `8c70f65` and `ebc06ea` are its second pass: an excess
+exactly at the bound is within it, and the controller readout stays on the screen. Its third point, that a shifted
+pathfinder start should still count as a changed route at the click, I first added as a start-to-start distance; that
+was stricter than what it was meant to preserve, and `eaa4d93` replaced it with exactly the Sprint 05 comparison, made
+on the pathfinder's own two routes.
+
+**Product findings, fixed:**
+- `20261210T164909Z-s06-exact-budget-open` (8 of 9). An ordinary order on a route with an intermediate waypoint made
+  its move and then reported "the order was stopped; the climb was not made". Nobody had stopped it. In turn-based
+  combat, whenever the acting character is idle and the pointer has moved, the game predicts what a click would do: it
+  puts a temporary command list in the character's place, simulates the click on it, interrupts it and puts the real
+  list back (`TurnController.UpdateActionPredictions`, `UnitCommands.Temporary`). Flight compared interrupt calls with
+  the character's current list, so between two pieces of a route, or before the height change on arrival, that
+  housekeeping looked like the player's Stop. It is Sprint 05 code and would be likelier with a real mouse moving than
+  in these runs. Fixed in `56ef8ed`: an order belongs to the command list the character had in Flight's own frame.
+  `s06-exact-budget-open` now runs the game's own prediction context on the flyer during an order and requires the
+  order to complete.
+- `20261210T180535Z-s06-exact-budget-open` with Call of the Wild (9 of 10). A route the pathfinder returned in six
+  pieces was shown as 2.87 m and its walk was charged 3.06 m, 19 cm more, so the height change was not made. Two
+  causes, both fixed in `895cff3`. The shown length started at the pathfinder's snapped start, which near a navmesh
+  edge stands some 13 cm from the flyer, while the order is walked from the flyer: the route is now measured, drawn and
+  charged from the flyer. And each new start of a piece costs a little more, so the excess settled is now 5 cm for
+  each straight piece of the route.
+- The same run showed a mistake in this round's first rule: beyond the bound it refused the height change outright,
+  even with movement left for it. Beyond the bound nothing is settled now and the ordinary rule decides, as before this
+  sprint (`895cff3`).
+
+**Not product defects:**
+- **The Remote Desktop hour** (about 19:02Z to 19:55Z on 2026-12-10, during a matrix on the previous DLL). The desktop session the
+  game runs in switched to Remote Desktop and back. `20261210T190154Z-s06-exact-budget-open` had just launched: it
+  froze in the engine's startup and was ended by the run's own 25-minute limit, with a clean restoration (no checks).
+  `20261210T194718Z-s04-gamepad-open` (20 of 26): the game's GUI pass drew nothing in that run (the screen was 1080
+  high, the remote session's size), so the six checks that read Flight's drawn readout failed while every input check
+  and the per-frame panel watch passed. Both scenarios passed before and after on the same DLL.
+- **The test profile's turn-based setting** (`s02-movement-open`: `20261210T194323Z`, `200313Z`, `200554Z`,
+  `201132Z`, and `200756Z` on the previous head, 6 of 7 each). The harness switches the game's turn-based setting on
+  for a scenario and restores what it found. After run `175218Z` a restore did not reach the game's stored
+  preferences; every later run found the setting on and put it back on. With it on, the movement scenario's enemies
+  could start a turn-based fight in the second before the scenario switched the tutorials off, and the game's own
+  turn-based tutorial window then held the game in its menu mode (seen in a still added for the purpose). No product
+  code is involved, and the failure reproduced on the previous head. The harness now returns the setting to its
+  baseline (off) at teardown and saves the preferences, and the movement scenario switches tutorials off before it
+  spawns its enemies (`81a1822`).
+- `20261210T201056Z-s02-movement-open` (no checks): the game exited at startup, as in `161911Z` below.
+- **The desktop's pointer in the corner** (`s06-aim-marker-open` `20261210T213243Z`, `215107Z`, `215902Z`, and
+  `215524Z` on an earlier head; `s05-aim-open` `214735Z`, `220045Z`). From about 21:30Z a Remote Desktop session
+  reported the real pointer at 0,0 and would not let it be moved. With the game in front, a pointer at a screen edge
+  scrolls the game's camera for the whole run; the scenarios' points and stills are placed by the camera, the route to
+  the same point came back in a different shape between two searches, and clicks were refused as "the route changed
+  since the preview" (before anything moved). It reproduced on a head that had passed an hour earlier. The harness now
+  switches the game's screen-edge scrolling off for a run and puts it back afterwards (`ccc02da`); both scenarios pass
+  with the pointer still in the corner. Whether my short-lived start-to-start comparison (above) also contributed to
+  `213243Z` cannot be told from that run.
+- **While the owner was typing at the machine** (about 21:12Z to 21:37Z): `20261210T211250Z-s06-pose-bodies-open`
+  (9 of 10: one recruited body was in a low, lying pose when it was measured at 0.5 m; the stance was withheld for it,
+  as it is built to be, and the scenario expects hanging legs) and `20261210T211501Z-s04-ui-panel-open` (19 of 21: in
+  the landing turn the flyer moved at half speed, so the landing's cost was not covered and was refused with the
+  reason). No scenario puts a body or the flyer in either state; both are what stray key presses in the game window
+  would do, and neither reproduced. Stated as a likelihood, not a finding.
+- One offline gate run (on `06442f3`) had a single runtime-lab self-test fail (a lease-contention test of the lab's
+  own scripts); the gate passed when run again on the same commit, and has passed on every other run.
+- `20261210T050215Z` and `20261210T160858Z` (`s06-exact-budget-open`, 7 of 9 each): the scenario. The first set its
+  test debit while the flyer was still 0.3 m from its point. The second measured the route in one aim and clicked a
+  second aim. The scenario now sets the excess as the arrival is entered, uses one held aim, and requires each approval
+  to be for the route and total that aim showed.
+- `20261210T050906Z`, `054652Z`, `055257Z` (`s06-pose-bodies-open`, 9 of 10 each): the new casting check had no caster.
+  A recruited pregenerated character arrives with no class level and no spell. The scenario now gives it one sorcerer
+  level and teaches it Shield for the test; the cast is then the game's own.
+- **A refused aim, twice, both with Call of the Wild** (`s06-aim-marker-open`: `20261210T180124Z` on an earlier head,
+  and `20261210T225652Z` in the final matrix; 14 of 15 each). In the turn-based stage the game's path to the
+  scenario's point, three metres ahead on open ground, ended on the right navmesh node but more than 0.3 m from the
+  point, so the aim was refused ("no route to that point") before anything moved, as Sprint 05's route rule requires.
+  The same point had a route in the three other runs with Call of the Wild (two of them straight after the second
+  refusal) and in every valid run on Flight alone. Not root-caused; whether the mod matters is not known. It is a false
+  refusal, not a wrong flight: the player aims again.
+- `20261210T161911Z-s04-ui-panel-open` (no checks): the game exited ten seconds after launch, before the mod loader
+  started (the log ends in the engine's startup). Nothing of Flight had loaded. The same scenario passed on the next
+  attempt and in the final matrix.
+
+Candidate 1's three failed runs are described in `61b957f`'s version of this file; the aim run among them
+(`20261210T025517Z`) is finding 2 above.
 
 ## What was measured
 
-**The stance** (`s03-hover-open`, run `20261210T023649Z`; one body, a man in scale mail with flail and shield):
+**The stance** (`s03-hover-open`, run `20261210T222949Z`; one body, a man in scale mail with flail and shield).
+"Complete foot" is the lowest foot bone less the 4 cm sole, measured by the scenario from the bones at the end of the
+frame.
 
-| Phase | Thighs from straight down | Knee bend | Feet trail the hips | Lowest foot bone above the ground | Drawn up |
+| Phase | Thighs from straight down | Knee bend | Complete feet above the ground | Drawn up | Withheld frames |
 |---|---|---|---|---|---|
-| Grounded idle (the game's own stance, for comparison) | up to 19° | 23° to 26° | one foot 8 cm ahead | on the ground | n/a |
-| Hover idle at 0.5 m | at most 7.6° | 14° and 23° | 5 to 7 cm | 0.42 m | no |
-| Hover idle at 3 m | at most 7.6° | 14° and 23° | 5 to 7 cm | 2.89 m | no |
-| Travel at 0.5 m with the sweep fully in (20 and 30 frames) | at most 6.7° | 16° and 25° | 20 to 22 cm | 0.34 m | no; feet from hips 0.0 cm and leg bones 0.0° apart across the frames: no walk cycle |
-| Attack at 0.5 m in turn-based combat (19 frames while the attack ran) | at most 23° | up to 91° in the lunge | up to 25 cm | 0.09 m | up to 0.76 of the limit: the lunge lowers the hips to 0.34 m above the unit |
-| After landing | the game's own stance again: all six leg bones hold the animator's rotations on 5 of 5 frames | | | on the ground | n/a |
+| Grounded idle (the game's own stance, for comparison) | up to 22° | 17° to 32° | on the ground | n/a | n/a |
+| Hover idle at 0.5 m (55 frames) | at most 7.6° | 14° and 23° | 0.38 m | no | 0 |
+| Hover idle at 3 m (60 frames) | at most 7.6° | 14° and 23° | 2.87 m | no | 0 |
+| Travel at 0.5 m (73 frames) | at most 7.6° | 14° to 25° | 0.30 m | no | 0 |
+| Melee attack at 0.5 m in turn-based combat (43 frames) | at most 28° | up to 104° in the lunge | **5.5 cm** at the least | up to 0.87 of the limit | 0 |
+| Hips lowered 0.6 m by the test (12 frames) | at most 23° | 86° to 89° | **5.5 cm** on every frame | 0.74 of the limit | 0 |
+| Hips lowered 1.0 m by the test (12 frames) | the animator's own | the animator's own | below the ground (the test's pelvis, not the stance) | nothing written | **12 of 12** |
+| The test's lowering removed (8 frames) | at most 7.6° | 14° and 23° | 0.38 m | no | 0 |
+| After landing | the game's own stance again | | on the ground | n/a | n/a |
 
-The takeoff itself reached 0.5 m (no descent was needed), the stance blended in over 0.3 s without a jump, switching it
-off and on changed no position, carrier bit, reach decision or movement charge, and the unload (`s03-hover-unload`)
-gave the legs back to the animator's own rotations.
+The 5.5 cm is the 5 cm rule and the 5 mm the stance is solved with. While withheld, all six leg bones held the
+animator's own rotations at the end of every frame, the product reported why, and the flyer's altitude and position did
+not change. The unload (`s03-hover-unload`) gave the legs back to the animator's rotations.
 
-**Other bodies** (`s06-pose-bodies-open`, run `20261210T023905Z`): the fixture's man in scale mail, a female
-pregenerated ranger in the outfit she arrives in, the same woman in a robe (`ArbitersRobeItem`), and a male pregenerated
-sorcerer in the same robe. Each was posed by Flight's own rig at 0.5 m and at 3 m with the same measurements as above
-(thighs at most 7.6°, knees 14° and 23°, nothing drawn up) and released on landing. These are the game's standard
-humanoid bodies; no other race, size or shape is claimed.
+**Other bodies and casting** (`s06-pose-bodies-open`, run `20261210T223223Z`): the fixture's man in scale mail, a
+female pregenerated character in the outfit she arrives in, the same woman in a robe, and a male pregenerated character
+in the same robe, each posed by Flight's own rig at 0.5 m and at 3 m and released on landing. The man in the robe then
+cast Shield on himself while hovering at 0.5 m: 143 frames of the cast, legs hanging (nothing drawn up), complete feet
+14.0 cm above the ground at the least, no frame withheld. These are the game's standard humanoid bodies; no other race,
+size or shape is claimed.
 
 **The takeoff** (`s06-takeoff-open`, `s05-toolbar-open`, `s04-ui-panel-open`, `s04-gamepad-open`, `s01b-controls`,
-`s02-movement-open`): 0.5 m by the Wings icon (also with the Wings off), the key command, the keys, the panel and the
-gamepad; free out of combat; in turn-based combat quoted and charged 0.5 m (1.6 ft), accepted with 0.75 m left, and
-refused with 0.25 m left with nothing charged, written, placed or owned.
+`s02-movement-open`): unchanged from candidate 1. 0.5 m by the Wings icon, the key command, the keys, the panel and the
+gamepad; free out of combat; in turn-based combat quoted and charged 0.5 m (1.6 ft), accepted with 0.75 m left, refused
+with 0.25 m left with nothing charged, written, placed or owned.
 
-**The aim** (`s06-aim-marker-open`, `s05-aim-open`, `s05-transition-open`): out of combat the route line has no points
-while the footprint, the vertical cue and the endpoint marker are drawn (read from the line renderers), the label is
-beside the endpoint and on screen, and the hidden route is flown (around a gap in the navmesh, within 0.5 m of it). The
-confirmation marker stays at the aerial endpoint while the order runs and goes with it, at once on Stop and on a
-selection change, and with every preview object inside an area unload. In turn-based combat the route line follows the
-route point for point and the order spends no more than its quote.
+**The aim** (`s06-aim-marker-open`, `s05-aim-open`, `s05-transition-open`): unchanged from candidate 1. Out of combat
+no route line, with the footprint, the vertical cue, the endpoint marker and the label; the confirmation marker while
+the order runs; in turn-based combat the route line and an order that spends no more than its quote.
 
-**No panel** (`s06-panel-hidden-open`): on the ground with Wings, hovering, aiming, moving and landed, the panel is not
-shown, not built, and the game's UI raycast where it used to be hits nothing of Flight's. The diagnostic option shows
-and hides it without changing the flight, and saving it through the mod manager's callback wrote its value.
+**An order approved with exactly its quote** (`s06-exact-budget-open`, three runs per stack, nine orders a run):
+in the final matrix, 54 orders. The 24 that ran as they came (six of them with the game's click prediction run on the flyer on its way) all arrived at their point and height; their walks were charged between 4.5 cm and 1.1 cm less than the shown route, and each prediction was recorded as one call on a list that was not the flyer's own, with nothing superseded. The 24 whose walk was made to have cost 5 mm, 7.4 mm, 30 mm and 49 mm more than the route all completed, settled, with exactly the displayed total charged; one of them (`20261210T230118Z`, order 7) had a route of six pieces, shown as 3.01 m from the flyer. The six made 5 cm more than their bound were not settled and, with exactly the total approved, were refused by the ordinary rule with nothing else changed. Earlier in the round, before the scenario forced anything, ordinary walks were charged 9.6 mm, 11.7 mm and 14.4 mm more than their route with exactly the quote left (the review's defect, occurring naturally) and each order completed at exactly its total.
+
+**No panel with mouse and keyboard** (`s06-panel-hidden-open`): unchanged from candidate 1.
+
+**The controller** (`s04-gamepad-open`, 26 checks; Flight alone run `20261210T224315Z`):
+- flight mode closed: no panel, none built in the session, and one line in the readout, "Flight Tester: Hold D-pad
+  right for Flight", drawn 171 px from the left edge of a 900 px high screen, clear of the party portraits;
+- hold D-pad right: the mode opens and the full panel appears in place of the line; close: the panel goes and the line
+  is back, now "Flight Tester flying at 3.0 m  (Hold D-pad right for Flight)"; close while D-pad right is held: the
+  panel is gone while Flight's layer still holds the release;
+- with a height planned, each of these closed the mode and left no panel and no plan: the game leaving ordinary play
+  for a full-screen window, a window taking the controller without leaving ordinary play, another selected character
+  becoming the flyer, the Wings ending during a hold, and disable and the refused unload during a hold;
+- a test component compared the panel with the mode at the end of every frame: 5,677 frames, 1,225 of them with the mode open (2,234 and 554 in the run with Call of the Wild): no frame with the panel shown and the mode closed, none with the mode open and no panel, none with a plan and no panel.
+
+**Key cost text** (`s06-key-cost-open`; Flight alone run `20261210T223807Z`):
+turn-based, the flyer's own turn, speed 2.03 m/s. Takeoff: "flying at 0.5 m (1.6 ft of movement spent; 27.9 ft left
+this turn)". Climb: "flying at 1.5 m (3.3 ft of movement spent; 24.6 ft left this turn)". Landing from 1.5 m into
+Grease: "landed (4.9 ft of movement spent; 19.7 ft left this turn)". Each equals the figures computed from the speed
+and the movement read before the key, and the turn was charged that. For the landing the harness halved the flyer's
+base speed in the instant the command returned (to 0.51 m/s); a message computed from the unit afterwards would have
+read "1.2 ft of movement spent; 4.9 ft left this turn".
 
 ## Stills and clips (for visual acceptance)
 
-All from the final candidate's Flight-alone runs. Stills are JPEG crops of the game's own screenshots; clips are the
-scenario's GIFs (252 colours).
+Stills are JPEG crops of the game's own screenshots, all retaken from the final candidate's Flight-alone runs (so the
+hint lines in them name Ctrl); the files marked "new" did not exist for candidate 1. The clips are candidate 1's
+GIFs (252 colours): the hanging stance has not changed since, and they are cropped to the character.
 
 | File | Shows |
 |---|---|
@@ -115,43 +230,63 @@ scenario's GIFs (252 colours).
 | `pose-05-attack-windup.jpg`, `pose-05-attack-lunge.jpg`, `clip-05-hover-attack.gif` | A melee attack at 0.5 m in turn-based combat; in the lunge the legs are drawn up for clearance |
 | `pose-06-before-landing.jpg`, `pose-06-landed.jpg`, `clip-06-landing-grounded.gif` | The hover, then landed |
 | `clip-01-grounded-idle.gif`, `clip-03-hover-pose-off.gif` | Grounded idle; the hover with the stance switched off (the animator's legs), for comparison |
-| `body-female-own-outfit-0.5m.jpg`, `-3m.jpg` | A woman (pregenerated ranger) in her own outfit |
+| `pose-07-hips-lowered-legs-drawn-up.jpg` (new) | The test lowers the pelvis 0.6 m at 0.5 m: the legs are drawn up and stay 5.5 cm clear. An artificial body position, shown for the legs only |
+| `pose-08-hips-too-low-stance-withheld.jpg` (new) | The test lowers the pelvis 1.0 m: no fold can clear, so the stance writes nothing and the legs are the animator's. The body is in the ground because the test put it there |
+| `body-female-own-outfit-0.5m.jpg`, `-3m.jpg` | A woman (pregenerated) in her own outfit |
 | `body-female-robe-0.5m.jpg`, `-3m.jpg`; `body-male-robe-0.5m.jpg`, `-3m.jpg` | The same woman, and a man, in a robe |
+| `body-male-robe-casting-0.5m.jpg` (new) | The man in the robe casting Shield on himself at 0.5 m |
 | `../s05/aim-a01-preview-climb-move.png` and `aim-after-a01-same-camera-as-s05.jpg` | Before and after, the same aim at the same camera position: the route from the flyer is gone |
 | `aim-m01-out-of-combat-preview.jpg` | Out of combat in the open: footprint ring, vertical cue, endpoint marker, label; no route |
 | `aim-m02-out-of-combat-confirmation.jpg` | The confirmation marker at the aerial endpoint while the flyer is on its way |
 | `aim-m03-out-of-combat-around-the-gap.jpg` | The aim across the gap in the navmesh (the spot is under trees: see the limits) |
 | `aim-m04-out-of-combat-refused.jpg` | A point without a route, drawn refused (under trees too) |
 | `aim-m05-turn-based-preview.jpg`, `aim-a02-turn-based-refused.jpg` | Turn-based combat: the route is still drawn, with the cost; a refused plan in red |
-| `panel-p01` to `panel-p07` | No panel on the ground, hovering, aiming, moving and landed; the diagnostic option on and off |
+| `panel-p01` to `panel-p07` | Mouse and keyboard: no panel on the ground, hovering, aiming, moving and landed; the diagnostic option on and off |
+| `pad-01-flight-mode-closed-one-line.jpg` (new) | Controller, flight mode closed: no panel, the one line beside the portraits |
+| `pad-02-flight-mode-open-panel.jpg` (new) | Controller, D-pad right held: flight mode open, the full panel |
+| `pad-03-other-flyer-no-panel.jpg` (new) | Controller: another character became the flyer while the mode was open; the mode closed, no panel, the line names the new flyer |
 
 ## Limits and things seen
 
+- **The real Ctrl key** is not pressed by any run (see above), and nothing checks that Shift is free again for the
+  game's five-foot step; both are on the check sheet. With an airborne flyer selected, the game's own Ctrl click (the
+  ground even over a character) is Flight's aim.
 - **Physical input and the eye.** No physical mouse, keyboard or controller was used, and no automated check judges how
-  the stance or the markers look. Both are the owner's signoff (`PLAYTEST.md`).
+  the stance, the markers or the controller line look. Both are the owner's signoff (`PLAYTEST.md`).
 - **The owner's three review screenshots** named in the sprint brief were not on the test machine; the work followed the
   brief's written description of them.
-- **A turn-based order quoted to the millimetre** (found by the failed aim run above; behaviour unchanged since Sprint
-  05): the native walk can be charged up to about a centimetre more than the previewed route. If the turn has exactly the
-  quoted movement and no more, the climb on arrival can then be refused; the move is made and nothing else changes. A
-  later rules sprint should decide whether the quote carries a small margin or the arrival climb is settled against the
-  approved quote.
+- **Controller windows.** No real controller window or menu was opened by a button in any run. The inventory's own
+  event opens nothing in the game's gamepad mode, so the full-screen case starts the full-screen game mode directly,
+  and the other case pushes the harness's own input layer above Flight's. Both are what such windows do to Flight, not
+  the windows themselves; `PLAYTEST.md` section 6 asks for the real thing.
+- **A window that pushes a controller layer now closes flight mode.** If some part of ordinary controller play pushes
+  an input layer for a moment (none did in these runs, in or out of turn-based combat), flight mode would close and
+  D-pad right would have to be held again. Worth watching for in the physical check.
+- **Combined orders.** Beyond the bound (5 cm for each straight piece of the route, never more than the height change),
+  and when the character's speed changes between the click and the arrival, nothing is settled: the height change is
+  made at its ordinary cost if the movement left covers it (the order then costs more than its quote by the walk's
+  excess) and is refused if not, with the move made. Whatever the turn is charged between the click and the arrival
+  counts as the walk. A route of several pieces was walked natively with its excess measured only a few times
+  (one order in the final matrix, six pieces, 3.01 m; three six-piece orders in run `180535Z`, before the route was measured from the flyer); the six-piece numbers of run `180535Z` are a unit test.
+- **The click prediction** was reproduced by running the game's own prediction context from the harness during an
+  order, not by moving a real mouse between two pieces of a route. The natural occurrence was seen once (`164909Z`).
+- **A refused aim, seen twice with Call of the Wild** (`180124Z` and `225652Z`, above): a point that normally has a
+  route was refused "no route to that point" in a turn-based aim. Nothing moved. Not root-caused; unchanged Sprint 05
+  route acceptance.
+- **The casting sample's caster** was given one sorcerer level and the Shield spell by the scenario, because recruited
+  pregenerated characters arrive without a class level. One spell, one body.
 - **Markers and foliage.** The footprint, the vertical cue and the endpoint marker are drawn in the world and are hidden
   by anything in front of them, as the Sprint 05 route was. Under tree canopy the game shows the character as a blue
   silhouette while the marker is mostly hidden (`aim-m03`, `aim-m04`); the label is always drawn. Drawing the marker
   through scenery is possible but is a design choice (it would also show through walls and hills); not done here.
-- **The stance.** One fold amount for both legs; the clearance is solved for the full stance, not during the 0.3 s
-  blend; past full fold (hips within about half a metre of the ground at 0.5 m, not seen) the 5 cm is no longer met; the
-  legs' twist and the ankles take their reference from the first frame the stance can pose, so a takeoff in mid-stride
-  keeps that stride's ankle pitch for the flight; no added body lean and no idle bob. Bodies flown: the game's standard
-  human man and woman, scale mail, the woman's own outfit and one robe. Other races, sizes, polymorph shapes and the
-  inventory doll are not covered.
+- **The stance.** One fold amount for both legs. While the stance is withheld the legs are the animation's own, which
+  Flight does not judge, and entering that state is a one-frame change, not a blend. The legs' twist and the ankles
+  take their reference from the first frame the stance can pose, so a takeoff in mid-stride keeps that stride's ankle
+  pitch for the flight. No added body lean and no idle bob. The bones under each foot are listed when the rig is
+  built. Bodies flown: the game's standard human man and woman, scale mail, the woman's own outfit and one robe. Other
+  races, sizes, polymorph shapes and the inventory doll are not covered.
 - **Takeoff.** The panel's and the gamepad's grounded takeoff in turn-based combat is covered by unit tests only (their
   takeoff is measured natively out of combat). A character whose Wings have no icon was not flown natively this sprint;
-  its path (PageUp, the aim, End) is the key and aim path measured with the Red Draconic Wings.
-- **Keys.** The cost text in a key's turn-based message is covered by a unit test of the wording, not natively (the key
-  scenario runs out of combat).
-- **The controller overlay** is unchanged: in the game's gamepad mode the panel is shown for a selected Wings character
-  with its hint, not only while flight mode is open. The brief can be read more strictly; see PR #17.
+  its path (PageUp, the aim, End; on a controller, flight mode) is the path measured with the Red Draconic Wings.
 - **Not in this sprint, by the brief:** Fly checks, hover and turn checks, minimum forward movement, wing damage,
   collision, wind, falling. Airborne save and load is still unsupported.

@@ -3,7 +3,8 @@
 Native runs covered these flows with injected input (UGUI events on the real slot button, the gesture's own per-frame
 reads, the controls' own key command); no physical mouse, keyboard or controller was used, and how the stance and the
 markers read to the eye is the owner's judgment. This sheet is the physical check, on the candidate build named in the
-S06 handoff (`KingmakerFlight-s06-candidate.1.zip`, SHA-256 `343b4bbe…`; DLL `4552a409…`; tested commit `683a7d5`), with a **disposable profile and save** (never the campaign;
+S06 handoff (`KingmakerFlight-s06-candidate.2.zip`, SHA-256 `7f282bb3…`; DLL `863a3a38…`; tested commit `ccc02da`; it replaces
+candidate 1 after the owner's review), with a **disposable profile and save** (never the campaign;
 saving and loading in the air is still unsupported: land everyone before saving). Write "pass", "fail: what happened", or
 "not observed" for each step.
 
@@ -61,6 +62,13 @@ With A flying:
    once, the height stands. Order a move and press Stop on the way: A stops and the marker goes.
 8. In a turn-based encounter on A's turn: the green route **is** drawn, with the cost in the label; the click spends
    the cost shown or a little less.
+9. In a turn-based encounter, order a move around an obstacle with a height change, and keep moving the mouse over the
+   ground while A flies: A finishes the whole order. It does not stop between the pieces of its route, and the height
+   change on arrival is made. (The game's own click prediction used to end such an order.)
+10. In a turn-based encounter with exactly, or barely more than, the movement the label asks for: the order is carried
+    out in full, or refused at the click; it is never half done. The label's cost is the most that is spent.
+11. With A flying and selected, hold Ctrl and click on another character: that is Flight's aim now, not the game's
+    "walk to the ground under this character". Land A, and the game's Ctrl click works as it always did.
 
 ## 4. No panel with mouse and keyboard
 
