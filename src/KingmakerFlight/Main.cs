@@ -11,8 +11,13 @@ namespace KingmakerFlight
         // Prototype bounds for Sprint 1 (metres above the reference surface); not a rules decision.
         internal static readonly AltitudeLimits Limits = new AltitudeLimits(0.5f, 9f);
 
-        // Sprint 1 controls: PageUp takes off to TakeoffAltitude, then each PageUp/PageDown changes altitude by Step.
-        internal const float TakeoffAltitude = 3f;
+        // The ordinary takeoff height is the minimum supported airborne height itself, never a separate number (charter
+        // 1.2: "Activating flight initially raises the character only to the minimum supported airborne height"). The
+        // Wings icon, PageUp, the panel's Take off, the gamepad and a grounded aim all start from it; only an explicit
+        // altitude given to FlightApi.TryTakeOff (a developer override) takes off anywhere else.
+        internal static float TakeoffAltitude => Limits.Minimum;
+
+        // PageUp takes off to TakeoffAltitude, then each PageUp/PageDown changes altitude by Step.
         internal const float Step = 1f;
 
         private static UnityModManager.ModEntry entry;
@@ -93,7 +98,7 @@ namespace KingmakerFlight
                 EventBus.Subscribe(areaWatcher);
             }
 
-            Log("Flight enabled; altitude " + Limits.Minimum + "-" + Limits.Maximum + " m; the Wings icon takes off and lands; hold Shift to aim a move and height; PageUp take off/climb, PageDown descend, End land (out of combat).");
+            Log("Flight enabled; altitude " + Limits.Minimum + "-" + Limits.Maximum + " m; takeoff to " + TakeoffAltitude + " m; the Wings icon takes off and lands; hold Shift to aim a move and height; PageUp take off/climb, PageDown descend, End land (out of combat).");
         }
 
         private static void Disable(ReleaseReason reason)

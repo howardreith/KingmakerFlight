@@ -514,6 +514,28 @@ namespace KingmakerFlight.Tests
             Assert.Equal((float?)3f, plan.Target, "one step below");
         }
 
+        public static void ThePlansFirstRaiseFromTheGroundIsTheMinimumHeightAndTheNextOneStepAbove()
+        {
+            // The product's configuration (charter 1.2): the takeoff height is the limits' minimum itself.
+            var limits = new AltitudeLimits(0.5f, 9f);
+            var plan = new FlightPlan(limits, limits.Minimum, 1f);
+            plan.Follow("valerie", null);
+            Assert.True(plan.Raise(), "the first raise plans the takeoff");
+            Assert.Equal((float?)0.5f, plan.Target, "the takeoff is planned at the minimum airborne height");
+            Assert.True(plan.Raise(), "a second raise before confirming");
+            Assert.Equal((float?)1.5f, plan.Target, "one step above the takeoff height");
+            Assert.True(plan.Lower(), "back down");
+            Assert.Equal((float?)0.5f, plan.Target, "the takeoff height again");
+            Assert.True(!plan.Lower() && plan.Target == 0.5f, "nothing lower than the takeoff height can be planned from the ground");
+
+            // After that takeoff: the panel follows the unit at 0.5 m.
+            plan.Follow("valerie", 0.5f);
+            Assert.True(!plan.Pending, "the confirmed takeoff leaves no plan");
+            Assert.True(!plan.Lower() && !plan.Pending, "at the minimum there is nothing lower to plan (landing is its own order)");
+            plan.Raise();
+            Assert.Equal((float?)1.5f, plan.Target, "the next raise is the ordinary one-metre step");
+        }
+
         public static void ThePlanIsDiscardedWhenTheUnitOrItsAltitudeChanges()
         {
             FlightPlan plan = NewPlan();
