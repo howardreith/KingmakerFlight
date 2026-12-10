@@ -687,7 +687,10 @@ namespace KingmakerFlight.Native
                 + ", last point " + (onNode == float.MaxValue ? "unmeasured" : onNode.ToString("0.000") + " m") + " from the destination node";
             var points = new List<RoutePoint>(path.vectorPath.Count);
             foreach (Vector3 point in path.vectorPath) points.Add(new RoutePoint(point.x, point.y, point.z));
-            string problem = AimRoute.Accept(true, points, terminal, state.GroundNode, onNode, new RoutePoint(state.Ground.x, state.Ground.y, state.Ground.z), out List<RoutePoint> accepted);
+            // The route begins at the flyer's own ground point (where the search was asked from), not at the pathfinder's
+            // snapped start: it is the length that is walked.
+            string problem = AimRoute.Accept(true, points, terminal, state.GroundNode, onNode, new RoutePoint(state.Ground.x, state.Ground.y, state.Ground.z),
+                new RoutePoint(state.RouteFrom.x, state.RouteFrom.y, state.RouteFrom.z), out List<RoutePoint> accepted);
             if (problem != null)
             {
                 state.RouteProblem = problem;
@@ -970,7 +973,7 @@ namespace KingmakerFlight.Native
                     PendingLeg then = NewLeg(unit, false, route, destination, target);
                     // Approved once, here, before either leg, on the reading the quote itself was made from (this call's).
                     if (quote.Charged && from.HasValue)
-                        then.Reservation = new OrderReservation(quote.RouteMetres, quote.VerticalMetres, quotedSpeed, quotedRemainingSeconds);
+                        then.Reservation = new OrderReservation(quote.RouteMetres, quote.VerticalMetres, quotedSpeed, quotedRemainingSeconds, route == null ? 1 : route.Count - 1);
 
                     then.WatchFrom = unit.Position;
                     then.WatchUntil = Time.realtimeSinceStartup + 0.3f;

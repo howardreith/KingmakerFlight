@@ -274,8 +274,10 @@ identity, restoration) into the gate log.
   excess of run 20261210T025517Z), 30 mm and 49 mm: the walk is the game's own, and in the instant the product's arrival
   entry is called (a prefix on `FlightApi.ExecuteTo`, test instrumentation) the turn's movement left is set to what
   such a walk would have left; each must complete its height change, settled against the approval
-  (`FlightApi.LastSettlement`), with exactly the displayed total charged. One has its walk made 10 cm over its route:
-  its height change must be refused with that reason, the height and the movement left unchanged by the refusal. One
+  (`FlightApi.LastSettlement`), with exactly the displayed total charged. One has its walk made 5 cm more than its
+  bound (5 cm for each straight piece of its route) over its route: nothing may be settled, the ordinary rule decides,
+  and the height change must be refused for the movement left, the height and the movement left unchanged by the
+  refusal. One
   more runs as it comes while the game's own click prediction is run on the flyer on its way: the harness makes and
   disposes the game's `UnitCommands.Temporary` for it, which puts a temporary command list in the flyer's place and
   interrupts it, as the turn-based controller does whenever the acting character is idle and the pointer has moved
@@ -285,7 +287,8 @@ identity, restoration) into the gate log.
   displayed total of the aim that is clicked, while that aim is held, and each order's approval must be for the route
   and total that aim showed. The scenario is run three times on each stack for a qualification. The offline regressions are in `AimPlanTests`, on the
   same arrival path the product uses (`ApprovedOrder.Arrive`): the numbers of run 20261210T025517Z with and without
-  the approval, the bound, a height change smaller than the excess, and a speed changed on the way.
+  the approval, the bound for one piece and for six (run 20261210T180535Z), beyond the bound with and without movement
+  to spare, a height change smaller than the excess, a speed changed on the way, and the route measured from the flyer.
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.

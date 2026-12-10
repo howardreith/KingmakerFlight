@@ -106,7 +106,19 @@ namespace KingmakerFlight.Core
         /// <param name="route">The accepted route, or null.</param>
         /// <returns>Null when the route is accepted, else the refusal.</returns>
         public static string Accept(bool complete, IList<RoutePoint> path, object terminalNode, object destinationNode, float endToDestinationNode,
-            RoutePoint destination, out List<RoutePoint> route)
+            RoutePoint destination, out List<RoutePoint> route) =>
+            Accept(complete, path, terminalNode, destinationNode, endToDestinationNode, destination, null, out route);
+
+        /// <summary>
+        /// <see cref="Accept(bool, IList{RoutePoint}, object, object, float, RoutePoint, out List{RoutePoint})"/> with the
+        /// flyer's own ground point: the accepted route begins there, as it ends at the pinned point. The pathfinder's
+        /// first point is where it snapped the search's start (with its clearance from the navmesh's edges it can stand
+        /// some 13 cm from the flyer), but the order is walked from where the flyer is. A route measured from the snapped
+        /// start was quoted that much short or long (run 20261210T180535Z: 2.87 m shown for a 3.0 m walk); from the flyer
+        /// it is the length that is walked, drawn and charged.
+        /// </summary>
+        public static string Accept(bool complete, IList<RoutePoint> path, object terminalNode, object destinationNode, float endToDestinationNode,
+            RoutePoint destination, RoutePoint? start, out List<RoutePoint> route)
         {
             route = null;
             if (!complete || path == null || path.Count < 2 || destinationNode == null) return NoRoute;
@@ -117,6 +129,7 @@ namespace KingmakerFlight.Core
             if (Math.Sqrt(dx * dx + dz * dz) > EndTolerance) return NoRoute;
             route = new List<RoutePoint>(path);
             route[route.Count - 1] = destination;
+            if (start.HasValue) route[0] = new RoutePoint(start.Value.X, route[0].Y, start.Value.Z);
             return null;
         }
     }
@@ -245,22 +258,23 @@ namespace KingmakerFlight.Core
     /// <summary>
     /// The movement a combined order was approved for (owner review of Sprint 06). The order is approved once, before
     /// either leg, against the turn's movement left: its previewed route plus its height change. The route is then walked
-    /// by the game, which charges what it walked: measured over 60 turn-based orders, between 13 cm less than the
-    /// previewed route and, once, 7 mm more. Without a rule for that difference an order approved with exactly its quote
-    /// could walk and then find a few millimetres too little left for its height change. The rule
-    /// (<see cref="Settle"/>): the height change on arrival is settled against this approval, not against whatever the
-    /// walk left.
+    /// by the game, which charges what it walked, and that is not the previewed length to the millimetre. Measured on a
+    /// route of one straight piece: between 4.9 cm less and 1.4 cm more, in 117 orders. A route of several pieces is
+    /// walked piece by piece and each new start costs a little more: up to about 8 cm more on six pieces. Without a rule
+    /// for that difference an order approved with exactly its quote could walk and then find too little left for its
+    /// height change. The rule (<see cref="Settle"/>): the height change on arrival is settled against this approval,
+    /// not against whatever the walk left.
     /// <list type="bullet">
     /// <item>The walk was charged the previewed route or less: nothing to settle. The height change is charged in full
     /// and the order costs its displayed total or less.</item>
-    /// <item>The walk was charged more than the route, by no more than <see cref="RouteVarianceMetres"/> and no more than
-    /// the height change itself: it is still the approved route. The excess is not charged again, so the height change
-    /// is carried out and the order as a whole costs exactly its displayed total, never more.</item>
-    /// <item>The walk was charged more than that: it is not the walk that was approved (something else spent the
-    /// movement on the way). The height change is refused with that reason, as for an interrupted move.</item>
-    /// <item>The character's speed is no longer the speed the order was approved at (an effect on the way): the
-    /// approval's metres no longer measure the turn. Nothing is settled or forgiven; the height change is decided by the
-    /// ordinary rule at the new speed.</item>
+    /// <item>The walk was charged more than the route, by no more than <see cref="RouteVarianceMetres"/> for each
+    /// straight piece of the route and no more than the height change itself: it is still the approved route. The
+    /// excess is not charged again, so the height change is carried out and the order as a whole costs exactly its
+    /// displayed total, never more.</item>
+    /// <item>The walk was charged more than that, or the character's speed is no longer the speed the order was
+    /// approved at (an effect on the way): the approval no longer measures the turn. Nothing is settled or forgiven;
+    /// the height change is decided by the ordinary rule, as it was before this rule existed: carried out at its
+    /// ordinary cost when the movement left covers it, refused with that reason when it does not.</item>
     /// </list>
     /// Whatever the turn was charged between the approval and the arrival counts as the walk: within the bound a debit
     /// from elsewhere cannot be told from the walk's own, and is settled like it.
@@ -268,20 +282,22 @@ namespace KingmakerFlight.Core
     public sealed class OrderReservation
     {
         /// <summary>
-        /// The most by which the native walk's charge may exceed the previewed route and still be settled as that route
-        /// (metres). Measured: 7.4 mm at most in 60 orders (docs/evidence/s06); this allows about seven times that.
+        /// For each straight piece of the route, the most by which the native walk's charge may exceed the previewed
+        /// route and still be settled as that route (metres). Measured: 1.4 cm at most on one piece (117 orders), about
+        /// 8 cm on six (docs/evidence/s06).
         /// </summary>
         public const float RouteVarianceMetres = 0.05f;
 
         /// <summary>Speeds within this fraction of each other are the same speed (float noise).</summary>
         public const float SameSpeedFraction = 0.001f;
 
-        public OrderReservation(float routeMetres, float verticalMetres, float speedMetresPerSecond, float remainingSecondsAtApproval)
+        public OrderReservation(float routeMetres, float verticalMetres, float speedMetresPerSecond, float remainingSecondsAtApproval, int routePieces = 1)
         {
             RouteMetres = Math.Max(0f, routeMetres);
             VerticalMetres = Math.Abs(verticalMetres);
             SpeedMetresPerSecond = speedMetresPerSecond;
             RemainingSecondsAtApproval = remainingSecondsAtApproval;
+            RoutePieces = Math.Max(1, routePieces);
         }
 
         public float RouteMetres { get; }
@@ -293,11 +309,17 @@ namespace KingmakerFlight.Core
 
         public float RemainingSecondsAtApproval { get; }
 
+        /// <summary>The straight pieces the route is walked in (at least one).</summary>
+        public int RoutePieces { get; }
+
         /// <summary>The displayed maximum: the whole order's cost in metres.</summary>
         public float TotalMetres => RouteMetres + VerticalMetres;
 
-        /// <summary>The most the walk's charge may exceed the route and be settled: the bound, and never more than the height change.</summary>
-        public float SettledUpToMetres => Math.Min(RouteVarianceMetres, VerticalMetres);
+        /// <summary>
+        /// The most the walk's charge may exceed the route and be settled: the bound for each piece of the route, and
+        /// never more than the height change (more could not be made good, and the total would be exceeded).
+        /// </summary>
+        public float SettledUpToMetres => Math.Min(RouteVarianceMetres * RoutePieces, VerticalMetres);
 
         /// <summary>What the walk was charged since the approval, in metres at the approval's speed.</summary>
         public float WalkedMetres(float remainingSecondsNow) => (RemainingSecondsAtApproval - remainingSecondsNow) * SpeedMetresPerSecond;
@@ -307,17 +329,11 @@ namespace KingmakerFlight.Core
         {
             float walked = WalkedMetres(remainingSecondsNow);
             if (!(SpeedMetresPerSecond > 0f) || !(speedNow > 0f) || Math.Abs(speedNow - SpeedMetresPerSecond) > SameSpeedFraction * SpeedMetresPerSecond)
-                return new OrderSettlement(OrderSettlement.SpeedChanged, null, 0f, walked);
+                return new OrderSettlement(OrderSettlement.SpeedChanged, 0f, walked);
             float over = walked - RouteMetres;
-            if (over <= 0f) return new OrderSettlement(OrderSettlement.AsWalked, null, 0f, walked);
-            if (over > SettledUpToMetres)
-            {
-                return new OrderSettlement(OrderSettlement.Refused,
-                    "the move was charged " + FlightPanelText.Feet(over) + " more than its previewed route (more than the " + FlightPanelText.Feet(SettledUpToMetres)
-                    + " an approved order allows for); the height change was not made", 0f, walked);
-            }
-
-            return new OrderSettlement(OrderSettlement.Settled, null, over / SpeedMetresPerSecond, walked);
+            if (over <= 0f) return new OrderSettlement(OrderSettlement.AsWalked, 0f, walked);
+            if (over > SettledUpToMetres) return new OrderSettlement(OrderSettlement.BeyondBound, 0f, walked);
+            return new OrderSettlement(OrderSettlement.Settled, over / SpeedMetresPerSecond, walked);
         }
     }
 
@@ -326,22 +342,18 @@ namespace KingmakerFlight.Core
     {
         public const string AsWalked = "as walked";
         public const string Settled = "settled";
-        public const string Refused = "refused";
+        public const string BeyondBound = "not settled: the walk was charged more than the approved route allows for";
         public const string SpeedChanged = "not settled: the speed changed since the approval";
 
-        public OrderSettlement(string outcome, string refusal, float forgivenSeconds, float walkedMetres)
+        public OrderSettlement(string outcome, float forgivenSeconds, float walkedMetres)
         {
             Outcome = outcome;
-            Refusal = refusal;
             ForgivenSeconds = forgivenSeconds;
             WalkedMetres = walkedMetres;
         }
 
         /// <summary>One of the outcomes above; null when there was nothing to settle (no approval, not the unit's turn).</summary>
         public string Outcome { get; }
-
-        /// <summary>Why the height change is not made; null when it goes ahead.</summary>
-        public string Refusal { get; }
 
         /// <summary>The part of the walk's charge beyond the previewed route that is not charged again (seconds).</summary>
         public float ForgivenSeconds { get; }
@@ -404,12 +416,6 @@ namespace KingmakerFlight.Core
                 return controls.ExecuteTo(body, target, context);
 
             settlement = reservation.Settle(turn.RemainingSeconds(body.Id), turn.SpeedMetresPerSecond(body.Id));
-            if (settlement.Refusal != null)
-            {
-                float? now = controls.Controller.OwnedAltitude(body.Id);
-                return new ControlResult(target.HasValue ? "altitude" : "land", settlement.Refusal, now, now, 0f, context.Mode);
-            }
-
             if (!(settlement.ForgivenSeconds > 0f)) return controls.ExecuteTo(body, target, context);
             var settled = new SettledBudget(turn, settlement.ForgivenSeconds);
             context.Budget = settled; // the caller's context is its own copy
