@@ -30,7 +30,7 @@ legs should hang beneath the hips with the knees only slightly relaxed and the f
 down. It must not read as sitting, squatting, kneeling or riding.
 
 1. Hovering at 0.5 m, idle.
-2. Climb to 3 m (Page Up three times, or Shift and the mouse), idle.
+2. Climb to 3 m (Page Up three times, or Ctrl and the mouse), idle.
 3. Travelling at each height: the legs sweep a little back and do not walk or run.
 4. A melee attack and a ranged attack or spell at 0.5 m and at 3 m. At 0.5 m the lunge may draw the legs up to keep the
    feet off the ground: note whether that still reads as a flyer and not as a seat.
@@ -42,10 +42,12 @@ down. It must not read as sitting, squatting, kneeling or riding.
 ## 3. Aiming out of combat
 
 With A flying:
-1. Hold **Shift** over a floor point. You should see only: a faint ring on the ground at the point, a thin vertical line,
+0. The aim key is **Ctrl** (it was Shift until the review; Shift is the game's five-foot step). Check that Shift does
+   nothing of Flight's any more: in a turn-based fight, the game's five-foot step on Shift works with a flyer selected.
+1. Hold **Ctrl** over a floor point. You should see only: a faint ring on the ground at the point, a thin vertical line,
    the marker in the air at the height shown, and the label beside the marker. **No line from A** across the ground or
    through the air. Move the mouse up and down: the marker and the label follow in whole metres, the ground ring stays.
-2. Click while holding Shift. The marker stays in the air (paler) until A has arrived and finished its height change,
+2. Click while holding Ctrl. The marker stays in the air (paler) until A has arrived and finished its height change,
    then disappears.
 3. **Screen edges.** Pin a point near the top of the screen and push the pointer against the edge: the height keeps
    rising to 9 m, the label stays readable. Repeat near the bottom edge, down to 0.5 m. Note whether the marker or the
@@ -54,7 +56,7 @@ With A flying:
    the obstacle to the point. Note whether the missing route ever surprised you.
 5. **Invalid destination.** Pin a point A cannot reach: the ring, the line, the marker and the label turn red ("no route
    to that point"), still with no route line. Click: refused, nothing moves, no marker stays.
-6. **Cancel.** Make a plan and release Shift: everything disappears, nothing moves. Again with Esc.
+6. **Cancel.** Make a plan and release Ctrl: everything disappears, nothing moves. Again with Esc.
 7. **Stop.** Order a height change alone (point at A's own spot) and press the game's Stop at once: the marker goes at
    once, the height stands. Order a move and press Stop on the way: A stops and the marker goes.
 8. In a turn-based encounter on A's turn: the green route **is** drawn, with the cost in the label; the click spends
@@ -69,7 +71,7 @@ With A flying:
    selected Wings character and nothing about the flight changes. Plan a height on it, then untick the option: the
    panel disappears and nothing happened. Close the mod manager, restart the game: the option is as you left it.
    Leave it off.
-3. A character whose Wings have no icon (mutagen wings, if you have one): **Page Up** takes it off, Shift and the mouse
+3. A character whose Wings have no icon (mutagen wings, if you have one): **Page Up** takes it off, Ctrl and the mouse
    fly it, **End** lands it.
 
 ## 5. Keys

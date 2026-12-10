@@ -17,7 +17,7 @@ namespace KingmakerFlight.RuntimeHarness
     /// <summary>
     /// S06-D native scenario ("s06-panel-hidden", run as "s06-panel-hidden-open"): ordinary mouse-and-keyboard play has no
     /// flight panel. With the diagnostic option at its default (off), A (Red Draconic Wings) is flown through the normal
-    /// controls only: the Wings icon takes it off, a Shift aim (injected gesture reads, as in "s05-aim") moves and raises
+    /// controls only: the Wings icon takes it off, a Ctrl aim (injected gesture reads, as in "s05-aim") moves and raises
     /// it, a refused aim is reported through Flight's message, and the Wings icon lands it. At every stage (grounded,
     /// hovering, aiming, moving, landed) the panel is not shown, none of its objects exists in the scene, and nothing of
     /// Flight's is under the pointer where the panel used to be; each stage has a still. The cost and refusal feedback

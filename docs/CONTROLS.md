@@ -13,7 +13,7 @@ The quickest way to fly is the character's own **Wings** ability on the action b
 character gains Wings.
 
 - **Take off.** Click the icon while the character is on the ground: it takes off to 0.5 m, the lowest height Flight
-  holds. Climb from there with the mouse (hold Shift) or the keys.
+  holds. Climb from there with the mouse (hold Ctrl) or the keys.
   - If the Wings are switched off, the same click switches them on and takes off. One click is enough, and the
     ability's own requirements still apply.
   - Out of combat the takeoff is free. In turn-based combat it costs its 0.5 m (1.6 ft) of movement, and is refused,
@@ -158,7 +158,7 @@ review; Shift is the game's five-foot step in turn-based combat and its add-to-s
 
 With mouse and keyboard nothing of Flight's is fixed on screen. The controls are:
 - the character's **Wings icon** to take off and land, with the cost or the refusal in its hover hint;
-- **Shift and the mouse** to choose where to fly and how high, with the cost or the refusal in the label at the aerial
+- **Ctrl and the mouse** to choose where to fly and how high, with the cost or the refusal in the label at the aerial
   marker;
 - **PageUp, PageDown and End** as keys.
 
@@ -166,7 +166,7 @@ A one-line readout at the upper left shows a selected flyer's height, and Flight
 refusal and its reason) appear there for a few seconds.
 
 **Wings without an icon.** A character whose Wings come without a toggle on the action bar (the mutagen's wings) takes
-off with **PageUp** and lands with **End**; in the air, Shift and the mouse work as for anyone.
+off with **PageUp** and lands with **End**; in the air, Ctrl and the mouse work as for anyone.
 
 ## The diagnostic flight panel (off by default)
 
