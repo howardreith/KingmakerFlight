@@ -60,7 +60,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// for), so a fixed or excessive fold does not pass (review of S06-A).
         /// </summary>
         private static bool HangingOrDrawnUp(JObject x) => Hanging(x, 40f, 125f, 0.7f)
-            && F(x["footBonesClearance"]) >= FootClearMinimum + SoleBelowBone - 0.005f
+            && F(x["footBonesClearance"]) >= FootClearMinimum + SoleBelowBone
             && (F(x["fold"]) == 0f || F(x["fold"]) >= 0.999f || F(x["footBonesClearance"]) <= FootClearMinimum + SoleBelowBone + 0.03f);
 
         private IEnumerator Hover(UnitEntityData flyer, UnitEntityData ally)
@@ -680,7 +680,7 @@ namespace KingmakerFlight.RuntimeHarness
             stage["statusWhileWithheld"] = withheld.Count > 0 ? withheld[withheld.Count - 1]["poseStatus"] : null;
             Check("hover: with the hips lowered 0.6 m at 0.5 m (a test component moving the pelvis after the animation) the legs are drawn up, never into a seat, and every complete foot stays 5 cm clear of the surface on every frame",
                 pelvis != null && drawnUp.Count >= 10 && AppliedEveryFrame(drawnUp) && drawnUp.All(x => HangingOrDrawnUp(x) && F(x["fold"]) > 0f && F(x["fold"]) < 0.999f
-                    && F(x["completeFootClearance"]) >= FootClearMinimum - 0.005f && (bool?)x["legsDifferFromAnimator"] == true && (bool?)x["withheld"] != true), stage);
+                    && F(x["completeFootClearance"]) >= FootClearMinimum && (bool?)x["legsDifferFromAnimator"] == true && (bool?)x["withheld"] != true), stage);
             Check("hover: with the hips lowered 1.0 m no fold can keep the feet clear and the stance is withheld: nothing is written (all six leg bones hold the animator's own rotations at the end of every frame, and the product reports the stance withheld on that frame); released, the legs hang free again with nothing drawn up",
                 withheld.Count >= 10 && withheld.All(x => (bool?)x["withheld"] == true && (bool?)x["legsMatchAnimator"] == true && ((string)x["poseStatus"] ?? "").Contains("withheld:")
                     && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.02f))
