@@ -255,6 +255,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s06-panel-hidden")
+            {
+                yield return PanelHidden(flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s04-ui-panel")
             {
                 yield return UiPanel(flyer, ally);

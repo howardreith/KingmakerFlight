@@ -43,6 +43,14 @@ namespace KingmakerFlight.RuntimeHarness
             for (float w = 0f; w < 15f && flyer.View != null && flyer.View.MovementAgent.IsReallyMoving; w += 0.1f) yield return Seconds(0.1f);
             var panel = new JObject();
             stages.Add(new JObject { ["label"] = "ui-panel", ["panel"] = panel });
+            // Sprint 06: ordinary mouse-and-keyboard play has no panel. This scenario is the diagnostic panel's: the option
+            // must be off by default, and is switched on here (restored at cleanup). Everything below is as before.
+            bool diagnosticDefault = product.DiagnosticPanel;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreDiagnosticPanelOption", () => product.DiagnosticPanel = diagnosticDefault));
+            product.DiagnosticPanel = true;
+            panel["diagnosticOption"] = new JObject { ["default"] = diagnosticDefault, ["now"] = product.DiagnosticPanel, ["gamepadAvailable"] = product.GamepadAvailable };
+            Check("ui panel: the diagnostic option is off by default and was switched on for this scenario (mouse-and-keyboard mode)",
+                !diagnosticDefault && product.DiagnosticPanel && !product.GamepadAvailable, panel["diagnosticOption"]);
             Game.Instance.UI.SelectionManager.SelectUnit(flyer.View, true, true, false);
             Focus(flyer);
             yield return Seconds(1f);

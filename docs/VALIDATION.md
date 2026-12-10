@@ -265,6 +265,17 @@ identity, restoration) into the gate log.
     the committed order spends no more than its quote.
   - `s05-transition` additionally requires that the area unload removed the confirmation marker and destroyed every
     preview object: by the product's own reading inside the unload, and by looking for the object in the scene afterwards.
+    preview object.
+- **`s06-panel-hidden` (Sprint 06, PR D; run as `s06-panel-hidden-open`):** ordinary mouse-and-keyboard play has no
+  flight panel. With the diagnostic option at its default (off), the flyer is taken off by its Wings icon, aimed and
+  moved by the injected gesture, refused once, and landed by the icon. At each stage (grounded, hovering, aiming,
+  moving, landed; a still each) the panel is not shown, none of its objects exists (`FlightApi.PanelBuilt`), and the
+  game's own UI raycast at the middle of where the panel was drawn hits nothing of Flight's. The cost and refusal
+  feedback is read from the icon's hint, the aerial label and Flight's message. Then the option is switched on and off
+  with a plan pending: the panel appears with working buttons and disappears with the plan dropped, and the flight's
+  serial, height and recorded events do not change. `s04-ui-panel` now switches the option on for itself (it is the
+  diagnostic panel's scenario) and requires that it was off by default; `s04-gamepad` is unchanged (the panel is the
+  controller's overlay in the game's gamepad mode).
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.

@@ -13,7 +13,7 @@ The quickest way to fly is the character's own **Wings** ability on the action b
 character gains Wings.
 
 - **Take off.** Click the icon while the character is on the ground: it takes off to 0.5 m, the lowest height Flight
-  holds. Climb from there with the keys, the panel or the mouse.
+  holds. Climb from there with the mouse (hold Shift) or the keys.
   - If the Wings are switched off, the same click switches them on and takes off. One click is enough, and the
     ability's own requirements still apply.
   - Out of combat the takeoff is free. In turn-based combat it costs its 0.5 m (1.6 ft) of movement, and is refused,
@@ -41,7 +41,7 @@ character gains Wings.
   behaves as before.
 
 Flight never switches on, takes off or lands when a character gains Wings, loads or redraws the bar: only a click does.
-The icon, the panel, the keys and the controller all use the same orders, costs and refusals.
+The icon, the mouse, the keys, the controller and the diagnostic panel all use the same orders, costs and refusals.
 
 ## Choosing a point and a height with the mouse
 
@@ -135,9 +135,28 @@ has not been carried out yet. Shift held through such a window starts nothing un
 not over the interface. The game's other uses of Shift work as before otherwise. The Shift key and this gesture are a
 proposed default, to be checked with a real mouse.
 
-## The flight panel
+## Normal play has no panel
 
-Select a party character with active Wings. A **Flight** panel appears at the left of the screen and names the character
+With mouse and keyboard nothing of Flight's is fixed on screen. The controls are:
+- the character's **Wings icon** to take off and land, with the cost or the refusal in its hover hint;
+- **Shift and the mouse** to choose where to fly and how high, with the cost or the refusal in the label at the aerial
+  marker;
+- **PageUp, PageDown and End** as keys.
+
+A one-line readout at the upper left shows a selected flyer's height, and Flight's messages (an order carried out, a
+refusal and its reason) appear there for a few seconds.
+
+**Wings without an icon.** A character whose Wings come without a toggle on the action bar (the mutagen's wings) takes
+off with **PageUp** and lands with **End**; in the air, Shift and the mouse work as for anyone.
+
+## The diagnostic flight panel (off by default)
+
+The panel of earlier builds is still there for diagnosis. Open the mod manager (Ctrl+F10), find Kingmaker Flight, and
+tick **Show the diagnostic flight panel with mouse and keyboard**. Untick it to hide the panel again. Showing or hiding it
+changes no flight: a hidden panel only drops the height it was planning. In the game's gamepad mode the panel is always
+shown, because there it is the controller's overlay (see Gamepad).
+
+With the option on, select a party character with active Wings. A **Flight** panel appears at the left of the screen and names the character
 and its Wings by the toggle's name (for Red Draconic Wings the game calls it "Wings": "Wings: can fly."). When several
 characters are selected, it shows the first one that is flying, otherwise the first one with Wings.
 

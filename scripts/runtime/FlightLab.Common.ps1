@@ -1865,6 +1865,16 @@ $script:RequiredChecks = @{
         'aim marker turn-based: the verified route is still drawn' = 1
         'aim marker: every gesture frame was an injected read of the product''s own input' = 1
     }
+    's06-panel-hidden-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'panel hidden setup: mouse-and-keyboard mode, the diagnostic option off by default' = 1
+        'panel hidden: grounded with Wings and hovering after the Wings icon''s takeoff, no panel is shown' = 1
+        'panel hidden: while aiming (the preview''s label carries the height and the cost) and while the committed order moved A' = 1
+        'panel hidden: a refused order is shown refused in the preview''s label and reported through Flight''s message, with no panel' = 1
+        'panel hidden: the diagnostic option shows the panel for A with its buttons working' = 1
+        'panel hidden: after a selection change and the Wings icon''s landing A is on the ground with no panel shown' = 1
+    }
     's06-pose-bodies-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -1875,6 +1885,7 @@ $script:RequiredChecks = @{
     's04-ui-panel-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'ui panel: the diagnostic option is off by default and was switched on for this scenario' = 1
         'ui panel: hidden for the selected flyer before it has Wings' = 1
         'ui panel: discovered: with Wings on, the panel shows the selected flyer, says it can fly and offers Take off' = 1
         'ui panel: Take off planned a takeoff to 0.5 m, free out of combat, and changed nothing' = 1; 'ui panel: pressed again on the ground, the button still plans the takeoff to 0.5 m and nothing higher' = 1; 'ui panel: Confirm took off to the planned 0.5 m' = 1
