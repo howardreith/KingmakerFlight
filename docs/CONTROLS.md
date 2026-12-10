@@ -132,7 +132,8 @@ Select a party character with active Wings. A **Flight** panel appears at the le
 and its Wings by the toggle's name (for Red Draconic Wings the game calls it "Wings": "Wings: can fly."). When several
 characters are selected, it shows the first one that is flying, otherwise the first one with Wings.
 
-1. **Choose a height.** On the ground, **Take off** plans a takeoff to 0.5 m, the lowest height. In the air,
+1. **Choose a height.** On the ground, **Take off** plans a takeoff to 0.5 m, the lowest height, and nothing higher:
+   the climb is its own order once the character flies. In the air,
    **Higher** and **Lower** plan one metre up or down, between 0.5 m and 9 m (from the takeoff height: 1.5 m, 2.5 m and
    so on). Choosing changes nothing in the game yet.
 2. **Inspect the cost.** Under the plan, the panel says what confirming will do ("Climb to 5.0 m?") and what it costs.

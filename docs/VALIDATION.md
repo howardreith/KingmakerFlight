@@ -223,8 +223,10 @@ identity, restoration) into the gate log.
   takeoff, `s05-toolbar` in its combat stage, `s05-aim` and `s05-transition` at setup). The source scenarios
   (`s03-source-play`, `s05-source-stack`, `s05-source-diagnose`) need no more height and run at 0.5 m throughout.
   Scenarios that take off with an explicit altitude (`s01a-*`, `s02-reach`, `s02-encounter`) are unchanged.
-- **`s06-takeoff` (Sprint 06, run as `s06-takeoff-open`):** the ordinary takeoff by each control, at 0.5 m and at its
-  cost. One flyer with the vanilla Red Wings (granted in the isolated copy, the developer override off) and its Wings
+- **`s06-takeoff` (Sprint 06, run as `s06-takeoff-open`):** the ordinary takeoff by the Wings icon and by the key
+  command, at 0.5 m and at its cost. (The panel's and the gamepad's takeoff are measured at 0.5 m out of combat in
+  `s04-ui-panel` and `s04-gamepad`; their grounded takeoff in turn-based combat is the same `FlightApi.ExecuteTo` order
+  and is covered offline only.) One flyer with the vanilla Red Wings (granted in the isolated copy, the developer override off) and its Wings
   icon on the action bar; clicks and hovers are the UGUI events of `s05-toolbar`, and the key path is the controls' own
   command (key delivery is `s01b-controls`).
   - Out of combat: the icon's drawn hint offers a takeoff to 0.5 m, free; the click takes off to exactly 0.5 m (carrier,
@@ -241,6 +243,10 @@ identity, restoration) into the gate log.
     cooldown exactly as before, the carrier 0, the entity on its surface, nothing owned, no carrier write, the Wings
     still on). The movement is withheld by a test-only adjustment of the engine's budget field and given back within
     the same frame, so the hint there is the product's hint for the next click, read directly, not a drawn frame.
+    Neither refusal may place the flyer: the entity's and the view's positions are compared exactly and the writer
+    trace's stage for the two orders must be empty (`s02-movement` checks its refusal the same way).
+  - With 0.75 m of movement left (more than the takeoff's 0.5 m, a quarter of the old 3 m): the key command's takeoff is
+    accepted to 0.5 m and spends 0.5 m.
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.

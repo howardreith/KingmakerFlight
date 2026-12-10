@@ -1862,7 +1862,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'ui panel: hidden for the selected flyer before it has Wings' = 1
         'ui panel: discovered: with Wings on, the panel shows the selected flyer, says it can fly and offers Take off' = 1
-        'ui panel: Take off planned a takeoff to 0.5 m, free out of combat, and changed nothing' = 1; 'ui panel: Confirm took off to the planned 0.5 m' = 1
+        'ui panel: Take off planned a takeoff to 0.5 m, free out of combat, and changed nothing' = 1; 'ui panel: pressed again on the ground, the button still plans the takeoff to 0.5 m and nothing higher' = 1; 'ui panel: Confirm took off to the planned 0.5 m' = 1
         'ui panel: from the 0.5 m takeoff an explicit altitude brought the flyer to 3.0 m for the later stages' = 1
         'ui panel: Cancel discarded a planned climb to 5.0 m and changed nothing' = 1
         'ui panel: a Land press held while the selection changed to another flyer landed neither flyer' = 1
@@ -1988,6 +1988,7 @@ $script:RequiredChecks = @{
         'takeoff combat: with less than 0.5 m of movement left the Wings icon''s hint shows the takeoff refused, and the click was refused with nothing charged or changed' = 1
         'takeoff combat: with less than 0.5 m of movement left the key command''s takeoff was refused atomically' = 1
         'takeoff combat: after the refusals A is still on the ground with the turn''s movement as it was before them' = 1
+        'takeoff combat: with 0.75 m of movement left (more than the takeoff''s 0.5 m, a quarter of the old 3 m) the key command''s takeoff was accepted' = 1
         'takeoff: every click was the game''s UGUI event sequence on the slot''s own button' = 1
     }
     's05-source-stack' = [ordered]@{

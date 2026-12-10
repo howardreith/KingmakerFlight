@@ -8,17 +8,12 @@ namespace KingmakerFlight
     /// <summary>Unity Mod Manager entry point. Owns the flight controller's lifetime and every release path.</summary>
     public static class Main
     {
-        // Prototype bounds for Sprint 1 (metres above the reference surface); not a rules decision.
-        internal static readonly AltitudeLimits Limits = new AltitudeLimits(0.5f, 9f);
+        // The shipped configuration (FlightDefaults, in Core, where the offline tests pin it).
+        internal static AltitudeLimits Limits => FlightDefaults.Limits;
 
-        // The ordinary takeoff height is the minimum supported airborne height itself, never a separate number (charter
-        // 1.2: "Activating flight initially raises the character only to the minimum supported airborne height"). The
-        // Wings icon, PageUp, the panel's Take off, the gamepad and a grounded aim all start from it; only an explicit
-        // altitude given to FlightApi.TryTakeOff (a developer override) takes off anywhere else.
-        internal static float TakeoffAltitude => Limits.Minimum;
+        internal static float TakeoffAltitude => FlightDefaults.TakeoffAltitude;
 
-        // PageUp takes off to TakeoffAltitude, then each PageUp/PageDown changes altitude by Step.
-        internal const float Step = 1f;
+        internal const float Step = FlightDefaults.Step;
 
         private static UnityModManager.ModEntry entry;
         private static AreaWatcher areaWatcher;

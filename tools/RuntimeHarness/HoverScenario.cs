@@ -115,7 +115,8 @@ namespace KingmakerFlight.RuntimeHarness
             var climb = new JObject();
             // The takeoff blend, every frame (Codex rounds 20 to 23), measured by MeasureBlend from the last grounded frame.
             var takeoffBlend = new BlendMeasure();
-            yield return MeasureBlend(flyer, takeoffBlend, () => Outcome(flyer, "ascend", climb, "takeoff"));
+            CommandOutcome hoverTakeoff = null;
+            yield return MeasureBlend(flyer, takeoffBlend, () => hoverTakeoff = Outcome(flyer, "ascend", climb, "takeoff"));
             takeoffBlend.Write(climb, "takeoffBlend");
             int blendFrames = takeoffBlend.Frames;
             bool consecutive = takeoffBlend.Consecutive, weightRose = takeoffBlend.WeightRose;
@@ -131,7 +132,10 @@ namespace KingmakerFlight.RuntimeHarness
             climb["ownedAltitude"] = product.OwnedAltitude(flyer);
             climb["flyer"] = NativeProbe.Unit(flyer, product);
             Check("hover: the flyer is held at the lowest airborne altitude (0.5 m) by the player's commands, and the takeoff blend turned the legs without a jump (from the last grounded frame, every consecutive frame for 1 s, at most 30 degrees between frames, the stance's weight rising from under half through intermediate values to full over 0.3 s of game time)",
-                product.OwnedAltitude(flyer) == HoverAltitude && Near(F(climb["flyer"]["entityAboveSurface"]), HoverAltitude, 0.02f)
+                // The takeoff itself reaches 0.5 m (review of S06-B: a 3 m takeoff stepped down by the loop above would
+                // otherwise pass).
+                hoverTakeoff != null && hoverTakeoff.Accepted && hoverTakeoff.AltitudeAfter == HoverAltitude && climb["descend1"] == null
+                && product.OwnedAltitude(flyer) == HoverAltitude && Near(F(climb["flyer"]["entityAboveSurface"]), HoverAltitude, 0.02f)
                 && blendFrames >= 20 && consecutive && largestStep <= 30f && weightRose && takeoffBlend.DurationMatched, climb);
 
             // 3. Hover idle with the stance.

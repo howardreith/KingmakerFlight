@@ -89,6 +89,14 @@ namespace KingmakerFlight.RuntimeHarness
             Check("ui panel: Take off planned a takeoff to 0.5 m, free out of combat, and changed nothing",
                 product.PanelPlannedAltitude == PlayerTakeoffAltitude && product.OwnedAltitude(flyer) == null && LinesContain(planned, "Take off to 0.5 m?") && LinesContain(planned, "Free out of combat."), planned);
 
+            // Review of S06-B: a second press on the ground before confirming raised the planned takeoff to 1.5 m.
+            yield return ClickPanel(flyer, "higher", outOfCombat, "takeoffPlanAgain");
+            if (!LastClickReceived()) yield break;
+            JObject again = (JObject)outOfCombat["takeoffPlanAgain"]["after"];
+            Check("ui panel: pressed again on the ground, the button still plans the takeoff to 0.5 m and nothing higher",
+                product.PanelPlannedAltitude == PlayerTakeoffAltitude && product.OwnedAltitude(flyer) == null && LinesContain(again, "Take off to 0.5 m?")
+                && ((JArray)again["lines"]).Any(l => (string)l == "[higher] Take off"), again);
+
             yield return ClickPanel(flyer, "confirm", outOfCombat, "takeoffConfirm");
             if (!LastClickReceived()) yield break;
             yield return Seconds(1f);

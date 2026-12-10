@@ -274,6 +274,9 @@ namespace KingmakerFlight.RuntimeHarness
             float left = turn.GetRemainingTime();
             float cooldown = a.CombatState.Cooldown.MoveAction;
             int writesBefore = product.CarrierHookCalls;
+            // Nothing may place the flyer either (review of S06-B): positions compared exactly, the writer trace's stage empty.
+            Vector3 entityBefore = a.Position, viewBefore = a.View.transform.position;
+            WriterTrace.Stage("refused-takeoffs");
             string refusedHint = product.WingsHint(a) ?? "";
             JObject click = ClickSlotNow(a, slotA, "refusedTakeoffClick");
             float leftAfterClick = turn.GetRemainingTime();
@@ -288,6 +291,9 @@ namespace KingmakerFlight.RuntimeHarness
             int writesByKey = product.CarrierHookCalls - writesBefore - writesByClick;
             JObject afterKey = NativeProbe.Unit(a, product);
             int recordsAfterKey = product.OwnedCount;
+            int placements = WriterTrace.Counts("refused-takeoffs").Values.Sum();
+            WriterTrace.Stage("after-refused-takeoffs");
+            bool positionsSame = a.Position.Equals(entityBefore) && a.View.transform.position.Equals(viewBefore);
             a.CombatState.Cooldown.MoveAction -= withheld;
             turn.ActionsStates.UpdateMoveDistance();
             float restored = turn.GetRemainingTime();
@@ -313,6 +319,8 @@ namespace KingmakerFlight.RuntimeHarness
                 ["carrierSetterCalls"] = writesByKey, ["productRecords"] = recordsAfterKey, ["flyer"] = afterKey,
             };
             refusal["remainingRestored"] = restored;
+            refusal["positionWriterCalls"] = placements;
+            refusal["entityAndViewPositionsExactlyAsBefore"] = positionsSame;
             refusal["aSecondLater"] = new JObject { ["grounded"] = LandedUnit(a), ["remaining"] = turn.GetRemainingTime(), ["wingsOn"] = wingsA.IsOn, ["productRecords"] = product.OwnedCount, ["flyer"] = NativeProbe.Unit(a, product) };
             string clickOutcome = (string)click["outcome"] ?? "";
             Check("takeoff combat: with less than 0.5 m of movement left the Wings icon's hint shows the takeoff refused, and the click was refused with nothing charged or changed (the turn's movement and the engine's move cooldown unchanged; carrier 0, nothing owned, no carrier write, the Wings still on)",
@@ -323,9 +331,34 @@ namespace KingmakerFlight.RuntimeHarness
                 && wingsOnAfterClick, refusal);
             Check("takeoff combat: with less than 0.5 m of movement left the key command's takeoff was refused atomically (the product's outcome; the turn's movement and the engine's move cooldown unchanged; carrier 0, nothing owned, no carrier write)",
                 MovementChecks.RefusedWhileGrounded(key, "not enough movement", PlayerTakeoffAltitude, leftAfterClick * speed, leftAfterClick, leftAfterKey, cooldownAfterClick, cooldownAfterKey,
-                    F(afterKey["flyHeight"]), F(afterKey["entityAboveSurface"]), F(afterKey["productOwnedAltitude"]), recordsAfterKey, writesByKey), refusal);
+                    F(afterKey["flyHeight"]), F(afterKey["entityAboveSurface"]), F(afterKey["productOwnedAltitude"]), recordsAfterKey, writesByKey)
+                && placements == 0 && positionsSame, refusal);
             Check("takeoff combat: after the refusals A is still on the ground with the turn's movement as it was before them, the Wings on and nothing owned",
                 (bool?)refusal["aSecondLater"]["grounded"] == true && Near(restored, full, 0.001f) && Near(turn.GetRemainingTime(), full, 0.001f) && wingsA.IsOn && product.OwnedCount == 0, refusal);
+
+            // (f) The other side of the rule (review of S06-B: a product that still asked for 3 m of movement before a 0.5 m
+            // takeoff would pass a full turn and the refusals above): with 0.75 m left, the takeoff is accepted and spends
+            // 0.5 m. The budget is the same test-only adjustment, given back after the order.
+            var narrow = new JObject();
+            combat["narrowBudget"] = narrow;
+            float fullNarrow = turn.GetRemainingTime();
+            float withheldNarrow = Math.Max(0f, fullNarrow - PlayerTakeoffAltitude * 1.5f / speed);
+            a.CombatState.Cooldown.MoveAction += withheldNarrow;
+            float leftNarrow = turn.GetRemainingTime();
+            CommandOutcome narrowTakeoff = Outcome(a, "ascend", narrow, "outcome");
+            float afterNarrow = turn.GetRemainingTime();
+            a.CombatState.Cooldown.MoveAction -= withheldNarrow;
+            turn.ActionsStates.UpdateMoveDistance();
+            yield return Seconds(1f);
+            narrow["metresLeft"] = leftNarrow * speed;
+            narrow["spentSeconds"] = leftNarrow - afterNarrow;
+            narrow["expectedSeconds"] = cost;
+            narrow["measuredAtTakeoffHeight"] = ReachedStep(a, PlayerTakeoffAltitude);
+            Check("takeoff combat: with 0.75 m of movement left (more than the takeoff's 0.5 m, a quarter of the old 3 m) the key command's takeoff was accepted to 0.5 m and spent 0.5 m",
+                narrowTakeoff != null && narrowTakeoff.Accepted && narrowTakeoff.AltitudeAfter == PlayerTakeoffAltitude && Near(leftNarrow * speed, PlayerTakeoffAltitude * 1.5f, 0.02f)
+                && Near(leftNarrow - afterNarrow, cost, 0.01f) && Near(narrowTakeoff.SpentSeconds, cost, 0.01f) && (bool)narrow["measuredAtTakeoffHeight"], narrow);
+            narrow["landing"] = Outcome(a, "land", narrow, "land")?.Text;
+            yield return Seconds(1f);
 
             record["clicks"] = new JArray(toolbarClicks);
             Check("takeoff: every click was the game's UGUI event sequence on the slot's own button, and none dispatched a move order or moved the character",

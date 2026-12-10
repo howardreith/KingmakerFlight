@@ -244,7 +244,16 @@ namespace KingmakerFlight.RuntimeHarness
             float before = turn.GetRemainingTime();
             float cooldownBefore = flyer.CombatState.Cooldown.MoveAction;
             int writesBefore = product.CarrierHookCalls;
+            // Nothing may place the flyer either (review of S06-B: a refusal that called the position writer on level
+            // ground left every sampled value as it was): the entity's and the view's positions are compared exactly, and
+            // the writer trace's own stage for this order must stay empty.
+            Vector3 entityBefore = flyer.Position, viewBefore = flyer.View.transform.position;
+            WriterTrace.Stage("refused-takeoff");
             CommandOutcome refused = Outcome(flyer, "ascend", record, "outcome");
+            int placements = WriterTrace.Counts("refused-takeoff").Values.Sum();
+            WriterTrace.Stage("after-refused-takeoff");
+            bool positionsSame = flyer.Position == entityBefore && flyer.View.transform.position == viewBefore
+                && flyer.Position.Equals(entityBefore) && flyer.View.transform.position.Equals(viewBefore);
             float after = turn.GetRemainingTime();
             float cooldownAfter = flyer.CombatState.Cooldown.MoveAction;
             int writes = product.CarrierHookCalls - writesBefore;
@@ -259,6 +268,8 @@ namespace KingmakerFlight.RuntimeHarness
             record["metresLeft"] = before * speed;
             record["budget"] = new JObject { ["before"] = before, ["after"] = after, ["moveCooldownBefore"] = cooldownBefore, ["moveCooldownAfter"] = cooldownAfter };
             record["carrierSetterCalls"] = writes;
+            record["positionWriterCalls"] = placements;
+            record["entityAndViewPositionsExactlyAsBefore"] = positionsSame;
             record["productRecords"] = records;
             record["atRefusal"] = atRefusal;
             record["remainingRestored"] = turn.GetRemainingTime();
@@ -267,6 +278,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["halfASecondLater"] = later;
             record["verdict"] = MovementChecks.RefusedWhileGrounded(refused, "not enough movement", PlayerTakeoffAltitude, before * speed, before, after, cooldownBefore, cooldownAfter,
                     F(atRefusal["flyHeight"]), F(atRefusal["entityAboveSurface"]), F(atRefusal["productOwnedAltitude"]), records, writes)
+                && placements == 0 && positionsSame
                 && ScenarioChecks.Grounded(F(later["flyHeight"]), F(later["entityAboveSurface"])) && !F(later["productOwnedAltitude"]).HasValue && product.OwnedCount == 0
                 && Near(turn.GetRemainingTime(), full, 0.001f);
         }
