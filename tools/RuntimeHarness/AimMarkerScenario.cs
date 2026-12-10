@@ -50,18 +50,19 @@ namespace KingmakerFlight.RuntimeHarness
                 product.AimReady && takeoff != null && takeoff.Accepted && ClimbedToStageAltitude(setup) && !(bool)setup["objectsBeforeAnyAim"], setup);
             if (!(bool)setup["measuredAt3"]) yield break;
 
-            Vector3 forward = a.View.transform.forward;
-            forward.y = 0f;
-            forward.Normalize();
+            // Up the screen from A, where the qualified spot is open to the camera (run 20261210T005909Z: 4 m along A's own
+            // facing put the destination under the trees, and its stills showed only the marker).
+            Vector3 forward = AwayFromCamera(a);
             int injectedBefore = product.AimInjectedFrames, gameFramesBefore = product.AimGameFrames;
             var terrain = new AimTerrain();
             scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreAimMarkerNavmesh", () => RestoreNavmesh(terrain)));
             yield return SurveyTerrain(a, record, terrain);
 
             // 1. Out of combat, a legal point 4 m ahead, two steps up.
-            Vector3 p1 = Node(GroundOf(a) + forward * 4f);
+            Vector3 p1 = Node(GroundOf(a) + forward * 3f);
             var legal = new JObject();
             record["legal"] = legal;
+            yield return FrameAim(a, p1);
             yield return AimTo(a, p1, 53f, legal);
             legal["drawn"] = Drawn(5f);
             legal["routePointsFound"] = product.AimPreviewRoute == null ? 0 : product.AimPreviewRoute.Length / 3;
@@ -124,6 +125,7 @@ namespace KingmakerFlight.RuntimeHarness
                 around.Add(attempt);
                 yield return FlyTo(a, pair.Key, attempt);
                 if ((float)attempt["fromPoint"] > 0.3f) continue;
+                yield return FrameAim(a, pair.Value);
                 yield return AimTo(a, pair.Value, 0f, attempt, "probe");
                 float[] route = product.AimPreviewRoute;
                 float? metres = product.AimRouteMetres;
@@ -164,6 +166,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 Vector3 before = a.Position;
                 int shownBefore = product.AimOrderMarkersShown;
+                yield return FrameAim(a, island.Value);
                 yield return AimTo(a, island.Value, 53f, refused);
                 refused["drawn"] = Drawn(5f);
                 yield return Shot("m04-out-of-combat-refused");
@@ -186,6 +189,7 @@ namespace KingmakerFlight.RuntimeHarness
             var cancel = new JObject();
             record["cancel"] = cancel;
             Vector3 near = Node(GroundOf(a) - forward * 3f);
+            yield return FrameAim(a, near);
             yield return AimTo(a, near, 53f, cancel, "releasePreview");
             cancel["drawnBeforeRelease"] = Drawn(5f);
             yield return ReleaseAim();
@@ -202,6 +206,7 @@ namespace KingmakerFlight.RuntimeHarness
             var selection = new JObject();
             record["selectionChange"] = selection;
             Vector3 far = Node(GroundOf(a) - forward * 5f);
+            yield return FrameAim(a, far);
             yield return AimTo(a, far, 0f, selection);
             Vector3 startedFrom = a.Position;
             yield return CommitAim(a, far, 0f, selection);
@@ -256,6 +261,7 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             yield return Seconds(1f);
             Vector3 p2 = Node(GroundOf(a) + forward * 3f);
+            yield return FrameAim(a, p2);
             yield return AimTo(a, p2, 13f, combat);
             combat["drawn"] = Drawn(4f);
             combat["routePointsFound"] = product.AimPreviewRoute == null ? 0 : product.AimPreviewRoute.Length / 3;
@@ -295,6 +301,13 @@ namespace KingmakerFlight.RuntimeHarness
             record["fallbackGameFrames"] = product.AimGameFrames - gameFramesBefore;
             Check("aim marker: every gesture frame was an injected read of the product's own input (no physical mouse in this run, no fallback read)",
                 product.AimInjectedFrames - injectedBefore > 50 && product.AimGameFrames - gameFramesBefore == 0, record);
+        }
+
+        /// <summary>Brings the camera over the middle of the flyer and the point it is about to aim at, so the stills show both.</summary>
+        private IEnumerator FrameAim(UnitEntityData unit, Vector3 point)
+        {
+            Game.Instance.UI.GetCameraRig()?.ScrollToImmediately((GroundOf(unit) + point) * 0.5f);
+            yield return Seconds(0.4f);
         }
 
         /// <summary>What the product draws for the aim now, with where the label is and where the endpoint projects on screen.</summary>
