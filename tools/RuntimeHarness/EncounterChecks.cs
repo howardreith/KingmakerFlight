@@ -229,6 +229,34 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
+        /// A takeoff refused atomically for want of movement, on the unit's own turn in turn-based combat: refused with the
+        /// expected reason; the unit on the ground before and after by the product's own outcome; nothing charged; and
+        /// nothing changed by the command (<see cref="UnchangedOnTheGround"/>). A missing measurement is a failure.
+        /// </summary>
+        public static bool RefusedWhileGrounded(CommandOutcome outcome, string reasonPart, float takeoffMetres, float? metresLeft, float? remainingBefore, float? remainingAfter,
+            float? cooldownBefore, float? cooldownAfter, float? carrier, float? entityAboveSurface, float? ownedAltitude, int? ownedRecords, int? carrierWrites)
+        {
+            if (outcome == null || outcome.Accepted || outcome.Refusal == null || !outcome.Refusal.Contains(reasonPart) || outcome.Mode != "TurnBased") return false;
+            if (outcome.AltitudeBefore.HasValue || outcome.AltitudeAfter.HasValue || outcome.SpentSeconds != 0f) return false;
+            return UnchangedOnTheGround(takeoffMetres, metresLeft, remainingBefore, remainingAfter, cooldownBefore, cooldownAfter, carrier, entityAboveSurface, ownedAltitude, ownedRecords, carrierWrites);
+        }
+
+        /// <summary>
+        /// What an unaffordable takeoff must leave behind, whichever control asked for it: less movement left than the
+        /// takeoff costs (so a refusal is the rule's own, at the takeoff height stated); the turn's movement left and the
+        /// engine's move cooldown both exactly as before the order; and, measured at the refusal, the carrier exactly 0 with
+        /// the entity on its surface, no owned altitude, no product record, and no carrier write at all during the order.
+        /// </summary>
+        public static bool UnchangedOnTheGround(float takeoffMetres, float? metresLeft, float? remainingBefore, float? remainingAfter, float? cooldownBefore, float? cooldownAfter,
+            float? carrier, float? entityAboveSurface, float? ownedAltitude, int? ownedRecords, int? carrierWrites)
+        {
+            if (!metresLeft.HasValue || metresLeft.Value < 0f || !(metresLeft.Value < takeoffMetres)) return false;
+            if (!remainingBefore.HasValue || !remainingAfter.HasValue || remainingBefore.Value != remainingAfter.Value) return false;
+            if (!cooldownBefore.HasValue || !cooldownAfter.HasValue || cooldownBefore.Value != cooldownAfter.Value) return false;
+            return ScenarioChecks.Grounded(carrier, entityAboveSurface) && !ownedAltitude.HasValue && ownedRecords == 0 && carrierWrites == 0;
+        }
+
+        /// <summary>
         /// Membership in the named ground hazard: the area is the pinned blueprint; the grounded ally inside; the flyer,
         /// airborne and horizontally within the same footprint, outside with the product's exclusion counted.
         /// </summary>

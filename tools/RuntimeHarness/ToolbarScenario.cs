@@ -24,12 +24,13 @@ namespace KingmakerFlight.RuntimeHarness
     /// the icon is the game's own action bar slot for that ability (placed by the game, or by the harness as the player's
     /// drag would). Every click is the UGUI event sequence a left mouse press sends to the slot's button (pointer down, up,
     /// click) through the game's event system; hovering is the pointer-enter event. Out of combat: granting and redrawing
-    /// never take off; the grounded icon is unlit and offers the takeoff; a click takes off to 3 m and lights it; the next
-    /// lands, unlit, with the Wings still on; with the Wings toggled off one click turns them on and takes off, and a second
-    /// click meanwhile orders nothing; B takes off and lands on its own; a press held while the selection changes orders
-    /// nobody. In native turn-based combat on A's turn: the takeoff spends exactly its quoted movement, a landing with too
-    /// little movement is refused with its reason (height, light and movement unchanged), and on a fresh turn the landing
-    /// spends exactly its quote.
+    /// never take off; the grounded icon is unlit and offers the takeoff; a click takes off to 0.5 m (the minimum airborne
+    /// height) and lights it; the next lands, unlit, with the Wings still on; with the Wings toggled off one click turns
+    /// them on and takes off, and a second click meanwhile orders nothing; B takes off and lands on its own; a press held
+    /// while the selection changes orders nobody. In native turn-based combat on A's turn: the takeoff spends exactly its
+    /// quoted movement (0.5 m); A is then brought to 3.0 m by an explicit, charged altitude so the landing stages keep
+    /// their height; a landing with too little movement is refused with its reason (height, light and movement
+    /// unchanged), and on a fresh turn the landing spends exactly its quote.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
@@ -104,8 +105,8 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Shot("t01-hover-takeoff");
             Unhover(slotA);
             record["groundedHover"] = new JObject { ["slot"] = groundedState, ["hover"] = hoverTakeoff };
-            Check("toolbar: grounded with Wings on, A's icon is unlit and hovering it offers Take off to 3.0 m, free out of combat",
-                (bool?)groundedState["lit"] == false && (bool?)groundedState["activeMarkShown"] == false && ((string)hoverTakeoff["drawn"] ?? "").Contains("take off to 3.0 m") && ((string)hoverTakeoff["drawn"] ?? "").Contains("Free out of combat"),
+            Check("toolbar: grounded with Wings on, A's icon is unlit and hovering it offers Take off to 0.5 m, free out of combat",
+                (bool?)groundedState["lit"] == false && (bool?)groundedState["activeMarkShown"] == false && ((string)hoverTakeoff["drawn"] ?? "").Contains("take off to 0.5 m") && ((string)hoverTakeoff["drawn"] ?? "").Contains("Free out of combat"),
                 record["groundedHover"]);
 
             // 2. A click takes off and lights the icon; the next lands, unlit, with the Wings still on.
@@ -122,8 +123,8 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Shot("t02-airborne-lit");
             Unhover(slotA);
             record["afterTakeoff"] = afterTakeoff;
-            Check("toolbar: a click on A's Wings icon took A off to 3.0 m and lit the icon, which now offers Land",
-                LastToolbarClickReached() && ReachedStep(a, 3f) && (bool?)afterTakeoff["lit"] == true && (bool?)afterTakeoff["activeMarkShown"] == true && ((string)afterTakeoff["hover"]["drawn"] ?? "").Contains("land from 3.0 m"), afterTakeoff);
+            Check("toolbar: a click on A's Wings icon took A off to 0.5 m and lit the icon, which now offers Land",
+                LastToolbarClickReached() && ReachedStep(a, PlayerTakeoffAltitude) && (bool?)afterTakeoff["lit"] == true && (bool?)afterTakeoff["activeMarkShown"] == true && ((string)afterTakeoff["hover"]["drawn"] ?? "").Contains("land from 0.5 m"), afterTakeoff);
 
             yield return ClickSlot(a, slotA, record, "landClick");
             yield return Seconds(3f);
@@ -154,9 +155,9 @@ namespace KingmakerFlight.RuntimeHarness
             fromOff["takeoffEvents"] = takeoffs;
             // The game applies the buff as the toggle turns on, so the takeoff may complete within the click (run
             // 20261208T232853Z); either way the second click, during the transition, orders nothing.
-            Check("toolbar: with the Wings off, one click turned them on and took A off to 3.0 m; a second click meanwhile ordered nothing",
+            Check("toolbar: with the Wings off, one click turned them on and took A off to 0.5 m; a second click meanwhile ordered nothing",
                 (bool?)fromOff["isOnBefore"] == false && (string)fromOff["sourceBefore"] == null && ((string)fromOff["firstOutcome"] ?? "").Contains("|ActivateThenTakeOff|")
-                && ((string)fromOff["secondOutcome"] ?? "").Contains("|Busy|") && takeoffs == 1 && ReachedStep(a, 3f) && wingsA.IsOn, fromOff);
+                && ((string)fromOff["secondOutcome"] ?? "").Contains("|Busy|") && takeoffs == 1 && ReachedStep(a, PlayerTakeoffAltitude) && wingsA.IsOn, fromOff);
             yield return ClickSlot(a, slotA, fromOff, "land");
             yield return Seconds(3f);
 
@@ -176,7 +177,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(3f);
             other["bLanded"] = LandedUnit(b);
             Check("toolbar: B's own Wings icon took B off and landed it while A stayed grounded",
-                slotB != null && Near((float?)other["bAltitude"], 3f) && (bool)other["aGrounded"] && (bool?)other["slot"]["lit"] == true && (bool?)other["slot"]["activeMarkShown"] == true && (bool)other["bLanded"], other);
+                slotB != null && Near((float?)other["bAltitude"], PlayerTakeoffAltitude) && (bool)other["aGrounded"] && (bool?)other["slot"]["lit"] == true && (bool?)other["slot"]["activeMarkShown"] == true && (bool)other["bLanded"], other);
 
             // 5. A press on A's icon held while the selection changes to B: the click that ends it orders nobody.
             var held = new JObject();
@@ -278,7 +279,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(2f);
             bound["heightAfterTakeoffRelease"] = product.OwnedAltitude(a);
             bound["refusalsAfterFirst"] = product.WingsHeldChangeRefusals - changeBefore;
-            // (ii) Pressed while flying at 3 m (a landing from 3 m); the key climbs to 4 m; the release must not land.
+            // (ii) Pressed while flying at 0.5 m (a landing from 0.5 m); the key climbs to 1.5 m; the release must not land.
             PointerEventData landPress = SlotDown(slotA);
             bound["keyClimb"] = product.Command(a, "ascend");
             yield return Seconds(1.5f);
@@ -296,9 +297,9 @@ namespace KingmakerFlight.RuntimeHarness
             bound["groundedAfterFresh"] = LandedUnit(a);
             bound["wingsStillOn"] = wingsA.IsOn;
             Check("toolbar: a held press is bound to what it showed: a takeoff press released after a key took A off did not land; a landing press released after a key climb did not land; a fresh press landed",
-                (bool)bound["groundedBefore"] && takeoffPress != null && takeoffReleased && Near((float?)bound["heightAfterKey"], 3f) && Near((float?)bound["heightAfterTakeoffRelease"], 3f)
+                (bool)bound["groundedBefore"] && takeoffPress != null && takeoffReleased && Near((float?)bound["heightAfterKey"], 0.5f) && Near((float?)bound["heightAfterTakeoffRelease"], 0.5f)
                 && (int)bound["refusalsAfterFirst"] == 1 && ((string)bound["takeoffPressOutcome"] ?? "").Contains("HeldActionChanged")
-                && landPress != null && landReleased && Near((float?)bound["heightAfterClimb"], 4f) && Near((float?)bound["heightAfterLandRelease"], 4f)
+                && landPress != null && landReleased && Near((float?)bound["heightAfterClimb"], 1.5f) && Near((float?)bound["heightAfterLandRelease"], 1.5f)
                 && (int)bound["refusals"] == 2 && ((string)bound["landPressOutcome"] ?? "").Contains("HeldActionChanged")
                 && (int)bound["moveOrders"] == 0 && (float)bound["moved"] < 0.05f && (int)bound["freshLand"]["handled"] == 1 && (bool)bound["groundedAfterFresh"] && (bool)bound["wingsStillOn"], bound);
 
@@ -398,17 +399,30 @@ namespace KingmakerFlight.RuntimeHarness
             yield return null;
             hoverPaid["drawn"] = product.WingsLastDrawnFrame > hoverPaidFrame ? product.WingsLastDrawnHint : null;
             Unhover(slotA);
-            string expectedTakeoffCost = "Costs " + FeetText(3f) + " of movement; " + FeetText(before * speed) + " left this turn.";
+            string expectedTakeoffCost = "Costs " + FeetText(PlayerTakeoffAltitude) + " of movement; " + FeetText(before * speed) + " left this turn.";
             hoverPaid["expected"] = expectedTakeoffCost;
             combat["takeoffHover"] = hoverPaid;
             yield return ClickSlot(a, slotA, combat, "takeoff");
             yield return Seconds(2.5f);
             float after = turn.GetRemainingTime();
             combat["takeoffSpentSeconds"] = before - after;
-            combat["takeoffExpectedSeconds"] = 3f / speed;
+            combat["takeoffExpectedSeconds"] = PlayerTakeoffAltitude / speed;
             combat["altitude"] = product.OwnedAltitude(a);
-            Check("toolbar combat: the Wings icon showed the takeoff's cost, took A off to 3.0 m and spent exactly the quoted movement",
-                ((string)hoverPaid["drawn"] ?? "").Contains("take off to 3.0 m") && ((string)hoverPaid["drawn"] ?? "").Contains(expectedTakeoffCost) && Near(product.OwnedAltitude(a), 3f) && Near(before - after, 3f / speed, 0.01f), combat);
+            Check("toolbar combat: the Wings icon showed the takeoff's cost, took A off to 0.5 m and spent exactly the quoted movement",
+                ((string)hoverPaid["drawn"] ?? "").Contains("take off to 0.5 m") && ((string)hoverPaid["drawn"] ?? "").Contains(expectedTakeoffCost) && Near(product.OwnedAltitude(a), PlayerTakeoffAltitude)
+                && Near(before - after, PlayerTakeoffAltitude / speed, 0.01f), combat);
+
+            // The landing stages below keep their height: a landing from 3.0 m that less than 3 m of movement cannot pay,
+            // and its exact cost on a fresh turn. A is brought there by an explicit altitude, charged its 2.5 m like any
+            // climb on A's own turn (the turn's movement left is read before and after it).
+            var climbTo3 = new JObject();
+            combat["climbTo3"] = climbTo3;
+            float climbBefore = turn.GetRemainingTime();
+            yield return ClimbToStageAltitude(a, climbTo3);
+            climbTo3["spentSeconds"] = climbBefore - turn.GetRemainingTime();
+            climbTo3["expectedSeconds"] = (StageAltitude - PlayerTakeoffAltitude) / speed;
+            Check("toolbar combat: from the 0.5 m takeoff an explicit altitude brought A to 3.0 m for the landing stages, charged its 2.5 m",
+                ClimbedToStageAltitude(climbTo3) && Near(climbBefore - turn.GetRemainingTime(), (StageAltitude - PlayerTakeoffAltitude) / speed, 0.01f), climbTo3);
 
             // Walk until less than 3 m of movement is left, then try to land.
             var walks = new JArray();

@@ -18,6 +18,70 @@ namespace KingmakerFlight.Tests
             Assert.True(MovementChecks.PaidStep(Paid(3f, null, 1f), 3f, null, 0.0f, 1f, 1f), "landing 3 -> 0 m charged 1 s");
         }
 
+        public static void TheMinimumHeightTakeoffAndItsLandingAreJudgedAtHalfAMetre()
+        {
+            // s02-movement's steps under the minimum-height takeoff, at 3 m/s: 0 -> 0.5 m, 0.5 -> 1.5 m, 1.5 -> 0.5 m, landing.
+            const float half = 0.5f / 3f, one = 1f / 3f;
+            Assert.True(MovementChecks.PaidStep(Paid(null, 0.5f, half), null, 0.5f, 0.5f, half, half), "takeoff 0 -> 0.5 m charged 0.5 m");
+            Assert.True(MovementChecks.PaidStep(Paid(0.5f, 1.5f, one), 0.5f, 1.5f, 1.5f, one, one), "climb 0.5 -> 1.5 m charged 1 m");
+            Assert.True(MovementChecks.PaidStep(Paid(1.5f, 0.5f, one), 1.5f, 0.5f, 0.5f, one, one), "descend 1.5 -> 0.5 m charged 1 m");
+            Assert.True(MovementChecks.PaidStep(Paid(0.5f, null, half), 0.5f, null, 0.0f, half, half), "landing 0.5 -> 0 m charged 0.5 m");
+            // The old default is not the new one: a takeoff to 3 m, or one charged 3 m, is not the 0.5 m takeoff.
+            Assert.True(!MovementChecks.PaidStep(Paid(null, 3f, 1f), null, 0.5f, 3.0f, 1f, half), "a takeoff that went to 3 m");
+            Assert.True(!MovementChecks.PaidStep(Paid(null, 0.5f, 1f), null, 0.5f, 0.5f, 1f, half), "a 0.5 m takeoff charged 3 m by the product and the engine");
+            Assert.True(!MovementChecks.PaidStep(Paid(null, 0.5f, half), null, 0.5f, 0.5f, 1f, half), "the engine debited 3 m");
+            Assert.True(!MovementChecks.PaidStep(Paid(null, 0.5f, half), null, 0.5f, 3.0f, half, half), "reported at 0.5 m but measured at 3 m");
+            Assert.True(!MovementChecks.PaidStep(Paid(0.5f, null, 1f), 0.5f, null, 0.0f, 1f, half), "a landing from 0.5 m charged 3 m");
+        }
+
+        private static CommandOutcome RefusedTakeoff() => new CommandOutcome
+        {
+            Action = "takeoff", Accepted = false, Refusal = "not enough movement left: 1.6 ft of altitude needs 1.6 ft of movement, 0.8 ft left",
+            AltitudeBefore = null, AltitudeAfter = null, SpentSeconds = 0f, Mode = "TurnBased",
+        };
+
+        public static void AnUnaffordableTakeoffMustChangeNothingAtAll()
+        {
+            // 0.25 m left of the 0.5 m the takeoff costs; budget 0.082 s and cooldown 5.918 s, both unchanged; carrier 0, on
+            // its surface, nothing owned, no carrier write.
+            Assert.True(MovementChecks.RefusedWhileGrounded(RefusedTakeoff(), "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.01f, null, 0, 0), "refused atomically on the ground");
+
+            CommandOutcome accepted = RefusedTakeoff();
+            accepted.Accepted = true;
+            accepted.Refusal = null;
+            Assert.True(!MovementChecks.RefusedWhileGrounded(accepted, "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.01f, null, 0, 0), "an accepted takeoff");
+            CommandOutcome otherReason = RefusedTakeoff();
+            otherReason.Refusal = "in turn-based combat, altitude changes only on this character's own turn";
+            Assert.True(!MovementChecks.RefusedWhileGrounded(otherReason, "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.01f, null, 0, 0), "refused for another reason");
+            CommandOutcome outOfCombat = RefusedTakeoff();
+            outOfCombat.Mode = "OutOfCombat";
+            Assert.True(!MovementChecks.RefusedWhileGrounded(outOfCombat, "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.01f, null, 0, 0), "not decided in turn-based combat");
+            CommandOutcome airborne = RefusedTakeoff();
+            airborne.AltitudeBefore = 0.5f;
+            airborne.AltitudeAfter = 0.5f;
+            Assert.True(!MovementChecks.RefusedWhileGrounded(airborne, "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.01f, null, 0, 0), "an airborne refusal is not the grounded case");
+            CommandOutcome raised = RefusedTakeoff();
+            raised.AltitudeAfter = 0.5f;
+            Assert.True(!MovementChecks.RefusedWhileGrounded(raised, "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.01f, null, 0, 0), "reported refused but airborne afterwards");
+            CommandOutcome charged = RefusedTakeoff();
+            charged.SpentSeconds = 0.05f;
+            Assert.True(!MovementChecks.RefusedWhileGrounded(charged, "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.01f, null, 0, 0), "the product charged something");
+
+            Assert.True(!MovementChecks.RefusedWhileGrounded(RefusedTakeoff(), "not enough movement", 0.5f, 0.5f, 0.164f, 0.164f, 5.836f, 5.836f, 0f, 0.01f, null, 0, 0), "the movement left covered the takeoff: not the rule's refusal");
+            Assert.True(!MovementChecks.RefusedWhileGrounded(RefusedTakeoff(), "not enough movement", 0.5f, null, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.01f, null, 0, 0), "the movement left not measured");
+            Assert.True(!MovementChecks.RefusedWhileGrounded(RefusedTakeoff(), "not enough movement", 0.5f, 0.25f, 0.082f, 0.05f, 5.918f, 5.918f, 0f, 0.01f, null, 0, 0), "the turn's movement left changed");
+            Assert.True(!MovementChecks.RefusedWhileGrounded(RefusedTakeoff(), "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.95f, 0f, 0.01f, null, 0, 0), "the engine's move cooldown changed");
+            Assert.True(!MovementChecks.RefusedWhileGrounded(RefusedTakeoff(), "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, null, null, 0f, 0.01f, null, 0, 0), "the cooldown not measured");
+            Assert.True(!MovementChecks.RefusedWhileGrounded(RefusedTakeoff(), "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0.5f, 0.01f, null, 0, 0), "the carrier was written");
+            Assert.True(!MovementChecks.RefusedWhileGrounded(RefusedTakeoff(), "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.5f, null, 0, 0), "the entity was off its surface");
+            Assert.True(!MovementChecks.RefusedWhileGrounded(RefusedTakeoff(), "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, null, null, 0, 0), "the entity's height not measured");
+            Assert.True(!MovementChecks.RefusedWhileGrounded(RefusedTakeoff(), "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.01f, 0.5f, 0, 0), "the product owned an altitude");
+            Assert.True(!MovementChecks.RefusedWhileGrounded(RefusedTakeoff(), "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.01f, null, 1, 0), "a product record was left");
+            Assert.True(!MovementChecks.RefusedWhileGrounded(RefusedTakeoff(), "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.01f, null, null, 0), "the product's records not read");
+            Assert.True(!MovementChecks.RefusedWhileGrounded(RefusedTakeoff(), "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.01f, null, 0, 2), "the carrier's setter was called (written and restored)");
+            Assert.True(!MovementChecks.RefusedWhileGrounded(null, "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.01f, null, 0, 0), "no outcome");
+        }
+
         public static void AStepMustMatchItsAltitudesMeasurementAndBothDebits()
         {
             Assert.True(!MovementChecks.PaidStep(Paid(3f, 4f, 0.33f), 3f, 5f, 4f, 0.33f, 0.33f), "wrong altitude after");

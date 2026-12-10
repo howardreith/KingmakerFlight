@@ -1796,10 +1796,11 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'product ground-hazard guard ready' = 1; 'movement setup: kobold enemies spawned' = 1
         'movement setup: native turn-based combat started with the flyer grounded' = 1
-        'movement: takeoff to 3 m in combat spends 3 m of movement' = 1; 'movement: climbing 1 m spends 1 m of movement' = 1
+        'movement: a takeoff the remaining movement does not cover (less than 0.5 m left) is refused on the ground' = 1
+        'movement: takeoff to 0.5 m in combat spends 0.5 m of movement' = 1; 'movement: climbing 1 m spends 1 m of movement' = 1
         'movement: descending 1 m spends 1 m of movement' = 1; 'movement: a climb the remaining movement does not cover is refused while airborne' = 1
         'movement: a climb on another unit''s turn is refused while airborne' = 1
-        'movement: an ordinary landing on a fresh own turn spends 3 m of movement' = 1
+        'movement: an ordinary landing on a fresh own turn spends 0.5 m of movement' = 1
         'hazard: the pinned Grease area holds the grounded ally and excludes the airborne flyer' = 1
         'hazard: after the ordinary landing the flyer is inside the hazard' = 1
     }
@@ -1861,7 +1862,8 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'ui panel: hidden for the selected flyer before it has Wings' = 1
         'ui panel: discovered: with Wings on, the panel shows the selected flyer, says it can fly and offers Take off' = 1
-        'ui panel: Take off planned a takeoff to 3.0 m, free out of combat, and changed nothing' = 1; 'ui panel: Confirm took off to the planned 3.0 m' = 1
+        'ui panel: Take off planned a takeoff to 0.5 m, free out of combat, and changed nothing' = 1; 'ui panel: Confirm took off to the planned 0.5 m' = 1
+        'ui panel: from the 0.5 m takeoff an explicit altitude brought the flyer to 3.0 m for the later stages' = 1
         'ui panel: Cancel discarded a planned climb to 5.0 m and changed nothing' = 1
         'ui panel: a Land press held while the selection changed to another flyer landed neither flyer' = 1
         'ui panel combat setup: native turn-based combat on the flyer''s turn, at 3.0 m' = 1
@@ -1879,7 +1881,8 @@ $script:RequiredChecks = @{
         'gamepad setup: the game is in gamepad mode with its gameplay input layers loaded' = 1
         'gamepad: in the game''s gamepad mode the panel shows the selected flyer with its Wings and names the open button' = 1
         'gamepad: holding the open button opened flight mode, which took the game''s input' = 1
-        'gamepad: D-pad up planned a free takeoff to 3.0 m and Confirm took off to it' = 1
+        'gamepad: D-pad up planned a free takeoff to 0.5 m and Confirm took off to it' = 1
+        'gamepad: from the 0.5 m takeoff an explicit altitude brought the flyer to 3.0 m for the later stages' = 1
         'gamepad: Decline cancelled a planned climb, changed nothing, and kept flight mode open' = 1
         'gamepad: Decline with nothing planned closed flight mode and every button is the game''s again' = 1
         'gamepad: closing flight mode while the open button is still held keeps Flight''s layer' = 1
@@ -1947,10 +1950,10 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'toolbar setup: A and B have their Wings icon on the action bar; granting and redrawing took nobody off; the stack is the one the launcher staged' = 1
-        'toolbar: grounded with Wings on, A''s icon is unlit and hovering it offers Take off to 3.0 m' = 1
-        'toolbar: a click on A''s Wings icon took A off to 3.0 m and lit the icon' = 1
+        'toolbar: grounded with Wings on, A''s icon is unlit and hovering it offers Take off to 0.5 m' = 1
+        'toolbar: a click on A''s Wings icon took A off to 0.5 m and lit the icon' = 1
         'toolbar: the next click landed A, the icon is unlit, and the Wings are still on' = 1
-        'toolbar: with the Wings off, one click turned them on and took A off to 3.0 m' = 1
+        'toolbar: with the Wings off, one click turned them on and took A off to 0.5 m' = 1
         'toolbar: B''s own Wings icon took B off and landed it while A stayed grounded' = 1
         'toolbar: a press on A''s Wings icon held while the selection changed to B ordered nobody' = 1
         'toolbar: a press on another of A''s abilities held while the selection changed to B''s Wings in that position ordered nobody' = 1
@@ -1958,7 +1961,8 @@ $script:RequiredChecks = @{
         'toolbar combat: a press that showed a refused landing did not land when the refusal cleared while the button was held' = 1
         'toolbar: a press on A''s Wings icon whose button was given another of A''s abilities while held triggered nothing' = 1
         'toolbar combat setup: native turn-based combat on A''s turn, A grounded' = 1
-        'toolbar combat: the Wings icon showed the takeoff''s cost, took A off to 3.0 m and spent exactly the quoted movement' = 1
+        'toolbar combat: the Wings icon showed the takeoff''s cost, took A off to 0.5 m and spent exactly the quoted movement' = 1
+        'toolbar combat: from the 0.5 m takeoff an explicit altitude brought A to 3.0 m for the landing stages' = 1
         'toolbar combat: with too little movement the Wings icon refused the landing with its reason' = 1
         'toolbar combat: on a fresh turn the Wings icon landed A and spent exactly the quoted movement' = 1
         'toolbar: every click was the game''s UGUI event sequence on the slot''s own button' = 1
@@ -1966,13 +1970,13 @@ $script:RequiredChecks = @{
     's05-source-stack' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'stack setup: A and B each have active Wings the product recognizes, the developer override off, on the stack the launcher staged' = 1
-        'stack: A took off to 3 m on its Wings through the controls'' command' = 1
+        'stack: A took off to 0.5 m on its Wings through the controls'' command' = 1
         'airborne move: a native move order travelled at the carrier height' = 1
-        'stack: B took off and landed on its own while A stayed at 3 m' = 1
+        'stack: B took off and landed on its own while A stayed at 0.5 m' = 1
         'stack: an unrelated Wings buff does not start flight' = 1
         'stack: B''s own Wings, suppressed by the game, do not start flight' = 1
-        'stack: losing A''s Wings landed A alone, and B stayed at 3 m' = 1
-        'stack: Grease membership holds grounded B and not A at 3 m, and holds A once it lands' = 1
+        'stack: losing A''s Wings landed A alone, and B stayed at 0.5 m' = 1
+        'stack: Grease membership holds grounded B and not A at 0.5 m, and holds A once it lands' = 1
         'stack: the Wings AC bonus against a melee attacker without Wings applies once' = 1
         'stack: after the scenario both characters are grounded, their views on the ground, and nothing is held' = 1
     }
@@ -2008,10 +2012,11 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'product ground-hazard guard ready' = 1; 'movement setup: kobold enemies spawned' = 1
         'movement setup: native turn-based combat started with the flyer grounded' = 1
-        'movement: takeoff to 3 m in combat spends 3 m of movement' = 1; 'movement: climbing 1 m spends 1 m of movement' = 1
+        'movement: a takeoff the remaining movement does not cover (less than 0.5 m left) is refused on the ground' = 1
+        'movement: takeoff to 0.5 m in combat spends 0.5 m of movement' = 1; 'movement: climbing 1 m spends 1 m of movement' = 1
         'movement: descending 1 m spends 1 m of movement' = 1; 'movement: a climb the remaining movement does not cover is refused while airborne' = 1
         'movement: a climb on another unit''s turn is refused while airborne' = 1
-        'movement: an ordinary landing on a fresh own turn spends 3 m of movement' = 1
+        'movement: an ordinary landing on a fresh own turn spends 0.5 m of movement' = 1
         'hazard: the pinned Grease area holds the grounded ally and excludes the airborne flyer' = 1
         'hazard: after the ordinary landing the flyer is inside the hazard' = 1
     }
@@ -2032,7 +2037,8 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1
         'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'controls setup: only the flyer is selected' = 1
         'controls baseline: flyer is grounded' = 1; 'controls: ascend #1' = 1; 'controls: ascend #2' = 1; 'controls: descend #3' = 1
-        'api controls: ascend then descend' = 1; 'readout: the selected flyer' = 1; 'airborne move:' = 1; 'controls: descent stops at the 0.5 m minimum' = 1
+        'api controls: ascend then descend' = 1; 'readout: the selected flyer' = 1
+        'controls: from the 0.5 m takeoff height an explicit altitude brought the flyer to 3.0 m' = 1; 'airborne move:' = 1; 'controls: descent stops at the 0.5 m minimum' = 1
         'controls: land restored the ground' = 1; 'grounded move (after-landing)' = 1
     }
 }

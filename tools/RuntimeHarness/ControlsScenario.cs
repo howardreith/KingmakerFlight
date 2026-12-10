@@ -13,16 +13,29 @@ using UnityEngine;
 namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
-    /// S01-B native scenario ("s01b-controls"): the player's flight controls on the selected character. Takeoff and
-    /// altitude steps through the product's keys (window messages posted to the game's own window while it holds the
-    /// foreground; recorded not_run otherwise) and through the same control path called directly (API-driven); the
-    /// altitude readout; a short native move order while airborne, measured on every frame against the carrier height and
-    /// the sampled ground; the minimum-altitude refusal; landing by key (or API) and an ordinary grounded move afterwards.
-    /// The common teardown lands the unit through the product on every outcome.
+    /// S01-B native scenario ("s01b-controls"): the player's flight controls on the selected character. Takeoff (to the
+    /// minimum airborne height, 0.5 m) and altitude steps (1.5 m, back to 0.5 m) through the product's keys (window
+    /// messages posted to the game's own window while it holds the foreground; recorded not_run otherwise) and through the
+    /// same control path called directly (API-driven); the altitude readout; then, from 3.0 m (an explicit altitude, so
+    /// the later stages keep their heights): a short native move order while airborne, measured on every frame against the
+    /// carrier height and the sampled ground; the minimum-altitude refusal; landing by key (or API) and an ordinary
+    /// grounded move afterwards. The common teardown lands the unit through the product on every outcome.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
         private const float KeyWait = 1.5f;
+
+        /// <summary>
+        /// The height the player's ordinary takeoff must reach (the Wings icon, PageUp, the panel's Take off, the gamepad):
+        /// the minimum supported airborne height. Stated here, not read from the product, so every scenario asserts it.
+        /// </summary>
+        private const float PlayerTakeoffAltitude = 0.5f;
+
+        /// <summary>The player's altitude step, stated here for the same reason.</summary>
+        private const float PlayerAltitudeStep = 1f;
+
+        /// <summary>The height the stages built before the minimum-height takeoff keep being measured at.</summary>
+        private const float StageAltitude = 3f;
 
         private static bool Near(float? a, float b, float tolerance) => a.HasValue && Math.Abs(a.Value - b) <= tolerance;
 
@@ -85,6 +98,26 @@ namespace KingmakerFlight.RuntimeHarness
             return ScenarioChecks.Grounded(F(o["flyHeight"]), F(o["entityAboveSurface"])) && product.OwnedCount == 0;
         }
 
+        /// <summary>
+        /// For a stage that was built at 3.0 m and keeps its checks: the unit, just taken off by the player's ordinary
+        /// takeoff, is first measured at the takeoff height (0.5 m), then brought to 3.0 m by an explicit altitude through
+        /// the product's public call (a developer altitude, not a player control: free out of combat, charged its 2.5 m on
+        /// the unit's own turn in turn-based combat), and measured there. All three observations are recorded in
+        /// <paramref name="into"/>; <see cref="ClimbedToStageAltitude"/> reads them.
+        /// </summary>
+        private IEnumerator ClimbToStageAltitude(UnitEntityData unit, JObject into, float wait = 1.5f)
+        {
+            into["measuredAtTakeoffHeight"] = ReachedStep(unit, PlayerTakeoffAltitude);
+            string refusal = product.TrySetAltitude(unit, StageAltitude);
+            into["climbTo3"] = refusal ?? "ok";
+            yield return Seconds(wait);
+            into["measuredAt3"] = ReachedStep(unit, StageAltitude);
+        }
+
+        /// <summary>Whether <see cref="ClimbToStageAltitude"/> measured the 0.5 m takeoff, was accepted, and measured 3.0 m.</summary>
+        private static bool ClimbedToStageAltitude(JObject into) =>
+            into != null && (bool?)into["measuredAtTakeoffHeight"] == true && (string)into["climbTo3"] == "ok" && (bool?)into["measuredAt3"] == true;
+
         private IEnumerator Controls(UnitEntityData unit, UnitEntityData ally)
         {
             // Keys are window messages to the game's own window, sent only while it holds the foreground; the foreground is
@@ -118,8 +151,9 @@ namespace KingmakerFlight.RuntimeHarness
             var keySteps = new JArray();
             var sequence = new ControlSequence(foreground);
 
-            // Takeoff, climb, descend: by key when possible, otherwise through the same control path directly.
-            float[] expected = { 3f, 4f, 3f };
+            // Takeoff, climb, descend: by key when possible, otherwise through the same control path directly. The takeoff
+            // reaches the minimum airborne height; the climb is one step above it.
+            float[] expected = { PlayerTakeoffAltitude, PlayerTakeoffAltitude + PlayerAltitudeStep, PlayerTakeoffAltitude };
             string[] commands = { "ascend", "ascend", "descend" };
             byte[] keys = { NativeKeyboard.PageUp, NativeKeyboard.PageUp, NativeKeyboard.PageDown };
             for (int i = 0; i < commands.Length; i++)
@@ -160,14 +194,25 @@ namespace KingmakerFlight.RuntimeHarness
             string apiDown = product.Command(unit, "descend");
             yield return Seconds(1f);
             JObject afterApiDown = NativeProbe.Unit(unit, product);
-            Check("api controls: ascend then descend step the altitude 4 m then 3 m", Near(F(afterApiUp["entityAboveSurface"]), 4f, 0.05f) && Near(F(afterApiDown["entityAboveSurface"]), 3f, 0.05f)
-                && Near(F(afterApiDown["productOwnedAltitude"]), 3f), new JObject { ["ascend"] = apiUp, ["descend"] = apiDown, ["afterAscend"] = afterApiUp, ["afterDescend"] = afterApiDown });
+            Check("api controls: ascend then descend step the altitude 1.5 m then 0.5 m", Near(F(afterApiUp["entityAboveSurface"]), 1.5f, 0.05f) && Near(F(afterApiUp["productOwnedAltitude"]), 1.5f)
+                && Near(F(afterApiDown["entityAboveSurface"]), 0.5f, 0.05f) && Near(F(afterApiDown["productOwnedAltitude"]), 0.5f),
+                new JObject { ["ascend"] = apiUp, ["descend"] = apiDown, ["afterAscend"] = afterApiUp, ["afterDescend"] = afterApiDown });
 
             // The altitude readout the product draws for the selected flyer.
             yield return Seconds(0.5f);
             string[] readout = product.ReadoutLines();
-            Check("readout: the selected flyer's altitude is shown (3.0 m)", readout.Any(l => l.StartsWith(unit.CharacterName + " flying at 3.0 m", StringComparison.Ordinal)), new JArray(readout));
+            Check("readout: the selected flyer's altitude is shown (0.5 m)", readout.Any(l => l.StartsWith(unit.CharacterName + " flying at 0.5 m", StringComparison.Ordinal)), new JArray(readout));
             yield return Shot("b03-readout");
+
+            // The two stages below keep their heights: the move at 3 m, and a descent whose last step is cut short at the
+            // minimum (3, 2, 1, then 0.5), which the takeoff height's own ladder (1.5, then 0.5) would never show. The flyer
+            // is brought to 3 m by an explicit altitude, free out of combat.
+            WriterTrace.Stage("controls-climb-to-3");
+            var climbTo3 = new JObject();
+            yield return ClimbToStageAltitude(unit, climbTo3, 1f);
+            climbTo3["flyer"] = NativeProbe.Unit(unit, product);
+            stages.Add(new JObject { ["label"] = "controls-climb-to-3", ["climb"] = climbTo3 });
+            Check("controls: from the 0.5 m takeoff height an explicit altitude brought the flyer to 3.0 m for the move and minimum stages", ClimbedToStageAltitude(climbTo3), climbTo3);
 
             // A short native move order while airborne.
             WriterTrace.Stage("airborne-move");

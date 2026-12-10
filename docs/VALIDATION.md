@@ -161,11 +161,12 @@ identity, restoration) into the gate log.
   unload, the pending landing finished on the product's host, a second callback returned true and the product ended
   inactive with its host stopped, the unit grounded and released. The full two-callback unload in `s01a-elevation`
   remains its control.
-- **`s01b-controls` (PR B):** the player's controls on the selected flyer. PageUp (takeoff to 3 m, climb to 4 m),
-  PageDown (back to 3 m) and End (land) are window messages (`WM_KEYDOWN`/`WM_KEYUP` with the extended-key flag posted
-  to the game's own window; not operating-system input) under one per-press rule: a complete key-down/key-up pair to
-  the game's window and process, the foreground observed at dispatch (checked, and requested from the game's own
-  window only, before each press; a press is withheld without it), exactly one handling by the product's controls, and
+- **`s01b-controls` (PR B):** the player's controls on the selected flyer. PageUp (takeoff to 0.5 m, the minimum
+  airborne height; climb to 1.5 m), PageDown (back to 0.5 m) and End (land) are window messages
+  (`WM_KEYDOWN`/`WM_KEYUP` with the extended-key flag posted to the game's own window; not operating-system input)
+  under one per-press rule: a complete key-down/key-up pair to the game's window and process, the foreground observed
+  at dispatch (checked, and requested from the game's own window only, before each press; a press is withheld without
+  it), exactly one handling by the product's controls, and
   the expected state measured afterwards (each altitude step: carrier, entity above its surface, owned altitude, view
   on entity; End: carrier 0, entity on its surface, nothing owned). Once a press does not pass, no further key is sent
   and the sequence finishes through the API-driven control path (`FlightApi.Command`), labelled `api`. The route
@@ -176,11 +177,13 @@ identity, restoration) into the gate log.
   is decided after End: `pass` only when all four presses passed, `not_run` only when no key event was dispatched at
   all (every command then ran through the API, and the verdict refuses a `not_run` record with a step that did not),
   otherwise `fail` (a partial or mixed sequence, such as three passes and a withheld End, never passes); the verdict
-  re-checks the persisted per-press fields. Then the API path alone (ascend, descend), the altitude readout's drawn
-  line, a short native move order while airborne sampled on every frame (height above the ground under the entity
-  within 0.15 m of the carrier height, carrier unchanged, owned throughout, stopped near its target), descent to the
-  0.5 m minimum and the refusal below it, landing and a grounded move afterwards; stills `b01-before` ... `b05-landed`
-  are required. Combat restriction and non-party refusal are offline-tested only.
+  re-checks the persisted per-press fields. Then the API path alone (ascend to 1.5 m, descend to 0.5 m) and the
+  altitude readout's drawn line. The remaining stages keep the heights they were built at: the flyer is brought to 3 m
+  by an explicit altitude (measured at 0.5 m before and at 3 m after), then a short native move order while airborne
+  sampled on every frame (height above the ground under the entity within 0.15 m of the carrier height, carrier
+  unchanged, owned throughout, stopped near its target), descent to the 0.5 m minimum (3, 2, 1, then the last step cut
+  short) and the refusal below it, landing and a grounded move afterwards; stills `b01-before` ... `b05-landed` are
+  required. Combat restriction and non-party refusal are offline-tested only.
 - **S02 encounter scenarios** (Sprint 2, native turn-based combat). `s02-survey` is read-only: it records the
   loaded area and how open it is around the party, the turn-based setting, the party's weapons and speeds, and the
   identities of the candidate enemy and ground-hazard blueprints. `s02-reach` spawns a kobold melee warrior 1.2 m from
@@ -197,15 +200,29 @@ identity, restoration) into the gate log.
 
   `s02-movement` judges every altitude command by the product's structured outcome (accepted, altitudes before and
   after, movement charged) and by the engine's own debit of the turn's remaining movement.
-  - On the flyer's first turn: takeoff 0 to 3 m, climb 3 to 4 m and descend 4 to 3 m, each measured and charged its
-    metres. Then an unaffordable climb at 3 m is refused with nothing charged or changed.
-  - On another unit's turn, with the flyer airborne: a climb is refused with altitude and budget unchanged. Grease,
-    the pinned area blueprint, is spawned between the airborne flyer and the grounded ally: the ally must be inside and
-    the flyer excluded. Saving throws caused by the hazard are recorded but not required (membership is the claim).
-  - On the flyer's next turn: an ordinary landing is charged 3 m and leaves it grounded and released, and inside the
+  - On the flyer's first turn, still on the ground: with less than the takeoff's 0.5 m of movement left (a test-only
+    adjustment of the engine's budget field, undone in the same frame), the ordinary takeoff is refused atomically:
+    nothing charged, the turn's movement and the engine's move cooldown unchanged, the carrier 0, nothing owned and no
+    carrier write. Then takeoff 0 to 0.5 m (the minimum airborne height), climb 0.5 to 1.5 m and descend 1.5 to 0.5 m,
+    each measured and charged its metres. Then an unaffordable climb at 0.5 m is refused with nothing charged or
+    changed.
+  - On another unit's turn, with the flyer airborne at 0.5 m: a climb is refused with altitude and budget unchanged.
+    Grease, the pinned area blueprint, is spawned between the airborne flyer and the grounded ally: the ally must be
+    inside and the flyer excluded (membership follows Flight's airborne state, not the altitude). Saving throws caused
+    by the hazard are recorded but not required (membership is the claim).
+  - On the flyer's next turn: an ordinary landing is charged 0.5 m and leaves it grounded and released, and inside the
     hazard.
 
   The encounter (enemies, raised hit points, the turn-based setting, the hazard) is removed at teardown.
+- **Takeoff height in the earlier scenarios (Sprint 06).** The player's ordinary takeoff (the Wings icon, PageUp, the
+  panel's Take off, the gamepad's D-pad up) goes to the minimum airborne height, 0.5 m, and every scenario that takes
+  off that way asserts it there, with its cost: free out of combat, 0.5 m of movement in turn-based combat. Stages
+  that were built at 3 m keep their checks: once the takeoff is measured at 0.5 m, the flyer is brought to 3 m by an
+  explicit altitude through the product's public call (free out of combat, charged its 2.5 m on the flyer's own turn),
+  measured there and recorded (`s01b-controls` before its airborne move, `s04-ui-panel` and `s04-gamepad` after their
+  takeoff, `s05-toolbar` in its combat stage, `s05-aim` and `s05-transition` at setup). The source scenarios
+  (`s03-source-play`, `s05-source-stack`, `s05-source-diagnose`) need no more height and run at 0.5 m throughout.
+  Scenarios that take off with an explicit altitude (`s01a-*`, `s02-reach`, `s02-encounter`) are unchanged.
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.

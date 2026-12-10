@@ -17,7 +17,8 @@ namespace KingmakerFlight.RuntimeHarness
     /// S05-3 native scenario ("s05-aim", run as "s05-aim-open" in the qualified open area): choosing a destination and a
     /// height with the mouse gesture. Input tier: injected gesture reads (the product's own per-frame read of Shift, the
     /// pointer, the left button and Escape, replaced by the harness for each frame, with the world point under the pointer
-    /// given as the game's pointer would give it); no physical mouse. A (Red Draconic Wings) takes off through the controls.
+    /// given as the game's pointer would give it); no physical mouse. A (Red Draconic Wings) takes off through the controls
+    /// (to the minimum airborne height, 0.5 m) and is brought to 3.0 m by an explicit altitude, where every stage starts.
     /// Out of combat: a climb with a move (preview: the native route, the target height, free), committed by one click,
     /// arrives at the previewed point and height; a move with a descent; a vertical-only change above A's own ground point;
     /// releasing Shift and pressing Escape discard the preview with nothing changed; a move interrupted after it starts skips
@@ -45,11 +46,14 @@ namespace KingmakerFlight.RuntimeHarness
             CommandOutcome takeoff = Outcome(a, "ascend", record, "takeoff");
             StartInjector();
             yield return Seconds(2.5f);
-            var setup = new JObject { ["aimReady"] = product.AimReady, ["aimStatus"] = product.AimStatus, ["takeoff"] = record["takeoff"], ["measuredAt3"] = ReachedStep(a, 3f) };
+            // Every stage of this scenario was built from 3.0 m: once the controls' takeoff is measured at 0.5 m, A is
+            // brought there by an explicit altitude (free out of combat).
+            var setup = new JObject { ["aimReady"] = product.AimReady, ["aimStatus"] = product.AimStatus, ["takeoff"] = record["takeoff"] };
+            yield return ClimbToStageAltitude(a, setup);
             setup["expectedGraph"] = ExpectedGraph(setup);
             record["setup"] = setup;
             Check("aim setup: the mouse aim is installed and A is airborne at 3.0 m on its Wings, on the stack the launcher staged",
-                product.AimReady && takeoff != null && takeoff.Accepted && (bool)setup["measuredAt3"] && (string)setup["expectedGraph"] != null, setup);
+                product.AimReady && takeoff != null && takeoff.Accepted && ClimbedToStageAltitude(setup) && (string)setup["expectedGraph"] != null, setup);
             if (!(bool)setup["measuredAt3"]) yield break;
 
             Vector3 forward = a.View.transform.forward;

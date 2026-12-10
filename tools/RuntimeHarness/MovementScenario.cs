@@ -22,15 +22,19 @@ namespace KingmakerFlight.RuntimeHarness
     /// Every altitude command goes through the product's controls path, the same command the keys issue, and is judged
     /// by its structured outcome together with the engine's own movement budget.
     /// <list type="number">
-    /// <item>On the flyer's first turn: take off (0 to 3 m), climb (3 to 4 m) and descend (4 to 3 m). Each must be
-    /// accepted, measured at its height, and charged exactly its metres of movement, both by the product's report and by
-    /// the engine's debit of the turn's remaining movement. Then, with less movement left than one step needs, a climb
-    /// while airborne at 3 m is refused, with nothing charged and nothing changed.</item>
-    /// <item>On another unit's turn, with the flyer still airborne at 3 m: a climb is refused, with the flyer's altitude and
-    /// movement budget unchanged. Grease (the installed area blueprint the product names) is spawned centred between
-    /// the airborne flyer and the grounded ally, both within its radius. The ally must be inside and the flyer excluded.
+    /// <item>On the flyer's first turn, still on the ground: with less movement left than the takeoff's 0.5 m, the
+    /// ordinary takeoff is refused atomically (nothing charged, the carrier 0, nothing owned, the turn's movement and the
+    /// engine's move cooldown unchanged). Then, with the turn's movement back: take off (0 to 0.5 m, the minimum airborne
+    /// height), climb (0.5 to 1.5 m) and descend (1.5 to 0.5 m). Each must be accepted, measured at its height, and
+    /// charged exactly its metres of movement, both by the product's report and by the engine's debit of the turn's
+    /// remaining movement. Then, with less movement left than one step needs, a climb while airborne at 0.5 m is
+    /// refused, with nothing charged and nothing changed.</item>
+    /// <item>On another unit's turn, with the flyer still airborne at 0.5 m: a climb is refused, with the flyer's altitude
+    /// and movement budget unchanged. Grease (the installed area blueprint the product names) is spawned centred between
+    /// the airborne flyer and the grounded ally, both within its radius. The ally must be inside and the flyer excluded:
+    /// membership follows Flight's airborne state, not the altitude, so the takeoff height itself is where it is measured.
     /// Saving throws caused by the hazard are recorded for both.</item>
-    /// <item>On the flyer's next turn (a fresh budget): an ordinary landing by command, charged 3 m of movement and
+    /// <item>On the flyer's next turn (a fresh budget): an ordinary landing by command, charged 0.5 m of movement and
     /// grounded and released. After it the flyer is inside the hazard like the ally.</item>
     /// </list>
     /// </summary>
@@ -156,9 +160,12 @@ namespace KingmakerFlight.RuntimeHarness
                     {
                         float speed = flyer.CurrentSpeedMps;
                         steps["speedMps"] = speed;
-                        yield return PaidStep(flyer, turn, "ascend", null, 3f, speed, "takeoff", steps);
-                        yield return PaidStep(flyer, turn, "ascend", 3f, 4f, speed, "climb", steps);
-                        yield return PaidStep(flyer, turn, "descend", 4f, 3f, speed, "descend", steps);
+                        // First, still on the ground: the takeoff the movement left does not cover.
+                        yield return UnaffordableTakeoff(flyer, turn, speed, steps);
+                        const float low = PlayerTakeoffAltitude, high = PlayerTakeoffAltitude + PlayerAltitudeStep;
+                        yield return PaidStep(flyer, turn, "ascend", null, low, speed, "takeoff", steps);
+                        yield return PaidStep(flyer, turn, "ascend", low, high, speed, "climb", steps);
+                        yield return PaidStep(flyer, turn, "descend", high, low, speed, "descend", steps);
                         // Leave less movement than one step needs (a test-only adjustment of the engine's own budget field).
                         float excess = turn.GetRemainingTime() - 0.5f / speed;
                         if (excess > 0f) flyer.CombatState.Cooldown.MoveAction += excess;
@@ -182,7 +189,7 @@ namespace KingmakerFlight.RuntimeHarness
                         steps["landingEngineDebit"] = debit;
                         steps["debitWithinOneSecondAfterLanding"] = before - turn.GetRemainingTime();
                         steps["flyerProneAfterLanding"] = flyer.Descriptor.State.Prone.Active;
-                        steps["landingVerdict"] = MovementChecks.PaidStep(land, 3f, null, F(after["entityAboveSurface"]), debit, 3f / flyer.CurrentSpeedMps)
+                        steps["landingVerdict"] = MovementChecks.PaidStep(land, PlayerTakeoffAltitude, null, F(after["entityAboveSurface"]), debit, PlayerTakeoffAltitude / flyer.CurrentSpeedMps)
                             && ScenarioChecks.Grounded(F(after["flyHeight"]), F(after["entityAboveSurface"])) && product.OwnedCount == 0;
                         yield return Seconds(1.5f);
                         hazard["flyerInsideAfterLanding"] = hazardArea != null && hazardArea.UnitsInside.Contains(flyer);
@@ -205,16 +212,63 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             stages.Add(new JObject { ["label"] = "movement", ["steps"] = steps, ["hazard"] = hazard });
-            Check("movement: takeoff to 3 m in combat spends 3 m of movement (product report and engine debit)", (bool?)steps["takeoff"]?["verdict"] == true, steps["takeoff"]);
+            Check("movement: a takeoff the remaining movement does not cover (less than 0.5 m left) is refused on the ground, nothing charged or changed",
+                (bool?)steps["unaffordableTakeoff"]?["verdict"] == true, steps["unaffordableTakeoff"]);
+            Check("movement: takeoff to 0.5 m in combat spends 0.5 m of movement (product report and engine debit)", (bool?)steps["takeoff"]?["verdict"] == true, steps["takeoff"]);
             Check("movement: climbing 1 m spends 1 m of movement", (bool?)steps["climb"]?["verdict"] == true, steps["climb"]);
             Check("movement: descending 1 m spends 1 m of movement", (bool?)steps["descend"]?["verdict"] == true, steps["descend"]);
             Check("movement: a climb the remaining movement does not cover is refused while airborne, nothing charged or changed", (bool?)steps["unaffordableVerdict"] == true, steps["unaffordable"]);
             Check("movement: a climb on another unit's turn is refused while airborne, altitude and budget unchanged", (bool?)steps["outOfTurnVerdict"] == true, steps["outOfTurn"]);
-            Check("movement: an ordinary landing on a fresh own turn spends 3 m of movement and leaves the flyer grounded and released", (bool?)steps["landingVerdict"] == true, steps["landing"]);
+            Check("movement: an ordinary landing on a fresh own turn spends 0.5 m of movement and leaves the flyer grounded and released", (bool?)steps["landingVerdict"] == true, steps["landing"]);
             Check("hazard: the pinned Grease area holds the grounded ally and excludes the airborne flyer at the same footprint", (bool?)hazard["membershipVerdict"] == true, hazard);
             Check("hazard: after the ordinary landing the flyer is inside the hazard like the ally", (bool?)hazard["flyerInsideAfterLanding"] == true, hazard);
             // The gameplay effect is reported, not required: a save is evidence only when one was observed.
             hazard["effectVerdict"] = MovementChecks.EffectExcluded((int?)hazard["allyHazardSaves"] ?? 0, (int?)hazard["flyerHazardSavesWhileAirborne"] ?? 0);
+        }
+
+        /// <summary>
+        /// The atomic refusal of the ordinary takeoff, on the flyer's own turn while it is on the ground. The turn is left
+        /// with half of what the takeoff costs (a test-only adjustment of the engine's own budget field, as for the
+        /// unaffordable climb), the takeoff is commanded, and the product's outcome, the turn's movement left, the engine's
+        /// move cooldown, the carrier, the entity's height, the owned altitude, the product's records and its carrier
+        /// writes are all read in that same frame, before the withheld movement is given back. Nothing may have changed.
+        /// The flyer is measured on the ground again half a second later (nothing follows a refused takeoff).
+        /// </summary>
+        private IEnumerator UnaffordableTakeoff(UnitEntityData flyer, TurnController turn, float speed, JObject into)
+        {
+            var record = new JObject();
+            into["unaffordableTakeoff"] = record;
+            float full = turn.GetRemainingTime();
+            float withheld = Math.Max(0f, full - PlayerTakeoffAltitude / 2f / speed);
+            flyer.CombatState.Cooldown.MoveAction += withheld;
+            float before = turn.GetRemainingTime();
+            float cooldownBefore = flyer.CombatState.Cooldown.MoveAction;
+            int writesBefore = product.CarrierHookCalls;
+            CommandOutcome refused = Outcome(flyer, "ascend", record, "outcome");
+            float after = turn.GetRemainingTime();
+            float cooldownAfter = flyer.CombatState.Cooldown.MoveAction;
+            int writes = product.CarrierHookCalls - writesBefore;
+            JObject atRefusal = NativeProbe.Unit(flyer, product);
+            int? records = product.OwnedCount;
+            // The withheld movement goes back before anything else runs: the paid steps below start from the turn's own budget.
+            flyer.CombatState.Cooldown.MoveAction -= withheld;
+            turn.ActionsStates.UpdateMoveDistance();
+            record["takeoffMetres"] = PlayerTakeoffAltitude;
+            record["remainingBeforeAdjustment"] = full;
+            record["withheldSeconds"] = withheld;
+            record["metresLeft"] = before * speed;
+            record["budget"] = new JObject { ["before"] = before, ["after"] = after, ["moveCooldownBefore"] = cooldownBefore, ["moveCooldownAfter"] = cooldownAfter };
+            record["carrierSetterCalls"] = writes;
+            record["productRecords"] = records;
+            record["atRefusal"] = atRefusal;
+            record["remainingRestored"] = turn.GetRemainingTime();
+            yield return Seconds(0.5f);
+            JObject later = NativeProbe.Unit(flyer, product);
+            record["halfASecondLater"] = later;
+            record["verdict"] = MovementChecks.RefusedWhileGrounded(refused, "not enough movement", PlayerTakeoffAltitude, before * speed, before, after, cooldownBefore, cooldownAfter,
+                    F(atRefusal["flyHeight"]), F(atRefusal["entityAboveSurface"]), F(atRefusal["productOwnedAltitude"]), records, writes)
+                && ScenarioChecks.Grounded(F(later["flyHeight"]), F(later["entityAboveSurface"])) && !F(later["productOwnedAltitude"]).HasValue && product.OwnedCount == 0
+                && Near(turn.GetRemainingTime(), full, 0.001f);
         }
 
         /// <summary>One paid command on the flyer's own turn, judged against the expected altitudes and charge.</summary>
