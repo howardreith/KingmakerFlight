@@ -97,7 +97,11 @@ namespace KingmakerFlight.Native
             // portraits there (a column about a sixth of the screen's height wide), so in its gamepad mode the readout
             // starts to the right of them, where the flight panel also opens (run 20261210T054846Z drew the line across
             // the portraits).
-            float left = keyHints ? 12f : Mathf.Max(12f, Screen.height * GamepadReadoutLeft);
+            // Wherever the controller interface is up (also before its input layers have loaded), and never so far right
+            // that the box leaves the screen.
+            bool controllerInterface = !keyHints || (Game.Instance != null && Game.Instance.IsControllerGamepad);
+            float left = controllerInterface ? Mathf.Max(12f, Screen.height * GamepadReadoutLeft) : 12f;
+            left = Mathf.Max(12f, Mathf.Min(left, Screen.width - (size.x + 16f) - 12f));
             GUI.Box(new Rect(left, 120f, size.x + 16f, size.y + 8f), text, style);
             LastDrawnLeft = left;
             LastDrawnLines = lines.ToArray();
