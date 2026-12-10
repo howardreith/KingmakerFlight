@@ -1831,7 +1831,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'hover setup: Wings active and recognized, the stance enabled' = 1
         'hover: the flyer is held at the lowest airborne altitude' = 1
-        'hover: at 0.5 m the legs hang beneath the hips' = 1; 'hover: at 3 m the legs hang free beneath the hips' = 1; 'hover: back at 0.5 m after the 3 m clip' = 1; 'hover: the stance moves no mechanical height' = 1
+        'hover: at 0.5 m the legs hang beneath the hips' = 1; 'hover: at 3 m the legs hang free beneath the hips' = 1; 'hover: back at 0.5 m after the 3 m clip' = 1; 'hover: with the hips lowered 0.6 m at 0.5 m' = 1; 'hover: with the hips lowered 1.0 m no fold can keep the feet clear and the stance is withheld' = 1; 'hover: the stance moves no mechanical height' = 1
         'hover: switching the stance off changes the legs but not the entity' = 1
         'hover: travelling 3 m (to 0.25 m) each way, out and back, at 0.5 m the legs keep hanging in each direction with a modest rearward sweep' = 1
         'hover combat setup: a kobold warrior spawned beside the flyer' = 1; 'hover combat setup: native turn-based combat started' = 1
@@ -1843,12 +1843,21 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'hover setup: Wings active and recognized, the stance enabled' = 1
         'hover: the flyer is held at the lowest airborne altitude' = 1
-        'hover: at 0.5 m the legs hang beneath the hips' = 1; 'hover: at 3 m the legs hang free beneath the hips' = 1; 'hover: back at 0.5 m after the 3 m clip' = 1; 'hover: the stance moves no mechanical height' = 1
+        'hover: at 0.5 m the legs hang beneath the hips' = 1; 'hover: at 3 m the legs hang free beneath the hips' = 1; 'hover: back at 0.5 m after the 3 m clip' = 1; 'hover: with the hips lowered 0.6 m at 0.5 m' = 1; 'hover: with the hips lowered 1.0 m no fold can keep the feet clear and the stance is withheld' = 1; 'hover: the stance moves no mechanical height' = 1
         'hover: switching the stance off changes the legs but not the entity' = 1
         'hover: travelling 3 m (to 0.25 m) each way, out and back, at 0.5 m the legs keep hanging in each direction with a modest rearward sweep' = 1
         'hover combat setup: a kobold warrior spawned beside the flyer' = 1; 'hover combat setup: native turn-based combat started' = 1
         'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m is observed' = 1
         'hover: the landing clip opens on the hover stance (applied, legs hanging, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance' = 1; 'hover: the review clips were recorded' = 1
+    }
+    's06-exact-budget-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'exact budget setup: native turn-based combat on A''s turn, A at 3.0 m on its Wings' = 1
+        'exact budget: with exactly the displayed total left, three orders' = 1
+        'exact budget: with exactly the displayed total left and the native walk charged more than the previewed route' = 1
+        'exact budget: a walk charged more than 5 cm over its previewed route is not the approved order' = 1
+        'exact budget: every gesture frame was an injected read of the product''s own input' = 1
     }
     's06-aim-marker-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
@@ -1882,6 +1891,7 @@ $script:RequiredChecks = @{
         'pose bodies setup: a female and a male pregenerated character and a vanilla robe item are available' = 1
         'pose bodies: male-armour-fixture is posed by Flight''s own rig' = 1; 'pose bodies: female-own-outfit is posed by Flight''s own rig' = 1
         'pose bodies: female-robe is posed by Flight''s own rig' = 1; 'pose bodies: male-robe is posed by Flight''s own rig' = 1
+        'pose bodies: a spell cast while hovering at 0.5 m' = 1
     }
     's04-ui-panel-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

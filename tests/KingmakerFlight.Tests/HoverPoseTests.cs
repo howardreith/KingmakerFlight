@@ -176,6 +176,51 @@ namespace KingmakerFlight.Tests
             Assert.True(shin > 30f, "the lower leg trails: " + shin);
         }
 
+        public static void WhenEvenFullFoldCannotClearTheGroundNoStanceIsWritten()
+        {
+            // Owner review of Sprint 06: hips 0.30 m above the surface. At full fold the ankles would still be inside the
+            // clearance, so the frame's decision is "not clear" and the overlay writes nothing (the animator's legs stay).
+            var hip = new PoseVector(0.1f, 0.30f, 0f);
+            Func<float, float> over = AnkleOver(hip, 0f, 0.1f);
+            FoldDecision impossible = HoverPose.Resolve(over);
+            Assert.Equal(1f, impossible.Fold, "the fold is at its limit");
+            Assert.True(over(1f) < 0f, "and the feet would still be inside the clearance there: " + over(1f));
+            Assert.True(!impossible.Clear, "so the decision is not clear: no stance may be written");
+
+            // The same rule passes everything that can be met: free hang, a partial fold, and a fold just short of the limit.
+            Assert.True(HoverPose.Resolve(AnkleOver(new PoseVector(0.1f, 1.5f, 0f), 0f, 0.1f)).Clear, "standing hips at 0.5 m");
+            FoldDecision partial = HoverPose.Resolve(AnkleOver(new PoseVector(0.1f, 0.88f, 0f), 0f, 0.1f));
+            Assert.True(partial.Clear && partial.Fold > 0f && partial.Fold < 1f, "a crouch that a partial fold answers");
+            float limitHip = 0f;
+            for (float y = 0.9f; y > 0.3f; y -= 0.005f)
+            {
+                if (!HoverPose.Resolve(AnkleOver(new PoseVector(0.1f, y, 0f), 0f, 0.1f)).Clear) break;
+                limitHip = y;
+            }
+
+            Assert.True(limitHip > 0.55f && limitHip < 0.65f, "the lowest hips the stance can answer for these legs: " + limitHip);
+            // Every decision the rule calls clear really is: the lower ankle is at or above what its foot needs.
+            for (float y = limitHip; y < 1.6f; y += 0.05f)
+            {
+                Func<float, float> o = AnkleOver(new PoseVector(0.1f, y, 0f), 0f, 0.1f);
+                FoldDecision d = HoverPose.Resolve(o);
+                Assert.True(d.Clear && o(d.Fold) >= -HoverPose.ClearanceTolerance, "clear at hips " + y);
+            }
+        }
+
+        public static void TheWrittenFootIsJudgedAsAWholeFoot()
+        {
+            // The ankle at 0.30 m with a toe bone 0.12 m below it: the sole is taken 4 cm lower still.
+            Assert.Near(0.30f - 0.12f - HoverPose.SoleBelowBone, HoverPose.FootLowest(0.30f, 0.18f), "toe bone and sole");
+            Assert.Near(0.30f - HoverPose.DefaultFootDrop, HoverPose.FootLowest(0.30f, float.NaN), "no toe bones: the default reach");
+            Assert.Near(0.30f - HoverPose.SoleBelowBone, HoverPose.FootLowest(0.30f, 0.45f), "bones above the ankle do not raise the foot's lowest point");
+            Assert.Near(0.30f - HoverPose.MaxFootDrop, HoverPose.FootLowest(0.30f, -5f), "a far attachment is not the foot");
+            Assert.True(HoverPose.FootClear(0.05f, 0f), "exactly 5 cm is clear");
+            Assert.True(HoverPose.FootClear(1.0495f, 1f), "float noise under the rule still counts");
+            Assert.True(!HoverPose.FootClear(0.04f, 0f), "4 cm is not");
+            Assert.True(!HoverPose.FootClear(-0.2f, 0f), "below the surface is not");
+        }
+
         public static void FullFoldIsTheLimitAndTheFeetStillTrailBelowTheKnees()
         {
             var hip = new PoseVector(0.1f, 0.30f, 0f);

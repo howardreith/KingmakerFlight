@@ -813,6 +813,12 @@ namespace KingmakerFlight.Native
 
             /// <summary>The owned height the later leg was approved at: the height change on arrival starts from it or is not made.</summary>
             public float? HeightAtOrder;
+
+            /// <summary>
+            /// The movement the whole order was approved for (turn-based combat, the flyer's own turn; null otherwise): the
+            /// height change on arrival is settled against it (OrderReservation).
+            /// </summary>
+            public OrderReservation Reservation;
         }
 
         /// <summary>The route search's state (diagnostics): request number, waiting, the pending path's pipeline state and error.</summary>
@@ -915,6 +921,13 @@ namespace KingmakerFlight.Native
                     // The move first (in turn-based combat a move ordered after a climb did not start: runs 20261209T013856Z,
                     // 014432Z), then the height change on arrival.
                     PendingLeg then = NewLeg(unit, false, route, destination, target);
+                    // Approved once, here, before either leg: what the turn has now, at the speed the quote was shown at.
+                    if (quote.Charged && from.HasValue)
+                    {
+                        var budget = new TurnBudget();
+                        then.Reservation = new OrderReservation(quote.RouteMetres, quote.VerticalMetres, budget.SpeedMetresPerSecond(unit.UniqueId), budget.RemainingSeconds(unit.UniqueId));
+                    }
+
                     then.WatchFrom = unit.Position;
                     then.WatchUntil = Time.realtimeSinceStartup + 0.3f;
                     then.Segmented = route != null && route.Count >= 2;
@@ -1246,7 +1259,7 @@ namespace KingmakerFlight.Native
                 return false;
             }
 
-            ControlResult result = FlightApi.ExecuteTo(pending.Unit, pending.Target, at);
+            ControlResult result = FlightApi.ExecuteTo(pending.Unit, pending.Target, at, pending.Reservation);
             Report(pending.Unit, pending.Sequence, FlightInput.Describe(result));
             return false;
         }

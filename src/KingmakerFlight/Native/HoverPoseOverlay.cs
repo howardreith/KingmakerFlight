@@ -24,7 +24,9 @@ namespace KingmakerFlight.Native
     /// at the stance's targets, blending in over the first 0.3 s of flight: the legs hang beneath the hips, and sweep a
     /// little rearward while the character travels. Only when the animation lowers the hips so far that a foot would come
     /// within 5 cm of the reference surface (the ground the flight's altitude is measured from) are the legs drawn up, by
-    /// as little as that takes (<see cref="HoverPose.Fold"/>); at comfortable altitudes they never are.
+    /// as little as that takes (<see cref="HoverPose.Resolve"/>); at comfortable altitudes they never are. When no fold can
+    /// keep the feet clear, and whenever the pose as written measures short of the rule, nothing is written that frame:
+    /// the animator's legs stay, and the pelvis is never moved to make room.
     /// <para>
     /// Only the rotations of the two thigh, two lower-leg and two foot bones are written: never the pelvis, the upper body or anything
     /// it holds, the entity, its position, the view's transform, the avatar's root or the carrier. Both leg subtrees are
@@ -210,9 +212,26 @@ namespace KingmakerFlight.Native
                 // height at many folds, and nothing it reads changes until the stance is written.
                 LegFrame leftNow = new LegFrame(rig.Left, t), rightNow = new LegFrame(rig.Right, t);
                 float leftNeeds = HoverPose.RequiredAnkleHeight(surface, FootDrop(rig.Left, t, droop)), rightNeeds = HoverPose.RequiredAnkleHeight(surface, FootDrop(rig.Right, t, droop));
-                float fold = HoverPose.Fold(k => Math.Min(leftNow.AnkleHeight(k, travel) - leftNeeds, rightNow.AnkleHeight(k, travel) - rightNeeds), 0f);
-                rig.LastFold = fold * weight;
+                FoldDecision decision = HoverPose.Resolve(k => Math.Min(leftNow.AnkleHeight(k, travel) - leftNeeds, rightNow.AnkleHeight(k, travel) - rightNeeds));
                 rig.LastTravel = travel;
+                if (!decision.Clear)
+                {
+                    // No fold keeps the feet 5 cm clear (the animation has the hips too low): nothing is written this frame.
+                    // The frame began at the animator's own legs and stays there; the pelvis is never moved to make room.
+                    rig.Withhold("no fold keeps the feet clear of the surface (the hips are too low)");
+                    return;
+                }
+
+                if (rig.Withheld != null)
+                {
+                    // The animated legs were shown while the stance was withheld: it blends in again from them.
+                    rig.Withheld = null;
+                    rig.BlendStart = Time.time;
+                    weight = 0f;
+                }
+
+                float fold = decision.Fold;
+                rig.LastFold = fold * weight;
                 // The live aims, both legs, before any write (Codex round 21: the build check samples the fold in tenths with
                 // the build's lengths; this frame's own corrections are checked here). Nearing a half-turn, the shortest arc
                 // is ambiguous: the rig is released and rebuilt at the ordinary retry, from the animator's pose then.
@@ -231,6 +250,29 @@ namespace KingmakerFlight.Native
 
                 PoseLeg(rig.Left, t, weight, left, droop);
                 PoseLeg(rig.Right, t, weight, right, droop);
+                // What was written is measured, both complete feet, from the bones as they now are (a blend between the
+                // animated legs and the stance, or toes the animation moved, need not be what was solved for). A written
+                // pose that is not clear is undone. During the blend the full stance is tried instead (it was solved clear);
+                // if that is not clear either, nothing is written this frame.
+                rig.LastFootClearance = Math.Min(FootLowest(rig.Left), FootLowest(rig.Right)) - surface;
+                if (!HoverPose.FootClear(rig.LastFootClearance + surface, surface) && weight < 1f)
+                {
+                    rig.Revert();
+                    rig.BlendStart = Time.time - HoverPose.BlendInSeconds;
+                    weight = 1f;
+                    rig.LastFold = fold;
+                    PoseLeg(rig.Left, t, weight, left, droop);
+                    PoseLeg(rig.Right, t, weight, right, droop);
+                    rig.LastFootClearance = Math.Min(FootLowest(rig.Left), FootLowest(rig.Right)) - surface;
+                }
+
+                if (!HoverPose.FootClear(rig.LastFootClearance + surface, surface))
+                {
+                    rig.Revert();
+                    rig.Withhold("the stance as written would not keep the feet clear of the surface");
+                    return;
+                }
+
                 rig.EndFrame();
                 rig.LastWeight = weight; // recorded once applied (with the frame's stamp below when positive; Codex round 22)
                 if (weight > 0f) rig.AppliedFrame = Time.frameCount;
@@ -258,7 +300,9 @@ namespace KingmakerFlight.Native
             if (unit == null || !rigs.TryGetValue(unit.UniqueId, out Rig rig)) return "not posed";
             if (rig.Unsupported != null) return "unsupported: " + rig.Unsupported;
             return "posed frames=" + rig.Frames + "; enabled=" + Enabled + "; appliedFrame=" + rig.AppliedFrame + "; weight=" + rig.LastWeight.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + "; fold=" + rig.LastFold.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)
-                + "; travel=" + rig.LastTravel.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + "; leg colliders=" + rig.LegColliders
+                + "; travel=" + rig.LastTravel.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)
+                + "; clearance=" + rig.LastFootClearance.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)
+                + "; withheldFrame=" + rig.WithheldFrame + "; withheldFrames=" + rig.WithheldFrames + (rig.Withheld == null ? "" : "; withheld: " + rig.Withheld) + "; leg colliders=" + rig.LegColliders
                 + (rig.Failure == null ? "" : "; failed: " + rig.Failure);
         }
 
@@ -285,6 +329,26 @@ namespace KingmakerFlight.Native
 
             /// <summary>Where the stance at this fold and travel would put this leg's ankle, from where its hip is now.</summary>
             public float AnkleHeight(float fold, float travel) => HoverPose.Targets(hip, up, forward, right, ThighLength, ShinLength, side, fold, travel).Foot.Y;
+        }
+
+        /// <summary>
+        /// The lowest point of this complete foot as its bones are now (the ankle and every bone below it, read live), by
+        /// <see cref="HoverPose.FootLowest"/>.
+        /// </summary>
+        private static float FootLowest(Leg leg)
+        {
+            float ankle = leg.Foot.position.y, lowest = float.NaN;
+            if (leg.FootChildren != null)
+            {
+                foreach (Transform child in leg.FootChildren)
+                {
+                    if (child == null) continue;
+                    float y = child.position.y;
+                    if (float.IsNaN(lowest) || y < lowest) lowest = y;
+                }
+            }
+
+            return HoverPose.FootLowest(ankle, lowest);
         }
 
         /// <summary>
@@ -442,6 +506,9 @@ namespace KingmakerFlight.Native
             /// built: how far the foot reaches below the ankle in any orientation.
             /// </summary>
             public Vector3[] FootPoints;
+
+            /// <summary>The same bones themselves, for measuring the foot as it is posed.</summary>
+            public Transform[] FootChildren;
         }
 
         private sealed class Rig
@@ -450,6 +517,24 @@ namespace KingmakerFlight.Native
             public Transform Avatar;
             public Transform Pelvis;
             public float LastFold;
+
+            /// <summary>
+            /// Why the stance is withheld now (nothing written: the animator's legs show), or null; the last frame it was
+            /// withheld on and how many frames in all; and the complete feet's clearance over the surface as last written.
+            /// </summary>
+            public string Withheld;
+            public int WithheldFrame = -1;
+            public long WithheldFrames;
+            public float LastFootClearance;
+
+            public void Withhold(string why)
+            {
+                Withheld = why;
+                WithheldFrame = Time.frameCount;
+                WithheldFrames++;
+                LastFold = 0f;
+                LastWeight = 0f;
+            }
 
             /// <summary>The travel sweep's weight (0 to 1) and the position and game time it was last advanced from.</summary>
             public float LastTravel;
@@ -820,7 +905,7 @@ namespace KingmakerFlight.Native
                     Thigh = new Bone(thigh, character), Calf = new Bone(calf, character), FootBone = new Bone(foot, character), Foot = foot,
                     ThighLength = Vector3.Distance(thigh.position, calf.position), ShinLength = Vector3.Distance(calf.position, foot.position),
                     CalfInThigh = thigh.InverseTransformPoint(calf.position), FootInCalf = calf.InverseTransformPoint(foot.position),
-                    FootPoints = FootPointsOf(foot),
+                    FootPoints = FootPointsOf(foot), FootChildren = FootChildrenOf(foot),
                 };
             }
 
@@ -828,6 +913,17 @@ namespace KingmakerFlight.Native
             /// The foot's own bones below the ankle (every transform under the foot bone), each as its offset from the ankle
             /// in the foot bone's frame at world scale. The rigid chain keeps them whatever the foot's rotation.
             /// </summary>
+            private static Transform[] FootChildrenOf(Transform foot)
+            {
+                var children = new List<Transform>();
+                foreach (Transform child in foot.GetComponentsInChildren<Transform>(true))
+                {
+                    if (child != foot) children.Add(child);
+                }
+
+                return children.ToArray();
+            }
+
             private static Vector3[] FootPointsOf(Transform foot)
             {
                 var points = new List<Vector3>();

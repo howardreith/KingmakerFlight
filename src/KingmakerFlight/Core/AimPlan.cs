@@ -242,6 +242,104 @@ namespace KingmakerFlight.Core
         public static string MarkerStopped(string what) => what == "stopped" ? "the character was stopped" : "the character was given another order";
     }
 
+    /// <summary>
+    /// The movement a combined order was approved for (owner review of Sprint 06). The order is approved once, before
+    /// either leg, against the turn's movement left: its previewed route plus its height change. The route is then walked
+    /// by the game, which charges what it walked: measured over 60 turn-based orders, between 13 cm less than the
+    /// previewed route and, once, 7 mm more. Without a rule for that difference an order approved with exactly its quote
+    /// could walk and then find a few millimetres too little left for its height change. The rule: the height change on
+    /// arrival is settled against this approval, not against whatever the walk left. A walk charged up to
+    /// <see cref="RouteVarianceMetres"/> more than the previewed route is still the approved route, and that excess is
+    /// not charged again: the height change is carried out and the order as a whole costs exactly what was shown, never
+    /// more. A walk charged more than that is not the route that was approved (something else spent the movement): the
+    /// height change is refused with that reason.
+    /// </summary>
+    public sealed class OrderReservation
+    {
+        /// <summary>
+        /// The most by which the native walk's charge may exceed the previewed route and still be settled as that route
+        /// (metres). Measured: 7.4 mm at most in 60 orders (docs/evidence/s06); this allows about seven times that.
+        /// </summary>
+        public const float RouteVarianceMetres = 0.05f;
+
+        public OrderReservation(float routeMetres, float verticalMetres, float speedMetresPerSecond, float remainingSecondsAtApproval)
+        {
+            RouteMetres = Math.Max(0f, routeMetres);
+            VerticalMetres = Math.Abs(verticalMetres);
+            SpeedMetresPerSecond = speedMetresPerSecond;
+            RemainingSecondsAtApproval = remainingSecondsAtApproval;
+        }
+
+        public float RouteMetres { get; }
+
+        public float VerticalMetres { get; }
+
+        /// <summary>The unit's speed at the approval: the reservation is kept in the units the quote showed.</summary>
+        public float SpeedMetresPerSecond { get; }
+
+        public float RemainingSecondsAtApproval { get; }
+
+        /// <summary>The displayed maximum: the whole order's cost in metres.</summary>
+        public float TotalMetres => RouteMetres + VerticalMetres;
+
+        /// <summary>What the walk was charged since the approval, in metres at the approval's speed.</summary>
+        public float WalkedMetres(float remainingSecondsNow) => (RemainingSecondsAtApproval - remainingSecondsNow) * SpeedMetresPerSecond;
+
+        /// <summary>
+        /// Settles the arrival. Returns null when the height change goes ahead, with <paramref name="forgivenSeconds"/>
+        /// the part of the walk's charge beyond the previewed route (0 when the walk cost the route or less); otherwise
+        /// why it does not.
+        /// </summary>
+        public string Settle(float remainingSecondsNow, out float forgivenSeconds)
+        {
+            forgivenSeconds = 0f;
+            if (!(SpeedMetresPerSecond > 0f)) return null;
+            float over = WalkedMetres(remainingSecondsNow) - RouteMetres;
+            if (over <= 0f) return null;
+            if (over > RouteVarianceMetres)
+                return "the move was charged " + FlightPanelText.Feet(over) + " more than its previewed route (more than the " + FlightPanelText.Feet(RouteVarianceMetres)
+                    + " an approved order allows for); the height change was not made";
+            forgivenSeconds = over / SpeedMetresPerSecond;
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The turn's budget as an approved order's arrival sees it: the seconds the walk was charged beyond its previewed
+    /// route (<see cref="OrderReservation.Settle"/>) count as still there for the height change's affordability, and are
+    /// taken off what the height change then spends, once. Everything else is the turn's own budget.
+    /// </summary>
+    public sealed class SettledBudget : IMovementBudget
+    {
+        private readonly IMovementBudget inner;
+        private float forgiven;
+
+        public SettledBudget(IMovementBudget inner, float forgivenSeconds)
+        {
+            this.inner = inner ?? throw new ArgumentNullException(nameof(inner));
+            forgiven = Math.Max(0f, forgivenSeconds);
+        }
+
+        /// <summary>The seconds not charged again so far (0 until the height change is spent).</summary>
+        public float ForgivenSeconds { get; private set; }
+
+        public bool IsActing(string unitId) => inner.IsActing(unitId);
+
+        public float RemainingSeconds(string unitId) => inner.RemainingSeconds(unitId) + forgiven;
+
+        public float SpeedMetresPerSecond(string unitId) => inner.SpeedMetresPerSecond(unitId);
+
+        public void Spend(string unitId, float seconds)
+        {
+            float waived = Math.Min(forgiven, Math.Max(0f, seconds));
+            forgiven -= waived;
+            ForgivenSeconds += waived;
+            inner.Spend(unitId, seconds - waived);
+        }
+
+        public object TurnIdentity(string unitId) => inner.TurnIdentity(unitId);
+    }
+
     /// <summary>The combined order's rules: one quote for the route and the height change, refused before either leg.</summary>
     public static class AimPlan
     {
