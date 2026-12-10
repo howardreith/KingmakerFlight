@@ -1859,6 +1859,7 @@ $script:RequiredChecks = @{
         'aim marker: out of combat an order around a gap in the navmesh, previewed with its aerial destination and no route line, flew its hidden route' = 1
         'aim marker: a destination without a route is drawn refused' = 1
         'aim marker: releasing Shift and pressing Escape each removed the footprint, the vertical cue, the endpoint' = 1
+        'aim marker: a height change alone was confirmed at its aerial endpoint, and the game''s Stop removed that confirmation in the same call' = 1
         'aim marker: selecting another character while the order was carried out removed its confirmation marker at once' = 1
         'aim marker combat setup: native turn-based combat on A''s turn, at 3.0 m' = 1
         'aim marker turn-based: the verified route is still drawn' = 1

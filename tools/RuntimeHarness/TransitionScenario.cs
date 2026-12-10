@@ -143,6 +143,9 @@ namespace KingmakerFlight.RuntimeHarness
                 ["aimActive"] = product.AimActive, ["previewDrawn"] = product.AimPreviewDrawn, ["capturing"] = product.AimCapturing, ["legPending"] = product.AimDescentPending,
                 ["moveState"] = product.AimLastMoveState, ["segmentsSince"] = product.AimSegmentsIssued - segmentsAtUnload,
                 ["orderMarkerShown"] = product.AimOrderMarker != null, ["previewObjectsExist"] = product.AimPreviewObjectsExist,
+                // Looked up in the scene itself, not through the product (review of S06-C: a hierarchy hidden and forgotten
+                // but not destroyed would outlive the area unseen by the product's own flag).
+                ["previewObjectInScene"] = GameObject.Find("KingmakerFlight.AimPreview") != null,
             };
             bool loaded = false;
             var states = new JArray();
@@ -173,8 +176,9 @@ namespace KingmakerFlight.RuntimeHarness
                 && !(bool)after["aimActive"] && !(bool)after["capturing"] && !(bool)after["legPending"] && (int)after["segmentsSinceTheUnload"] == 0 && (int)after["moveOrdersSinceArrival"] == 0, unload);
             // Sprint 06: the preview's and the confirmation marker's objects outlive a scene (they are Flight's own, not the
             // area's), so the unload itself must destroy them, not a later frame.
-            Check("transition: the area unloading removed the order's confirmation marker and destroyed every preview object (shown before the unload, none on the harness's next look)",
-                (bool)before["orderMarkerShown"] && (bool)before["previewObjectsExist"] && !(bool)next["orderMarkerShown"] && !(bool)next["previewObjectsExist"], unload);
+            Check("transition: the area unloading removed the order's confirmation marker and destroyed every preview object (shown before the unload; gone inside the unload by the product's own reading there, and no such object in the scene on the harness's next look)",
+                (bool)before["orderMarkerShown"] && (bool)before["previewObjectsExist"] && inside.Contains(" previewObjects=False") && inside.Contains(" orderMarker=False")
+                && !(bool)next["orderMarkerShown"] && !(bool)next["previewObjectsExist"] && !(bool)next["previewObjectInScene"], unload);
             if (!loaded) yield break;
 
             // The forced landing: real-time combat starting on the way.

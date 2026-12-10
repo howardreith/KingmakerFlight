@@ -70,7 +70,8 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Shot("m01-out-of-combat-preview");
             Check("aim marker: out of combat the preview shows the footprint on the ground point, the vertical cue and the primary marker at the aerial endpoint, with the label beside the endpoint and wholly on screen, and draws no route line, while the route is found and the order quoted",
                 (bool)legal["preview"]["active"] && (bool)legal["preview"]["allowed"] && ((float?)legal["preview"]["routeMetres"] ?? 0f) > 2.5f && (int)legal["routePointsFound"] >= 2
-                && ((string)legal["preview"]["label"] ?? "").Contains("free out of combat") && DrawnAsDestination(legal["drawn"], false) && (int)legal["drawn"]["routeLinePoints"] == 0, legal);
+                && ((string)legal["preview"]["label"] ?? "").Contains("free out of combat") && DrawnAsDestination(legal["drawn"], false) && (int)legal["drawn"]["routeLinePoints"] == 0
+                && (int)legal["drawn"]["routeLineLivePoints"] == 0, legal);
 
             // 2. The click: the confirmation stays at the aerial endpoint while the order is carried out.
             int markersBefore = product.AimOrderMarkersShown;
@@ -86,8 +87,11 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     samples++;
                     float[] marker = product.AimOrderMarker;
-                    if (marker != null && Math.Abs(marker[0] - endpoint.x) < 0.05f && Math.Abs(marker[2] - endpoint.z) < 0.05f && Math.Abs(marker[1] - endpoint.y) < 0.1f) atEndpoint++;
-                    if (product.AimPreviewDrawn || product.AimRouteLinePoints > 0) previewLeft++;
+                    float[] markerLive = product.AimOrderMarkerLive, previewLive = product.AimPreviewLive;
+                    // Counted only when the confirmation's own lines are on screen with their ring at the endpoint.
+                    if (marker != null && Math.Abs(marker[0] - endpoint.x) < 0.05f && Math.Abs(marker[2] - endpoint.z) < 0.05f && Math.Abs(marker[1] - endpoint.y) < 0.1f
+                        && markerLive != null && markerLive[0] == 24f && markerLive[1] == 2f && markerLive[2] == 24f && Close(markerLive, 8, marker[0], marker[1], marker[2])) atEndpoint++;
+                    if (product.AimPreviewDrawn || product.AimRouteLinePoints > 0 || product.AimRouteLineLive.Length > 0 || (previewLive != null && previewLive.Take(5).Any(n => n > 0f))) previewLeft++;
                     if (!shot && (a.Position - p1).To2D().magnitude < 2.5f)
                     {
                         shot = true;
@@ -182,7 +186,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(3);
             Check("aim marker: a destination without a route is drawn refused (footprint, vertical cue and aerial endpoint in the refusal colour, the label naming the reason) without restoring the route line, and the refused click confirms nothing and moves nothing",
                 island.HasValue && (bool)refused["preview"]["active"] && !(bool)refused["preview"]["allowed"] && ((string)refused["preview"]["label"] ?? "").Contains("no route")
-                && DrawnAsDestination(refused["drawn"], true) && (int)refused["drawn"]["routeLinePoints"] == 0 && (int)refused["commit"]["refused"] == 1 && (int)refused["commit"]["committed"] == 0
+                && DrawnAsDestination(refused["drawn"], true) && (int)refused["drawn"]["routeLinePoints"] == 0 && (int)refused["drawn"]["routeLineLivePoints"] == 0 && (int)refused["commit"]["refused"] == 1 && (int)refused["commit"]["committed"] == 0
                 && (int)refused["markersShown"] == 0 && refused["markerAfter"].Type == JTokenType.Null && (float)refused["moved"] < 0.05f && ((string)refused["message"] ?? "").Contains("no route"), refused);
 
             // 5. Cancel: releasing Shift, then Escape, remove everything drawn.
@@ -201,6 +205,32 @@ namespace KingmakerFlight.RuntimeHarness
             yield return ReleaseAim();
             Check("aim marker: releasing Shift and pressing Escape each removed the footprint, the vertical cue, the endpoint and the label's preview, leaving no confirmation",
                 DrawnAsDestination(cancel["drawnBeforeRelease"], false) && NothingDrawn(cancel["drawnAfterRelease"]) && NothingDrawn(cancel["drawnAfterEscape"]), cancel);
+
+            // 5b. A height change alone is confirmed for a second; the game's Stop ends that confirmation at once (review of
+            // S06-C: the order was complete, so nothing else ended it).
+            var stopped = new JObject();
+            record["heightOnlyThenStop"] = stopped;
+            yield return FrameAim(a, GroundOf(a));
+            yield return AimTo(a, a.Position, 53f, stopped);
+            int shownBeforeStop = product.AimOrderMarkersShown;
+            AimInjector.ConfirmOnce = true;
+            yield return Frames(3);
+            stopped["markerAfterClick"] = product.AimOrderMarker == null ? null : new JArray(product.AimOrderMarker);
+            stopped["markersShown"] = product.AimOrderMarkersShown - shownBeforeStop;
+            a.Commands.InterruptAll();
+            stopped["markerInTheSameFrameAsStop"] = product.AimOrderMarker == null ? null : new JArray(product.AimOrderMarker);
+            stopped["markerEnd"] = product.AimLastOrderMarkerEnd;
+            float[] afterStop = product.AimOrderMarkerLive;
+            stopped["liveAfterStop"] = afterStop == null ? null : new JArray(afterStop);
+            yield return ReleaseAim();
+            yield return Seconds(1.5f);
+            stopped["measuredAt5"] = ReachedStep(a, 5f);
+            Check("aim marker: a height change alone was confirmed at its aerial endpoint, and the game's Stop removed that confirmation in the same call (the height stands)",
+                (string)stopped["preview"]["sequence"] == "VerticalOnly" && (int)stopped["markersShown"] == 1 && stopped["markerAfterClick"].Type != JTokenType.Null
+                && stopped["markerInTheSameFrameAsStop"].Type == JTokenType.Null && (string)stopped["markerEnd"] == "the character was stopped"
+                && afterStop != null && afterStop.Take(5).All(n => n == 0f) && (bool)stopped["measuredAt5"], stopped);
+            yield return HeightOnly(a, -53f);
+            yield return Seconds(1.5f);
 
             // 6. A selection change while an order is carried out removes its confirmation at once (the order itself goes on).
             var selection = new JObject();
@@ -291,8 +321,9 @@ namespace KingmakerFlight.RuntimeHarness
             combat["markerAfter"] = product.AimOrderMarker == null ? null : new JArray(product.AimOrderMarker);
             combat["spentMetres"] = (before2 - turn.GetRemainingTime()) * a.CurrentSpeedMps;
             combat["arrived"] = Arrival(a, p2, 4f);
-            Check("aim marker turn-based: the verified route is still drawn (as many points as the route found) with the footprint, the vertical cue, the aerial endpoint and the cost in the label, and the committed order kept its marker at the aerial endpoint until it was over, spending no more than its quote",
-                (bool)combat["preview"]["allowed"] && (int)combat["routePointsFound"] >= 2 && (int)combat["drawn"]["routeLinePoints"] == (int)combat["routePointsFound"] && DrawnAsDestination(combat["drawn"], false)
+            Check("aim marker turn-based: the verified route is still drawn (point for point along the route found) with the footprint, the vertical cue, the aerial endpoint and the cost in the label, and the committed order kept its marker at the aerial endpoint until it was over, spending no more than its quote",
+                (bool)combat["preview"]["allowed"] && (int)combat["routePointsFound"] >= 2 && (int)combat["drawn"]["routeLinePoints"] == (int)combat["routePointsFound"]
+                && (bool)combat["drawn"]["routeLineFollowsRoute"] && DrawnAsDestination(combat["drawn"], false)
                 && ((string)combat["preview"]["label"] ?? "").Contains("costs") && quoted > 3f && (int)combat["commit"]["committed"] == 1 && combatSamples >= 5 && combatAtEndpoint == combatSamples
                 && (int)combat["markersShown"] == 1 && combat["markerAfter"].Type == JTokenType.Null && (bool)combat["arrived"]["atPoint"] && (bool)combat["arrived"]["atHeight"]
                 && (float)combat["spentMetres"] <= quoted + 0.01f && (float)combat["spentMetres"] >= quoted - 0.2f, combat);
@@ -321,6 +352,26 @@ namespace KingmakerFlight.RuntimeHarness
                 ["pinnedGround"] = ground == null ? null : new JArray(ground), ["target"] = product.AimTarget, ["expectedHeight"] = expectedHeight,
                 ["orderMarker"] = product.AimOrderMarker == null ? null : new JArray(product.AimOrderMarker), ["label"] = LabelOnScreen(),
             };
+            // The same from the line renderers themselves (review of S06-C: the values above are what the marker was asked
+            // to draw; a renderer switched off, or a marker left on after the aim ended, would not show in them).
+            float[] live = product.AimPreviewLive, markerLive = product.AimOrderMarkerLive, routeLive = product.AimRouteLineLive;
+            json["live"] = live == null ? null : new JArray(live);
+            json["liveParts"] = live == null ? 0 : (int)(live[0] > 0 ? 1 : 0) + (live[1] > 0 ? 1 : 0) + (live[2] > 0 ? 1 : 0) + (live[3] > 0 ? 1 : 0) + (live[4] > 0 ? 1 : 0);
+            json["confirmationLiveParts"] = markerLive == null ? 0 : (int)(markerLive[0] > 0 ? 1 : 0) + (markerLive[1] > 0 ? 1 : 0) + (markerLive[2] > 0 ? 1 : 0) + (markerLive[3] > 0 ? 1 : 0) + (markerLive[4] > 0 ? 1 : 0);
+            json["routeLineLivePoints"] = routeLive == null ? 0 : routeLive.Length / 3;
+            if (live != null && footprint != null && endpoint != null)
+            {
+                // All five lines drawn with their full shapes; the footprint ring centred on the footprint (5 cm above the
+                // ground), the endpoint ring centred on the endpoint, and the vertical cue running from one to the other.
+                json["liveShapes"] = live[0] == 24f && live[1] == 2f && live[2] == 24f && live[3] == 4f && live[4] == 4f
+                    && Close(live, 5, footprint[0], footprint[1] + 0.05f, footprint[2]) && Close(live, 8, endpoint[0], endpoint[1], endpoint[2])
+                    && Close(live, 11, footprint[0], footprint[1] + 0.05f, footprint[2]) && Close(live, 14, endpoint[0], endpoint[1], endpoint[2]);
+            }
+
+            // The route line as drawn follows the route found, point for point (5 cm above it), when it is drawn at all.
+            float[] found = product.AimPreviewRoute;
+            json["routeLineFollowsRoute"] = routeLive != null && found != null && routeLive.Length == found.Length && routeLive.Length >= 6
+                && Enumerable.Range(0, routeLive.Length / 3).All(i => Close(routeLive, i * 3, found[i * 3], found[i * 3 + 1] + 0.05f, found[i * 3 + 2]));
             if (footprint != null && endpoint != null && ground != null)
             {
                 json["footprintOnPinnedGround"] = Math.Abs(footprint[0] - ground[0]) < 0.01f && Math.Abs(footprint[1] - ground[1]) < 0.01f && Math.Abs(footprint[2] - ground[2]) < 0.01f;
@@ -345,13 +396,18 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>The three elements of the aerial destination are drawn where they belong, in the given colour, the label beside the endpoint and on screen.</summary>
         private static bool DrawnAsDestination(JToken drawn, bool refused) =>
-            drawn != null && (bool?)drawn["previewDrawn"] == true && (bool?)drawn["footprintOnPinnedGround"] == true && (bool?)drawn["endpointAboveFootprint"] == true
+            drawn != null && (bool?)drawn["previewDrawn"] == true && (bool?)drawn["liveShapes"] == true && (bool?)drawn["footprintOnPinnedGround"] == true && (bool?)drawn["endpointAboveFootprint"] == true
             && drawn["endpointHeight"] != null && drawn["target"] != null && Math.Abs((float)drawn["endpointHeight"] - (float)drawn["target"]) < 0.01f
             && Math.Abs((float)drawn["target"] - (float)drawn["expectedHeight"]) < 0.01f && (bool?)drawn["drawnRefused"] == refused
             && (bool?)drawn["label"]?["whollyOnScreen"] == true && ((bool?)drawn["endpointOnScreen"] != true || (bool?)drawn["labelBesideEndpoint"] == true);
 
         private static bool NothingDrawn(JToken drawn) =>
             drawn != null && (bool?)drawn["previewDrawn"] == false && (int)drawn["routeLinePoints"] == 0 && drawn["footprint"].Type == JTokenType.Null
-            && drawn["endpoint"].Type == JTokenType.Null && drawn["orderMarker"].Type == JTokenType.Null;
+            && drawn["endpoint"].Type == JTokenType.Null && drawn["orderMarker"].Type == JTokenType.Null
+            // And nothing is left on screen, whatever the aim's state says: no line of the preview, of the confirmation or of the route.
+            && (int)drawn["liveParts"] == 0 && (int)drawn["confirmationLiveParts"] == 0 && (int)drawn["routeLineLivePoints"] == 0;
+
+        private static bool Close(float[] values, int at, float x, float y, float z) =>
+            values.Length >= at + 3 && Math.Abs(values[at] - x) < 0.02f && Math.Abs(values[at + 1] - y) < 0.02f && Math.Abs(values[at + 2] - z) < 0.02f;
     }
 }

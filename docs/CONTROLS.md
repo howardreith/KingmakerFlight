@@ -85,7 +85,8 @@ With a flying character selected:
 
 A route with corners is flown one straight piece at a time, in and out of combat.
 
-At the click the route is searched again. If it has changed, the order is refused and the preview shows the new route.
+At the click the route is searched again. If it has changed, the order is refused with that reason: aim again. (In
+turn-based combat the preview then draws the new route; out of combat no route is drawn.)
 
 **One order at a time.** While a character's flight order is still being carried out, a new one for that character is
 shown red and refused: wait for it, or stop the character first. Another flying character can be ordered meanwhile.

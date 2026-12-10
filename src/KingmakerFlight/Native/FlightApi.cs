@@ -380,6 +380,17 @@ namespace KingmakerFlight.Native
         /// <summary>Whether any preview or confirmation object exists (none after a disable, an unload or an area unload).</summary>
         public static bool AimPreviewObjectsExist => FlightAim.PreviewObjectsExist;
 
+        /// <summary>
+        /// The preview's and the confirmation's markers as their line renderers draw them now: five point counts
+        /// (footprint, vertical, ring, two diamonds; 0 when not drawn), then the footprint's centre, the endpoint ring's
+        /// centre and the vertical cue's two ends; null when the marker does not exist. And the route line's drawn points.
+        /// </summary>
+        public static float[] AimPreviewLive => FlightAim.PreviewLive;
+
+        public static float[] AimOrderMarkerLive => FlightAim.OrderMarkerLive;
+
+        public static float[] AimRouteLineLive => Flatten(FlightAim.RouteLineLive);
+
         private static float[] Triple(Vector3? point) => point.HasValue ? new[] { point.Value.x, point.Value.y, point.Value.z } : null;
 
         /// <summary>The preview's route and the last committed move's route, as x,y,z triples.</summary>
@@ -901,7 +912,8 @@ namespace KingmakerFlight.Native
             try
             {
                 LastAreaUnload = "frame=" + Time.frameCount + " " + before + "aim=" + (FlightAim.Current != null) + " legs=" + FlightAim.LegCount + " unfinishedMoves=" + FlightAim.UnfinishedMoves
-                    + " capturing=" + FlightAim.Capturing + " segments=" + FlightAim.SegmentsIssued + " releasesPending=" + pending;
+                    + " capturing=" + FlightAim.Capturing + " segments=" + FlightAim.SegmentsIssued + " releasesPending=" + pending
+                    + " previewObjects=" + FlightAim.PreviewObjectsExist + " orderMarker=" + FlightAim.OrderMarkerEndpoint.HasValue;
             }
             catch (Exception exception)
             {

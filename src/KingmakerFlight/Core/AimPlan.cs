@@ -220,17 +220,26 @@ namespace KingmakerFlight.Core
         /// the order's aerial endpoint while the order is being carried out (<paramref name="orderRunning"/>: a later leg
         /// of it is still pending), or for <see cref="ConfirmationSeconds"/> when the order was complete at the click. It
         /// never outlives the situation it was given in: another selection, another combat mode, the game leaving ordinary
-        /// play or the flight ending removes it at once.
+        /// play, a switch to the gamepad or the flight ending removes it at once. (Stop, Hold and a newer order end it
+        /// where they are heard, in the command hooks: <see cref="MarkerStopped"/>.)
         /// </summary>
-        public static string MarkerEnds(bool hadLaterLeg, bool orderRunning, float secondsShown, bool sameSelection, bool sameMode, bool ordinaryPlay, bool sameFlight)
+        public static string MarkerEnds(bool hadLaterLeg, bool orderRunning, float secondsShown, bool sameSelection, bool sameMode, bool ordinaryPlay, bool sameFlight, bool mouseMode = true)
         {
             if (!ordinaryPlay) return "the game left ordinary play";
+            if (!mouseMode) return "the game switched to the gamepad";
             if (!sameFlight) return "the flight ended";
             if (!sameSelection) return "the selection changed";
             if (!sameMode) return "the combat mode changed";
             if (hadLaterLeg) return orderRunning ? null : "the order is over";
             return secondsShown >= ConfirmationSeconds ? "shown" : null;
         }
+
+        /// <summary>
+        /// Why the confirmation ends when something else is asked of its character: the game's Stop or Hold ("stopped") or
+        /// any command Flight did not issue. This holds for a height change that was complete at the click too: its
+        /// moment of confirmation does not outlast the player's next instruction.
+        /// </summary>
+        public static string MarkerStopped(string what) => what == "stopped" ? "the character was stopped" : "the character was given another order";
     }
 
     /// <summary>The combined order's rules: one quote for the route and the height change, refused before either leg.</summary>

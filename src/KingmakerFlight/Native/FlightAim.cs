@@ -161,8 +161,13 @@ namespace KingmakerFlight.Native
             // A click still waiting for its route is an order too: it is not carried out after this.
             AimState waiting = aim;
             bool click = waiting != null && waiting.CommitRequested && waiting.Superseded == null && waiting.Unit != null && ReferenceEquals(waiting.Unit.Commands, commands);
-            if (!click && legs.Count == 0) return;
+            OrderMarker marker = orderMarker;
+            bool confirmed = marker != null && marker.Unit != null && ReferenceEquals(marker.Unit.Commands, commands);
+            if (!click && legs.Count == 0 && !confirmed) return;
             if (command != null && issued.Any(m => ReferenceEquals(m, command))) return;
+            // The confirmation of that character's order ends with it, here and not a frame later, also when the order
+            // was a height change already complete (nothing else of it is left to end).
+            if (confirmed) ClearOrderMarker(AimPreview.MarkerStopped(what));
             if (click)
             {
                 waiting.Superseded = what;
@@ -1387,6 +1392,38 @@ namespace KingmakerFlight.Native
 
             public bool Shown => holder != null && holder.activeSelf;
 
+            /// <summary>
+            /// What is on screen now, read from the line renderers themselves (not from what was asked of them): how many
+            /// points each draws (0 when it, or the marker, is not active or enabled), the footprint ring's and the endpoint
+            /// ring's centres, and the vertical cue's two ends. Order: footprint, vertical, ring, the two diamonds.
+            /// </summary>
+            public float[] Live()
+            {
+                var live = new List<float>();
+                foreach (LineRenderer line in new[] { footprint, vertical, ring, diamondAcross, diamondAlong }) live.Add(Points(line));
+                foreach (Vector3 point in new[] { Centre(footprint), Centre(ring), End(vertical, 0), End(vertical, 1) })
+                {
+                    live.Add(point.x);
+                    live.Add(point.y);
+                    live.Add(point.z);
+                }
+
+                return live.ToArray();
+            }
+
+            private static int Points(LineRenderer line) => line != null && line.enabled && line.gameObject.activeInHierarchy ? line.positionCount : 0;
+
+            private static Vector3 Centre(LineRenderer line)
+            {
+                int count = Points(line);
+                if (count == 0) return Vector3.zero;
+                Vector3 sum = Vector3.zero;
+                for (int i = 0; i < count; i++) sum += line.GetPosition(i);
+                return sum / count;
+            }
+
+            private static Vector3 End(LineRenderer line, int index) => Points(line) > index ? line.GetPosition(index) : Vector3.zero;
+
             /// <summary>The footprint's centre and the aerial endpoint as last drawn.</summary>
             public Vector3 Footprint { get; private set; }
 
@@ -1531,7 +1568,7 @@ namespace KingmakerFlight.Native
             if (marker == null) return;
             bool sameFlight = marker.Unit != null && !marker.Unit.Destroyed && FlightApi.IsHeldAirborne(marker.Unit) && FlightApi.FlightSerialOf(marker.Unit) == marker.FlightSerial;
             string ends = AimPreview.MarkerEnds(marker.HadLaterLeg, sameFlight && legs.ContainsKey(marker.Unit.UniqueId), Time.realtimeSinceStartup - marker.ShownAt,
-                SelectionKey() == marker.Selection, FlightInput.CurrentCombatMode() == marker.Mode, FlightInput.InOrdinaryPlay(), sameFlight);
+                SelectionKey() == marker.Selection, FlightInput.CurrentCombatMode() == marker.Mode, FlightInput.InOrdinaryPlay(), sameFlight, !GamepadMode());
             if (ends != null) ClearOrderMarker(ends);
         }
 
@@ -1564,6 +1601,25 @@ namespace KingmakerFlight.Native
 
         /// <summary>Whether any of the preview's or the confirmation's objects exist (none after a reset).</summary>
         public static bool PreviewObjectsExist => previewRoot != null;
+
+        /// <summary>
+        /// The preview's and the confirmation's marker as the line renderers draw them now (DestinationMarker.Live),
+        /// whatever the aim's own state says; null when the marker does not exist. And the route line's points as drawn.
+        /// </summary>
+        public static float[] PreviewLive => previewMarker?.Live();
+
+        public static float[] OrderMarkerLive => confirmationMarker?.Live();
+
+        public static Vector3[] RouteLineLive
+        {
+            get
+            {
+                if (routeLine == null || !routeLine.enabled || !routeLine.gameObject.activeInHierarchy) return new Vector3[0];
+                var points = new Vector3[routeLine.positionCount];
+                for (int i = 0; i < points.Length; i++) points[i] = routeLine.GetPosition(i);
+                return points;
+            }
+        }
 
         /// <summary>Whether the preview is drawn now (its lines active), for native tests.</summary>
         public static bool PreviewDrawn => previewRoot != null && previewMarker != null && previewMarker.Shown && aim != null;

@@ -200,6 +200,9 @@ namespace KingmakerFlight.Tests
             Assert.Equal("the combat mode changed", AimPreview.MarkerEnds(true, true, 0.1f, true, false, true, true), "a mode change removes it");
             Assert.Equal("the game left ordinary play", AimPreview.MarkerEnds(true, true, 0.1f, true, true, false, true), "leaving ordinary play removes it");
             Assert.Equal("the flight ended", AimPreview.MarkerEnds(true, true, 0.1f, true, true, true, false), "a landing or forced release removes it");
+            Assert.Equal("the game switched to the gamepad", AimPreview.MarkerEnds(true, true, 0.1f, true, true, true, true, false), "a switch to the gamepad removes it");
+            Assert.Equal("the character was stopped", AimPreview.MarkerStopped("stopped"), "the game's Stop or Hold ends it where it is heard");
+            Assert.Equal("the character was given another order", AimPreview.MarkerStopped("replaced by a newer order"), "and so does any newer order");
         }
     }
 }
