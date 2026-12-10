@@ -15,13 +15,13 @@ namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
     /// S05-3 native scenario ("s05-aim", run as "s05-aim-open" in the qualified open area): choosing a destination and a
-    /// height with the mouse gesture. Input tier: injected gesture reads (the product's own per-frame read of Shift, the
+    /// height with the mouse gesture. Input tier: injected gesture reads (the product's own per-frame read of Ctrl, the
     /// pointer, the left button and Escape, replaced by the harness for each frame, with the world point under the pointer
     /// given as the game's pointer would give it); no physical mouse. A (Red Draconic Wings) takes off through the controls
     /// (to the minimum airborne height, 0.5 m) and is brought to 3.0 m by an explicit altitude, where every stage starts.
     /// Out of combat: a climb with a move (preview: the native route, the target height, free), committed by one click,
     /// arrives at the previewed point and height; a move with a descent; a vertical-only change above A's own ground point;
-    /// releasing Shift and pressing Escape discard the preview with nothing changed; a move interrupted after it starts skips
+    /// releasing Ctrl and pressing Escape discard the preview with nothing changed; a move interrupted after it starts skips
     /// its descent. Every commit issues exactly one native move order (Flight's own) and the game's pointer is held while
     /// aiming. In native turn-based combat on A's turn: a climb with a move the movement left does not cover is shown and
     /// refused before either leg; lowering it to an affordable plan and clicking spends the quoted movement once.
@@ -71,7 +71,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["climbMove"] = climb;
             yield return AimTo(a, p1, 53f, climb);
             yield return Shot("a01-preview-climb-move");
-            Check("aim: Shift on a point 4 m ahead and the mouse raised 2 steps show the native route, a 5.0 m target and a free order",
+            Check("aim: Ctrl on a point 4 m ahead and the mouse raised 2 steps show the native route, a 5.0 m target and a free order",
                 (bool)climb["preview"]["active"] && (float?)climb["preview"]["target"] == 5f && ((float?)climb["preview"]["routeMetres"] ?? 0f) > 2.5f
                 && (string)climb["preview"]["sequence"] == "ClimbThenMove" && (bool)climb["preview"]["allowed"] && ((string)climb["preview"]["label"] ?? "").Contains("free out of combat"), climb);
             float[] previewRoute = product.AimPreviewRoute;
@@ -131,13 +131,13 @@ namespace KingmakerFlight.RuntimeHarness
             yield return CommitAim(a, here, 93f, vertical);
             yield return Seconds(2f);
             vertical["arrived"] = Arrival(a, here, 6f);
-            Check("aim: Shift on A's own ground point and the mouse raised 3 steps changed only the height, to 6.0 m",
+            Check("aim: Ctrl on A's own ground point and the mouse raised 3 steps changed only the height, to 6.0 m",
                 (string)vertical["preview"]["sequence"] == "VerticalOnly" && (bool)vertical["arrived"]["atPoint"] && (bool)vertical["arrived"]["atHeight"] && (int)vertical["moveOrders"] == 0, vertical);
             yield return AimTo(a, a.Position, -93f, vertical, "backPreview");
             yield return CommitAim(a, a.Position, -93f, vertical, "back");
             yield return Seconds(2f);
 
-            // 4. Cancel: releasing Shift, then Escape, discard the preview; nothing changes.
+            // 4. Cancel: releasing Ctrl, then Escape, discard the preview; nothing changes.
             var cancel = new JObject();
             record["cancel"] = cancel;
             long events = product.EventsRecorded;
@@ -156,7 +156,7 @@ namespace KingmakerFlight.RuntimeHarness
             cancel["ordersDuring"] = MoveOrderCounter.Count - orders;
             cancel["moved"] = (a.Position - before).To2D().magnitude;
             cancel["measuredAt3"] = ReachedStep(a, 3f);
-            Check("aim: releasing Shift and pressing Escape each discarded the preview; nothing moved, nothing was ordered, the height stayed 3.0 m",
+            Check("aim: releasing Ctrl and pressing Escape each discarded the preview; nothing moved, nothing was ordered, the height stayed 3.0 m",
                 (bool)cancel["releasePreview"]["active"] && (bool)cancel["escapePreview"]["active"]
                 && !(bool)cancel["afterRelease"] && !(bool)cancel["afterEscape"] && (long)cancel["eventsDuring"] == 0 && (int)cancel["ordersDuring"] == 0
                 && (float)cancel["moved"] < 0.05f && (bool)cancel["measuredAt3"], cancel);
@@ -386,7 +386,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         private GameObject aimInjector;
 
-        /// <summary>Shift down on the ground point, then the pointer moved by <paramref name="pixels"/>; the preview is recorded once the route is known.</summary>
+        /// <summary>Ctrl down on the ground point, then the pointer moved by <paramref name="pixels"/>; the preview is recorded once the route is known.</summary>
         private IEnumerator AimTo(UnitEntityData unit, Vector3 ground, float pixels, JObject into, string label = "preview", float startY = AimPointerY, bool pointAsGiven = false)
         {
             StartInjector();
@@ -411,14 +411,14 @@ namespace KingmakerFlight.RuntimeHarness
             };
         }
 
-        /// <summary>Releases Shift (the injector keeps supplying "no Shift").</summary>
+        /// <summary>Releases Ctrl (the injector keeps supplying "no Ctrl").</summary>
         private IEnumerator ReleaseAim(int frames = 3)
         {
             AimInjector.Modifier = false;
             yield return Frames(frames);
         }
 
-        /// <summary>The click while Shift is held, then Shift released; records move orders and whether the pointer was held.</summary>
+        /// <summary>The click while Ctrl is held, then Ctrl released; records move orders and whether the pointer was held.</summary>
         private IEnumerator CommitAim(UnitEntityData unit, Vector3 ground, float pixels, JObject into, string label = "commit")
         {
             int orders = MoveOrderCounter.Count;

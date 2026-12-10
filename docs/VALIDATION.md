@@ -258,7 +258,7 @@ identity, restoration) into the gate log.
     order quoted. The committed order keeps its confirmation marker at the aerial endpoint on every sample while it is
     carried out and loses it when it is over. Around a natural gap in the navmesh the hidden route of several points is
     flown to within 0.5 m. A point without a route is drawn refused, still with no route line, and the refused click
-    confirms nothing. Releasing Shift and Escape remove everything. A height change alone is confirmed at its endpoint,
+    confirms nothing. Releasing Ctrl and Escape remove everything. A height change alone is confirmed at its endpoint,
     and the game's Stop removes that confirmation in the same call. Selecting another character removes the confirmation
     at once while the order goes on.
   - In native turn-based combat: the route line follows the route found point for point, the label carries the cost, and

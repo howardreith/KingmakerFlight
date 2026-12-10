@@ -16,8 +16,18 @@ namespace KingmakerFlight.Core
         /// <summary>Pixels of vertical motion per metre of height after the dead zone.</summary>
         public const float PixelsPerMetre = 40f;
 
+        /// <summary>
+        /// The key held for the gesture, as the hints name it. Ctrl, by the owner's decision in the Sprint 06 review: the
+        /// first choice, Shift, is the game's five-foot step in turn-based combat and its add-to-selection key. With an
+        /// airborne flyer selected the game's own Ctrl click (a click on the ground even over a character) is Flight's aim.
+        /// </summary>
+        public const string Modifier = "Ctrl";
+
         /// <summary>The one-line hint shown while aiming.</summary>
-        public const string Hint = "Hold Shift and move the mouse to set height (push against the screen's top or bottom edge to keep going) · Click to fly · Release Shift or press Esc to cancel";
+        public const string Hint = "Hold " + Modifier + " and move the mouse to set height (push against the screen's top or bottom edge to keep going) · Click to fly · Release " + Modifier + " or press Esc to cancel";
+
+        /// <summary>The line shown above the bar while a flying character is selected.</summary>
+        public const string SelectedHint = "Flight: hold " + Modifier + " to aim a move and a height";
 
         /// <summary>A pointer this close (pixels) to the screen's top or bottom edge is pushed against it.</summary>
         public const float EdgePixels = 3f;

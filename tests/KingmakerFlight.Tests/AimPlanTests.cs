@@ -36,7 +36,7 @@ namespace KingmakerFlight.Tests
 
         public static void APointPinnedNearTheTopEdgeStillReachesTheCeiling()
         {
-            // The owner review's example: a 1080 px screen, Shift down at y = 1000 while flying at 3 m. The pointer can rise
+            // The owner review's example: a 1080 px screen, Ctrl down at y = 1000 while flying at 3 m. The pointer can rise
             // only to y = 1079: 79 px, which is two steps (5 m).
             float offset = AimGesture.Advance(0f, 79f, 1079f, 1080f, 0f, 3f, Limits);
             Assert.Equal(5f, AimGesture.TargetHeight(3f, offset, Limits), "the pointer's own travel reaches 5 m");
@@ -50,7 +50,7 @@ namespace KingmakerFlight.Tests
 
         public static void APointPinnedNearTheBottomEdgeStillReachesTheLowestHeight()
         {
-            // Shift down at y = 60 while flying at 9 m: the pointer can fall only 60 px (two steps, 7 m).
+            // Ctrl down at y = 60 while flying at 9 m: the pointer can fall only 60 px (two steps, 7 m).
             float offset = AimGesture.Advance(0f, -60f, 0f, 1080f, 0f, 9f, Limits);
             Assert.Equal(7f, AimGesture.TargetHeight(9f, offset, Limits), "the pointer's own travel reaches 7 m");
             offset = Hold(offset, 0f, 1080f, 9f, 5f);
@@ -67,6 +67,10 @@ namespace KingmakerFlight.Tests
             float jump = AimGesture.Advance(0f, 0f, 1079f, 1080f, 5f, 3f, Limits);
             Assert.True(jump <= 8.01f, "one long frame at the edge adds at most 8 px: " + jump);
             Assert.True(AimGesture.Hint.Contains("edge"), "the hint says how to keep going: " + AimGesture.Hint);
+            // The gesture's key is Ctrl (the owner's change: Shift is the game's five-foot step and add-to-selection key).
+            Assert.Equal("Ctrl", AimGesture.Modifier, "the key the hints name");
+            Assert.True(AimGesture.Hint.StartsWith("Hold Ctrl ") && AimGesture.Hint.Contains("Release Ctrl") && !AimGesture.Hint.Contains("Shift"), "the aiming hint names it: " + AimGesture.Hint);
+            Assert.Equal("Flight: hold Ctrl to aim a move and a height", AimGesture.SelectedHint, "and so does the line above the bar");
         }
 
         public static void ABusyCharacterIsRefusedInThePreviewAsAtTheClick()

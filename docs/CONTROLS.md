@@ -47,7 +47,7 @@ The icon, the panel, the keys and the controller all use the same orders, costs 
 
 With a flying character selected:
 
-1. **Pin the point.** Point at the floor where the character should go, and hold **Shift**. The point under the
+1. **Pin the point.** Point at the floor where the character should go, and hold **Ctrl**. The point under the
    pointer is pinned.
 2. **Set the height.** Move the mouse up to climb or down to descend. The target changes in whole metres, after a small
    dead zone, between 0.5 m and 9 m. The pinned point stays put while you do this.
@@ -71,7 +71,7 @@ With a flying character selected:
    character is), another character's turn, not enough movement left, or the character's previous flight order still
    being carried out. The label stays on screen even when its endpoint
    is above the view.
-4. **Fly or cancel.** Click while still holding Shift to fly there. Release Shift first, or press Esc, to cancel. Nothing
+4. **Fly or cancel.** Click while still holding Ctrl to fly there. Release Ctrl first, or press Esc, to cancel. Nothing
    moves and nothing is spent.
 5. **Confirmation.** After the click the marker stays at the point in the air, in a paler green, until the character has
    arrived and finished its height change (a height change alone is confirmed for a second). It goes at once if the order
@@ -137,20 +137,22 @@ a new order does.
 **Interruption.** If the move is interrupted on the way, the climb or descent on arrival is skipped and only the
 movement actually walked is spent.
 
-**The game's own clicks.** While Shift is held with a flying character selected, the game's world clicks stand aside, so
+**The game's own clicks.** While Ctrl is held with a flying character selected, the game's world clicks stand aside, so
 the click that flies never also issues a ground order. Ground level is not a target: land with the Wings icon, the
 panel or End.
 
-**Hints.** A one-line hint names the gesture while aiming. When a flying character is selected, "Flight: hold Shift to
+**Hints.** A one-line hint names the gesture while aiming. When a flying character is selected, "Flight: hold Ctrl to
 aim a move and a height" appears above the bar.
 
 **Only in ordinary play.** The gesture works in normal play and while paused, like the keys and the panel. Opening the
 inventory or another full-screen window, the menu, a dialogue or a cutscene clears the preview and cancels a click that
-has not been carried out yet. Shift held through such a window starts nothing until you press it again.
+has not been carried out yet. Ctrl held through such a window starts nothing until you press it again.
 
-**Shift for other uses.** The gesture takes Shift only while a flying party character is selected and the pointer is
-not over the interface. The game's other uses of Shift work as before otherwise. The Shift key and this gesture are a
-proposed default, to be checked with a real mouse.
+**Ctrl for other uses.** The gesture takes Ctrl only while a flying party character is selected and the pointer is
+not over the interface. The game's other uses of Ctrl (key combinations, splitting a stack while dragging) work as
+before. One of them changes while a flyer is in the air and selected: the game's own Ctrl click, which clicks the
+ground even when a character is under the pointer, is then Flight's aim. The gesture was on Shift until the Sprint 06
+review; Shift is the game's five-foot step in turn-based combat and its add-to-selection key, so the owner moved it.
 
 ## The flight panel
 

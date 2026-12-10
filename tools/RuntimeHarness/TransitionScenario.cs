@@ -95,7 +95,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return ReleaseAim();
             for (float w = 0f; w < 8f && (a.Position - start).To2D().magnitude < 1f; w += 0.02f) yield return Seconds(0.02f);
             unload["movedBeforeUnload"] = (a.Position - start).To2D().magnitude;
-            // A preview for another point while the order runs (Shift pressed again; no waiting for its route, so the first
+            // A preview for another point while the order runs (Ctrl pressed again; no waiting for its route, so the first
             // segment is still being flown when the area is left).
             AimInjector.Ground = GroundOf(a) + (home.Value - GroundOf(a)).normalized * 3f;
             AimInjector.Modifier = true;

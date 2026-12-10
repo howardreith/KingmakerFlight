@@ -34,7 +34,7 @@ namespace KingmakerFlight.RuntimeHarness
             return Node(ground);
         }
 
-        /// <summary>The click while Shift is held: returns as soon as the order is committed or refused (Shift still held).</summary>
+        /// <summary>The click while Ctrl is held: returns as soon as the order is committed or refused (Ctrl still held).</summary>
         private IEnumerator ClickAim(JObject into, string label)
         {
             int committed = product.AimOrdersCommitted, refused = product.AimOrdersRefused;
@@ -272,8 +272,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>
         /// The gameplay-mode guard out of combat: the game's inventory window opened while the preview is shown clears it and
-        /// frees the pointer; Shift pressed or kept down while it is open starts nothing; the gesture works again afterwards.
-        /// And the interface under the pointer: Shift over it starts nothing, a click over it commits nothing.
+        /// frees the pointer; Ctrl pressed or kept down while it is open starts nothing; the gesture works again afterwards.
+        /// And the interface under the pointer: Ctrl over it starts nothing, a click over it commits nothing.
         /// </summary>
         private IEnumerator AimModes(UnitEntityData a, Vector3 forward, JObject record)
         {
@@ -292,7 +292,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 ["aimActive"] = product.AimActive, ["capturing"] = product.AimCapturing, ["previewDrawn"] = product.AimPreviewDrawn, ["message"] = product.PlayerMessage,
             };
-            // Shift released and pressed again while the window is open.
+            // Ctrl released and pressed again while the window is open.
             AimInjector.Modifier = false;
             yield return Frames(3);
             AimInjector.Modifier = true;
@@ -300,7 +300,7 @@ namespace KingmakerFlight.RuntimeHarness
             modes["shiftPressedInWindow"] = new JObject { ["aimActive"] = product.AimActive, ["capturing"] = product.AimCapturing };
             yield return CloseInventory(modes, "closed");
             yield return Frames(5);
-            modes["afterWindowShiftStillHeld"] = new JObject { ["aimActive"] = product.AimActive, ["capturing"] = product.AimCapturing };
+            modes["afterWindowCtrlStillHeld"] = new JObject { ["aimActive"] = product.AimActive, ["capturing"] = product.AimCapturing };
             yield return ReleaseAim();
             yield return AimTo(a, target, 53f, modes, "again");
             yield return ReleaseAim();
@@ -308,12 +308,12 @@ namespace KingmakerFlight.RuntimeHarness
             modes["refused"] = product.AimOrdersRefused - refused;
             modes["moveOrders"] = MoveOrderCounter.Count - orders;
             modes["moved"] = (a.Position - before).To2D().magnitude;
-            Check("aim modes: opening the game's inventory window while the preview was shown cleared it and freed the pointer; Shift in or through the window started nothing; the gesture worked again afterwards",
+            Check("aim modes: opening the game's inventory window while the preview was shown cleared it and freed the pointer; Ctrl in or through the window started nothing; the gesture worked again afterwards",
                 (bool)modes["preview"]["active"] && (bool)modes["previewDrawnBefore"] && (string)modes["windowMode"] == "FullScreenUi"
                 && !(bool)modes["duringWindow"]["aimActive"] && !(bool)modes["duringWindow"]["capturing"] && !(bool)modes["duringWindow"]["previewDrawn"]
                 && ((string)modes["duringWindow"]["message"] ?? "").Contains("left ordinary play")
                 && !(bool)modes["shiftPressedInWindow"]["aimActive"] && !(bool)modes["shiftPressedInWindow"]["capturing"]
-                && !(bool)modes["afterWindowShiftStillHeld"]["aimActive"] && !(bool)modes["afterWindowShiftStillHeld"]["capturing"]
+                && !(bool)modes["afterWindowCtrlStillHeld"]["aimActive"] && !(bool)modes["afterWindowCtrlStillHeld"]["capturing"]
                 && (string)modes["closedMode"] != "FullScreenUi" && (bool)modes["again"]["active"]
                 && (int)modes["committed"] == 0 && (int)modes["refused"] == 0 && (int)modes["moveOrders"] == 0 && (float)modes["moved"] < 0.05f, modes);
 
@@ -344,7 +344,7 @@ namespace KingmakerFlight.RuntimeHarness
             };
             AimInjector.OverUi = false;
             yield return ReleaseAim();
-            Check("aim modes: Shift pressed over the interface started nothing, and a click over the interface during an aim committed nothing",
+            Check("aim modes: Ctrl pressed over the interface started nothing, and a click over the interface during an aim committed nothing",
                 !(bool)ui["shiftOverInterface"]["aimActive"] && !(bool)ui["shiftOverInterface"]["capturing"] && (bool)ui["preview"]["active"]
                 && (int)ui["clickOverInterface"]["committed"] == 0 && (int)ui["clickOverInterface"]["refused"] == 0 && (int)ui["clickOverInterface"]["moveOrders"] == 0
                 && (bool)ui["clickOverInterface"]["aimStillActive"], ui);
@@ -999,7 +999,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.5f);
 
             // The destination's own node is what the region check judges, at the click as in the preview. The point is
-            // pinned while its triangle is still connected (the preview allows it); the triangle is then cut off while Shift
+            // pinned while its triangle is still connected (the preview allows it); the triangle is then cut off while Ctrl
             // is held; the click must refuse it. In turn-based combat the game's own search still draws a straight route to
             // such a triangle (runs 20261209T141653Z, 142357Z), so the refusal here is the region check's alone.
             const string unreachableName = "aim combat: a point whose own navmesh triangle was cut off after its preview was refused at the click as no route in turn-based combat, with nothing ordered or spent; a fresh preview refused it too";

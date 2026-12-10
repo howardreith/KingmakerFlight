@@ -21,7 +21,7 @@ namespace KingmakerFlight.RuntimeHarness
     /// the click and flown: around a natural gap in the navmesh the hidden route of several points is flown to within
     /// 0.5 m. A committed order keeps a confirmation marker at its aerial endpoint while it is carried out and loses it when
     /// it is over, or at once when the selection changes. An unreachable point is drawn refused, still without a route
-    /// line, and a refused click confirms nothing. Releasing Shift and Escape remove everything drawn. In native turn-based
+    /// line, and a refused click confirms nothing. Releasing Ctrl and Escape remove everything drawn. In native turn-based
     /// combat the verified route is still drawn, point for point, with the cost in the label.
     /// </summary>
     internal sealed partial class ElevationScenario
@@ -189,7 +189,7 @@ namespace KingmakerFlight.RuntimeHarness
                 && DrawnAsDestination(refused["drawn"], true) && (int)refused["drawn"]["routeLinePoints"] == 0 && (int)refused["drawn"]["routeLineLivePoints"] == 0 && (int)refused["commit"]["refused"] == 1 && (int)refused["commit"]["committed"] == 0
                 && (int)refused["markersShown"] == 0 && refused["markerAfter"].Type == JTokenType.Null && (float)refused["moved"] < 0.05f && ((string)refused["message"] ?? "").Contains("no route"), refused);
 
-            // 5. Cancel: releasing Shift, then Escape, remove everything drawn.
+            // 5. Cancel: releasing Ctrl, then Escape, remove everything drawn.
             var cancel = new JObject();
             record["cancel"] = cancel;
             Vector3 near = Node(GroundOf(a) - forward * 3f);
@@ -203,7 +203,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(2);
             cancel["drawnAfterEscape"] = Drawn(5f);
             yield return ReleaseAim();
-            Check("aim marker: releasing Shift and pressing Escape each removed the footprint, the vertical cue, the endpoint and the label's preview, leaving no confirmation",
+            Check("aim marker: releasing Ctrl and pressing Escape each removed the footprint, the vertical cue, the endpoint and the label's preview, leaving no confirmation",
                 DrawnAsDestination(cancel["drawnBeforeRelease"], false) && NothingDrawn(cancel["drawnAfterRelease"]) && NothingDrawn(cancel["drawnAfterEscape"]), cancel);
 
             // 5b. A height change alone is confirmed for a second; the game's Stop ends that confirmation at once (review of
