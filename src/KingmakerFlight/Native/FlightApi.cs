@@ -322,6 +322,12 @@ namespace KingmakerFlight.Native
 
         public static string AimLastSuperseded => FlightAim.LastSuperseded;
 
+        /// <summary>
+        /// Calls seen on a command list that stood in a character's place but was not its own (the game's turn-based click
+        /// prediction), since load: they end no order (diagnostics for native tests).
+        /// </summary>
+        public static int AimForeignListCalls => FlightAim.ForeignListCalls;
+
         /// <summary>Two-point segments ordered since load.</summary>
         public static int AimSegmentsIssued => FlightAim.SegmentsIssued;
 

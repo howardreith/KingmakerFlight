@@ -267,7 +267,7 @@ identity, restoration) into the gate log.
     preview object: by the product's own reading inside the unload, and by looking for the object in the scene afterwards.
 - **`s06-exact-budget` (Sprint 06, owner review of PR C; run as `s06-exact-budget-open`):** a combined order approved
   with exactly its displayed total either completes within that total or is refused before it starts. In native
-  turn-based combat on the flyer's turn, eight orders (a straight route of about 3 m and a 1 m height change each, aimed
+  turn-based combat on the flyer's turn, nine orders (a straight route of about 3 m and a 1 m height change each, aimed
   and committed by the injected gesture) are each given exactly the displayed total of movement (to 0.2 mm, through the
   engine's move cooldown). Three run as they come: each must arrive at its point and height with no more than the
   displayed total charged. Four have their walk made to have cost more than the previewed route, by 5 mm, 7.4 mm (the
@@ -275,8 +275,15 @@ identity, restoration) into the gate log.
   entry is called (a prefix on `FlightApi.ExecuteTo`, test instrumentation) the turn's movement left is set to what
   such a walk would have left; each must complete its height change, settled against the approval
   (`FlightApi.LastSettlement`), with exactly the displayed total charged. One has its walk made 10 cm over its route:
-  its height change must be refused with that reason, the height and the movement left unchanged by the refusal. The
-  scenario is run three times on each stack for a qualification. The offline regressions are in `AimPlanTests`, on the
+  its height change must be refused with that reason, the height and the movement left unchanged by the refusal. One
+  more runs as it comes while the game's own click prediction is run on the flyer on its way: the harness makes and
+  disposes the game's `UnitCommands.Temporary` for it, which puts a temporary command list in the flyer's place and
+  interrupts it, as the turn-based controller does whenever the acting character is idle and the pointer has moved
+  (`TurnController.UpdateActionPredictions`). Flight once took those calls for the player's Stop (run
+  20261210T164909Z: between two segments of a route the order was dropped, the move made and the climb not). The order
+  must complete, with the calls counted as not the flyer's own (`FlightApi.AimForeignListCalls`). The turn is given the
+  displayed total of the aim that is clicked, while that aim is held, and each order's approval must be for the route
+  and total that aim showed. The scenario is run three times on each stack for a qualification. The offline regressions are in `AimPlanTests`, on the
   same arrival path the product uses (`ApprovedOrder.Arrive`): the numbers of run 20261210T025517Z with and without
   the approval, the bound, a height change smaller than the excess, and a speed changed on the way.
 - **`s06-panel-hidden` (Sprint 06, PR D; run as `s06-panel-hidden-open`):** ordinary mouse-and-keyboard play has no

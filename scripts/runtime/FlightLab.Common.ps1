@@ -1866,6 +1866,7 @@ $script:RequiredChecks = @{
         'exact budget: with exactly the displayed total left, three orders (a route of about 3 m and a 1 m height change) each arrived' = 1
         'exact budget: with exactly the displayed total left and the native walk charged more than the previewed route' = 1
         'exact budget: a walk charged more than 5 cm over its previewed route is not the approved order' = 1
+        'exact budget: the game''s own click prediction run on the flyer during an order' = 1
         'exact budget: every gesture frame was an injected read of the product''s own input' = 1
     }
     's06-aim-marker-open' = [ordered]@{
