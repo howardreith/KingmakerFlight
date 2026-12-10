@@ -1850,6 +1850,15 @@ $script:RequiredChecks = @{
         'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m is observed' = 1
         'hover: the landing clip opens on the hover stance (applied, legs hanging, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance' = 1; 'hover: the review clips were recorded' = 1
     }
+    's06-exact-budget-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'exact budget setup: native turn-based combat on A''s turn, A at 3.0 m on its Wings' = 1
+        'exact budget: with exactly the displayed total left, three orders' = 1
+        'exact budget: with exactly the displayed total left and the native walk charged more than the previewed route' = 1
+        'exact budget: a walk charged more than 5 cm over its previewed route is not the approved order' = 1
+        'exact budget: every gesture frame was an injected read of the product''s own input' = 1
+    }
     's06-aim-marker-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

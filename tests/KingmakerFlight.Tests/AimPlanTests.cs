@@ -163,6 +163,99 @@ namespace KingmakerFlight.Tests
             Assert.True(blocked.Refusal == "the character is not airborne", "another refusal comes first");
         }
 
+        // An approved order at 3 m/s: a 5.004 m route and a 1 m climb, with exactly the displayed total left.
+        private static OrderReservation Approved(FakeBudget budget, float route = 5.004f, float vertical = 1f)
+        {
+            budget.Speed = 3f;
+            budget.Remaining = (route + vertical) / 3f;
+            return new OrderReservation(route, vertical, budget.Speed, budget.Remaining);
+        }
+
+        private static ControlResult Arrive(FlightControls controls, FakeBody body, FakeBudget budget, OrderReservation reservation, float target)
+        {
+            // What FlightApi.ExecuteTo does with a reservation: settle, then the ordinary command on the settled budget.
+            var context = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = budget };
+            string unsettled = reservation.Settle(budget.RemainingSeconds(body.Id), out float forgiven);
+            if (unsettled != null) return new ControlResult("altitude", unsettled, controls.Controller.OwnedAltitude(body.Id), controls.Controller.OwnedAltitude(body.Id), 0f, CombatMode.TurnBased);
+            if (forgiven > 0f) context.Budget = new SettledBudget(budget, forgiven);
+            return controls.ExecuteTo(body, target, context);
+        }
+
+        private static FlightControls Airborne(FakeBody body, float altitude)
+        {
+            var controls = new FlightControls(new FlightController(new AltitudeLimits(0.5f, 9f)), 0.5f, 1f);
+            ControlResult up = controls.ExecuteTo(body, altitude, new ControlContext { PartyControllable = true });
+            Assert.True(up.Accepted, "airborne for the order: " + up);
+            return controls;
+        }
+
+        public static void AnApprovedOrderWhoseWalkCostsAFewMillimetresMoreStillCompletesWithinItsDisplayedTotal()
+        {
+            // The owner-review regression (run 20261210T025517Z): exactly the quote left; the native walk is charged 5.011 m
+            // for the previewed 5.004 m. Before, 0.993 m was left and the 1 m climb was refused after the move.
+            var body = new FakeBody("valerie");
+            FlightControls controls = Airborne(body, 5f);
+            var budget = new FakeBudget();
+            OrderReservation approved = Approved(budget);
+            float total = budget.Remaining;
+            budget.Spend("valerie", 5.011f / 3f); // the game's own charge for the walk
+            ControlResult climb = Arrive(controls, body, budget, approved, 6f);
+            Assert.True(climb.Accepted && climb.Altitude == 6f, "the approved climb is carried out: " + climb);
+            Assert.True(budget.Remaining >= -1e-5f, "never more than the turn had: " + budget.Remaining);
+            Assert.Near(total, total - budget.Remaining, "the order as a whole cost exactly the displayed total");
+            Assert.True(total - budget.Remaining <= approved.TotalMetres / 3f + 1e-5f, "and never more than it");
+        }
+
+        public static void AWalkAtOrUnderItsPreviewedRouteIsChargedAsBeforeAndTheOrderCostsLess()
+        {
+            var body = new FakeBody("valerie");
+            FlightControls controls = Airborne(body, 5f);
+            var budget = new FakeBudget();
+            OrderReservation approved = Approved(budget);
+            float total = budget.Remaining;
+            budget.Spend("valerie", 4.95f / 3f); // stopped 5 cm short, as most walks do
+            ControlResult climb = Arrive(controls, body, budget, approved, 6f);
+            Assert.True(climb.Accepted && climb.Altitude == 6f, "carried out: " + climb);
+            Assert.Near(1f / 3f, climb.SpentSeconds, "the climb is charged in full");
+            Assert.Near((4.95f + 1f) / 3f, total - budget.Remaining, "the order cost the walk plus the climb, under the displayed total");
+        }
+
+        public static void AWalkChargedFarMoreThanItsRouteIsNotTheApprovedOrderAndItsClimbIsRefusedCleanly()
+        {
+            var body = new FakeBody("valerie");
+            FlightControls controls = Airborne(body, 5f);
+            var budget = new FakeBudget();
+            OrderReservation approved = Approved(budget);
+            budget.Spend("valerie", (5.004f + OrderReservation.RouteVarianceMetres + 0.02f) / 3f);
+            float left = budget.Remaining;
+            int writes = body.Writes;
+            ControlResult climb = Arrive(controls, body, budget, approved, 6f);
+            Assert.True(!climb.Accepted && climb.Refusal.Contains("more than its previewed route"), "refused with its reason: " + climb);
+            Assert.Equal(5f, controls.Controller.OwnedAltitude("valerie") ?? -1f, "the height is unchanged");
+            Assert.Equal(writes, body.Writes, "nothing written");
+            Assert.Near(left, budget.Remaining, "nothing more charged");
+        }
+
+        public static void TheSettlementForgivesOnlyTheExcessOnceAndOnlyWithinItsBound()
+        {
+            var budget = new FakeBudget { Speed = 3f, Remaining = 2f };
+            var approved = new OrderReservation(3f, 1f, 3f, 2f);
+            Assert.Null(approved.Settle(2f - 3f / 3f, out float none), "the route's own cost needs no settlement");
+            Assert.Equal(0f, none, "nothing forgiven");
+            Assert.Null(approved.Settle(2f - 3.03f / 3f, out float some), "3 cm over is within the bound");
+            Assert.Near(0.03f / 3f, some, "exactly the excess, in seconds");
+            Assert.True(approved.Settle(2f - (3f + OrderReservation.RouteVarianceMetres + 0.001f) / 3f, out float _) != null, "past the bound it is refused");
+            Assert.True(OrderReservation.RouteVarianceMetres <= 0.05f, "the bound stays tight (measured 7.4 mm at most in 60 orders)");
+
+            var settled = new SettledBudget(budget, 0.01f);
+            Assert.Near(2.01f, settled.RemainingSeconds("valerie"), "the forgiven seconds count for affordability");
+            settled.Spend("valerie", 0.3f);
+            Assert.Near(0.29f, budget.Spent[0], "and are taken off the charge");
+            settled.Spend("valerie", 0.3f);
+            Assert.Near(0.3f, budget.Spent[1], "once only");
+            Assert.Near(0.01f, settled.ForgivenSeconds, "the total not charged again");
+        }
+
         public static void OutOfCombatThePreviewDrawsTheAerialDestinationAndNoRouteLine()
         {
             AimPresentation free = AimPreview.For(CombatMode.OutOfCombat);

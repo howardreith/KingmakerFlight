@@ -609,7 +609,15 @@ namespace KingmakerFlight.Native
         /// <param name="plannedFrom">The owned altitude the order was planned at (null: on the ground). If the unit's
         /// altitude is different once the command is prepared (another command, a release, a lost source), the order is
         /// refused: it was decided for a situation that no longer holds.</param>
-        internal static ControlResult ExecuteTo(UnitEntityData unit, float? target, float? plannedFrom)
+        internal static ControlResult ExecuteTo(UnitEntityData unit, float? target, float? plannedFrom) => ExecuteTo(unit, target, plannedFrom, null);
+
+        /// <summary>
+        /// <see cref="ExecuteTo(UnitEntityData, float?, float?)"/> for the height change that completes an approved combined
+        /// order (<paramref name="reservation"/>, null for any other order): in turn-based combat it is settled against
+        /// the order's approval (<see cref="OrderReservation"/>), so the order as a whole costs what was shown and is not
+        /// refused for a few millimetres of the native walk's charge.
+        /// </summary>
+        internal static ControlResult ExecuteTo(UnitEntityData unit, float? target, float? plannedFrom, OrderReservation reservation)
         {
             string action = !target.HasValue ? "land" : plannedFrom.HasValue ? "altitude" : "takeoff";
             float? before = OwnedAltitude(unit);
@@ -624,9 +632,36 @@ namespace KingmakerFlight.Native
                 // or landing, never a takeoff on another source) is not carried out.
                 float? now = body == null ? null : controls.Controller.OwnedAltitude(body.Id);
                 if (!SameAltitude(now, plannedFrom)) return new ControlResult(action, sourceLost ? FlightController.SourceEndedDuring : PlanOutdated, now, plannedFrom, 0f, context.Mode);
-                return controls.ExecuteTo(body, target, context);
+                SettledBudget settled = null;
+                if (reservation != null && body != null && context.Mode == CombatMode.TurnBased && context.Budget != null && context.Budget.IsActing(body.Id))
+                {
+                    float remaining = context.Budget.RemainingSeconds(body.Id);
+                    string unsettled = reservation.Settle(remaining, out float forgiven);
+                    LastSettlement = "walked=" + reservation.WalkedMetres(remaining).ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)
+                        + " route=" + reservation.RouteMetres.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)
+                        + " total=" + reservation.TotalMetres.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)
+                        + " forgivenSeconds=" + forgiven.ToString("0.00000", System.Globalization.CultureInfo.InvariantCulture) + " outcome=" + (unsettled == null ? "settled" : "refused");
+                    Settlements++;
+                    if (unsettled != null) return new ControlResult(action, unsettled, now, plannedFrom, 0f, context.Mode);
+                    if (forgiven > 0f)
+                    {
+                        settled = new SettledBudget(context.Budget, forgiven);
+                        context.Budget = settled;
+                    }
+                }
+
+                ControlResult result = controls.ExecuteTo(body, target, context);
+                // What was spent is what the turn was charged: the part of the walk's charge not charged again is not in it.
+                if (settled != null && result.Accepted && settled.ForgivenSeconds > 0f)
+                    result = new ControlResult(result.Action, result.Refusal, result.Altitude, result.AltitudeBefore, Math.Max(0f, result.SpentSeconds - settled.ForgivenSeconds), result.Mode, result.Pending, result.Charge);
+                return result;
             });
         }
+
+        /// <summary>Arrivals settled against their order's approval since load, and the last one (diagnostics for native tests).</summary>
+        public static int Settlements { get; private set; }
+
+        public static string LastSettlement { get; private set; }
 
         private static bool SameAltitude(float? a, float? b) => a.HasValue == b.HasValue && (!a.HasValue || a.Value == b.Value);
 

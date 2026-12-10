@@ -360,6 +360,11 @@ namespace KingmakerFlight.RuntimeHarness
 
         public bool AimPreviewObjectsExist => (bool)api.GetProperty("AimPreviewObjectsExist").GetValue(null, null);
 
+        /// <summary>Arrivals settled against their order's approval, and the last one (FlightApi.Settlements, LastSettlement).</summary>
+        public int Settlements => (int)api.GetProperty("Settlements").GetValue(null, null);
+
+        public string LastSettlement => (string)api.GetProperty("LastSettlement").GetValue(null, null);
+
         /// <summary>The markers and the route line as their line renderers draw them now (FlightApi.AimPreviewLive and its siblings).</summary>
         public float[] AimPreviewLive => (float[])api.GetProperty("AimPreviewLive").GetValue(null, null);
 
