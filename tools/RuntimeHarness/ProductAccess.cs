@@ -365,6 +365,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string LastSettlement => (string)api.GetProperty("LastSettlement").GetValue(null, null);
 
+        /// <summary>The product's API type (for a test's own instrumentation of it).</summary>
+        public Type ApiType => api;
+
         /// <summary>The markers and the route line as their line renderers draw them now (FlightApi.AimPreviewLive and its siblings).</summary>
         public float[] AimPreviewLive => (float[])api.GetProperty("AimPreviewLive").GetValue(null, null);
 

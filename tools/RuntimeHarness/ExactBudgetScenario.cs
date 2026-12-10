@@ -17,18 +17,20 @@ namespace KingmakerFlight.RuntimeHarness
     /// S06-C native regression ("s06-exact-budget", run as "s06-exact-budget-open"; owner review of Sprint 06): a combined
     /// order approved with exactly its displayed total must complete within that total, or be refused before it starts;
     /// it must never walk and then lose its height change. In native turn-based combat on A's turn, each order is a
-    /// straight 3 m route with a 1 m height change, aimed and committed by the injected gesture, with the turn's movement
-    /// set to the order's own displayed total (to 0.2 mm, by the engine's movement cooldown, test setup).
+    /// straight route of about 3 m with a 1 m height change, aimed and committed by the injected gesture, with the turn's
+    /// movement set to the order's own displayed total (to 0.2 mm, by the engine's movement cooldown, test setup).
     /// <list type="bullet">
-    /// <item>Three orders as they come: whatever the native walk is charged, the order arrives at its point and height
-    /// and the turn is charged no more than the displayed total.</item>
-    /// <item>Four orders whose walk is made to cost more than the previewed route: a test component (first among the
-    /// frame's updates) sets the turn's movement left to "total less route less 5 mm" on every frame from the moment the
-    /// flyer is within 0.3 m of its point, so that at the arrival the walk has been charged between 5 mm and about 40 mm
-    /// more than the route (the last frame's own movement is charged after the component runs). Each must complete,
-    /// settled against its approval, with the turn charged exactly the displayed total.</item>
-    /// <item>One order whose walk is charged 10 cm or more over its route: beyond the bound an approved order allows for,
-    /// the height change is refused with that reason and nothing else changes.</item>
+    /// <item>Three orders as they come: whatever the native walk is charged (in this area it stops short and is charged
+    /// less than the previewed route), the order arrives at its point and height and the turn is charged no more than
+    /// the displayed total.</item>
+    /// <item>Four orders whose walk is made to have cost more than the previewed route, by 5 mm, 7.4 mm (the excess
+    /// measured in run 20261210T025517Z), 30 mm and 49 mm: the walk is the game's own; in the instant the product's
+    /// arrival entry is called for the height change, and before it reads the turn, a prefix on that entry (test
+    /// instrumentation) sets the turn's movement left to "displayed total less previewed route less the excess", which is
+    /// what the turn would hold had the walk been charged that much. Each must complete, settled against its approval,
+    /// with the turn charged exactly the displayed total.</item>
+    /// <item>One order whose walk is made to have cost 10 cm over its route: beyond the bound an approved order allows
+    /// for, the height change is refused with that reason and nothing else changes.</item>
     /// </list>
     /// </summary>
     internal sealed partial class ElevationScenario
@@ -83,15 +85,25 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             yield return Seconds(1f);
 
-            var holder = new GameObject("FlightHarnessWalkCharge");
-            var charge = holder.AddComponent<WalkCharge>();
-            scenarioCleanups.Add(new KeyValuePair<string, Action>("removeWalkCharge", () => { if (holder != null) UnityEngine.Object.Destroy(holder); }));
+            System.Reflection.MethodInfo arrival = product.ApiType.GetMethods(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+                .FirstOrDefault(m => m.Name == "ExecuteTo" && m.GetParameters().Length == 4);
+            record["arrivalEntryFound"] = arrival != null;
+            if (arrival != null)
+            {
+                harmony.Patch(arrival, new Harmony12.HarmonyMethod(typeof(ArrivalCharge).GetMethod("Before", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)), null);
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("removeArrivalCharge", () =>
+                {
+                    ArrivalCharge.Disarm();
+                    harmony.Unpatch(arrival, Harmony12.HarmonyPatchType.Prefix, harmony.Id);
+                }));
+            }
+
             Vector3 home = Node(GroundOf(a)), away = Node(GroundOf(a) + forward * 3f);
             var orders = new JArray();
             record["orders"] = orders;
-            // The walk as it comes (3), then charged 5 mm or more over the route (4), then far over it (1). The height
-            // change alternates up and down between 3 m and 4 m, the point between the two ends of the 3 m line.
-            float?[] over = { null, null, null, 0.005f, 0.005f, 0.005f, 0.005f, 0.10f };
+            // The walk as it comes (3), then charged more than the route within the bound (4), then far over it (1). The
+            // height change alternates up and down between 3 m and 4 m, the point between the two ends of the line.
+            float?[] over = { null, null, null, 0.005f, 0.0074f, 0.03f, 0.049f, 0.10f };
             for (int i = 0; i < over.Length; i++)
             {
                 if (!ReferenceEquals(Game.Instance.TurnBasedCombatController?.CurrentTurn, turn)) break;
@@ -99,7 +111,7 @@ namespace KingmakerFlight.RuntimeHarness
                 float height = i % 2 == 0 ? 4f : 3f;
                 var order = new JObject { ["index"] = i, ["forcedOverRouteMetres"] = over[i], ["toHeight"] = height };
                 orders.Add(order);
-                yield return OneExactOrder(a, turn, point, height, over[i], charge, order);
+                yield return OneExactOrder(a, turn, point, height, arrival == null ? null : over[i], order);
                 // A comfortable budget between orders (test setup): nothing rides on what the last one left.
                 SetRemainingMetres(a, turn, 9f);
                 yield return Seconds(0.5f);
@@ -112,23 +124,23 @@ namespace KingmakerFlight.RuntimeHarness
             List<JObject> beyond = all.Where(o => o["forcedOverRouteMetres"].Type != JTokenType.Null && (float)o["forcedOverRouteMetres"] >= 0.05f).ToList();
             Func<JObject, bool> approvedExactly = o => (bool?)o["previewAllowed"] == true && (int?)o["committed"] == 1 && Math.Abs((float)o["remainingAtClickMetres"] - (float)o["displayedTotalMetres"]) <= 0.001f;
             Func<JObject, bool> completed = o => (bool?)o["atPoint"] == true && (bool?)o["atHeight"] == true && (float)o["spentMetres"] <= (float)o["displayedTotalMetres"] + 0.001f;
-            Check("exact budget: with exactly the displayed total left, three orders (a 3 m route and a 1 m height change) each arrived at the point and at the height, and the turn was charged no more than the displayed total",
-                natural.Count == 3 && natural.All(o => approvedExactly(o) && completed(o) && (float)o["spentMetres"] >= (float)o["displayedTotalMetres"] - 0.25f), new JArray(natural));
-            Check("exact budget: with exactly the displayed total left and the native walk charged more than the previewed route (5 mm to 45 mm, a test debit as the flyer reaches its point), four orders each completed their height change, settled against the approval, and the turn was charged exactly the displayed total, never more",
-                forced.Count == 4 && forced.All(o => approvedExactly(o) && completed(o) && (int?)o["settlements"] == 1 && ((string)o["settlement"] ?? "").Contains("outcome=settled")
-                    && (float)o["walkOverRouteMetres"] >= 0.004f && (float)o["walkOverRouteMetres"] <= 0.045f && (float)o["forgivenMetres"] > 0f
+            Check("exact budget: with exactly the displayed total left, three orders (a route of about 3 m and a 1 m height change) each arrived at the point and at the height, and the turn was charged the height change and the walk, no more than the displayed total",
+                natural.Count == 3 && natural.All(o => approvedExactly(o) && completed(o) && (int?)o["settlements"] == 1 && (float)o["spentMetres"] > 1f), new JArray(natural));
+            Check("exact budget: with exactly the displayed total left and the native walk charged more than the previewed route (by 5 mm, 7.4 mm, 30 mm and 49 mm: the turn's movement set, as the arrival is entered, to what such a walk would leave), four orders each completed their height change, settled against the approval, and the turn was charged exactly the displayed total, never more",
+                forced.Count == 4 && forced.All(o => approvedExactly(o) && completed(o) && (int?)o["settlements"] == 1 && ((string)o["settlement"] ?? "").Contains("outcome=settled") && (int?)o["forcedSets"] == 1
+                    && (float)o["walkOverRouteMetres"] >= (float)o["forcedOverRouteMetres"] - 0.0005f && (float)o["walkOverRouteMetres"] <= (float)o["forcedOverRouteMetres"] + 0.001f && (float)o["forgivenMetres"] > 0f
                     && Math.Abs((float)o["spentMetres"] - (float)o["displayedTotalMetres"]) <= 0.001f), new JArray(forced));
             Check("exact budget: a walk charged more than 5 cm over its previewed route is not the approved order: its height change was refused with that reason, the height and the movement left unchanged by the refusal",
-                beyond.Count == 1 && beyond.All(o => approvedExactly(o) && (bool?)o["atPoint"] == true && (bool?)o["atHeight"] == false && (bool?)o["heightUnchanged"] == true
+                beyond.Count == 1 && beyond.All(o => approvedExactly(o) && (bool?)o["atPoint"] == true && (bool?)o["atHeight"] == false && (bool?)o["heightUnchanged"] == true && (int?)o["forcedSets"] == 1
                     && ((string)o["settlement"] ?? "").Contains("outcome=refused") && ((string)o["lastOrder"] ?? "").Contains("more than its previewed route")
-                    && (float)o["walkOverRouteMetres"] > 0.05f), new JArray(beyond));
+                    && (float)o["walkOverRouteMetres"] > 0.05f && Math.Abs((float)o["remainingAfterMetres"] - (float)o["remainingAtArrivalMetres"]) <= 0.001f), new JArray(beyond));
             record["injectedFrames"] = product.AimInjectedFrames - injectedBefore;
             Check("exact budget: every gesture frame was an injected read of the product's own input (no physical mouse in this run, no fallback read)",
                 product.AimInjectedFrames - injectedBefore > 50 && product.AimGameFrames - gameFramesBefore == 0, record);
         }
 
         /// <summary>One order approved with exactly its displayed total, flown, and measured.</summary>
-        private IEnumerator OneExactOrder(UnitEntityData a, TurnController turn, Vector3 point, float height, float? overRoute, WalkCharge charge, JObject order)
+        private IEnumerator OneExactOrder(UnitEntityData a, TurnController turn, Vector3 point, float height, float? overRoute, JObject order)
         {
             float speed = a.CurrentSpeedMps;
             float from = product.OwnedAltitude(a) ?? 0f;
@@ -148,17 +160,16 @@ namespace KingmakerFlight.RuntimeHarness
             order["remainingAtClickMetres"] = turn.GetRemainingTime() * speed;
             float before = turn.GetRemainingTime();
             int settlementsBefore = product.Settlements;
-            if (overRoute.HasValue) charge.Arm(a, turn, point, total - route - overRoute.Value);
+            if (overRoute.HasValue) ArrivalCharge.Arm(a, turn, total - route - overRoute.Value);
             yield return CommitAim(a, point, pixels, order);
             order["committed"] = (int?)order["commit"]["committed"];
-            float lowestRemainingBeforeArrival = float.MaxValue;
             for (float w = 0f; w < 20f && (product.AimDescentPending || w < 0.5f); w += 0.02f)
             {
                 yield return Seconds(0.02f);
             }
 
             float walkedAtSettlement = float.NaN;
-            charge.Disarm();
+            ArrivalCharge.Disarm();
             yield return Seconds(0.7f);
             string settlement = product.Settlements > settlementsBefore ? product.LastSettlement : null;
             order["settlements"] = product.Settlements - settlementsBefore;
@@ -177,8 +188,11 @@ namespace KingmakerFlight.RuntimeHarness
             order["atPoint"] = arrival["atPoint"];
             order["atHeight"] = arrival["atHeight"];
             order["heightUnchanged"] = product.OwnedAltitude(a) == from;
-            order["forcedSets"] = charge.Sets;
-            order["lowestUsed"] = lowestRemainingBeforeArrival == float.MaxValue ? (float?)null : lowestRemainingBeforeArrival;
+            order["forcedSets"] = overRoute.HasValue ? ArrivalCharge.Sets : 0;
+            // What the game itself had charged the walk when the arrival was entered (before the test's set), and what
+            // the turn held once it was set.
+            order["naturalWalkMetres"] = overRoute.HasValue && ArrivalCharge.Sets > 0 ? (before - ArrivalCharge.RemainingSecondsBefore) * speed : (float?)null;
+            order["remainingAtArrivalMetres"] = overRoute.HasValue && ArrivalCharge.Sets > 0 ? ArrivalCharge.RemainingSecondsSet * speed : (float?)null;
             // A refused height change leaves A at the old height: bring it to the height the next order starts from (free of
             // the rule under test: an ordinary altitude change with a comfortable budget).
             if (!(bool)arrival["atHeight"] && product.OwnedAltitude(a).HasValue)
@@ -199,42 +213,44 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
-        /// Test only: makes the native walk cost more than its previewed route. First among the frame's updates (before
-        /// Flight's own tick), and on every frame from the moment the flyer is within 0.3 m of its point, it sets the turn's
-        /// movement left to a fixed amount through the engine's movement cooldown. The frame's own movement is charged by
-        /// the engine afterwards, so at the arrival the walk has been charged at least that much.
+        /// Test only: makes the native walk have cost more than its previewed route. A prefix on the product's arrival
+        /// entry (FlightApi.ExecuteTo with an approval): once, for the armed unit, and only downwards, it sets the turn's
+        /// movement left through the engine's movement cooldown before the product reads the turn.
         /// </summary>
-        [DefaultExecutionOrder(-10000)]
-        private sealed class WalkCharge : MonoBehaviour
+        private static class ArrivalCharge
         {
-            private UnitEntityData unit;
-            private TurnController turn;
-            private Vector3 point;
-            private float remainingMetres;
-            private bool armed;
+            private static UnitEntityData unit;
+            private static TurnController turn;
+            private static float remainingMetres;
+            private static bool armed;
 
-            public int Sets { get; private set; }
+            public static int Sets { get; private set; }
 
-            public void Arm(UnitEntityData flyer, TurnController current, Vector3 destination, float leaveMetres)
+            public static float RemainingSecondsBefore { get; private set; }
+
+            public static float RemainingSecondsSet { get; private set; }
+
+            public static void Arm(UnitEntityData flyer, TurnController current, float leaveMetres)
             {
                 unit = flyer;
                 turn = current;
-                point = destination;
                 remainingMetres = leaveMetres;
                 Sets = 0;
                 armed = true;
             }
 
-            public void Disarm() => armed = false;
+            public static void Disarm() => armed = false;
 
-            private void Update()
+            private static void Before(UnitEntityData unit)
             {
-                if (!armed || unit == null || turn == null) return;
+                if (!armed || unit == null || unit != ArrivalCharge.unit || turn == null) return;
                 if (!ReferenceEquals(Game.Instance.TurnBasedCombatController?.CurrentTurn, turn)) return;
-                if ((unit.Position - point).To2D().magnitude > 0.3f) return;
-                // Only ever downwards: the walk is made to cost more, never less.
-                if (turn.GetRemainingTime() * unit.CurrentSpeedMps <= remainingMetres) return;
+                armed = false;
+                RemainingSecondsBefore = turn.GetRemainingTime();
+                // Only ever downwards: the walk is made to have cost more, never less.
+                if (RemainingSecondsBefore * unit.CurrentSpeedMps <= remainingMetres) return;
                 SetRemainingMetres(unit, turn, remainingMetres);
+                RemainingSecondsSet = turn.GetRemainingTime();
                 Sets++;
             }
         }
