@@ -405,8 +405,15 @@ namespace KingmakerFlight.RuntimeHarness
 
             if (turnBasedBefore.HasValue)
             {
-                SettingsRoot.Instance.EnableTurnBasedMode.CurrentValue = turnBasedBefore.Value;
-                record["turnBasedRestoredTo"] = turnBasedBefore.Value;
+                // The test profile's baseline is the setting off, whatever this run found. A run whose restore did not
+                // reach the game's stored preferences left it on (after 20261210T175218Z), every later run then found it on
+                // and faithfully put it back on, and with it on a scenario whose enemies may engage before it switches the
+                // tutorials off met the game's turn-based tutorial window (s02-movement, from 20261210T194323Z).
+                SettingsRoot.Instance.EnableTurnBasedMode.CurrentValue = false;
+                record["turnBasedFoundAtStart"] = turnBasedBefore.Value;
+                record["turnBasedRestoredTo"] = false;
+                try { UnityEngine.PlayerPrefs.Save(); record["preferencesSaved"] = true; }
+                catch (Exception exception) { record["preferencesSaved"] = exception.GetType().Name; }
             }
 
             return record;

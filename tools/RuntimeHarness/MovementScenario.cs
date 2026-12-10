@@ -119,6 +119,10 @@ namespace KingmakerFlight.RuntimeHarness
             var setup = new JObject();
             setup["hazardGuard"] = new JObject { ["ready"] = product.GroundHazardGuardReady, ["status"] = product.GroundHazardGuardStatus, ["guids"] = new JArray(product.GroundHazardGuids) };
             Check("product ground-hazard guard ready", product.GroundHazardGuardReady, setup["hazardGuard"]);
+            // The turn-based setting on and the tutorials off before any enemy exists: the kobolds may engage in the second
+            // before their brains are switched off, and a fight that starts with the tutorials on opens the game's
+            // turn-based tutorial window (runs 20261210T194323Z to 201132Z, when the profile's setting had been left on).
+            EnableTurnBased();
             UnitEntityData melee = SpawnEnemy(MeleeEnemyName, flyer.Position + flyer.View.transform.forward * 8f);
             UnitEntityData ranged = SpawnEnemy(RangedEnemyName, flyer.Position + flyer.View.transform.forward * 12f);
             bool spawned = melee != null && ranged != null;
