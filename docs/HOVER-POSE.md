@@ -22,8 +22,12 @@ included, at least 5 cm above it:
 - only when an animation lowers the hips far enough (a melee lunge at 0.5 m lowers them about 0.6 m) are the legs drawn
   up, by as little as the clearance needs. The lower legs trail back first and the thighs come forward late, so a small
   correction never looks seated. The limit is thighs 35° forward and lower legs 85° back; the feet always stay below the
-  knees and behind the hips. Past that limit (hips within about half a metre of the surface, which no animation seen so
-  far reaches at 0.5 m) the 5 cm is a target the stance no longer meets.
+  knees and behind the hips.
+- the 5 cm is a rule, not a target. When even that limit cannot keep both feet clear (hips within about half a metre of
+  the surface), the stance writes nothing for that frame: the legs stay exactly as the animation has them, the pelvis is
+  never moved to make room, and the stance blends in again once the hips are high enough. What is written is also
+  measured every frame, both complete feet (the ankle, every bone below it as it then is, and the sole): a written pose
+  that is not clear is undone before the frame is shown.
 
 The stance blends in over 0.3 s from the first frame it can pose; after any release and rebuild during a flight, or when it is
 switched back on, it blends in again from the animated legs. It is defined against the character's own axes and bone lengths,
@@ -204,8 +208,9 @@ fully in at its fixed angle. Baron, grounded, stands beside the flyer for compar
 - The legs' twist and the ankles take their reference from the animated pose on the first frame the stance can pose (as
   since Sprint 03). A takeoff in mid-stride therefore keeps that stride's ankle pitch, with the 20° droop added, for the
   flight; the thighs' and lower legs' directions are the stance's own and do not depend on it.
-- The clearance is solved for the full stance. During the 0.3 s blend, and for one shared amount on both legs, it is
-  not solved separately; the foot's reach below the ankle is measured from its bones when the stance first poses it.
+- One fold amount serves both legs. While the stance is withheld (no fold can keep the feet clear) the legs are the
+  animation's own, which Flight does not judge: an animation that itself puts a foot through the ground at 0.5 m shows
+  as the game plays it. Entering that state is a one-frame change of the legs, not a blend.
 - With the legs hanging, the feet are below the unit's own height by design. Where an animation lowers the hips at a
   comfortable altitude the feet hang further below it; nothing mechanical reads them.
 - The stance-on/stance-off comparison used to measure the legs against the most extreme stance-off frame. That frame

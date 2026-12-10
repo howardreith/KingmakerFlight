@@ -1831,7 +1831,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'hover setup: Wings active and recognized, the stance enabled' = 1
         'hover: the flyer is held at the lowest airborne altitude' = 1
-        'hover: at 0.5 m the legs hang beneath the hips' = 1; 'hover: at 3 m the legs hang free beneath the hips' = 1; 'hover: back at 0.5 m after the 3 m clip' = 1; 'hover: the stance moves no mechanical height' = 1
+        'hover: at 0.5 m the legs hang beneath the hips' = 1; 'hover: at 3 m the legs hang free beneath the hips' = 1; 'hover: back at 0.5 m after the 3 m clip' = 1; 'hover: with the hips lowered 0.6 m at 0.5 m' = 1; 'hover: with the hips lowered 1.0 m no fold can keep the feet clear and the stance is withheld' = 1; 'hover: the stance moves no mechanical height' = 1
         'hover: switching the stance off changes the legs but not the entity' = 1
         'hover: travelling 3 m (to 0.25 m) each way, out and back, at 0.5 m the legs keep hanging in each direction with a modest rearward sweep' = 1
         'hover combat setup: a kobold warrior spawned beside the flyer' = 1; 'hover combat setup: native turn-based combat started' = 1
@@ -1843,7 +1843,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'hover setup: Wings active and recognized, the stance enabled' = 1
         'hover: the flyer is held at the lowest airborne altitude' = 1
-        'hover: at 0.5 m the legs hang beneath the hips' = 1; 'hover: at 3 m the legs hang free beneath the hips' = 1; 'hover: back at 0.5 m after the 3 m clip' = 1; 'hover: the stance moves no mechanical height' = 1
+        'hover: at 0.5 m the legs hang beneath the hips' = 1; 'hover: at 3 m the legs hang free beneath the hips' = 1; 'hover: back at 0.5 m after the 3 m clip' = 1; 'hover: with the hips lowered 0.6 m at 0.5 m' = 1; 'hover: with the hips lowered 1.0 m no fold can keep the feet clear and the stance is withheld' = 1; 'hover: the stance moves no mechanical height' = 1
         'hover: switching the stance off changes the legs but not the entity' = 1
         'hover: travelling 3 m (to 0.25 m) each way, out and back, at 0.5 m the legs keep hanging in each direction with a modest rearward sweep' = 1
         'hover combat setup: a kobold warrior spawned beside the flyer' = 1; 'hover combat setup: native turn-based combat started' = 1
@@ -1880,6 +1880,7 @@ $script:RequiredChecks = @{
         'pose bodies setup: a female and a male pregenerated character and a vanilla robe item are available' = 1
         'pose bodies: male-armour-fixture is posed by Flight''s own rig' = 1; 'pose bodies: female-own-outfit is posed by Flight''s own rig' = 1
         'pose bodies: female-robe is posed by Flight''s own rig' = 1; 'pose bodies: male-robe is posed by Flight''s own rig' = 1
+        'pose bodies: a spell cast while hovering at 0.5 m' = 1
     }
     's04-ui-panel-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
