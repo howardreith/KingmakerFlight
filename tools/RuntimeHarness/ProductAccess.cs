@@ -169,9 +169,6 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>The flight keys' own handler for the current selection, without key delivery (FlightApi.KeyCommand).</summary>
         public bool KeyCommand(string command) => (bool)Call("KeyCommand", command);
 
-        /// <summary>The product's API type (for a test's own instrumentation of it).</summary>
-        public Type ApiType => api;
-
         /// <summary>The lines the product's altitude readout drew most recently.</summary>
         public string[] ReadoutLines() => (string[])Call("ReadoutLines");
 
@@ -380,6 +377,9 @@ namespace KingmakerFlight.RuntimeHarness
         public int Settlements => (int)api.GetProperty("Settlements").GetValue(null, null);
 
         public string LastSettlement => (string)api.GetProperty("LastSettlement").GetValue(null, null);
+
+        /// <summary>The product's API type (for a test's own instrumentation of it).</summary>
+        public Type ApiType => api;
 
         /// <summary>The markers and the route line as their line renderers draw them now (FlightApi.AimPreviewLive and its siblings).</summary>
         public float[] AimPreviewLive => (float[])api.GetProperty("AimPreviewLive").GetValue(null, null);
