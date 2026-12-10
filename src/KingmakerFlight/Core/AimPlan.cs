@@ -291,6 +291,9 @@ namespace KingmakerFlight.Core
         /// <summary>Speeds within this fraction of each other are the same speed (float noise).</summary>
         public const float SameSpeedFraction = 0.001f;
 
+        /// <summary>The bound's own rounding (metres): seconds turned into metres do not land on the bound exactly.</summary>
+        public const float BoundRounding = 0.0001f;
+
         public OrderReservation(float routeMetres, float verticalMetres, float speedMetresPerSecond, float remainingSecondsAtApproval, int routePieces = 1)
         {
             RouteMetres = Math.Max(0f, routeMetres);
@@ -332,7 +335,8 @@ namespace KingmakerFlight.Core
                 return new OrderSettlement(OrderSettlement.SpeedChanged, 0f, walked);
             float over = walked - RouteMetres;
             if (over <= 0f) return new OrderSettlement(OrderSettlement.AsWalked, 0f, walked);
-            if (over > SettledUpToMetres) return new OrderSettlement(OrderSettlement.BeyondBound, 0f, walked);
+            // A tenth of a millimetre for the arithmetic: an excess exactly at the bound is within it.
+            if (over > SettledUpToMetres + BoundRounding) return new OrderSettlement(OrderSettlement.BeyondBound, 0f, walked);
             return new OrderSettlement(OrderSettlement.Settled, over / SpeedMetresPerSecond, walked);
         }
     }

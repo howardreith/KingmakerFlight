@@ -184,17 +184,32 @@ namespace KingmakerFlight.Native
             if (orderMarker != null) RememberCommands(orderMarker.Unit);
         }
 
+        // The frame's call being judged was on a list that stands in a character's place without being its own.
+        private static bool foreignListSeen;
+
         private static bool IsOwnList(UnitEntityData unit, UnitCommands commands)
         {
             if (unit == null) return false;
             if (!ownCommands.TryGetValue(unit.UniqueId, out UnitCommands own)) return ReferenceEquals(unit.Commands, commands);
             if (ReferenceEquals(own, commands)) return true;
             // The character's place holds this list now, but it is not the one its order belongs to: the prediction's.
-            if (ReferenceEquals(unit.Commands, commands)) ForeignListCalls++;
+            if (ReferenceEquals(unit.Commands, commands)) foreignListSeen = true;
             return false;
         }
 
         private static void NoteForeign(UnitCommands commands, UnitCommand command, string what)
+        {
+            foreignListSeen = false;
+            try { NoteForeignCall(commands, command, what); }
+            finally
+            {
+                // Counted once for the call, however many of the character's order, click and marker were compared.
+                if (foreignListSeen) ForeignListCalls++;
+                foreignListSeen = false;
+            }
+        }
+
+        private static void NoteForeignCall(UnitCommands commands, UnitCommand command, string what)
         {
             if (issuing > 0 || commands == null) return;
             // A click still waiting for its route is an order too: it is not carried out after this.
@@ -379,6 +394,14 @@ namespace KingmakerFlight.Native
             /// <summary>Set when something else was asked of the character while the click waited for its route.</summary>
             public string Superseded;
             public Vector3 ShownFrom;
+
+            /// <summary>
+            /// Where the pathfinder itself began the route last found, and the route that was shown: the accepted route
+            /// begins at the flyer, so the pathfinder's own start is kept beside it, and a start that has shifted between
+            /// the shown route and the click's fresh search still counts as a changed route (as it did when the route
+            /// began at that start).
+            /// </summary>
+            public Vector3 FoundStart, ShownFoundStart;
             public float CommitDeadline;
             public int PendingCompleteFrame = -1;
             public List<Vector3> ShownRoute;
@@ -511,7 +534,7 @@ namespace KingmakerFlight.Native
                     aim.RouteProblem = "the route could not be checked again; try again";
                 }
 
-                if (aim.Route == null || !SameRoute(aim.Route, aim.ShownRoute))
+                if (aim.Route == null || !SameRoute(aim.Route, aim.ShownRoute) || (aim.FoundStart - aim.ShownFoundStart).To2D().magnitude > 0.25f)
                 {
                     OrdersRefused++;
                     string why = aim.Route == null ? (aim.RouteProblem ?? "no route to that point") : "the route changed since the preview; check it again";
@@ -571,6 +594,7 @@ namespace KingmakerFlight.Native
                 // A plan with a route: the route is found again, and the order is decided once it is back.
                 aim.ShownRoute = new List<Vector3>(aim.Route);
                 aim.ShownFrom = aim.RouteFrom;
+                aim.ShownFoundStart = aim.FoundStart;
                 aim.CommitRequested = true;
                 RememberCommands(aim.Unit);
                 aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
@@ -698,6 +722,7 @@ namespace KingmakerFlight.Native
             }
 
             // The route as it is drawn, quoted, compared at the click and submitted.
+            state.FoundStart = path.vectorPath[0];
             state.Route = accepted.Select(point => new Vector3(point.X, point.Y, point.Z)).ToList();
             state.RouteMetres = Length(state.Route);
             state.RouteProblem = null;

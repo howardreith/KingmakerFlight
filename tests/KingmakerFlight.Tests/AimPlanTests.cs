@@ -249,6 +249,11 @@ namespace KingmakerFlight.Tests
             Assert.Near(0.05f, one.SettledUpToMetres, "one piece");
             Assert.Near(0.30f, six.SettledUpToMetres, "six pieces");
             Assert.Near(0.5f, new OrderReservation(3f, 0.5f, 3f, 2f, 20).SettledUpToMetres, "never more than the height change");
+            // Exactly at the bound in metres, a hair over it in floats (review of the corrections: three pieces, 4.05 m,
+            // 2.4 m/s, the turn from 2.25 s to 0.5 s): within the bound.
+            var three = new OrderReservation(4.05f, 1f, 2.4f, 2.25f, 3);
+            Assert.Equal(OrderSettlement.Settled, three.Settle(0.5f, 2.4f).Outcome, "an excess at the bound is settled");
+            Assert.Equal(OrderSettlement.BeyondBound, three.Settle(0.5f - 0.001f, 2.4f).Outcome, "2.4 mm past it is not");
             float after = 2f - 3.0585f / 3f;
             Assert.Equal(OrderSettlement.BeyondBound, one.Settle(after, 3f).Outcome, "5.85 cm over one piece is beyond its bound");
             OrderSettlement settled = six.Settle(after, 3f);
