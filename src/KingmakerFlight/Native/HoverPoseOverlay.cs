@@ -189,6 +189,9 @@ namespace KingmakerFlight.Native
                 // The animated legs were shown while the stance was off: it blends in again from them (Codex round 22).
                 rig.Paused = false;
                 rig.BlendStart = Time.time;
+                // And the travel sweep starts over from rest: where the unit went while the stance was off is not travel
+                // seen by the stance (review of S06-A: the first frame back measured the whole off period as one step).
+                rig.ResetTravel();
             }
 
             try
@@ -203,18 +206,18 @@ namespace KingmakerFlight.Native
                 // comfortable altitudes nothing is near and the legs simply hang.
                 float surface = body.Unit.Position.y - altitude;
                 Quaternion droop = Quaternion.AngleAxis(HoverPose.FootDroopDegrees, t.right);
-                float leftDrop = FootDrop(rig.Left, t, droop), rightDrop = FootDrop(rig.Right, t, droop);
-                float fold = HoverPose.Fold(k => Math.Min(FootTargetY(rig.Left, t, k, travel) - HoverPose.RequiredAnkleHeight(surface, leftDrop),
-                    FootTargetY(rig.Right, t, k, travel) - HoverPose.RequiredAnkleHeight(surface, rightDrop)), 0f);
+                // This frame's hips, segment lengths and axes, read once: the clearance search below asks for the ankle's
+                // height at many folds, and nothing it reads changes until the stance is written.
+                LegFrame leftNow = new LegFrame(rig.Left, t), rightNow = new LegFrame(rig.Right, t);
+                float leftNeeds = HoverPose.RequiredAnkleHeight(surface, FootDrop(rig.Left, t, droop)), rightNeeds = HoverPose.RequiredAnkleHeight(surface, FootDrop(rig.Right, t, droop));
+                float fold = HoverPose.Fold(k => Math.Min(leftNow.AnkleHeight(k, travel) - leftNeeds, rightNow.AnkleHeight(k, travel) - rightNeeds), 0f);
                 rig.LastFold = fold * weight;
                 rig.LastTravel = travel;
                 // The live aims, both legs, before any write (Codex round 21: the build check samples the fold in tenths with
                 // the build's lengths; this frame's own corrections are checked here). Nearing a half-turn, the shortest arc
                 // is ambiguous: the rig is released and rebuilt at the ordinary retry, from the animator's pose then.
-                LegAim left = Aim(rig.Left, t, rig.Left.Thigh.Transform.position, Vector3.Distance(rig.Left.Thigh.Transform.position, rig.Left.Calf.Transform.position),
-                    Vector3.Distance(rig.Left.Calf.Transform.position, rig.Left.Foot.position), rig.Left.Side, fold, travel);
-                LegAim right = Aim(rig.Right, t, rig.Right.Thigh.Transform.position, Vector3.Distance(rig.Right.Thigh.Transform.position, rig.Right.Calf.Transform.position),
-                    Vector3.Distance(rig.Right.Calf.Transform.position, rig.Right.Foot.position), rig.Right.Side, fold, travel);
+                LegAim left = Aim(rig.Left, t, leftNow.Hip, leftNow.ThighLength, leftNow.ShinLength, rig.Left.Side, fold, travel);
+                LegAim right = Aim(rig.Right, t, rightNow.Hip, rightNow.ThighLength, rightNow.ShinLength, rig.Right.Side, fold, travel);
                 if (left.Angle > LiveAimLimitDegrees || right.Angle > LiveAimLimitDegrees)
                 {
                     // Nothing was written this frame (the frame began at the animator's pose).
@@ -259,13 +262,29 @@ namespace KingmakerFlight.Native
                 + (rig.Failure == null ? "" : "; failed: " + rig.Failure);
         }
 
-        /// <summary>Where the stance at this fold and travel would put this leg's ankle, from where its hip is now.</summary>
-        private static float FootTargetY(Leg leg, Transform character, float fold, float travel)
+        /// <summary>One leg as it is this frame, read from the transforms once: the hip, the segment lengths and the character's axes.</summary>
+        private struct LegFrame
         {
-            Vector3 hip = leg.Thigh.Transform.position;
-            LegTargets targets = HoverPose.Targets(P(hip), P(character.up), P(character.forward), P(character.right),
-                Vector3.Distance(hip, leg.Calf.Transform.position), Vector3.Distance(leg.Calf.Transform.position, leg.Foot.position), leg.Side, fold, travel);
-            return targets.Foot.Y;
+            public readonly Vector3 Hip;
+            public readonly float ThighLength, ShinLength;
+            private readonly PoseVector hip, up, forward, right;
+            private readonly float side;
+
+            public LegFrame(Leg leg, Transform character)
+            {
+                Hip = leg.Thigh.Transform.position;
+                Vector3 knee = leg.Calf.Transform.position;
+                ThighLength = Vector3.Distance(Hip, knee);
+                ShinLength = Vector3.Distance(knee, leg.Foot.position);
+                hip = P(Hip);
+                up = P(character.up);
+                forward = P(character.forward);
+                right = P(character.right);
+                side = leg.Side;
+            }
+
+            /// <summary>Where the stance at this fold and travel would put this leg's ankle, from where its hip is now.</summary>
+            public float AnkleHeight(float fold, float travel) => HoverPose.Targets(hip, up, forward, right, ThighLength, ShinLength, side, fold, travel).Foot.Y;
         }
 
         /// <summary>
@@ -436,6 +455,13 @@ namespace KingmakerFlight.Native
             public float LastTravel;
             private Vector3 travelFrom;
             private float travelTime = -1f;
+
+            /// <summary>Forgets the travel sweep and the point it was measured from (the stance was off meanwhile).</summary>
+            public void ResetTravel()
+            {
+                LastTravel = 0f;
+                travelTime = -1f;
+            }
 
             /// <summary>Advances the travel sweep by this frame's horizontal motion (HoverPose.TravelWeight); returns its weight.</summary>
             public float AdvanceTravel(Vector3 position, float time)

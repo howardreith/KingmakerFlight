@@ -50,8 +50,18 @@ namespace KingmakerFlight.RuntimeHarness
             (bool?)x["valid"] == true && F(x["thighFromDown"]) <= thighLimit && F(x["kneeBendMaxDegrees"]) <= kneeLimit && (bool?)x["feetBelowKnees"] == true
             && F(x["footForward"]) < 0f && F(x["footTrail"]) <= trailLimit && F(x["footBonesClearance"]) >= FootClearMinimum;
 
-        /// <summary>Not a seat even when the legs are drawn up for clearance: thighs nearer down than level, feet below the knees and trailing.</summary>
-        private static bool HangingOrDrawnUp(JObject x) => Hanging(x, 40f, 125f, 0.7f);
+        /// <summary>The stance's own allowance for the sole below the lowest foot bone (HoverPose.SoleBelowBone).</summary>
+        private const float SoleBelowBone = 0.04f;
+
+        /// <summary>
+        /// Not a seat even when the legs are drawn up for clearance: thighs nearer down than level, feet below the knees and
+        /// trailing; the lowest foot bone leaves the sole its 5 cm (the bones 9 cm, to half a centimetre); and a frame that
+        /// is drawn up is drawn up no further than that needs (the lowest foot bone within 3 cm of the 9 cm it was solved
+        /// for), so a fixed or excessive fold does not pass (review of S06-A).
+        /// </summary>
+        private static bool HangingOrDrawnUp(JObject x) => Hanging(x, 40f, 125f, 0.7f)
+            && F(x["footBonesClearance"]) >= FootClearMinimum + SoleBelowBone - 0.005f
+            && (F(x["fold"]) == 0f || F(x["fold"]) >= 0.999f || F(x["footBonesClearance"]) <= FootClearMinimum + SoleBelowBone + 0.03f);
 
         private IEnumerator Hover(UnitEntityData flyer, UnitEntityData ally)
         {
