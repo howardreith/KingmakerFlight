@@ -173,6 +173,7 @@ namespace KingmakerFlight.RuntimeHarness
             order["remainingAtClickMetres"] = turn.GetRemainingTime() * speed;
             float before = turn.GetRemainingTime();
             int settlementsBefore = product.Settlements;
+            int supersededBefore = product.AimOrdersSuperseded;
             if (overRoute.HasValue) ArrivalCharge.Arm(a, turn, total - route - overRoute.Value);
             yield return CommitAim(a, point, pixels, order);
             order["committed"] = (int?)order["commit"]["committed"];
@@ -199,6 +200,10 @@ namespace KingmakerFlight.RuntimeHarness
             order["spentMetres"] = (before - turn.GetRemainingTime()) * speed;
             order["remainingAfterMetres"] = turn.GetRemainingTime() * speed;
             order["lastOrder"] = product.AimLastOrder;
+            // Whether anything but Flight asked something of the flyer during the order, and who (the product's own record).
+            order["superseded"] = product.AimOrdersSuperseded - supersededBefore;
+            order["supersededBy"] = product.AimOrdersSuperseded > supersededBefore ? product.AimLastSuperseded : null;
+            order["legState"] = product.AimLegState;
             JObject arrival = Arrival(a, point, height);
             order["atPoint"] = arrival["atPoint"];
             order["atHeight"] = arrival["atHeight"];
