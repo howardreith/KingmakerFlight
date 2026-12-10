@@ -18,19 +18,19 @@ using UnityEngine.EventSystems;
 namespace KingmakerFlight.Native
 {
     /// <summary>
-    /// Choosing a destination and a height with the mouse (Sprint 05). With an airborne party flyer selected, holding Shift
+    /// Choosing a destination and a height with the mouse (Sprint 05). With an airborne party flyer selected, holding Ctrl
     /// pins the ground point under the pointer (the game's own pointer position, on the navmesh); vertical pointer motion
-    /// then sets the target height in whole metres (<see cref="AimGesture"/>); a left click while Shift is held commits one
-    /// order; releasing Shift or pressing Escape discards it for free. The preview shows the destination as a point in the
+    /// then sets the target height in whole metres (<see cref="AimGesture"/>); a left click while Ctrl is held commits one
+    /// order; releasing Ctrl or pressing Escape discards it for free. The preview shows the destination as a point in the
     /// air (<see cref="AimPreview"/>): a subtle footprint ring on the ground under it, a vertical cue up to the chosen
     /// height, the primary marker at that aerial endpoint and a label there with the height and the order's cost or refusal
     /// (<see cref="AimPlan"/>); a refused plan is red. In turn-based combat the unit's own native ground route (its movement
     /// agent's complete path) is drawn as well; out of combat no line runs from the flyer, though the same route is found,
     /// validated and flown. A committed order keeps a confirmation marker at its aerial endpoint while it is carried out.
     /// <para>
-    /// While Shift is held with such a flyer selected, and until a confirm click's button comes up, the game's pointer
+    /// While Ctrl is held with such a flyer selected, and until a confirm click's button comes up, the game's pointer
     /// controller does not tick, so neither the confirm click nor any other world click issues a ground order (decided in
-    /// the pointer's own tick, so a Shift and click in the same frame are Flight's too). The order is executed as the
+    /// the pointer's own tick, so a Ctrl and click in the same frame are Flight's too). The order is executed as the
     /// preview says: a climb first then the move along that same route (a native move order on the forced route, issued on
     /// a later frame once the climb has settled), or the move then the descent, or the height change alone above the flyer's
     /// ground point. Every height change is FlightApi.ExecuteTo, the panel's command path, and the move is native, so in
@@ -278,7 +278,7 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>
-        /// Whether Flight holds the pointer now: an aim in progress, a confirm click whose button is still down, or Shift held
+        /// Whether Flight holds the pointer now: an aim in progress, a confirm click whose button is still down, or Ctrl held
         /// (this frame's input) with an eligible flyer selected, decided here so a click in the same frame is Flight's.
         /// </summary>
         internal static bool Capturing
@@ -293,8 +293,8 @@ namespace KingmakerFlight.Native
                 if (!Ready || !FlightApi.Active || GamepadMode()) return false;
                 AimInput input = Peek();
                 if (!input.ModifierHeld) return false;
-                // Shift held is Flight's only when it was admitted as it went down (not over the interface, an eligible
-                // flyer, the pointer in its ordinary mode): a Shift pressed over the interface, or kept after Escape, never is.
+                // Ctrl held is Flight's only when it was admitted as it went down (not over the interface, an eligible
+                // flyer, the pointer in its ordinary mode): a Ctrl pressed over the interface, or kept after Escape, never is.
                 if (admitted) return true;
                 return !lastModifier && !input.OverUi && PointerModeDefault() && Flyer() != null;
             }
@@ -317,7 +317,7 @@ namespace KingmakerFlight.Native
         private static AimInput? injected;
         private static bool lastModifier;
 
-        // Whether the current Shift press was admitted as Flight's gesture when it went down (kept until Shift is released;
+        // Whether the current Ctrl press was admitted as Flight's gesture when it went down (kept until Ctrl is released;
         // withdrawn by Escape or a cancelled aim).
         private static bool admitted;
 
@@ -331,7 +331,9 @@ namespace KingmakerFlight.Native
 
         private static AimInput GameInput() => new AimInput
         {
-            ModifierHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift),
+            // Ctrl (the owner's change in the Sprint 06 review: Shift, the first choice, is the game's five-foot step in
+            // turn-based combat and its add-to-selection key).
+            ModifierHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl),
             Pointer = Input.mousePosition,
             ConfirmPressed = Input.GetMouseButtonDown(0),
             ConfirmHeld = Input.GetMouseButton(0),
@@ -481,7 +483,7 @@ namespace KingmakerFlight.Native
             if (!ordinary)
             {
                 // Dialogue, a full-screen window, the menu, a cutscene: the preview and a click waiting for its route are
-                // dropped, and a Shift kept down through it starts nothing afterwards. (A consumed click's hold on the
+                // dropped, and a Ctrl kept down through it starts nothing afterwards. (A consumed click's hold on the
                 // pointer lasts until its button comes up: above.)
                 Clear(aim != null ? "flight order cancelled: the game left ordinary play" : null);
                 return;
@@ -572,7 +574,7 @@ namespace KingmakerFlight.Native
             if (!PointerModeDefault()) { admitted = false; Clear("flight order cancelled: ability targeting started"); return; }
 
             float from = FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight;
-            // The pointer's motion accumulates (it is not read from where Shift went down), and keeps going while the pointer
+            // The pointer's motion accumulates (it is not read from where Ctrl went down), and keeps going while the pointer
             // is pushed against the screen's top or bottom edge, so a point pinned near an edge reaches every height.
             aim.Offset = AimGesture.Advance(aim.Offset, input.Pointer.y - aim.LastPointerY, input.Pointer.y, Screen.height, Time.unscaledDeltaTime, aim.StartHeight, Main.Limits);
             aim.LastPointerY = input.Pointer.y;
@@ -1387,7 +1389,7 @@ namespace KingmakerFlight.Native
         /// <summary>Discards the aim and its preview (free); a reason is shown when there is one.</summary>
         internal static void Clear(string reason)
         {
-            admitted = false; // a gesture that ended keeps no hold on Shift
+            admitted = false; // a gesture that ended keeps no hold on Ctrl
             if (aim == null) return;
             aim = null;
             HidePreview();
@@ -1412,7 +1414,7 @@ namespace KingmakerFlight.Native
             legs.Clear();
             holdUntilRelease = false;
             admitted = false;
-            // A Shift still down after this starts nothing: only a new press does.
+            // A Ctrl still down after this starts nothing: only a new press does.
             lastModifier = true;
             injected = null;
             ClearOrderMarker("Flight was reset");
@@ -1733,7 +1735,7 @@ namespace KingmakerFlight.Native
             {
                 if (Ready && !GamepadMode() && Flyer() != null)
                 {
-                    var hint = new GUIContent("Flight: hold Shift to aim a move and a height");
+                    var hint = new GUIContent(AimGesture.SelectedHint);
                     Vector2 size = hintStyle.CalcSize(hint);
                     GUI.Box(new Rect((Screen.width - size.x) / 2f - 8f, Screen.height - 218f, size.x + 16f, size.y + 6f), hint, hintStyle);
                 }

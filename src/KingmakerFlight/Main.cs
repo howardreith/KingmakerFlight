@@ -130,7 +130,7 @@ namespace KingmakerFlight
                 EventBus.Subscribe(areaWatcher);
             }
 
-            Log("Flight enabled; altitude " + Limits.Minimum + "-" + Limits.Maximum + " m; takeoff to " + TakeoffAltitude + " m; the Wings icon takes off and lands; hold Shift to aim a move and height; PageUp take off/climb, PageDown descend, End land (out of combat).");
+            Log("Flight enabled; altitude " + Limits.Minimum + "-" + Limits.Maximum + " m; takeoff to " + TakeoffAltitude + " m; the Wings icon takes off and lands; hold Ctrl to aim a move and height; PageUp take off/climb, PageDown descend, End land (out of combat).");
         }
 
         private static void Disable(ReleaseReason reason)
