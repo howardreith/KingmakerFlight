@@ -120,10 +120,31 @@ namespace KingmakerFlight.RuntimeHarness
             FrameCamera(caster);
             CommandOutcome takeoff = Outcome(caster, "ascend", cast, "takeoff");
             yield return Seconds(1.2f);
+            // The caster's own first available spell that can target itself. A pregenerated sorcerer need not know one
+            // (run 20261210T050906Z: none); then a self-targeted spell is given for the test as an ability of its own (no
+            // spellbook slot), the first of a short list the game has. Which one, and from where, is recorded.
             Kingmaker.UnitLogic.Abilities.AbilityData spell = null;
+            var self = new TargetWrapper(caster);
             try
             {
-                spell = caster.Descriptor.Spellbooks.SelectMany(b => b.GetAllKnownSpells()).FirstOrDefault(a => a.IsAvailableForCast && a.CanTarget(new TargetWrapper(caster)));
+                List<Kingmaker.UnitLogic.Abilities.AbilityData> known = caster.Descriptor.Spellbooks.SelectMany(b => b.GetAllKnownSpells()).ToList();
+                cast["knownSpells"] = new JArray(known.Select(a => a.Blueprint.name + (a.IsAvailableForCast ? "" : " (not available)") + (a.CanTarget(self) ? " (self)" : "")));
+                spell = known.FirstOrDefault(a => a.IsAvailableForCast && a.CanTarget(self));
+                cast["spellSource"] = spell != null ? "the caster's own spellbook" : null;
+                if (spell == null)
+                {
+                    foreach (string candidate in new[] { "MageShield", "MageArmor", "Resistance", "TrueStrike", "ExpeditiousRetreat" })
+                    {
+                        Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility blueprint = ResourcesLibrary.LibraryObject.GetAllBlueprints()
+                            .OfType<Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility>().FirstOrDefault(b => b.name == candidate);
+                        if (blueprint == null) continue;
+                        var given = new Kingmaker.UnitLogic.Abilities.AbilityData(blueprint, caster.Descriptor);
+                        if (!given.IsAvailableForCast || !given.CanTarget(self)) continue;
+                        spell = given;
+                        cast["spellSource"] = "given for the test (no spellbook slot)";
+                        break;
+                    }
+                }
             }
             catch (Exception exception)
             {
@@ -138,7 +159,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            var command = new Kingmaker.UnitLogic.Commands.UnitUseAbility(spell, new TargetWrapper(caster));
+            var command = new Kingmaker.UnitLogic.Commands.UnitUseAbility(spell, self);
             caster.Commands.Run(command);
             var samples = new List<JObject>();
             bool shot = false;
