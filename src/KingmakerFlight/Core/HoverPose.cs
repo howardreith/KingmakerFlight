@@ -41,99 +41,175 @@ namespace KingmakerFlight.Core
     }
 
     /// <summary>
-    /// The hover stance (Sprint 03, charter M2): presentation only. While a humanoid is airborne its legs hang relaxed
-    /// instead of standing or walking: the thigh tilts slightly forward from the hip, the knee bends so the lower leg
-    /// trails behind it, and the legs part slightly. The stance is defined against the character's own axes and its bone
-    /// lengths, so it is the same every frame whatever the animation does (the legs do not cycle while travelling), and it
-    /// never moves the unit: only leg bones under the visual avatar are turned. Mechanical height, reach and movement cost
-    /// come from the entity, which the stance does not touch.
+    /// The hover stance (Sprint 03; reworked in Sprint 06 for charter 1.2): presentation only. While a humanoid is airborne
+    /// its legs hang beneath the hips instead of standing or walking: the thighs point almost straight down, the knees are
+    /// only slightly relaxed, the lower legs continue downward and trail a little, and the legs part slightly (one knee a
+    /// touch more relaxed than the other, as hanging legs are). While the character travels the legs sweep a little
+    /// rearward. Only when the animation lowers the hips so far that the feet would come within
+    /// <see cref="MinFootClearance"/> of the reference surface (possible at the lowest altitudes) are the legs drawn up, by
+    /// as little as clearance needs, the lower legs trailing back before the thighs come forward. The stance is defined
+    /// against the character's own axes and its bone lengths, so the legs do not cycle while travelling, and it never moves
+    /// the unit: only leg bones under the visual avatar are turned. Mechanical height, reach and movement cost come from
+    /// the entity, which the stance does not touch.
     /// </summary>
     public static class HoverPose
     {
-        /// <summary>Forward tilt of the thigh from straight down, in degrees.</summary>
-        public const float ThighForwardDegrees = 15f;
+        /// <summary>Forward tilt of the thigh from straight down, in degrees, with the legs hanging free.</summary>
+        public const float ThighForwardDegrees = 4f;
 
-        /// <summary>Backward tilt of the lower leg from straight down, in degrees (the knee bend is the sum, 45°).</summary>
-        public const float ShinBackDegrees = 30f;
+        /// <summary>Backward tilt of the lower leg from straight down, in degrees (the knee bend is the sum, 14 degrees).</summary>
+        public const float ShinBackDegrees = 10f;
+
+        /// <summary>The more relaxed leg (the character's left) hangs with its thigh this much further forward.</summary>
+        public const float RelaxedLegThighDegrees = 3f;
+
+        /// <summary>The more relaxed leg's lower leg trails this much further back (its knee bends 23 degrees in all).</summary>
+        public const float RelaxedLegShinDegrees = 6f;
 
         /// <summary>Outward tilt of each leg from straight down, in degrees.</summary>
-        public const float SpreadDegrees = 4f;
+        public const float SpreadDegrees = 3f;
+
+        /// <summary>The feet hang with the toes this far below level, in degrees (a standing foot is level).</summary>
+        public const float FootDroopDegrees = 20f;
+
+        /// <summary>At full travel the thighs swing this far back from their hanging tilt, in degrees.</summary>
+        public const float TravelThighBackDegrees = 10f;
+
+        /// <summary>At full travel the lower legs trail this much further back, in degrees.</summary>
+        public const float TravelShinBackDegrees = 12f;
+
+        /// <summary>The horizontal speed (metres per second) from which the character counts as travelling.</summary>
+        public const float TravelSpeed = 0.5f;
+
+        /// <summary>Seconds over which the travel sweep eases in and out.</summary>
+        public const float TravelBlendSeconds = 0.35f;
 
         /// <summary>Seconds over which the stance blends in after takeoff.</summary>
         public const float BlendInSeconds = 0.3f;
 
-        /// <summary>The posed feet are kept at least this far above the unit's own position (its mechanical height).</summary>
-        public const float MinFootAboveRoot = 0.05f;
+        /// <summary>The lowest point of each posed foot is kept at least this far above the reference surface.</summary>
+        public const float MinFootClearance = 0.05f;
+
+        /// <summary>The sole and toe are taken to reach this far below the lowest foot bone (the skin around the bones).</summary>
+        public const float SoleBelowBone = 0.04f;
+
+        /// <summary>How far a foot is taken to reach below its ankle when it has no toe bones to measure.</summary>
+        public const float DefaultFootDrop = 0.10f;
+
+        /// <summary>The most a foot is taken to reach below its ankle (an attachment far below the foot is not the foot).</summary>
+        public const float MaxFootDrop = 0.30f;
 
         /// <summary>Forward tilt of the thigh at full fold, in degrees.</summary>
-        public const float FoldedThighForwardDegrees = 60f;
+        public const float FoldedThighForwardDegrees = 35f;
 
-        /// <summary>Backward tilt of the lower leg at full fold, in degrees (knee bend 140°; the foot still trails the hip).</summary>
-        public const float FoldedShinBackDegrees = 80f;
+        /// <summary>Backward tilt of the lower leg at full fold, in degrees (knee bend 120 degrees; the foot still trails the hip).</summary>
+        public const float FoldedShinBackDegrees = 85f;
 
         /// <summary>
         /// The knee and foot targets for one leg. <paramref name="side"/> is +1 for the leg on the character's right, -1
         /// for the left; the axes are the character's own (unit length, mutually perpendicular). <paramref name="fold"/>
-        /// (0 to 1) draws the legs up from the relaxed stance toward the folded one: thigh further forward, lower leg
-        /// further back.
+        /// (0 to 1) draws the legs up from the hanging stance toward the folded one; <paramref name="travel"/> (0 to 1)
+        /// sweeps the hanging legs rearward.
         /// </summary>
-        public static LegTargets Targets(PoseVector hip, PoseVector up, PoseVector forward, PoseVector right, float thighLength, float shinLength, float side, float fold = 0f)
+        public static LegTargets Targets(PoseVector hip, PoseVector up, PoseVector forward, PoseVector right, float thighLength, float shinLength, float side, float fold = 0f, float travel = 0f)
         {
-            float k = fold <= 0f ? 0f : fold >= 1f ? 1f : fold;
             PoseVector down = up * -1f;
-            PoseVector thighDirection = Direction(down, forward, right, ThighForwardAt(k, thighLength, shinLength), side * SpreadDegrees);
+            PoseVector thighDirection = Direction(down, forward, right, ThighForwardAt(fold, thighLength, shinLength, side, travel), side * SpreadDegrees);
             PoseVector knee = hip + thighDirection * thighLength;
-            PoseVector shinDirection = Direction(down, forward, right, -(ShinBackDegrees + (FoldedShinBackDegrees - ShinBackDegrees) * k), side * SpreadDegrees);
+            PoseVector shinDirection = Direction(down, forward, right, -ShinBackAt(fold, side, travel), side * SpreadDegrees);
             return new LegTargets(knee, knee + shinDirection * shinLength);
         }
 
-        /// <summary>How far the feet trail the hips, at least, at full fold (metres).</summary>
+        /// <summary>How far the feet trail the hips, at least, at every fold (metres).</summary>
         public const float MinFoldedTrail = 0.02f;
+
+        private static float Clamp01(float value) => value <= 0f ? 0f : value >= 1f ? 1f : value;
+
+        /// <summary>
+        /// The lower leg's backward tilt, in degrees: the hanging tilt of that leg (the left a little more), swept further
+        /// back by travel, rising evenly with the fold to <see cref="FoldedShinBackDegrees"/> on both legs.
+        /// </summary>
+        public static float ShinBackAt(float fold, float side = 1f, float travel = 0f)
+        {
+            float k = Clamp01(fold), v = Clamp01(travel);
+            float hanging = ShinBackDegrees + (side < 0f ? RelaxedLegShinDegrees : 0f) + v * TravelShinBackDegrees;
+            return hanging + (FoldedShinBackDegrees - hanging) * k;
+        }
 
         /// <summary>
         /// The thigh's forward tilt at full fold for these bone lengths: <see cref="FoldedThighForwardDegrees"/>, reduced
-        /// when a long thigh over a short shin would otherwise bring the feet ahead of the hips (the knee's forward reach
-        /// may not exceed the shin's backward reach less <see cref="MinFoldedTrail"/>), below the relaxed tilt if need be.
+        /// when a long thigh over a short shin would otherwise bring the feet ahead of the hips.
         /// </summary>
         public static float FoldedThighForward(float thighLength, float shinLength) => ThighForwardAt(1f, thighLength, shinLength);
 
         /// <summary>
-        /// The thigh's forward tilt at a fold (0 relaxed, 1 full) for these bone lengths: the stance's tilt for that fold,
-        /// capped at every fold so the knee's forward reach never exceeds the shin's backward reach less
-        /// <see cref="MinFoldedTrail"/> (Codex round 7: a 0.55 m thigh over a 0.14 m shin put the relaxed foot 7 cm ahead).
+        /// The thigh's forward tilt, in degrees (negative: behind the hip), at a fold (0 hanging, 1 full) for these bone
+        /// lengths. The wanted tilt is the leg's hanging tilt (the left a little more, less the travel sweep) rising with
+        /// the square of the fold, so a small fold trails the lower legs before it brings the thighs forward (never a
+        /// seated silhouette for a small correction). It is capped at every fold so the knee's forward reach never exceeds
+        /// the lower leg's backward reach less <see cref="MinFoldedTrail"/>: the feet always trail the hips (Codex round 7
+        /// of Sprint 03: a 0.55 m thigh over a 0.14 m shin put the foot 7 cm ahead).
         /// </summary>
-        public static float ThighForwardAt(float fold, float thighLength, float shinLength)
+        public static float ThighForwardAt(float fold, float thighLength, float shinLength, float side = 1f, float travel = 0f)
         {
-            float k = fold <= 0f ? 0f : fold >= 1f ? 1f : fold;
-            double wanted = ThighForwardDegrees + (FoldedThighForwardDegrees - ThighForwardDegrees) * k;
-            if (thighLength <= 1e-4f) return (float)wanted;
-            double shinBack = ShinBackDegrees + (FoldedShinBackDegrees - ShinBackDegrees) * k;
-            double back = shinLength * Math.Sin(shinBack * Math.PI / 180.0) - MinFoldedTrail;
+            float k = Clamp01(fold), v = Clamp01(travel);
+            double hanging = ThighForwardDegrees + (side < 0f ? RelaxedLegThighDegrees : 0f) - v * TravelThighBackDegrees;
+            double wanted = hanging + (FoldedThighForwardDegrees - hanging) * k * k;
+            if (wanted <= 0.0 || thighLength <= 1e-4f) return (float)wanted;
+            double back = shinLength * Math.Sin(ShinBackAt(k, side, v) * Math.PI / 180.0) - MinFoldedTrail;
             double limit = back <= 0 ? 0 : back >= thighLength ? 90 : Math.Asin(back / thighLength) * 180.0 / Math.PI;
             return (float)Math.Max(0.0, Math.Min(wanted, limit));
         }
 
         /// <summary>
-        /// The least fold (0 to 1) that reaches the target of the lower posed foot at least <see cref="MinFootAboveRoot"/>
-        /// above the unit's own height, given the lower foot's target height at a fold; 1 when even full fold falls short (a
-        /// target, not a guarantee). Zero while the
-        /// animation holds the hips high enough. Run 20261206T193547Z: in turn-based combat the animated combat stance
-        /// lowered the hips so far that the relaxed legs reached 0.06 m from the floor at 0.5 m altitude. The fold replaces
-        /// the earlier pelvis lift, which moved the whole upper body and a held weapon's collider with it (Codex round 3).
+        /// The least fold (0 to 1) that brings the lower posed ankle up to <paramref name="requiredHeight"/>, given the
+        /// lower ankle's target height at a fold; 1 when even full fold falls short (a target, not a guarantee). Zero
+        /// while the legs hang clear, which they do at every comfortable altitude: the required height is measured from the
+        /// reference surface (<see cref="RequiredAnkleHeight"/>), not from the unit's own height, so the legs are drawn up
+        /// only where the ground is actually close. (Sprint 03 kept the feet above the unit's own height, which folded the
+        /// legs into a seated shape at any altitude whenever an animation lowered the hips; the owner rejected it.)
         /// </summary>
-        public static float Fold(Func<float, float> lowerFootHeightAtFold, float rootHeight)
+        public static float Fold(Func<float, float> lowerFootHeightAtFold, float requiredHeight)
         {
-            float wanted = rootHeight + MinFootAboveRoot;
-            if (lowerFootHeightAtFold(0f) >= wanted) return 0f;
-            if (lowerFootHeightAtFold(1f) < wanted) return 1f;
+            if (lowerFootHeightAtFold(0f) >= requiredHeight) return 0f;
+            if (lowerFootHeightAtFold(1f) < requiredHeight) return 1f;
             float low = 0f, high = 1f;
             for (int i = 0; i < 20; i++)
             {
                 float mid = (low + high) * 0.5f;
-                if (lowerFootHeightAtFold(mid) >= wanted) high = mid; else low = mid;
+                if (lowerFootHeightAtFold(mid) >= requiredHeight) high = mid; else low = mid;
             }
 
             return high;
+        }
+
+        /// <summary>
+        /// The height an ankle must reach so its foot's lowest point stays <see cref="MinFootClearance"/> above the
+        /// reference surface: the surface, the clearance, and how far that foot reaches below its ankle as posed.
+        /// </summary>
+        public static float RequiredAnkleHeight(float surfaceHeight, float footDrop) => surfaceHeight + MinFootClearance + FootDrop(footDrop);
+
+        /// <summary>
+        /// How far a posed foot reaches below its ankle: the lowest of its bones below the ankle (as measured; negative or
+        /// missing means none was found) plus the sole around them, within sane bounds.
+        /// </summary>
+        public static float FootDrop(float lowestBoneBelowAnkle)
+        {
+            if (float.IsNaN(lowestBoneBelowAnkle) || lowestBoneBelowAnkle < 0f) return DefaultFootDrop;
+            return Math.Min(MaxFootDrop, lowestBoneBelowAnkle + SoleBelowBone);
+        }
+
+        /// <summary>
+        /// The travel sweep's weight one frame on: it eases toward 1 while the character's horizontal speed is at least
+        /// <see cref="TravelSpeed"/> and toward 0 otherwise, over <see cref="TravelBlendSeconds"/>. A frame without game time
+        /// (paused) changes nothing.
+        /// </summary>
+        public static float TravelWeight(float current, float horizontalSpeed, float deltaSeconds)
+        {
+            float now = Clamp01(current);
+            if (!(deltaSeconds > 0f)) return now;
+            float step = deltaSeconds / TravelBlendSeconds;
+            return horizontalSpeed >= TravelSpeed ? Math.Min(1f, now + step) : Math.Max(0f, now - step);
         }
 
         /// <summary>

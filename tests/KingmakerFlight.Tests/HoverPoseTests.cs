@@ -1,8 +1,12 @@
+using System;
 using KingmakerFlight.Core;
 
 namespace KingmakerFlight.Tests
 {
-    /// <summary>The hover stance's leg geometry: relaxed, trailing, bone lengths kept, and independent of the animation.</summary>
+    /// <summary>
+    /// The hover stance's leg geometry (Sprint 06): the legs hang beneath the hips, are drawn up only for clearance over
+    /// the reference surface, sweep rearward in travel, keep their bone lengths and never depend on the animation.
+    /// </summary>
     public static class HoverPoseTests
     {
         private static readonly PoseVector Up = new PoseVector(0f, 1f, 0f);
@@ -10,19 +14,60 @@ namespace KingmakerFlight.Tests
         private static readonly PoseVector Right = new PoseVector(1f, 0f, 0f);
         private static readonly PoseVector Hip = new PoseVector(0.1f, 1f, 0f);
 
-        public static void TheThighTiltsForwardAndTheLowerLegTrailsBehindTheKnee()
+        private static float Degrees(PoseVector a, PoseVector b) =>
+            (float)(Math.Acos(Math.Max(-1.0, Math.Min(1.0, PoseVector.Dot(a.Normalized, b.Normalized)))) * 180.0 / Math.PI);
+
+        private static float KneeBend(PoseVector hip, LegTargets t) => Degrees(t.Knee - hip, t.Foot - t.Knee);
+
+        private static float FromStraightDown(PoseVector direction) => Degrees(direction, new PoseVector(0f, -1f, 0f));
+
+        public static void TheLegsHangBeneathTheHipsWithOnlySlightlyRelaxedKnees()
+        {
+            foreach (float side in new[] { 1f, -1f })
+            {
+                LegTargets t = HoverPose.Targets(Hip, Up, Forward, Right, 0.45f, 0.45f, side);
+                Assert.True(FromStraightDown(t.Knee - Hip) <= 10f, "the thigh hangs mostly downward (" + side + "): " + FromStraightDown(t.Knee - Hip));
+                Assert.True(FromStraightDown(t.Foot - t.Knee) <= 20f, "the lower leg continues generally downward (" + side + "): " + FromStraightDown(t.Foot - t.Knee));
+                float bend = KneeBend(Hip, t);
+                Assert.True(bend >= 8f && bend <= 25f, "the knee is only slightly relaxed (" + side + "): " + bend);
+                Assert.True(t.Foot.Y < t.Knee.Y - 0.4f, "the foot hangs well below the knee");
+                Assert.True(Hip.Y - t.Knee.Y > 0.44f, "the knee is not lifted toward a seat");
+            }
+        }
+
+        public static void TheHangingStanceIsNotTheOldSeatedOne()
+        {
+            // Sprint 03's relaxed stance bent the knees 45 degrees and its fold 140; the owner read both as sitting.
+            LegTargets t = HoverPose.Targets(Hip, Up, Forward, Right, 0.45f, 0.45f, 1f);
+            Assert.True(KneeBend(Hip, t) < 20f, "far less than the old 45 degree knee");
+            Assert.True(Hip.Y - t.Foot.Y > 0.88f, "the legs hang nearly their full 0.9 m: " + (Hip.Y - t.Foot.Y));
+        }
+
+        public static void TheKneeIsSlightlyForwardAndTheFootTrailsTheHip()
         {
             LegTargets t = HoverPose.Targets(Hip, Up, Forward, Right, 0.45f, 0.45f, 1f);
             Assert.True(t.Knee.Y < Hip.Y && t.Knee.Z > Hip.Z, "the knee is below the hip and slightly forward");
             Assert.True(t.Foot.Y < t.Knee.Y && t.Foot.Z < t.Knee.Z, "the foot hangs below and behind the knee");
-            Assert.True(t.Foot.Z < Hip.Z, "the foot trails behind the hip");
+            Assert.True(t.Foot.Z < Hip.Z && t.Foot.Z > Hip.Z - 0.12f, "the foot trails the hip only slightly: " + (t.Foot.Z - Hip.Z));
+        }
+
+        public static void OneLegHangsALittleMoreRelaxedThanTheOther()
+        {
+            LegTargets right = HoverPose.Targets(Hip, Up, Forward, Right, 0.45f, 0.45f, 1f);
+            LegTargets left = HoverPose.Targets(Hip, Up, Forward, Right, 0.45f, 0.45f, -1f);
+            Assert.True(KneeBend(Hip, left) > KneeBend(Hip, right) + 5f, "the left knee is a little more relaxed");
+            Assert.True(KneeBend(Hip, left) <= 25f, "and still only slightly bent: " + KneeBend(Hip, left));
         }
 
         public static void TheBoneLengthsAreKept()
         {
-            LegTargets t = HoverPose.Targets(Hip, Up, Forward, Right, 0.42f, 0.47f, -1f);
-            Assert.Near(0.42f, (t.Knee - Hip).Length, "thigh length");
-            Assert.Near(0.47f, (t.Foot - t.Knee).Length, "lower leg length");
+            foreach (float fold in new[] { 0f, 0.3f, 1f })
+                foreach (float travel in new[] { 0f, 1f })
+                {
+                    LegTargets t = HoverPose.Targets(Hip, Up, Forward, Right, 0.42f, 0.47f, -1f, fold, travel);
+                    Assert.Near(0.42f, (t.Knee - Hip).Length, "thigh length");
+                    Assert.Near(0.47f, (t.Foot - t.Knee).Length, "lower leg length");
+                }
         }
 
         public static void TheLegsPartOutwardOnTheirOwnSide()
@@ -30,13 +75,6 @@ namespace KingmakerFlight.Tests
             LegTargets right = HoverPose.Targets(Hip, Up, Forward, Right, 0.45f, 0.45f, 1f);
             LegTargets left = HoverPose.Targets(Hip, Up, Forward, Right, 0.45f, 0.45f, -1f);
             Assert.True(right.Foot.X > Hip.X && left.Foot.X < Hip.X, "each foot moves out on its own side");
-        }
-
-        public static void TheFeetHangHigherThanAStraightStandingLeg()
-        {
-            LegTargets t = HoverPose.Targets(Hip, Up, Forward, Right, 0.45f, 0.45f, 1f);
-            float drop = Hip.Y - t.Foot.Y;
-            Assert.True(drop < 0.9f - 0.05f, "the bent legs lift the feet by more than 5 cm relative to a straight 0.9 m leg: drop " + drop);
         }
 
         public static void TheStanceFollowsTheCharactersOwnAxes()
@@ -47,39 +85,115 @@ namespace KingmakerFlight.Tests
             Assert.True(t.Foot.Z < 0f, "parted along the character's right axis");
         }
 
-        private static float LowerFootAt(PoseVector hip, float fold) =>
-            HoverPose.Targets(hip, Up, Forward, Right, 0.45f, 0.45f, 1f, fold).Foot.Y;
-
-        public static void HipsHighEnoughNeedNoFold()
+        public static void TravelSweepsTheLegsModestlyRearwardWithoutFoldingThem()
         {
-            // Unit at y 1.35; the relaxed legs from a hip at 2.25 hang well above it.
-            var hip = new PoseVector(0.1f, 2.25f, 0f);
-            Assert.Equal(0f, HoverPose.Fold(k => LowerFootAt(hip, k), 1.35f), "no fold");
+            foreach (float side in new[] { 1f, -1f })
+            {
+                LegTargets still = HoverPose.Targets(Hip, Up, Forward, Right, 0.45f, 0.45f, side);
+                LegTargets moving = HoverPose.Targets(Hip, Up, Forward, Right, 0.45f, 0.45f, side, 0f, 1f);
+                Assert.True(moving.Knee.Z < still.Knee.Z && moving.Knee.Z <= Hip.Z + 0.01f, "the thigh swings back to or behind the hip");
+                Assert.True(moving.Foot.Z < still.Foot.Z - 0.1f, "the feet trail further");
+                Assert.True(FromStraightDown(moving.Knee - Hip) <= 12f && FromStraightDown(moving.Foot - moving.Knee) <= 30f, "a modest sweep, the legs still hanging down");
+                Assert.True(KneeBend(Hip, moving) <= 30f, "the knees stay nearly straight: " + KneeBend(Hip, moving));
+                Assert.True(Hip.Y - moving.Foot.Y > 0.82f, "the feet stay low under the body (no walk or run pose): " + (Hip.Y - moving.Foot.Y));
+            }
+
+            LegTargets half = HoverPose.Targets(Hip, Up, Forward, Right, 0.45f, 0.45f, 1f, 0f, 0.5f);
+            LegTargets none = HoverPose.Targets(Hip, Up, Forward, Right, 0.45f, 0.45f, 1f), full = HoverPose.Targets(Hip, Up, Forward, Right, 0.45f, 0.45f, 1f, 0f, 1f);
+            Assert.True(half.Foot.Z < none.Foot.Z && half.Foot.Z > full.Foot.Z, "the sweep grows with the travel weight");
         }
 
-        public static void CrouchedHipsFoldTheLegsJustEnoughToKeepTheFeetAboveTheUnit()
+        public static void TheTravelWeightEasesInAndOutWithSpeedAndHoldsWhilePaused()
         {
-            // Run 20261206T193547Z: the combat crouch put the relaxed feet below the unit at 0.5 m altitude.
-            var hip = new PoseVector(0.1f, 1.95f, 0f);
-            float fold = HoverPose.Fold(k => LowerFootAt(hip, k), 1.35f);
-            Assert.True(fold > 0f && fold < 1f, "a partial fold: " + fold);
-            Assert.True(LowerFootAt(hip, fold) >= 1.35f + HoverPose.MinFootAboveRoot - 1e-4f, "the feet sit at the margin");
-            Assert.True(LowerFootAt(hip, fold - 0.01f) < 1.35f + HoverPose.MinFootAboveRoot, "and no more fold than that");
+            float weight = 0f;
+            weight = HoverPose.TravelWeight(weight, 3f, HoverPose.TravelBlendSeconds / 2f);
+            Assert.Near(0.5f, weight, "half way in after half the blend time at speed");
+            weight = HoverPose.TravelWeight(weight, 3f, 10f);
+            Assert.Equal(1f, weight, "full, and never past it");
+            Assert.Equal(1f, HoverPose.TravelWeight(weight, 0f, 0f), "a frame without game time changes nothing");
+            weight = HoverPose.TravelWeight(weight, HoverPose.TravelSpeed * 0.5f, HoverPose.TravelBlendSeconds / 2f);
+            Assert.Near(0.5f, weight, "easing out below the travel speed");
+            Assert.Equal(0f, HoverPose.TravelWeight(weight, 0f, 10f), "back to the hanging stance, never below it");
+            Assert.Equal(0f, HoverPose.TravelWeight(0f, HoverPose.TravelSpeed * 0.99f, 1f), "a drift under the travel speed is not travel");
         }
 
-        public static void FullFoldIsTheLimitAndTheFeetStillTrail()
+        private const float Thigh = 0.45f, Shin = 0.45f;
+
+        // The lower ankle's height less what it must reach, as the overlay asks HoverPose.Fold.
+        private static Func<float, float> AnkleOver(PoseVector hip, float surface, float footDrop, float travel = 0f) => fold =>
+            Math.Min(HoverPose.Targets(hip, Up, Forward, Right, Thigh, Shin, 1f, fold, travel).Foot.Y, HoverPose.Targets(hip, Up, Forward, Right, Thigh, Shin, -1f, fold, travel).Foot.Y)
+            - HoverPose.RequiredAnkleHeight(surface, footDrop);
+
+        public static void AtComfortableAltitudeTheLegsNeverFoldWhateverTheHipsDo()
         {
-            var hip = new PoseVector(0.1f, 1.40f, 0f);
-            Assert.Equal(1f, HoverPose.Fold(k => LowerFootAt(hip, k), 1.35f), "never past full fold");
-            LegTargets t = HoverPose.Targets(hip, Up, Forward, Right, 0.45f, 0.45f, 1f, 1f);
-            Assert.True(t.Foot.Z < hip.Z, "the foot still trails the hip at full fold");
-            Assert.Near(0.45f, (t.Knee - hip).Length, "thigh length kept");
-            Assert.Near(0.45f, (t.Foot - t.Knee).Length, "lower leg length kept");
+            // The unit at 3 m over a surface at 0: standing hips (1.0 m above the unit) and a deep combat crouch (0.4 m).
+            foreach (float hipAboveUnit in new[] { 1.0f, 0.7f, 0.4f })
+            {
+                var hip = new PoseVector(0.1f, 3f + hipAboveUnit, 0f);
+                Assert.Equal(0f, HoverPose.Fold(AnkleOver(hip, 0f, 0.1f), 0f), "no fold at 3 m with hips " + hipAboveUnit + " m above the unit");
+            }
+        }
+
+        public static void AtTheLowestHoverStandingHipsNeedNoFold()
+        {
+            // 0.5 m above the surface, hips at standing height: the hanging feet clear the ground by half a metre.
+            var hip = new PoseVector(0.1f, 0.5f + 1.0f, 0f);
+            Assert.Equal(0f, HoverPose.Fold(AnkleOver(hip, 0f, 0.1f), 0f), "no fold");
+        }
+
+        public static void ACrouchAtTheLowestHoverFoldsOnlyAsMuchAsClearanceNeeds()
+        {
+            // Run 20261206T193547Z: in turn-based combat the hips sat about 0.38 m above the unit at 0.5 m altitude.
+            var hip = new PoseVector(0.1f, 0.5f + 0.38f, 0f);
+            Func<float, float> over = AnkleOver(hip, 0f, 0.1f);
+            float fold = HoverPose.Fold(over, 0f);
+            Assert.True(fold > 0f && fold < 0.75f, "a partial fold: " + fold);
+            Assert.True(over(fold) >= -1e-4f, "the feet reach the clearance");
+            Assert.True(over(fold - 0.01f) < 0f, "and no more fold than that");
+            // What that fold looks like: lower legs trailing, thighs still mostly down, nothing like a seat.
+            LegTargets t = HoverPose.Targets(hip, Up, Forward, Right, Thigh, Shin, 1f, fold);
+            Assert.True(FromStraightDown(t.Knee - hip) <= 20f, "the thighs stay mostly down: " + FromStraightDown(t.Knee - hip));
+            Assert.True(t.Foot.Y < t.Knee.Y, "the feet stay below the knees");
+            Assert.True(t.Foot.Z < hip.Z, "the feet trail");
+        }
+
+        public static void TheClearanceIsMeasuredFromTheSurfaceForTheWholeFoot()
+        {
+            Assert.Near(2f + HoverPose.MinFootClearance + 0.12f + HoverPose.SoleBelowBone, HoverPose.RequiredAnkleHeight(2f, 0.12f), "surface, clearance, toe drop and sole");
+            Assert.Near(HoverPose.MinFootClearance + HoverPose.DefaultFootDrop, HoverPose.RequiredAnkleHeight(0f, -1f), "a foot without toe bones uses the default drop");
+            Assert.Near(HoverPose.MinFootClearance + HoverPose.DefaultFootDrop, HoverPose.RequiredAnkleHeight(0f, float.NaN), "an unmeasured foot uses the default drop");
+            Assert.Near(HoverPose.MaxFootDrop, HoverPose.FootDrop(5f), "a far attachment is not the foot");
+            // A longer foot needs a little more fold at the same hips.
+            var hip = new PoseVector(0.1f, 0.5f + 0.38f, 0f);
+            Assert.True(HoverPose.Fold(AnkleOver(hip, 0f, 0.2f), 0f) > HoverPose.Fold(AnkleOver(hip, 0f, 0.05f), 0f), "more drop, more fold");
+        }
+
+        public static void ASmallFoldTrailsTheLowerLegsBeforeTheThighsComeForward()
+        {
+            // At a third of the fold the lower leg has swung well back while the thigh has barely moved.
+            float thigh = HoverPose.ThighForwardAt(0.33f, Thigh, Shin), shin = HoverPose.ShinBackAt(0.33f);
+            Assert.True(thigh < 10f, "the thigh is still nearly straight down: " + thigh);
+            Assert.True(shin > 30f, "the lower leg trails: " + shin);
+        }
+
+        public static void FullFoldIsTheLimitAndTheFeetStillTrailBelowTheKnees()
+        {
+            var hip = new PoseVector(0.1f, 0.30f, 0f);
+            Assert.Equal(1f, HoverPose.Fold(AnkleOver(hip, 0f, 0.1f), 0f), "never past full fold");
+            foreach (float side in new[] { 1f, -1f })
+            {
+                LegTargets t = HoverPose.Targets(hip, Up, Forward, Right, Thigh, Shin, side, 1f);
+                Assert.True(t.Foot.Z < hip.Z, "the foot still trails the hip at full fold");
+                Assert.True(t.Foot.Y < t.Knee.Y, "the foot is still below the knee at full fold");
+                Assert.True(FromStraightDown(t.Knee - hip) <= 36f, "even full fold keeps the thigh nearer down than level: " + FromStraightDown(t.Knee - hip));
+                Assert.Near(Thigh, (t.Knee - hip).Length, "thigh length kept");
+                Assert.Near(Shin, (t.Foot - t.Knee).Length, "lower leg length kept");
+            }
         }
 
         public static void ALongThighOverAShortShinStillTrailsAtFullFold()
         {
-            // Codex round 4: a 0.50 m thigh over a 0.40 m shin put the foot about 4 cm ahead of the hip at 60 degrees.
+            // Codex round 4 of Sprint 03: a 0.50 m thigh over a 0.40 m shin put the foot about 4 cm ahead of the hip.
             var hip = new PoseVector(0.1f, 1.4f, 0f);
             foreach (float[] lengths in new[] { new[] { 0.50f, 0.40f }, new[] { 0.55f, 0.35f }, new[] { 0.40f, 0.50f }, new[] { 0.55f, 0.14f } })
             {
@@ -92,18 +206,21 @@ namespace KingmakerFlight.Tests
             Assert.Equal(HoverPose.FoldedThighForwardDegrees, HoverPose.FoldedThighForward(0.45f, 0.45f), "equal lengths keep the full fold");
         }
 
-        public static void UnusualProportionsTrailAtEveryFold()
+        public static void UnusualProportionsTrailAtEveryFoldAndTravelOnBothLegs()
         {
             var hip = new PoseVector(0.1f, 1.4f, 0f);
             foreach (float[] lengths in new[] { new[] { 0.55f, 0.14f }, new[] { 0.50f, 0.40f }, new[] { 0.45f, 0.45f } })
                 foreach (float fold in new[] { 0f, 0.25f, 0.5f, 0.75f, 1f })
-                {
-                    LegTargets t = HoverPose.Targets(hip, Up, Forward, Right, lengths[0], lengths[1], 1f, fold);
-                    Assert.True(t.Foot.Z <= hip.Z - HoverPose.MinFoldedTrail + 1e-4f,
-                        "the foot trails the hip (" + lengths[0] + "/" + lengths[1] + " at fold " + fold + "): " + (t.Foot.Z - hip.Z));
-                }
+                    foreach (float travel in new[] { 0f, 0.5f, 1f })
+                        foreach (float side in new[] { 1f, -1f })
+                        {
+                            LegTargets t = HoverPose.Targets(hip, Up, Forward, Right, lengths[0], lengths[1], side, fold, travel);
+                            Assert.True(t.Foot.Z <= hip.Z - HoverPose.MinFoldedTrail + 1e-4f,
+                                "the foot trails the hip (" + lengths[0] + "/" + lengths[1] + " at fold " + fold + ", travel " + travel + ", side " + side + "): " + (t.Foot.Z - hip.Z));
+                            Assert.True(t.Foot.Y < t.Knee.Y, "the foot is below the knee");
+                        }
 
-            Assert.Equal(HoverPose.ThighForwardDegrees, HoverPose.ThighForwardAt(0f, 0.45f, 0.45f), "equal legs keep the relaxed tilt");
+            Assert.Equal(HoverPose.ThighForwardDegrees, HoverPose.ThighForwardAt(0f, 0.45f, 0.45f), "equal legs keep the hanging tilt");
         }
 
         public static void OnlyExactlyUniformPositiveScalesAreAccepted()
@@ -118,16 +235,20 @@ namespace KingmakerFlight.Tests
             Assert.True(stretch > 1.07f, "the accumulated stretch the old tolerance allowed");
         }
 
-        public static void FoldingRaisesTheFeet()
+        public static void FoldingRaisesTheFeetOnBothLegsAtRestAndInTravel()
         {
             var hip = new PoseVector(0.1f, 2f, 0f);
-            float previous = float.MinValue;
-            for (int i = 0; i <= 10; i++)
-            {
-                float y = LowerFootAt(hip, i / 10f);
-                Assert.True(y > previous, "the foot rises as the fold grows");
-                previous = y;
-            }
+            foreach (float side in new[] { 1f, -1f })
+                foreach (float travel in new[] { 0f, 1f })
+                {
+                    float previous = float.MinValue;
+                    for (int i = 0; i <= 20; i++)
+                    {
+                        float y = HoverPose.Targets(hip, Up, Forward, Right, Thigh, Shin, side, i / 20f, travel).Foot.Y;
+                        Assert.True(y > previous, "the foot rises as the fold grows (side " + side + ", travel " + travel + ", step " + i + ")");
+                        previous = y;
+                    }
+                }
         }
 
         public static void TheStanceBlendsInOverItsFirstThreeTenthsOfASecond()
