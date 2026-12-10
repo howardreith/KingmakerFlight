@@ -82,6 +82,62 @@ namespace KingmakerFlight.Tests
             Assert.True(!MovementChecks.RefusedWhileGrounded(null, "not enough movement", 0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.01f, null, 0, 0), "no outcome");
         }
 
+        private static CommandOutcome Free(float? before, float? after) => new CommandOutcome
+        {
+            Action = before.HasValue ? after.HasValue ? "altitude" : "land" : "takeoff", Accepted = true, AltitudeBefore = before, AltitudeAfter = after, SpentSeconds = 0f, Mode = "OutOfCombat",
+        };
+
+        public static void AFreeStepOutOfCombatMustMatchItsAltitudesAndChargeNothing()
+        {
+            // s06-takeoff's key commands out of combat: 0 -> 0.5 m, 0.5 -> 1.5 m, 1.5 -> 0.5 m, land.
+            Assert.True(MovementChecks.FreeStep(Free(null, 0.5f), null, 0.5f, 0.5f), "takeoff 0 -> 0.5 m, free");
+            Assert.True(MovementChecks.FreeStep(Free(0.5f, 1.5f), 0.5f, 1.5f, 1.52f), "climb 0.5 -> 1.5 m");
+            Assert.True(MovementChecks.FreeStep(Free(1.5f, 0.5f), 1.5f, 0.5f, 0.5f), "descend 1.5 -> 0.5 m");
+            Assert.True(MovementChecks.FreeStep(Free(0.5f, null), 0.5f, null, 0.01f), "landing from 0.5 m");
+            Assert.True(!MovementChecks.FreeStep(Free(null, 3f), null, 0.5f, 3.0f), "the old default: a takeoff to 3 m is not the 0.5 m takeoff");
+            Assert.True(!MovementChecks.FreeStep(Free(null, 0.5f), null, 0.5f, 3.0f), "reported at 0.5 m but measured at 3 m");
+            Assert.True(!MovementChecks.FreeStep(Free(null, 0.5f), null, 0.5f, null), "height not measured");
+            Assert.True(!MovementChecks.FreeStep(Free(0.5f, 1.5f), null, 1.5f, 1.5f), "it was already airborne: not a takeoff");
+            Assert.True(!MovementChecks.FreeStep(Free(0.5f, 0.5f), 0.5f, null, 0.5f), "a landing that left it airborne");
+            CommandOutcome charged = Free(null, 0.5f);
+            charged.SpentSeconds = 0.16f;
+            Assert.True(!MovementChecks.FreeStep(charged, null, 0.5f, 0.5f), "something was charged out of combat");
+            CommandOutcome inCombat = Free(null, 0.5f);
+            inCombat.Mode = "TurnBased";
+            Assert.True(!MovementChecks.FreeStep(inCombat, null, 0.5f, 0.5f), "decided in combat: not the free case");
+            CommandOutcome refused = Free(null, null);
+            refused.Accepted = false;
+            refused.Refusal = "no flight source: this character needs active wings to fly";
+            Assert.True(!MovementChecks.FreeStep(refused, null, 0.5f, 0.0f), "a refusal");
+            Assert.True(!MovementChecks.FreeStep(null, null, 0.5f, 0.5f), "no outcome");
+        }
+
+        public static void ADescentAtTheMinimumMustBeRefusedThereAndStayThere()
+        {
+            var atMinimum = new CommandOutcome { Action = "altitude", Accepted = false, Refusal = "already at the minimum altitude; land instead", AltitudeBefore = 0.5f, AltitudeAfter = 0.5f, Mode = "OutOfCombat" };
+            Assert.True(MovementChecks.RefusedAtMinimum(atMinimum, 0.5f, 0.5f), "refused at 0.5 m, still there");
+            Assert.True(!MovementChecks.RefusedAtMinimum(atMinimum, 0.5f, 0.0f), "measured on the ground");
+            Assert.True(!MovementChecks.RefusedAtMinimum(atMinimum, 0.5f, null), "height not measured");
+            var higher = new CommandOutcome { Action = "altitude", Accepted = false, Refusal = atMinimum.Refusal, AltitudeBefore = 1.5f, AltitudeAfter = 1.5f, Mode = "OutOfCombat" };
+            Assert.True(!MovementChecks.RefusedAtMinimum(higher, 0.5f, 1.5f), "refused above the minimum");
+            var accepted = new CommandOutcome { Action = "altitude", Accepted = true, AltitudeBefore = 1.5f, AltitudeAfter = 0.5f, Mode = "OutOfCombat" };
+            Assert.True(!MovementChecks.RefusedAtMinimum(accepted, 0.5f, 0.5f), "an accepted descent to the minimum is not the refusal");
+            var otherReason = new CommandOutcome { Action = "altitude", Accepted = false, Refusal = "the unit is not flying", AltitudeBefore = 0.5f, AltitudeAfter = 0.5f, Mode = "OutOfCombat" };
+            Assert.True(!MovementChecks.RefusedAtMinimum(otherReason, 0.5f, 0.5f), "another refusal");
+            var landed = new CommandOutcome { Action = "altitude", Accepted = false, Refusal = atMinimum.Refusal, AltitudeBefore = 0.5f, AltitudeAfter = null, Mode = "OutOfCombat" };
+            Assert.True(!MovementChecks.RefusedAtMinimum(landed, 0.5f, 0.0f), "it landed instead of staying");
+        }
+
+        public static void ARefusedClickLeavesTheSameUnchangedStateAsARefusedCommand()
+        {
+            // The Wings icon's refused takeoff has no structured outcome: its state half is judged alone.
+            Assert.True(MovementChecks.UnchangedOnTheGround(0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.0f, null, 0, 0), "nothing changed on the ground");
+            Assert.True(!MovementChecks.UnchangedOnTheGround(0.5f, 0.6f, 0.2f, 0.2f, 5.8f, 5.8f, 0f, 0.0f, null, 0, 0), "enough movement was left");
+            Assert.True(!MovementChecks.UnchangedOnTheGround(0.5f, -0.1f, 0.082f, 0.082f, 5.918f, 5.918f, 0f, 0.0f, null, 0, 0), "a negative reading of the movement left");
+            Assert.True(!MovementChecks.UnchangedOnTheGround(0.5f, 0.25f, 0.082f, 0f, 5.918f, 6f, 0f, 0.0f, null, 0, 0), "the click was charged");
+            Assert.True(!MovementChecks.UnchangedOnTheGround(0.5f, 0.25f, 0.082f, 0.082f, 5.918f, 5.918f, 0.5f, 0.5f, 0.5f, 1, 1), "the click took off");
+        }
+
         public static void AStepMustMatchItsAltitudesMeasurementAndBothDebits()
         {
             Assert.True(!MovementChecks.PaidStep(Paid(3f, 4f, 0.33f), 3f, 5f, 4f, 0.33f, 0.33f), "wrong altitude after");

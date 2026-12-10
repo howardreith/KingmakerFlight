@@ -223,6 +223,24 @@ identity, restoration) into the gate log.
   takeoff, `s05-toolbar` in its combat stage, `s05-aim` and `s05-transition` at setup). The source scenarios
   (`s03-source-play`, `s05-source-stack`, `s05-source-diagnose`) need no more height and run at 0.5 m throughout.
   Scenarios that take off with an explicit altitude (`s01a-*`, `s02-reach`, `s02-encounter`) are unchanged.
+- **`s06-takeoff` (Sprint 06, run as `s06-takeoff-open`):** the ordinary takeoff by each control, at 0.5 m and at its
+  cost. One flyer with the vanilla Red Wings (granted in the isolated copy, the developer override off) and its Wings
+  icon on the action bar; clicks and hovers are the UGUI events of `s05-toolbar`, and the key path is the controls' own
+  command (key delivery is `s01b-controls`).
+  - Out of combat: the icon's drawn hint offers a takeoff to 0.5 m, free; the click takes off to exactly 0.5 m (carrier,
+    entity above its surface, owned altitude); the next hint offers the landing from 0.5 m and the click lands. The key
+    command takes off to 0.5 m, climbs to 1.5 m, descends to 0.5 m, is refused below it and lands, each step judged by
+    the product's structured outcome (free, out of combat) and the measured state. With the Wings toggled off, the hint
+    offers the takeoff that turns them on, and one click turns them on and takes off to 0.5 m.
+  - In native turn-based combat on the flyer's own turn: the icon's hint shows the takeoff costing 0.5 m (1.6 ft) and the
+    click spends exactly that, by the turn's movement left and by the engine's move cooldown; the key command lands
+    and takes off again, each charged 0.5 m by the product's outcome and by the engine's same-frame debit; the icon's
+    hint shows the landing's 0.5 m and the click spends it.
+  - On the same turn, grounded, with 0.25 m of movement left: the icon's hint shows the takeoff refused, and the click
+    and the key command are each refused with nothing charged or changed (the turn's movement and the engine's move
+    cooldown exactly as before, the carrier 0, the entity on its surface, nothing owned, no carrier write, the Wings
+    still on). The movement is withheld by a test-only adjustment of the engine's budget field and given back within
+    the same frame, so the hint there is the product's hint for the next click, read directly, not a drawn frame.
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.

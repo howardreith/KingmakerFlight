@@ -1967,6 +1967,29 @@ $script:RequiredChecks = @{
         'toolbar combat: on a fresh turn the Wings icon landed A and spent exactly the quoted movement' = 1
         'toolbar: every click was the game''s UGUI event sequence on the slot''s own button' = 1
     }
+    's06-takeoff-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'takeoff setup: A has its Wings icon on the action bar; granting and redrawing took nobody off; the developer override is off; the stack is the one the launcher staged' = 1
+        'takeoff: out of combat, grounded with the Wings on, the Wings icon''s hint offers a takeoff to 0.5 m, free' = 1
+        'takeoff: the click on the Wings icon took A off to exactly 0.5 m' = 1
+        'takeoff: the next click landed A from 0.5 m' = 1
+        'takeoff keys: the ascend command took A from the ground to 0.5 m' = 1
+        'takeoff keys: a second ascend climbed one step, 0.5 m to 1.5 m' = 1
+        'takeoff keys: descend returned A to 0.5 m' = 1
+        'takeoff keys: a further descend is refused at the 0.5 m minimum' = 1
+        'takeoff keys: land restored the ground from 0.5 m' = 1
+        'takeoff: with the Wings off, the hint offers a takeoff to 0.5 m that turns the Wings on, and one click turned them on and took A off to 0.5 m' = 1
+        'takeoff combat setup: native turn-based combat on A''s own turn, A grounded with the Wings on' = 1
+        'takeoff combat: on A''s own turn the Wings icon''s hint shows the takeoff to 0.5 m costing 0.5 m (1.6 ft) of movement, and the click took A off to 0.5 m and spent exactly that' = 1
+        'takeoff combat: the key command landed A from 0.5 m, charged exactly 0.5 m' = 1
+        'takeoff combat: the key command took A off to 0.5 m, charged exactly 0.5 m' = 1
+        'takeoff combat: the Wings icon''s hint shows the landing from 0.5 m costing 0.5 m (1.6 ft) of movement, and the click landed A and spent exactly that' = 1
+        'takeoff combat: with less than 0.5 m of movement left the Wings icon''s hint shows the takeoff refused, and the click was refused with nothing charged or changed' = 1
+        'takeoff combat: with less than 0.5 m of movement left the key command''s takeoff was refused atomically' = 1
+        'takeoff combat: after the refusals A is still on the ground with the turn''s movement as it was before them' = 1
+        'takeoff: every click was the game''s UGUI event sequence on the slot''s own button' = 1
+    }
     's05-source-stack' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'stack setup: A and B each have active Wings the product recognizes, the developer override off, on the stack the launcher staged' = 1
@@ -2212,7 +2235,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
         elseif ($Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*') {
-            # S02 encounter and S03 source/hover scenarios: their own required checks, a grounded teardown and no failed
+            # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }

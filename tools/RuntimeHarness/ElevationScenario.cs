@@ -97,7 +97,7 @@ namespace KingmakerFlight.RuntimeHarness
             result["product"]["carrierHook"] = new JObject { ["ready"] = product.CarrierHookReady, ["status"] = product.CarrierHookStatus };
             Check("product carrier write hook ready: setter prefix and store gate installed with inlining disabled", product.CarrierHookReady, result["product"]["carrierHook"]);
             // The Sprint 01-02 scenarios fly a wingless test character through the player controls: they use the product's
-            // developer override. Sprint 03 scenarios leave it off, so a takeoff needs an active flight source.
+            // developer override. The scenarios from Sprint 03 on leave it off, so a takeoff needs an active flight source.
             // Every pre-Sprint-03 scenario uses the override (its wingless flyer takes off through the controls or the public
             // TryTakeOff, which now applies the same source rule); teardown restores it.
             originalAllowUnsourced = product.AllowUnsourcedFlight;
@@ -240,6 +240,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s05-toolbar")
             {
                 yield return Toolbar(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s06-takeoff")
+            {
+                yield return MinimumTakeoff(flyer, ally);
                 yield break;
             }
 

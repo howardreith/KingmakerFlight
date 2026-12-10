@@ -218,6 +218,26 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
+        /// A free altitude step out of combat: accepted and decided out of combat; owned altitude from the expected value to
+        /// the expected value (null means grounded) and the measured height there; nothing charged.
+        /// </summary>
+        public static bool FreeStep(CommandOutcome outcome, float? expectedBefore, float? expectedAfter, float? measuredAfter)
+        {
+            if (outcome == null || !outcome.Accepted || outcome.Mode != "OutOfCombat" || outcome.SpentSeconds != 0f) return false;
+            if (expectedBefore.HasValue ? !Near(outcome.AltitudeBefore, expectedBefore, 0.001f) : outcome.AltitudeBefore.HasValue) return false;
+            if (expectedAfter.HasValue ? !Near(outcome.AltitudeAfter, expectedAfter, 0.001f) : outcome.AltitudeAfter.HasValue) return false;
+            return Near(measuredAfter, expectedAfter ?? 0f, 0.05f);
+        }
+
+        /// <summary>
+        /// A descent refused at the minimum altitude: refused with the "land instead" reason, the unit at the minimum before
+        /// and after by the product's outcome and still measured there, nothing charged.
+        /// </summary>
+        public static bool RefusedAtMinimum(CommandOutcome outcome, float minimum, float? measured) =>
+            outcome != null && !outcome.Accepted && outcome.Refusal != null && outcome.Refusal.Contains("land instead") && outcome.SpentSeconds == 0f
+            && Near(outcome.AltitudeBefore, minimum, 0.001f) && Near(outcome.AltitudeAfter, minimum, 0.001f) && Near(measured, minimum, 0.05f);
+
+        /// <summary>
         /// A refusal while airborne: refused with the expected reason, the unit airborne before and still at the same
         /// altitude, nothing charged and the unit's movement budget unchanged.
         /// </summary>
