@@ -138,6 +138,14 @@ namespace KingmakerFlight.RuntimeHarness
             yield return WaitForTurnBased(45f, wait);
 
             bool started = TurnBasedReady() && product.OwnedCount == 0;
+            // What the screen showed when the combat did not start as expected (run 20261210T194323Z and three after it:
+            // the game was in its menu mode, which the Escape menu and the description window both start).
+            if (!started)
+            {
+                setup["modeAtFailure"] = Game.Instance.CurrentMode.ToString();
+                yield return Shot("movement-setup-combat-not-started");
+            }
+
             Check("movement setup: native turn-based combat started with the flyer grounded", started, setup);
             if (!started) yield break;
 
