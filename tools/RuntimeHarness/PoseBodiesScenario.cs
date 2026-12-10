@@ -82,6 +82,9 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 yield return WearRobe(man, robe, record, "male");
                 yield return PoseBody(man, "male-robe", bodies);
+                // A spell cast while hovering at 0.5 m (owner review of Sprint 06: casting samples with the complete feet's
+                // clearance): the sorcerer, in the robe, casts a spell of his own on himself.
+                yield return CastWhileHovering(man, record);
             }
 
             Func<string, JObject> body = tag => bodies.OfType<JObject>().FirstOrDefault(x => (string)x["tag"] == tag);
@@ -102,6 +105,71 @@ namespace KingmakerFlight.RuntimeHarness
             Select(flyer);
             Focus(flyer);
             yield return Seconds(0.5f);
+        }
+
+        /// <summary>Takes the caster off, has it cast its first available spell that can target itself, and samples the legs every frame of the cast.</summary>
+        private IEnumerator CastWhileHovering(UnitEntityData caster, JObject record)
+        {
+            var cast = new JObject();
+            record["casting"] = cast;
+            const string name = "pose bodies: a spell cast while hovering at 0.5 m (the sorcerer in the robe, on himself) keeps the legs hanging, drawn up no further than clearance needs, with every complete foot 5 cm clear on every frame of the cast";
+            ActivatableAbility wings = GrantWingsAbility(caster, DiagnoseWings[0][2], "Body-casting");
+            if (wings != null && !wings.IsOn) wings.IsOn = true;
+            yield return Seconds(1f);
+            Select(caster);
+            FrameCamera(caster);
+            CommandOutcome takeoff = Outcome(caster, "ascend", cast, "takeoff");
+            yield return Seconds(1.2f);
+            Kingmaker.UnitLogic.Abilities.AbilityData spell = null;
+            try
+            {
+                spell = caster.Descriptor.Spellbooks.SelectMany(b => b.GetAllKnownSpells()).FirstOrDefault(a => a.IsAvailableForCast && a.CanTarget(new TargetWrapper(caster)));
+            }
+            catch (Exception exception)
+            {
+                cast["spellLookupError"] = exception.GetType().Name + ": " + exception.Message;
+            }
+
+            cast["spell"] = spell?.Blueprint?.name;
+            cast["ownedAltitude"] = product.OwnedAltitude(caster);
+            if (spell == null || takeoff == null || !takeoff.Accepted)
+            {
+                Check(name, false, cast);
+                yield break;
+            }
+
+            var command = new Kingmaker.UnitLogic.Commands.UnitUseAbility(spell, new TargetWrapper(caster));
+            caster.Commands.Run(command);
+            var samples = new List<JObject>();
+            bool shot = false;
+            for (float end = Time.realtimeSinceStartup + 8f; Time.realtimeSinceStartup < end && !command.IsFinished;)
+            {
+                Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(caster.Position);
+                yield return new WaitForEndOfFrame();
+                if (command.IsStarted && !command.IsFinished)
+                {
+                    samples.Add(LegSample(caster));
+                    if (!shot && samples.Count >= 8)
+                    {
+                        shot = true;
+                        yield return Shot("body-male-robe-3-casting-0.5m");
+                    }
+                }
+
+                yield return null;
+            }
+
+            JObject summary = Summary(samples);
+            cast["summary"] = summary;
+            cast["commandFinished"] = command.IsFinished;
+            cast["commandResult"] = command.Result.ToString();
+            cast["samples"] = samples.Count;
+            Check(name, command.IsFinished && samples.Count >= 5 && AppliedEveryFrame(samples)
+                && samples.All(x => HangingOrDrawnUp(x) && F(x["completeFootClearance"]) >= FootClearMinimum - 0.005f && (bool?)x["withheld"] != true
+                    && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.05f)), cast);
+            Outcome(caster, "land", cast, "land");
+            yield return Seconds(1.5f);
+            if (wings != null) wings.IsOn = false;
         }
 
         /// <summary>Walks a grounded unit off the photographed spot (an ordinary native move), and records where it ended.</summary>
