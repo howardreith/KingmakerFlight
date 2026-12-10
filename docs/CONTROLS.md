@@ -204,8 +204,8 @@ to that path.
 In the game's own gamepad mode (the game's controller setting), flight works from the controller alone. The flight
 panel is flight mode's own overlay: it is on screen while flight mode is open, and at no other time.
 
-1. **Select the flyer** with the game's own gamepad controls. No panel appears. One line at the upper left says who can
-   fly and how to open flight mode: "Valerie: Hold D-pad right for Flight", or, in the air, "Valerie flying at 3.0 m
+1. **Select the flyer** with the game's own gamepad controls. No panel appears. One line near the upper left, beside
+   the party portraits, says who can fly and how to open flight mode: "Valerie: Hold D-pad right for Flight", or, in the air, "Valerie flying at 3.0 m
    (Hold D-pad right for Flight)". The line is shown only when the gesture would work (ordinary play, no game window
    open).
 2. **Open flight mode** by holding D-pad right for half a second. A short tap is still the game's. The flight panel

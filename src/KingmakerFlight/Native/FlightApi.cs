@@ -852,6 +852,9 @@ namespace KingmakerFlight.Native
 
         public static string[] ReadoutLines() => FlightInput.LastDrawnLines;
 
+        /// <summary>The left edge the readout was last drawn at, in screen pixels (diagnostics for native tests).</summary>
+        public static float ReadoutLeft => FlightInput.LastDrawnLeft;
+
         /// <summary>
         /// The build's combat outcome: in the game's native turn-based combat (the supported combat mode) flyers stay
         /// airborne; when real-time combat starts every airborne unit lands.

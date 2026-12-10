@@ -87,7 +87,8 @@ With A flying:
 Use the Sprint 04 controller sheet (`docs/evidence/s04/GAMEPAD-PLAYTEST.md`) with these differences:
 
 1. **Flight mode closed.** In the game's gamepad mode, select A (Wings on, on the ground): there is **no Flight panel**.
-   One line at the upper left reads "A: Hold D-pad right for Flight". Select only a character without Wings: no line.
+   One line near the upper left, to the right of the party portraits and not over them, reads "A: Hold D-pad right
+   for Flight". Select only a character without Wings: no line.
 2. **Open.** Hold D-pad right for half a second: the Flight panel appears for A with its buttons, and its last line
    names the controller's buttons; the one line at the upper left is gone. A short tap of D-pad right does nothing for
    Flight.

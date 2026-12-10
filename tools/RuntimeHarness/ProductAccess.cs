@@ -172,6 +172,9 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>The lines the product's altitude readout drew most recently.</summary>
         public string[] ReadoutLines() => (string[])Call("ReadoutLines");
 
+        /// <summary>The left edge the readout was last drawn at, in screen pixels (FlightApi.ReadoutLeft).</summary>
+        public float ReadoutLeft => (float)api.GetProperty("ReadoutLeft").GetValue(null, null);
+
         /// <summary>Whether the product's flight panel is shown.</summary>
         public bool PanelVisible => (bool)api.GetProperty("PanelVisible").GetValue(null, null);
 

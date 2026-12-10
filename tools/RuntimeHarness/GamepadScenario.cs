@@ -88,7 +88,9 @@ namespace KingmakerFlight.RuntimeHarness
             // built in this session yet) and the readout's one compact line says how to open flight mode.
             Check("gamepad: in the game's gamepad mode with flight mode closed there is no flight panel (none built) and the readout's one line names the selected flyer with its Wings and the open gesture",
                 Game.Instance.IsControllerGamepad && product.GamepadAvailable && !product.PanelVisible && !product.PanelBuilt && product.PanelLines.Length == 0
-                && product.ActiveFlightSource(flyer) == PlayBuff && ReadoutIs(ready, flyer.CharacterName + ": Hold D-pad right for Flight") && !product.GamepadModeOpen && (bool)ready["ordinaryLayerCurrent"], ready);
+                && product.ActiveFlightSource(flyer) == PlayBuff && ReadoutIs(ready, flyer.CharacterName + ": Hold D-pad right for Flight") && !product.GamepadModeOpen && (bool)ready["ordinaryLayerCurrent"]
+                // Drawn clear of the controller interface's portrait column (a sixth of the screen's height wide at the left).
+                && (float)ready["readoutLeft"] >= Screen.height * 0.18f, ready);
             if (product.ActiveFlightSource(flyer) == null || !Game.Instance.IsControllerGamepad) yield break;
 
             // 2. Out of combat: open, take off, plan and cancel, close.
@@ -886,6 +888,8 @@ namespace KingmakerFlight.RuntimeHarness
             JObject state = PanelState(flyer);
             state["gamepadModeOpen"] = product.GamepadModeOpen;
             state["readout"] = new JArray(product.ReadoutLines());
+            state["readoutLeft"] = product.ReadoutLeft;
+            state["screenHeight"] = Screen.height;
             state["panelBuilt"] = product.PanelBuilt;
             state["controllerGamepad"] = Game.Instance.IsControllerGamepad;
             InputLayer current = GamePad.HasInstance ? GamePad.Instance.CurrentInputLayer : null;

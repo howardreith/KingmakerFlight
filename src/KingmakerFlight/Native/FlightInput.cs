@@ -93,9 +93,21 @@ namespace KingmakerFlight.Native
             string text = string.Join("\n", lines.ToArray());
             var style = new GUIStyle(GUI.skin.box) { fontSize = 15, wordWrap = false };
             Vector2 size = style.CalcSize(new GUIContent(text));
-            GUI.Box(new Rect(12f, 120f, size.x + 16f, size.y + 8f), text, style);
+            // With mouse and keyboard the readout sits at the left edge. The game's controller interface has the party's
+            // portraits there (a column about a sixth of the screen's height wide), so in its gamepad mode the readout
+            // starts to the right of them, where the flight panel also opens (run 20261210T054846Z drew the line across
+            // the portraits).
+            float left = keyHints ? 12f : Mathf.Max(12f, Screen.height * GamepadReadoutLeft);
+            GUI.Box(new Rect(left, 120f, size.x + 16f, size.y + 8f), text, style);
+            LastDrawnLeft = left;
             LastDrawnLines = lines.ToArray();
         }
+
+        /// <summary>Where the readout starts in the game's gamepad mode, as a fraction of the screen's height from the left edge.</summary>
+        internal const float GamepadReadoutLeft = 0.19f;
+
+        /// <summary>The left edge the readout was last drawn at, in pixels (diagnostics for native tests).</summary>
+        internal static float LastDrawnLeft { get; private set; }
 
         /// <summary>The lines the readout drew most recently (diagnostics for native tests).</summary>
         internal static string[] LastDrawnLines { get; private set; } = new string[0];
