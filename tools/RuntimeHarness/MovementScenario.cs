@@ -181,6 +181,11 @@ namespace KingmakerFlight.RuntimeHarness
                         // flyer lands into Grease, whose own effect (a fall and getting up) may spend movement afterwards,
                         // which is recorded separately (run 20261205T212937Z).
                         float before = turn.GetRemainingTime();
+                        // The speed the landing is charged at is read with the command, not a second later: by then the
+                        // flyer may lie prone in the Grease it landed in (run 20261210T031345Z, with Call of the Wild: the
+                        // landing was charged and measured exactly as on Flight alone, and the expected charge was then
+                        // computed from the prone flyer's speed).
+                        float landingSpeed = flyer.CurrentSpeedMps;
                         CommandOutcome land = Outcome(flyer, "land", steps, "landing");
                         float debit = before - turn.GetRemainingTime();
                         yield return Seconds(1f);
@@ -189,7 +194,8 @@ namespace KingmakerFlight.RuntimeHarness
                         steps["landingEngineDebit"] = debit;
                         steps["debitWithinOneSecondAfterLanding"] = before - turn.GetRemainingTime();
                         steps["flyerProneAfterLanding"] = flyer.Descriptor.State.Prone.Active;
-                        steps["landingVerdict"] = MovementChecks.PaidStep(land, PlayerTakeoffAltitude, null, F(after["entityAboveSurface"]), debit, PlayerTakeoffAltitude / flyer.CurrentSpeedMps)
+                        steps["landingSpeedAtCommand"] = landingSpeed;
+                        steps["landingVerdict"] = MovementChecks.PaidStep(land, PlayerTakeoffAltitude, null, F(after["entityAboveSurface"]), debit, PlayerTakeoffAltitude / landingSpeed)
                             && ScenarioChecks.Grounded(F(after["flyHeight"]), F(after["entityAboveSurface"])) && product.OwnedCount == 0;
                         yield return Seconds(1.5f);
                         hazard["flyerInsideAfterLanding"] = hazardArea != null && hazardArea.UnitsInside.Contains(flyer);
