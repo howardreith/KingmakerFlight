@@ -1,0 +1,196 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Items.Armors;
+using Kingmaker.Blueprints.Root;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.Items;
+using Kingmaker.UnitLogic.ActivatableAbilities;
+using Kingmaker.Utility;
+using Kingmaker.View;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// S06-A native scenario ("s06-pose-bodies", run as "s06-pose-bodies-open"): the hanging-leg hover stance on more than
+    /// the fixture's own body, for the owner's visual judgment. Beside the fixture's flyer (a man in armour, the control)
+    /// the scenario recruits one female and one male pregenerated character through the game's own recruitment (as the
+    /// fixture tool does; nothing is saved), records what each wears, gives each the vanilla Red Draconic Wings and flies
+    /// it by the player's commands at 0.5 m and at 3 m: first in the outfit it arrives in, then in a robe (a vanilla robe
+    /// item put in its armour slot). Each body and height is sampled at the end of ten frames and photographed. A body
+    /// passes only when Flight's own rig poses it (no "unsupported" status) and the legs hang as on the fixture's body; a
+    /// body the stance cannot pose is reported with the stance's own reason, never counted as covered. The pregenerated
+    /// characters use the game's standard humanoid skeleton; no other body is claimed.
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private IEnumerator PoseBodies(UnitEntityData flyer, UnitEntityData ally)
+        {
+            var record = new JObject();
+            stages.Add(new JObject { ["label"] = "pose-bodies", ["bodies"] = record });
+            for (float w = 0f; w < 15f && flyer.View != null && flyer.View.MovementAgent.IsReallyMoving; w += 0.1f) yield return Seconds(0.1f);
+
+            BlueprintUnit[] pregens = BlueprintRoot.Instance.CharGen.GetPregens(DlcType.None);
+            record["pregens"] = new JArray(pregens.Select(p => new JObject
+            {
+                ["name"] = p.name, ["gender"] = p.Gender.ToString(), ["armour"] = p.Body?.Armor?.name, ["primaryHand"] = p.Body?.PrimaryHand?.name,
+            }));
+            BlueprintUnit female = pregens.FirstOrDefault(p => p.Gender == Gender.Female && p != flyer.Blueprint && p != ally.Blueprint);
+            BlueprintUnit male = pregens.FirstOrDefault(p => p.Gender == Gender.Male && p != flyer.Blueprint && p != ally.Blueprint);
+            // A vanilla robe: the first armour-slot item named as one, by name (recorded with its identity).
+            List<BlueprintItemArmor> robes = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintItemArmor>()
+                .Where(a => a.name.IndexOf("Robe", StringComparison.OrdinalIgnoreCase) >= 0).OrderBy(a => a.name, StringComparer.Ordinal).ToList();
+            BlueprintItemArmor robe = robes.FirstOrDefault();
+            record["robeCandidates"] = new JArray(robes.Take(12).Select(a => a.name));
+            record["robe"] = robe == null ? null : new JObject { ["name"] = robe.name, ["guid"] = robe.AssetGuid };
+            record["flyerGender"] = flyer.Gender.ToString();
+            Check("pose bodies setup: a female and a male pregenerated character and a vanilla robe item are available, and the stance is enabled",
+                female != null && male != null && robe != null && product.HoverPoseEnabled && !product.AllowUnsourcedFlight, record);
+            if (female == null || male == null || robe == null) yield break;
+
+            Transform revealPoint = flyer.View.transform;
+            Kingmaker.Designers.GameHelper.AddFogOfWarRevealPoint(revealPoint);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("removeBodiesFogRevealPoint", () => Kingmaker.Designers.GameHelper.RemoveFogOfWarRevealPoint(revealPoint)));
+
+            // The control: the fixture's own flyer, as it stands (a man in armour).
+            var bodies = new JArray();
+            record["results"] = bodies;
+            yield return PoseBody(flyer, "male-armour-fixture", bodies);
+
+            UnitEntityData woman = null, man = null;
+            yield return RecruitBody(female, flyer, 2.5f, u => woman = u, record, "female");
+            if (woman != null)
+            {
+                yield return PoseBody(woman, "female-own-outfit", bodies);
+                yield return WearRobe(woman, robe, record, "female");
+                yield return PoseBody(woman, "female-robe", bodies);
+            }
+
+            yield return RecruitBody(male, flyer, -2.5f, u => man = u, record, "male");
+            if (man != null)
+            {
+                yield return WearRobe(man, robe, record, "male");
+                yield return PoseBody(man, "male-robe", bodies);
+            }
+
+            Func<string, JObject> body = tag => bodies.OfType<JObject>().FirstOrDefault(x => (string)x["tag"] == tag);
+            foreach (string tag in new[] { "male-armour-fixture", "female-own-outfit", "female-robe", "male-robe" })
+            {
+                JObject b = body(tag);
+                Check("pose bodies: " + tag + " is posed by Flight's own rig and its legs hang beneath the hips at 0.5 m and at 3 m (thighs within 15 degrees of straight down, knees bent at most 30 degrees, feet below the knees, every foot bone clear, nothing drawn up), and landing releases the stance",
+                    b != null && (bool?)b["hangsLow"] == true && (bool?)b["hangsHigh"] == true && (bool?)b["releasedOnLanding"] == true, b ?? new JObject { ["missing"] = tag });
+            }
+
+            Select(flyer);
+            Focus(flyer);
+            yield return Seconds(0.5f);
+        }
+
+        /// <summary>Spawns the pregenerated character beside the flyer and recruits it through the game's own recruitment (not saved).</summary>
+        private IEnumerator RecruitBody(BlueprintUnit blueprint, UnitEntityData flyer, float side, Action<UnitEntityData> result, JObject record, string tag)
+        {
+            var info = new JObject { ["blueprint"] = blueprint.name };
+            record["recruit-" + tag] = info;
+            UnitEntityData recruit = null;
+            try
+            {
+                Vector3 beside = ObstacleAnalyzer.GetNearestNode(GroundOf(flyer) + flyer.View.transform.right * side).clampedPosition;
+                UnitEntityData npc = Game.Instance.EntityCreator.SpawnUnit(blueprint, beside, flyer.View.transform.rotation, Game.Instance.State.LoadedAreaState.MainState);
+                recruit = Game.Instance.EntityCreator.RecruitNPC(npc, blueprint);
+                recruit.GroupId = "<directly-controllable-unit>";
+                recruit.UpdateGroup();
+            }
+            catch (Exception exception)
+            {
+                info["error"] = exception.GetType().Name + ": " + exception.Message;
+            }
+
+            if (recruit == null) yield break;
+            UnitEntityData landed = recruit;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("landBody-" + tag, () => LandIfHeld(landed)));
+            for (float w = 0f; w < 10f && recruit.View == null; w += 0.5f) yield return Seconds(0.5f);
+            yield return Seconds(1.5f);
+            info["name"] = recruit.CharacterName;
+            info["gender"] = recruit.Gender.ToString();
+            info["inParty"] = Game.Instance.Player.Party.Contains(recruit);
+            info["view"] = recruit.View != null;
+            info["armour"] = recruit.Body?.Armor?.MaybeItem?.Blueprint?.name;
+            if (recruit.View != null) result(recruit);
+        }
+
+        /// <summary>Puts a new item of the robe blueprint in the unit's armour slot (whatever was there is taken out first).</summary>
+        private IEnumerator WearRobe(UnitEntityData unit, BlueprintItemArmor robe, JObject record, string tag)
+        {
+            var info = new JObject { ["before"] = unit.Body?.Armor?.MaybeItem?.Blueprint?.name };
+            record["robe-" + tag] = info;
+            try
+            {
+                if (unit.Body.Armor.HasItem) unit.Body.Armor.RemoveItem();
+                unit.Body.Armor.InsertItem(robe.CreateEntity());
+            }
+            catch (Exception exception)
+            {
+                info["error"] = exception.GetType().Name + ": " + exception.Message;
+            }
+
+            yield return Seconds(2f); // the doll is rebuilt with the new outfit
+            info["after"] = unit.Body?.Armor?.MaybeItem?.Blueprint?.name;
+            info["view"] = unit.View != null;
+        }
+
+        /// <summary>One body: grounded still, then by the player's commands at 0.5 m and at 3 m (ten sampled frames and a still each), then landed.</summary>
+        private IEnumerator PoseBody(UnitEntityData unit, string tag, JArray into)
+        {
+            var body = new JObject { ["tag"] = tag, ["name"] = unit.CharacterName, ["gender"] = unit.Gender.ToString(), ["blueprint"] = unit.Blueprint.name, ["armour"] = unit.Body?.Armor?.MaybeItem?.Blueprint?.name };
+            into.Add(body);
+            ActivatableAbility wings = GrantWingsAbility(unit, DiagnoseWings[0][2], "Body-" + tag);
+            if (wings != null && !wings.IsOn) wings.IsOn = true;
+            yield return Seconds(1f);
+            Select(unit);
+            Focus(unit);
+            FrameCamera(unit);
+            yield return Seconds(1.5f);
+            body["source"] = product.ActiveFlightSource(unit);
+            yield return Shot("body-" + tag + "-0-grounded");
+            CommandOutcome takeoff = Outcome(unit, "ascend", body, "takeoff");
+            yield return Seconds(0.8f);
+            foreach (float height in new[] { HoverAltitude, ComfortableAltitude })
+            {
+                string key = height == HoverAltitude ? "low" : "high";
+                if (product.OwnedAltitude(unit) != height) body[key + "Set"] = product.TrySetAltitude(unit, height);
+                yield return Seconds(1f);
+                FrameCamera(unit);
+                yield return Seconds(1f);
+                var samples = new List<JObject>();
+                for (int i = 0; i < 10; i++)
+                {
+                    Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(unit.Position);
+                    yield return new WaitForEndOfFrame();
+                    samples.Add(LegSample(unit));
+                    yield return null;
+                }
+
+                JObject summary = Summary(samples);
+                summary["poseStatus"] = product.HoverPoseStatus(unit);
+                summary["ownedAltitude"] = product.OwnedAltitude(unit);
+                body[key] = summary;
+                bool hangs = takeoff != null && takeoff.Accepted && samples.Count == 10 && AppliedEveryFrame(samples)
+                    && samples.All(s => Hanging(s) && F(s["fold"]) == 0f && F(s["ownedAltitude"]) == height && Near(F(s["entityAboveGround"]), height, 0.05f));
+                body[height == HoverAltitude ? "hangsLow" : "hangsHigh"] = hangs;
+                yield return Shot("body-" + tag + (height == HoverAltitude ? "-1-hover-0.5m" : "-2-hover-3m"));
+            }
+
+            CommandOutcome land = Outcome(unit, "land", body, "land");
+            yield return Seconds(1.5f);
+            body["statusAfterLanding"] = product.HoverPoseStatus(unit);
+            body["releasedOnLanding"] = land != null && land.Accepted && product.HoverPoseStatus(unit) == "not posed" && !product.OwnedAltitude(unit).HasValue;
+            if (wings != null) wings.IsOn = false;
+            yield return Seconds(0.5f);
+        }
+    }
+}

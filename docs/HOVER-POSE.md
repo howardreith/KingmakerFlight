@@ -1,47 +1,76 @@
-# Hover stance (Sprint 03, charter M2 part 1)
+# Hover stance (charter 1.2)
 
 ## What it is
 
-At any airborne height, a humanoid Flight holds in the air hangs its legs in a relaxed stance instead of standing or
-walking:
-- the thighs tilt 15° forward from straight down;
-- the lower legs trail 30° back, so the knees bend 45°;
-- the legs part 4° each.
+At any airborne height, a humanoid Flight holds in the air lets its legs hang beneath its hips instead of standing or
+walking (Sprint 06; it replaces the Sprint 03 stance, whose 45° knees and folded legs the owner read as sitting):
+- the thighs point almost straight down: 4° forward on the right leg, 7° on the left;
+- the knees are only slightly relaxed: the lower legs trail 10° and 16° back, so the knees bend 14° and 23°;
+- the legs part 3° each, and the feet hang with the toes 20° below level;
+- the feet stay below the knees and trail the hips by about 5 to 7 cm.
+
+While the character travels (0.5 m/s or faster) the legs sweep modestly rearward, easing in and out over 0.35 s of game
+time: the thighs swing 10° back and the lower legs trail 12° further, so the feet trail the hips by about 22 cm. The legs
+do not cycle. The torso and the hips are not touched: there is no added body lean, and the pelvis stays exactly where the
+animation puts it.
+
+The legs are drawn up only for clearance. Each frame the stance takes the reference surface (the ground the flight's
+altitude is measured from: the unit's own height less its altitude) and keeps the lowest point of each foot, toes
+included, at least 5 cm above it:
+- at comfortable altitudes nothing is near, so the legs hang free whatever the animation does with the hips;
+- at the 0.5 m minimum the hanging feet are still about 0.4 m above the ground while the hips are at standing height;
+- only when an animation lowers the hips far enough (a melee lunge at 0.5 m lowers them about 0.6 m) are the legs drawn
+  up, by as little as the clearance needs. The lower legs trail back first and the thighs come forward late, so a small
+  correction never looks seated. The limit is thighs 35° forward and lower legs 85° back; the feet always stay below the
+  knees and behind the hips.
 
 The stance blends in over 0.3 s from the first frame it can pose; after any release and rebuild during a flight, or when it is
 switched back on, it blends in again from the animated legs. It is defined against the character's own axes and bone lengths,
-so it is the same every frame. While travelling, the legs hold it rather than running in place. The upper body keeps
-its animation, so attacks and casting look as they normally do.
+so it is the same every frame. The upper body keeps its animation, so attacks and casting look as they normally do.
 
 The stance is presentation only:
 - `HoverPoseOverlay` runs in `LateUpdate` at execution order 32000, after animation.
 - It writes only the rotations of the two thigh, two lower-leg and two foot bones under the character avatar. Each is
   first brought to its reference orientation in the character's own frame (the animator's pose when the stance began),
-  so neither the legs' twist nor the ankles follow a walk or run cycle or the pelvis's sway. The thigh and lower leg are then aimed at the stance's targets. The pelvis, the
-  upper body and anything it holds keep exactly the animation's pose.
-- If an animation crouches the hips so low that the relaxed legs would hang below the unit's own height, the legs fold up
-  instead, by as little as reaches the target of the feet 5 cm above that height. The fold stops at full: the target is
-  not guaranteed in a crouch deeper than full fold can answer. At full fold the lower legs tilt 80° back and the thighs up
-  to 60° forward (knees bent up to 140°); the thigh tilt is capped from the measured bone lengths so the feet always
-  trail the hips by at least 2 cm. The turn-based combat stance needs this. An earlier version
-  raised the pelvis, which moved the whole upper body and a held weapon's collider with it.
+  so neither the legs' twist nor the ankles follow a walk or run cycle or the pelvis's sway. The thigh and lower leg are
+  then aimed at the stance's targets, and the foot is drooped. The pelvis, the upper body and anything it holds keep
+  exactly the animation's pose.
 - It never writes the entity, its position, the view or avatar root, or the carrier. Both legs are checked every frame
   before writing: a body with any joint, rigidbody, or collider other than one on the game's cosmetic `ClothCollider`
-  layer anywhere in a leg is not posed. The fixture's legs carry four cape colliders on that layer, reported in the
-  stance's status. Mechanical height, reach, area membership and movement cost therefore come from the entity exactly as
-  before.
-- On unload, the product restores every still-owned leg rotation and forgets every rig synchronously, before its host is
-  destroyed, so a paused or culled animator needs no further tick. A rotation another writer changed since is kept.
-- Each written bone keeps the animator's last rotation, compared exactly. If the animator skipped a frame (culled or
-  paused), a bone still holding the stance's write is reset to that rotation before the stance is applied again, so
-  nothing compounds. Bones still holding the stance's writes are restored when the stance stops, and a failure part way
-  through a frame undoes that frame's writes.
+  layer anywhere in a leg is not posed. Mechanical height, reach, area membership and movement cost therefore come from
+  the entity exactly as before; the feet may hang below the unit's own height, which changes none of them.
+- Landing and unload give the legs back to the animator, not to a stored pose. Each written bone keeps the animator's
+  last rotation, compared exactly: a bone the animator has rewritten is left as it is, and only a bone still holding the
+  stance's own last write (the animator did not run: culled or paused) is put back to the animator's last output. On
+  unload this happens synchronously for every rig, before the host is destroyed. A rotation another writer changed since
+  is kept. A failure part way through a frame undoes that frame's writes.
 
 Supported bodies have a character avatar with unique, active `Pelvis`, `L_/R_Up_leg`, `L_/R_leg` and `L_/R_foot` bones,
 each leg a chain under the pelvis. The chain is rechecked every frame. Any other body is left alone and reported as
 unsupported.
 
-## Native evidence
+## Native evidence (Sprint 06)
+
+Status: first runs only; the final candidate's runs on both stacks, the stills and the clips follow in this section.
+
+On `2ecd0ec` (Flight alone, isolated copy, clean verdict and restoration): `20261210T001940Z-s03-hover-open` 18 of 18 and
+`20261210T002318Z-s03-hover-unload` 6 of 6. Measured in the hover run:
+
+| Phase | Thighs from straight down | Knee bend | Feet trail the hips | Lowest foot bone above the ground | Drawn up |
+|---|---|---|---|---|---|
+| Hover idle at 0.5 m | at most 7.6° | 14° and 23° | 5 to 7 cm | 0.43 m | no |
+| Hover idle at 3 m | at most 7.6° | 14° and 23° | 5 to 7 cm | 2.93 m | no |
+| Travel at 0.5 m, sweep fully in (19 and 26 frames) | at most 6.7° | 16° and 25° | 20 to 22 cm | 0.34 m | no; feet from hips 0.0 cm, leg bones turn 0.0°: no walk cycle |
+| Attack at 0.5 m, turn-based (19 frames while the attack ran) | at most 22° | up to 89° in the lunge | up to 25 cm | 0.09 m | up to 0.73 of the limit: the lunge lowers the hips to 0.35 m above the unit |
+
+The body-coverage scenario `s06-pose-bodies-open` (a female and a male pregenerated character, own outfit and robe) has not
+been run yet.
+
+## Sprint 03 record (the earlier stance)
+
+This section is the record of the Sprint 03 stance (thighs 15° forward, lower legs 30° back, folded to keep the feet above
+the unit's own height). Its measurements and clips describe that stance, not the current one; the mechanical findings
+(what the stance writes, what it never writes, restoration, the blend) still hold and were run again in Sprint 06.
 
 Every run was in the isolated copy, with a clean verdict and clean restoration.
 
@@ -155,11 +184,14 @@ fully in at its fixed angle. Baron, grounded, stands beside the flyer for compar
 
 ## Limits
 
-- One body was checked (the fixture's human), in light armour with a weapon and shield. Robes, other races and body
-  proportions, polymorph shapes and the inventory doll are not covered.
+- Bodies: see the Sprint 06 evidence above for the bodies and outfits flown. Other races and body proportions,
+  polymorph shapes and the inventory doll are not covered.
 - The camera's fixed pitch shows the floor gap less directly than a side view would. The measurements are the record of
   clearance.
-- There is no travel lean or idle bob. Both are allowed by the charter, but neither is needed for the stance.
+- There is no body lean in travel and no idle bob. The charter allows both, but the torso and hips are left to the
+  game's animation; the travel sweep is in the legs only.
+- With the legs hanging, the feet are below the unit's own height by design. Where an animation lowers the hips at a
+  comfortable altitude the feet hang further below it; nothing mechanical reads them.
 - The stance-on/stance-off comparison used to measure the legs against the most extreme stance-off frame. That frame
   comes from the game's own idle animation, which varies. Since Codex round 25 the check compares each frame's six leg
   rotations with the animator's own on that same frame instead: all six must be equal on every stance-off frame, with the
