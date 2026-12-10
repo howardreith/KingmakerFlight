@@ -749,13 +749,19 @@ namespace KingmakerFlight.Native
             return metres;
         }
 
+        /// <summary>The turn's movement left and the unit's speed as the latest quote read them (see <see cref="Quote"/>).</summary>
+        private static float quotedRemainingSeconds, quotedSpeed;
+
         private static AimQuote Quote(float from)
         {
             AimState state = aim;
             var budget = new TurnBudget();
             string id = state.Unit.UniqueId;
             bool ownTurn = budget.IsActing(id);
-            float remaining = Math.Max(0f, budget.RemainingSeconds(id)) * budget.SpeedMetresPerSecond(id);
+            // One reading of the turn serves the quote and, at the click, the approval the order is settled against.
+            quotedRemainingSeconds = budget.RemainingSeconds(id);
+            quotedSpeed = budget.SpeedMetresPerSecond(id);
+            float remaining = Math.Max(0f, quotedRemainingSeconds) * quotedSpeed;
             CombatMode mode = FlightInput.CurrentCombatMode();
             string other = !FlightApi.IsHeldAirborne(state.Unit) ? "the character is not airborne"
                 : FlightSourceRegistry.ActiveSource(state.Unit) == null ? FlightController.SourceEndedDuring
@@ -921,12 +927,9 @@ namespace KingmakerFlight.Native
                     // The move first (in turn-based combat a move ordered after a climb did not start: runs 20261209T013856Z,
                     // 014432Z), then the height change on arrival.
                     PendingLeg then = NewLeg(unit, false, route, destination, target);
-                    // Approved once, here, before either leg: what the turn has now, at the speed the quote was shown at.
+                    // Approved once, here, before either leg, on the reading the quote itself was made from (this call's).
                     if (quote.Charged && from.HasValue)
-                    {
-                        var budget = new TurnBudget();
-                        then.Reservation = new OrderReservation(quote.RouteMetres, quote.VerticalMetres, budget.SpeedMetresPerSecond(unit.UniqueId), budget.RemainingSeconds(unit.UniqueId));
-                    }
+                        then.Reservation = new OrderReservation(quote.RouteMetres, quote.VerticalMetres, quotedSpeed, quotedRemainingSeconds);
 
                     then.WatchFrom = unit.Position;
                     then.WatchUntil = Time.realtimeSinceStartup + 0.3f;

@@ -632,28 +632,16 @@ namespace KingmakerFlight.Native
                 // or landing, never a takeoff on another source) is not carried out.
                 float? now = body == null ? null : controls.Controller.OwnedAltitude(body.Id);
                 if (!SameAltitude(now, plannedFrom)) return new ControlResult(action, sourceLost ? FlightController.SourceEndedDuring : PlanOutdated, now, plannedFrom, 0f, context.Mode);
-                SettledBudget settled = null;
-                if (reservation != null && body != null && context.Mode == CombatMode.TurnBased && context.Budget != null && context.Budget.IsActing(body.Id))
+                ControlResult result = ApprovedOrder.Arrive(controls, body, target, context, reservation, out OrderSettlement settlement);
+                if (settlement.Outcome != null)
                 {
-                    float remaining = context.Budget.RemainingSeconds(body.Id);
-                    string unsettled = reservation.Settle(remaining, out float forgiven);
-                    LastSettlement = "walked=" + reservation.WalkedMetres(remaining).ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)
-                        + " route=" + reservation.RouteMetres.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)
-                        + " total=" + reservation.TotalMetres.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)
-                        + " forgivenSeconds=" + forgiven.ToString("0.00000", System.Globalization.CultureInfo.InvariantCulture) + " outcome=" + (unsettled == null ? "settled" : "refused");
+                    System.Globalization.CultureInfo plain = System.Globalization.CultureInfo.InvariantCulture;
+                    LastSettlement = "walked=" + settlement.WalkedMetres.ToString("0.0000", plain) + " route=" + reservation.RouteMetres.ToString("0.0000", plain)
+                        + " total=" + reservation.TotalMetres.ToString("0.0000", plain) + " forgivenSeconds=" + settlement.ForgivenSeconds.ToString("0.00000", plain)
+                        + " outcome=" + settlement.Outcome;
                     Settlements++;
-                    if (unsettled != null) return new ControlResult(action, unsettled, now, plannedFrom, 0f, context.Mode);
-                    if (forgiven > 0f)
-                    {
-                        settled = new SettledBudget(context.Budget, forgiven);
-                        context.Budget = settled;
-                    }
                 }
 
-                ControlResult result = controls.ExecuteTo(body, target, context);
-                // What was spent is what the turn was charged: the part of the walk's charge not charged again is not in it.
-                if (settled != null && result.Accepted && settled.ForgivenSeconds > 0f)
-                    result = new ControlResult(result.Action, result.Refusal, result.Altitude, result.AltitudeBefore, Math.Max(0f, result.SpentSeconds - settled.ForgivenSeconds), result.Mode, result.Pending, result.Charge);
                 return result;
             });
         }

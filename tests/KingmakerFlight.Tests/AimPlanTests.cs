@@ -171,15 +171,9 @@ namespace KingmakerFlight.Tests
             return new OrderReservation(route, vertical, budget.Speed, budget.Remaining);
         }
 
-        private static ControlResult Arrive(FlightControls controls, FakeBody body, FakeBudget budget, OrderReservation reservation, float target)
-        {
-            // What FlightApi.ExecuteTo does with a reservation: settle, then the ordinary command on the settled budget.
-            var context = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = budget };
-            string unsettled = reservation.Settle(budget.RemainingSeconds(body.Id), out float forgiven);
-            if (unsettled != null) return new ControlResult("altitude", unsettled, controls.Controller.OwnedAltitude(body.Id), controls.Controller.OwnedAltitude(body.Id), 0f, CombatMode.TurnBased);
-            if (forgiven > 0f) context.Budget = new SettledBudget(budget, forgiven);
-            return controls.ExecuteTo(body, target, context);
-        }
+        // The product's own arrival path (FlightApi.ExecuteTo calls exactly this).
+        private static ControlResult Arrive(FlightControls controls, FakeBody body, FakeBudget budget, OrderReservation reservation, float target) =>
+            ApprovedOrder.Arrive(controls, body, target, new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = budget }, reservation, out OrderSettlement _);
 
         private static FlightControls Airborne(FakeBody body, float altitude)
         {
@@ -236,15 +230,29 @@ namespace KingmakerFlight.Tests
             Assert.Near(left, budget.Remaining, "nothing more charged");
         }
 
+        public static void WithoutTheApprovalTheSameArrivalIsRefusedAfterTheMove()
+        {
+            // The defect itself, on the same path with no approval passed: 0.993 m left for the 1 m climb.
+            var body = new FakeBody("valerie");
+            FlightControls controls = Airborne(body, 5f);
+            var budget = new FakeBudget();
+            Approved(budget);
+            budget.Spend("valerie", 5.011f / 3f);
+            ControlResult climb = Arrive(controls, body, budget, null, 6f);
+            Assert.True(!climb.Accepted && climb.Refusal.Contains("not enough movement"), "the old outcome: " + climb);
+        }
+
         public static void TheSettlementForgivesOnlyTheExcessOnceAndOnlyWithinItsBound()
         {
             var budget = new FakeBudget { Speed = 3f, Remaining = 2f };
             var approved = new OrderReservation(3f, 1f, 3f, 2f);
-            Assert.Null(approved.Settle(2f - 3f / 3f, out float none), "the route's own cost needs no settlement");
-            Assert.Equal(0f, none, "nothing forgiven");
-            Assert.Null(approved.Settle(2f - 3.03f / 3f, out float some), "3 cm over is within the bound");
-            Assert.Near(0.03f / 3f, some, "exactly the excess, in seconds");
-            Assert.True(approved.Settle(2f - (3f + OrderReservation.RouteVarianceMetres + 0.001f) / 3f, out float _) != null, "past the bound it is refused");
+            OrderSettlement exact = approved.Settle(2f - 3f / 3f, 3f);
+            Assert.True(exact.Refusal == null && exact.ForgivenSeconds == 0f && exact.Outcome == OrderSettlement.AsWalked, "the route's own cost needs no settlement");
+            OrderSettlement some = approved.Settle(2f - 3.03f / 3f, 3f);
+            Assert.True(some.Refusal == null && some.Outcome == OrderSettlement.Settled, "3 cm over is within the bound");
+            Assert.Near(0.03f / 3f, some.ForgivenSeconds, "exactly the excess, in seconds");
+            OrderSettlement beyond = approved.Settle(2f - (3f + OrderReservation.RouteVarianceMetres + 0.001f) / 3f, 3f);
+            Assert.True(beyond.Refusal != null && beyond.Outcome == OrderSettlement.Refused && beyond.ForgivenSeconds == 0f, "past the bound it is refused");
             Assert.True(OrderReservation.RouteVarianceMetres <= 0.05f, "the bound stays tight (measured 7.4 mm at most in 60 orders)");
 
             var settled = new SettledBudget(budget, 0.01f);
@@ -254,6 +262,68 @@ namespace KingmakerFlight.Tests
             settled.Spend("valerie", 0.3f);
             Assert.Near(0.3f, budget.Spent[1], "once only");
             Assert.Near(0.01f, settled.ForgivenSeconds, "the total not charged again");
+        }
+
+        public static void TheExcessSettledIsNeverMoreThanTheHeightChangeSoTheTotalIsNeverExceeded()
+        {
+            // Review of the corrections: a 3 m route with a 1 cm height change, the walk charged 3.03 m. Waiving the
+            // whole 1 cm could not bring the order back under its 3.01 m total; it is not settled.
+            var small = new OrderReservation(3f, 0.01f, 3f, 2f);
+            Assert.Near(0.01f, small.SettledUpToMetres, "the bound is the height change when that is smaller");
+            Assert.True(small.Settle(2f - 3.03f / 3f, 3f).Refusal != null, "3 cm over a 1 cm height change is refused");
+            Assert.True(small.Settle(2f - 3.005f / 3f, 3f).Outcome == OrderSettlement.Settled, "5 mm over it is settled");
+
+            // Every settled arrival costs at most the displayed total, whatever the excess within the bound.
+            foreach (float over in new[] { 0.0001f, 0.0074f, 0.02f, 0.049f })
+            {
+                var body = new FakeBody("valerie");
+                FlightControls controls = Airborne(body, 5f);
+                var budget = new FakeBudget();
+                OrderReservation approved = Approved(budget);
+                float total = budget.Remaining;
+                budget.Spend("valerie", (5.004f + over) / 3f);
+                ControlResult climb = Arrive(controls, body, budget, approved, 6f);
+                Assert.True(climb.Accepted, "settled at " + over + ": " + climb);
+                Assert.True(total - budget.Remaining <= total + 1e-5f && budget.Remaining >= -1e-5f, "the total is not exceeded at " + over + ": left " + budget.Remaining);
+                Assert.Near(1f / 3f - over / 3f, climb.SpentSeconds, "the result reports what the turn was charged for the climb");
+            }
+        }
+
+        public static void ASpeedChangedSinceTheApprovalIsNotSettledAndTheOrdinaryRuleDecides()
+        {
+            // Approved at 3 m/s; on arrival the character moves at 1.5 m/s (an effect on the way). The approval's metres
+            // no longer measure the turn: nothing is forgiven, and the climb is decided afresh at the new speed.
+            var body = new FakeBody("valerie");
+            FlightControls controls = Airborne(body, 5f);
+            var budget = new FakeBudget();
+            OrderReservation approved = Approved(budget);
+            budget.Spend("valerie", 5.004f / 3f);
+            budget.Speed = 1.5f;
+            Assert.Equal(OrderSettlement.SpeedChanged, approved.Settle(budget.Remaining, budget.Speed).Outcome, "not settled");
+            float left = budget.Remaining;
+            ControlResult climb = Arrive(controls, body, budget, approved, 6f);
+            Assert.True(!climb.Accepted && climb.Refusal.Contains("not enough movement"), "one third of a second does not cover 1 m at 1.5 m/s: " + climb);
+            Assert.Near(left, budget.Remaining, "nothing charged");
+            Assert.Equal(5f, controls.Controller.OwnedAltitude("valerie") ?? -1f, "the height is unchanged");
+
+            // With movement to spare the same arrival is carried out at the ordinary price for the new speed.
+            budget.Remaining = 2f;
+            ControlResult paid = Arrive(controls, body, budget, approved, 6f);
+            Assert.True(paid.Accepted, "carried out: " + paid);
+            Assert.Near(1f / 1.5f, paid.SpentSeconds, "a metre at 1.5 m/s");
+        }
+
+        public static void AnApprovalDoesNotApplyOutsideTheUnitsOwnTurn()
+        {
+            var body = new FakeBody("valerie");
+            FlightControls controls = Airborne(body, 5f);
+            var budget = new FakeBudget();
+            OrderReservation approved = Approved(budget);
+            budget.Spend("valerie", 5.011f / 3f);
+            budget.NextTurn("someone else");
+            ControlResult climb = ApprovedOrder.Arrive(controls, body, 6f, new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = budget }, approved, out OrderSettlement settlement);
+            Assert.True(settlement.Outcome == null, "nothing is settled on another unit's turn");
+            Assert.True(!climb.Accepted, "and the ordinary rule refuses it: " + climb);
         }
 
         public static void OutOfCombatThePreviewDrawsTheAerialDestinationAndNoRouteLine()

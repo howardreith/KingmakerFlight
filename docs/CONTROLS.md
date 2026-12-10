@@ -125,7 +125,13 @@ against whatever the walk left:
 - the walk was charged up to 5 cm more than the previewed route: that excess is not charged again. The height change is
   made and the whole order costs exactly the quote;
 - the walk was charged more than 5 cm over its route (something else spent the character's movement on the way): that
-  is no longer the order that was approved. The height change is refused and the message says so.
+  is no longer the order that was approved. The height change is refused and the message says so, as when a move is
+  interrupted;
+- the character's speed changed between the click and the arrival (an effect slowed or hastened it on the way): the
+  quote's metres no longer measure the turn. Nothing is settled; the height change is decided afresh at the new speed,
+  and is refused if the movement left does not cover it.
+
+Whatever the turn was charged between the click and the arrival counts as the walk.
 
 **Interruption.** If the move is interrupted on the way, the climb or descent on arrival is skipped and only the
 movement actually walked is spent.
