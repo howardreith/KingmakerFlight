@@ -52,20 +52,30 @@ unsupported.
 
 ## Native evidence (Sprint 06)
 
-Status: first runs only; the final candidate's runs on both stacks, the stills and the clips follow in this section.
+Final candidate `683a7d5`, product DLL `4552a409…`; run identities, both stacks and the stills and clips for visual
+acceptance are in `docs/evidence/s06/README.md`. The stance scenarios passed on Flight alone and with Call of the Wild
+1.14.4c-2.1: `s03-hover-open` 18 of 18 (`20261210T023649Z`, `20261210T030343Z`), `s03-hover-unload` 6 of 6
+(`20261210T023829Z`, `20261210T030552Z`), `s06-pose-bodies-open` 9 of 9 (`20261210T033304Z`, `20261210T032542Z`).
 
-On `2ecd0ec` (Flight alone, isolated copy, clean verdict and restoration): `20261210T001940Z-s03-hover-open` 18 of 18 and
-`20261210T002318Z-s03-hover-unload` 6 of 6. Measured in the hover run:
+Measured in `20261210T023649Z` (a man in scale mail with flail and shield):
 
 | Phase | Thighs from straight down | Knee bend | Feet trail the hips | Lowest foot bone above the ground | Drawn up |
 |---|---|---|---|---|---|
-| Hover idle at 0.5 m | at most 7.6° | 14° and 23° | 5 to 7 cm | 0.43 m | no |
-| Hover idle at 3 m | at most 7.6° | 14° and 23° | 5 to 7 cm | 2.93 m | no |
-| Travel at 0.5 m, sweep fully in (19 and 26 frames) | at most 6.7° | 16° and 25° | 20 to 22 cm | 0.34 m | no; feet from hips 0.0 cm, leg bones turn 0.0°: no walk cycle |
-| Attack at 0.5 m, turn-based (19 frames while the attack ran) | at most 22° | up to 89° in the lunge | up to 25 cm | 0.09 m | up to 0.73 of the limit: the lunge lowers the hips to 0.35 m above the unit |
+| Hover idle at 0.5 m | at most 7.6° | 14° and 23° | 5 to 7 cm | 0.42 m | no |
+| Hover idle at 3 m | at most 7.6° | 14° and 23° | 5 to 7 cm | 2.89 m | no |
+| Travel at 0.5 m, sweep fully in (20 and 30 frames) | at most 6.7° | 16° and 25° | 20 to 22 cm | 0.34 m | no; feet from hips 0.0 cm, leg bones turn 0.0°: no walk cycle |
+| Attack at 0.5 m, turn-based (19 frames while the attack ran) | at most 23° | up to 91° in the lunge | up to 25 cm | 0.09 m | up to 0.76 of the limit: the lunge lowers the hips to 0.34 m above the unit |
 
-The body-coverage scenario `s06-pose-bodies-open` (a female and a male pregenerated character, own outfit and robe) has not
-been run yet.
+- **Takeoff:** the takeoff itself reaches 0.5 m; the blend turned the legs without a jump over 0.3 s of game time.
+- **Stance off and on:** entity, view, carrier bits and owned altitude identical; every stance-off frame holds the
+  animator's own six rotations, each written by the animator that frame; switched back on it blends in again.
+- **Combat:** the engine's reach decision (both ways, at 0.5 m and 1.5 m) and the movement charged for a 1 m climb are
+  the same with the stance on and off.
+- **Landing and unload:** all six leg bones hold the animator's rotations on 5 of 5 frames after landing; the unload
+  restored the still-owned bones and tracked no rig afterwards.
+- **Other bodies** (`s06-pose-bodies-open`): a female pregenerated ranger in the outfit she arrives in and in a robe, and
+  a male pregenerated sorcerer in a robe, each posed by the same rig at 0.5 m and 3 m with the measurements of the idle
+  rows above, and released on landing.
 
 ## Sprint 03 record (the earlier stance)
 
