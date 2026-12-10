@@ -62,16 +62,22 @@ namespace KingmakerFlight.RuntimeHarness
             record["results"] = bodies;
             yield return PoseBody(flyer, "male-armour-fixture", bodies);
 
+            // Every body is photographed on the same qualified open spot (run 20261210T003235Z: recruits placed 2.5 m to
+            // either side stood under the trees, measured but hidden): whoever was there walks aside first.
+            Vector3 spot = GroundOf(flyer);
+            Vector3 right = flyer.View.transform.right;
+            yield return StepAside(flyer, spot + right * 3f, record, "flyer");
             UnitEntityData woman = null, man = null;
-            yield return RecruitBody(female, flyer, 2.5f, u => woman = u, record, "female");
+            yield return RecruitBody(female, flyer, spot, u => woman = u, record, "female");
             if (woman != null)
             {
                 yield return PoseBody(woman, "female-own-outfit", bodies);
                 yield return WearRobe(woman, robe, record, "female");
                 yield return PoseBody(woman, "female-robe", bodies);
+                yield return StepAside(woman, spot - right * 3f, record, "female");
             }
 
-            yield return RecruitBody(male, flyer, -2.5f, u => man = u, record, "male");
+            yield return RecruitBody(male, flyer, spot, u => man = u, record, "male");
             if (man != null)
             {
                 yield return WearRobe(man, robe, record, "male");
@@ -91,15 +97,25 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.5f);
         }
 
-        /// <summary>Spawns the pregenerated character beside the flyer and recruits it through the game's own recruitment (not saved).</summary>
-        private IEnumerator RecruitBody(BlueprintUnit blueprint, UnitEntityData flyer, float side, Action<UnitEntityData> result, JObject record, string tag)
+        /// <summary>Walks a grounded unit off the photographed spot (an ordinary native move), and records where it ended.</summary>
+        private IEnumerator StepAside(UnitEntityData unit, Vector3 target, JObject record, string tag)
+        {
+            var move = new Kingmaker.UnitLogic.Commands.UnitMoveTo(ObstacleAnalyzer.GetNearestNode(target).clampedPosition, 0.3f);
+            unit.Commands.Run(move);
+            for (float w = 0f; w < 8f && !move.IsFinished; w += 0.1f) yield return Seconds(0.1f);
+            yield return Seconds(0.5f);
+            record["aside-" + tag] = new JObject { ["result"] = move.Result.ToString(), ["fromTarget"] = HorizontalDistance(unit.Position, target) };
+        }
+
+        /// <summary>Spawns the pregenerated character at the given point and recruits it through the game's own recruitment (not saved).</summary>
+        private IEnumerator RecruitBody(BlueprintUnit blueprint, UnitEntityData flyer, Vector3 at, Action<UnitEntityData> result, JObject record, string tag)
         {
             var info = new JObject { ["blueprint"] = blueprint.name };
             record["recruit-" + tag] = info;
             UnitEntityData recruit = null;
             try
             {
-                Vector3 beside = ObstacleAnalyzer.GetNearestNode(GroundOf(flyer) + flyer.View.transform.right * side).clampedPosition;
+                Vector3 beside = ObstacleAnalyzer.GetNearestNode(at).clampedPosition;
                 UnitEntityData npc = Game.Instance.EntityCreator.SpawnUnit(blueprint, beside, flyer.View.transform.rotation, Game.Instance.State.LoadedAreaState.MainState);
                 recruit = Game.Instance.EntityCreator.RecruitNPC(npc, blueprint);
                 recruit.GroupId = "<directly-controllable-unit>";
