@@ -306,7 +306,10 @@ identity, restoration) into the gate log.
   late and too uncertain to prove anything. A message computed from the unit after the command would report half the
   cost, and the scenario records that such a message would differ. Keys are window messages while the game holds the
   foreground; otherwise the keys' own handler is called without key delivery (`FlightApi.KeyCommand`: the same command
-  and message), the tier recorded per key. Offline: `PanelViewTests.AnOrdersReceiptKeepsTheSpeedAndMovementItWasDecidedOn`.
+  and message), the tier recorded per key. Offline: `PanelViewTests.AnOrdersReceiptKeepsTheSpeedAndMovementItWasDecidedOn`
+  (on `FlightPanelText.KeyMessage`, the text the key path itself shows), and the two landing outcomes that are not a
+  plain landing: charged and then taken over by another effect (`FlightPlanTests.ALandingFinishedByAQueuedPassIsReportedByHowThatPassEnded`),
+  and still finishing (`CombatMovementTests.ALandingWriteThatThrowsBeforeStoringIsChargedOnceWhenALaterTickSucceeds`).
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.

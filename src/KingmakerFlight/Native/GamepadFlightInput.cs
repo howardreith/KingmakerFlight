@@ -215,8 +215,15 @@ namespace KingmakerFlight.Native
                 return;
             }
 
-            // While open, Flight's layer is current; anything else on top (a game window opened meanwhile) has the input.
-            if (!ReferenceEquals(GamePad.Instance.CurrentInputLayer, layer)) return;
+            // While open, Flight's layer is current. Anything else on top is a game window that opened meanwhile, whether
+            // or not the game left ordinary play for it: the input is the window's, so the mode closes, and its panel and
+            // plan go with it (review of the Sprint 06 corrections: the mode used to wait under the window, plan and all).
+            if (!ReferenceEquals(GamePad.Instance.CurrentInputLayer, layer))
+            {
+                Close("a game window took the input", finishRelease: true);
+                return;
+            }
+
             foreach (KeyValuePair<PadButton, RewiredActionType> button in ModeButtons)
             {
                 if (!player.GetButtonDown((int)button.Value)) continue;

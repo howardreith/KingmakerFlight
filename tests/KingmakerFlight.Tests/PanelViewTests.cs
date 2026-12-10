@@ -66,8 +66,8 @@ namespace KingmakerFlight.Tests
             Assert.True(takeoff.Receipt.Charged, "the takeoff was charged");
             Assert.Near(0.5f, takeoff.Receipt.SpentMetres, "0.5 m spent, at the speed it was decided on");
             Assert.Near(11.5f, takeoff.Receipt.RemainingMetres, "11.5 m left, from the same reading");
-            Assert.Equal("flying at 0.5 m (1.6 ft of movement spent; 37.7 ft left this turn).",
-                FlightPanelText.WithSpent("flying at 0.5 m.", takeoff.Receipt.SpentMetres, takeoff.Receipt.RemainingMetres), "the message's figures");
+            // The key's own message (FlightInput shows exactly FlightPanelText.KeyMessage after the character's name).
+            Assert.Equal("flying at 0.5 m (1.6 ft of movement spent; 37.7 ft left this turn).", FlightPanelText.KeyMessage(takeoff), "the takeoff key's message");
 
             budget.Speed = 3f;
             ControlResult climb = controls.Execute(body, FlightCommand.Ascend, turn);
@@ -79,12 +79,14 @@ namespace KingmakerFlight.Tests
             Assert.True(land.Accepted && land.Receipt.Charged, "the landing was charged: " + land);
             Assert.Near(1.5f, land.Receipt.SpentMetres, "1.5 m spent by the landing, whatever the speed is now");
             Assert.Near(9f, land.Receipt.RemainingMetres, "9 m left by the landing's own reading");
+            Assert.Equal("landed (4.9 ft of movement spent; 29.5 ft left this turn).", FlightPanelText.KeyMessage(land), "the landing key's message, the speed now being 0");
 
             // Nothing charged: no receipt (a refusal; a free change out of combat).
             budget.Speed = 3f;
             budget.Remaining = 0.1f;
             ControlResult refused = controls.Execute(body, FlightCommand.Ascend, turn);
             Assert.True(!refused.Accepted && !refused.Receipt.Charged, "a refusal has no receipt");
+            Assert.True(!FlightPanelText.KeyMessage(refused).Contains("spent"), "and its message no cost: " + FlightPanelText.KeyMessage(refused));
             ControlResult free = controls.Execute(body, FlightCommand.Ascend, new ControlContext { PartyControllable = true });
             Assert.True(free.Accepted && !free.Receipt.Charged, "a free takeoff has no receipt");
 

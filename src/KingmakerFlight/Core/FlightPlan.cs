@@ -203,6 +203,31 @@ namespace KingmakerFlight.Core
             return body + " (" + Feet(spentMetres) + " of movement spent; " + Feet(Math.Max(0f, remainingMetres)) + " left this turn).";
         }
 
+        /// <summary>What a command did, as the keys and the aim report it (no cost).</summary>
+        public static string Describe(ControlResult result)
+        {
+            if (!result.Accepted) return "cannot " + (result.Action == "altitude" ? "change altitude" : result.Action) + ": " + result.Refusal + ".";
+            if (result.Action == "land") return result.Pending ? "landing..." : "landed.";
+            return "flying at " + result.Altitude.GetValueOrDefault().ToString("0.0") + " m.";
+        }
+
+        /// <summary>
+        /// The message a flight key shows for its command: what it did and, in turn-based combat, what it cost. The cost is
+        /// the command's own receipt (<see cref="MovementReceipt"/>: the speed and the movement left it was decided on),
+        /// never a reading of the unit after the command. Whatever was charged is said, also for an outcome that is not a
+        /// completed order (a landing another effect took over after its descent was paid); a landing still finishing
+        /// says what it will be charged.
+        /// </summary>
+        public static string KeyMessage(ControlResult result)
+        {
+            string text = Describe(result);
+            MovementReceipt receipt = result.Receipt;
+            if (receipt.Charged) return WithSpent(text, receipt.SpentMetres, receipt.RemainingMetres);
+            if (!receipt.Due) return text;
+            string body = text.EndsWith("...", StringComparison.Ordinal) ? text : text.EndsWith(".", StringComparison.Ordinal) ? text.Substring(0, text.Length - 1) : text;
+            return body + " (" + Feet(receipt.DueMetres) + " of movement is spent when it completes this turn).";
+        }
+
         /// <summary>The cost line: what the order spends, or why it would be refused.</summary>
         public static string Cost(FlightQuote quote)
         {

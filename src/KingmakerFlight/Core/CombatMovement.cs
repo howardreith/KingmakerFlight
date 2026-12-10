@@ -108,12 +108,23 @@ namespace KingmakerFlight.Core
     /// </summary>
     public struct MovementReceipt
     {
-        public MovementReceipt(float speedMetresPerSecond, float remainingSecondsBefore, float spentSeconds)
+        public MovementReceipt(float speedMetresPerSecond, float remainingSecondsBefore, float spentSeconds, float dueSeconds = 0f)
         {
             SpeedMetresPerSecond = speedMetresPerSecond;
             RemainingSecondsBefore = remainingSecondsBefore;
             SpentSeconds = spentSeconds;
+            DueSeconds = dueSeconds;
         }
+
+        /// <summary>
+        /// A charge decided but not yet made (seconds): a landing still finishing is charged when it completes, if that
+        /// is still on the turn that ordered it. 0 once charged, and for every other order.
+        /// </summary>
+        public float DueSeconds { get; }
+
+        public bool Due => DueSeconds > 0f && SpeedMetresPerSecond > 0f;
+
+        public float DueMetres => Due ? DueSeconds * SpeedMetresPerSecond : 0f;
 
         public float SpeedMetresPerSecond { get; }
 
@@ -131,7 +142,7 @@ namespace KingmakerFlight.Core
 
         /// <summary>The same order with part of its charge waived (an approved order's settlement): spent and "before" both less by it.</summary>
         public MovementReceipt Less(float waivedSeconds) =>
-            new MovementReceipt(SpeedMetresPerSecond, RemainingSecondsBefore - waivedSeconds, Math.Max(0f, SpentSeconds - waivedSeconds));
+            new MovementReceipt(SpeedMetresPerSecond, RemainingSecondsBefore - waivedSeconds, Math.Max(0f, SpentSeconds - waivedSeconds), DueSeconds);
     }
 
     /// <summary>The combat situation a discretionary altitude change happens in, read from one native signal.</summary>

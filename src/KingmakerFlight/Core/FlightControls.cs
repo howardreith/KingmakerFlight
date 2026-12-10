@@ -226,7 +226,11 @@ namespace KingmakerFlight.Core
                     landingRemaining = remaining;
                 }
 
-                MovementReceipt Receipt(float seconds) => seconds > 0f ? new MovementReceipt(landingSpeed, landingRemaining, seconds) : default(MovementReceipt);
+                // Charged: what was spent, on the readings above. Still finishing: what it will be charged when it completes.
+                MovementReceipt Receipt(float seconds) =>
+                    seconds > 0f ? new MovementReceipt(landingSpeed, landingRemaining, seconds)
+                    : charge != null && charge.State == DescentChargeState.Pending ? new MovementReceipt(landingSpeed, landingRemaining, 0f, charge.Seconds)
+                    : default(MovementReceipt);
 
                 FlightRecord landing = Controller.Find(body.Id);
                 bool done = Controller.Land(body, charge, out string freeRelease);
@@ -251,7 +255,7 @@ namespace KingmakerFlight.Core
                 // spent reported as spent.
                 spent = charge?.SpentSeconds ?? 0f;
                 if (landing != null && landing.RestoredByFlight == true) return new ControlResult(action, null, null, current, spent, mode, false, charge, Receipt(spent));
-                return new ControlResult(action, EndedByAnotherEffect, null, current, spent, mode, false, charge);
+                return new ControlResult(action, EndedByAnotherEffect, null, current, spent, mode, false, charge, Receipt(spent));
             }
 
             if (!context.PartyControllable) return Result(NotControllable);

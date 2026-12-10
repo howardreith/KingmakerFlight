@@ -222,7 +222,8 @@ panel is flight mode's own overlay: it is on screen while flight mode is open, a
 
 Flight mode also closes by itself, and its panel and any planned height go with it, when nobody selected can fly any
 more (the Wings end, the selection changes), when another selected character becomes the flyer, when a game window
-opens, and when Flight is disabled or unloaded. If D-pad right is still held when the mode closes, by you or by
+or menu takes the controller (whether or not the game leaves ordinary play for it), and when Flight is disabled or
+unloaded. If D-pad right is still held when the mode closes, by you or by
 itself, the panel still disappears at once, and Flight keeps the game's D-pad bindings aside until you let go, so that
 release is not meant to reach the game. In gamepad mode the key readout is not shown, but Flight's messages are: for
 example, why a melee attack on a flyer out of reach was refused.
@@ -244,7 +245,8 @@ While a selected character flies, a readout at the upper left shows its height, 
 there. In turn-based combat a key's message also says what the order spent and what is left, for example "flying at
 0.5 m (1.6 ft of movement spent; 38.4 ft left this turn)." Both figures are the order's own: the cost it was charged and
 the movement left as they stood when the order was decided, whatever the landing or the order then does to the
-character's speed (a landing into Grease, for example). Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod manager window has the keyboard.
+character's speed (a landing into Grease, for example). In the rare case that a landing is still finishing when the
+message is written, it says what will be spent when it completes. Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod manager window has the keyboard.
 
 ## Support boundary of this build
 

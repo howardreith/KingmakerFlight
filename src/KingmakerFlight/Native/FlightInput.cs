@@ -147,21 +147,12 @@ namespace KingmakerFlight.Native
         /// <summary>
         /// The keys show no quote before the order (the Wings icon's hint and the aerial label do), so their message says
         /// what a turn-based order spent and what is left: a character without a Wings icon is flown by the keys alone.
-        /// Both figures are the order's own receipt (the speed and the movement left it was decided on), never a reading
-        /// of the unit afterwards: a landing can change the speed within the same frame (owner review of Sprint 06).
+        /// The wording and the figures are Core's (<see cref="FlightPanelText.KeyMessage"/>): the order's own receipt,
+        /// never a reading of the unit afterwards (owner review of Sprint 06).
         /// </summary>
-        internal static string DescribeWithSpent(ControlResult result)
-        {
-            string text = Describe(result);
-            return result.Accepted && result.Receipt.Charged ? FlightPanelText.WithSpent(text, result.Receipt.SpentMetres, result.Receipt.RemainingMetres) : text;
-        }
+        internal static string DescribeWithSpent(ControlResult result) => FlightPanelText.KeyMessage(result);
 
-        internal static string Describe(ControlResult result)
-        {
-            if (!result.Accepted) return "cannot " + (result.Action == "altitude" ? "change altitude" : result.Action) + ": " + result.Refusal + ".";
-            if (result.Action == "land") return result.Pending ? "landing..." : "landed.";
-            return "flying at " + result.Altitude.GetValueOrDefault().ToString("0.0") + " m.";
-        }
+        internal static string Describe(ControlResult result) => FlightPanelText.Describe(result);
 
         /// <summary>The message the display shows now, or null once it has expired.</summary>
         internal static string CurrentMessage => message != null && Time.realtimeSinceStartup < messageUntil ? message : null;

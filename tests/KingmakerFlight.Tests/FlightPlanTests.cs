@@ -284,6 +284,10 @@ namespace KingmakerFlight.Tests
             Assert.Near(2f, taken.NativeHeight, "the other writer's height is left as it is");
             Assert.Equal(1, charged.Spent.Count, "the restore took effect on this turn and was paid");
             Assert.Near(1f, yielded.SpentSeconds, "the movement already spent is reported as spent");
+            // And said: the receipt goes with whatever was charged, also when the order did not end as a landing.
+            Assert.True(restored.Receipt.Charged && yielded.Receipt.Charged, "both outcomes carry the receipt of what was charged");
+            Assert.Near(3f, yielded.Receipt.SpentMetres, "3 m of descent, at the speed it was decided on");
+            Assert.True(FlightPanelText.KeyMessage(yielded).Contains("(9.8 ft of movement spent; "), "the key's message says so: " + FlightPanelText.KeyMessage(yielded));
         }
 
         public static void ALandingTurnedIntoAQueuedFreeReleaseIsReportedAsThatRelease()

@@ -277,12 +277,18 @@ namespace KingmakerFlight.Tests
             var budget = new FakeBudget();
             FakeBody body = Airborne(controls, budget);
             body.FailWrites = 1; // the restore write throws before it stores anything
-            controls.Execute(body, FlightCommand.Land, TurnBased(budget));
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget));
             Assert.Equal(1, budget.Spent.Count, "nothing charged while the descent has not happened");
+            // The key's message for a landing still finishing says what it will be charged, from the decision's readings.
+            budget.Speed = 1f; // whatever the speed is afterwards
+            Assert.True(land.Accepted && land.Pending && !land.Receipt.Charged && land.Receipt.Due, "pending, nothing charged yet, a charge due: " + land);
+            Assert.Near(3f, land.Receipt.DueMetres, "3 m due, at the speed the landing was decided on");
+            Assert.Equal("landing... (9.8 ft of movement is spent when it completes this turn).", FlightPanelText.KeyMessage(land), "the message");
+            budget.Speed = 3f;
             controls.Controller.Tick();
             Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the next tick landed the unit");
             Assert.Equal(2, budget.Spent.Count, "the achieved descent was charged");
-            Assert.Near(1f, budget.Spent[1], "3 m of descent: 1 s");
+            Assert.Near(1f, budget.Spent[1], "3 m of descent: 1 s, as the message said");
             controls.Controller.Tick();
             Assert.Equal(2, budget.Spent.Count, "charged exactly once");
         }
