@@ -104,6 +104,8 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 ["aimActive"] = product.AimActive, ["previewDrawn"] = product.AimPreviewDrawn, ["capturing"] = product.AimCapturing, ["legPending"] = product.AimDescentPending,
                 ["moveState"] = product.AimLastMoveState, ["ownedHeight"] = product.OwnedAltitude(a), ["area"] = Game.Instance.CurrentlyLoadedArea?.name,
+                // Sprint 06: what is drawn before the unload (the order's confirmation marker and the new preview).
+                ["orderMarkerShown"] = product.AimOrderMarker != null, ["previewObjectsExist"] = product.AimPreviewObjectsExist,
             };
             int segments = product.AimSegmentsIssued, unloads = product.AreaUnloadsHandled, flightMoves = MoveOrderCounter.Count;
             long eventsBefore = product.EventsRecorded;
@@ -140,6 +142,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 ["aimActive"] = product.AimActive, ["previewDrawn"] = product.AimPreviewDrawn, ["capturing"] = product.AimCapturing, ["legPending"] = product.AimDescentPending,
                 ["moveState"] = product.AimLastMoveState, ["segmentsSince"] = product.AimSegmentsIssued - segmentsAtUnload,
+                ["orderMarkerShown"] = product.AimOrderMarker != null, ["previewObjectsExist"] = product.AimPreviewObjectsExist,
             };
             bool loaded = false;
             var states = new JArray();
@@ -168,6 +171,10 @@ namespace KingmakerFlight.RuntimeHarness
                 && !(bool)next["aimActive"] && !(bool)next["previewDrawn"] && !(bool)next["legPending"] && (int)next["segmentsSince"] == 0
                 && loaded && (float)after["moved"] < 0.1f && !(bool)after["moving"] && (float?)after["ownedHeight"] == null && (float?)after["ownedHeightOnArrival"] == null
                 && !(bool)after["aimActive"] && !(bool)after["capturing"] && !(bool)after["legPending"] && (int)after["segmentsSinceTheUnload"] == 0 && (int)after["moveOrdersSinceArrival"] == 0, unload);
+            // Sprint 06: the preview's and the confirmation marker's objects outlive a scene (they are Flight's own, not the
+            // area's), so the unload itself must destroy them, not a later frame.
+            Check("transition: the area unloading removed the order's confirmation marker and destroyed every preview object (shown before the unload, none on the harness's next look)",
+                (bool)before["orderMarkerShown"] && (bool)before["previewObjectsExist"] && !(bool)next["orderMarkerShown"] && !(bool)next["previewObjectsExist"], unload);
             if (!loaded) yield break;
 
             // The forced landing: real-time combat starting on the way.

@@ -39,15 +39,15 @@ namespace KingmakerFlight.RuntimeHarness
             Focus(a);
             yield return Seconds(1f);
             CommandOutcome takeoff = Outcome(a, "ascend", record, "takeoff");
-            yield return Seconds(1f);
-            // The scenario's stages are flown from 3.0 m whatever the default takeoff height is (free out of combat).
-            if (product.OwnedAltitude(a) != 3f) record["climbTo3"] = product.TrySetAltitude(a, 3f);
             StartInjector();
             yield return Seconds(2.5f);
-            var setup = new JObject { ["aimReady"] = product.AimReady, ["takeoff"] = record["takeoff"], ["measuredAt3"] = ReachedStep(a, 3f), ["objectsBeforeAnyAim"] = product.AimPreviewObjectsExist };
+            // The stages are flown from 3.0 m, as in "s05-aim": once the controls' takeoff is measured at 0.5 m, A is brought
+            // there by an explicit altitude (free out of combat).
+            var setup = new JObject { ["aimReady"] = product.AimReady, ["takeoff"] = record["takeoff"], ["objectsBeforeAnyAim"] = product.AimPreviewObjectsExist };
+            yield return ClimbToStageAltitude(a, setup);
             record["setup"] = setup;
             Check("aim marker setup: the mouse aim is installed, A is airborne at 3.0 m on its Wings and nothing of the preview exists before the first aim",
-                product.AimReady && takeoff != null && takeoff.Accepted && (bool)setup["measuredAt3"] && !(bool)setup["objectsBeforeAnyAim"], setup);
+                product.AimReady && takeoff != null && takeoff.Accepted && ClimbedToStageAltitude(setup) && !(bool)setup["objectsBeforeAnyAim"], setup);
             if (!(bool)setup["measuredAt3"]) yield break;
 
             Vector3 forward = a.View.transform.forward;

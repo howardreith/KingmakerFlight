@@ -247,6 +247,21 @@ identity, restoration) into the gate log.
     trace's stage for the two orders must be empty (`s02-movement` checks its refusal the same way).
   - With 0.75 m of movement left (more than the takeoff's 0.5 m, a quarter of the old 3 m): the key command's takeoff is
     accepted to 0.5 m and spends 0.5 m.
+- **`s06-aim-marker` (Sprint 06, PR C; run as `s06-aim-marker-open`):** how an aimed destination is drawn. Input tier as in
+  `s05-aim` (injected gesture reads; no physical mouse). What is drawn is read from the product's own line renderers and
+  marker state (`FlightApi.AimRouteLinePoints`, `AimFootprint`, `AimEndpoint`, `AimDrawnRefused`, `AimOrderMarker`), with
+  stills for the eye.
+  - Out of combat: the footprint is on the pinned ground point, the primary marker is above it at the chosen height, the
+    label is beside the marker and wholly on screen, and the route line has no points, while the route is found and the
+    order quoted. The committed order keeps its confirmation marker at the aerial endpoint on every sample while it is
+    carried out and loses it when it is over. Around a natural gap in the navmesh the hidden route of several points is
+    flown to within 0.5 m. A point without a route is drawn refused, still with no route line, and the refused click
+    confirms nothing. Releasing Shift and Escape remove everything. Selecting another character removes the confirmation
+    at once while the order goes on.
+  - In native turn-based combat: the route line has as many points as the route found, the label carries the cost, and
+    the committed order spends no more than its quote.
+  - `s05-transition` additionally requires that the area unload removed the confirmation marker and destroyed every
+    preview object.
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.

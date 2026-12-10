@@ -1850,6 +1850,20 @@ $script:RequiredChecks = @{
         'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m is observed' = 1
         'hover: the landing clip opens on the hover stance (applied, legs hanging, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance' = 1; 'hover: the review clips were recorded' = 1
     }
+    's06-aim-marker-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'aim marker setup: the mouse aim is installed, A is airborne at 3.0 m on its Wings and nothing of the preview exists before the first aim' = 1
+        'aim marker: out of combat the preview shows the footprint on the ground point, the vertical cue and the primary marker at the aerial endpoint' = 1
+        'aim marker: the committed order kept its confirmation marker at the aerial endpoint on every sample while it was carried out' = 1
+        'aim marker: out of combat an order around a gap in the navmesh, previewed with its aerial destination and no route line, flew its hidden route' = 1
+        'aim marker: a destination without a route is drawn refused' = 1
+        'aim marker: releasing Shift and pressing Escape each removed the footprint, the vertical cue, the endpoint' = 1
+        'aim marker: selecting another character while the order was carried out removed its confirmation marker at once' = 1
+        'aim marker combat setup: native turn-based combat on A''s turn, at 3.0 m' = 1
+        'aim marker turn-based: the verified route is still drawn' = 1
+        'aim marker: every gesture frame was an injected read of the product''s own input' = 1
+    }
     's06-pose-bodies-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -1913,6 +1927,7 @@ $script:RequiredChecks = @{
         'transition setup: the mouse aim is installed and A is airborne at 3.0 m on its Wings, on the stack the launcher staged' = 1
         'transition setup: A stands before a gap in the navmesh with a route of several points around it' = 1
         'transition: the area unloading ended the flight order inside the unload itself' = 1
+        'transition: the area unloading removed the order''s confirmation marker and destroyed every preview object' = 1
         'transition: real-time combat starting during an aimed order ended the order with the forced landing, in the same call' = 1
     }
     's05-aim-open' = [ordered]@{

@@ -55,12 +55,17 @@ With a flying character selected:
    If the pointer reaches the top or bottom edge of the screen before the height you want, keep pushing against that
    edge: the height keeps changing, about two metres a second, until you move the pointer back. A point pinned near an
    edge can therefore still reach every height.
-3. **Read the preview.** It shows, in green:
-   - the character's own ground route;
-   - a ring at the pinned point;
-   - a vertical line up to where the character will be;
-   - a label with the target height and the cost, for example "5.0 m · costs 19.7 ft of 40 ft left", or "free out of
-     combat".
+3. **Read the preview.** The destination is the point in the air. In green it shows:
+   - the marker at that point: a level ring with an upright diamond in it, at the height chosen;
+   - a thin vertical line down from it;
+   - a faint footprint ring on the ground under it, at the pinned point;
+   - a label beside the marker with the target height and the cost, for example "5.0 m · costs 19.7 ft of 40 ft left", or
+     "free out of combat".
+
+   Out of combat nothing else is drawn: no line runs from the character across the ground or through the air. The
+   character still flies its own ground route to the point (around rocks, walls and gaps), and a point it cannot reach
+   is still refused; the route is just not drawn. In turn-based combat the route is drawn as well, because its length is
+   what the turn's movement pays for.
 
    A plan that would be refused turns red and says why: no route (the point cannot be reached on foot from where the
    character is), another character's turn, not enough movement left, or the character's previous flight order still
@@ -68,6 +73,9 @@ With a flying character selected:
    is above the view.
 4. **Fly or cancel.** Click while still holding Shift to fly there. Release Shift first, or press Esc, to cancel. Nothing
    moves and nothing is spent.
+5. **Confirmation.** After the click the marker stays at the point in the air, in a paler green, until the character has
+   arrived and finished its height change (a height change alone is confirmed for a second). It goes at once if the order
+   is stopped or replaced, the flight ends, or you select someone else.
 
 **How the order is carried out.** The order follows the route the preview showed:
 - out of combat, a climb is made first, then the move;
