@@ -138,6 +138,23 @@ namespace KingmakerFlight.Core
         private static bool Same(float? a, float? b) => a.HasValue == b.HasValue && (!a.HasValue || a.Value == b.Value);
     }
 
+    /// <summary>
+    /// Where the flight panel is shown (Sprint 06, charter 1.2). Ordinary mouse-and-keyboard play has no panel: the
+    /// character's Wings icon takes off and lands, Shift with the mouse chooses a destination and a height, and PageUp,
+    /// PageDown and End remain as keys; their quotes and refusals reach the player through the icon's hint, the aerial
+    /// preview's label and Flight's messages. The panel is still the controller's overlay in the game's gamepad mode
+    /// (its buttons are the gamepad's flight actions and its hint line names them), and a diagnostic option, off by
+    /// default, shows it with the mouse. Showing or hiding it never changes a flight: it only stops offering its buttons,
+    /// and a hidden panel keeps no plan.
+    /// </summary>
+    public static class PanelDisplay
+    {
+        public static bool Shown(bool gamepadMode, bool diagnosticPanel) => gamepadMode || diagnosticPanel;
+
+        /// <summary>The diagnostic option's label in the mod manager.</summary>
+        public const string DiagnosticLabel = "Show the diagnostic flight panel with mouse and keyboard (off by default: normal play uses the Wings icon, Shift + mouse, and PageUp / PageDown / End)";
+    }
+
     /// <summary>The flight panel's wording (no game types), shared by the mouse panel and the gamepad hints.</summary>
     public static class FlightPanelText
     {

@@ -172,6 +172,16 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Whether the product's flight panel is shown.</summary>
         public bool PanelVisible => (bool)api.GetProperty("PanelVisible").GetValue(null, null);
 
+        /// <summary>Whether the panel's objects exist in the scene at all, shown or hidden (FlightApi.PanelBuilt).</summary>
+        public bool PanelBuilt => (bool)api.GetProperty("PanelBuilt").GetValue(null, null);
+
+        /// <summary>The diagnostic flight panel for mouse and keyboard (FlightApi.DiagnosticPanel; default off).</summary>
+        public bool DiagnosticPanel
+        {
+            get => (bool)api.GetProperty("DiagnosticPanel").GetValue(null, null);
+            set => api.GetProperty("DiagnosticPanel").SetValue(null, value, null);
+        }
+
         /// <summary>The flight panel's text and buttons, top to bottom.</summary>
         public string[] PanelLines => (string[])api.GetProperty("PanelLines").GetValue(null, null);
 

@@ -11,8 +11,10 @@ using UnityEngine.UI;
 namespace KingmakerFlight.Native
 {
     /// <summary>
-    /// The flight panel: the gameplay UI for one selected character that can fly. It appears when a selected party
-    /// character has active Wings or is flying, says so, and offers the whole flight order:
+    /// The flight panel: the controller's overlay in the game's gamepad mode, and a diagnostic option (off by default) with
+    /// the mouse (<see cref="PanelDisplay"/>). Ordinary mouse-and-keyboard play has no panel: nothing of it is built or
+    /// left in the scene, hidden or not, until one of the two asks for it. Where it is shown, it appears when a selected
+    /// party character has active Wings or is flying, says so, and offers the whole flight order:
     /// <list type="bullet">
     /// <item>Higher and Lower choose a height (from the ground, Higher plans the takeoff);</item>
     /// <item>the panel shows what confirming would do and what it costs (free out of combat; movement on the character's
@@ -79,6 +81,9 @@ namespace KingmakerFlight.Native
 
         internal static bool Visible => root != null && root.activeSelf;
 
+        /// <summary>Whether the panel's objects exist at all (never in a session that only played with mouse and keyboard).</summary>
+        internal static bool Built => root != null;
+
         /// <summary>The panel last showed its character flying.</summary>
         internal static bool ShownAirborne => Visible && shownAltitude.HasValue;
 
@@ -107,7 +112,10 @@ namespace KingmakerFlight.Native
         {
             if (failed) return;
             FlightControls controls = FlightApi.Controls;
-            UnitEntityData shown = controls != null && Game.Instance?.Player != null && FlightInput.InOrdinaryPlay() ? Choose() : null;
+            // Not in ordinary mouse-and-keyboard play (PanelDisplay): hidden, it keeps no plan and no held press, and
+            // its buttons take no pointer.
+            UnitEntityData shown = controls != null && Game.Instance?.Player != null && FlightInput.InOrdinaryPlay()
+                && PanelDisplay.Shown(GamepadFlightInput.Available, Main.Settings.DiagnosticPanel) ? Choose() : null;
             if (shown == null)
             {
                 Hide();

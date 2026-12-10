@@ -486,6 +486,19 @@ namespace KingmakerFlight.Native
         /// <summary>Whether the flight panel is shown (diagnostics for native tests).</summary>
         public static bool PanelVisible => FlightPanel.Visible;
 
+        /// <summary>Whether the panel's objects exist in the scene at all, shown or hidden.</summary>
+        public static bool PanelBuilt => FlightPanel.Built;
+
+        /// <summary>
+        /// The diagnostic flight panel for mouse and keyboard (the mod manager's option; default off). Changing it shows or
+        /// hides the panel on the next frame and changes no flight; it is saved only from the mod manager's window.
+        /// </summary>
+        public static bool DiagnosticPanel
+        {
+            get => Main.Settings.DiagnosticPanel;
+            set => Main.Settings.DiagnosticPanel = value;
+        }
+
         /// <summary>The flight panel's text and buttons, top to bottom (diagnostics).</summary>
         public static string[] PanelLines => FlightPanel.Lines;
 

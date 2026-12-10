@@ -42,5 +42,14 @@ namespace KingmakerFlight.Tests
         {
             Assert.Equal("the panel changed", PanelView.Changed(null, new PanelView("a", 3f, null, LandAt3)), "view discarded when the panel hid");
         }
+
+        public static void OrdinaryMouseAndKeyboardPlayHasNoPanel()
+        {
+            Assert.True(!PanelDisplay.Shown(false, false), "no panel with mouse and keyboard by default");
+            Assert.True(PanelDisplay.Shown(false, true), "the diagnostic option shows it with the mouse");
+            Assert.True(PanelDisplay.Shown(true, false), "the game's gamepad mode keeps it as the controller's overlay");
+            Assert.True(PanelDisplay.Shown(true, true), "and so do both together");
+            Assert.True(PanelDisplay.DiagnosticLabel.Contains("off by default"), "the option says it is off by default");
+        }
     }
 }
