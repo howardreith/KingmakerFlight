@@ -67,7 +67,7 @@ namespace KingmakerFlight.RuntimeHarness
             legal["drawn"] = Drawn(5f);
             legal["routePointsFound"] = product.AimPreviewRoute == null ? 0 : product.AimPreviewRoute.Length / 3;
             float[] hiddenRoute = product.AimPreviewRoute;
-            yield return Shot("m01-out-of-combat-preview");
+            yield return ShotAim("m01-out-of-combat-preview", a, p1);
             Check("aim marker: out of combat the preview shows the footprint on the ground point, the vertical cue and the primary marker at the aerial endpoint, with the label beside the endpoint and wholly on screen, and draws no route line, while the route is found and the order quoted",
                 (bool)legal["preview"]["active"] && (bool)legal["preview"]["allowed"] && ((float?)legal["preview"]["routeMetres"] ?? 0f) > 2.5f && (int)legal["routePointsFound"] >= 2
                 && ((string)legal["preview"]["label"] ?? "").Contains("free out of combat") && DrawnAsDestination(legal["drawn"], false) && (int)legal["drawn"]["routeLinePoints"] == 0
@@ -95,7 +95,7 @@ namespace KingmakerFlight.RuntimeHarness
                     if (!shot && (a.Position - p1).To2D().magnitude < 2.5f)
                     {
                         shot = true;
-                        yield return Shot("m02-out-of-combat-confirmation");
+                        yield return ShotAim("m02-out-of-combat-confirmation", a, p1);
                     }
                 }
 
@@ -142,7 +142,7 @@ namespace KingmakerFlight.RuntimeHarness
                     continue;
                 }
 
-                yield return Shot("m03-out-of-combat-around-the-gap");
+                yield return ShotAim("m03-out-of-combat-around-the-gap", a, pair.Value);
                 yield return ReleaseAim();
                 var there = new JObject();
                 attempt["flight"] = there;
@@ -173,7 +173,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return FrameAim(a, island.Value);
                 yield return AimTo(a, island.Value, 53f, refused);
                 refused["drawn"] = Drawn(5f);
-                yield return Shot("m04-out-of-combat-refused");
+                yield return ShotAim("m04-out-of-combat-refused", a, island.Value);
                 yield return CommitAim(a, island.Value, 53f, refused);
                 yield return Seconds(1f);
                 refused["moved"] = (a.Position - before).To2D().magnitude;
@@ -297,7 +297,7 @@ namespace KingmakerFlight.RuntimeHarness
             combat["routePointsFound"] = product.AimPreviewRoute == null ? 0 : product.AimPreviewRoute.Length / 3;
             float quoted = (float?)combat["preview"]["costMetres"] ?? 0f;
             float before2 = turn.GetRemainingTime();
-            yield return Shot("m05-turn-based-preview");
+            yield return ShotAim("m05-turn-based-preview", a, p2);
             int shownBeforeCombat = product.AimOrderMarkersShown;
             yield return CommitAim(a, p2, 13f, combat);
             int combatSamples = 0, combatAtEndpoint = 0;
@@ -339,6 +339,19 @@ namespace KingmakerFlight.RuntimeHarness
         {
             Game.Instance.UI.GetCameraRig()?.ScrollToImmediately((GroundOf(unit) + point) * 0.5f);
             yield return Seconds(0.4f);
+        }
+
+        /// <summary>
+        /// A still with the camera brought over the middle of the flyer and the aimed point in the same frame (run
+        /// 20261210T011835Z: a scroll made 0.4 s before the still had not held, and the stills showed the aim at the screen's
+        /// edge). The checks are decided before this; the still is for the eye.
+        /// </summary>
+        private IEnumerator ShotAim(string name, UnitEntityData unit, Vector3 point)
+        {
+            Game.Instance.UI.GetCameraRig()?.ScrollToImmediately((unit.Position + point) * 0.5f);
+            yield return null;
+            Game.Instance.UI.GetCameraRig()?.ScrollToImmediately((unit.Position + point) * 0.5f);
+            yield return Shot(name);
         }
 
         /// <summary>What the product draws for the aim now, with where the label is and where the endpoint projects on screen.</summary>
