@@ -173,6 +173,66 @@ namespace KingmakerFlight.Core
         public bool Allowed => Refusal == null;
     }
 
+    /// <summary>What the aim preview draws for one plan.</summary>
+    public struct AimPresentation
+    {
+        /// <summary>The verified ground route from the flyer to the footprint, as a polyline.</summary>
+        public bool Route;
+
+        /// <summary>The ring on the reference surface under the destination (secondary).</summary>
+        public bool Footprint;
+
+        /// <summary>The vertical cue from the footprint up to the chosen altitude.</summary>
+        public bool Vertical;
+
+        /// <summary>The primary destination marker, at the aerial endpoint.</summary>
+        public bool Endpoint;
+    }
+
+    /// <summary>
+    /// How an aimed destination is presented (Sprint 06, charter 1.2). The destination the player chooses is the point in
+    /// the air: its marker is the primary one, a subtle footprint ring shows the horizontal position on the reference
+    /// surface, and a vertical cue joins the two. Out of combat nothing else is drawn: no line from the flyer to the ground
+    /// point (it read as a ground move followed by a jump) and none to the aerial point. In turn-based combat the verified
+    /// ground route is drawn as well, because its shape and length are what the turn's movement pays for. This is
+    /// presentation only: the same route is searched, validated, compared at the click and flown in both modes.
+    /// </summary>
+    public static class AimPreview
+    {
+        /// <summary>The opacity of the footprint ring and of the vertical cue relative to the endpoint marker (1).</summary>
+        public const float FootprintOpacity = 0.45f;
+
+        public const float VerticalOpacity = 0.7f;
+
+        /// <summary>How long the confirmation marker of an order that has no later leg (a height change alone) stays, in seconds.</summary>
+        public const float ConfirmationSeconds = 1f;
+
+        public static AimPresentation For(CombatMode mode) => new AimPresentation
+        {
+            Route = mode == CombatMode.TurnBased,
+            Footprint = true,
+            Vertical = true,
+            Endpoint = true,
+        };
+
+        /// <summary>
+        /// Why the confirmation marker of a committed order is removed now, or null while it stays. The marker stands at
+        /// the order's aerial endpoint while the order is being carried out (<paramref name="orderRunning"/>: a later leg
+        /// of it is still pending), or for <see cref="ConfirmationSeconds"/> when the order was complete at the click. It
+        /// never outlives the situation it was given in: another selection, another combat mode, the game leaving ordinary
+        /// play or the flight ending removes it at once.
+        /// </summary>
+        public static string MarkerEnds(bool hadLaterLeg, bool orderRunning, float secondsShown, bool sameSelection, bool sameMode, bool ordinaryPlay, bool sameFlight)
+        {
+            if (!ordinaryPlay) return "the game left ordinary play";
+            if (!sameFlight) return "the flight ended";
+            if (!sameSelection) return "the selection changed";
+            if (!sameMode) return "the combat mode changed";
+            if (hadLaterLeg) return orderRunning ? null : "the order is over";
+            return secondsShown >= ConfirmationSeconds ? "shown" : null;
+        }
+    }
+
     /// <summary>The combined order's rules: one quote for the route and the height change, refused before either leg.</summary>
     public static class AimPlan
     {

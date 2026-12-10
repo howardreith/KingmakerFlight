@@ -162,5 +162,44 @@ namespace KingmakerFlight.Tests
             AimQuote blocked = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 30f, "the character is not airborne");
             Assert.True(blocked.Refusal == "the character is not airborne", "another refusal comes first");
         }
+
+        public static void OutOfCombatThePreviewDrawsTheAerialDestinationAndNoRouteLine()
+        {
+            AimPresentation free = AimPreview.For(CombatMode.OutOfCombat);
+            Assert.True(!free.Route, "no route polyline from the flyer out of combat");
+            Assert.True(free.Footprint && free.Vertical && free.Endpoint, "the footprint, the vertical cue and the aerial endpoint");
+            Assert.True(AimPreview.FootprintOpacity < AimPreview.VerticalOpacity && AimPreview.VerticalOpacity < 1f, "the footprint is the faintest; the endpoint is the primary marker");
+        }
+
+        public static void InTurnBasedCombatTheVerifiedRouteIsStillDrawn()
+        {
+            AimPresentation turn = AimPreview.For(CombatMode.TurnBased);
+            Assert.True(turn.Route, "the route's shape and cost are tactically material in turn-based combat");
+            Assert.True(turn.Footprint && turn.Vertical && turn.Endpoint, "with the same aerial destination");
+            // Real-time combat refuses the order; its refused preview draws no route either.
+            Assert.True(!AimPreview.For(CombatMode.RealTime).Route, "no route line in real-time combat");
+        }
+
+        public static void ThePresentationNeverChangesTheQuote()
+        {
+            // The same plan out of combat and in turn-based combat keeps its route length in the quote whatever is drawn.
+            AimQuote free = AimPlan.Quote(3f, 5f, 12f, null, CombatMode.OutOfCombat, false, 0f);
+            Assert.Equal(12f, free.RouteMetres, "the hidden route is still the order's route");
+            Assert.Equal(AimSequence.ClimbThenMove, free.Sequence, "and still decides the order's legs");
+            AimQuote noRoute = AimPlan.Quote(3f, 5f, 0f, AimRoute.NoRoute, CombatMode.OutOfCombat, false, 0f);
+            Assert.True(!noRoute.Allowed && AimPlan.Label(noRoute).Contains("refused: " + AimRoute.NoRoute), "a destination without a route is refused out of combat as before");
+        }
+
+        public static void TheConfirmationMarkerStaysWhileItsOrderRunsAndNeverOutlivesItsSituation()
+        {
+            Assert.Null(AimPreview.MarkerEnds(true, true, 30f, true, true, true, true), "it stays while a later leg is pending, however long");
+            Assert.Equal("the order is over", AimPreview.MarkerEnds(true, false, 0.1f, true, true, true, true), "it goes with the order (arrived, stopped or replaced)");
+            Assert.Null(AimPreview.MarkerEnds(false, false, 0.5f, true, true, true, true), "a height change alone is confirmed for a moment");
+            Assert.Equal("shown", AimPreview.MarkerEnds(false, false, AimPreview.ConfirmationSeconds, true, true, true, true), "and then removed");
+            Assert.Equal("the selection changed", AimPreview.MarkerEnds(true, true, 0.1f, false, true, true, true), "a selection change removes it");
+            Assert.Equal("the combat mode changed", AimPreview.MarkerEnds(true, true, 0.1f, true, false, true, true), "a mode change removes it");
+            Assert.Equal("the game left ordinary play", AimPreview.MarkerEnds(true, true, 0.1f, true, true, false, true), "leaving ordinary play removes it");
+            Assert.Equal("the flight ended", AimPreview.MarkerEnds(true, true, 0.1f, true, true, true, false), "a landing or forced release removes it");
+        }
     }
 }

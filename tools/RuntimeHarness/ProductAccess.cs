@@ -342,6 +342,24 @@ namespace KingmakerFlight.RuntimeHarness
 
         public bool AimPreviewDrawn => (bool)api.GetProperty("AimPreviewDrawn").GetValue(null, null);
 
+        /// <summary>The preview as drawn (Sprint 06): route line points on screen, footprint, aerial endpoint, refusal colour.</summary>
+        public int AimRouteLinePoints => (int)api.GetProperty("AimRouteLinePoints").GetValue(null, null);
+
+        public float[] AimFootprint => (float[])api.GetProperty("AimFootprint").GetValue(null, null);
+
+        public float[] AimEndpoint => (float[])api.GetProperty("AimEndpoint").GetValue(null, null);
+
+        public bool AimDrawnRefused => (bool)api.GetProperty("AimDrawnRefused").GetValue(null, null);
+
+        /// <summary>The committed order's confirmation marker (its aerial endpoint while shown), how many were shown, why the last ended.</summary>
+        public float[] AimOrderMarker => (float[])api.GetProperty("AimOrderMarker").GetValue(null, null);
+
+        public int AimOrderMarkersShown => (int)api.GetProperty("AimOrderMarkersShown").GetValue(null, null);
+
+        public string AimLastOrderMarkerEnd => (string)api.GetProperty("AimLastOrderMarkerEnd").GetValue(null, null);
+
+        public bool AimPreviewObjectsExist => (bool)api.GetProperty("AimPreviewObjectsExist").GetValue(null, null);
+
         public float[] AimPreviewRoute => (float[])api.GetProperty("AimPreviewRoute").GetValue(null, null);
 
         public float[] AimLastCommittedRoute => (float[])api.GetProperty("AimLastCommittedRoute").GetValue(null, null);

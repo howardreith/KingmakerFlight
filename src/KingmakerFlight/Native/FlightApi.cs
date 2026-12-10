@@ -356,6 +356,32 @@ namespace KingmakerFlight.Native
         /// <summary>Whether the preview's lines are drawn now.</summary>
         public static bool AimPreviewDrawn => FlightAim.PreviewDrawn;
 
+        /// <summary>
+        /// The preview as it is drawn (Sprint 06): the points of the route line on screen (0 out of combat, where the route
+        /// is found and flown but not drawn), the footprint's centre, the aerial endpoint, and whether it is drawn refused.
+        /// </summary>
+        public static int AimRouteLinePoints => FlightAim.PreviewRouteLinePoints;
+
+        public static float[] AimFootprint => Triple(FlightAim.PreviewFootprint);
+
+        public static float[] AimEndpoint => Triple(FlightAim.PreviewEndpoint);
+
+        public static bool AimDrawnRefused => FlightAim.PreviewDrawnRefused;
+
+        /// <summary>The committed order's confirmation marker: its aerial endpoint and footprint while shown (else null), how many were shown, and why the last was removed.</summary>
+        public static float[] AimOrderMarker => Triple(FlightAim.OrderMarkerEndpoint);
+
+        public static float[] AimOrderMarkerFootprint => Triple(FlightAim.OrderMarkerFootprint);
+
+        public static int AimOrderMarkersShown => FlightAim.OrderMarkersShown;
+
+        public static string AimLastOrderMarkerEnd => FlightAim.LastOrderMarkerEnd;
+
+        /// <summary>Whether any preview or confirmation object exists (none after a disable, an unload or an area unload).</summary>
+        public static bool AimPreviewObjectsExist => FlightAim.PreviewObjectsExist;
+
+        private static float[] Triple(Vector3? point) => point.HasValue ? new[] { point.Value.x, point.Value.y, point.Value.z } : null;
+
         /// <summary>The preview's route and the last committed move's route, as x,y,z triples.</summary>
         public static float[] AimPreviewRoute => Flatten(FlightAim.PreviewRoute);
 

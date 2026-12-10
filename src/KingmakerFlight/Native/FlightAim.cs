@@ -21,9 +21,12 @@ namespace KingmakerFlight.Native
     /// Choosing a destination and a height with the mouse (Sprint 05). With an airborne party flyer selected, holding Shift
     /// pins the ground point under the pointer (the game's own pointer position, on the navmesh); vertical pointer motion
     /// then sets the target height in whole metres (<see cref="AimGesture"/>); a left click while Shift is held commits one
-    /// order; releasing Shift or pressing Escape discards it for free. The preview draws the unit's own native ground route
-    /// (its movement agent's complete path) in green, a ring at the ground point, a vertical line up to the elevated endpoint
-    /// and a label with the height and the order's cost or refusal (<see cref="AimPlan"/>); a refused plan is red.
+    /// order; releasing Shift or pressing Escape discards it for free. The preview shows the destination as a point in the
+    /// air (<see cref="AimPreview"/>): a subtle footprint ring on the ground under it, a vertical cue up to the chosen
+    /// height, the primary marker at that aerial endpoint and a label there with the height and the order's cost or refusal
+    /// (<see cref="AimPlan"/>); a refused plan is red. In turn-based combat the unit's own native ground route (its movement
+    /// agent's complete path) is drawn as well; out of combat no line runs from the flyer, though the same route is found,
+    /// validated and flown. A committed order keeps a confirmation marker at its aerial endpoint while it is carried out.
     /// <para>
     /// While Shift is held with such a flyer selected, and until a confirm click's button comes up, the game's pointer
     /// controller does not tick, so neither the confirm click nor any other world click issues a ground order (decided in
@@ -393,6 +396,7 @@ namespace KingmakerFlight.Native
         {
             issued.RemoveAll(m => m == null || m.IsFinished);
             TickPendingLegs();
+            TickOrderMarker();
             AimInput input = Read();
             bool ordinary = FlightInput.InOrdinaryPlay();
             bool modifierDown = input.ModifierHeld && !lastModifier;
@@ -938,6 +942,10 @@ namespace KingmakerFlight.Native
             OrdersCommitted++;
             LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + outcome;
             FlightInput.ShowMessage(unit.CharacterName + ": " + outcome);
+            // The confirmation: the order's destination stays marked at its aerial endpoint (never only on the ground)
+            // while the order is carried out. An order that went no further than a refused first leg confirms nothing.
+            if (legs.ContainsKey(unit.UniqueId) || (quote.Sequence == AimSequence.VerticalOnly && FlightApi.OwnedAltitude(unit) == target))
+                ShowOrderMarker(unit, destination, target, legs.ContainsKey(unit.UniqueId));
         }
 
         private static PendingLeg NewLeg(UnitEntityData unit, bool isMove, List<Vector3> route, Vector3 destination, float target) => new PendingLeg
@@ -1262,6 +1270,7 @@ namespace KingmakerFlight.Native
             }
 
             if (aim != null && aim.Unit != null && aim.Unit.UniqueId == unitId) Clear("flight order cancelled: the flight ended");
+            if (orderMarker != null && orderMarker.Unit != null && orderMarker.Unit.UniqueId == unitId) ClearOrderMarker("the flight ended");
         }
 
         /// <summary>Orders ended because their unit's flight was released.</summary>
@@ -1311,6 +1320,7 @@ namespace KingmakerFlight.Native
             // A Shift still down after this starts nothing: only a new press does.
             lastModifier = true;
             injected = null;
+            ClearOrderMarker("Flight was reset");
             DestroyPreview();
         }
 
@@ -1318,22 +1328,122 @@ namespace KingmakerFlight.Native
 
         private static readonly Color Legal = new Color(0.25f, 1f, 0.35f, 0.95f);
         private static readonly Color Refused = new Color(1f, 0.3f, 0.25f, 0.95f);
+        private static readonly Color Confirmed = new Color(0.55f, 1f, 0.6f, 0.95f);
         private static GameObject previewRoot;
-        private static LineRenderer routeLine, verticalLine, ringLine, endLine;
-        private static LineRenderer[] lines = new LineRenderer[0];
+        private static LineRenderer routeLine;
+        private static DestinationMarker previewMarker, confirmationMarker;
+        private static readonly List<Material> previewMaterials = new List<Material>();
 
-        private static LineRenderer NewLine(string name, float width)
+        private static LineRenderer NewLine(string name, float width, bool loop = false)
         {
             var child = new GameObject(name);
             child.transform.SetParent(previewRoot.transform, false);
             LineRenderer line = child.AddComponent<LineRenderer>();
             Shader shader = Shader.Find("Sprites/Default") ?? Shader.Find("Hidden/Internal-Colored");
-            if (shader != null) line.material = new Material(shader);
+            if (shader != null)
+            {
+                line.material = new Material(shader);
+                previewMaterials.Add(line.material);
+            }
+
             line.startWidth = width;
             line.endWidth = width;
             line.useWorldSpace = true;
+            line.loop = loop;
             line.positionCount = 0;
             return line;
+        }
+
+        /// <summary>
+        /// A destination in the air, drawn: the footprint ring on the reference surface (subtle), the vertical cue from it up
+        /// to the chosen height, and the primary marker at that aerial endpoint (a level ring with an upright diamond in
+        /// it, so it reads as a place in space from any camera angle). The preview and the confirmation of a committed
+        /// order are each one of these.
+        /// </summary>
+        private sealed class DestinationMarker
+        {
+            private const int Segments = 24;
+            private readonly GameObject holder;
+            private readonly LineRenderer footprint, vertical, ring, diamondAcross, diamondAlong;
+
+            public DestinationMarker(string name)
+            {
+                holder = new GameObject(name);
+                holder.transform.SetParent(previewRoot.transform, false);
+                footprint = Line("Footprint", 0.035f, true);
+                vertical = Line("Vertical", 0.04f, false);
+                ring = Line("EndpointRing", 0.07f, true);
+                diamondAcross = Line("EndpointDiamondAcross", 0.06f, true);
+                diamondAlong = Line("EndpointDiamondAlong", 0.06f, true);
+                holder.SetActive(false);
+            }
+
+            private LineRenderer Line(string name, float width, bool loop)
+            {
+                LineRenderer line = NewLine(name, width, loop);
+                line.transform.SetParent(holder.transform, false);
+                return line;
+            }
+
+            public bool Shown => holder != null && holder.activeSelf;
+
+            /// <summary>The footprint's centre and the aerial endpoint as last drawn.</summary>
+            public Vector3 Footprint { get; private set; }
+
+            public Vector3 Endpoint { get; private set; }
+
+            public Color Colour { get; private set; }
+
+            public void Show(Vector3 ground, float height, Color colour)
+            {
+                Footprint = ground;
+                Endpoint = ground + Vector3.up * height;
+                Colour = colour;
+                Paint(footprint, colour, AimPreview.FootprintOpacity);
+                Paint(vertical, colour, AimPreview.VerticalOpacity);
+                Paint(ring, colour, 1f);
+                Paint(diamondAcross, colour, 1f);
+                Paint(diamondAlong, colour, 1f);
+                Circle(footprint, ground + Vector3.up * 0.05f, 0.45f);
+                vertical.positionCount = 2;
+                vertical.SetPosition(0, ground + Vector3.up * 0.05f);
+                vertical.SetPosition(1, Endpoint);
+                Circle(ring, Endpoint, 0.4f);
+                Diamond(diamondAcross, Endpoint, Vector3.right);
+                Diamond(diamondAlong, Endpoint, Vector3.forward);
+                if (!holder.activeSelf) holder.SetActive(true);
+            }
+
+            public void Hide()
+            {
+                if (holder != null && holder.activeSelf) holder.SetActive(false);
+            }
+
+            private static void Paint(LineRenderer line, Color colour, float opacity)
+            {
+                var c = new Color(colour.r, colour.g, colour.b, colour.a * opacity);
+                line.startColor = c;
+                line.endColor = c;
+            }
+
+            private static void Circle(LineRenderer line, Vector3 centre, float radius)
+            {
+                line.positionCount = Segments;
+                for (int i = 0; i < Segments; i++)
+                {
+                    float angle = i * Mathf.PI * 2f / Segments;
+                    line.SetPosition(i, centre + new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius));
+                }
+            }
+
+            private static void Diamond(LineRenderer line, Vector3 centre, Vector3 axis)
+            {
+                line.positionCount = 4;
+                line.SetPosition(0, centre + Vector3.up * 0.3f);
+                line.SetPosition(1, centre + axis * 0.2f);
+                line.SetPosition(2, centre - Vector3.up * 0.3f);
+                line.SetPosition(3, centre - axis * 0.2f);
+            }
         }
 
         private static void EnsurePreview()
@@ -1342,11 +1452,8 @@ namespace KingmakerFlight.Native
             previewRoot = new GameObject("KingmakerFlight.AimPreview");
             UnityEngine.Object.DontDestroyOnLoad(previewRoot);
             routeLine = NewLine("Route", 0.08f);
-            verticalLine = NewLine("Vertical", 0.06f);
-            ringLine = NewLine("GroundRing", 0.06f);
-            ringLine.loop = true;
-            endLine = NewLine("Endpoint", 0.06f);
-            lines = new[] { routeLine, verticalLine, ringLine, endLine };
+            previewMarker = new DestinationMarker("Preview");
+            confirmationMarker = new DestinationMarker("Confirmation");
         }
 
         private static void Draw()
@@ -1354,57 +1461,112 @@ namespace KingmakerFlight.Native
             AimState state = aim;
             if (state == null) return;
             EnsurePreview();
-            if (!previewRoot.activeSelf) previewRoot.SetActive(true);
             Color color = state.Quote.Allowed ? Legal : Refused;
-            for (int i = 0; i < lines.Length; i++)
-            {
-                lines[i].startColor = color;
-                lines[i].endColor = color;
-            }
-
-            Vector3 ground = state.Ground;
-            List<Vector3> route = state.Route;
+            AimPresentation show = AimPreview.For(state.Mode);
+            // The route line only where the presentation asks for it (turn-based combat). Out of combat the route is still
+            // found, compared and flown (state.Route); it is just not drawn.
+            List<Vector3> route = show.Route ? state.Route : null;
             int count = route?.Count ?? 0;
+            routeLine.startColor = color;
+            routeLine.endColor = color;
             routeLine.positionCount = count;
             for (int i = 0; i < count; i++) routeLine.SetPosition(i, route[i] + Vector3.up * 0.05f);
-            Vector3 top = ground + Vector3.up * state.Target;
-            verticalLine.positionCount = 2;
-            verticalLine.SetPosition(0, ground + Vector3.up * 0.05f);
-            verticalLine.SetPosition(1, top);
-            const int segments = 24;
-            ringLine.positionCount = segments;
-            for (int i = 0; i < segments; i++)
-            {
-                float angle = i * Mathf.PI * 2f / segments;
-                ringLine.SetPosition(i, ground + new Vector3(Mathf.Cos(angle) * 0.45f, 0.05f, Mathf.Sin(angle) * 0.45f));
-            }
-
-            endLine.positionCount = 4;
-            endLine.SetPosition(0, top + new Vector3(-0.35f, 0f, 0f));
-            endLine.SetPosition(1, top + new Vector3(0.35f, 0f, 0f));
-            endLine.SetPosition(2, top + new Vector3(0f, 0f, 0.35f));
-            endLine.SetPosition(3, top + new Vector3(0f, 0f, -0.35f));
+            previewMarker.Show(state.Ground, state.Target, color);
         }
 
         private static void HidePreview()
         {
-            if (previewRoot != null && previewRoot.activeSelf) previewRoot.SetActive(false);
+            if (routeLine != null) routeLine.positionCount = 0;
+            previewMarker?.Hide();
         }
 
         private static void DestroyPreview()
         {
-            foreach (LineRenderer line in lines)
+            foreach (Material material in previewMaterials)
             {
-                if (line != null && line.material != null) UnityEngine.Object.Destroy(line.material);
+                if (material != null) UnityEngine.Object.Destroy(material);
             }
 
+            previewMaterials.Clear();
             if (previewRoot != null) UnityEngine.Object.Destroy(previewRoot);
             previewRoot = null;
-            lines = new LineRenderer[0];
+            routeLine = null;
+            previewMarker = null;
+            confirmationMarker = null;
         }
 
+        // --- the committed order's confirmation marker ---------------------------------------------------------------------
+
+        private sealed class OrderMarker
+        {
+            public UnitEntityData Unit;
+            public Vector3 Ground;
+            public float Height;
+            public bool HadLaterLeg;
+            public float ShownAt;
+            public string Selection;
+            public CombatMode Mode;
+            public long FlightSerial;
+        }
+
+        private static OrderMarker orderMarker;
+
+        private static void ShowOrderMarker(UnitEntityData unit, Vector3 ground, float height, bool hasLaterLeg)
+        {
+            orderMarker = new OrderMarker
+            {
+                Unit = unit, Ground = ground, Height = height, HadLaterLeg = hasLaterLeg, ShownAt = Time.realtimeSinceStartup,
+                Selection = SelectionKey(), Mode = FlightInput.CurrentCombatMode(), FlightSerial = FlightApi.FlightSerialOf(unit),
+            };
+            EnsurePreview();
+            confirmationMarker.Show(ground, height, Confirmed);
+            OrderMarkersShown++;
+        }
+
+        // Per frame: the confirmation stays only while its order is being carried out in the situation it was given in
+        // (AimPreview.MarkerEnds); anything else removes it in this same frame.
+        private static void TickOrderMarker()
+        {
+            OrderMarker marker = orderMarker;
+            if (marker == null) return;
+            bool sameFlight = marker.Unit != null && !marker.Unit.Destroyed && FlightApi.IsHeldAirborne(marker.Unit) && FlightApi.FlightSerialOf(marker.Unit) == marker.FlightSerial;
+            string ends = AimPreview.MarkerEnds(marker.HadLaterLeg, sameFlight && legs.ContainsKey(marker.Unit.UniqueId), Time.realtimeSinceStartup - marker.ShownAt,
+                SelectionKey() == marker.Selection, FlightInput.CurrentCombatMode() == marker.Mode, FlightInput.InOrdinaryPlay(), sameFlight);
+            if (ends != null) ClearOrderMarker(ends);
+        }
+
+        private static void ClearOrderMarker(string why)
+        {
+            if (orderMarker == null) return;
+            orderMarker = null;
+            LastOrderMarkerEnd = why;
+            confirmationMarker?.Hide();
+        }
+
+        /// <summary>Confirmation markers shown since load, and why the last one was removed (diagnostics).</summary>
+        public static int OrderMarkersShown { get; private set; }
+
+        public static string LastOrderMarkerEnd { get; private set; }
+
+        /// <summary>The committed order's confirmation marker as drawn now: its aerial endpoint and its footprint, or null.</summary>
+        public static Vector3? OrderMarkerEndpoint => orderMarker != null && confirmationMarker != null && confirmationMarker.Shown ? confirmationMarker.Endpoint : (Vector3?)null;
+
+        public static Vector3? OrderMarkerFootprint => orderMarker != null && confirmationMarker != null && confirmationMarker.Shown ? confirmationMarker.Footprint : (Vector3?)null;
+
+        /// <summary>The preview as drawn now: how many points of the route line are drawn (0 out of combat), the footprint's centre, the aerial endpoint and whether it is drawn as refused.</summary>
+        public static int PreviewRouteLinePoints => PreviewDrawn && routeLine != null ? routeLine.positionCount : 0;
+
+        public static Vector3? PreviewFootprint => PreviewDrawn ? previewMarker.Footprint : (Vector3?)null;
+
+        public static Vector3? PreviewEndpoint => PreviewDrawn ? previewMarker.Endpoint : (Vector3?)null;
+
+        public static bool PreviewDrawnRefused => PreviewDrawn && previewMarker.Colour == Refused;
+
+        /// <summary>Whether any of the preview's or the confirmation's objects exist (none after a reset).</summary>
+        public static bool PreviewObjectsExist => previewRoot != null;
+
         /// <summary>Whether the preview is drawn now (its lines active), for native tests.</summary>
-        public static bool PreviewDrawn => previewRoot != null && previewRoot.activeSelf && aim != null;
+        public static bool PreviewDrawn => previewRoot != null && previewMarker != null && previewMarker.Shown && aim != null;
 
         private static GUIStyle labelStyle, hintStyle;
 
