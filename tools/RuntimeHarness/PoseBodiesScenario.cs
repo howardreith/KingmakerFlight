@@ -92,7 +92,7 @@ namespace KingmakerFlight.RuntimeHarness
                 // robe): the robe item in the armour slot for the robe bodies, the fixture's own armour for the control,
                 // and no armour item (the class outfit) for the recruit as it arrives.
                 bool outfit = b != null && (tag.EndsWith("-robe", StringComparison.Ordinal) ? (string)b["armour"] == robe.name
-                    : tag == "female-own-outfit" ? b["armour"].Type == JTokenType.Null : !string.IsNullOrEmpty((string)b["armour"]));
+                    : tag == "female-own-outfit" ? string.IsNullOrEmpty((string)b["armour"]) : !string.IsNullOrEmpty((string)b["armour"]));
                 if (b != null) b["outfitAsNamed"] = outfit;
                 Check("pose bodies: " + tag + " is posed by Flight's own rig and its legs hang beneath the hips at 0.5 m and at 3 m (thighs within 15 degrees of straight down, knees bent at most 30 degrees, feet below the knees, every foot bone clear, nothing drawn up), wearing the outfit named, and landing releases the stance",
                     outfit && (bool?)b["hangsLow"] == true && (bool?)b["hangsHigh"] == true && (bool?)b["releasedOnLanding"] == true, b ?? new JObject { ["missing"] = tag });
