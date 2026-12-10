@@ -292,9 +292,11 @@ identity, restoration) into the gate log.
   the readout shows the one line that names the flyer and the open gesture; (2) holding D-pad right opens the mode and
   the full, actionable panel appears in place of the line; (3) closing it removes the panel and brings the line back;
   (4) closing it while D-pad right is still held removes the panel while Flight's layer keeps the release; (5) with a
-  height planned, a game window (the inventory; the full-screen game mode started directly if the game's own event does
-  not leave ordinary play, recorded) and a change of the flyer (two selected characters with Wings on the ground, the
-  other one taking off) each close the mode and leave no panel and no plan, as do the Wings ending, the disable and the
+  height planned, each of these closes the mode and leaves no panel and no plan: the game leaving ordinary play for a
+  full-screen window (the inventory's own event opens nothing in the game's gamepad mode, so the full-screen game mode
+  is started directly, recorded as such), a window that takes the controller without leaving ordinary play (an input
+  layer pushed above Flight's, the harness's own: no particular game window is opened), and a change of the flyer (two
+  selected characters with Wings on the ground, the other one taking off); so do the Wings ending, the disable and the
   refused unload during a hold. A test component compares the panel with the mode at the end of every frame of the run:
   no frame may show the panel with the mode closed, the mode open without the panel, or a plan without the panel.
 - **`s06-key-cost` (Sprint 06, owner review of PR D; run as `s06-key-cost-open`):** what a flight key says an order cost

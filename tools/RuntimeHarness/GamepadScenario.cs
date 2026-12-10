@@ -674,9 +674,13 @@ namespace KingmakerFlight.RuntimeHarness
         /// forced closes, each with a height planned on the open panel (the Wings going away and Flight being disabled or
         /// unloaded, each while the open button is held, have their own stages):
         /// <list type="bullet">
-        /// <item>a game window: the inventory is opened (the game's own event; if the game does not leave ordinary play
-        /// for it, the full-screen game mode is started directly, recorded). The mode must close and the panel and plan
-        /// go; after the window the mode is still closed, the one-line hint is back, and reopening shows no plan;</item>
+        /// <item>a full-screen window: the inventory is opened by the game's own event; in the game's gamepad mode that
+        /// event opened nothing (run 20261210T050505Z), so the full-screen game mode is then started directly, recorded
+        /// as such. The mode must close and the panel and plan go; afterwards the mode is still closed, the one-line
+        /// hint is back, and reopening shows no plan;</item>
+        /// <item>a window that takes the controller without leaving ordinary play: an input layer pushed above Flight's
+        /// own, which is how the game's controller windows and menus take the buttons (the harness's own layer: no
+        /// particular game window is opened). The same must hold, the mode closing for that reason;</item>
         /// <item>a change of the flyer: both characters selected, on the ground, each with active Wings; the mode is
         /// opened (for whichever of the two the product chose, recorded) and a takeoff planned; then the other one takes
         /// off (harness), so the panel's character would change. The mode must close, the panel and the plan go, the
@@ -723,13 +727,54 @@ namespace KingmakerFlight.RuntimeHarness
             yield return PadPress(flyer, "Open", window, "reopen");
             JObject reopened = (JObject)window["reopen"]["after"];
             yield return PadPress(flyer, "Decline", window, "close");
-            Check("gamepad: a game window opening while flight mode is open with a height planned closes the mode and leaves no panel and no plan; after the window the mode is still closed with the one-line hint back, and reopening shows nothing planned",
+            Check("gamepad: the game leaving ordinary play for a full-screen window while flight mode is open with a height planned closes the mode and leaves no panel and no plan; afterwards the mode is still closed with the one-line hint back, and reopening shows nothing planned",
                 (bool)planned["visible"] && planned["planned"].Type == JTokenType.Float && (float)planned["planned"] > 3f && (string)window["modeInWindow"] == "FullScreenUi"
                 && closedBy.Length == 1 && closedBy[0].StartsWith("closed: ", StringComparison.Ordinal)
                 && !(bool)inWindow["gamepadModeOpen"] && !(bool)inWindow["panelVisible"] && inWindow["planned"].Type == JTokenType.Null && !(bool)inWindow["layerHeld"]
                 && (string)window["modeAfterWindow"] != "FullScreenUi" && !(bool)afterWindow["gamepadModeOpen"] && !(bool)afterWindow["panelVisible"] && afterWindow["planned"].Type == JTokenType.Null
                 && ReadoutIs(afterWindow, flyer.CharacterName + " flying at 3.0 m  (Hold D-pad right for Flight)")
                 && (bool)reopened["visible"] && (bool)reopened["gamepadModeOpen"] && reopened["planned"].Type == JTokenType.Null && product.OwnedAltitude(flyer) == 3f && !product.GamepadModeOpen, window);
+
+            // A window that takes the controller without leaving ordinary play.
+            var layered = new JObject();
+            record["windowLayer"] = layered;
+            yield return PadPress(flyer, "Open", layered, "open");
+            if (!LastPadPressReceived()) yield break;
+            yield return PadPress(flyer, "DPadUp", layered, "plan");
+            if (!LastPadPressReceived()) yield break;
+            JObject plannedUnder = (JObject)layered["plan"]["after"];
+            handledBefore = product.GamepadHandled.Length;
+            var windowLayer = new InputLayer { ContextName = "FlightHarnessWindow" };
+            IDisposable pushedWindow = null;
+            Action removeWindowLayer = () =>
+            {
+                if (!GamePad.HasInstance) return;
+                if (GamePad.Instance.Layers.Contains(windowLayer)) GamePad.Instance.PopLayer(windowLayer);
+                if (GamePad.Instance.Layers.Contains(windowLayer)) pushedWindow?.Dispose();
+            };
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("removeHarnessWindowLayer", removeWindowLayer));
+            pushedWindow = GamePad.Instance.PushLayer(windowLayer);
+            for (int frame = 0; frame < 5; frame++) yield return null;
+            layered["gameModeUnderWindow"] = Game.Instance.CurrentMode.ToString();
+            JObject under = HeldState(flyer);
+            layered["underWindow"] = under;
+            removeWindowLayer();
+            yield return Seconds(1f);
+            layered["windowLayerRemoved"] = !GamePad.Instance.Layers.Contains(windowLayer);
+            JObject afterLayer = HeldState(flyer);
+            layered["afterWindow"] = afterLayer;
+            string[] layerClosedBy = product.GamepadHandled.Skip(handledBefore).ToArray();
+            layered["handled"] = new JArray(layerClosedBy);
+            yield return PadPress(flyer, "Open", layered, "reopen");
+            JObject reopenedAfterLayer = (JObject)layered["reopen"]["after"];
+            yield return PadPress(flyer, "Decline", layered, "close");
+            Check("gamepad: a window that takes the controller's input without the game leaving ordinary play (an input layer pushed above Flight's) closes flight mode and leaves no panel and no plan; afterwards the mode is still closed with the one-line hint back, and reopening shows nothing planned",
+                (bool)plannedUnder["visible"] && plannedUnder["planned"].Type == JTokenType.Float && (float)plannedUnder["planned"] > 3f && (string)layered["gameModeUnderWindow"] != "FullScreenUi"
+                && layerClosedBy.Length == 1 && layerClosedBy[0] == "closed: a game window took the input"
+                && !(bool)under["gamepadModeOpen"] && !(bool)under["panelVisible"] && under["planned"].Type == JTokenType.Null && (string)under["currentLayer"] == "FlightHarnessWindow" && !(bool)under["layerHeld"]
+                && (bool)layered["windowLayerRemoved"] && !(bool)afterLayer["gamepadModeOpen"] && !(bool)afterLayer["panelVisible"] && afterLayer["planned"].Type == JTokenType.Null && (bool)afterLayer["ordinaryLayerCurrent"]
+                && ReadoutIs(afterLayer, flyer.CharacterName + " flying at 3.0 m  (Hold D-pad right for Flight)")
+                && (bool)reopenedAfterLayer["visible"] && (bool)reopenedAfterLayer["gamepadModeOpen"] && reopenedAfterLayer["planned"].Type == JTokenType.Null && product.OwnedAltitude(flyer) == 3f && !product.GamepadModeOpen, layered);
 
             // A change of the flyer.
             var change = new JObject();
