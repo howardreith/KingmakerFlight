@@ -122,7 +122,12 @@ namespace KingmakerFlight.RuntimeHarness
             List<JObject> natural = all.Where(o => o["forcedOverRouteMetres"].Type == JTokenType.Null).ToList();
             List<JObject> forced = all.Where(o => o["forcedOverRouteMetres"].Type != JTokenType.Null && (float)o["forcedOverRouteMetres"] < 0.05f).ToList();
             List<JObject> beyond = all.Where(o => o["forcedOverRouteMetres"].Type != JTokenType.Null && (float)o["forcedOverRouteMetres"] >= 0.05f).ToList();
-            Func<JObject, bool> approvedExactly = o => (bool?)o["previewAllowed"] == true && (int?)o["committed"] == 1 && Math.Abs((float)o["remainingAtClickMetres"] - (float)o["displayedTotalMetres"]) <= 0.001f;
+            // Approved with exactly its displayed total: the aim that was clicked showed this route and this total with the
+            // turn holding just that, and the approval the arrival was settled against is for the same route and total.
+            Func<JObject, bool> approvedExactly = o => (bool?)o["previewAllowed"] == true && (bool?)o["sameAimAsMeasured"] == true && (int?)o["committed"] == 1
+                && Math.Abs((float)o["remainingAtClickMetres"] - (float)o["displayedTotalMetres"]) <= 0.001f
+                && o["settledTotalMetres"] != null && Math.Abs((float)o["settledTotalMetres"] - (float)o["displayedTotalMetres"]) <= 0.001f
+                && Math.Abs((float)o["settledRouteMetres"] - (float)o["routeMetres"]) <= 0.001f;
             Func<JObject, bool> completed = o => (bool?)o["atPoint"] == true && (bool?)o["atHeight"] == true && (float)o["spentMetres"] <= (float)o["displayedTotalMetres"] + 0.001f;
             Check("exact budget: with exactly the displayed total left, three orders (a route of about 3 m and a 1 m height change) each arrived at the point and at the height, and the turn was charged the height change and the walk, no more than the displayed total",
                 natural.Count == 3 && natural.All(o => approvedExactly(o) && completed(o) && (int?)o["settlements"] == 1 && (float)o["spentMetres"] > 1f), new JArray(natural));
@@ -149,10 +154,18 @@ namespace KingmakerFlight.RuntimeHarness
             SetRemainingMetres(a, turn, 9f);
             yield return AimTo(a, point, pixels, order, "probe");
             float route = (float?)order["probe"]["routeMetres"] ?? 0f, total = (float?)order["probe"]["costMetres"] ?? 0f;
-            yield return ReleaseAim();
-            // Exactly the displayed total (0.2 mm over, for the float arithmetic of the engine's cooldown), then the same aim again.
+            // Exactly the displayed total (0.2 mm over, for the float arithmetic of the engine's cooldown), given while
+            // the same aim is still held: the route the click approves is the one this aim shows. (A second aim at the
+            // same point can find a route some 14 cm longer or shorter: run 20261210T160858Z, where the total taken from a
+            // first aim was not the total of the aim that was clicked.) The held aim is read again with the turn so set.
             SetRemainingMetres(a, turn, total + 0.0002f);
-            yield return AimTo(a, point, pixels, order);
+            yield return Frames(6);
+            order["preview"] = new JObject
+            {
+                ["active"] = product.AimActive, ["routeMetres"] = product.AimRouteMetres, ["costMetres"] = product.AimCostMetres, ["allowed"] = product.AimAllowed, ["label"] = product.AimLabel,
+            };
+            order["sameAimAsMeasured"] = product.AimActive && product.AimRouteMetres.HasValue && Math.Abs(product.AimRouteMetres.Value - route) < 0.0001f
+                && product.AimCostMetres.HasValue && Math.Abs(product.AimCostMetres.Value - total) < 0.0001f;
             order["routeMetres"] = route;
             order["displayedTotalMetres"] = total;
             order["previewAllowed"] = (bool?)order["preview"]["allowed"];
@@ -177,6 +190,8 @@ namespace KingmakerFlight.RuntimeHarness
             if (settlement != null)
             {
                 walkedAtSettlement = Field(settlement, "walked=");
+                order["settledRouteMetres"] = Field(settlement, "route=");
+                order["settledTotalMetres"] = Field(settlement, "total=");
                 order["walkOverRouteMetres"] = walkedAtSettlement - route;
                 order["forgivenMetres"] = Field(settlement, "forgivenSeconds=") * speed;
             }
