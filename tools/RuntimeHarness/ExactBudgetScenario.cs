@@ -29,8 +29,10 @@ namespace KingmakerFlight.RuntimeHarness
     /// instrumentation) sets the turn's movement left to "displayed total less previewed route less the excess", which is
     /// what the turn would hold had the walk been charged that much. Each must complete, settled against its approval,
     /// with the turn charged exactly the displayed total.</item>
-    /// <item>One order whose walk is made to have cost 10 cm over its route: beyond the bound an approved order allows
-    /// for, the height change is refused with that reason and nothing else changes.</item>
+    /// <item>One order whose walk is made to have cost 5 cm more than the bound an approved order allows for (5 cm for
+    /// each straight piece of its route): nothing is settled, the ordinary rule decides, and with exactly the total
+    /// approved the movement left does not cover the height change: it is refused with the ordinary reason and nothing
+    /// else changes.</item>
     /// <item>One order during which the game's own click prediction is run on the flyer, as the turn-based controller
     /// runs it whenever the acting character is idle and the pointer has moved: a temporary command list is put in the
     /// flyer's place and interrupted, then the real one is put back (UnitCommands.Temporary, the game's own class, made
@@ -109,7 +111,8 @@ namespace KingmakerFlight.RuntimeHarness
             record["orders"] = orders;
             // The walk as it comes (3), then charged more than the route within the bound (4), then far over it (1). The
             // height change alternates up and down between 3 m and 4 m, the point between the two ends of the line.
-            float?[] over = { null, null, null, null, 0.005f, 0.0074f, 0.03f, 0.049f, 0.10f };
+            // The last order's excess is set from its own route when it is aimed: 5 cm more than its bound.
+            float?[] over = { null, null, null, null, 0.005f, 0.0074f, 0.03f, 0.049f, float.NaN };
             const int predictionOrder = 3; // the fourth order as it comes, with the game's click prediction run on the way
             for (int i = 0; i < over.Length; i++)
             {
@@ -128,8 +131,8 @@ namespace KingmakerFlight.RuntimeHarness
             List<JObject> all = orders.OfType<JObject>().ToList();
             List<JObject> natural = all.Where(o => o["forcedOverRouteMetres"].Type == JTokenType.Null && !(bool)o["prediction"]).ToList();
             List<JObject> predicted = all.Where(o => (bool)o["prediction"]).ToList();
-            List<JObject> forced = all.Where(o => o["forcedOverRouteMetres"].Type != JTokenType.Null && (float)o["forcedOverRouteMetres"] < 0.05f).ToList();
-            List<JObject> beyond = all.Where(o => o["forcedOverRouteMetres"].Type != JTokenType.Null && (float)o["forcedOverRouteMetres"] >= 0.05f).ToList();
+            List<JObject> forced = all.Where(o => o["forcedOverRouteMetres"].Type != JTokenType.Null && (bool?)o["beyondTheBound"] != true).ToList();
+            List<JObject> beyond = all.Where(o => (bool?)o["beyondTheBound"] == true).ToList();
             // Approved with exactly its displayed total: the aim that was clicked showed this route and this total with the
             // turn holding just that, and the approval the arrival was settled against is for the same route and total.
             Func<JObject, bool> approvedExactly = o => (bool?)o["previewAllowed"] == true && (bool?)o["sameAimAsMeasured"] == true && (int?)o["committed"] == 1
@@ -139,14 +142,14 @@ namespace KingmakerFlight.RuntimeHarness
             Func<JObject, bool> completed = o => (bool?)o["atPoint"] == true && (bool?)o["atHeight"] == true && (float)o["spentMetres"] <= (float)o["displayedTotalMetres"] + 0.001f;
             Check("exact budget: with exactly the displayed total left, three orders (a route of about 3 m and a 1 m height change) each arrived at the point and at the height, and the turn was charged the height change and the walk, no more than the displayed total",
                 natural.Count == 3 && natural.All(o => approvedExactly(o) && completed(o) && (int?)o["settlements"] == 1 && (float)o["spentMetres"] > 1f), new JArray(natural));
-            Check("exact budget: with exactly the displayed total left and the native walk charged more than the previewed route (by 5 mm, 7.4 mm, 30 mm and 49 mm: the turn's movement set, as the arrival is entered, to what such a walk would leave), four orders each completed their height change, settled against the approval, and the turn was charged exactly the displayed total, never more",
-                forced.Count == 4 && forced.All(o => approvedExactly(o) && completed(o) && (int?)o["settlements"] == 1 && ((string)o["settlement"] ?? "").Contains("outcome=settled") && (int?)o["forcedSets"] == 1
-                    && (float)o["walkOverRouteMetres"] >= (float)o["forcedOverRouteMetres"] - 0.0005f && (float)o["walkOverRouteMetres"] <= (float)o["forcedOverRouteMetres"] + 0.001f && (float)o["forgivenMetres"] > 0f
+            Check("exact budget: with exactly the displayed total left and the native walk charged more than the previewed route (by at least 5 mm, 7.4 mm, 30 mm and 49 mm: the turn's movement set, as the arrival is entered, to what such a walk would leave, unless the walk itself had cost more), four orders each completed their height change, settled against the approval, and the turn was charged exactly the displayed total, never more",
+                forced.Count == 4 && forced.All(o => approvedExactly(o) && completed(o) && (int?)o["settlements"] == 1 && ((string)o["settlement"] ?? "").EndsWith("outcome=settled", StringComparison.Ordinal)
+                    && (float)o["walkOverRouteMetres"] >= (float)o["forcedOverRouteMetres"] - 0.0005f && (float)o["walkOverRouteMetres"] <= (float)o["boundMetres"] + 0.0005f && (float)o["forgivenMetres"] > 0f
                     && Math.Abs((float)o["spentMetres"] - (float)o["displayedTotalMetres"]) <= 0.001f), new JArray(forced));
-            Check("exact budget: a walk charged more than 5 cm over its previewed route is not the approved order: its height change was refused with that reason, the height and the movement left unchanged by the refusal",
+            Check("exact budget: a walk charged more than the bound over its previewed route (5 cm for each straight piece of the route, and 5 cm more) is not settled: the ordinary rule decided, the movement left did not cover the height change, and it was refused with that reason, the height and the movement left unchanged by the refusal",
                 beyond.Count == 1 && beyond.All(o => approvedExactly(o) && (bool?)o["atPoint"] == true && (bool?)o["atHeight"] == false && (bool?)o["heightUnchanged"] == true && (int?)o["forcedSets"] == 1
-                    && ((string)o["settlement"] ?? "").Contains("outcome=refused") && ((string)o["lastOrder"] ?? "").Contains("more than its previewed route")
-                    && (float)o["walkOverRouteMetres"] > 0.05f && Math.Abs((float)o["remainingAfterMetres"] - (float)o["remainingAtArrivalMetres"]) <= 0.001f), new JArray(beyond));
+                    && ((string)o["settlement"] ?? "").Contains("outcome=not settled: the walk was charged more") && ((string)o["lastOrder"] ?? "").Contains("not enough movement left")
+                    && (float)o["walkOverRouteMetres"] > (float)o["boundMetres"] && Math.Abs((float)o["remainingAfterMetres"] - (float)o["remainingAtArrivalMetres"]) <= 0.001f), new JArray(beyond));
             Check("exact budget: the game's own click prediction run on the flyer during an order (a temporary command list put in its place and interrupted, as the turn-based controller does when the acting character is idle) ended nothing: the order arrived at its point and height within its total, and Flight recorded the calls as not the flyer's own",
                 predicted.Count == 1 && predicted.All(o => approvedExactly(o) && completed(o) && (int?)o["settlements"] == 1 && (int?)o["superseded"] == 0
                     && (bool?)o["predictionRun"] == true && (bool?)o["predictionWhileOrderRunning"] == true && (bool?)o["commandsRestored"] == true && (int?)o["foreignListCalls"] >= 1), new JArray(predicted));
@@ -177,6 +180,16 @@ namespace KingmakerFlight.RuntimeHarness
             };
             order["sameAimAsMeasured"] = product.AimActive && product.AimRouteMetres.HasValue && Math.Abs(product.AimRouteMetres.Value - route) < 0.0001f
                 && product.AimCostMetres.HasValue && Math.Abs(product.AimCostMetres.Value - total) < 0.0001f;
+            // The straight pieces of the route the aim shows (in turn-based combat its line is drawn point for point).
+            int pieces = Math.Max(1, product.AimRouteLinePoints - 1);
+            order["routePieces"] = pieces;
+            if (overRoute.HasValue && float.IsNaN(overRoute.Value))
+            {
+                overRoute = 0.05f * pieces + 0.05f;
+                order["forcedOverRouteMetres"] = overRoute;
+                order["beyondTheBound"] = true;
+            }
+
             order["routeMetres"] = route;
             order["displayedTotalMetres"] = total;
             order["previewAllowed"] = (bool?)order["preview"]["allowed"];
@@ -235,6 +248,8 @@ namespace KingmakerFlight.RuntimeHarness
                 walkedAtSettlement = Field(settlement, "walked=");
                 order["settledRouteMetres"] = Field(settlement, "route=");
                 order["settledTotalMetres"] = Field(settlement, "total=");
+                order["boundMetres"] = Field(settlement, "bound=");
+                order["settledPieces"] = Field(settlement, "pieces=");
                 order["walkOverRouteMetres"] = walkedAtSettlement - route;
                 order["forgivenMetres"] = Field(settlement, "forgivenSeconds=") * speed;
             }

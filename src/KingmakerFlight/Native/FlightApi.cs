@@ -656,8 +656,8 @@ namespace KingmakerFlight.Native
                 {
                     System.Globalization.CultureInfo plain = System.Globalization.CultureInfo.InvariantCulture;
                     LastSettlement = "walked=" + settlement.WalkedMetres.ToString("0.0000", plain) + " route=" + reservation.RouteMetres.ToString("0.0000", plain)
-                        + " total=" + reservation.TotalMetres.ToString("0.0000", plain) + " forgivenSeconds=" + settlement.ForgivenSeconds.ToString("0.00000", plain)
-                        + " outcome=" + settlement.Outcome;
+                        + " total=" + reservation.TotalMetres.ToString("0.0000", plain) + " pieces=" + reservation.RoutePieces + " bound=" + reservation.SettledUpToMetres.ToString("0.0000", plain)
+                        + " forgivenSeconds=" + settlement.ForgivenSeconds.ToString("0.00000", plain) + " outcome=" + settlement.Outcome;
                     Settlements++;
                 }
 

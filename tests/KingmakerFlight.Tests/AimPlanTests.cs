@@ -214,20 +214,70 @@ namespace KingmakerFlight.Tests
             Assert.Near((4.95f + 1f) / 3f, total - budget.Remaining, "the order cost the walk plus the climb, under the displayed total");
         }
 
-        public static void AWalkChargedFarMoreThanItsRouteIsNotTheApprovedOrderAndItsClimbIsRefusedCleanly()
+        public static void AWalkChargedFarMoreThanItsRouteIsNotSettledAndTheOrdinaryRuleDecides()
         {
+            // 7 cm over a route of one piece: beyond the bound. Nothing is forgiven, and with exactly the total approved
+            // the movement left does not cover the climb: refused by the ordinary rule, nothing written or charged.
             var body = new FakeBody("valerie");
             FlightControls controls = Airborne(body, 5f);
             var budget = new FakeBudget();
             OrderReservation approved = Approved(budget);
             budget.Spend("valerie", (5.004f + OrderReservation.RouteVarianceMetres + 0.02f) / 3f);
+            Assert.Equal(OrderSettlement.BeyondBound, approved.Settle(budget.Remaining, budget.Speed).Outcome, "not settled");
             float left = budget.Remaining;
             int writes = body.Writes;
             ControlResult climb = Arrive(controls, body, budget, approved, 6f);
-            Assert.True(!climb.Accepted && climb.Refusal.Contains("more than its previewed route"), "refused with its reason: " + climb);
+            Assert.True(!climb.Accepted && climb.Refusal.Contains("not enough movement"), "refused by the ordinary rule: " + climb);
             Assert.Equal(5f, controls.Controller.OwnedAltitude("valerie") ?? -1f, "the height is unchanged");
             Assert.Equal(writes, body.Writes, "nothing written");
             Assert.Near(left, budget.Remaining, "nothing more charged");
+
+            // The same walk with movement to spare: the climb is made at its ordinary cost. (A first version of this
+            // rule refused it outright, with movement left for it: run 20261210T180535Z.)
+            budget.Remaining = 2f;
+            ControlResult paid = Arrive(controls, body, budget, approved, 6f);
+            Assert.True(paid.Accepted && paid.Altitude == 6f, "carried out: " + paid);
+            Assert.Near(1f / 3f, paid.SpentSeconds, "at its ordinary cost");
+        }
+
+        public static void ARouteOfSeveralPiecesIsAllowedTheBoundForEachPiece()
+        {
+            // Run 20261210T180535Z: a route walked in six pieces, each a new start, charged about 6 cm more than its
+            // length. One piece allows 5 cm; six allow 30 cm, and never more than the height change.
+            var one = new OrderReservation(3f, 1f, 3f, 2f);
+            var six = new OrderReservation(3f, 1f, 3f, 2f, 6);
+            Assert.Near(0.05f, one.SettledUpToMetres, "one piece");
+            Assert.Near(0.30f, six.SettledUpToMetres, "six pieces");
+            Assert.Near(0.5f, new OrderReservation(3f, 0.5f, 3f, 2f, 20).SettledUpToMetres, "never more than the height change");
+            float after = 2f - 3.0585f / 3f;
+            Assert.Equal(OrderSettlement.BeyondBound, one.Settle(after, 3f).Outcome, "5.85 cm over one piece is beyond its bound");
+            OrderSettlement settled = six.Settle(after, 3f);
+            Assert.Equal(OrderSettlement.Settled, settled.Outcome, "over six pieces it is settled");
+            Assert.Near(0.0585f / 3f, settled.ForgivenSeconds, "the excess, in seconds");
+
+            var body = new FakeBody("valerie");
+            FlightControls controls = Airborne(body, 5f);
+            var budget = new FakeBudget { Speed = 3f, Remaining = 4f / 3f };
+            var approved = new OrderReservation(3f, 1f, 3f, budget.Remaining, 6);
+            budget.Spend("valerie", 3.0585f / 3f);
+            ControlResult climb = Arrive(controls, body, budget, approved, 6f);
+            Assert.True(climb.Accepted && climb.Altitude == 6f, "the climb is made: " + climb);
+            Assert.Near(0f, budget.Remaining, "and the order cost exactly its displayed total");
+        }
+
+        public static void TheAcceptedRouteBeginsAtTheFlyerAndIsMeasuredFromThere()
+        {
+            // The pathfinder's first point is where it snapped the start: here 13 cm along the way from the flyer, on a
+            // straight 3 m line. Measured from the snapped start the route is 2.87 m; from the flyer, the 3 m that is walked.
+            var flyer = new RoutePoint(0f, 0f, 0f);
+            var path = new List<RoutePoint> { new RoutePoint(0f, 0f, 0.13f), new RoutePoint(0f, 0f, 1.5f), new RoutePoint(Pinned.X, Pinned.Y, Pinned.Z) };
+            float pathLength = (float)Math.Sqrt(Math.Pow(Pinned.X, 2) + Math.Pow(Pinned.Z - 0.13, 2));
+            Assert.Null(AimRoute.Accept(true, path, LowerFloorNode, LowerFloorNode, 0f, Pinned, flyer, out List<RoutePoint> route), "accepted");
+            Assert.True(route[0].X == flyer.X && route[0].Z == flyer.Z, "the route begins at the flyer");
+            Assert.Equal(path.Count, route.Count, "with the pathfinder's other points");
+            Assert.Null(AimRoute.Accept(true, path, LowerFloorNode, LowerFloorNode, 0f, Pinned, out List<RoutePoint> asFound), "without a flyer's point the path is kept as found");
+            Assert.True(asFound[0].Z == 0.13f, "as before");
+            Assert.True(pathLength > 0f, "the snapped path is shorter than the walk by the 13 cm");
         }
 
         public static void WithoutTheApprovalTheSameArrivalIsRefusedAfterTheMove()
@@ -247,13 +297,13 @@ namespace KingmakerFlight.Tests
             var budget = new FakeBudget { Speed = 3f, Remaining = 2f };
             var approved = new OrderReservation(3f, 1f, 3f, 2f);
             OrderSettlement exact = approved.Settle(2f - 3f / 3f, 3f);
-            Assert.True(exact.Refusal == null && exact.ForgivenSeconds == 0f && exact.Outcome == OrderSettlement.AsWalked, "the route's own cost needs no settlement");
+            Assert.True(exact.ForgivenSeconds == 0f && exact.Outcome == OrderSettlement.AsWalked, "the route's own cost needs no settlement");
             OrderSettlement some = approved.Settle(2f - 3.03f / 3f, 3f);
-            Assert.True(some.Refusal == null && some.Outcome == OrderSettlement.Settled, "3 cm over is within the bound");
+            Assert.True(some.Outcome == OrderSettlement.Settled, "3 cm over is within the bound");
             Assert.Near(0.03f / 3f, some.ForgivenSeconds, "exactly the excess, in seconds");
             OrderSettlement beyond = approved.Settle(2f - (3f + OrderReservation.RouteVarianceMetres + 0.001f) / 3f, 3f);
-            Assert.True(beyond.Refusal != null && beyond.Outcome == OrderSettlement.Refused && beyond.ForgivenSeconds == 0f, "past the bound it is refused");
-            Assert.True(OrderReservation.RouteVarianceMetres <= 0.05f, "the bound stays tight (measured 7.4 mm at most in 60 orders)");
+            Assert.True(beyond.Outcome == OrderSettlement.BeyondBound && beyond.ForgivenSeconds == 0f, "past the bound nothing is forgiven");
+            Assert.True(OrderReservation.RouteVarianceMetres <= 0.05f, "the bound stays tight (measured 1.4 cm at most on one piece, in 117 orders)");
 
             var settled = new SettledBudget(budget, 0.01f);
             Assert.Near(2.01f, settled.RemainingSeconds("valerie"), "the forgiven seconds count for affordability");
@@ -270,7 +320,7 @@ namespace KingmakerFlight.Tests
             // whole 1 cm could not bring the order back under its 3.01 m total; it is not settled.
             var small = new OrderReservation(3f, 0.01f, 3f, 2f);
             Assert.Near(0.01f, small.SettledUpToMetres, "the bound is the height change when that is smaller");
-            Assert.True(small.Settle(2f - 3.03f / 3f, 3f).Refusal != null, "3 cm over a 1 cm height change is refused");
+            Assert.Equal(OrderSettlement.BeyondBound, small.Settle(2f - 3.03f / 3f, 3f).Outcome, "3 cm over a 1 cm height change is not settled");
             Assert.True(small.Settle(2f - 3.005f / 3f, 3f).Outcome == OrderSettlement.Settled, "5 mm over it is settled");
 
             // Every settled arrival costs at most the displayed total, whatever the excess within the bound.

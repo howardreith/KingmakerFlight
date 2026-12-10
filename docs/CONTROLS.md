@@ -116,22 +116,23 @@ before anything happens unless the movement left covers all of it. For example, 
 cost 6 m: with 5 m left it is refused, with 6 m it is made. The check runs again at the click, against the movement
 left at that moment.
 
-The quote is the most the order spends, and an order that starts is finished. The game charges the walk as it was
-walked, which is not always the previewed route to the millimetre: in tests it was usually a few centimetres to 0.2 m
-less, and once 7 mm more. So the height change on arrival is settled against what was approved at the click, not
-against whatever the walk left:
-- the walk cost the previewed route or less: the height change is charged in full, and the order costs the quote or a
+The quote is the most the order spends, and an order that starts is finished. The route shown and charged is
+measured from where the character is. The game charges the walk as it was walked, which is not the shown length to the
+millimetre: on a route of one straight piece it was between 5 cm less and 1.4 cm more in tests, and a route of several
+pieces costs a little more at each new start (about 8 cm more on six pieces). So the height change on arrival is settled
+against what was approved at the click, not against whatever the walk left:
+- the walk cost the shown route or less: the height change is charged in full, and the order costs the quote or a
   little less;
-- the walk was charged up to 5 cm more than the previewed route: that excess is not charged again. The height change is
-  made and the whole order costs exactly the quote;
-- the walk was charged more than 5 cm over its route (something else spent the character's movement on the way): that
-  is no longer the order that was approved. The height change is refused and the message says so, as when a move is
-  interrupted;
-- the character's speed changed between the click and the arrival (an effect slowed or hastened it on the way): the
-  quote's metres no longer measure the turn. Nothing is settled; the height change is decided afresh at the new speed,
-  and is refused if the movement left does not cover it.
+- the walk was charged more than the shown route, by up to 5 cm for each straight piece of the route (and never more
+  than the height change itself): that excess is not charged again. The height change is made and the whole order costs
+  exactly the quote;
+- the walk was charged more than that (something else spent the character's movement on the way), or the character's
+  speed changed between the click and the arrival: nothing is settled. The height change is decided afresh by the
+  ordinary rule: made at its ordinary cost if the movement left covers it, refused with that reason if not.
 
-Whatever the turn was charged between the click and the arrival counts as the walk.
+Whatever the turn was charged between the click and the arrival counts as the walk. The game's own housekeeping while
+the character is idle for a moment (its prediction of what a click would do) does not end an order; your Stop, Hold or
+a new order does.
 
 **Interruption.** If the move is interrupted on the way, the climb or descent on arrival is skipped and only the
 movement actually walked is spent.
