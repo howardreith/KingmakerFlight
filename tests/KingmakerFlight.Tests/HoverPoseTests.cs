@@ -204,7 +204,7 @@ namespace KingmakerFlight.Tests
             {
                 Func<float, float> o = AnkleOver(new PoseVector(0.1f, y, 0f), 0f, 0.1f);
                 FoldDecision d = HoverPose.Resolve(o);
-                Assert.True(d.Clear && o(d.Fold) >= -HoverPose.ClearanceTolerance, "clear at hips " + y);
+                Assert.True(d.Clear && o(d.Fold) >= HoverPose.SolveMargin, "clear, with the margin, at hips " + y);
             }
         }
 
@@ -214,11 +214,46 @@ namespace KingmakerFlight.Tests
             Assert.Near(0.30f - 0.12f - HoverPose.SoleBelowBone, HoverPose.FootLowest(0.30f, 0.18f), "toe bone and sole");
             Assert.Near(0.30f - HoverPose.DefaultFootDrop, HoverPose.FootLowest(0.30f, float.NaN), "no toe bones: the default reach");
             Assert.Near(0.30f - HoverPose.SoleBelowBone, HoverPose.FootLowest(0.30f, 0.45f), "bones above the ankle do not raise the foot's lowest point");
-            Assert.Near(0.30f - HoverPose.MaxFootDrop, HoverPose.FootLowest(0.30f, -5f), "a far attachment is not the foot");
+            // Nothing caps the measurement (review of the corrections: a 30 cm cap reported a toe 33 cm under its ankle as
+            // 5.1 cm clear when it was 2.1 cm over the surface before its sole): whatever hangs under the ankle counts.
+            Assert.Near(0.351f - 0.33f - HoverPose.SoleBelowBone, HoverPose.FootLowest(0.351f, 0.021f), "a deep foot is measured as deep as it is");
+            Assert.True(!HoverPose.FootClear(HoverPose.FootLowest(0.351f, 0.021f), 0f), "and is not clear");
             Assert.True(HoverPose.FootClear(0.05f, 0f), "exactly 5 cm is clear");
-            Assert.True(HoverPose.FootClear(1.0495f, 1f), "float noise under the rule still counts");
+            Assert.True(!HoverPose.FootClear(1.0495f, 1f), "4.95 cm is not: the written feet are judged with no tolerance");
             Assert.True(!HoverPose.FootClear(0.04f, 0f), "4 cm is not");
             Assert.True(!HoverPose.FootClear(-0.2f, 0f), "below the surface is not");
+        }
+
+        public static void AStanceMeasuredShortIsSolvedDeeperByWhatWasShortOrWithheld()
+        {
+            // Review of the corrections: the solve assumes the toes as the stance poses them. If the feet as written
+            // reach 2 cm lower (the animation moved a toe), the measured clearance is 3.5 cm for a stance solved at 5.5 cm.
+            // The next solve asks for that 1.5 cm more and the margin, and so writes feet that measure clear.
+            var hip = new PoseVector(0.1f, 0.80f, 0f);
+            Func<float, float> solved = AnkleOver(hip, 0f, 0.1f);
+            const float toeLower = 0.02f;
+            Func<float, float> measuredClearance = k => HoverPose.MinFootClearance + solved(k) - toeLower;
+            FoldDecision first = HoverPose.Resolve(solved);
+            Assert.True(first.Clear && first.Fold > 0f && first.Fold < 1f, "a fold answers these hips: " + first.Fold);
+            float measured = measuredClearance(first.Fold);
+            Assert.True(measured < HoverPose.MinFootClearance, "the feet as written are short of the 5 cm: " + measured);
+            float extra = HoverPose.Deeper(measured, 0f);
+            Assert.Near(HoverPose.MinFootClearance - measured + HoverPose.SolveMargin, extra, "what was short, and the margin again");
+            FoldDecision second = HoverPose.Resolve(solved, extra);
+            Assert.True(second.Clear && second.Fold > first.Fold, "a deeper fold: " + second.Fold);
+            Assert.True(measuredClearance(second.Fold) >= HoverPose.MinFootClearance, "whose feet measure clear: " + measuredClearance(second.Fold));
+
+            // Where no fold can make up the shortfall, the deeper solve says so and nothing is written.
+            float limitHip = 0f;
+            for (float y = 0.9f; y > 0.3f; y -= 0.005f)
+            {
+                if (!HoverPose.Resolve(AnkleOver(new PoseVector(0.1f, y, 0f), 0f, 0.1f)).Clear) break;
+                limitHip = y;
+            }
+
+            Func<float, float> atLimit = AnkleOver(new PoseVector(0.1f, limitHip, 0f), 0f, 0.1f);
+            Assert.True(HoverPose.Resolve(atLimit).Clear && !HoverPose.Resolve(atLimit, 0.03f).Clear, "at the limit there is no deeper fold: withheld");
+            Assert.True(HoverPose.WithholdSeconds >= 0.2f, "and a withheld stance is not tried again at once");
         }
 
         public static void FullFoldIsTheLimitAndTheFeetStillTrailBelowTheKnees()

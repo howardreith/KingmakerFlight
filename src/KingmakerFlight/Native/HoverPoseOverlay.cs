@@ -212,64 +212,87 @@ namespace KingmakerFlight.Native
                 // height at many folds, and nothing it reads changes until the stance is written.
                 LegFrame leftNow = new LegFrame(rig.Left, t), rightNow = new LegFrame(rig.Right, t);
                 float leftNeeds = HoverPose.RequiredAnkleHeight(surface, FootDrop(rig.Left, t, droop)), rightNeeds = HoverPose.RequiredAnkleHeight(surface, FootDrop(rig.Right, t, droop));
-                FoldDecision decision = HoverPose.Resolve(k => Math.Min(leftNow.AnkleHeight(k, travel) - leftNeeds, rightNow.AnkleHeight(k, travel) - rightNeeds));
+                Func<float, float> over = k => Math.Min(leftNow.AnkleHeight(k, travel) - leftNeeds, rightNow.AnkleHeight(k, travel) - rightNeeds);
+                FoldDecision decision = HoverPose.Resolve(over);
                 rig.LastTravel = travel;
                 if (!decision.Clear)
                 {
                     // No fold keeps the feet 5 cm clear (the animation has the hips too low): nothing is written this frame.
                     // The frame began at the animator's own legs and stays there; the pelvis is never moved to make room.
-                    rig.Withhold("no fold keeps the feet clear of the surface (the hips are too low)");
+                    rig.Withhold("no fold keeps the feet clear of the surface (the hips are too low)", Time.time);
                     return;
                 }
 
                 if (rig.Withheld != null)
                 {
+                    // Not at once: a stance that was just withheld is not tried again for a moment, so it cannot flicker
+                    // between the animated legs and itself (review of the Sprint 06 corrections).
+                    if (Time.time < rig.WithheldUntil)
+                    {
+                        rig.StayWithheld();
+                        return;
+                    }
+
                     // The animated legs were shown while the stance was withheld: it blends in again from them.
                     rig.Withheld = null;
                     rig.BlendStart = Time.time;
                     weight = 0f;
                 }
 
-                float fold = decision.Fold;
-                rig.LastFold = fold * weight;
-                // The live aims, both legs, before any write (Codex round 21: the build check samples the fold in tenths with
-                // the build's lengths; this frame's own corrections are checked here). Nearing a half-turn, the shortest arc
-                // is ambiguous: the rig is released and rebuilt at the ordinary retry, from the animator's pose then.
-                LegAim left = Aim(rig.Left, t, leftNow.Hip, leftNow.ThighLength, leftNow.ShinLength, rig.Left.Side, fold, travel);
-                LegAim right = Aim(rig.Right, t, rightNow.Hip, rightNow.ThighLength, rightNow.ShinLength, rig.Right.Side, fold, travel);
-                if (left.Angle > LiveAimLimitDegrees || right.Angle > LiveAimLimitDegrees)
+                // What is written is measured, both complete feet, from the bones as they then are: a blend between the
+                // animated legs and the stance, toes the animation moved, or a bone the solve did not know, need not be what
+                // was solved for. A written pose whose feet are not 5 cm clear is undone, and at most two more are tried:
+                // the full stance instead of the blend (it was solved clear), then a fold deeper by what was measured short.
+                // If none is clear, nothing is written this frame.
+                float fold = decision.Fold, extra = 0f;
+                bool written = false;
+                for (int attempt = 0; attempt < 3 && !written; attempt++)
                 {
-                    // Nothing was written this frame (the frame began at the animator's pose).
-                    rigs[body.Id] = new Rig
+                    if (attempt > 0)
                     {
-                        View = view, Avatar = rig.Avatar, BlendStart = Time.time, BuiltFrame = Time.frameCount, Flight = flight,
-                        Unsupported = "a leg bone's stance correction neared a half-turn",
-                    };
-                    return;
-                }
+                        rig.Revert();
+                        if (weight < 1f)
+                        {
+                            rig.BlendStart = Time.time - HoverPose.BlendInSeconds;
+                            weight = 1f;
+                        }
+                        else
+                        {
+                            extra = HoverPose.Deeper(rig.LastFootClearance, extra);
+                            FoldDecision deeper = HoverPose.Resolve(over, extra);
+                            if (!deeper.Clear) break;
+                            fold = deeper.Fold;
+                        }
+                    }
 
-                PoseLeg(rig.Left, t, weight, left, droop);
-                PoseLeg(rig.Right, t, weight, right, droop);
-                // What was written is measured, both complete feet, from the bones as they now are (a blend between the
-                // animated legs and the stance, or toes the animation moved, need not be what was solved for). A written
-                // pose that is not clear is undone. During the blend the full stance is tried instead (it was solved clear);
-                // if that is not clear either, nothing is written this frame.
-                rig.LastFootClearance = Math.Min(FootLowest(rig.Left), FootLowest(rig.Right)) - surface;
-                if (!HoverPose.FootClear(rig.LastFootClearance + surface, surface) && weight < 1f)
-                {
-                    rig.Revert();
-                    rig.BlendStart = Time.time - HoverPose.BlendInSeconds;
-                    weight = 1f;
-                    rig.LastFold = fold;
+                    // The live aims, both legs, before any write (Codex round 21: the build check samples the fold in tenths
+                    // with the build's lengths; this frame's own corrections are checked here). Nearing a half-turn, the
+                    // shortest arc is ambiguous: the rig is released and rebuilt at the ordinary retry, from the animator's
+                    // pose then.
+                    LegAim left = Aim(rig.Left, t, leftNow.Hip, leftNow.ThighLength, leftNow.ShinLength, rig.Left.Side, fold, travel);
+                    LegAim right = Aim(rig.Right, t, rightNow.Hip, rightNow.ThighLength, rightNow.ShinLength, rig.Right.Side, fold, travel);
+                    if (left.Angle > LiveAimLimitDegrees || right.Angle > LiveAimLimitDegrees)
+                    {
+                        // Nothing stays written this frame (the frame began at the animator's pose).
+                        rigs[body.Id] = new Rig
+                        {
+                            View = view, Avatar = rig.Avatar, BlendStart = Time.time, BuiltFrame = Time.frameCount, Flight = flight,
+                            Unsupported = "a leg bone's stance correction neared a half-turn",
+                        };
+                        return;
+                    }
+
                     PoseLeg(rig.Left, t, weight, left, droop);
                     PoseLeg(rig.Right, t, weight, right, droop);
+                    rig.LastFold = fold * weight;
                     rig.LastFootClearance = Math.Min(FootLowest(rig.Left), FootLowest(rig.Right)) - surface;
+                    written = HoverPose.FootClear(rig.LastFootClearance + surface, surface);
                 }
 
-                if (!HoverPose.FootClear(rig.LastFootClearance + surface, surface))
+                if (!written)
                 {
                     rig.Revert();
-                    rig.Withhold("the stance as written would not keep the feet clear of the surface");
+                    rig.Withhold("the stance as written would not keep the feet clear of the surface", Time.time);
                     return;
                 }
 
@@ -527,9 +550,19 @@ namespace KingmakerFlight.Native
             public long WithheldFrames;
             public float LastFootClearance;
 
-            public void Withhold(string why)
+            /// <summary>The game time before which a withheld stance is not tried again (HoverPose.WithholdSeconds).</summary>
+            public float WithheldUntil;
+
+            public void Withhold(string why, float now)
             {
                 Withheld = why;
+                WithheldUntil = now + HoverPose.WithholdSeconds;
+                StayWithheld();
+            }
+
+            /// <summary>Another frame on which nothing is written (the reason and the time to try again stand).</summary>
+            public void StayWithheld()
+            {
                 WithheldFrame = Time.frameCount;
                 WithheldFrames++;
                 LastFold = 0f;
