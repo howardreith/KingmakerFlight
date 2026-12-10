@@ -40,6 +40,22 @@ namespace KingmakerFlight.Core
         public PoseVector Foot { get; }
     }
 
+    /// <summary>The fold chosen for one frame, and whether the stance at that fold keeps the feet clear.</summary>
+    public struct FoldDecision
+    {
+        public FoldDecision(float fold, bool clear)
+        {
+            Fold = fold;
+            Clear = clear;
+        }
+
+        /// <summary>0 hanging free to 1 fully drawn up.</summary>
+        public float Fold { get; }
+
+        /// <summary>False when even full fold leaves a foot within the clearance: the stance must not be written.</summary>
+        public bool Clear { get; }
+    }
+
     /// <summary>
     /// The hover stance (Sprint 03; reworked in Sprint 06 for charter 1.2): presentation only. While a humanoid is airborne
     /// its legs hang beneath the hips instead of standing or walking: the thighs point almost straight down, the knees are
@@ -161,9 +177,36 @@ namespace KingmakerFlight.Core
             return (float)Math.Max(0.0, Math.Min(wanted, limit));
         }
 
+        /// <summary>A measured clearance this close under the requirement still counts as met (metres; float noise).</summary>
+        public const float ClearanceTolerance = 0.001f;
+
+        /// <summary>
+        /// The fold for a frame, and whether it meets the clearance. <paramref name="lowerAnkleOverRequirementAtFold"/> is
+        /// the lower ankle's target height less what that foot needs, at a fold. When even full fold falls short the
+        /// decision says so (<see cref="FoldDecision.Clear"/> false) and the caller writes no stance that frame: the
+        /// 5 cm is a rule, not a target, and a stance that would break it is not shown (owner review of Sprint 06).
+        /// </summary>
+        public static FoldDecision Resolve(Func<float, float> lowerAnkleOverRequirementAtFold)
+        {
+            float fold = Fold(lowerAnkleOverRequirementAtFold, 0f);
+            return new FoldDecision(fold, lowerAnkleOverRequirementAtFold(fold) >= -ClearanceTolerance);
+        }
+
+        /// <summary>
+        /// The lowest point of a complete foot as it is posed: its lowest bone (the ankle, or a toe bone below it; pass NaN
+        /// when the foot has no bones below the ankle) less the sole around the bones, never further below the ankle than
+        /// <see cref="MaxFootDrop"/>.
+        /// </summary>
+        public static float FootLowest(float ankleHeight, float lowestBoneHeight) =>
+            ankleHeight - FootDrop(float.IsNaN(lowestBoneHeight) ? -1f : Math.Max(0f, ankleHeight - lowestBoneHeight));
+
+        /// <summary>Whether a posed foot whose lowest point is at <paramref name="footLowest"/> is clear of the surface by the rule.</summary>
+        public static bool FootClear(float footLowest, float surfaceHeight) => footLowest - surfaceHeight >= MinFootClearance - ClearanceTolerance;
+
         /// <summary>
         /// The least fold (0 to 1) that brings the lower posed ankle up to <paramref name="requiredHeight"/>, given the
-        /// lower ankle's target height at a fold; 1 when even full fold falls short (a target, not a guarantee). Zero
+        /// lower ankle's target height at a fold; 1 when even full fold falls short (<see cref="Resolve"/> then reports
+        /// the clearance as not met, and no stance is written). Zero
         /// while the legs hang clear, which they do at every comfortable altitude: the required height is measured from the
         /// reference surface (<see cref="RequiredAnkleHeight"/>), not from the unit's own height, so the legs are drawn up
         /// only where the ground is actually close. (Sprint 03 kept the feet above the unit's own height, which folded the

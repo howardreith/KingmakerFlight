@@ -270,6 +270,13 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             Check("hover: back at 0.5 m after the 3 m clip", (string)highStage["descend"] == null && product.OwnedAltitude(flyer) == HoverAltitude, highStage);
 
+            // 4c. The clearance rule at its limit (owner review of Sprint 06). A test component lowers the pelvis after the
+            // animation, as an animation with low hips would. Lowered 0.6 m the legs must be drawn up and every complete foot
+            // stay 5 cm clear. Lowered 1.0 m no fold can keep the feet clear: the stance must write nothing (all six leg
+            // bones hold the animator's own rotations at the end of every frame, and the product says it withheld the
+            // stance on that frame). Released, the legs hang free again.
+            yield return HipsTooLow(flyer, liveLegs);
+
             // 5. Horizontal travel at 0.5 m: the legs hold the stance instead of walking.
             // Out 3 m and back to the qualified spot (run 20261206T193547Z: a 4 m leg ended under trees, which hid the
             // flyer in the later clips).
@@ -428,7 +435,7 @@ namespace KingmakerFlight.RuntimeHarness
             attackSummary["running_footTurnSpreadDegrees"] = running["footTurnSpreadDegrees"];
             attackSummary["running_samples"] = running["samples"];
             attackSummary["running_stanceHeldEveryFrame"] = runningTagged.Count > 0 && runningTagged.All(t => t.StanceHeld);
-            foreach (string k in new[] { "feetClearanceMin", "feetClearanceMax", "kneeBendMin", "kneeBendMax", "thighFromDownMax", "footBonesClearanceMin", "foldMax", "footForwardMax" }) attackSummary["running_" + k] = running[k];
+            foreach (string k in new[] { "feetClearanceMin", "feetClearanceMax", "kneeBendMin", "kneeBendMax", "thighFromDownMax", "footBonesClearanceMin", "completeFootClearanceMin", "withheldFrames", "foldMax", "footForwardMax" }) attackSummary["running_" + k] = running[k];
             attackSummary["ruleInitiatorAboveGroundAtEntry"] = rules.FirstOrDefault()?.InitiatorAboveGroundAtEntry;
             attackSummary["strikeFrame"] = credit.StrikeFrame;
             attackSummary["strikeSample"] = strike;
@@ -616,6 +623,115 @@ namespace KingmakerFlight.RuntimeHarness
                 .All(n => (long?)written[n]?["bytes"] > 0 && (int?)written[n]?["frames"] >= 5 && string.IsNullOrEmpty((string)written[n]?["failure"])
                     && (int?)written[n]?["frames"] == (int?)written[n]?["samples"] && (int?)written[n]?["visibleFrames"] == (int?)written[n]?["samples"]
                     && (int?)written[n]?["legsInCropFrames"] == (int?)written[n]?["samples"]), written);
+        }
+
+        private IEnumerator HipsTooLow(UnitEntityData flyer, Func<Transform[]> liveLegs)
+        {
+            var stage = new JObject { ["label"] = "hover-hips-low" };
+            stages.Add(stage);
+            Transform avatar = flyer.View.CharacterAvatar != null ? flyer.View.CharacterAvatar.transform : null;
+            Transform pelvis = Bone(avatar, "Pelvis");
+            var lowered = flyer.View.gameObject.AddComponent<HipsLowered>();
+            lowered.Pelvis = pelvis;
+            var recorder = flyer.View.gameObject.AddComponent<PreStanceRecorder>();
+            recorder.Resolve = liveLegs;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("removeHipsLowered", () =>
+            {
+                if (lowered != null) UnityEngine.Object.Destroy(lowered);
+                if (recorder != null) UnityEngine.Object.Destroy(recorder);
+            }));
+            Action<JObject> againstAnimator = x =>
+            {
+                Transform[] bones = liveLegs();
+                bool current = recorder != null && recorder.Frame == Time.frameCount && recorder.Seen != null && recorder.Bones != null
+                    && bones.All(b => b != null) && Enumerable.Range(0, bones.Length).All(k => bones[k] == recorder.Bones[k]);
+                x["animatorRecordCurrent"] = current;
+                x["legsMatchAnimator"] = current && Enumerable.Range(0, bones.Length).All(k => SameRotation(bones[k].localRotation, recorder.Seen[k]));
+                x["legsDifferFromAnimator"] = current && Enumerable.Range(0, bones.Length).All(k => !SameRotation(bones[k].localRotation, recorder.Seen[k]));
+                x["pelvisLowered"] = lowered != null ? lowered.Drop : 0f;
+            };
+            var drawnUp = new List<JObject>();
+            var withheld = new List<JObject>();
+            var released = new List<JObject>();
+            Func<List<JObject>, int, IEnumerator> take = (into, count) => SampleLegs(flyer, into, count, againstAnimator);
+
+            lowered.Drop = 0.6f;
+            yield return Seconds(0.8f); // the stance is on throughout; the fold follows the hips at once
+            yield return take(drawnUp, 12);
+            yield return Shot("pose-07-hips-lowered-legs-drawn-up");
+            lowered.Drop = 1.0f;
+            for (int i = 0; i < 3; i++) yield return null;
+            yield return take(withheld, 12);
+            yield return Shot("pose-08-hips-too-low-stance-withheld");
+            lowered.Drop = 0f;
+            UnityEngine.Object.Destroy(lowered);
+            yield return Seconds(0.8f); // the stance blends in again from the animated legs
+            yield return take(released, 8);
+            UnityEngine.Object.Destroy(recorder);
+            stage["drawnUp"] = Summary(drawnUp);
+            stage["withheld"] = Summary(withheld);
+            stage["released"] = Summary(released);
+            stage["drawnUpFrames"] = new JArray(drawnUp.Select(Brief));
+            stage["withheldFrames"] = new JArray(withheld.Select(Brief));
+            stage["statusWhileWithheld"] = withheld.Count > 0 ? withheld[withheld.Count - 1]["poseStatus"] : null;
+            Check("hover: with the hips lowered 0.6 m at 0.5 m (a test component moving the pelvis after the animation) the legs are drawn up, never into a seat, and every complete foot stays 5 cm clear of the surface on every frame",
+                pelvis != null && drawnUp.Count >= 10 && AppliedEveryFrame(drawnUp) && drawnUp.All(x => HangingOrDrawnUp(x) && F(x["fold"]) > 0f && F(x["fold"]) < 0.999f
+                    && F(x["completeFootClearance"]) >= FootClearMinimum - 0.005f && (bool?)x["legsDifferFromAnimator"] == true && (bool?)x["withheld"] != true), stage);
+            Check("hover: with the hips lowered 1.0 m no fold can keep the feet clear and the stance is withheld: nothing is written (all six leg bones hold the animator's own rotations at the end of every frame, and the product reports the stance withheld on that frame); released, the legs hang free again with nothing drawn up",
+                withheld.Count >= 10 && withheld.All(x => (bool?)x["withheld"] == true && (bool?)x["legsMatchAnimator"] == true && ((string)x["poseStatus"] ?? "").Contains("withheld:")
+                    && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.02f))
+                && released.Count >= 5 && AppliedEveryFrame(released) && released.All(x => Hanging(x) && F(x["fold"]) == 0f && (bool?)x["withheld"] != true), stage);
+        }
+
+        private static JObject Brief(JObject x) => new JObject
+        {
+            ["frame"] = x["frame"], ["fold"] = x["fold"], ["withheld"] = x["withheld"], ["legsMatchAnimator"] = x["legsMatchAnimator"], ["completeFootClearance"] = x["completeFootClearance"],
+            ["kneeBendMaxDegrees"] = x["kneeBendMaxDegrees"], ["thighFromDown"] = x["thighFromDown"], ["pelvisAboveEntity"] = x["pelvisAboveEntity"],
+        };
+
+        /// <summary>Leg samples at the end of consecutive frames, the camera kept on the unit, each annotated.</summary>
+        private IEnumerator SampleLegs(UnitEntityData unit, List<JObject> into, int count, Action<JObject> annotate = null)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(unit.Position);
+                yield return new WaitForEndOfFrame();
+                JObject x = LegSample(unit);
+                annotate?.Invoke(x);
+                into.Add(x);
+                yield return null;
+            }
+        }
+
+        /// <summary>
+        /// Test only: lowers the pelvis by <see cref="Drop"/> metres each frame after the animation and before the hover
+        /// stance (execution orders 31998, 31999 for the recorder, 32000 for the stance), as an animation with low hips
+        /// would. The animator's own value is put back when it did not rewrite the bone, so nothing accumulates.
+        /// </summary>
+        [DefaultExecutionOrder(31998)]
+        private sealed class HipsLowered : MonoBehaviour
+        {
+            public Transform Pelvis;
+            public float Drop;
+            private Vector3 written, animated;
+            private bool wrote;
+
+            private void LateUpdate()
+            {
+                if (Pelvis == null) return;
+                if (wrote && Pelvis.localPosition == written) Pelvis.localPosition = animated;
+                else animated = Pelvis.localPosition;
+                wrote = false;
+                if (!(Drop > 0f)) return;
+                Pelvis.position += Vector3.down * Drop;
+                written = Pelvis.localPosition;
+                wrote = true;
+            }
+
+            private void OnDestroy()
+            {
+                if (wrote && Pelvis != null && Pelvis.localPosition == written) Pelvis.localPosition = animated;
+            }
         }
 
         private JObject PoseState(UnitEntityData unit) => new JObject
@@ -989,6 +1105,11 @@ namespace KingmakerFlight.RuntimeHarness
                 s["feetBelowKnees"] = lf.position.y < lc.position.y && rf.position.y < rc.position.y;
                 s["footTrail"] = -Math.Min(Vector3.Dot(lf.position - lt.position, t.forward), Vector3.Dot(rf.position - rt.position, t.forward));
                 s["footBonesClearance"] = new[] { lf, rf }.SelectMany(f => f.GetComponentsInChildren<Transform>(true)).Min(b => b.position.y) - ground.Value;
+                // The complete feet (owner review of Sprint 06): each foot's lowest bone less the stance's own allowance for
+                // the sole around the bones. (Grounded, the lowest foot bone lies within a centimetre of the surface the unit
+                // stands on, so the allowance is on the safe side.) And whether the stance was withheld on this frame.
+                s["completeFootClearance"] = (float)s["footBonesClearance"] - SoleBelowBone;
+                s["withheld"] = ((string)s["poseStatus"] ?? "").Contains("withheldFrame=" + Time.frameCount + ";");
                 s["fold"] = StatusValue((string)s["poseStatus"], "fold=");
                 s["travelWeight"] = StatusValue((string)s["poseStatus"], "travel=");
                 // Each foot separately (Codex round 18: the combined measures let one planted foot hide a raised one).
@@ -1079,6 +1200,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["kneeBendMax"] = MaxOf(samples, "kneeBendMaxDegrees"), ["thighFromDownMax"] = MaxOf(samples, "thighFromDown"), ["shinFromDownMax"] = MaxOf(samples, "shinFromDown"),
                 ["footTrailMax"] = MaxOf(samples, "footTrail"), ["footBonesClearanceMin"] = MinOf(samples, "footBonesClearance"),
                 ["foldMax"] = MaxOf(samples, "fold"), ["travelWeightMax"] = MaxOf(samples, "travelWeight"),
+                ["completeFootClearanceMin"] = MinOf(samples, "completeFootClearance"), ["withheldFrames"] = samples.Count(x => (bool?)x["withheld"] == true),
                 ["entityAboveGroundMin"] = MinOf(samples, "entityAboveGround"), ["entityAboveGroundMax"] = MaxOf(samples, "entityAboveGround"),
                 ["viewEntityDeltaMax"] = MaxOf(samples, "viewEntityDelta"), ["footLocalSpread"] = spread,
                 ["pelvisAboveEntityMin"] = MinOf(samples, "pelvisAboveEntity"), ["pelvisAboveEntityMax"] = MaxOf(samples, "pelvisAboveEntity"),
