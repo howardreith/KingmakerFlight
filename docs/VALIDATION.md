@@ -265,6 +265,19 @@ identity, restoration) into the gate log.
     the committed order spends no more than its quote.
   - `s05-transition` additionally requires that the area unload removed the confirmation marker and destroyed every
     preview object: by the product's own reading inside the unload, and by looking for the object in the scene afterwards.
+- **`s06-exact-budget` (Sprint 06, owner review of PR C; run as `s06-exact-budget-open`):** a combined order approved
+  with exactly its displayed total either completes within that total or is refused before it starts. In native
+  turn-based combat on the flyer's turn, eight orders (a straight 3 m route and a 1 m height change each, aimed and
+  committed by the injected gesture) are each given exactly the displayed total of movement (to 0.2 mm, through the
+  engine's move cooldown). Three run as they come: each must arrive at its point and height with no more than the
+  displayed total charged. Four have their walk made to cost more than the previewed route: a test component, first
+  among the frame's updates, sets the turn's movement left to "total less route less 5 mm" on every frame from 0.3 m
+  before the point, so the walk has been charged 5 mm to 45 mm over its route at the arrival; each must complete its
+  height change, settled against the approval (`FlightApi.LastSettlement`), with exactly the displayed total charged.
+  One has its walk charged more than 5 cm over its route: its height change must be refused with that reason, the
+  height and the movement left unchanged by the refusal. The scenario is run three times on each stack for a
+  qualification. The offline regression is `AimPlanTests.AnApprovedOrderWhoseWalkCostsAFewMillimetresMoreStillCompletesWithinItsDisplayedTotal`
+  (run 20261210T025517Z as numbers).
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.

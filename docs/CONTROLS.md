@@ -114,8 +114,18 @@ not made, because its cost was shown for the height you started from.
 **Cost.** In turn-based combat the order costs the route's movement plus a metre for each metre of height. It is refused
 before anything happens unless the movement left covers all of it. For example, a 4 m route and a climb from 3 m to 5 m
 cost 6 m: with 5 m left it is refused, with 6 m it is made. The check runs again at the click, against the movement
-left at that moment. The quote is the most the order spends: the height change is charged in full and the walk as
-walked, which in tests came to a few centimetres to 0.2 m under the quote.
+left at that moment.
+
+The quote is the most the order spends, and an order that starts is finished. The game charges the walk as it was
+walked, which is not always the previewed route to the millimetre: in tests it was usually a few centimetres to 0.2 m
+less, and once 7 mm more. So the height change on arrival is settled against what was approved at the click, not
+against whatever the walk left:
+- the walk cost the previewed route or less: the height change is charged in full, and the order costs the quote or a
+  little less;
+- the walk was charged up to 5 cm more than the previewed route: that excess is not charged again. The height change is
+  made and the whole order costs exactly the quote;
+- the walk was charged more than 5 cm over its route (something else spent the character's movement on the way): that
+  is no longer the order that was approved. The height change is refused and the message says so.
 
 **Interruption.** If the move is interrupted on the way, the climb or descent on arrival is skipped and only the
 movement actually walked is spent.
