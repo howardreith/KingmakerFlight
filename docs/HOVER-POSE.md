@@ -26,8 +26,12 @@ included, at least 5 cm above it:
 - the 5 cm is a rule, not a target. When even that limit cannot keep both feet clear (hips within about half a metre of
   the surface), the stance writes nothing for that frame: the legs stay exactly as the animation has them, the pelvis is
   never moved to make room, and the stance blends in again once the hips are high enough. What is written is also
-  measured every frame, both complete feet (the ankle, every bone below it as it then is, and the sole): a written pose
-  that is not clear is undone before the frame is shown.
+  measured every frame, both complete feet (the ankle, every bone below it as it then is, however far below, and the
+  sole), with no tolerance: a written pose whose feet are not 5 cm clear is undone before the frame is shown. So that
+  rounding never decides it, the stance is solved for 5.5 cm. If the feet as written still measure short (toes the
+  animation moved, a bone the solve did not know), up to two more are tried in that frame: the full stance instead of
+  a blend, then a fold deeper by what was measured short. If none measures clear, nothing is written. A stance that
+  was withheld is not tried again for a quarter of a second, so the legs cannot flicker between the two.
 
 The stance blends in over 0.3 s from the first frame it can pose; after any release and rebuild during a flight, or when it is
 switched back on, it blends in again from the animated legs. It is defined against the character's own axes and bone lengths,
