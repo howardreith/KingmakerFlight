@@ -66,7 +66,16 @@ namespace KingmakerFlight.Native
             foreach (UnitEntityData unit in keyHints ? SelectedUnits() : new List<UnitEntityData>())
             {
                 float? altitude = FlightApi.OwnedAltitude(unit);
-                if (altitude.HasValue) lines.Add(unit.CharacterName + " flying at " + altitude.Value.ToString("0.0") + " m  (PgUp/PgDn altitude, End land)");
+                // The mouse gesture is named in the line of the character it would aim for, and while aiming the readout
+                // says how to finish or cancel. (These hints were drawn above the game's bar and lay across its
+                // turn-based movement and action bar: owner review of Sprint 06.)
+                if (altitude.HasValue) lines.Add(unit.CharacterName + " flying at " + altitude.Value.ToString("0.0") + " m  " + AimGesture.ReadoutKeys(FlightAim.AimsFor(unit)));
+            }
+
+            if (keyHints && FlightAim.Aiming)
+            {
+                lines.Add(AimGesture.Hint);
+                lines.Add(AimGesture.HintConfirm);
             }
 
             if (message != null && Time.realtimeSinceStartup < messageUntil) lines.Add(message);
@@ -79,9 +88,17 @@ namespace KingmakerFlight.Native
             string text = string.Join("\n", lines.ToArray());
             var style = new GUIStyle(GUI.skin.box) { fontSize = 15, wordWrap = false };
             Vector2 size = style.CalcSize(new GUIContent(text));
-            GUI.Box(new Rect(12f, 120f, size.x + 16f, size.y + 8f), text, style);
+            var box = new Rect(12f, 120f, size.x + 16f, size.y + 8f);
+            GUI.Box(box, text, style);
+            LastDrawnRect = new[] { box.x, box.y, box.width, box.height };
+            LastDrawnFrame = Time.frameCount;
             LastDrawnLines = lines.ToArray();
         }
+
+        /// <summary>Where the readout was last drawn (x, y, width, height in pixels from the top left) and on which frame.</summary>
+        internal static float[] LastDrawnRect { get; private set; }
+
+        internal static int LastDrawnFrame { get; private set; } = -1;
 
         /// <summary>The lines the readout drew most recently (diagnostics for native tests).</summary>
         internal static string[] LastDrawnLines { get; private set; } = new string[0];

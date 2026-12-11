@@ -69,8 +69,11 @@ namespace KingmakerFlight.Tests
             Assert.True(AimGesture.Hint.Contains("edge"), "the hint says how to keep going: " + AimGesture.Hint);
             // The gesture's key is Ctrl (the owner's change: Shift is the game's five-foot step and add-to-selection key).
             Assert.Equal("Ctrl", AimGesture.Modifier, "the key the hints name");
-            Assert.True(AimGesture.Hint.StartsWith("Hold Ctrl ") && AimGesture.Hint.Contains("Release Ctrl") && !AimGesture.Hint.Contains("Shift"), "the aiming hint names it: " + AimGesture.Hint);
-            Assert.Equal("Flight: hold Ctrl to aim a move and a height", AimGesture.SelectedHint, "and so does the line above the bar");
+            Assert.True(AimGesture.HintConfirm.Contains("Release Ctrl") && !(AimGesture.Hint + AimGesture.HintConfirm).Contains("Shift"), "the aiming hint names it: " + AimGesture.HintConfirm);
+            // The hints are lines of the altitude readout (second review round): the persistent one is short.
+            Assert.Equal("Ctrl + mouse to aim", AimGesture.SelectedHint, "the persistent hint");
+            Assert.Equal("(PgUp/PgDn altitude, End land, Ctrl + mouse to aim)", AimGesture.ReadoutKeys(true), "in the line of the character the gesture would aim for");
+            Assert.Equal("(PgUp/PgDn altitude, End land)", AimGesture.ReadoutKeys(false), "and not in any other character's line");
         }
 
         public static void ABusyCharacterIsRefusedInThePreviewAsAtTheClick()
@@ -287,6 +290,81 @@ namespace KingmakerFlight.Tests
             Assert.Null(AimRoute.Accept(true, path, LowerFloorNode, LowerFloorNode, 0f, Pinned, out List<RoutePoint> asFound), "without a flyer's point the path is kept as found");
             Assert.True(asFound[0].Z == 0.13f, "as before");
             Assert.True(pathLength > 0f, "the snapped path is shorter than the walk by the 13 cm");
+        }
+
+        // --- the click's approval (second review round) -----------------------------------------------------------------
+
+        public static void AHeightKeyWhileTheClickWaitsCancelsTheClickInsteadOfBeingUndone()
+        {
+            // The owner's review: flying at 1.5 m, a level move of 3 m is clicked (quoted 3 m); while the route is checked
+            // again Page Up takes the flyer to 2.5 m. Made from the situation as it then is, the order would be the move
+            // and a descent back to 1.5 m for 4 m: the newer instruction undone, and paid for.
+            AimQuote shown = AimPlan.Quote(1.5f, 1.5f, 3f, null, CombatMode.TurnBased, true, 9f);
+            Assert.True(shown.Allowed && shown.Sequence == AimSequence.MoveOnly, "the click approved a level move");
+            Assert.Near(3f, shown.CostMetres, "for 3 m");
+            AimApproval approval = AimApproval.Of(shown);
+            AimQuote afterPageUp = AimPlan.Quote(2.5f, 1.5f, 3f, null, CombatMode.TurnBased, true, 8f);
+            Assert.True(afterPageUp.Allowed && afterPageUp.Sequence == AimSequence.MoveThenDescend, "what the order would have become");
+            Assert.Near(4f, afterPageUp.CostMetres, "at 4 m");
+            string refusal = approval.Refusal(afterPageUp, 2.5f, true);
+            Assert.Equal(AimApproval.HeightChanged, refusal, "it is not carried out");
+            Assert.True(AimApproval.Cancels(refusal), "and the click is cancelled, not offered again");
+            // The height alone says it too, should the instruction have gone unseen.
+            Assert.Equal(AimApproval.HeightChanged, approval.Refusal(afterPageUp, 2.5f, false), "a height that is not the approved one cancels");
+            // Up and down again before the route came back: the same height, the same quote, but a newer instruction.
+            Assert.Equal(AimApproval.HeightChanged, approval.Refusal(shown, 1.5f, true), "away and back is still a newer instruction");
+            Assert.Null(approval.Refusal(shown, 1.5f, false), "untouched, the approved order goes ahead");
+        }
+
+        public static void TheClickApprovesOneSequenceAndItsCostAsAMaximum()
+        {
+            AimQuote shown = AimPlan.Quote(1.5f, 2.5f, 3f, null, CombatMode.TurnBased, true, 9f);
+            AimApproval approval = AimApproval.Of(shown);
+            Assert.Null(approval.Refusal(AimPlan.Quote(1.5f, 2.5f, 2.95f, null, CombatMode.TurnBased, true, 9f), 1.5f, false), "a cost that fell is still the approved order");
+            Assert.Null(approval.Refusal(AimPlan.Quote(1.5f, 2.5f, 3f + AimApproval.CostRounding / 2f, null, CombatMode.TurnBased, true, 9f), 1.5f, false), "arithmetic is not a change");
+            string dearer = approval.Refusal(AimPlan.Quote(1.5f, 2.5f, 3.09f, null, CombatMode.TurnBased, true, 9f), 1.5f, false);
+            Assert.True(dearer != null && dearer.Contains("cost more than was shown") && !AimApproval.Cancels(dearer), "a cost that rose needs approval again: " + dearer);
+            Assert.Equal(AimApproval.OrderChanged, approval.Refusal(AimPlan.Quote(1.5f, 3.5f, 3f, null, CombatMode.TurnBased, true, 9f), 1.5f, false), "another target is another order");
+            // Approved free out of combat, charged now (combat began): not the order that was shown.
+            AimApproval free = AimApproval.Of(AimPlan.Quote(1.5f, 1.5f, 3f, null, CombatMode.OutOfCombat, false, 0f));
+            Assert.Equal(AimApproval.OrderChanged, free.Refusal(AimPlan.Quote(1.5f, 1.5f, 3f, null, CombatMode.TurnBased, true, 9f), 1.5f, false), "a free order that would now be charged is not carried out unasked");
+        }
+
+        public static void AFlyerThatDriftedNineCentimetresIsQuotedFromWhereItIsAndNeedsApprovalAgain()
+        {
+            // The review's counterexample: one straight piece of 3 m and a metre's climb, approved with exactly 4 m left.
+            // The flyer then stands 9 cm farther from the destination (inside the 10 cm the click's position check
+            // allows). Walked from there the route is 3.09 m: more than the 5 cm a single piece is settled for, so with
+            // the old route length kept the climb would be lost after the move.
+            var route = new List<RoutePoint> { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 3f) };
+            Assert.Near(3f, AimRoute.Length(route), "as approved");
+            AimQuote shown = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 4f);
+            Assert.True(shown.Allowed, "exactly affordable");
+            AimApproval approval = AimApproval.Of(shown);
+            AimRoute.StartAt(route, new RoutePoint(0f, 7f, -0.09f));
+            Assert.Near(3.09f, AimRoute.Length(route), "the first piece is measured from the flyer as it stands");
+            Assert.Equal(0f, route[0].Y, "the route's own height on the navmesh is kept");
+            AimQuote now = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 4f);
+            Assert.True(!now.Allowed && now.Refusal.Contains("not enough movement left"), "with exactly the quote left the order is refused before anything moves: " + now.Refusal);
+            // With movement to spare it is still not the cost that was approved.
+            AimQuote spare = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 9f);
+            string refusal = approval.Refusal(spare, 1.5f, false);
+            Assert.True(spare.Allowed && refusal != null && refusal.Contains("13.4 ft") && refusal.Contains("shown 13.1 ft"), "and needs approval again at its new cost: " + refusal);
+            // Drifted towards the destination the order costs less and goes ahead, settled against what it now is.
+            AimRoute.StartAt(route, new RoutePoint(0f, 0f, 0.09f));
+            AimQuote nearer = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 4f);
+            Assert.Null(approval.Refusal(nearer, 1.5f, false), "a nearer start is within the approval");
+            Assert.Near(2.91f, nearer.RouteMetres, "and the reservation is made for the route that is walked");
+        }
+
+        public static void AHeightCommandDuringTheWalkCancelsTheHeightChangeOnArrivalEvenWhenUndone()
+        {
+            Assert.Null(AimPlan.ArrivalHeightRefusal(1.5f, 1.5f, false), "untouched: the approved change is made");
+            Assert.Equal("the character's height was changed since the order", AimPlan.ArrivalHeightRefusal(2.5f, 1.5f, true), "a climb on the way stands");
+            // Page Up and Page Down during the walk: the same height on arrival, but the newer instruction was to be there.
+            Assert.Equal("the character's height was changed since the order", AimPlan.ArrivalHeightRefusal(1.5f, 1.5f, true), "away and back is still newer");
+            Assert.Equal("the character's height was changed since the order", AimPlan.ArrivalHeightRefusal(null, 1.5f, false), "no longer airborne");
+            Assert.Equal("the character's height was changed since the order", AimPlan.ArrivalHeightRefusal(2.5f, 1.5f, false), "another height, however it came about");
         }
 
         public static void WithoutTheApprovalTheSameArrivalIsRefusedAfterTheMove()

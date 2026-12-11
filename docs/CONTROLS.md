@@ -108,17 +108,32 @@ Leaving the area, or anything that lands the character (a real-time fight starti
 at that moment too. Nothing of it carries over into the next area or goes on after the landing.
 
 **Changing height on the way.** If you change the character's height yourself while it is flying to the point (Page Up
-or Page Down, the panel, the Wings icon), that height stands. The climb or descent that was to follow on arrival is
-not made, because its cost was shown for the height you started from.
+or Page Down, the panel, the Wings icon), that is the newer instruction about height. The climb or descent that was to
+follow on arrival is not made, also if a second key has brought the character back to the height it started from; the
+order's marker, which stood at the old target height, goes at once, and the move itself goes on.
+
+**What a click approves.** The click approves the order on the label: from the height the character has, those legs,
+at that cost. The game then checks the route once more, which can take a moment (at most a second and a half). In that
+moment:
+- a height command (a key, the panel, the Wings icon) cancels the click. The order is not made from the new height: it
+  would, for example, move and then descend back to the old height, undoing what you just asked and charging for it;
+- if the character has shifted a little (up to 10 cm; farther and you are asked to aim again), the route's first piece
+  is measured again from where it stands. A cost that fell, or stayed, is the approved order. A cost that rose (by more
+  than a millimetre) is not carried out unasked: the click is refused, the label shows the new cost, and a second click
+  approves it;
+- the pointer is the game's again as soon as the mouse button and Ctrl are both up. A click you make then (a move, an
+  attack, a five-foot step) is the game's, and if it orders the character anything, that order replaces the waiting
+  flight order.
 
 **Cost.** In turn-based combat the order costs the route's movement plus a metre for each metre of height. It is refused
 before anything happens unless the movement left covers all of it. For example, a 4 m route and a climb from 3 m to 5 m
 cost 6 m: with 5 m left it is refused, with 6 m it is made. The check runs again at the click, against the movement
 left at that moment.
 
-The quote is the most the order spends, and an order that starts is finished. The route shown and charged is
-measured from where the character is. The game charges the walk as it was walked, which is not the shown length to the
-millimetre: on a route of one straight piece it was between 5 cm less and 1.4 cm more in tests, and a route of several
+The quote is the most the order spends on its own account, and an order that starts is finished, with the two exceptions
+at the end of this list: movement spent by something else on the way, and a change of speed on the way. The route
+shown and charged is measured from where the character is, also at the moment the order is sent off. The game charges
+the walk as it was walked, which is not the shown length to the millimetre: on a route of one straight piece it was between 5 cm less and 1.4 cm more in tests, and a route of several
 pieces costs a little more at each new start (about 8 cm more on six pieces). So the height change on arrival is settled
 against what was approved at the click, not against whatever the walk left:
 - the walk cost the shown route or less: the height change is charged in full, and the order costs the quote or a
@@ -138,11 +153,14 @@ a new order does.
 movement actually walked is spent.
 
 **The game's own clicks.** While Ctrl is held with a flying character selected, the game's world clicks stand aside, so
-the click that flies never also issues a ground order. Ground level is not a target: land with the Wings icon, the
-panel or End.
+the click that flies never also issues a ground order; the confirming click is Flight's until its button comes up.
+With the button and Ctrl both up, clicks are the game's again, also while a flight order's route is still being
+checked. Ground level is not a target: land with the Wings icon, the panel or End.
 
-**Hints.** A one-line hint names the gesture while aiming. When a flying character is selected, "Flight: hold Ctrl to
-aim a move and a height" appears above the bar.
+**Hints.** The hints are lines of the altitude readout in the screen's upper left, never over the game's bars. A flying
+character's line there ends "(PgUp/PgDn altitude, End land, Ctrl + mouse to aim)" for the character the gesture would
+aim for. While aiming, two lines are added: how to set the height, and "Click to fly · Release Ctrl or press Esc to
+cancel".
 
 **Only in ordinary play.** The gesture works in normal play and while paused, like the keys and the panel. Opening the
 inventory or another full-screen window, the menu, a dialogue or a cutscene clears the preview and cancels a click that

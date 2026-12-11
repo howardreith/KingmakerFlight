@@ -30,7 +30,11 @@ namespace KingmakerFlight.Native
     /// <para>
     /// While Ctrl is held with such a flyer selected, and until a confirm click's button comes up, the game's pointer
     /// controller does not tick, so neither the confirm click nor any other world click issues a ground order (decided in
-    /// the pointer's own tick, so a Ctrl and click in the same frame are Flight's too). The order is executed as the
+    /// the pointer's own tick, so a Ctrl and click in the same frame are Flight's too). Once the button and Ctrl are both
+    /// up the pointer is the game's again, also while the click still waits for its route to be checked: the next
+    /// click is the game's, and if it orders the character anything, that order replaces the waiting one. The click
+    /// approves one order (<see cref="AimApproval"/>): a height command given before it is dispatched cancels it, and a
+    /// cost that rose meanwhile needs the player's approval again. The order is executed as the
     /// preview says: a climb first then the move along that same route (a native move order on the forced route, issued on
     /// a later frame once the climb has settled), or the move then the descent, or the height change alone above the flyer's
     /// ground point. Every height change is FlightApi.ExecuteTo, the panel's command path, and the move is native, so in
@@ -278,7 +282,7 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>
-        /// Whether Flight holds the pointer now: an aim in progress, a confirm click whose button is still down, or Ctrl held
+        /// Whether Flight holds the pointer now: an aim being shaped, a confirm click whose button is still down, or Ctrl held
         /// (this frame's input) with an eligible flyer selected, decided here so a click in the same frame is Flight's.
         /// </summary>
         internal static bool Capturing
@@ -289,7 +293,11 @@ namespace KingmakerFlight.Native
                 // everything else needs ordinary play (never dialogue, a full-screen window, the menu or a cutscene).
                 if (holdUntilRelease) return true;
                 if (!FlightInput.InOrdinaryPlay()) return false;
-                if (aim != null) return true;
+                // An aim being shaped is Flight's. A click waiting for its route check is not, by itself: with its
+                // button up and Ctrl up the pointer is the game's again (it used to be held for the whole check, up to
+                // 1.5 s, and a five-foot step or an ordinary click made then was lost: owner review of Sprint 06). The
+                // search goes on without the pointer; what the game is then asked ends the waiting order (NoteForeign).
+                if (aim != null && !aim.CommitRequested) return true;
                 if (!Ready || !FlightApi.Active || GamepadMode()) return false;
                 AimInput input = Peek();
                 if (!input.ModifierHeld) return false;
@@ -395,6 +403,12 @@ namespace KingmakerFlight.Native
 
             /// <summary>Set when something else was asked of the character while the click waited for its route.</summary>
             public string Superseded;
+
+            /// <summary>What the click approved: the order is dispatched as this, or not at all (AimApproval).</summary>
+            public AimApproval? Approval;
+
+            /// <summary>A height command was given to the character since the click (it cancels the click).</summary>
+            public bool HeightInstructed;
             public Vector3 ShownFrom;
 
             /// <summary>
@@ -517,6 +531,16 @@ namespace KingmakerFlight.Native
                 // refuses the order (the pointer is never held by a search alone).
                 if (input.CancelPressed) { admitted = false; Clear("flight order cancelled"); return; }
                 if (!PointerModeDefault()) { admitted = false; Clear("flight order cancelled: ability targeting started"); return; }
+                if (aim.HeightInstructed)
+                {
+                    // A height key, the panel or the Wings icon since the click: that instruction stands, and the order
+                    // approved from the earlier height is not carried out (it would undo it, at a cost: AimApproval).
+                    LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|flight order cancelled: " + AimApproval.HeightChanged + ".";
+                    admitted = false;
+                    Clear("flight order cancelled: " + AimApproval.HeightChanged);
+                    return;
+                }
+
                 if (aim.Superseded != null)
                 {
                     // The game's Stop or Hold, or another order, came while the click waited: the click is not carried out.
@@ -564,8 +588,11 @@ namespace KingmakerFlight.Native
                     return;
                 }
 
+                // The approved route, walked from where the flyer is at this moment: its first piece is measured again
+                // (the flyer may stand up to those 10 cm from where the route was found), and the order goes ahead only
+                // if it is still the order the click approved (Commit).
                 aim.Route = aim.ShownRoute;
-                aim.RouteMetres = Length(aim.Route);
+                FollowFlyer(aim);
                 Commit();
                 return;
             }
@@ -581,6 +608,8 @@ namespace KingmakerFlight.Native
             aim.LastPointerY = input.Pointer.y;
             aim.Target = AimGesture.TargetHeight(aim.StartHeight, aim.Offset, Main.Limits);
             if (!aim.VerticalOnly && !aim.Waiting && (aim.Unit.Position - aim.RouteFrom).To2D().magnitude > 0.1f) RequestRoute(); // the flyer moved: the route is redone
+            // Within those 10 cm the route found is kept, but it is shown, measured and quoted from where the flyer is now.
+            FollowFlyer(aim);
             aim.Quote = Quote(from);
             Draw();
             if (input.ConfirmPressed)
@@ -588,6 +617,9 @@ namespace KingmakerFlight.Native
                 // A click on the interface is the interface's: the aim ignores it.
                 if (input.OverUi) return;
                 holdUntilRelease = true;
+                // What this click approves: the quote on the label now, from the height the flyer has now.
+                aim.Approval = AimApproval.Of(aim.Quote);
+                aim.HeightInstructed = false;
                 if (aim.VerticalOnly || !aim.Quote.Allowed || aim.Route == null)
                 {
                     Commit();
@@ -815,11 +847,79 @@ namespace KingmakerFlight.Native
             return worst;
         }
 
-        private static float Length(List<Vector3> points)
+        private static float Length(List<Vector3> points) => AimRoute.Length(Points(points));
+
+        private static List<RoutePoint> Points(List<Vector3> points)
         {
-            float metres = 0f;
-            for (int i = 1; i < points.Count; i++) metres += (points[i] - points[i - 1]).To2D().magnitude;
-            return metres;
+            var list = new List<RoutePoint>(points.Count);
+            foreach (Vector3 point in points) list.Add(new RoutePoint(point.x, point.y, point.z));
+            return list;
+        }
+
+        // The aim's route begins where the flyer is now (AimRoute.StartAt), and is that long. The route is walked from the
+        // flyer's position at dispatch, so a route kept from a few centimetres away was quoted that much short or long
+        // (owner review of Sprint 06: 9 cm on one straight piece is more than the 5 cm its settlement allows).
+        private static void FollowFlyer(AimState state)
+        {
+            if (state.VerticalOnly || state.Route == null || state.Route.Count < 2) return;
+            List<RoutePoint> points = Points(state.Route);
+            Vector3 at = state.Unit.Position;
+            AimRoute.StartAt(points, new RoutePoint(at.x, at.y, at.z));
+            state.Route[0] = new Vector3(points[0].X, points[0].Y, points[0].Z);
+            state.RouteMetres = AimRoute.Length(points);
+        }
+
+        // --- a height command from anywhere else ----------------------------------------------------------------------
+
+        // Above zero while the aim itself issues a height change (its own legs are not a newer instruction).
+        private static int ownHeightCommands;
+
+        private static ControlResult OwnExecuteTo(UnitEntityData unit, float? target, float? plannedFrom, OrderReservation reservation = null)
+        {
+            ownHeightCommands++;
+            try { return FlightApi.ExecuteTo(unit, target, plannedFrom, reservation); }
+            finally { ownHeightCommands--; }
+        }
+
+        /// <summary>Orders whose click or whose height change on arrival was ended by a newer height command, since load.</summary>
+        public static int HeightSupersessions { get; private set; }
+
+        /// <summary>
+        /// A height command for the character was carried out by a key, the panel, the Wings icon or the API (not by an
+        /// aimed order's own leg). It is the newer instruction about height:
+        /// a click waiting for its route is cancelled; an aim still being shaped starts again from the new height (its
+        /// target was counted from the old one); the height change a running order would make on arrival is not made
+        /// (the move goes on), and its confirmation marker, which stands at the old target height, is removed.
+        /// </summary>
+        internal static void HeightInstructed(UnitEntityData unit)
+        {
+            if (unit == null || ownHeightCommands > 0) return;
+            AimState state = aim;
+            if (state != null && ReferenceEquals(state.Unit, unit))
+            {
+                if (state.CommitRequested)
+                {
+                    if (!state.HeightInstructed) HeightSupersessions++;
+                    state.HeightInstructed = true;
+                }
+                else
+                {
+                    float height = FlightApi.OwnedAltitude(unit) ?? state.StartHeight;
+                    state.StartHeight = height;
+                    state.Offset = 0f;
+                    state.Target = height;
+                    state.Approval = null;
+                }
+            }
+
+            if (legs.TryGetValue(unit.UniqueId, out PendingLeg pending) && !pending.HeightInstructed)
+            {
+                pending.HeightInstructed = true;
+                bool changeToCome = pending.Sequence == "MoveThenClimb" || pending.Sequence == "MoveThenDescend";
+                if (changeToCome) HeightSupersessions++;
+            }
+
+            if (orderMarker != null && ReferenceEquals(orderMarker.Unit, unit)) ClearOrderMarker("a newer height command");
         }
 
         /// <summary>The turn's movement left and the unit's speed as the latest quote read them (see <see cref="Quote"/>).</summary>
@@ -893,6 +993,9 @@ namespace KingmakerFlight.Native
             /// <summary>The owned height the later leg was approved at: the height change on arrival starts from it or is not made.</summary>
             public float? HeightAtOrder;
 
+            /// <summary>A height command was given to the character since the order (the change on arrival is then not made).</summary>
+            public bool HeightInstructed;
+
             /// <summary>
             /// The movement the whole order was approved for (turn-based combat, the flyer's own turn; null otherwise): the
             /// height change on arrival is settled against it (OrderReservation).
@@ -954,10 +1057,22 @@ namespace KingmakerFlight.Native
             // height, the source, the turn and the movement left (the quote is recomputed now).
             AimQuote quote = from.HasValue ? Quote(from.Value) : AimPlan.Quote(0f, state.Target, 0f, null, FlightInput.CurrentCombatMode(), false, 0f, "the character is not airborne");
             state.Quote = quote;
-            if (!quote.Allowed || legs.ContainsKey(unit.UniqueId) || !FlightInput.InOrdinaryPlay())
+            // The order as it would be made now must be the one the click approved: from the same height with no height
+            // command since, the same legs, and no dearer than the label said (AimApproval).
+            string changed = quote.Allowed && state.Approval.HasValue ? state.Approval.Value.Refusal(quote, from, state.HeightInstructed) : null;
+            state.Approval = null; // one click, one decision: whatever follows needs a new click
+            if (changed != null && AimApproval.Cancels(changed))
+            {
+                HeightSupersessions++;
+                LastOrder = unit.CharacterName + "|" + quote.Sequence + "|flight order cancelled: " + changed + ".";
+                Clear("flight order cancelled: " + changed);
+                return;
+            }
+
+            if (changed != null || !quote.Allowed || legs.ContainsKey(unit.UniqueId) || !FlightInput.InOrdinaryPlay())
             {
                 OrdersRefused++;
-                string reason = !quote.Allowed ? quote.Refusal : legs.ContainsKey(unit.UniqueId) ? AimPlan.Busy : "the game left ordinary play";
+                string reason = changed ?? (!quote.Allowed ? quote.Refusal : legs.ContainsKey(unit.UniqueId) ? AimPlan.Busy : "the game left ordinary play");
                 string refused = unit.CharacterName + ": cannot fly there: " + reason + ".";
                 LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + refused;
                 FlightInput.ShowMessage(refused);
@@ -973,11 +1088,11 @@ namespace KingmakerFlight.Native
             switch (quote.Sequence)
             {
                 case AimSequence.VerticalOnly:
-                    outcome = FlightInput.Describe(FlightApi.ExecuteTo(unit, target, from));
+                    outcome = FlightInput.Describe(OwnExecuteTo(unit, target, from));
                     break;
                 case AimSequence.ClimbThenMove:
                 {
-                    ControlResult climb = FlightApi.ExecuteTo(unit, target, from);
+                    ControlResult climb = OwnExecuteTo(unit, target, from);
                     outcome = FlightInput.Describe(climb);
                     if (climb.Accepted)
                     {
@@ -1332,14 +1447,16 @@ namespace KingmakerFlight.Native
             }
 
             // The height change was quoted from the height the order was given at. A height command since then (a key, the
-            // panel, the Wings icon) is a newer instruction about height: the change on arrival is not made, at any cost.
-            if (!at.HasValue || !pending.HeightAtOrder.HasValue || Math.Abs(at.Value - pending.HeightAtOrder.Value) > 0.001f)
+            // panel, the Wings icon) is a newer instruction about height: the change on arrival is not made, at any cost,
+            // also when a second command has brought the character back to the height it had (AimPlan).
+            string heightChanged = AimPlan.ArrivalHeightRefusal(at, pending.HeightAtOrder, pending.HeightInstructed);
+            if (heightChanged != null)
             {
-                Report(pending.Unit, pending.Sequence, "the character's height was changed since the order; " + Rest(pending) + ".");
+                Report(pending.Unit, pending.Sequence, heightChanged + "; " + Rest(pending) + ".");
                 return false;
             }
 
-            ControlResult result = FlightApi.ExecuteTo(pending.Unit, pending.Target, at, pending.Reservation);
+            ControlResult result = OwnExecuteTo(pending.Unit, pending.Target, at, pending.Reservation);
             Report(pending.Unit, pending.Sequence, FlightInput.Describe(result));
             return false;
         }
@@ -1719,35 +1836,26 @@ namespace KingmakerFlight.Native
         /// <summary>Whether the preview is drawn now (its lines active), for native tests.</summary>
         public static bool PreviewDrawn => previewRoot != null && previewMarker != null && previewMarker.Shown && aim != null;
 
-        private static GUIStyle labelStyle, hintStyle;
+        private static GUIStyle labelStyle;
 
-        /// <summary>The endpoint label and the one-line hint (IMGUI).</summary>
+        /// <summary>
+        /// Whether the gesture aims, or would aim, for this character: the readout names the gesture in that character's
+        /// line. The hints are the readout's (FlightInput.Draw), in the screen's upper left; nothing of Flight's is
+        /// drawn over the game's bar.
+        /// </summary>
+        internal static bool AimsFor(UnitEntityData unit) =>
+            unit != null && Ready && FlightApi.Active && !GamepadMode() && ReferenceEquals(aim != null ? aim.Unit : Flyer(), unit);
+
+        /// <summary>Whether an aim is being shaped or its click is waiting (the readout then shows how to finish or cancel it).</summary>
+        internal static bool Aiming => aim != null;
+
+        /// <summary>The endpoint label (IMGUI).</summary>
         internal static void DrawGui()
         {
-            if (hintStyle == null)
-            {
-                hintStyle = new GUIStyle(GUI.skin.box) { fontSize = 14, alignment = TextAnchor.MiddleCenter, wordWrap = false };
-                hintStyle.normal.textColor = Color.white;
-                labelStyle = new GUIStyle(GUI.skin.box) { fontSize = 15, alignment = TextAnchor.MiddleCenter, wordWrap = false };
-            }
-
+            if (labelStyle == null) labelStyle = new GUIStyle(GUI.skin.box) { fontSize = 15, alignment = TextAnchor.MiddleCenter, wordWrap = false };
             if (!FlightInput.InOrdinaryPlay()) return;
             AimState state = aim;
-            if (state == null)
-            {
-                if (Ready && !GamepadMode() && Flyer() != null)
-                {
-                    var hint = new GUIContent(AimGesture.SelectedHint);
-                    Vector2 size = hintStyle.CalcSize(hint);
-                    GUI.Box(new Rect((Screen.width - size.x) / 2f - 8f, Screen.height - 218f, size.x + 16f, size.y + 6f), hint, hintStyle);
-                }
-
-                return;
-            }
-
-            var line = new GUIContent(AimGesture.Hint);
-            Vector2 lineSize = hintStyle.CalcSize(line);
-            GUI.Box(new Rect((Screen.width - lineSize.x) / 2f - 8f, Screen.height - 218f, lineSize.x + 16f, lineSize.y + 6f), line, hintStyle);
+            if (state == null) return;
             Camera camera = Camera.main;
             if (camera == null) return;
             Vector3 screen = camera.WorldToScreenPoint(state.Ground + Vector3.up * (state.Target + 0.4f));

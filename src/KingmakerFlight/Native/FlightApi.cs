@@ -328,6 +328,14 @@ namespace KingmakerFlight.Native
         /// </summary>
         public static int AimForeignListCalls => FlightAim.ForeignListCalls;
 
+        /// <summary>Aimed orders whose click, or whose height change on arrival, was ended by a newer height command.</summary>
+        public static int AimHeightSupersessions => FlightAim.HeightSupersessions;
+
+        /// <summary>Where the altitude readout was last drawn (x, y, width, height from the top left) and on which frame.</summary>
+        public static float[] ReadoutRect => FlightInput.LastDrawnRect;
+
+        public static int ReadoutFrame => FlightInput.LastDrawnFrame;
+
         /// <summary>Two-point segments ordered since load.</summary>
         public static int AimSegmentsIssued => FlightAim.SegmentsIssued;
 
@@ -588,9 +596,14 @@ namespace KingmakerFlight.Native
         public static int CarrierStoresWithheld => Controller?.CarrierStoresWithheld ?? 0;
 
         public static string TrySetAltitude(UnitEntityData unit, float altitude) =>
-            Guarded(() => CheckSourcesThen() ?? (!Active ? "flight is disabled" : unit == null ? "no unit"
-                : CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude - (Controller.OwnedAltitude(unit.UniqueId) ?? altitude),
-                    () => Controller.TrySetAltitude(Find(unit), altitude), out float _)));
+            Guarded(() =>
+            {
+                string refusal = CheckSourcesThen() ?? (!Active ? "flight is disabled" : unit == null ? "no unit"
+                    : CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude - (Controller.OwnedAltitude(unit.UniqueId) ?? altitude),
+                        () => Controller.TrySetAltitude(Find(unit), altitude), out float _));
+                if (refusal == null) FlightAim.HeightInstructed(unit);
+                return refusal;
+            });
 
         /// <summary>True when the landing completed now; false if the unit was not airborne or the landing is pending.</summary>
         public static bool Land(UnitEntityData unit) => Guarded(() =>
@@ -715,6 +728,9 @@ namespace KingmakerFlight.Native
                     if (!Active || !ReferenceEquals(controls, Controls)) return new ControlResult(action, "flight was disabled while the command was prepared", null);
                     ControlResult result = run(controls, unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), context);
                     if (!result.Accepted) LogNoSource(unit, result.Refusal);
+                    // A height command that was carried out is the newest instruction about the character's height: an
+                    // aimed order approved before it does not undo it (FlightAim ignores its own orders' legs).
+                    else FlightAim.HeightInstructed(unit);
                     return result;
                 }
                 finally
