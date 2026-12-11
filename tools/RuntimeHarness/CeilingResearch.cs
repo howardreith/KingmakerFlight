@@ -252,7 +252,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>
         /// A still that is missing, empty or not a structurally complete PNG, by name: the signature, then chunks whose
-        /// lengths fit and whose CRCs match, IHDR first, IEND last with nothing after it, and at least one IDAT.
+        /// lengths fit and whose CRCs match, a plausible IHDR first, IEND last with nothing after it, and non-empty image data.
+        /// The offline validator (validate_points.py) also inflates the data and recomputes each game still's darkness.
         /// </summary>
         private JArray BadStills()
         {
@@ -292,7 +293,7 @@ namespace KingmakerFlight.RuntimeHarness
                               || (b[i + 8] | b[i + 9] | b[i + 10] | b[i + 11]) == 0 || (b[i + 12] | b[i + 13] | b[i + 14] | b[i + 15]) == 0))
                     return "unexpected IHDR";
                 first = false;
-                if (kind == "IDAT") idat++;
+                if (kind == "IDAT") idat += (int)n;   // bytes of image data: an empty IDAT is not image data
                 i += 12 + (int)n;
                 if (kind == "IEND") return i == b.Length && idat > 0 ? null : "no image data, or bytes after IEND";
             }

@@ -21,7 +21,7 @@ from collections import Counter, defaultdict
 
 sys.dont_write_bytecode = True  # keep the repository free of __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with -I: the shared module sits beside this script
-from r01common import classify_name, fail_if, floor_source, load_json, survey_areas  # noqa: E402
+from r01common import classify_name, fail_if, grid_floor_sources, load_json, survey_areas  # noqa: E402
 
 BAND = 12.0
 
@@ -47,13 +47,11 @@ def main(run, out_dir):
             problems.append("%s: %d grid rows, %s recorded" % (area, len(grid), a.get("gridSamples")))
         has_dormant = len(d.get("gridColumns", "").split(",")) >= 16
         try:
-            sources = [floor_source(r, d.get("gridColumns")) for r in grid]
+            sources = grid_floor_sources(a, d)
         except ValueError as e:
             problems.append("%s: %s" % (area, e))
             continue
-        recorded_source = len(d.get("gridColumns", "").split(",")) >= 17
-        if recorded_source and d.get("floorFromNavmesh") != sources.count("nav"):
-            problems.append("%s: %d navmesh-floor rows, record says %s" % (area, sources.count("nav"), d.get("floorFromNavmesh")))
+        recorded_source = "floorSource" in d.get("gridColumns", "").split(",")
         indoor = {l["part"]: l.get("indoor") for l in d.get("localMapAreas", [])}
         lmas = {l["part"]: l for l in d.get("localMapAreas", [])}
 

@@ -489,7 +489,7 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    trusting the run's summary; a summary that disagrees with the pixels fails. P's stills are therefore now refused as
    systematically dark (26 of 33 recomputed, as `still-visibility-first-run.txt` measured), while its numerical evidence
    stays complete; P′'s 2 dark stills are listed. The failed verdicts recorded above are unchanged.
-6. *Self-test.* 44 cases (38 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
+6. *Self-test.* 51 cases (45 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
    removed with its grid intersections kept, a dormant file for another area, a changed cell count, a cell moved between
    objects, a flat class forged in `worldY` only; a recorded floor-source count that disagrees, a row without it, a
    fallback claimed where the floor differs from the navmesh; a missing reload render height, hollow reload offsets and
@@ -507,7 +507,13 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    column by its scene objects), a run that records the dormant column must have it for every point, the PNG header's
    compression, filter and interlace methods are checked, a harness darkness record must cover every game still and list
    exactly the stills the pixels show dark, the dormant tables check the recorded fallback count, and the Vordakai L1
-   and floor wording is corrected. Self-test: 44 cases.
+   and floor wording is corrected. After the second confirmation pass (`codex-review-r3-confirm2.md`): every point
+   (and its reload) must record every field the other points of its run record, including the raw ray lists; the
+   downward list must meet the floor and the first surface above it and the upward list both probes' hits (true of all
+   66 measurements in P and P′); the dormant column must be complete and its counts consistent; a current-format
+   darkness record must carry every still's value, its dark list must match those values, and a still the pixels show
+   dark must be listed; the navmesh-fallback count must agree across rows, survey file and runtime record; the native
+   PNG check requires non-empty image data. Self-test: 51 cases.
 
 **Revisions.**
 - Baseline `8954315856c8cd67a7ffeef1c8cc4872a1e0bf5a`.
@@ -613,6 +619,11 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
   still partial. Its new gaps (a removed *first* dormant column and a moved reload render-down passed; a PNG with an invalid
   compression method passed; an incomplete harness darkness record was taken as agreement; the dormant tables did not
   check the recorded fallback count; two wording slips) are closed as listed in revision 3 item 7.
+- A second confirmation pass on `0a6ce1c` ([`codex-review-r3-confirm2.md`](../evidence/r01/codex-review-r3-confirm2.md))
+  reran the self-test (44/44) and judged corrections 1 and 3 resolved and 2, 4 and 5 partial: emptied or deleted
+  downward ray lists and an empty dormant column passed; a fallback count that disagreed only with the runtime record
+  passed; a current-format darkness record without its values, or one omitting OS2 (0.236), passed; the native PNG check
+  accepted an empty IDAT. All are closed as listed in revision 3 item 7.
 
 **Lab state.** After each run the Flight lock and the neutral reservation were released, copy Mods were empty and loader
 settings restored. Other worktrees and sprint branches are untouched.

@@ -158,15 +158,20 @@ def main(points_run, survey_run):
         fallbacks), 'mask' elsewhere, with the per-area count recorded. A defect then damages one area's copy."""
         def m(d, tmp):
             for a in r01(d["runtime-result.json"])["surveyed"]:
-                def change(v, area=a["area"]):
+                def change(v, area=a["area"], rec=a):
                     v["gridColumns"] += ",floorSource"
                     for row in v["grid"]:
                         row.append("nav" if row[3] == row[2] else "mask")
-                    v["floorFromNavmesh"] = sum(1 for row in v["grid"] if row[16] == "nav")
+                    v["floorFromNavmesh"] = rec["floorFromNavmesh"] = sum(1 for row in v["grid"] if row[16] == "nav")
                     if area == "OlegsTradingPost" and defect == "count":
                         v["floorFromNavmesh"] = 0
                     if area == "OlegsTradingPost" and defect == "row":
                         v["grid"][5].pop()
+                    if area == "OlegsTradingPost" and defect == "record":
+                        # The file and its rows say no fallback; the runtime record still says 32.
+                        for row in v["grid"]:
+                            row[16] = "mask"
+                        v["floorFromNavmesh"] = 0
                     if area == "OlegsTradingPost" and defect == "impossible":
                         row = next(r for r in v["grid"] if r[3] != r[2])
                         row[16] = "nav"
@@ -199,6 +204,22 @@ def main(points_run, survey_run):
             if p["id"] == "TR1":
                 del p["dormantColumn"]
 
+    def empty_down_lists(d, _):
+        # Both TR1 measurements' downward ray lists emptied alike, so the repeat still "matches".
+        for p in d["r01-points.json"] + r01(d["runtime-result.json"])["reload"]["points"]:
+            if p["id"] in ("TR1", "TR1-reload"):
+                p["downAll"] = []
+
+    def drop_down_lists(d, _):
+        for p in d["r01-points.json"] + r01(d["runtime-result.json"])["reload"]["points"]:
+            if p["id"] in ("TR1", "TR1-reload"):
+                del p["downAll"]
+
+    def hollow_dormant(d, _):
+        for p in d["r01-points.json"]:
+            if p["id"] == "PA1":
+                p["dormantColumn"] = {}
+
     def shift_reload_render_down(d, _):
         p = r01(d["runtime-result.json"])["reload"]["points"][0]
         p["renderDown"]["y"] += 10
@@ -220,6 +241,7 @@ def main(points_run, survey_run):
                 continue
             p["floorSource"] = "mask" if p.get("groundBelowFromPoint") is not None else "nav"
             p["dormantColumn"]["sceneSignature"] = signature(p)
+            p["dormantColumn"]["sceneInBandCount"] = len(p["dormantColumn"]["sceneSignature"])
         for c in d["runtime-result.json"]["checks"]:
             if c["name"] == "r01: reload repeat reproduced":
                 c["passed"] = True
@@ -232,8 +254,9 @@ def main(points_run, survey_run):
         return m
 
     def double_object(d, _):
-        sig = r01(d["runtime-result.json"])["reload"]["points"][0]["dormantColumn"]["sceneSignature"]
-        sig.append(sig[0])
+        col = r01(d["runtime-result.json"])["reload"]["points"][0]["dormantColumn"]
+        col["sceneSignature"].append(col["sceneSignature"][0])
+        col["sceneInBandCount"] += 1   # consistent with itself: only the comparison with the first measurement can catch it
 
     def native_disagrees(d, _):
         for c in d["runtime-result.json"]["checks"]:
@@ -264,6 +287,19 @@ def main(points_run, survey_run):
         data[26] = 1
         data[29:33] = struct.pack(">I", zlib.crc32(bytes(data[12:29])) & 0xFFFFFFFF)
         replace_still(tmp, "r01-PA1-level.png", bytes(data))
+
+    def record_current_without_values(d, _):
+        # A current-format record ("usable") with its per-still values removed.
+        for c in d["runtime-result.json"]["checks"]:
+            if c["name"] == "r01: game-camera stills show the scene":
+                c["name"] = "r01: game-camera stills usable"
+                c["data"]["measured"] = c["data"]["stills"]
+                c["data"]["all"] = []
+
+    def record_omits_os2(d, _):
+        for c in d["runtime-result.json"]["checks"]:
+            if c["name"] == "r01: game-camera stills show the scene":
+                c["data"]["dark"] = [x for x in c["data"]["dark"] if "OS2" not in x]
 
     def record_incomplete(d, _):
         for c in d["runtime-result.json"]["checks"]:
@@ -300,6 +336,9 @@ def main(points_run, survey_run):
     points("points: reload TR1 offsets and placements replaced by empty records", hollow_reload_offsets, 1)
     points("points: reload TR1 dormant column removed", drop_reload_dormant, 1)
     points("points: first TR1 dormant column removed", drop_first_dormant, 1)
+    points("points: PA1 dormant column replaced by an empty record", hollow_dormant, 1)
+    points("points: TR1 and its reload with emptied downward ray lists", empty_down_lists, 1)
+    points("points: TR1 and its reload without downward ray lists", drop_down_lists, 1)
     points("points: reload TR1 render-down moved 10 m", shift_reload_render_down, 1)
     points("points: a game still truncated (corrupt PNG)", truncate_still, 1)
     points("points: an up still replaced by a 20-byte signature-and-trailer file", tiny_png, 1)
@@ -307,6 +346,8 @@ def main(points_run, survey_run):
     points("points: a level still with an invalid compression method (valid CRC)", bad_compression, 1)
     points("points: harness record says 1 still measured and none dark", record_incomplete, 1)
     points("points: harness record hides the dark stills", record_hides_dark, 1)
+    points("points: harness record omits OS2 (0.236) from the dark list", record_omits_os2, 1)
+    points("points: current-format harness record without per-still values", record_current_without_values, 1)
     points("points: harness record calls two lit stills dark", record_invents_dark, 1)
     points("points (full capture): unmodified", full(), 0)
     points("points (full capture): a reload scene object doubled", full(double_object), 1)
@@ -333,6 +374,8 @@ def main(points_run, survey_run):
     survey("dormant tables (floor source recorded): unmodified", "dormant_tables.py", with_floor_source(), 0)
     survey("dormant tables (floor source recorded): one row without it", "dormant_tables.py", with_floor_source("row"), 1)
     survey("dormant tables (floor source recorded): count disagrees with the rows", "dormant_tables.py", with_floor_source("count"), 1)
+    survey("survey tables (floor source recorded): file and rows say none, runtime record says 32", "survey_tables.py", with_floor_source("record"), 1)
+    survey("dormant tables (floor source recorded): file and rows say none, runtime record says 32", "dormant_tables.py", with_floor_source("record"), 1)
     shutil.rmtree(out_tmp, ignore_errors=True)
 
     bad = [r for r in results if r[2] != r[1]]

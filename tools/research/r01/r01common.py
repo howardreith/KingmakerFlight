@@ -129,6 +129,20 @@ def floor_source(row, columns):
     return "possible-nav" if row[3] == row[2] else "mask"
 
 
+def grid_floor_sources(area_record, grid_doc):
+    """Every row's floor source (floor_source), with the navmesh-fallback count checked three ways when the run records it:
+    the rows, the survey file's floorFromNavmesh and the runtime area record's must agree. Raises ValueError."""
+    columns = grid_doc.get("gridColumns")
+    sources = [floor_source(r, columns) for r in grid_doc.get("grid") or []]
+    if "floorSource" in (columns or "").split(","):
+        counts = (sources.count("nav"), grid_doc.get("floorFromNavmesh"), area_record.get("floorFromNavmesh"))
+        if len(set(counts)) != 1:
+            raise ValueError("navmesh-fallback rows %d, survey file says %s, runtime record says %s" % counts)
+    elif "floorFromNavmesh" in grid_doc or "floorFromNavmesh" in area_record:
+        raise ValueError("a navmesh-fallback count without the floorSource column")
+    return sources
+
+
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 

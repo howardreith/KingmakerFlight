@@ -27,7 +27,7 @@ from collections import Counter, defaultdict
 
 sys.dont_write_bytecode = True  # keep the repository free of __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with -I: the shared module sits beside this script
-from r01common import check_passed, fail_if, floor_source, load_json, r01_record, survey_areas  # noqa: E402
+from r01common import check_passed, fail_if, grid_floor_sources, load_json, r01_record, survey_areas  # noqa: E402
 
 RADIUS = 0.4
 LOW, BAND = 0.5, 12.0
@@ -122,6 +122,9 @@ def reconcile(area, a, d, g):
     if "objectsListed" in d and d["objectsListed"] != len(objs):
         problems.append("%s: %d objects listed, file says %s" % (area, len(objs), d["objectsListed"]))
     grid_total = sum(r[14] for r in grid)
+    if any(x is not None and x != grid_total for x in (g.get("gridDormantIntersections"), a.get("gridDormantIntersections"))):
+        problems.append("%s: grid counts %d dormant intersections, survey file says %s, runtime record says %s"
+                        % (area, grid_total, g.get("gridDormantIntersections"), a.get("gridDormantIntersections")))
     listed_total = sum(o["cells"] for o in objs)
     if listed_total != grid_total or d.get("cellIntersections", grid_total) != grid_total:
         problems.append("%s: listed objects account for %d cell intersections, the grid counted %d (file total %s): object evidence missing or altered"
@@ -165,9 +168,7 @@ def main(run, out_dir):
         d, g = load_json(dpath), load_json(gpath)
         rec = reconcile(area, a, d, g)
         try:
-            sources = [floor_source(r, g.get("gridColumns")) for r in g.get("grid") or []]
-            if "floorSource" in (g.get("gridColumns") or "").split(",") and g.get("floorFromNavmesh") != sources.count("nav"):
-                rec.append("%s: %d navmesh-floor rows, record says %s" % (area, sources.count("nav"), g.get("floorFromNavmesh")))
+            sources = grid_floor_sources(a, g)
         except ValueError as e:
             rec.append("%s: %s" % (area, e))
         if rec:

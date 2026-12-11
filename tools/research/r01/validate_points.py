@@ -50,7 +50,13 @@ def scene_dormant(point):
     return out
 
 
-POINT_KEYS = ("floorY", "probeA", "probeB", "downFirstAboveY", "columnClearTo", "renderUp", "renderDown", "offsets", "placementFromAltitude")
+# Every field both P and P' record for every point.
+POINT_KEYS = ("area", "columnBlock", "columnClearTo", "downAll", "downFirstAbove", "downFirstAboveY", "expectation", "floorAmbiguous",
+              "floorY", "groundBelowFromNav", "groundBelowFromPoint", "id", "label", "localMapBoundsY", "localMapIndoor", "localMapPart",
+              "losBlockersWithin12m", "navHorizontalOffset", "navNearest", "offsets", "originInside", "placementFromAltitude", "probeA",
+              "probeAHit", "probeAOverheadY", "probeB", "probeBHit", "probeBOverheadY", "renderDown", "renderUp", "stackedUpFacing",
+              "target", "upAll", "xyz")
+DORMANT_COLUMN_KEYS = ("inBandCount", "inBandColliders", "above12to60Count", "inBand")
 # Recorded from the third harness revision on (a run whose points carry floorSource must carry all of them).
 POINT_KEYS_V3 = ("floorSource", "columnFirstBlocked", "dormantColumn")
 MAX_DARK_SHARE = 0.25
@@ -89,6 +95,29 @@ def point_problems(p, v3=False):
     if any(not isinstance(o, dict) or any(k not in o for k in PLACEMENT_KEYS) for o in placement) \
             or sorted(o.get("altitude") for o in placement if isinstance(o, dict)) != list(PLACEMENT_ALTITUDES):
         out.append("%s: placement altitudes incomplete (%s, each with %s)" % (p["id"], PLACEMENT_ALTITUDES, ", ".join(PLACEMENT_KEYS)))
+    # The raw ray lists must hold what the summary readings were taken from (true of every measurement in P and P'): the
+    # downward list meets the floor and the first surface above it, the upward list meets both probes' hits.
+    lists = {k: p.get(k) for k in ("upAll", "downAll", "originInside", "losBlockersWithin12m")}
+    if any(not isinstance(v, list) for v in lists.values()):
+        out.append("%s: a raw ray or blocker list is not a list" % p["id"])
+    elif isinstance(p.get("floorY"), (int, float)):
+        down = [h.get("y") for h in lists["downAll"] if isinstance(h, dict) and isinstance(h.get("y"), (int, float))]
+        up = [h.get("y") for h in lists["upAll"] if isinstance(h, dict) and isinstance(h.get("y"), (int, float))]
+        if not any(abs(y - p["floorY"]) < 0.06 for y in down):
+            out.append("%s: the downward ray list does not meet the floor" % p["id"])
+        if isinstance(p.get("downFirstAboveY"), (int, float)) and not any(abs(y - p["downFirstAboveY"]) < 0.002 for y in down):
+            out.append("%s: the downward ray list does not hold the first surface above the floor" % p["id"])
+        for k in ("probeAOverheadY", "probeBOverheadY"):
+            if isinstance(p.get(k), (int, float)) and not any(abs(y - p[k]) < 0.002 for y in up):
+                out.append("%s: the upward ray list does not hold the %s hit" % (p["id"], k[:6]))
+    dc = p.get("dormantColumn")
+    if dc is not None:
+        if not isinstance(dc, dict) or any(k not in dc for k in DORMANT_COLUMN_KEYS) or not isinstance(dc.get("inBand"), list):
+            out.append("%s: dormant column incomplete" % p["id"])
+        elif len(dc["inBand"]) != min(dc["inBandCount"], 40) or not 0 <= dc["inBandColliders"] <= dc["inBandCount"]:
+            out.append("%s: dormant column lists %d objects for a count of %s" % (p["id"], len(dc["inBand"]), dc["inBandCount"]))
+        elif isinstance(dc.get("sceneSignature"), list) and len(dc["sceneSignature"]) != dc.get("sceneInBandCount"):
+            out.append("%s: scene signature has %d entries for %s scene objects" % (p["id"], len(dc["sceneSignature"]), dc.get("sceneInBandCount")))
     if v3:
         if p.get("floorSource") not in ("mask", "nav", "planned"):
             out.append("%s: floor source %r" % (p["id"], p.get("floorSource")))
@@ -150,6 +179,12 @@ def validate(run):
             problems += point_problems(by_id[i], v3)
             if with_dormant and not isinstance(by_id[i].get("dormantColumn"), dict):
                 problems.append("%s: dormant column absent (the run records it for other points)" % i)
+    # Every point of a run records the same fields (true of P and P'): a field missing from one point is missing evidence.
+    measured_points = [by_id[i] for i in points if i in by_id and i != control_point]
+    fields = set().union(*[set(q) for q in measured_points]) if measured_points else set()
+    for q in measured_points:
+        if set(q) != fields:
+            problems.append("%s: fields %s missing (other points record them)" % (q["id"], sorted(fields - set(q))[:5]))
         elif i in by_id:
             problems += point_problems(by_id[i])
     for i in routes:
@@ -217,8 +252,10 @@ def validate(run):
         if a is None or b is None:
             problems.append("repeat %s: %s missing" % (pid, "first" if a is None else "repeat"))
             continue
-        # The reload measurement is held to the same completeness checks as every first measurement.
+        # The reload measurement is held to the same completeness checks as every first measurement, field for field.
         problems += ["repeat " + x for x in point_problems(b, v3)]
+        if set(b) != set(a):
+            problems.append("repeat %s-reload: fields differ from the first measurement: %s" % (pid, sorted(set(a) ^ set(b))[:5]))
         cap = repeat_capability(a, b)
         # The capture's capability is that of the first measurement: a reload that lacks what the first has is incomplete,
         # never a reason to compare less.
@@ -312,13 +349,24 @@ def validate(run):
             stored[entry["name"][len("r01-"):-len("-game")]] = entry["visibleFraction"]
         disagree = [i for i in measured if i in stored and abs(stored[i] - measured[i]) > VISIBILITY_TOLERANCE]
         listed_dark = {d.split()[0][len("r01-"):-len("-game")] for d in data_v.get("dark") or []}
-        # The record must cover every game still and list exactly the stills the pixels show dark (within the tolerance).
-        if data_v.get("all") is not None and set(stored) != set(ids):
-            stills_problems.append("harness visibility record covers %d of %d game stills" % (len(set(stored) & set(ids)), len(ids)))
+        # A current record ("usable") carries every still's value; it must cover every game still and its dark list must be
+        # exactly the stills below the threshold by its own values. A legacy record lists only the dark stills.
+        if vis[0]["name"] == "r01: game-camera stills usable":
+            if set(stored) != set(ids) or not data_v.get("all"):
+                stills_problems.append("harness visibility record covers %d of %d game stills" % (len(set(stored) & set(ids)), len(ids)))
+            elif listed_dark != {i for i, v in stored.items() if v < GAME_STILL_MIN_VISIBLE}:
+                stills_problems.append("harness dark list does not match its own per-still values")
         if data_v.get("measured", data_v.get("stills")) != len(ids):
             stills_problems.append("harness says %s game stills measured, %d expected" % (data_v.get("measured", data_v.get("stills")), len(ids)))
-        disagree += [i for i, v in measured.items() if v < GAME_STILL_MIN_VISIBLE - VISIBILITY_TOLERANCE and i not in listed_dark]
-        disagree += [i for i in listed_dark if i in measured and measured[i] >= GAME_STILL_MIN_VISIBLE + VISIBILITY_TOLERANCE]
+        # Against the pixels: a still the pixels show dark must be listed, and a listed still must be dark by the pixels,
+        # unless the record's own value for it lies on the other side of the threshold within the frame-to-file tolerance.
+        for i, px in measured.items():
+            st = stored.get(i)
+            close = st is not None and abs(st - px) <= VISIBILITY_TOLERANCE
+            if i not in listed_dark and px < GAME_STILL_MIN_VISIBLE and not (close and st >= GAME_STILL_MIN_VISIBLE):
+                disagree.append(i)
+            if i in listed_dark and px >= GAME_STILL_MIN_VISIBLE and not (close and st < GAME_STILL_MIN_VISIBLE):
+                disagree.append(i)
         disagree = sorted(set(disagree))
         if disagree:
             stills_problems.append("harness visibility disagrees with the pixels for %s" % disagree[:6])
