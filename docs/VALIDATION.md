@@ -299,8 +299,9 @@ identity, restoration) into the gate log.
     waiting; the game's ground click then walks the character to its point (it must reach it and stop) and cancels the
     waiting order, of which nothing is dispatched afterwards, and after that click the product asks the pathfinder for
     nothing more (its route requests are counted by a postfix on its own request). The same again with the click's
-    search first taken over on the agent and asked again before the game's click (third owner review: a repeat after
-    the click would take the place of the newer order's own search); with nothing else asked, the waiting click is carried out when the answer comes; with Ctrl
+    search first taken over on the agent and asked again before the game's click, and with the newer order's search
+    started on the agent in the step of the game's click, before Flight's next frame (third owner review: a repeat
+    after the click would take the place of the newer order's own search); with nothing else asked, the waiting click is carried out when the answer comes; with Ctrl
     still held, the pointer's tick is held on every frame of the wait;
   - Page Up while a level move's click waits cancels the click (the climb stands, nothing moves, one metre charged);
     Page Down and Page Up cancel it all the same, and so does a Page Up that is refused for lack of movement. The keys
