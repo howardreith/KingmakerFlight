@@ -628,6 +628,51 @@ namespace KingmakerFlight.RuntimeHarness
                 one["arrival"] = Arrival(a, target, height);
             }
 
+            // The agent takes no search at all while it waits for a path of its own (a move just ordered): its
+            // FindPath returns nothing. Here its pending-path slot holds a path that was never started (test setup) for
+            // eight frames around the start of an aim.
+            var busy = new JObject();
+            into["agentBusy"] = busy;
+            PropertyInfo slot = typeof(Kingmaker.View.UnitMovementAgent).GetProperty("RequestedPath", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            Kingmaker.View.UnitMovementAgent agent = a.View.AgentASP;
+            busy["slotFound"] = slot != null && slot.GetSetMethod(true) != null;
+            if (slot != null && slot.GetSetMethod(true) != null)
+            {
+                SetRemainingMetres(a, turn, 9f);
+                point = farEnd();
+                yield return AimTo(a, point, 13f, busy, "undisturbed");
+                float free = (float?)busy["undisturbed"]["routeMetres"] ?? 0f;
+                yield return ReleaseAim();
+                yield return Seconds(0.3f);
+                object before = slot.GetValue(agent, null);
+                slot.GetSetMethod(true).Invoke(agent, new object[] { Pathfinding.ABPath.Construct(a.Position, a.Position + Vector3.forward, null) });
+                bool restored = false;
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreAgentPathSlot", () => { if (!restored) slot.GetSetMethod(true).Invoke(agent, new[] { before }); }));
+                Vector3 ground = point;
+                ground.y = a.Position.y - (product.OwnedAltitude(a) ?? 0f);
+                AimInjector.Modifier = false;
+                AimInjector.PointerY = AimPointerY;
+                AimInjector.Ground = ground;
+                yield return Frames(3);
+                AimInjector.Modifier = true;
+                yield return Frames(8);
+                busy["whileBusy"] = new JObject { ["active"] = product.AimActive, ["routeMetres"] = product.AimRouteMetres, ["label"] = product.AimLabel, ["delivery"] = product.AimRouteDelivery };
+                slot.GetSetMethod(true).Invoke(agent, new[] { before });
+                restored = true;
+                for (int f = 0; f < 90 && product.AimActive && product.AimRouteMetres == null; f++) yield return null;
+                AimInjector.PointerY = AimPointerY + 13f;
+                yield return Frames(10);
+                busy["afterwards"] = new JObject { ["active"] = product.AimActive, ["routeMetres"] = product.AimRouteMetres, ["allowed"] = product.AimAllowed, ["label"] = product.AimLabel, ["delivery"] = product.AimRouteDelivery };
+                busy["sameAsUndisturbed"] = product.AimRouteMetres.HasValue && Math.Abs(product.AimRouteMetres.Value - free) <= 0.02f;
+                yield return ReleaseAim();
+                yield return Seconds(0.3f);
+            }
+
+            Check("aim route: while the flyer's movement agent takes no search (it holds a path of its own that is not finished, for eight frames), the preview waits and asks again each frame, and shows the undisturbed route once the agent is free",
+                (bool?)busy["slotFound"] == true && (bool?)busy["whileBusy"]?["active"] == true && busy["whileBusy"]["routeMetres"].Type == JTokenType.Null
+                    && ((string)busy["whileBusy"]["label"] ?? "").Contains("finding the route") && ((string)busy["whileBusy"]["delivery"] ?? "").Contains("not taken")
+                    && (bool?)busy["afterwards"]?["allowed"] == true && (bool?)busy["sameAsUndisturbed"] == true, busy);
+
             into["deliveries"] = product.AimRouteDeliveries;
             List<JObject> shown = previews.OfType<JObject>().ToList(), made = clicks.OfType<JObject>().ToList();
             Check(name,

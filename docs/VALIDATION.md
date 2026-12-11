@@ -306,6 +306,13 @@ identity, restoration) into the gate log.
     displayed total, 9 cm farther while the click waits refuses the order before anything moves; with movement to
     spare the order is refused as dearer than shown and a second click on the new cost carries it out, settled against
     the route as walked; 9 cm nearer is still the approved order;
+  - with another search started on the flyer's own movement agent in the very call in which Flight asks for its
+    route (a postfix on the product's request; the game's pathfinder serves one search per agent and cancels the
+    earlier one or hands it back unsmoothed and unanswered, as happens when the game's click prediction asks the same
+    agent): four previews show the route an undisturbed aim shows and two clicks are carried out. Before the fix every
+    one of them was refused "no route to that point" (run 20261211T073252Z). And while the agent takes no search at
+    all (its own pending-path slot occupied for eight frames), the preview waits, asks again, and shows the same route
+    once the agent is free;
   - with the game's screen-edge scrolling switched on for the stage and the camera's own reading of the pointer at the
     edge (`CameraRig.GetCameraScrollShiftByMouse`) replaced by the test ("pushed against the top edge" while it says
     so): the camera scrolls before and after an aim, and while an aim is shaped with the pointer pushed against the top
