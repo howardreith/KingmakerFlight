@@ -744,9 +744,10 @@ namespace KingmakerFlight.Native
                     if (!Active || !ReferenceEquals(controls, Controls)) return new ControlResult(action, "flight was disabled while the command was prepared", null);
                     ControlResult result = run(controls, unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), context);
                     if (!result.Accepted) LogNoSource(unit, result.Refusal);
-                    // A height command that was carried out is the newest instruction about the character's height: an
-                    // aimed order approved before it does not undo it (FlightAim ignores its own orders' legs).
-                    else FlightAim.HeightInstructed(unit);
+                    // A height command is the newest instruction about the character's height, carried out or refused
+                    // (Page Up at the ceiling is still "not lower"): an aimed order approved before it does not go on to
+                    // change the height (FlightAim ignores its own orders' legs).
+                    FlightAim.HeightInstructed(unit);
                     return result;
                 }
                 finally

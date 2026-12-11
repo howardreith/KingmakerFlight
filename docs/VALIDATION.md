@@ -297,19 +297,26 @@ identity, restoration) into the gate log.
   flyer has its position set, as the game's teleport sets it. Required:
   - with the button and Ctrl up, the pointer's tick is not held on any frame of the wait while the click is still
     waiting; the game's ground click then walks the character and cancels the waiting order, of which nothing is
-    dispatched afterwards; with nothing else asked, the waiting click is carried out when the answer comes;
+    dispatched afterwards; with nothing else asked, the waiting click is carried out when the answer comes; with Ctrl
+    still held, the pointer's tick is held on every frame of the wait;
   - Page Up while a level move's click waits cancels the click (the climb stands, nothing moves, one metre charged);
-    Page Down and Page Up cancel it all the same; Page Up and Page Down during the walk of a move-then-climb order
+    Page Down and Page Up cancel it all the same, and so does a Page Up that is refused for lack of movement; Page Up and Page Down during the walk of a move-then-climb order
     leave the order's climb unmade, its marker removed at the first key;
   - a flyer 9 cm farther from the destination is shown the route and cost from where it stands; with exactly the
     displayed total, 9 cm farther while the click waits refuses the order before anything moves; with movement to
     spare the order is refused as dearer than shown and a second click on the new cost carries it out, settled against
     the route as walked; 9 cm nearer is still the approved order;
+  - with the game's screen-edge scrolling switched on for the stage and the camera's own reading of the pointer at the
+    edge (`CameraRig.GetCameraScrollShiftByMouse`) replaced by the test ("pushed against the top edge" while it says
+    so): the camera scrolls before and after an aim, and while an aim is shaped with the pointer pushed against the top
+    edge the target rises, the pinned point does not move and the camera does not move
+    (`FlightApi.AimEdgeScrollsHeld` counts the readings set aside);
   - at three or more screen sizes, idle and aiming, the hints are lines of the readout in the upper left, wholly on
     screen, with no visible element of the game's interface under them (the interface's own raycast on a grid of the
     readout's box), and the starting screen size is restored. A still of each is kept for the eye.
-  No physical mouse button, Ctrl or Shift key is pressed, and qualification runs are made with the game's screen-edge
-  scrolling switched off by the harness, so aiming at the screen's edge with it on is on the physical sheet. Offline: `AimPlanTests`
+  No physical mouse button, Ctrl or Shift key is pressed and no physical pointer is at the screen's edge (elsewhere
+  the harness keeps the game's screen-edge scrolling off, because the desktop's pointer is not the test's): a real
+  pointer at the edge, a real Shift click and a real Ctrl are on the physical sheet. Offline: `AimPlanTests`
   (`AHeightKeyWhileTheClickWaits…`, `TheClickApprovesOneSequenceAndItsCostAsAMaximum`,
   `AFlyerThatDriftedNineCentimetres…`, `AHeightCommandDuringTheWalk…`).
 - **`s06-panel-hidden` (Sprint 06, PR D; run as `s06-panel-hidden-open`):** ordinary mouse-and-keyboard play has no

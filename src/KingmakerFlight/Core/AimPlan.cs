@@ -32,6 +32,12 @@ namespace KingmakerFlight.Core
 
         public const string HintConfirm = "Click to fly · Release " + Modifier + " or press Esc to cancel";
 
+        /// <summary>
+        /// The readout's line while a click waits for its route to be checked again: releasing Ctrl no longer cancels
+        /// then (the pointer is the game's again), Escape still does.
+        /// </summary>
+        public const string HintWaiting = "Flight order: checking the route... · Esc to cancel";
+
         /// <summary>What the readout's line for a flying character adds when the gesture would aim for it.</summary>
         public const string SelectedHint = Modifier + " + mouse to aim";
 

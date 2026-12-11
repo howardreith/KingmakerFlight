@@ -136,7 +136,8 @@ namespace KingmakerFlight.RuntimeHarness
             handover["descentPending"] = product.AimDescentPending;
             Check("aim handover: while a click waits for its route (the answer withheld), with the button and Ctrl up, Flight does not hold the game's pointer: on every frame of the wait the pointer's tick ran and the click was still waiting",
                 (bool?)handover["waitedWithTheClickPending"] == true && (int?)handover["framesPointerHeld"] == 0 && (int?)handover["pointerTicksHeldDuringTheWait"] == 0
-                    && (int?)handover["framesObserved"] >= 8 && (int?)handover["framesWaiting"] == (int?)handover["framesObserved"] && (bool?)handover["heldOnTheClickFrame"] == true, handover);
+                    && (int?)handover["framesObserved"] >= 8 && (int?)handover["framesWaiting"] == (int?)handover["framesObserved"] && (bool?)handover["heldOnTheClickFrame"] == true
+                    && (bool?)handover["readoutSaysWaiting"] == true, handover);
             Check("aim handover: the game's own ground click made during that wait is carried out and replaces the waiting flight order: the character walks to the game's point, the flight order is cancelled as given another order, and nothing of it is dispatched when the route's answer comes",
                 (bool?)handover["pendingAtGameClick"] == true && (bool?)handover["gameClickHandled"] == true && (bool?)handover["pendingAfterGameClick"] == false && (bool?)handover["aimActiveAfterGameClick"] == false
                     && ((string)handover["lastOrder"] ?? "").Contains("given another order") && (bool?)handover["gameMoveOrdered"] == true && (float?)handover["movedByTheGamesOrderMetres"] > 0.5f
@@ -199,6 +200,14 @@ namespace KingmakerFlight.RuntimeHarness
                     && ((string)upAndDown["lastOrder"] ?? "").Contains("height was changed since the click") && (int?)upAndDown["committed"] == 0 && (int?)upAndDown["flightMovesIssued"] == 0
                     && (float?)upAndDown["movedMetres"] < 0.05f && (float?)upAndDown["heightAfter"] == (float?)upAndDown["heightBefore"] && Math.Abs((float)upAndDown["spentMetres"] - 2f) <= 0.01f
                     && (int?)upAndDown["heightSupersessions"] == 1, upAndDown);
+
+            var refusedKey = new JObject();
+            record["refusedHeightKeyWhileWaiting"] = refusedKey;
+            yield return HeightKeysWhileWaiting(a, turn, home, new[] { "ascend" }, refusedKey, leaveBeforeKeysMetres: 0.5f);
+            Check("aim handover: a Page Up that is refused while the click waits (too little movement left for the climb) cancels the click as well: nothing moves, the height stays, and nothing is charged",
+                (bool?)refusedKey["pendingBeforeKeys"] == true && (bool?)refusedKey["keysAccepted"] == false && (bool?)refusedKey["pendingAfterKeys"] == false
+                    && ((string)refusedKey["lastOrder"] ?? "").Contains("height was changed since the click") && (int?)refusedKey["committed"] == 0 && (int?)refusedKey["flightMovesIssued"] == 0
+                    && (float?)refusedKey["movedMetres"] < 0.05f && (float?)refusedKey["heightAfter"] == (float?)refusedKey["heightBefore"] && Math.Abs((float)refusedKey["spentAfterKeysMetres"]) <= 0.001f, refusedKey);
 
             // --- 4. the height changed away and back during the walk ---------------------------------------------------
             var travel = new JObject();
@@ -267,9 +276,13 @@ namespace KingmakerFlight.RuntimeHarness
             into["pointerTicksHeldAtTheClick"] = heldAtRelease - heldBefore;
             into["routeAnswersWithheld"] = RouteAnswer.Calls;
             into["waitedWithTheClickPending"] = product.AimCommitPending && RouteAnswer.Calls > 0;
+            string[] readout = product.ReadoutLines() ?? new string[0];
+            into["readoutWhileWaiting"] = new JArray(readout);
+            // While the click waits the readout names the one way left to cancel it (not "release Ctrl").
+            into["readoutSaysWaiting"] = readout.Any(l => l.Contains("checking the route") && l.Contains("Esc")) && !readout.Any(l => l.Contains("Release Ctrl"));
         }
 
-        private IEnumerator HeightKeysWhileWaiting(UnitEntityData a, TurnController turn, Vector3 point, string[] keys, JObject into)
+        private IEnumerator HeightKeysWhileWaiting(UnitEntityData a, TurnController turn, Vector3 point, string[] keys, JObject into, float? leaveBeforeKeysMetres = null)
         {
             SetRemainingMetres(a, turn, 9f);
             yield return Seconds(0.5f);
@@ -282,6 +295,9 @@ namespace KingmakerFlight.RuntimeHarness
             float speed = a.CurrentSpeedMps, before = turn.GetRemainingTime();
             yield return ClickAndWait(into, keepCtrl: false, frames: 6);
             into["pendingBeforeKeys"] = product.AimCommitPending;
+            // For a key that is to be refused: the turn is left too little movement for it (test setup, after the click).
+            if (leaveBeforeKeysMetres.HasValue) SetRemainingMetres(a, turn, leaveBeforeKeysMetres.Value);
+            float beforeKeys = turn.GetRemainingTime();
             var outcomes = new JArray();
             into["keys"] = outcomes;
             bool accepted = true;
@@ -306,6 +322,7 @@ namespace KingmakerFlight.RuntimeHarness
             into["movedMetres"] = (a.Position.To2D() - at.To2D()).magnitude;
             into["heightAfter"] = product.OwnedAltitude(a);
             into["spentMetres"] = (before - turn.GetRemainingTime()) * speed;
+            into["spentAfterKeysMetres"] = (beforeKeys - turn.GetRemainingTime()) * speed;
             into["heightSupersessions"] = product.AimHeightSupersessions - heights;
             // Back to 3.0 m for what follows (an ordinary altitude change, test setup).
             if (product.OwnedAltitude(a) != 3f)

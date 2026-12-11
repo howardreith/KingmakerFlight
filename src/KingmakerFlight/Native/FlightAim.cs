@@ -112,9 +112,21 @@ namespace KingmakerFlight.Native
             {
                 harmony = harmony ?? HarmonyInstance.Create(harmonyId);
                 foreach (KeyValuePair<MethodInfo, MethodInfo> hook in Hooks()) harmony.Patch(hook.Key, new HarmonyMethod(hook.Value), null, null);
-                edgeScroll = typeof(CameraRig).GetMethod("GetCameraScrollShiftByMouse", any, null, Type.EmptyTypes, null);
-                if (edgeScroll != null && edgeScroll.ReturnType != typeof(Vector2)) edgeScroll = null;
-                if (edgeScroll != null) harmony.Patch(edgeScroll, null, new HarmonyMethod(edgeScrollPostfix), null);
+                // Optional, and on its own: a failure here leaves the aim as it was before this hook existed.
+                try
+                {
+                    edgeScroll = typeof(CameraRig).GetMethod("GetCameraScrollShiftByMouse", any, null, Type.EmptyTypes, null);
+                    if (edgeScroll != null && edgeScroll.ReturnType != typeof(Vector2)) edgeScroll = null;
+                    if (edgeScroll != null) harmony.Patch(edgeScroll, null, new HarmonyMethod(edgeScrollPostfix), null);
+                }
+                catch (Exception exception)
+                {
+                    Main.Log("Flight aim: the camera's screen-edge reading could not be patched: " + exception.Message);
+                    try { if (edgeScroll != null) harmony.Unpatch(edgeScroll, HarmonyPatchType.Postfix, harmony.Id); }
+                    catch (Exception) { }
+                    edgeScroll = null;
+                }
+
                 bool listed = Hooks().All(h => Owned(h.Key)) && (edgeScroll == null || OwnedPostfix(edgeScroll));
                 lifecycle.Installed(listed, "prefixes installed on PointerController.Tick (held while aiming) and on UnitCommands' " + commandRuns.Count + " run and "
                     + commandInterrupts.Count + " interrupt methods (an order ends when something else is asked of the character); "
@@ -480,6 +492,9 @@ namespace KingmakerFlight.Native
             public object Turn;
             public CombatMode Mode;
             public AimQuote Quote;
+
+            /// <summary>The quote has been drawn at least once (a click approves what was on screen: AimApproval).</summary>
+            public bool QuoteShown;
         }
 
         private static AimState aim;
@@ -624,6 +639,7 @@ namespace KingmakerFlight.Native
                     FlightInput.ShowMessage(refusedText);
                     aim.Quote = Quote(FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
                     Draw();
+                    ReleaseUnlessHeld(input);
                     return;
                 }
 
@@ -639,15 +655,30 @@ namespace KingmakerFlight.Native
                     LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|" + refusedText;
                     FlightInput.ShowMessage(refusedText);
                     Draw();
+                    ReleaseUnlessHeld(input);
                     return;
                 }
 
                 // The approved route, walked from where the flyer is at this moment: its first piece is measured again
                 // (the flyer may stand up to those 10 cm from where the route was found), and the order goes ahead only
                 // if it is still the order the click approved (Commit).
+                List<Vector3> rechecked = aim.Route;
+                AimState clicked = aim;
                 aim.Route = aim.ShownRoute;
                 FollowFlyer(aim);
                 Commit();
+                if (ReferenceEquals(aim, clicked))
+                {
+                    // Refused with the preview kept (a cost that rose, movement that no longer covers it). From here on
+                    // the preview shows the route this check found, which is also the one a second click's check will
+                    // be compared with: what is shown, what is compared and what is flown stay one route.
+                    aim.Route = rechecked;
+                    FollowFlyer(aim);
+                    aim.Quote = Quote(FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
+                    Draw();
+                    ReleaseUnlessHeld(input);
+                }
+
                 return;
             }
 
@@ -663,16 +694,22 @@ namespace KingmakerFlight.Native
             aim.Target = AimGesture.TargetHeight(aim.StartHeight, aim.Offset, Main.Limits);
             if (!aim.VerticalOnly && !aim.Waiting && (aim.Unit.Position - aim.RouteFrom).To2D().magnitude > 0.1f) RequestRoute(); // the flyer moved: the route is redone
             // Within those 10 cm the route found is kept, but it is shown, measured and quoted from where the flyer is now.
+            // The label on screen as this frame began (drawn last frame) is what a click in this frame was made on.
+            AimQuote onScreen = aim.Quote;
+            bool wasShown = aim.QuoteShown;
             FollowFlyer(aim);
             aim.Quote = Quote(from);
             Draw();
+            aim.QuoteShown = true;
             if (input.ConfirmPressed)
             {
                 // A click on the interface is the interface's: the aim ignores it.
                 if (input.OverUi) return;
                 holdUntilRelease = true;
-                // What this click approves: the quote on the label now, from the height the flyer has now.
-                aim.Approval = AimApproval.Of(aim.Quote);
+                // What this click approves: the label as it stood when the button went down. This frame's quote is
+                // painted only after the click; if it differs (the flyer or the pointer moved in this very frame), the
+                // order is the new one and is not carried out on a click that never saw it (Commit).
+                aim.Approval = AimApproval.Of(wasShown ? onScreen : aim.Quote);
                 aim.HeightInstructed = false;
                 if (aim.VerticalOnly || !aim.Quote.Allowed || aim.Route == null)
                 {
@@ -689,6 +726,13 @@ namespace KingmakerFlight.Native
                 aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
                 RequestRoute();
             }
+        }
+
+        // A refused click keeps its preview only while Ctrl is still held. With Ctrl up there is no aim to go back to, and
+        // the pointer (and the camera's edge) are the game's again in this same frame, not one frame later.
+        private static void ReleaseUnlessHeld(AimInput input)
+        {
+            if (aim != null && !input.ModifierHeld) Clear(null);
         }
 
         private static void Start(UnitEntityData flyer, Vector3 ground, float pointerY)
@@ -939,8 +983,8 @@ namespace KingmakerFlight.Native
         public static int HeightSupersessions { get; private set; }
 
         /// <summary>
-        /// A height command for the character was carried out by a key, the panel, the Wings icon or the API (not by an
-        /// aimed order's own leg). It is the newer instruction about height:
+        /// A height command was given to the character by a key, the panel, the Wings icon or the API (not by an aimed
+        /// order's own leg), whether it was carried out or refused. It is the newer instruction about height:
         /// a click waiting for its route is cancelled; an aim still being shaped starts again from the new height (its
         /// target was counted from the old one); the height change a running order would make on arrival is not made
         /// (the move goes on), and its confirmation marker, which stands at the old target height, is removed.
@@ -958,10 +1002,16 @@ namespace KingmakerFlight.Native
                 }
                 else
                 {
+                    // An aim still being shaped counts its target from the height it started at: from the new height it
+                    // starts again (a refused command changed nothing, and the gesture goes on as it was).
                     float height = FlightApi.OwnedAltitude(unit) ?? state.StartHeight;
-                    state.StartHeight = height;
-                    state.Offset = 0f;
-                    state.Target = height;
+                    if (Math.Abs(height - state.StartHeight) > 0.001f)
+                    {
+                        state.StartHeight = height;
+                        state.Offset = 0f;
+                        state.Target = height;
+                    }
+
                     state.Approval = null;
                 }
             }
@@ -1417,6 +1467,17 @@ namespace KingmakerFlight.Native
                 bool onlyOurs = pending.Unit.Commands.Raw.Where(c => c != null && !c.IsFinished).All(c => ReferenceEquals(c, pending.Move));
                 if (!pending.Started && pending.Reruns < 2 && Time.realtimeSinceStartup >= pending.WatchUntil && onlyOurs)
                 {
+                    // Ordered again, it is ordered from where the flyer stands. That may not be farther from the piece's
+                    // end than where it was first ordered from (the approved length): a flyer moved away before its
+                    // move began would walk, and be charged, more than was approved.
+                    Vector3 pieceEnd = pending.Segmented && pending.Route != null && pending.SegmentIndex < pending.Route.Count ? pending.Route[pending.SegmentIndex] : pending.Destination;
+                    if ((pieceEnd - pending.Unit.Position).To2D().magnitude > (pieceEnd - pending.WatchFrom).To2D().magnitude + AimApproval.CostRounding)
+                    {
+                        Report(pending.Unit, pending.Sequence, "the character was moved before its move began; "
+                            + (pending.SegmentIndex <= 1 ? "the order was not carried out" : Rest(pending)) + ".");
+                        return false;
+                    }
+
                     pending.Reruns++;
                     pending.Move = IssueMove(pending);
                     pending.WatchUntil = Time.realtimeSinceStartup + 0.3f;
@@ -1903,6 +1964,9 @@ namespace KingmakerFlight.Native
 
         /// <summary>Whether an aim is being shaped or its click is waiting (the readout then shows how to finish or cancel it).</summary>
         internal static bool Aiming => aim != null;
+
+        /// <summary>Whether a click is waiting for its route (releasing Ctrl no longer cancels it; Escape does).</summary>
+        internal static bool AwaitingRoute => aim != null && aim.CommitRequested;
 
         /// <summary>The endpoint label (IMGUI).</summary>
         internal static void DrawGui()
