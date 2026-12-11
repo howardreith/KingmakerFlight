@@ -328,6 +328,12 @@ namespace KingmakerFlight.Native
         /// </summary>
         public static int AimForeignListCalls => FlightAim.ForeignListCalls;
 
+        /// <summary>Whether a confirmed click's Ctrl press is still held as Flight's (the pointer stays Flight's until Ctrl is released).</summary>
+        public static bool AimHeldAfterConfirm => FlightAim.HeldAfterConfirm;
+
+        /// <summary>Route searches the aim has asked the game for since load (every request, first or repeated).</summary>
+        public static int AimRouteRequests => FlightAim.RouteRequests;
+
         /// <summary>How the aim's last route search was answered (diagnostics), and the counts by kind since load.</summary>
         public static string AimRouteDelivery => FlightAim.LastRouteDelivery;
 

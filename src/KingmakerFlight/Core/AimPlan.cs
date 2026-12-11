@@ -292,7 +292,21 @@ namespace KingmakerFlight.Core
         /// </summary>
         public const float CostRounding = 0.001f;
 
-        public const string HeightChanged = "the character's height was changed since the click";
+        /// <summary>
+        /// A height command was given after the click. It says nothing about the height itself: the command may have
+        /// been refused (third owner review of Sprint 06: "the character's height was changed" was shown for a Page
+        /// Up that was refused for lack of movement).
+        /// </summary>
+        public const string HeightInstructed = "a newer height command was given";
+
+        /// <summary>The flyer is not at the height the click was made at, whatever moved it.</summary>
+        public const string HeightChanged = "the character's height changed since the click";
+
+        /// <summary>
+        /// The line added to the newer command's own message when it ends a waiting flight order. The command's
+        /// message (what it cost, or why it was refused) is the player's latest feedback and is never replaced.
+        /// </summary>
+        public const string PendingCancelled = "Pending flight order cancelled.";
 
         public const string OrderChanged = "the order is no longer the one that was shown; check it again";
 
@@ -318,7 +332,7 @@ namespace KingmakerFlight.Core
         };
 
         /// <summary>The result of <see cref="Refusal"/> is a height instruction newer than the click: the order is cancelled, not offered again.</summary>
-        public static bool Cancels(string refusal) => refusal == HeightChanged;
+        public static bool Cancels(string refusal) => refusal == HeightChanged || refusal == HeightInstructed;
 
         /// <summary>
         /// Why the order as it would be dispatched now is not the one this click approved, or null when it is.
@@ -333,7 +347,8 @@ namespace KingmakerFlight.Core
         /// </summary>
         public string Refusal(AimQuote now, float? heightNow, bool heightInstructedSince)
         {
-            if (heightInstructedSince || !heightNow.HasValue || Math.Abs(heightNow.Value - FromHeight) > 0.001f) return HeightChanged;
+            if (heightInstructedSince) return HeightInstructed;
+            if (!heightNow.HasValue || Math.Abs(heightNow.Value - FromHeight) > 0.001f) return HeightChanged;
             if (ShownRefusal != null) return ShownRefusal;
             if (now.Sequence != Sequence || Math.Abs(now.ToHeight - ToHeight) > 0.001f || (now.Charged && !Charged)) return OrderChanged;
             if (now.Charged && now.CostMetres > CostMetres + CostRounding)
@@ -640,8 +655,14 @@ namespace KingmakerFlight.Core
         /// character back to the same height: the order's own change is not made, at any cost.
         /// </summary>
         public static string ArrivalHeightRefusal(float? heightNow, float? heightAtOrder, bool heightInstructedSince) =>
-            heightInstructedSince || !heightNow.HasValue || !heightAtOrder.HasValue || Math.Abs(heightNow.Value - heightAtOrder.Value) > 0.001f
-                ? "the character's height was changed since the order" : null;
+            heightInstructedSince ? ArrivalHeightInstructed
+            : !heightNow.HasValue || !heightAtOrder.HasValue || Math.Abs(heightNow.Value - heightAtOrder.Value) > 0.001f ? ArrivalHeightChanged
+            : null;
+
+        /// <summary>A height command was given during the order (carried out or refused; it claims nothing about the height).</summary>
+        public const string ArrivalHeightInstructed = "a height command was given since the order";
+
+        public const string ArrivalHeightChanged = "the character's height changed since the order";
 
         /// <summary>The refusal of a new order while the character's previous flight order is still being carried out.</summary>
         public const string Busy = "the previous flight order is still being carried out; wait for it, or stop the character first";
