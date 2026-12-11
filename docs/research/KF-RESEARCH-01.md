@@ -1,78 +1,124 @@
 # KF-RESEARCH-01 · Ceiling heights in Pathfinder: Kingmaker
 
-Research only: no product change and no flight restriction implemented. The product DLL built from this branch is
-byte-identical to the 0.1.1 release; the branch adds test-only harness scenarios, this report and reduced evidence.
-Evidence status: **sufficient to
-choose the design direction (interiors need authored limits; live geometry is a local-obstacle layer); partial for the
-capsule detector's accuracy, the re-basing guard and the size of the authoring job** (see §5–6).
+Research only: no product change, no flight restriction and no re-basing guard implemented. The product DLL built from
+this branch is byte-identical to the 0.1.1 release; the branch adds test-only harness scenarios, this report, reduced
+evidence and the offline analysis scripts. **Revision 2** (owner review of PR #18): corrected obstruction statistics,
+a valid dormant-geometry measurement with positive controls (which changed the answer to Q1), complete survey tables,
+strict completeness checks, and the floor, column and still discrepancies; §6 lists every change.
+
+Evidence status: **sufficient to choose the design direction (interiors need a per-part limit that Flight owns; live
+collision is a local-obstacle layer); partial for the dormant lighting-setup surfaces as seeds (box-based coverage, exact
+surfaces untested), the capsule detector's accuracy, the re-basing guard and the size of the authoring job** (§5–6).
 
 Game: Pathfinder: Kingmaker 2.1.7b in the lab's isolated copy, `Assembly-CSharp.dll` `3b6450ff…5afb` (MVID
 `07fa1e4d…`), matching `references/game-identity.json`; loader UMM 0.33.0.0 runtime / 0.31.1 compile pin, Harmony12
-1.2.0.1 (`aa1cd483…`). Baseline `main` = `8954315856c8cd67a7ffeef1c8cc4872a1e0bf5a` (charter v1.2), no later commits.
+1.2.0.1 (`aa1cd483…`). Baseline `main` = `8954315856c8cd67a7ffeef1c8cc4872a1e0bf5a` (charter v1.2).
 
-Evidence IDs: **S** = survey run `20261211T064032Z-r01-ceiling-survey` (inventory + 15,498-cell headroom grid over 13
-areas, plan stills); **P** = points run `20261211T065053Z-r01-ceiling-points` (31 named points, 5 routes, synthetic
-controls, reload repeat, up/level/game stills per point). Data files named without a path below are in
-[`docs/evidence/r01/`](../evidence/r01/): `samples.csv` holds every point; `score.txt` the per-method scoring;
-`survey-rates.txt` / `survey-summary.json` / `survey-classes.txt` the grid statistics; `interpretations.json` the
-per-point labels. Reduced stills are in §7; raw run evidence stays local to the lab (`docs/VALIDATION.md`).
+Evidence IDs:
+- **S** = survey `20261211T064032Z-r01-ceiling-survey`: inventory and a 15,498-cell headroom grid over 13 areas, plan
+  stills. Complete; the survey tables are built from it.
+- **S′** = survey repeat `20261211T153038Z-r01-ceiling-survey` (corrected harness): the same grid plus dormant geometry per
+  cell, a per-area dormant object inventory, dormant positive controls. Its structural results equal S cell for cell.
+- **P** = points `20261211T065053Z-r01-ceiling-points`: 31 named points, 5 routes, synthetic controls, reload repeat,
+  up/level/game stills. The labels were made from it.
+- **P′** = points repeat `20261211T153359Z-r01-ceiling-points` (corrected harness): every physical reading of P reproduced
+  exactly, plus dormant geometry per point, first-blocked column heights, navmesh offsets, dormant positive controls and
+  fog-free game stills.
+
+Data files named without a path are in [`docs/evidence/r01/`](../evidence/r01/) and are rebuilt by the scripts in
+`tools/research/r01/` (§8), which refuse incomplete input. Raw run evidence stays local to the lab (`docs/VALIDATION.md`).
 
 ---
 
 ## 1 · Verdict
 
-**Palace and caves first.** Irovetti's palace and the Old Sycamore caves have **no ceiling in the game's data at all**.
-The scenes are built as cut-away sets for the top-down camera: walls rise to a few metres and stop; nothing is modelled,
-rendered or collidable above the rooms. Looking straight up from the palace hall, side chamber and doorway, and from the
-broad cavern and the narrow tunnel, shows nothing within 200 m (P stills `PA1/PA2/OS1/OS2-up/level`); top-down renders
-show every floor directly (S `r01-plan-*`). The same holds for Vordakai's tomb, the capital tavern, Jamandi's throne
-room, Oleg's interiors, the Stag Lord hall interior and SpiderCave's cave. A "ceiling" over an interior is therefore not
-something Flight can *find*; it is something Flight has to *define*.
+**Palace and caves first.** Neither has a ceiling that the running game uses: no active collider or rendered surface
+lies over their rooms, and no game system reads a height for them. The scenes are cut-away sets for the top-down
+camera. Looking straight up from the palace hall, side chamber and doorway, and from the broad cavern and the narrow
+tunnel, nothing renders within 200 m (P stills `PA1/PA2/OS1/OS2-up`); top-down renders show every floor (S `r01-plan-*`).
+The two differ in what Owlcat left behind, dormant:
 
-- **What Owlcat authored** (member-level table: Appendix A). No ceiling height, upper surface or air volume per floor, room or area exists in the
-  assemblies or the 517 area blueprints. Owlcat authored (a) an indoor/outdoor **lighting class** per area part
-  (`BlueprintAreaPart.m_IndoorType`, or ≤1 light scene), read by post-processing, the local map and the weather switch,
-  never as a height; (b) **wall-top heights for line of sight** (`FogOfWarBlocker.HeightMinMax`, compared with eye
-  height in the 2D LOS) — the only authored number that bounds a room vertically, and it bounds walls, not the space
-  above; (c) a navmesh bake clearance of 3 m (`RecastGraph.walkableHeight`) — a lower bound only; (d) one native flying
-  ability (`FlyTest`, `AbilityCustomFly.MaxHeight` 15 m) that never tests for cover.
-- **What Flight can reliably infer.** Inside Flight's band (0.5–9 m altitude, ~1.9 m humanoid body above that), the
-  obstacles that *do* exist — doorway arches and lintels (4.7–5.0 m), chandeliers (~7.5 m), posts and braces (~3 m),
-  rock overhangs (~6 m), eaves and tower platforms (4–6 m), wall tops — are detected by a **capsule overlap/sweep against
-  collision**, the best of the five methods tried: 29 of 31 points, every in-range obstruction found (P, `score.txt`).
-  That score is partly self-graded (the PA4 and TV3 labels lean on the capsule; 27 of 29 without them), its two errors
-  are camera helpers, and whether a layer filter removes them without new misses is **not verified** (the harness kept
-  only the first overlap). It is the right candidate to prototype, not a validated detector. Open sky outdoors is confirmed where the part is outdoor and nothing
-  is above (SL1, SC2).
-- **What still needs manual work.** The vertical limit of every indoor and cave part (none exists in the data), the
-  exceptions where the game's class misleads (an `IndoorLikeEvening` palace part containing an open courtyard; SpiderCave
-  mixing an outdoor clearing and a cave), and the rare helper collider that coincides with real geometry.
-- **What remains uncertain.** How well wall-top heights can seed per-part limits across all 267 named indoor static scenes (352 indoor parts)
-  (they were present near samples in 6 of 7 sampled interior areas, absent in the throne room); stacked storeys (none
-  found: the tavern's and Oleg's upper floors are separate regions beside, not above, the ground floor); and the native
-  re-basing hazard below, measured as ray geometry but not yet by flying a unit.
+- **Irovetti's palace** carries **disabled lighting-setup ceilings**: flat planes under `FakeObjects/Ceilings/…`
+  (`Ceiling_Room3`, `Ceiling_Room4 (1)`, `Ceiling_Room7 (1–3)`, `Ceiling_Room8 (1)`, `OutdoorCeiling`, …), each an inactive
+  object with a mesh collider and renderer. Their boxes lie over 89% of the sampled cells of the main palace part, 3.5–8.8 m
+  above the floor and varying by room (S′). Every palace point lies under one: PA2 3.65 m, PA3 and PA4 3.50–3.53 m, PA1 6.01 m,
+  PA5 8.83 m (P′). They are **not** a reliable ceiling as they stand. One is named `OutdoorCeiling`. The plane over the
+  PA3 doorway sits at 3.50 m, below the real arch at 4.7 m; either the plane does not match the architecture or its box
+  overreaches from the next room. The palace cellar and chambers parts and the FW variant have none.
+- **Old Sycamore's first level has nothing overhead, active or dormant**: no structural overhead in 1,742 cells, and no
+  dormant surface above 0.5 m over any sampled cell. Its second level has dormant `LIGHT_SETUP_DAY` renderers (no colliders)
+  over 6% of cells at 6.6–8.9 m.
+
+Across the 13 surveyed areas the same pattern holds. Dormant lighting-setup surfaces (`LightmapSetup/FakeObjects/Ceilings`,
+`FakeObjectsAndBlockers/Ceiling`, `LightStatic/Ceiling`, `LIGHT_SETUP`) lie over:
+- **all** sampled cells of the tavern (both floors, 3.2 m, under 3.4 m walls), Oleg's interiors (2.7–3.3 m) and the Stag
+  Lord hall interior (3.3–4.4 m);
+- **79%** of Vordakai level 2, with one plane per room at 2.8–9.4 m;
+- the throne room, as two large light-blocking cubes at ~7 m, renderer only.
+
+There are none over Vordakai level 1, SpiderCave's cave or the palace's other parts. No object anywhere carries the game's
+own `Ceiling` marker component (an empty `MonoBehaviour` in the firstpass assembly). No game code names these objects. They
+are disabled before play, and their names say they serve the lightmap bake. They are evidence that Owlcat modelled room
+heights for lighting in about half of the sampled interiors. They are not a height any system reads, and they are not
+validated as a flight ceiling (§3a).
+
+So a ceiling over an interior is still something Flight has to **define**. In some areas it can start from Owlcat's own
+dormant planes, after an exact-surface check and review. In others, starting with the caves, nothing exists to start from.
+
+- **What Owlcat authored** (Appendix A):
+  - No ceiling height, upper surface or air volume that any system reads, in the assemblies or the 517 area blueprints.
+  - An indoor/outdoor **lighting class** per area part (`BlueprintAreaPart.m_IndoorType`, or ≤1 light scene), read by
+    post-processing, the local map and the weather switch, never as a height.
+  - **Wall-top heights for line of sight** (`FogOfWarBlocker.HeightMinMax`).
+  - A navmesh bake clearance of 3 m (`RecastGraph.walkableHeight`), a lower bound only.
+  - One native flying ability (`FlyTest`, `AbilityCustomFly.MaxHeight` 15 m) with no cover test.
+  - **Dormant lighting-setup surfaces** in part of the interiors, inactive at runtime (new in revision 2).
+- **What Flight can reliably infer.** Inside Flight's band (0.5–9 m altitude, plus a ~1.9 m humanoid body), the active
+  obstacles that do exist are detected by a **capsule overlap/sweep against collision**: arches and lintels (4.7–5.0 m),
+  chandeliers (~7.5 m), posts (~3 m), rock overhangs (~6 m), eaves and tower platforms (4–6 m) and wall tops. It found
+  **all 9 in-range obstructions** in the labelled set and misread **2 of the 22 clear points** (camera helpers), the best
+  of the five methods. The original two probes each **miss 6 of the 9** (P and P′, `score.txt`, `score-rerun.txt`). The
+  score is partly self-graded: the PA4 and TV3 labels lean on the capsule, giving 27/29 without them. A filtered version
+  is unmeasured. It is the candidate to prototype, not a validated detector. Open sky is confirmed only at SL1 and SC2.
+- **What still needs manual work.**
+  - A vertical limit for every indoor and cave part. Lighting-setup planes, where present, give a candidate per room;
+    elsewhere, wall tops or a template.
+  - The exceptions where the game's class misleads: an `IndoorLikeEvening` palace part whose lighting planes include one
+    named `OutdoorCeiling`, and SpiderCave mixing an outdoor clearing with a cave.
+  - The rare helper collider that coincides with real geometry (`Black_Plane` in Vordakai level 2).
+- **What remains uncertain.**
+  - Whether the dormant planes cover the floors their boxes cover (exact-surface test).
+  - Whether wall tops seed the rest.
+  - Story-state variants, and stacked storeys (none found).
+  - The re-basing hazard below, measured as ray geometry but not yet by flying a unit.
 
 **Two hazards the current probe cannot see.**
-1. *Upward rays miss real cover.* Collision and render meshes are mostly single-sided. The Stag Lord hall roof is seen
-   from above at 16.2 m but not from below by either upward probe or by rendering (SL2); a real rock overhang at 6 m in
-   Vordakai 2 is missed by both upward probes at all 9 lateral positions (VT6); a chandelier and a post are missed by the
-   centre ray between their parts (TR2, TV4). The synthetic single-sided quad reproduces this exactly (P `CTRL-synthetic`).
+1. *Upward rays miss real cover.* Collision and render meshes are mostly single-sided:
+   - The Stag Lord hall roof is seen from above at 16.2 m, but not from below by either upward probe or by rendering (SL2).
+   - A real rock overhang at 6 m in Vordakai 2 is missed by both upward probes at all 9 lateral positions (VT6).
+   - A chandelier and a post are missed by the centre ray between their parts (TR2, TV4).
+   - The synthetic single-sided quad reproduces this exactly (P `CTRL-synthetic`).
 2. *The engine re-bases altitude on overhead surfaces.* `UnitEntityView.ForcePlaceAboveGround` finds the ground with
    the placement mask from 1 m above the unit's **current** position. Wherever a layer-0/8/21 surface lies between the
-   floor and altitude + 1 m, that surface becomes the new reference floor and the unit is placed altitude metres above
-   *it*. Measured candidates: chandelier top +7.65 m (TR2, from 7 m), arch tops +5.70 m (VT2, from 5 m), the Vordakai
-   `Black_Plane` +6.04 m (VT6, from 7 m), eaves +7.0 m (SL3), tower platform +4.1/+7.6 m (SL5), wall ledge +3.48 m (PA4,
-   from 3 m): 6 of 31 points. While the unit *moves*, `UnitMovementAgentBase.Move` casts the same mask from 2 m above
-   the *shifted* raised position (then a 0.4 m sphere cast), so the band widens to altitude + 2 m along a route: at VT6 a
-   5 m flyer standing still keeps its floor, but moving it would start the cast at +7 m, above the plane at +6.04 m.
-   `ForcePlaceAboveGround` also retries from +5 m to +95 m when its first cast finds nothing. These are candidate
-   surfaces from ray geometry. (Source inspection + measured ray
-   geometry for the standing case; not yet observed on a flying unit.)
+   floor and altitude + 1 m, that surface becomes the new reference floor, and the unit is placed altitude metres above
+   *it*.
+   - Measured candidates, at 6 of 31 points: chandelier top +7.65 m (TR2, from 7 m), arch tops +5.70 m (VT2, from 5 m),
+     the Vordakai `Black_Plane` +6.04 m (VT6, from 7 m), eaves +7.0 m (SL3), tower platform +4.1/+7.6 m (SL5), wall ledge
+     +3.48 m (PA4, from 3 m).
+   - While the unit *moves*, `UnitMovementAgentBase.Move` casts the same mask from 2 m above the *shifted* raised
+     position, then a 0.4 m sphere cast, so the band widens to altitude + 2 m along a route. At VT6 a 5 m flyer standing
+     still keeps its floor, but moving it starts the cast at +7 m, above the plane at +6.04 m.
+   - `ForcePlaceAboveGround` also retries from +5 m to +95 m when its first cast finds nothing.
+   - Dormant surfaces are disabled, so they cannot re-base a flyer as long as the game keeps them disabled.
+   - This is source inspection plus measured ray geometry for the standing case; it has not yet been observed on a flying
+     unit.
 
 ## 2 · Area matrix
 
 Planned vs tested: every target loaded through the game's own transition (`Game.LoadArea`, no autosave) from the DATA
-prologue fixture, paused for measurement; scenes confirmed loaded (S/P `scenes`, `localMapAreas`). Direct-load limits:
+prologue fixture, paused for measurement; scenes confirmed loaded (S/P `scenes`, `localMapAreas`). "Dormant" means a
+disabled collider or renderer, or one on an inactive object (§3a); boxes are conservative, so "over" a point means under
+the object's world box. Direct-load limits:
 story-gated dynamic scenes may differ from a real playthrough (doors, props, NPCs); static geometry (walls, arches,
 roofs) is in the static scenes and loads unconditionally. Arrival: in P every area reached ordinary play (`Default`, no
 dialog) before the harness paused it; S kept no per-area load record, but each surveyed area's grid and plan stills
@@ -80,19 +126,20 @@ show its scenes present.
 
 | Target | Tested (points) | Planned rooms covered | Usable metadata | Geometry reliability | Counterexamples | Confidence | Proposed fallback |
 |---|---|---|---|---|---|---|---|
-| **Irovetti's palace** (`IrovettiPalace`, part `IrovettiPalace` IndoorLikeEvening) | PA1 central hall (turned out to be a colonnaded courtyard), PA2 side chamber, PA3 doorway under arch, PA4/PA5 either side; route R-PA | throne room **not identified** (labelled "hall" from the plan; the still shows a courtyard). Side chamber, doorway: yes | Indoor class (yes, but includes an open courtyard); LOS wall tops 5.8–7.7 m | No ceiling anywhere (S: 2.9% of 1,137 cells have structural overhead ≤12 m, all arches); arches found by column/render, centre rays miss at PA3 | PA3 centre miss; PA4 re-base +3.48 (PA4 is 1.1 m off the navmesh, against a wall); R-PA at 5 m: ends clear, first contact a wall column beside the arch, then the arch | High that there is no ceiling; medium on room identity | Per-part authored limit; live capsule check for arches |
-| **Old Sycamore caves** (`OldSycamoreDungeon_FirstLevel`, IndoorLikeNight) | OS1 broad cavern, OS2 narrow passage, OS3 ramp (15.3→18.2 m floor), OS4 under camera helper | all three planned kinds | Indoor class; LOS cave-wall tops 5–12 m | No cave roof anywhere (S: 0 structural overhead in 1,742 cells; level 2: 5 in 1,403) | Probe B reads 0.4–2.0 m on `CameraBlock (6)` (layer 4) at OS4 — a pure camera helper; OS3 down sweep/column fooled by `CameraBlock (5)` | High | Per-part limit; filter layer 4 |
-| **Vordakai's tomb** (L1 `VordakaiTombLevel1`, L2) | VT1 main chamber, VT2 corridor under arch, VT3/VT4 beside, VT5 stairs, VT6 L2 overhang; route R-VT | main chamber, corridor, stairs (no overlapping floor exists) | Indoor class; LOS tops 6–12 m | Rooms open above; arch 5.01 m consistent (6/8 offsets); real overhang in L2 missed by upward probes | VT1 render-up 1.3 m from a visual-only glow; VT6 missed by A/B; `Black_Plane` (layer 0, in the placement mask) both coincides with real rock and would re-base a flyer | High (L1), medium (L2 caves) | Per-part limit + live capsule; helper list must not be name-based |
-| **Stag Lord's fort** (`StagLordFort`, outdoor; `StagLordFort_Indoor`) | SL1 open courtyard, SL2 under hall roof, SL3 eaves, SL4 outside eaves, SL5 under watch tower; route R-SL | courtyard, covered structure, boundary | Outdoor part has real roofs; the hall's interior is a separate indoor part (roofless, 90 cells, nothing overhead) | Roof single-sided: seen from above only (down sweep 15.5–16.7 m at 8/8 offsets; upward probes 1/9; render-up 0) | SL2 missed by every upward method; eaves slope 3.9–7.5 m across 2 m | High | Outdoor = sky + live capsule (catches single-sided roofs) |
-| **Ordinary tavern** (`CapitalTavern_Indoor`) | TV1 common room, TV2 back room, TV3 doorway (estimated, lands beside the wall), TV4 post with braces, TV5/TV6 doorway sides; route R-TV | common room, smaller room, beam/post; doorway approximate | Indoor class; LOS wall tops **3.4 m** | No ceiling; walls 3.4 m tall; upper floor is a separate region | R-TV: blocked at 3 m altitude by the wall top, clear from 5 m — a flyer passes **over** the wall into the next room | High | Per-part limit (wall-top derived) |
-| Jamandi throne room (fixture area, substitute control) | TR1 aisle, TR2 chandelier, TR3 nave; route R-TR; reload repeat | — | Indoor class; **no LOS blockers within 12 m** of samples | No ceiling; ridge beam 16.4 m; chandeliers 7.5 m | TR2: centre rays thread the chandelier; re-base onto it from 7 m | High | Per-part limit (no wall-top seed available) |
-| SpiderCave (Sprint 1 area `b10e8651…`) | SC1 cave part, SC2 outdoor clearing at the S1 surface Y 0.275 | — | Area mixes outdoor (`SpiderCave`, 4 light scenes) and indoor (`SpiderCaveIndoor`) parts | Cave part: nothing overhead at 489/489 cells | — | High | as above |
+| **Irovetti's palace** (`IrovettiPalace`, part `IrovettiPalace` IndoorLikeEvening) | PA1 central fountain hall (first labelled a colonnaded courtyard from the level still; the fog-free game still shows a walled hall, roofing not determinable from the cut-away), PA2 side chamber, PA3 doorway under arch, PA4/PA5 either side; route R-PA | throne room **not identified** (labelled "hall" from the plan; the still shows a courtyard). Side chamber, doorway: yes | Indoor class (yes, but its lighting planes include one named `OutdoorCeiling`); LOS wall tops 5.8–7.7 m; **dormant lighting-setup ceilings** over every point (3.50–8.83 m) and 89% of the main part's cells (box), none in the cellar/chambers parts | No active ceiling (S: 2.9% of 1,137 cells have active structural overhead ≤12 m, all arches); arches found by column/render, centre rays miss at PA3 | PA3 centre miss; PA4 re-base +3.48 (PA4 is 1.1 m off the navmesh, against a wall); R-PA at 5 m: ends clear, first contact a wall column beside the arch, then the arch | High that no active ceiling exists; low that the dormant planes are usable as they stand (PA3 plane 3.50 m below the 4.7 m arch); medium on room identity | Per-room limit seeded from the dormant planes after an exact-surface check; live capsule check for arches |
+| **Old Sycamore caves** (`OldSycamoreDungeon_FirstLevel`, IndoorLikeNight) | OS1 broad cavern, OS2 narrow passage, OS3 ramp (15.3→18.2 m floor), OS4 under camera helper | all three planned kinds | Indoor class; LOS cave-wall tops 5–12 m; **no dormant surface** over any level-1 cell or point; level 2: `LIGHT_SETUP_DAY` renderers over 6% at 6.6–8.9 m | No cave roof, active or dormant, on level 1 (S: 0 structural overhead in 1,742 cells); level 2: 2 structural + 3 critter hits in 1,403 | Probe B reads 0.4–2.0 m on `CameraBlock (6)` (layer 4) at OS4 — a pure camera helper; OS3 down sweep/column fooled by `CameraBlock (5)` | High | Per-part limit; filter layer 4 |
+| **Vordakai's tomb** (L1 `VordakaiTombLevel1`, L2) | VT1 main chamber, VT2 corridor under arch, VT3/VT4 beside, VT5 stairs, VT6 L2 overhang; route R-VT | main chamber, corridor, stairs (no overlapping floor exists) | Indoor class; LOS tops 6–12 m; L1: no dormant ceiling; **L2: one dormant `LightmapSetup/FakeObjects/Ceilings/Room*` plane per room** over 79% of cells at 2.8–9.4 m (VT6 under `RoomNine` at 6.18 m, beside the real 6.0–6.2 m overhang) | Rooms open above; arch 5.01 m consistent (6/8 offsets); real overhang in L2 missed by upward probes | VT1 render-up 1.3 m from a visual-only glow; VT6 missed by A/B; `Black_Plane` (layer 0, in the placement mask) both coincides with real rock and would re-base a flyer | High (L1), medium (L2 caves) | Per-part limit + live capsule; helper list must not be name-based |
+| **Stag Lord's fort** (`StagLordFort`, outdoor; `StagLordFort_Indoor`) | SL1 open courtyard, SL2 under hall roof, SL3 eaves, SL4 outside eaves, SL5 under watch tower; route R-SL | courtyard, covered structure, boundary | Outdoor part has real roofs; the hall's interior is a separate indoor part (90 cells, no active overhead; a dormant `LightStatic/Ceiling` renderer, layer 8, over all 90 at 3.3–4.4 m) | Roof single-sided: seen from above only (down sweep 15.5–16.7 m at 8/8 offsets; upward probes 1/9; render-up 0) | SL2 missed by every upward method; eaves slope 3.9–7.5 m across 2 m | High | Outdoor = sky + live capsule (catches single-sided roofs) |
+| **Ordinary tavern** (`CapitalTavern_Indoor`) | TV1 common room, TV2 back room, TV3 doorway (estimated, lands beside the wall), TV4 post with braces, TV5/TV6 doorway sides; route R-TV | common room, smaller room, beam/post; doorway approximate | Indoor class; LOS wall tops **3.4 m**; **dormant `FakeObjectsAndBlockers/Ceiling/Quad`** over every cell of both floors and every point, at 3.21–3.24 m | No active ceiling; walls 3.4 m tall; upper floor is a separate region | R-TV: blocked at 3 m altitude by the wall top, clear from 5 m — a flyer passes **over** the wall into the next room | High | Per-part limit seeded from the dormant quad (3.24 m), consistent with the walls |
+| Jamandi throne room (fixture area, substitute control) | TR1 aisle, TR2 chandelier, TR3 nave; route R-TR; reload repeat | — | Indoor class; **no LOS blockers within 12 m** of samples; two dormant `LIGHT_SETUP` cubes (renderer only) over 98% of cells at ~7 m | No active ceiling; ridge beam 16.4 m; chandeliers 7.5 m | TR2: centre rays thread the chandelier; re-base onto it from 7 m | High | Per-part limit (no wall-top seed; the light cubes are not a surface to trust) |
+| SpiderCave (Sprint 1 area `b10e8651…`) | SC1 cave part, SC2 outdoor clearing at the S1 surface Y 0.275 | — | Area mixes outdoor (`SpiderCave`, 4 light scenes) and indoor (`SpiderCaveIndoor`) parts | Cave part: no active structural overhead in 489 cells (one column meets roots at 2 m); no dormant surface | — | High | Per-part limit (nothing to seed from) |
 
 **Sprint 1 `- / -` revisited.** Run `20261128T055509Z` measured one XZ position three times (before, raised, restored:
 same surface 0.275); it is not three locations. Its committed still (`docs/evidence/s01a/…-02-elevated.jpg`) shows an
-open grassy clearing under the sky, and Y 0.275 matches 23 cells of SpiderCave's *outdoor* part and none of its cave
-part (S). So the reading was open sky, not evidence that a cave lacks a roof. SC2 is a nearby reproduction (same area,
-same surface height; exact XZ unrecoverable: the DESKTOP raw evidence is not on DATA) and reads null/null again. The
+open grassy clearing under the sky. Its surface Y 0.275 matches the collider floor of 23 survey cells within ±0.03 m
+(35 within ±0.05 m), every one in SpiderCave's *outdoor* part and none in its cave part (S; matched on the collider floor
+`floorY`, not the navmesh `navY`, which matches 10 cells within ±0.03 m, also all outdoor). So the reading was open sky, not evidence that a cave lacks a roof. SC2 is a nearby reproduction (same area,
+placed at navmesh height 0.275, collider floor measured 0.296; exact XZ unrecoverable: the DESKTOP raw evidence is not on DATA) and reads null/null again. The
 SpiderCave area does not overlap another sample.
 
 **Historical probes on DATA.** 633 earlier result files carry NativeProbe readings: ThornRiverCamp and the tutorial
@@ -101,7 +148,7 @@ encounter always null; the throne room null except the ridge beam (16.40 m). Con
 ## 3 · Validation detail
 
 **Instrument controls (P `CTRL-synthetic`, open courtyard SL1).** Box (renderer + box collider) 3 × 0.2 × 3 m with
-underside 5.00 m: A 5.00, B 5.00, down sweep top 5.20, render-up 5.00, column clear to 4 m. Single-sided quad facing up
+underside 5.00 m: A 5.00, B 5.00, down sweep top 5.20, render-up 5.00, column clear to 4 m and first blocked at 5 m. Single-sided quad facing up
 at 7.00 m: A null, B null, render-up null (all three miss, as expected for back faces), down sweep 7.00, render-down
 7.00, column clear through 7 m (first blocked test 8 m). Render of the floor from 2 m: 1.994 m. After removal all probes null again. Global physics
 settings untouched (`queriesHitBackfaces` false, `queriesHitTriggers` true, recorded).
@@ -110,33 +157,46 @@ settings untouched (`queriesHitBackfaces` false, `queriesHitTriggers` true, reco
 *including* triggers (global setting true), not skipping units. B = all layers, triggers ignored, skipping colliders
 under a `UnitEntityView`. Differences seen: B hits layer-4 camera helpers (`CameraBlock`, `Cube`), layer-14 trees and
 rocks and ambient critters (`CritterCentipede`, layer 9 — not a `UnitEntityView`); A misses all of those and also any
-real cover on other layers. Neither sees a surface from its back face. Survey: B structural hits 162 / 15,498 cells,
-B helper hits 100, structural cover seen only from above 246, helper seen only from above 124 (`survey-classes.txt`).
+real cover on other layers. Neither sees a surface from its back face. Survey (S): B structural hits 158 / 15,498 cells,
+B helper hits 100, B critter hits 4, structural cover seen only from above 246, helper seen only from above 124
+(`survey-classes.txt`; one helper/critter definition for every table, `r01common.py`).
 
 **Per-method score on the 31 labelled points (P, `score.txt`).** Labels: presence of overhead from the up/level stills
 (independent); heights from cross-method agreement (so height agreement is not fully independent for render-up and
 column, and the PA4/TV3 labels lean on the column). The column is scored with a wider window (first blocked height
 −1.3/+1.0 m of the label) because it steps in whole metres; rays use ±0.6 m. The downward sweep uses `RaycastAll`,
 which returns one hit per collider, so it reports the top face of the first collider from above and hides that
-collider's lower surfaces (SL5 reports the tower roof at +7.6 m, not the platform at +4.1 m). 21 points clear within 12 m, 10 with an in-range obstruction.
+collider's lower surfaces (SL5 reports the tower roof at +7.6 m, not the platform at +4.1 m). Denominators: **9 in-range
+obstructions** (labels ≤ 12 m: TR2, PA3, PA4, VT2, VT6, SL3, SL5, TV3, TV4) and **22 points clear within the band**
+(TR1 and SL2 have structure above 12 m only). The capsule is scored by its *first blocked* height (one metre above its
+last clear height; 2 m when no tested height is clear).
 
-| Method | Correct | Missed known cover | Misleading hit | Wrong height |
+| Method | Correct (of 31) | Missed (of 9 in-range) | Misleading (of 22 clear) | Wrong height |
 |---|---|---|---|---|
 | A (original, placement mask) | 25 | 6 (TR2, PA3, PA4, VT6, TV3, TV4) | 0 | 0 |
 | B (original, all layers) | 24 | 6 (same) | 1 (OS4 camera helper) | 0 |
 | Downward sweep | 23 | 3 | 2 (camera helpers) | 3 (reports tops, not undersides) |
 | Render up (4° cone) | 28 | 1 (TV3 wall edge) | 2 (VT1 glow, VT4 sconce) | 0 |
-| Capsule column (r 0.4 m, floor+0.3 → 12 m) | 29 (27/29 excluding PA4, TV3) | 0 | 2 (camera helpers) | 0 |
+| Capsule column (r 0.4 m, floor+0.3 → 12 m), first blocked height | 29 (27/29 excluding PA4, TV3) | 0 | 2 (camera helpers) | 0 |
 
 Above Flight's band: TR1 beam 16.4 m and SL2 roof 16.2 m (both "verified clear through 12 m"; the SL2 roof is missed by
 every upward method). A miss is reported only as "no qualifying hit"; open sky is claimed only for SL1 and SC2.
 
-**Floors.** GroundBelow agreed with the navmesh within 0.3 m at every point (no ambiguous floor); no point started
-inside a collider; no inactive or disabled collider lay above any point (615–2,651 inactive colliders per area checked).
+**Floors.** Every height in this report is measured from the *collider floor* (the placement-mask surface found by a
+downward ray from 2 m above the point), never from the navmesh. At the 31 points the collider floor and the height of
+the *nearest navmesh position* agree within 0.03 m, but that comparison is made beside the point where the point is off
+the navmesh: PA4 is 1.10 m from the nearest navmesh position (against a wall), TV3 0.25 m, TV2 0.19 m, SL3 0.17 m. The
+first run's `floorAmbiguous` flag ignored that horizontal offset; the corrected harness records `offNavmesh` and
+`floorMinusNavY` per point. In the survey grid, `navY` is the height of a navmesh node (either graph) and differs from
+the collider floor by more than 0.3 m in 8,127 of 15,498 cells, almost always with the node *above* the collider (down
+to −2.1 m floor−node; `survey-summary.json` `floorVsNav`). The survey's heights all use the collider floor. No point
+started inside a collider. Dormant (inactive or disabled) geometry: §3a.
 
-**Lateral offsets (±0.5, ±1 m).** Changes within 1 m: TR1 beam 6/8; TR2 chandelier 1/8; PA3 arch 2/8; VT2 arch 6/8
-(one offset at 4.39 m); SL3 eaves 3.9–7.5 m; SL4 picks up the eaves at one offset; TV4 post 2/8; SL5 platform 8/8. A
-centre ray cannot certify a body: two of ten obstructions are invisible at the centre.
+**Lateral offsets (±0.5, ±1 m; probe B at 8 offsets).** Of the 9 in-range obstructions, the centre rays miss 6 (TR2, PA3,
+PA4, VT6, TV3, TV4). Five of those six are hit by at least one offset ray within 1 m (TR2 1/8, PA3 2/8, PA4 1/8, TV3 1/8,
+TV4 2/8); VT6 is missed at all 9 positions (single-sided). The three the centre ray finds are hit at most offsets (VT2
+6/8, one at 4.39 m; SL3 6/8, 3.9–7.5 m; SL5 8/8). TR1's beam above the band is hit at 6/8. A centre ray cannot certify a
+body.
 
 **Routes (capsule r 0.4 m, body 1.8 m, swept in a straight line A→B at 3/5/7/9 m; not a navmesh path, and the floor
 along R-PA's line rises to 2.2 m, so these are geometry probes, not executable routes; Flight's medium humanoid has
@@ -146,8 +206,72 @@ R-SL (outside eaves → roofed floor): blocked by the hall structure at every al
 3 m by the 3.4 m wall top, clear at 5–9 m, i.e. over the wall. R-TR: clear. Both endpoints clear, middle obstructed:
 R-PA and R-VT.
 
-**Reload repeat.** After leaving for the tavern and reloading the throne room, TR1 (16.397, 16.397, down 19.003, render
-17.806) and TR3 (all null) reproduced exactly.
+**Reload repeat and run repeat.** After leaving for the tavern and reloading the throne room, TR1 (16.397, 16.397, down
+19.003, render 17.806) and TR3 (all null) reproduced exactly in P and in P′. P′ also repeats the whole of P: every floor,
+both rays, the downward sweep, the capsule, render-up, all 8 offsets per point and all 5 routes are identical, and the
+per-method score is identical (`score-rerun.txt`). S′ repeats S: identical structural counts in every area; only cells
+involving ambient critters (which move) differ (`survey-rerun/`). P′'s own harness verdict failed two checks (§6): the
+repeat check compared all dormant objects, and unit-attached ones follow the units (TR1: 37 vs 25, every difference a
+party selection volume or an NPC's cloth collider; scene geometry identical); and two game stills are dark (VT6 looks
+at `Black_Plane`, OS2 is a dark cave at 0.234 visible). The repeat check now compares scene geometry only.
+
+### 3a · Dormant geometry
+
+**The first run's check was invalid.** The first points run listed "inactive colliders above" each point from
+`Collider.bounds`. Unity returns empty bounds for a disabled collider or one on an inactive object. The corrected
+harness confirms this for **every** dormant collider in every surveyed area (S′ census, e.g. throne room 615/615, palace
+2,613/2,613). So that check could find nothing, and its "none above any point" result is withdrawn.
+
+**Valid measurement.** Each dormant collider's world box is computed from its own shape through its transform:
+box centre and size, sphere radius, capsule radius, height and axis, or the mesh collider's mesh bounds. Each dormant
+mesh or skinned renderer's box comes from its mesh bounds. The boxes are conservative. Effects renderers (particles,
+lines, sprites), a few mesh-less renderers and mesh colliders, and two character controllers are not measured. They are
+counted per area in `dormant-objects.txt`, so absence is claimed only for the measured kinds.
+- **Positive controls**, in both S′ (fixture area) and P′ (SL1): an inactive box at 5.0–5.2 m, an active box with
+  collider and renderer disabled at 6.0–6.2 m, and an inactive up-facing quad at 7.0 m.
+- All three were found in the column at their designed heights within 0.05 m, both as colliders and as renderers.
+- The active probes read the same before and with them (they stayed dormant), and the engine's own `Collider.bounds`
+  was empty for all three. All were removed afterwards.
+
+**What the measurement found** (S′, `dormant-objects.txt`; per point in `samples.csv`, P′):
+- Most dormant objects over the grid are not structure: unit selection and spell-range volumes (layer 16), cloth and
+  ragdoll colliders, creatures' skinned meshes (whose boxes span whole areas), the rain decal volume over every outdoor
+  cell, camera helpers, interactive objects.
+- The rest includes a set of **flat lighting-setup surfaces** under `FakeObjects/Ceilings`, `FakeObjectsAndBlockers/Ceiling`,
+  `LightmapSetup/FakeObjects/Ceilings`, `LightStatic/Ceiling` and `LIGHT_SETUP`, mostly a mesh collider and renderer pair on
+  layer 0 or 8.
+- No game code refers to these names (decompile searched), no object carries the game's `Ceiling` marker component, and
+  they are disabled when play starts. Their use is inferred from their names: occluders for the lightmap bake.
+
+Sampled cells under a lighting-setup box, underside 0.5–12 m above the floor (`dormant-coverage.txt`):
+
+| Area · part | Cells | Under a box | Underside above floor (min / median / max) |
+|---|---|---|---|
+| Throne room | 415 | 98% (two `LIGHT_SETUP` cubes, renderer only) | 6.93 / 7.12 / 7.83 |
+| Tavern, ground / upper floor | 165 / 143 | 100% / 100% (`…/Ceiling/Quad`) | 3.24 median / 3.20 median |
+| Palace, main part | 929 | 89% (`FakeObjects/Ceilings/*`) | 1.92 / 3.53 / 8.83 |
+| Palace cellar, chambers; palace FW | 159, 49; 814 | 0% | — |
+| Old Sycamore L1 / L2 | 1,742 / 1,403 | 0% / 6% (renderers only) | — / 8.50 median |
+| Oleg's ground / upper floor | 42 / 38 | 100% / 100% | 3.26 / 3.28 median |
+| Stag Lord indoor | 90 | 100% (`LightStatic/Ceiling`, renderer only) | 3.29 / 3.43 / 4.36 |
+| Vordakai L1 | 1,513 | 4% (fake-room walls and lamps, not ceilings) | — |
+| Vordakai L2 | 1,813 | 79% (one plane per room) | 2.79 / 6.04 / 9.37 |
+| SpiderCave cave | 489 | 0% | — |
+| All indoor cells | 9,804 | 34% | |
+
+**How far to trust them.** In favour:
+- They are flat, one per room in Vordakai level 2 and the palace.
+- The tavern's quad (3.24 m) sits just under its 3.4 m walls, and Oleg's at ~3.3 m.
+- At VT6 the Vordakai plane (6.18 m) coincides with the real overhang (6.0–6.2 m).
+
+Against:
+- The palace plane over the PA3 doorway (3.50 m) lies below the visible arch (4.7 m).
+- A palace plane is named `OutdoorCeiling`.
+- The throne room has only two light-blocking cubes.
+- Box coverage overstates mesh coverage wherever a plane is not rectangular or is rotated.
+
+These are candidates: none is a validated ceiling until the plane itself is tested at the point (§5 follow-up). Dormant
+objects also change with story state, which this direct-load setup does not vary.
 
 **Raw headroom vs legal altitude.** Flight's legal range is 0.5–9 m of mechanical altitude above the reference surface
 (`Main.Limits`), takeoff 3 m, step 1 m. A grounded medium humanoid's rendered bounds reach ~1.85 m (run
@@ -161,12 +285,13 @@ limit is chosen here.
 **Denominators.**
 - Sampled points: 31 (+2 reload repeats, 1 control set, 5 routes) in 8 areas (7 targets' areas plus the fixture's
   throne room); about 21 distinct rooms or spaces (several points share a room, e.g. both sides of one doorway).
-- Survey cells: 15,498 in 13 areas (16 area-part groups). Interior/cave cells with structural overhead within 12 m:
-  0–6.5% per area (throne room 6.5%, palace 2.9%, Vordakai ≤1%, caves ≤0.4%, tavern 0.3%). Most remaining interior
-  cells have no ray hit within 60 m, with exceptions: 27 throne-room cells hit the truss beam above 12 m; one
-  SpiderCaveIndoor cell's column meets roots (`big_roots_03`, layer 14) at 2 m; three of Old Sycamore L2's five in-band
-  "structural" hits are ambient critters (S `survey-rates.txt`). The grid keeps one walkable node per 2–4 m × 1.5 m bin,
-  so these are sampled-location claims under the loaded story state.
+- Survey cells: 15,498 in 13 areas (16 area-part groups; S, all areas present, totals cross-checked in
+  `survey-validation.txt`). Interior/cave cells with *active* structural overhead within 12 m: 0–6.5% per area (throne
+  room 6.5%, palace 2.9%, Vordakai ≤1%, caves ≤0.1%, tavern 0.3%). Exceptions to "no ray hit within 60 m" elsewhere: 27
+  throne-room cells hit the truss beam above 12 m; one SpiderCaveIndoor cell's column meets roots (`big_roots_03`, layer
+  14) at 2 m; ambient critters are counted separately (4 cells in S). Dormant lighting-setup surfaces lie over 34% of the
+  9,804 indoor cells (§3a). The grid keeps one walkable node per 2–4 m × 1.5 m bin, so these are sampled-location claims
+  under the loaded story state.
 - Inventory (all, not physically validated): 517 area blueprints, 510 enterable; 620 part references in enterable
   areas: 371 indoor references (296 explicit `IndoorType`, 75 implied by one light scene) = **352 distinct indoor part
   GUIDs over 267 named indoor static scenes** (9 references name no static scene); 249 outdoor references (247 parts)
@@ -174,36 +299,43 @@ limit is chosen here.
 
 **Decisions on the sample.** Best automatic method (capsule column): 29/31 raw, 27/29 on the points whose labels do
 not lean on it; a layer-filtered version is expected to remove the 2 camera-helper errors but was not measured.
-Misleading hits: 2 (camera helpers). Missed known cover by the original probes: 6/10 in-range obstructions. Unknown:
-the vertical limit of every interior point (25 of 31 points lie in indoor-classified parts; none has a ceiling to
-measure).
+Misleading hits: 2 of 22 clear points (camera helpers). Missed known cover by the original probes: 6 of 9 in-range
+obstructions. Unknown: the vertical limit of every interior point (25 of 31 points lie in indoor-classified parts; none
+has an active ceiling to measure; 12 of the 25 lie under a dormant lighting-setup box, PA1–PA5, TV1–TV6 and VT6, plus
+TR1–TR3 under the throne room's light cubes).
 
 **Authoring job (bounded, not extrapolated).**
-- *Templates:* 2–3 suffice for the sample — "open-top room set" (palace, tomb, tavern, throne room), "open-top cave"
-  (Old Sycamore, SpiderCave, Vordakai L2) and "outdoor" (sky + live checks).
-- *Per-area defaults:* one vertical limit per indoor configuration key — at most **352** part GUIDs or **267** named
-  static scenes, depending on which key the implementation uses (shared scenes and the 9 blank references need a
-  decision). LOS wall tops are *candidate* seeds only: 6 of 7 sampled interior areas had a blocker near the samples, but
-  the harness selected blockers by bounding circle, and the set includes a top 2.0 m below OS2's floor and one 21.8 m
-  above OS3's; seeds must be filtered to the room's own walls and checked against reviewed limits before use. The
-  survey tool measured 13 areas in about 3 minutes of game time, so an automated pass over all 510 areas is a few lab
-  slots; human review with plan stills is an assumption of ~1–2 min per scene (≈4–9 h).
-- *Local exceptions:* none needed in the sample if live capsule checks run (all 10 in-range obstructions detected);
-  helper colliders need a layer/collider filter, and colliders like `Black_Plane` that are both helper-named and real
-  need a per-scene override (1 in 8 sampled areas).
-- *Bespoke mapping:* classification exceptions (open courtyards inside indoor parts; mixed parts) — 2 found in 8 areas.
-- Assumption labels: the 6/7 seed rate, the per-scene review time and the exception rate are sample rates, not
-  inventory-backed extrapolations.
+- *Templates:* 2–3 suffice for the sample: an open-top room set (palace, tomb, tavern, throne room), an open-top cave
+  (Old Sycamore, SpiderCave, Vordakai L2) and outdoor (sky plus live checks).
+- *Per-part limits:* one vertical limit per indoor configuration key, at most **352** part GUIDs or **267** named static
+  scenes depending on the key (shared scenes and the 9 blank references need a decision). Seeds, in order:
+  1. **Dormant lighting-setup planes** where they exist. In the sample they cover all or most of 7 of the 16 indoor
+     parts: tavern ×2, Oleg's ×2, Stag Lord indoor, palace main, Vordakai L2. They can be harvested automatically in
+     the same survey pass, but each needs an exact-surface check and a look at the room (PA3's plane is below its arch).
+  2. **LOS wall tops**, as candidates only. The harness picked blockers by bounding circle, and its set includes a top
+     2.0 m below OS2's floor and one 21.8 m above OS3's.
+  3. A template default.
+
+  The survey measured 13 areas in about 3 minutes of game time, so an automated pass over all 510 areas is a few lab
+  slots. Human review with plan stills is assumed at ~1–2 min per scene (≈4–9 h). Where a plane exists, the review
+  confirms it rather than invents a number.
+- *Local exceptions:* none needed in the sample if live capsule checks run (all 9 in-range obstructions detected).
+  Helper colliders need a layer/collider filter; colliders like `Black_Plane` that are both helper-named and real need a
+  per-scene override (1 in 8 sampled areas).
+- *Bespoke mapping:* classification exceptions, 2 found in 8 areas: a palace part whose lighting planes include one
+  named `OutdoorCeiling`, and SpiderCave's mixed parts.
+- Assumption labels: the plane coverage (7 of 16 parts, 34% of indoor cells, box-based), the per-scene review time and
+  the exception rate are sample rates, not inventory-backed extrapolations.
 
 ## 5 · Recommendation
 
 | Option | Verdict |
 |---|---|
-| Direct metadata | Not available: no authored ceiling exists. The indoor class is a useful regime switch only. |
-| Live collision queries alone | Rejected as an authority for interiors: they declare open-top rooms "clear to 60 m" (no ceiling exists), and upward rays miss single-sided cover (SL2, VT6). A capsule overlap/sweep is the best candidate for *local obstacles* inside the band (29/31 raw, partly self-graded; filtered accuracy not yet measured). |
-| Offline derivation | Useful as the seed: wall-top heights per part and a helper/overhead census per scene; cannot supply a ceiling that was never modelled. |
+| Direct metadata | Not available: no height that any system reads. The indoor class is a useful regime switch only. Dormant lighting-setup planes are authored geometry but not metadata: disabled, unvalidated, absent in half the sample. |
+| Live collision queries alone | Rejected as an authority for interiors: they declare open-top rooms "clear to 60 m" (no active ceiling exists), and upward rays miss single-sided cover (SL2, VT6). A capsule overlap/sweep is the best candidate for *local obstacles* inside the band (29/31 raw, partly self-graded; filtered accuracy not yet measured). |
+| Offline derivation | Useful as the seed: the dormant lighting-setup planes per room where they exist, wall-top heights elsewhere, and a helper/overhead census per scene; cannot supply a ceiling where none was modelled (Old Sycamore L1, SpiderCave's cave, Vordakai L1). |
 | Authored defaults with exceptions | Needed for every indoor/cave part; cheap per part. |
-| **Hybrid (recommended)** | (1) Regime from the game's own class: outdoor parts use the sky; indoor parts use a per-part **authored vertical limit**, seeded offline from LOS wall tops and reviewed; a part without a reviewed value is *unknown* and keeps flight at its conservative default (the charter: missing data is not evidence of flyability). (2) Live **capsule overlap at the target height and capsule sweep along the executed route**, with the creature's own radius and height, excluding camera/helper layers (4, 22, 18) and units/critters, for arches, lintels, chandeliers, posts and roofs (single-sided included) — to be prototyped and validated on held-out labelled points with every overlap retained. (3) A **re-basing guard** that reproduces the engine's own geometry: `Move`'s cast from 2 m above each shifted position plus its 0.4 m sphere cast, and `ForcePlaceAboveGround`'s cast from 1 m above (with its +5…+95 m retries); any placement-mask surface it finds between the floor and that height refuses or restricts the order. |
+| **Hybrid (recommended)** | (1) Regime from the game's own class: outdoor parts use the sky; indoor parts use a per-part **authored vertical limit**, seeded offline from the dormant lighting-setup planes where they exist (after an exact-surface check) and from LOS wall tops elsewhere, then reviewed; a part without a reviewed value is *unknown* and keeps flight at its conservative default (the charter: missing data is not evidence of flyability). (2) Live **capsule overlap at the target height and capsule sweep along the executed route**, with the creature's own radius and height, excluding camera/helper layers (4, 22, 18) and units/critters, for arches, lintels, chandeliers, posts and roofs (single-sided included) — to be prototyped and validated on held-out labelled points with every overlap retained. (3) A **re-basing guard** that reproduces the engine's own geometry: `Move`'s cast from 2 m above each shifted position plus its 0.4 m sphere cast, and `ForcePlaceAboveGround`'s cast from 1 m above (with its +5…+95 m retries); any placement-mask surface it finds between the floor and that height refuses or restricts the order. |
 
 **Preview and execution share one decision.** A single pure function in `Core` (`AirspaceDecision(regimeLimit,
 columnClearTo, sweepFirstHit, rebaseSurface, creatureHeight, radius) → allowed max altitude / refusal reason`), fed by
@@ -211,7 +343,15 @@ one native adapter that takes the measurements. The aim preview calls it for its
 same measurements and the same function before committing, exactly as the route re-check at the click does today, and
 refuses on any change.
 
-**One follow-up experiment (pass condition).** Confirm the re-basing hazard natively, Flight + harness only, recording
+**Next experiments (pass conditions).** First, because it decides how much of the authoring can be seeded: test the
+dormant planes as surfaces. For each lighting-setup plane over a sampled point, build a temporary copy of its mesh
+collider on an otherwise unused layer, raycast up from the point against that layer only, and remove it. Run this at
+PA1–PA5, TV1–TV6, VT6 and the Stag Lord indoor floor. Positive control: an inactive quad of known height. Negative
+control: Old Sycamore L1, where nothing is expected. *Pass:* every plane whose box covers a point is hit within 0.05 m of
+its recorded height. A box-only cover counts as a miss. The palace planes are then reviewed against the visible
+architecture (PA3).
+
+Second, before any indoor flight. Confirm the re-basing hazard natively, Flight + harness only, recording
 the flyer's Y and the collider its placement selects: at TR2 (chandelier, fixture area) take off and hold at 9 m; at
 VT6 (Vordakai L2 plane) hold at 5 m, then move 2 m horizontally under the plane; at SL1 (open sky) the same 9 m hold and
 2 m move as control. *Pass (hazard absent):* entity Y − true floor equals the requested altitude ±0.05 m throughout, at
@@ -220,38 +360,108 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
 
 ## 6 · Audit
 
-- **Revisions.** Baseline `8954315856c8cd67a7ffeef1c8cc4872a1e0bf5a`. Diagnostic harness commits on this branch:
-  `76044dbd44fd6fcf7c996ac9b9ae74df7fec5398` (survey), `8b7f31509649af20d19aedcebe93ca731707aed9` (points). Product DLL in
-  both: `1b066e5122d5a827…` (= 0.1.1 release; no product change). Harness: `1204997115ab…` (S), `0cdf073253cf…` (P).
-- **Tests.** `scripts/Build.ps1` passed on both commits. `scripts/Test.ps1` on `8b7f315` (clean tree): **Gate passed**
-  — offline 320/320, build inputs 7/7, runtime-lab self-tests 78/78 (gate log kept locally). Not run separately on
-  `76044db` (its diff is a strict subset of `8b7f315`'s harness/launcher changes).
-- **Instrument notes.** `RenderProbe`'s `aboveReference` field uses a wrong reference (0.5 for up, floor+60 for down);
-  all reported render heights are recomputed as `y − floorY`. The downward sweep reports the *top* of the first surface
-  above the floor (scored "wrong height" where it differs from the underside). Render probes are 4° cones, not rays.
-- **Native runs** (isolated copy, neutral reservation, Flight + harness only, fixture `FLIGHT_FIXTURE_NO_MODS_SEED`
-  `964da49c…`, no save written):
-  - `20261211T064032Z-r01-ceiling-survey` — passed; owner state unchanged; lock and reservation released; exit 0.
-  - `20261211T065017Z-r01-ceiling-points` — **failed** at game start (Steam init `DllNotFoundException: steam_api64`
-    although the DLL was present); no harness result; restored cleanly, released. Treated as transient, not
-    root-caused. The Sprint 06 session saw the same startup failure on one of its own runs (08:26Z), and that run
-    also passed on retry, so this is an intermittent fault of the test copy and not caused by the research harness.
-  - `20261211T065053Z-r01-ceiling-points` — passed; owner state unchanged; released; exit 0.
-  - Lane shared with the Sprint 06 session by agreement ("go"/"released" per slot).
-- **Untested.** A flyer actually re-based (follow-up); stacked storeys (none found); the palace throne room proper; the
-  exact tavern doorway centre; Old Sycamore's cross timbers in OS2; dynamic-scene variants under real story state; areas
-  beyond the 13 loaded; non-humanoid sizes.
-- **Review.** One independent read-only Codex review ([`codex-review.md`](../evidence/r01/codex-review.md)): 3 high, 3 medium, 1 low findings; every factual
-  point was rechecked against the raw data and confirmed, and the report was corrected — capsule accuracy is now
-  stated as self-graded and unvalidated after filtering; the guard reproduces `Move` (+2 m, shifted position) and the
-  placement retries; routes are labelled straight-line geometry probes; the "nothing within 60 m" sentence, the
-  denominators (352 part GUIDs / 267 scenes / 25 indoor points) and the LOS-seed claim were corrected; the follow-up now
-  includes horizontal movement at VT6. No finding changed the direction of the recommendation; two (capsule validation,
-  guard geometry) narrow what it may claim.
-- **Lab state.** After each run: Flight lock and the neutral reservation released, copy Mods empty and loader settings
-  restored; other worktrees and sprint branches untouched.
-- **Private.** Decompiled sources, raw run evidence (JSON captures, full-size stills, logs, inventories) and the
-  fixture save stay local to the lab and are not committed.
+**Revision 2 changes** (owner review of PR #18):
+1. *Obstruction statistics.* The labels hold 9 in-range obstructions and 22 clear points, not 10 and 21. Both original
+   rays miss 6 of 9. The score table, offsets paragraph, §1, §4 and the PR description now use these denominators, and
+   `score.py` prints them.
+2. *Dormant geometry.* `CeilingResearch.cs:472` (revision 1) used `Collider.bounds`, which is empty for every dormant
+   collider (confirmed in all 13 areas), so its "none above any point" is withdrawn. It is replaced by shape-based boxes
+   with positive controls (§3a). The new measurement found dormant lighting-setup ceilings in about half the sampled
+   interiors. The categorical "no ceiling in the game's data" is narrowed to "no ceiling that the running game uses";
+   Q1's answer now includes them.
+3. *Survey tables.* `survey-summary.json` (revision 1) was built from 12 of the 13 survey files and lacked
+   VordakaiTombLevel2's 1,813 cells (13,685 of 15,498). All three survey tables are now rebuilt from the complete run S by one script,
+   `survey_tables.py`, which also reproduces `survey-rates.txt` and `survey-classes.txt` (one helper/critter definition).
+   It refuses a run with a missing, unsampled or truncated area, and cross-checks the totals (15,498 in every file,
+   `survey-validation.txt`). Separating critters changes three counts: Old Sycamore L2 structural 5 → 2 (+3 critter),
+   Vordakai L2 18 → 17 (+1), B structural 162 → 158 (+4).
+4. *Fail-safe tools.*
+   - The harness now fails named required checks when any of these is missing: a planned area, point or route; the
+     instrument or dormant controls at their designed readings; the reload repeat match (scene geometry); a render
+     probe (any error); a requested still (it waits for the asynchronous write); or a game still with the scene
+     visible.
+   - Manifests (`r01-survey-manifest.json`, `r01-points-manifest.json`) are rewritten after each area, so an interrupted
+     run leaves an accurate partial record. Revision-2 commits before `9deb05e` froze an empty copy of the area list
+     (a Json.NET copy-on-reparent behaviour); the analysis reads the runtime result instead.
+   - `validate_points.py` applies the same rules to any points run, old or new, and `make_samples.py` and `score.py`
+     refuse to run on a run or label set that fails it.
+   - The survey grid records truncation (`bins` > 4,000 fails).
+5. *Remaining discrepancies.*
+   - The capsule column is reported as last clear and first blocked height everywhere, and scored by the first blocked.
+     The revision-1 labels said "blocked at 7 m" where the column was clear to 7 m and blocked at 8 m (TR2; also PA3,
+     VT2, TV3, TV4, OS3 wording).
+   - Floors are the collider floor, with the navmesh comparison stated as made beside the point (PA4 1.10 m off the
+     navmesh).
+   - The survey `navY` is a node height that differs from the floor in 8,127 cells.
+   - The Sprint 1 match criterion is stated (collider floor ±0.03 m).
+   - The black game stills are withdrawn and replaced, and the darkness is measured.
+
+**Revisions.**
+- Baseline `8954315856c8cd67a7ffeef1c8cc4872a1e0bf5a`.
+- Revision 1: `76044dbd44fd6fcf7c996ac9b9ae74df7fec5398` (survey harness), `8b7f31509649af20d19aedcebe93ca731707aed9`
+  (points harness), `0cc88de9f28c1e37c189f44bbf7eb5661a0e90a3` (docs).
+- Revision 2 harness, test-only:
+  - `ad485460389f2a831a316e558c93db66aa7ee35c`: dormant geometry, controls, completeness checks, fog-free stills.
+  - `6d76ad64ea1af4bdd5e5d860dd2b0cf92af8efa1`: dormant census without `JObject.FromObject`.
+  - `fb0a65cd35cdefb82306407e5d1464d34b519605`: stills check waits.
+  - `9deb05e3a406b2576b31c818aafa3bef68f72060`: manifests, per-area dormant inventory.
+  - `37ccac49ff07f164f1ac5aa921db4bd039724037`: `Ceiling` marker census.
+  - `4ad3aaf`: scene-only repeat comparison.
+- Revision 2 analysis: `a755d905f1eb0be7fb9e7d57f28c242514c42577`, `9921974ac181a98a87767b2c9fbc80436ae9539b`, `4ad3aaf…`
+  (evidence), and the commit carrying this report.
+- The product DLL is unchanged throughout (`1b066e5122d5a827…`, the 0.1.1 release).
+
+**Tests.** `scripts/Test.ps1`:
+- **Gate passed** on `8b7f315` (revision 1) and on `37ccac4` (the harness of S′ and P′): offline 320/320, build inputs 7/7,
+  runtime-lab self-tests 78/78.
+- On the final commit: see the PR.
+- `scripts/Build.ps1` passed on every harness commit before its run.
+
+**Instrument notes.**
+- `RenderProbe`'s former `aboveReference` field used a wrong reference and is removed; render heights are `y − floorY`.
+- The downward sweep reports the *top* of the first surface above the floor (scored "wrong height" where it differs from
+  the underside).
+- Render probes are 4° cones, not rays.
+- Dormant boxes are conservative axis-aligned boxes.
+
+**Native runs.** All on the isolated copy, under the neutral reservation, with Flight + harness only, fixture
+`FLIGHT_FIXTURE_NO_MODS_SEED` `964da49c…`, no save written; every run restored cleanly and released the lane.
+- `20261211T064032Z-r01-ceiling-survey` (S): passed.
+- `20261211T065017Z-r01-ceiling-points`: **failed** at game start (Steam `DllNotFoundException: steam_api64` although the
+  DLL is present); no harness result. The Sprint 06 session hit the same startup fault twice (08:26Z, 15:11Z), and each
+  passed on retry: an intermittent fault of the test copy.
+- `20261211T065053Z-r01-ceiling-points` (P): passed.
+- `20261211T150453Z-r01-ceiling-survey`: **error**. The dormant census threw (`JObject.FromObject` on a dictionary in the
+  game's Json.NET); the inventory and manifest were kept, and every new required check reported missing. Fixed in
+  `6d76ad6`.
+- `20261211T150708Z-r01-ceiling-survey`: **failed** one check, "every still written". The last plan still reached disk
+  90 ms after the check; every data check passed. Fixed in `fb0a65c`. Its manifest also exposed the frozen-copy bug
+  (`9deb05e`). Its data equals S′.
+- `20261211T153038Z-r01-ceiling-survey` (S′): **passed**, every required check including the dormant controls.
+- `20261211T153359Z-r01-ceiling-points` (P′): **failed** two checks, with every data and control check passing.
+  - The reload repeat check compared all dormant objects; the differences are unit-attached. It now compares scene
+    geometry only (`4ad3aaf`); not re-run natively, verified offline by `validate_points.py` on P′.
+  - Two game stills are dark (VT6, OS2), left failing on purpose.
+- Lane shared with the Sprint 06 session by "go"/"released" per slot.
+
+**Untested.**
+- The dormant planes as exact surfaces (next experiment).
+- A flyer actually re-based.
+- Story-state variants of dormant objects.
+- Stacked storeys (none found), the palace throne room proper, the exact tavern doorway centre, Old Sycamore's cross
+  timbers in OS2.
+- Areas beyond the 13 loaded; non-humanoid sizes.
+
+**Review.**
+- Revision 1 had one independent read-only Codex review ([`codex-review.md`](../evidence/r01/codex-review.md)): 3 high,
+  3 medium and 1 low finding, all confirmed and corrected.
+- Revision 2 was reviewed again ([`codex-review-r2.md`](../evidence/r01/codex-review-r2.md)); the PR states the outcome.
+
+**Lab state.** After each run the Flight lock and the neutral reservation were released, copy Mods were empty and loader
+settings restored. Other worktrees and sprint branches are untouched.
+
+**Private.** Decompiled sources, raw run evidence (JSON captures, full-size stills, logs, inventories) and the fixture
+save stay local to the lab and are not committed.
 
 ---
 
@@ -259,22 +469,27 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
 
 Reduced from the native runs (960 px JPEG). Magenta is the render probe's clear colour: **magenta means nothing was
 rendered in that direction**, so an all-magenta "up" still is an open top. "Up" stills look straight up from 2 m above the
-floor; "game" stills use the ordinary camera; plan stills render the area straight down from above.
+floor; "game" stills use the ordinary camera; plan stills render the area straight down from above. The first points
+run's game stills were black: the game's fog of war hides everything the party has not explored, and 26 of its 33 game
+stills are under 25% visible (`still-visibility-first-run.txt`). They are withdrawn. P′ switches fog of war off for each
+game still and restores it, as the game's own doll room does, and measures every still: 31 of 33 show the scene; VT6
+(black occluder) and OS2 (dark cave, 0.234) are the two below the threshold (`still-visibility-rerun.txt`). Game stills
+from P′ are named `P2-…`; up, level and plan stills use the harness's own camera and are unaffected by fog of war.
 
 | Still | Shows |
 |---|---|
-| [P-PA1-up](../evidence/r01/stills/P-PA1-up.jpg), [P-PA2-up](../evidence/r01/stills/P-PA2-up.jpg) | Palace courtyard and side chamber: nothing overhead |
+| [P-PA1-up](../evidence/r01/stills/P-PA1-up.jpg), [P-PA2-up](../evidence/r01/stills/P-PA2-up.jpg) | Palace hall and side chamber: nothing active overhead (dormant planes do not render) |
 | [P-PA3-up](../evidence/r01/stills/P-PA3-up.jpg) | Palace doorway: the arch, then open |
-| [P-PA1-game](../evidence/r01/stills/P-PA1-game.jpg) | PA1 in the game camera (the "hall" is a colonnaded courtyard) |
+| [P2-PA1-game](../evidence/r01/stills/P2-PA1-game.jpg), [P2-PA3-game](../evidence/r01/stills/P2-PA3-game.jpg) | PA1 fountain hall and the PA3 doorway in the game camera (P′, fog of war off for the still) |
 | [S-plan-IrovettiPalace-0](../evidence/r01/stills/S-plan-IrovettiPalace-0.jpg) | Palace from above: every floor visible, no roof |
 | [P-OS1-up](../evidence/r01/stills/P-OS1-up.jpg), [P-OS2-up](../evidence/r01/stills/P-OS2-up.jpg) | Old Sycamore cavern and tunnel: no cave roof |
 | [P-OS4-up](../evidence/r01/stills/P-OS4-up.jpg) | Under `CameraBlock (6)`: nothing rendered (the collider is invisible) |
-| [P-OS1-game](../evidence/r01/stills/P-OS1-game.jpg), [S-plan-OldSycamoreDungeon_FirstLevel-0](../evidence/r01/stills/S-plan-OldSycamoreDungeon_FirstLevel-0.jpg) | Old Sycamore in the game camera and from above |
-| [P-VT6-up](../evidence/r01/stills/P-VT6-up.jpg), [P-VT6-game](../evidence/r01/stills/P-VT6-game.jpg) | Vordakai L2 overhang |
+| [P2-OS1-game](../evidence/r01/stills/P2-OS1-game.jpg), [S-plan-OldSycamoreDungeon_FirstLevel-0](../evidence/r01/stills/S-plan-OldSycamoreDungeon_FirstLevel-0.jpg) | Old Sycamore in the game camera and from above |
+| [P-VT6-up](../evidence/r01/stills/P-VT6-up.jpg), [P2-VT6-game](../evidence/r01/stills/P2-VT6-game.jpg), [P2-VT2-game](../evidence/r01/stills/P2-VT2-game.jpg) | Vordakai L2 overhang (the game camera sees the black `Black_Plane` occluder over it: dark by design, 0.007 visible) and the L1 corridor arch |
 | [S-plan-VordakaiTombLevel1-0](../evidence/r01/stills/S-plan-VordakaiTombLevel1-0.jpg) | Vordakai L1 from above |
-| [P-SL2-up](../evidence/r01/stills/P-SL2-up.jpg), [P-SL2-game](../evidence/r01/stills/P-SL2-game.jpg) | Under the Stag Lord hall: walls and beams render, the single-sided roof does not |
+| [P-SL2-up](../evidence/r01/stills/P-SL2-up.jpg), [P2-SL2-game](../evidence/r01/stills/P2-SL2-game.jpg) | Under the Stag Lord hall: walls and beams render, the single-sided roof does not |
 | [S-plan-StagLordFort-0](../evidence/r01/stills/S-plan-StagLordFort-0.jpg) | Stag Lord fort from above: the roofs are seen from this side |
-| [P-TV1-up](../evidence/r01/stills/P-TV1-up.jpg), [P-TV1-game](../evidence/r01/stills/P-TV1-game.jpg), [S-plan-CapitalTavern_Indoor-0](../evidence/r01/stills/S-plan-CapitalTavern_Indoor-0.jpg) | Tavern: open top, 3.4 m walls |
+| [P-TV1-up](../evidence/r01/stills/P-TV1-up.jpg), [P2-TV1-game](../evidence/r01/stills/P2-TV1-game.jpg), [S-plan-CapitalTavern_Indoor-0](../evidence/r01/stills/S-plan-CapitalTavern_Indoor-0.jpg) | Tavern: open top, 3.4 m walls |
 | [P-TR2-up](../evidence/r01/stills/P-TR2-up.jpg) | Throne room chandelier `luster_04` with the roof truss above |
 | [P-SC2-level](../evidence/r01/stills/P-SC2-level.jpg), [S-plan-SpiderCave-0](../evidence/r01/stills/S-plan-SpiderCave-0.jpg) | SpiderCave's outdoor clearing at the Sprint 1 surface height |
 
@@ -294,17 +509,33 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/runtime/Invoke-Nativ
 ```
 
 The fixture is the DATA prologue fixture (`FLIGHT_FIXTURE_NO_MODS_SEED`); no save is written. Raw evidence lands in
-`<lab>\evidence\native\<runId>\`: `r01-environment.json`, `r01-inventory.json`, `r01-survey-<area>.json`,
-`r01-plan-*.png`, `r01-points.json`, `r01-<id>-{up,level,game}.png`, `runtime-result.json`, `run-summary.json`.
+`<lab>\evidence\native\<runId>\`:
+- survey: `r01-environment.json`, `r01-inventory.json`, `r01-survey-manifest.json`, `r01-survey-<area>.json`,
+  `r01-dormant-<area>.json`, `r01-plan-*.png`
+- points: `r01-points-manifest.json`, `r01-points.json`, `r01-<id>-{up,level,game}.png`
+- both: `runtime-result.json`, `run-summary.json`
 
-Offline analysis (Python 3, standard library only) reproduces the committed data files from a run folder:
+Each scenario fails named required checks for anything planned but not measured. A failed run still keeps every file
+written up to the failure, and its manifest says what is missing.
+
+Offline analysis uses Python 3, standard library only, run with `-I`. Each script refuses incomplete input (exit 1, with
+the list of problems) and writes nothing:
 
 ```powershell
-python -I tools/research/r01/analyze_survey.py <survey-run-dir> survey-summary.json   # per area/part class counts
-python -I tools/research/r01/near.py <survey-run-dir> <Area> <x> <z> <radius>          # grid cells near a point
-python -I tools/research/r01/make_samples.py <points-run-dir> samples.csv interpretations.json
-python -I tools/research/r01/score.py <points-run-dir> interpretations.json              # per-method scoring
+python -I tools/research/r01/survey_tables.py   <survey-run-dir> docs/evidence/r01            # summary, rates, classes, validation
+python -I tools/research/r01/dormant_tables.py  <corrected-survey-run-dir> docs/evidence/r01  # dormant objects and coverage
+python -I tools/research/r01/validate_points.py <points-run-dir> [out.txt]                    # completeness, controls, repeat, stills
+python -I tools/research/r01/make_samples.py    <points-run-dir> docs/evidence/r01/samples.csv docs/evidence/r01/interpretations.json
+python -I tools/research/r01/score.py           <points-run-dir> docs/evidence/r01/interpretations.json [out.txt]
+python -I tools/research/r01/near.py            <survey-run-dir> <Area> <x> <z> <radius>     # grid cells near a point
+powershell -NoProfile -File tools/research/r01/still_visibility.ps1 <points-run-dir>          # game-still darkness
 ```
+
+The committed files came from these commands:
+- S: `survey-*.txt`, `survey-summary.json`
+- S′: `survey-rerun/`, `dormant-*.txt`
+- P: `score.txt`, `points-validation.txt`, `still-visibility-first-run.txt`
+- P′: `samples.csv`, `score-rerun.txt`, `points-validation-rerun.txt`, `still-visibility-rerun.txt`
 
 The Appendix A source trace was read from a local ilspycmd 9.1 decompile of the copy's pinned assemblies, which is
 never committed.
@@ -330,12 +561,15 @@ Source: local decompile of the copy's pinned `Assembly-CSharp.dll` (`3b6450ff…
 | A9 | Weather `LocationWeatherData` / `WeatherSystemRainProfile` (rain-occlusion raycasts down from bounds top) | weather | — | — | rain particles | Indoors weather is switched off by class (A1), so the game never tests cover indoors |
 | A10 | Scene helper colliders (found by the probes): `CameraBlock (n)`, `CameraPlane`, `Cube` on layer 4 `Water`; `corner_tower_camera_collider*` layer 4; `Black_Plane` on layer 0 | scene | world | e.g. `CameraBlock (6)` 1.2–5 m over Old Sycamore floor; `Black_Plane` ~6 m over Vordakai L2 floor | camera (layer 4 is in the camera rig's mask 4194576 = layers 4, 8, 22) / visual occluders | No. Camera and visual helpers; misleading to a stand-alone overhead probe |
 | A11 | Structural meshes with collision overhead | scene | world | `restov_throne_room` ~16.4 m over the throne aisle; palace/Vordakai arches 4.8–5.0 m; Stag Lord hall roof `main_terem4` 6–16 m; watch-tower platforms ~4 m; chandeliers `luster_*` ~7.5 m | physics (placement mask includes layer 0) | Yes where present, but sparse: the surveyed interiors have no roof over most floor |
+| A12 | Dormant lighting-setup surfaces (found in revision 2): `FakeObjects/Ceilings/*` (palace), `FakeObjectsAndBlockers/Ceiling/Quad` (tavern), `LightmapSetup/FakeObjects/Ceilings/Room*` (Vordakai L2), `LightStatic/Ceiling` (Stag Lord indoor, Oleg's), `LIGHT_SETUP*/Static/*` (throne room, Old Sycamore L2) | scene objects, per room | metres, world; flat planes (mostly mesh collider + renderer, layer 0 or 8) | 2.7–9.4 m above the floors they cover; none in Old Sycamore L1, Vordakai L1, SpiderCave's cave, palace cellar/chambers (S′, `dormant-coverage.txt`) | none: disabled before play, no code reference (decompile searched); names indicate the lightmap bake | Not read as a ceiling by anything; the closest thing to an authored room height. Candidate seeds after an exact-surface check (§3a, §5) |
+| A13 | `Ceiling` (`MonoBehaviour` in Assembly-CSharp-firstpass, empty `Start`/`Update`) | component | — | attached to no object in any of the 13 loaded areas (S′ census) | none | No |
 
-Unused but potentially useful: A3 (wall-blocker tops per room), A1 (default selection), A11 structural overhead meshes
-where they exist.
+Unused but potentially useful: A12 (dormant lighting planes per room), A3 (wall-blocker tops per room), A1 (default
+selection), A11 structural overhead meshes where they exist.
 
 Negative-finding limits: assemblies fully searched by name (`ceil|roof|indoor|outdoor|height`) and by every physics
 query call site (44 files); blueprint fields read through the runtime inventory of all 517 `BlueprintArea`s (627
-parts) and every `BlueprintAbility` for `AbilityCustomFly`. Scene contents were inspected only for the 13 loaded areas
-(by collision, rendering and inactive-collider enumeration). Not inspected: asset bundles offline (no Unity asset
+parts) and every `BlueprintAbility` for `AbilityCustomFly`. Scene contents were inspected only for the 13 loaded areas,
+by active collision, rendering and (revision 2) shape-based dormant collider and renderer enumeration with positive
+controls. The revision-1 inactive-collider enumeration relied on empty `Collider.bounds` and is withdrawn. Not inspected: asset bundles offline (no Unity asset
 tool on DATA), editor-only data stripped from the build, scenes not loaded.
