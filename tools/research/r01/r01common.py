@@ -60,3 +60,37 @@ def classify_name(name):
     if CRITTER_RE.search(name):
         return "critter"
     return "structural"
+
+
+def check_passed(result, name):
+    return any(c.get("name") == name and c.get("passed") for c in result.get("checks", []))
+
+
+def survey_areas(run):
+    """The surveyed areas of a survey run, judged against an independent expectation: the fixture's area
+    (r01-environment.json) plus every inventory survey target (r01-inventory.json). Returns (areas, problems); every
+    expected area must be recorded once, sampled (status "sampled" where recorded, gridSamples > 0) and have its file."""
+    result, r01 = r01_record(run)
+    problems = []
+    if not check_passed(result, "r01: area inventory recorded"):
+        problems.append("inventory check missing or failed")
+    env_path, inv_path = os.path.join(run, "r01-environment.json"), os.path.join(run, "r01-inventory.json")
+    if not os.path.exists(env_path) or not os.path.exists(inv_path):
+        return [], problems + ["environment or inventory file missing"]
+    expected = [load_json(env_path).get("area")] + [t["area"] for t in load_json(inv_path).get("surveyTargets", [])]
+    areas = r01.get("surveyed") or []
+    recorded = [a.get("area") for a in areas]
+    for name in expected:
+        if recorded.count(name) != 1:
+            problems.append("%s: expected once, recorded %d times" % (name, recorded.count(name)))
+    for name in recorded:
+        if name not in expected:
+            problems.append("%s: recorded but not expected" % name)
+    for a in areas:
+        if "status" in a and a["status"] != "sampled":
+            problems.append("%s: status %s" % (a.get("area"), a.get("status")))
+        if not a.get("gridSamples"):
+            problems.append("%s: no grid samples recorded" % a.get("area"))
+        if not os.path.exists(os.path.join(run, "r01-survey-%s.json" % a.get("area"))):
+            problems.append("%s: survey file missing" % a.get("area"))
+    return areas, problems

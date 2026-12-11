@@ -51,6 +51,7 @@ namespace KingmakerFlight.RuntimeHarness
         private readonly JArray renderProbeErrorList = new JArray();
         private readonly List<string> expectedStills = new List<string>();
         private readonly JArray gameStillVisibility = new JArray();
+        private bool stillsComplete;
 
         private IEnumerator CeilingResearch(UnitEntityData flyer)
         {
@@ -105,7 +106,7 @@ namespace KingmakerFlight.RuntimeHarness
                 JArray missingFiles = MissingFiles(surveyed.Cast<JObject>().Where(a => a["file"] != null).SelectMany(a => new[] { (string)a["file"], (string)a["dormantFile"] }));
                 Check("r01: every survey file written", missingFiles.Count == 0 && surveyed.Count > 0, new JObject { ["missing"] = missingFiles });
                 yield return StillsCheck();
-                manifest["complete"] = allSampled && missingFiles.Count == 0;
+                manifest["complete"] = allSampled && missingFiles.Count == 0 && controlsFound && stillsComplete;
                 WriteManifest("r01-survey-manifest.json", manifest, ("areas", surveyed));
                 Check("r01: survey finished", surveyed.Count > 0, new JObject { ["areas"] = surveyed.Count });
                 yield break;
@@ -153,6 +154,7 @@ namespace KingmakerFlight.RuntimeHarness
                     JObject measured = MeasurePoint(point, dormant);
                     results.Add(measured);
                     ((JArray)areaRecord["measured"]).Add(point.Id);
+                    evidence.WriteJson("r01-points.json", results);   // checkpoint after every point
                     yield return PointStills(point);
                     yield return null;
                 }
@@ -218,7 +220,8 @@ namespace KingmakerFlight.RuntimeHarness
             Check("r01: reload repeat reproduced", (bool)repeatVerdict["passed"], repeatVerdict);
             Check("r01: no render-probe errors", renderProbeErrors == 0, new JObject { ["errors"] = renderProbeErrors, ["first"] = new JArray(renderProbeErrorList.Take(10)) });
             yield return StillsCheck();
-            pointsManifest["complete"] = missingPoints.Count == 0 && missingRoutes.Count == 0 && areasNotMeasured.Count == 0 && (bool)repeatVerdict["passed"];
+            pointsManifest["complete"] = missingPoints.Count == 0 && missingRoutes.Count == 0 && areasNotMeasured.Count == 0 && (bool)repeatVerdict["passed"]
+                && controls != null && (bool?)controls["passed"] == true && (bool?)controls["dormantPassed"] == true && renderProbeErrors == 0 && stillsComplete;
             WriteManifest("r01-points-manifest.json", pointsManifest, ("areas", areas), ("reload", repeat));
             Check("r01: points measured", results.Count > 0, new JObject { ["points"] = results.Count });
         }
@@ -243,16 +246,19 @@ namespace KingmakerFlight.RuntimeHarness
             // so wait up to 20 s for every requested still before judging.
             float start = Time.realtimeSinceStartup;
             JArray missing = MissingFiles(expectedStills.Select(n => n + ".png"));
+            stillsComplete = false;
             while (missing.Count > 0 && Time.realtimeSinceStartup - start < 20f)
             {
                 yield return new WaitForSecondsRealtime(0.5f);
                 missing = MissingFiles(expectedStills.Select(n => n + ".png"));
             }
 
-            Check("r01: every still written", missing.Count == 0 && expectedStills.Count > 0, new JObject { ["expected"] = expectedStills.Count, ["missing"] = missing });
+            stillsComplete = missing.Count == 0 && expectedStills.Count > 0;
+            Check("r01: every still written", stillsComplete, new JObject { ["expected"] = expectedStills.Count, ["missing"] = missing });
             if (request.Scenario == "r01-ceiling-points")
             {
                 var dark = new JArray(gameStillVisibility.Cast<JObject>().Where(v => (double)v["visibleFraction"] < GameStillMinVisible).Select(v => v["name"] + " " + v["visibleFraction"]));
+                stillsComplete = stillsComplete && dark.Count == 0 && gameStillVisibility.Count > 0;
                 Check("r01: game-camera stills show the scene", dark.Count == 0 && gameStillVisibility.Count > 0,
                     new JObject { ["stills"] = gameStillVisibility.Count, ["threshold"] = GameStillMinVisible, ["dark"] = dark });
             }
@@ -275,7 +281,8 @@ namespace KingmakerFlight.RuntimeHarness
                 if (r1.HasValue != r2.HasValue || (r1.HasValue && Math.Abs(r1.Value - r2.Value) > 0.05)) diff["renderUp.y"] = new JArray(r1, r2);
                 // Scene geometry only: dormant objects attached to units (selection marks, cloth colliders) follow the units,
                 // which stand elsewhere after a reload (run 20261211T153359Z: TR1 37 vs 25, all unit-attached).
-                if (!JToken.DeepEquals(first["dormantColumn"]?["sceneInBandCount"], second["dormantColumn"]?["sceneInBandCount"])) diff["dormantSceneInBand"] = new JArray(first["dormantColumn"]?["sceneInBandCount"], second["dormantColumn"]?["sceneInBandCount"]);
+                JToken sig1 = first["dormantColumn"]?["sceneSignature"], sig2 = second["dormantColumn"]?["sceneSignature"];
+                if (sig1 == null || sig2 == null || !JToken.DeepEquals(sig1, sig2)) diff["dormantSceneGeometry"] = new JArray(first["dormantColumn"]?["sceneInBandCount"], second["dormantColumn"]?["sceneInBandCount"]);
                 pairs.Add(new JObject { ["id"] = p.Id, ["differences"] = diff });
                 if (diff.Count > 0) problems.Add(p.Id + ": " + diff.ToString(Newtonsoft.Json.Formatting.None));
             }
@@ -797,6 +804,10 @@ namespace KingmakerFlight.RuntimeHarness
                 if (quadRecord["renderUp"]?["distance"] != null && quadRecord["renderUp"]["distance"].Type != JTokenType.Null) problems.Add("quad seen by renderUp");
                 if (quadRecord["renderUp"]?["error"] != null) problems.Add("quad renderUp error");
                 Expect(problems, "quad down", (double?)quadRecord["down"] - floor, 7.0, 0.05);
+                // The capsule column: clear to 4 m and first blocked at 5 m under the box (underside 5.0); clear to 7 m and
+                // first blocked at 8 m under the quad at 7.0 (overlaps meet mesh triangles from either side).
+                Expect(problems, "box column last clear", (double?)box["column"], 4.0, 0.001);
+                Expect(problems, "quad column last clear", (double?)quadRecord["column"], 7.0, 0.001);
                 Expect(problems, "render floor from 2 m", (double?)control["renderFloorFrom2m"]?["distance"], 2.0, 0.1);
             }
 
@@ -989,6 +1000,9 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 ["inBandCount"] = inBand.Count, ["inBandColliders"] = inBand.Count(d => d.IsCollider), ["above12to60Count"] = above,
                 ["sceneInBandCount"] = inBand.Count(d => !d.UnitAttached),
+                // Every scene (not unit-attached) dormant object over the column, as path|kind|minY|maxY, sorted: the repeat
+                // compares this list, so a moved or substituted surface cannot pass on an equal count.
+                ["sceneSignature"] = new JArray(inBand.Where(d => !d.UnitAttached).Select(d => d.Path + "|" + d.Kind + "|" + R(d.World.min.y) + "|" + R(d.World.max.y)).OrderBy(sig => sig, StringComparer.Ordinal)),
                 ["inBand"] = new JArray(inBand.Take(40).Select(DormantInfo)),
             };
         }
@@ -1051,7 +1065,10 @@ namespace KingmakerFlight.RuntimeHarness
                     found.Add(DormantInfo(hit));
                     if (Math.Abs(hit.World.min.y - floor - expect.Item2) > 0.05f || Math.Abs(hit.World.max.y - floor - expect.Item3) > 0.05f)
                         problems.Add(expect.Item1 + " at " + R(hit.World.min.y - floor) + ".." + R(hit.World.max.y - floor) + ", expected " + expect.Item2 + ".." + expect.Item3);
-                    if (!column.Any(d => !d.IsCollider && d.Name == expect.Item1)) problems.Add(expect.Item1 + " renderer not found");
+                    Dormant shown = column.FirstOrDefault(d => !d.IsCollider && d.Name == expect.Item1);
+                    if (shown == null) problems.Add(expect.Item1 + " renderer not found");
+                    else if (Math.Abs(shown.World.min.y - floor - expect.Item2) > 0.05f || Math.Abs(shown.World.max.y - floor - expect.Item3) > 0.05f)
+                        problems.Add(expect.Item1 + " renderer at " + R(shown.World.min.y - floor) + ".." + R(shown.World.max.y - floor));
                 }
 
                 float? nowA = ProbeA(origin, out _), nowB = ProbeB(origin, out _);

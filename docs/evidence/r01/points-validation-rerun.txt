@@ -4,6 +4,6 @@ PASS instrument controls read as designed
 PASS reload repeat reproduced
 PASS no render-probe errors
 PASS up/level/game still present for every measured point
-dormant-geometry controls: PASS (3 found; engine Collider.bounds empty for all: True)
+dormant-geometry controls: PASS (3 colliders at designed heights; engine Collider.bounds empty for all: True)
 harness verdict: status failed; failed checks: ['r01: reload repeat reproduced', 'r01: game-camera stills show the scene']
 game-camera stills: NOT ALL show the scene; below 0.25 visible: ['r01-OS2-game 0.234', 'r01-VT6-game 0.007']

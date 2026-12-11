@@ -17,35 +17,13 @@ from collections import Counter, defaultdict
 
 sys.dont_write_bytecode = True  # keep the repository free of __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with -I: the shared module sits beside this script
-from r01common import classify_name, fail_if, load_json, r01_record  # noqa: E402
+from r01common import classify_name, fail_if, load_json, survey_areas  # noqa: E402
 
 BAND = 12.0
 
 
-def expected_areas(run, r01):
-    """The surveyed areas from the runtime result (final record); the manifest supplies the expected list. Manifests written
-    by harness commits before the manifest fix hold an empty copy of the areas (a Json.NET copy-on-reparent bug), so only their "expected"
-    list is used. Runs without a manifest (the first survey) are judged by their recorded sample counts."""
-    problems = []
-    areas = r01.get("surveyed") or []
-    manifest_path = os.path.join(run, "r01-survey-manifest.json")
-    if os.path.exists(manifest_path):
-        expected = load_json(manifest_path)["expected"]
-        if len(areas) != len(expected):
-            problems.append("%d areas expected by the manifest, %d recorded" % (len(expected), len(areas)))
-    if not areas:
-        problems.append("no surveyed areas recorded")
-    for a in areas:
-        if "status" in a and a["status"] != "sampled":
-            problems.append("%s: status %s" % (a.get("area"), a.get("status")))
-        if not a.get("gridSamples"):
-            problems.append("%s: no grid samples recorded" % a.get("area"))
-    return areas, problems
-
-
 def main(run, out_dir):
-    result, r01 = r01_record(run)
-    areas, problems = expected_areas(run, r01)
+    areas, problems = survey_areas(run)
     names_seen = set()
     summary, rates, classes = {}, [], []
     tot_rates, tot_classes = Counter(), Counter()
@@ -137,8 +115,8 @@ def main(run, out_dir):
                 c["stacked"] += 1
         classes.append((area, c))
         tot_classes.update(c)
-        floor_nav[area] = {"cells": len(grid), "absOver0.3": sum(1 for r in grid if abs(r[3] - r[2]) > 0.3),
-                           "floorAboveNavOver0.3": sum(1 for r in grid if r[3] - r[2] > 0.3),
+        floor_nav[area] = {"cells": len(grid), "absOver0.3": sum(1 for r in grid if round(abs(r[3] - r[2]), 3) > 0.3),
+                           "floorAboveNavOver0.3": sum(1 for r in grid if round(r[3] - r[2], 3) > 0.3),
                            "minFloorMinusNav": round(min(r[3] - r[2] for r in grid), 2) if grid else None,
                            "maxFloorMinusNav": round(max(r[3] - r[2] for r in grid), 2) if grid else None}
 

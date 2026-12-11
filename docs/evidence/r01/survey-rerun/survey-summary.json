@@ -33,28 +33,28 @@
   },
   "OldSycamoreDungeon_FirstLevel": {
    "cells": 1742,
-   "absOver0.3": 871,
+   "absOver0.3": 866,
    "floorAboveNavOver0.3": 0,
    "minFloorMinusNav": -0.86,
    "maxFloorMinusNav": 0.04
   },
   "OldSycamoreDungeon_SecondLevel": {
    "cells": 1403,
-   "absOver0.3": 815,
+   "absOver0.3": 810,
    "floorAboveNavOver0.3": 0,
    "minFloorMinusNav": -0.85,
    "maxFloorMinusNav": 0.29
   },
   "OldSycamoreOutdoor": {
    "cells": 2287,
-   "absOver0.3": 1408,
+   "absOver0.3": 1406,
    "floorAboveNavOver0.3": 5,
    "minFloorMinusNav": -1.89,
    "maxFloorMinusNav": 1.8
   },
   "OlegsTradingPost": {
    "cells": 913,
-   "absOver0.3": 363,
+   "absOver0.3": 362,
    "floorAboveNavOver0.3": 1,
    "minFloorMinusNav": -0.75,
    "maxFloorMinusNav": 0.55
@@ -75,14 +75,14 @@
   },
   "StagLordFort": {
    "cells": 1631,
-   "absOver0.3": 1104,
+   "absOver0.3": 1102,
    "floorAboveNavOver0.3": 8,
    "minFloorMinusNav": -2.1,
    "maxFloorMinusNav": 1.86
   },
   "VordakaiTombLevel1": {
    "cells": 1513,
-   "absOver0.3": 104,
+   "absOver0.3": 103,
    "floorAboveNavOver0.3": 10,
    "minFloorMinusNav": -1.11,
    "maxFloorMinusNav": 0.93

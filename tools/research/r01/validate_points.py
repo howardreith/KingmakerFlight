@@ -33,6 +33,50 @@ def scene_dormant(point):
     return out
 
 
+POINT_KEYS = ("floorY", "probeA", "probeB", "downFirstAboveY", "columnClearTo", "renderUp", "renderDown", "offsets", "placementFromAltitude")
+ROUTE_ALTITUDES = (3, 5, 7, 9)
+DORMANT_CONTROLS = {"KF-R01-dormant-inactive-box": (5.0, 5.2), "KF-R01-dormant-disabled-box": (6.0, 6.2), "KF-R01-dormant-inactive-quad": (7.0, 7.0)}
+
+
+def point_problems(p):
+    """A measurement must be present, not merely its id: every reading key exists (null is a reading: no hit), the
+    render probes ran (a distance key, no error), 8 offsets and 5 placement altitudes were taken."""
+    out = []
+    for k in POINT_KEYS:
+        if k not in p:
+            out.append("%s: %s absent" % (p["id"], k))
+    if not isinstance(p.get("floorY"), (int, float)):
+        out.append("%s: no floor" % p["id"])
+    for k in ("renderUp", "renderDown"):
+        r = p.get(k)
+        if not isinstance(r, dict) or "distance" not in r or "error" in r:
+            out.append("%s: %s did not run" % (p["id"], k))
+    if len(p.get("offsets") or []) != 8:
+        out.append("%s: %d offsets, 8 expected" % (p["id"], len(p.get("offsets") or [])))
+    if len(p.get("placementFromAltitude") or []) != 5:
+        out.append("%s: placement altitudes missing" % p["id"])
+    return out
+
+
+def route_problems(r):
+    sweeps = r.get("sweeps") or []
+    alts = sorted(int(s.get("altitude", -1)) for s in sweeps)
+    out = [] if tuple(alts) == ROUTE_ALTITUDES else ["%s: sweeps at %s, expected %s" % (r["id"], alts, list(ROUTE_ALTITUDES))]
+    for s in sweeps:
+        for k in ("startOverlap", "endOverlap", "hits", "firstHitFraction"):
+            if k not in s:
+                out.append("%s: sweep %s lacks %s" % (r["id"], s.get("altitude"), k))
+    return out
+
+
+def planned_areas():
+    """Distinct enter points of the planned sample set (CeilingPoints.cs)."""
+    import re
+    from r01common import POINTS_SOURCE
+    text = open(POINTS_SOURCE, encoding="utf-8").read()
+    return sorted(set(re.findall(r'new CeilingPoint\("[^"]+", "[^"]+", (\w+),', text)))
+
+
 def near(value, expected, tol):
     return value is not None and abs(value - expected) <= tol
 
@@ -47,9 +91,19 @@ def validate(run):
     missing = [i for i in points + routes if i not in by_id]
     if missing:
         problems.append("missing planned measurements: %s" % missing)
-    for a in r01.get("areas", []):
-        if (a.get("status") is not None and a.get("status") != "measured") or a.get("loaded") is False:
-            problems.append("area %s not measured: %s" % (a.get("area"), a.get("status")))
+    for i in points:
+        if i in by_id:
+            problems += point_problems(by_id[i])
+    for i in routes:
+        if i in by_id:
+            problems += route_problems(by_id[i])
+    areas = r01.get("areas") or []
+    if len(areas) != len(planned_areas()):
+        problems.append("%d area records, %d planned" % (len(areas), len(planned_areas())))
+    for a in areas:
+        loaded = a.get("loadedBy") == "fixture" or a.get("loaded") is True
+        if not loaded or (a.get("status") is not None and a.get("status") != "measured"):
+            problems.append("area %s not measured: status %s, loaded %s" % (a.get("area"), a.get("status"), a.get("loaded")))
 
     # Instrument controls (designed readings).
     ctrl = by_id.get("CTRL-synthetic")
@@ -67,6 +121,8 @@ def validate(run):
             ("quad found by the down sweep at 7.0", quad.get("down") is not None and near(quad["down"] - floor, 7.0, 0.05)),
             ("render reads the floor from 2 m", near((ctrl.get("renderFloorFrom2m") or {}).get("distance"), 2.0, 0.1)),
             ("nothing after removal", all(after.get(k) is None for k in ("probeA", "probeB", "down"))),
+            ("box column clear to 4 m (first blocked 5)", box.get("column") == 4.0),
+            ("quad column clear to 7 m (first blocked 8)", quad.get("column") == 7.0),
         ]
         for name, ok in checks:
             if not ok:
@@ -74,14 +130,29 @@ def validate(run):
         dormant = ctrl.get("dormant")
         if dormant is None:
             notes.append("dormant-geometry controls: NOT MEASURED in this run (made before the correction)")
-        elif not dormant.get("passed"):
-            problems.append("dormant-geometry controls failed: %s" % dormant.get("problems"))
         else:
-            notes.append("dormant-geometry controls: PASS (%d found; engine Collider.bounds empty for all: %s)"
-                         % (len(dormant.get("found", [])), dormant.get("engineBoundsEmptyForAllControls")))
+            # Checked in detail, not by the run's own passed flag.
+            dfloor, found = dormant.get("floorY"), {f.get("name"): f for f in dormant.get("found") or []}
+            bad = []
+            for name, (lo, hi) in DORMANT_CONTROLS.items():
+                f = found.get(name)
+                if f is None or dfloor is None:
+                    bad.append(name + " not recorded")
+                elif abs(f["worldY"][0] - dfloor - lo) > 0.05 or abs(f["worldY"][1] - dfloor - hi) > 0.05:
+                    bad.append("%s at %s, expected floor+%s..%s" % (name, f["worldY"], lo, hi))
+            if not dormant.get("removed"):
+                bad.append("controls not confirmed removed")
+            if bad or not dormant.get("passed"):
+                problems.append("dormant-geometry controls failed: %s %s" % (bad, dormant.get("problems")))
+            else:
+                notes.append("dormant-geometry controls: PASS (3 colliders at designed heights; engine Collider.bounds empty for all: %s)"
+                             % dormant.get("engineBoundsEmptyForAllControls"))
 
-    # Reload repeat.
-    again = {p["id"]: p for p in (r01.get("reload") or {}).get("points") or []}
+    # Reload repeat: both transitions must have loaded.
+    reload = r01.get("reload") or {}
+    if (reload.get("away") or {}).get("loaded") is not True or (reload.get("back") or {}).get("loaded") is not True:
+        problems.append("reload transitions not both loaded")
+    again = {p["id"]: p for p in reload.get("points") or []}
     for pid in repeat:
         a, b = by_id.get(pid), again.get(pid + "-reload")
         if a is None or b is None:

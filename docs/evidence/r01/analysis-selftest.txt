@@ -1,0 +1,13 @@
+PASS points: unmodified (exit 0)
+PASS points: PA1 and R-PA reduced to ids (exit 1)
+PASS points: TV1 render-up absent (exit 1)
+PASS points: dormant controls replaced by a passed flag (exit 1)
+PASS points: area records removed (exit 1)
+PASS points: reload transition failed (exit 1)
+PASS points: repeat measurements removed (exit 1)
+PASS survey tables: unmodified (exit 0)
+PASS survey tables: one area dropped from record and files (exit 1)
+PASS dormant tables: unmodified (exit 0)
+PASS dormant tables: one area dropped (exit 1)
+PASS dormant tables: controls replaced by a passed flag (exit 1)
+RESULT total=12 passed=12 failed=0
