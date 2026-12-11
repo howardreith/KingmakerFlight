@@ -452,6 +452,23 @@ namespace KingmakerFlight.RuntimeHarness
             o["columnBlock"] = block != null ? ColliderInfo(block) : null;
             o["renderUp"] = RenderProbe(new Vector3(p.X, floor + 0.5f, p.Z), Vector3.up, 0.5f);
             o["renderDown"] = RenderProbe(top, Vector3.down, floor + SweepTop);
+            // Authored line-of-sight wall blockers near the point (FogOfWarBlocker.HeightMinMax: the top the 2D LOS compares
+            // with the viewer's eye height).
+            o["losBlockersWithin12m"] = new JArray(Kingmaker.Visual.FogOfWar.FogOfWarBlocker.All.Where(fb => fb != null && fb.isActiveAndEnabled
+                    && Vector2.Distance(fb.Center, new Vector2(p.X, p.Z)) - fb.Radius.x < 12f)
+                .OrderBy(fb => Vector2.Distance(fb.Center, new Vector2(p.X, p.Z)) - fb.Radius.x).Take(12)
+                .Select(fb => new JObject { ["name"] = fb.name, ["topY"] = R(fb.HeightMinMax.y), ["topAboveFloor"] = R(fb.HeightMinMax.y - floor), ["bottomY"] = R(fb.HeightMinMax.x), ["edgeDistance"] = R(Vector2.Distance(fb.Center, new Vector2(p.X, p.Z)) - fb.Radius.x) }));
+            // The engine's own re-placement from altitude (UnitEntityView.ForcePlaceAboveGround casts down from 1 m above the
+            // unit's current position with the placement mask): which surface becomes the reference at each Flight altitude.
+            var placement = new JArray();
+            foreach (float alt in new[] { 0.5f, 3f, 5f, 7f, 9f })
+            {
+                Vector3 from = new Vector3(p.X, floor + alt + 1f, p.Z);
+                bool got = Physics.Raycast(from, Vector3.down, out RaycastHit ph, 100f, NativeProbe.GroundMask);
+                placement.Add(new JObject { ["altitude"] = alt, ["surfaceY"] = got ? R(ph.point.y) : null, ["jump"] = got ? R(ph.point.y - floor) : null, ["surface"] = got ? ph.collider.name + "|L" + ph.collider.gameObject.layer : null });
+            }
+
+            o["placementFromAltitude"] = placement;
             o["inactiveAbove"] = new JArray(inactive.Where(c => c != null && ContainsXZ(c.bounds, p.X, p.Z) && c.bounds.max.y > floor + 0.3f).Take(15).Select(ColliderInfo));
 
             var offsets = new JArray();
