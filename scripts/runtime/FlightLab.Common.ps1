@@ -1886,6 +1886,7 @@ $script:RequiredChecks = @{
         'aim drift: with movement to spare, 9 cm farther while the click waits' = 1
         'aim drift: a second click on that preview approves the new cost' = 1
         'aim drift: approved with exactly its displayed total, then 9 cm nearer the destination while the click waits' = 1
+        'aim route: another search started on the flyer''s own movement agent while Flight''s search is under way' = 1
         'aim edge: with the game''s screen-edge scrolling on, the camera scrolls from the screen''s edge before and after an aim and not while the aim is shaped' = 1
         'aim hints: in turn-based combat with the flyer selected and no aim, the gesture is named in the flyer''s own line of the altitude readout' = 1
         'aim hints: while aiming there, the readout adds how to set the height and how to confirm or cancel' = 1
