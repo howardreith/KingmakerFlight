@@ -103,3 +103,34 @@ def survey_areas(run):
         elif len(load_json(path).get("grid") or []) != a.get("gridSamples"):
             problems.append("%s: grid rows do not match the recorded %s samples" % (a.get("area"), a.get("gridSamples")))
     return areas, problems
+
+
+# Grid column 17 (floorSource) exists from the third harness revision on. Earlier runs did not record it, but the harness
+# fell back to the navmesh height only when the placement-mask ray found nothing, and then stored floorY = navY exactly:
+# a legacy row whose floor differs from navY took the mask floor; a row whose floor equals navY may be a fallback.
+FLOOR_SOURCES = ("mask", "nav", "possible-nav")
+
+
+def floor_source(row):
+    """'mask', 'nav' (recorded fallback) or 'possible-nav' (legacy row with floorY == navY, which every fallback has)."""
+    if len(row) >= 17:
+        if row[16] not in ("mask", "nav"):
+            raise ValueError("unknown floorSource %r" % (row[16],))
+        return row[16]
+    return "possible-nav" if row[3] == row[2] else "mask"
+
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def still_problem(path):
+    """None for a complete PNG (signature and closing IEND chunk); otherwise why it is unusable as evidence."""
+    if not os.path.exists(path) or os.path.getsize(path) < 20:
+        return "missing or empty"
+    with open(path, "rb") as f:
+        head = f.read(8)
+        f.seek(-8, os.SEEK_END)
+        tail = f.read(8)
+    if head != PNG_SIGNATURE or tail[:4] != b"IEND":
+        return "corrupt or incomplete PNG"
+    return None

@@ -27,7 +27,7 @@ def first_blocked(clear):
 
 
 def main(run, ip, out=None):
-    problems, _, _, _ = validate(run)
+    problems, _, _, _, _, _ = validate(run)  # numerical evidence only: the stills are judged separately
     fail_if(problems, "points run (validate_points)")
     points, _, _, _ = planned_points()
     truth = load_json(ip)

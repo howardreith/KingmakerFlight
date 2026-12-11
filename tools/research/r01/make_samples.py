@@ -44,7 +44,7 @@ def first_blocked(clear):
 
 
 def main(run, out, interp_path):
-    problems, _, _, _ = validate(run)
+    problems, _, _, _, _, _ = validate(run)  # numerical evidence only: the stills are judged separately
     fail_if(problems, "points run (validate_points)")
     points, _, repeat, _ = planned_points()
     pts = load_json(os.path.join(run, "r01-points.json"))

@@ -2,18 +2,33 @@
 
 Usage: python -I validate_points.py <points-run-dir> [<out.txt>]
 
-Fails (exit 1) unless the run contains every planned point and route (tools/RuntimeHarness/CeilingPoints.cs), the
-instrument controls with their designed readings, both reload-repeat points matching their first measurement, no
-render-probe error, and the up/level/game still for every measured point. Runs made before the dormant-geometry
-correction have no dormant controls: that is reported as NOT MEASURED (not as a pass) and does not fail the run, but
-nothing in such a run may be used for dormant-geometry claims.
+Two verdicts, kept apart:
+
+NUMERICAL EVIDENCE: every planned point and route (tools/RuntimeHarness/CeilingPoints.cs), the instrument controls with
+their designed readings, both reload-repeat points complete (the same measurement checks as every point) and matching
+their first measurement, and no render-probe error. The reload comparison uses the strongest comparison the capture
+supports, and says which:
+  full     the harness's scene signature (every scene dormant object over the column as path|kind|min|max, duplicates
+           included) is compared as a multiset, and the result must agree with the harness's own reload verdict;
+  legacy   captures that predate the signature: scene objects compared as a set without multiplicity (unitAttached
+           recorded), or by path hints (not recorded), or not at all (no dormant record). The harness verdict of such a
+           capture used an earlier comparison and is reported, not required to agree.
+
+STILLS: the up/level/game still for every measured point exists as a complete PNG (missing, empty, truncated or corrupt
+files fail), and the game-camera stills are not systematically dark (more than a quarter below the harness's visibility
+threshold, or the visibility not measured for every still, fails). Individually dark stills are listed, not failed:
+they illustrate, they measure nothing.
+
+Runs made before the dormant-geometry correction have no dormant controls: that is reported as NOT MEASURED (not as a
+pass) and does not fail the run, but nothing in such a run may be used for dormant-geometry claims.
 """
 import os
 import sys
+from collections import Counter
 
 sys.dont_write_bytecode = True  # keep the repository free of __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with -I: the shared module sits beside this script
-from r01common import fail_if, load_json, planned_points, r01_record  # noqa: E402
+from r01common import fail_if, load_json, planned_points, r01_record, still_problem  # noqa: E402
 
 
 UNIT_HINTS = ("[cross-area objects]", "[dynamic objects]", "ClothCollider", "Ragdoll", "UMA_")
@@ -34,15 +49,21 @@ def scene_dormant(point):
 
 
 POINT_KEYS = ("floorY", "probeA", "probeB", "downFirstAboveY", "columnClearTo", "renderUp", "renderDown", "offsets", "placementFromAltitude")
+# Recorded from the third harness revision on (a run whose points carry floorSource must carry all of them).
+POINT_KEYS_V3 = ("floorSource", "columnFirstBlocked", "dormantColumn")
+REPEAT_KEYS = ("floorY", "floorSource", "probeA", "probeB", "downFirstAboveY", "columnClearTo", "columnFirstBlocked")
+MAX_DARK_SHARE = 0.25
+STILL_CHECKS = ("r01: game-camera stills usable", "r01: game-camera stills show the scene")
 ROUTE_ALTITUDES = (3, 5, 7, 9)
 DORMANT_CONTROLS = {"KF-R01-dormant-inactive-box": (5.0, 5.2), "KF-R01-dormant-disabled-box": (6.0, 6.2), "KF-R01-dormant-inactive-quad": (7.0, 7.0)}
 
 
-def point_problems(p):
+def point_problems(p, v3=False):
     """A measurement must be present, not merely its id: every reading key exists (null is a reading: no hit), the
-    render probes ran (a distance key, no error), 8 offsets and 5 placement altitudes were taken."""
+    render probes ran (a distance key, no error), 8 offsets and 5 placement altitudes were taken; in a third-revision run
+    also the floor source, first blocked height and the dormant column with its scene signature."""
     out = []
-    for k in POINT_KEYS:
+    for k in POINT_KEYS + (POINT_KEYS_V3 if v3 else ()):
         if k not in p:
             out.append("%s: %s absent" % (p["id"], k))
     if not isinstance(p.get("floorY"), (int, float)):
@@ -57,7 +78,24 @@ def point_problems(p):
         out.append("%s: %d offsets, 8 expected" % (p["id"], len(p.get("offsets") or [])))
     if len(p.get("placementFromAltitude") or []) != 5:
         out.append("%s: placement altitudes missing" % p["id"])
+    if v3:
+        if p.get("floorSource") not in ("mask", "nav", "planned"):
+            out.append("%s: floor source %r" % (p["id"], p.get("floorSource")))
+        if not isinstance((p.get("dormantColumn") or {}).get("sceneSignature"), list):
+            out.append("%s: dormant scene signature absent" % p["id"])
     return out
+
+
+def repeat_capability(a, b):
+    """The strongest dormant comparison both captures support."""
+    da, db = a.get("dormantColumn"), b.get("dormantColumn")
+    if isinstance(da, dict) and isinstance(db, dict):
+        if isinstance(da.get("sceneSignature"), list) and isinstance(db.get("sceneSignature"), list):
+            return "full"
+        if all("unitAttached" in o for o in (da.get("inBand") or []) + (db.get("inBand") or [])):
+            return "legacy: scene set without multiplicity"
+        return "legacy: scene set by path hints"
+    return "legacy: no dormant record"
 
 
 def route_problems(r):
@@ -89,12 +127,15 @@ def validate(run):
     _, r01 = r01_record(run)
     by_id = {p["id"]: p for p in data}
     problems, notes = [], []
+    v3 = any("floorSource" in p for p in data if not p.get("route"))
 
     missing = [i for i in points + routes if i not in by_id]
     if missing:
         problems.append("missing planned measurements: %s" % missing)
     for i in points:
-        if i in by_id:
+        if i in by_id and i != control_point:
+            problems += point_problems(by_id[i], v3)
+        elif i in by_id:
             problems += point_problems(by_id[i])
     for i in routes:
         if i in by_id:
@@ -155,19 +196,44 @@ def validate(run):
     if (reload.get("away") or {}).get("loaded") is not True or (reload.get("back") or {}).get("loaded") is not True:
         problems.append("reload transitions not both loaded")
     again = {p["id"]: p for p in reload.get("points") or []}
+    capabilities, repeat_differences = set(), []
     for pid in repeat:
         a, b = by_id.get(pid), again.get(pid + "-reload")
         if a is None or b is None:
             problems.append("repeat %s: %s missing" % (pid, "first" if a is None else "repeat"))
             continue
-        for key in ("floorY", "probeA", "probeB", "downFirstAboveY", "columnClearTo"):
-            if a.get(key) != b.get(key):
-                problems.append("repeat %s: %s %s vs %s" % (pid, key, a.get(key), b.get(key)))
-        if "dormantColumn" in a and scene_dormant(a) != scene_dormant(b):
-            problems.append("repeat %s: scene dormant geometry differs: %s" % (pid, sorted(scene_dormant(a) ^ scene_dormant(b))[:4]))
+        # The reload measurement is held to the same completeness checks as every first measurement.
+        problems += ["repeat " + x for x in point_problems(b, v3)]
+        cap = repeat_capability(a, b)
+        capabilities.add(cap)
+        diffs = []
+        for key in REPEAT_KEYS:
+            if (key in a or key in b) and a.get(key) != b.get(key):
+                diffs.append("%s %s vs %s" % (key, a.get(key), b.get(key)))
+        if cap == "full":
+            sa, sb = sorted(a["dormantColumn"]["sceneSignature"]), sorted(b["dormantColumn"]["sceneSignature"])
+            if sa != sb:
+                extra = (Counter(sa) - Counter(sb)) + (Counter(sb) - Counter(sa))
+                diffs.append("scene dormant geometry differs (multiset): %s" % list(extra.elements())[:4])
+        elif cap != "legacy: no dormant record" and scene_dormant(a) != scene_dormant(b):
+            diffs.append("scene dormant geometry differs: %s" % sorted(scene_dormant(a) ^ scene_dormant(b))[:4])
         ra, rb = (a.get("renderUp") or {}).get("y"), (b.get("renderUp") or {}).get("y")
         if (ra is None) != (rb is None) or (ra is not None and abs(ra - rb) > 0.05):
-            problems.append("repeat %s: renderUp %s vs %s" % (pid, ra, rb))
+            diffs.append("renderUp %s vs %s" % (ra, rb))
+        repeat_differences += ["repeat %s: %s" % (pid, x) for x in diffs]
+    problems += repeat_differences
+    native = [c for c in load_json(os.path.join(run, "runtime-result.json")).get("checks", []) if c.get("name") == "r01: reload repeat reproduced"]
+    ours = not repeat_differences and not any(p.startswith("repeat") for p in problems)
+    if capabilities == {"full"}:
+        if not native:
+            problems.append("reload: the harness's own reload verdict is missing")
+        elif bool(native[0].get("passed")) != ours:
+            problems.append("reload: this comparison says %s, the harness's own reload verdict says %s"
+                            % ("reproduced" if ours else "not reproduced", "reproduced" if native[0].get("passed") else "not reproduced"))
+        notes.append("reload comparison: full (complete measurements, scalar readings, scene signature as a multiset); agrees with the harness verdict")
+    elif capabilities:
+        notes.append("reload comparison: REDUCED, %s; harness verdict at capture: %s (made with an earlier comparison, reported, not required to agree)"
+                     % (" / ".join(sorted(capabilities)), ("passed" if native[0].get("passed") else "failed") if native else "absent"))
 
     # Render-probe errors anywhere in the run.
     errors = []
@@ -186,35 +252,44 @@ def validate(run):
     if errors:
         problems.append("render-probe errors: %s" % errors[:5])
 
-    # Stills for every measured point (and repeat).
+    # Stills: judged apart from the numbers. Every expected still must be a complete PNG.
+    stills_problems, stills_notes = [], []
     ids = [i for i in points if i in by_id] + [i + "-reload" for i in repeat if i + "-reload" in again]
-    absent = [n for i in ids for n in ("r01-%s-up.png" % i, "r01-%s-level.png" % i, "r01-%s-game.png" % i)
-              if not os.path.exists(os.path.join(run, n)) or os.path.getsize(os.path.join(run, n)) == 0]
-    if absent:
-        problems.append("stills missing: %s" % absent[:6])
-
+    bad = [(n, still_problem(os.path.join(run, n))) for i in ids for n in ("r01-%s-up.png" % i, "r01-%s-level.png" % i, "r01-%s-game.png" % i)]
+    bad = ["%s %s" % (n, why) for n, why in bad if why]
+    if bad:
+        stills_problems.append("stills missing or corrupt: %s" % bad[:6])
     result = load_json(os.path.join(run, "runtime-result.json"))
+    vis = [c for c in result.get("checks", []) if c.get("name") in STILL_CHECKS]
+    if vis:
+        data_v = vis[0].get("data") or {}
+        dark = data_v.get("dark") or []
+        expected_game = len(ids)
+        measured = data_v.get("measured", data_v.get("stills"))
+        if measured != expected_game:
+            stills_problems.append("game-camera visibility measured for %s of %d stills" % (measured, expected_game))
+        if len(dark) > MAX_DARK_SHARE * expected_game:
+            stills_problems.append("game-camera stills systematically dark: %d of %d below %s" % (len(dark), expected_game, data_v.get("threshold")))
+        stills_notes.append("game-camera stills: %d measured, %d individually dark below %s visible (listed, not failed): %s"
+                            % (measured or 0, len(dark), data_v.get("threshold"), ", ".join(dark) or "none"))
+    else:
+        stills_notes.append("game-camera stills: visibility NOT MEASURED in this run (made before the fog-of-war correction; see still_visibility.ps1)")
+
     failed = [c["name"] for c in result.get("checks", []) if not c.get("passed")]
     notes.append("harness verdict: status %s; failed checks: %s" % (result.get("status"), failed or "none"))
-    vis = [c for c in result.get("checks", []) if c.get("name") == "r01: game-camera stills show the scene"]
-    if vis:
-        # The game-camera stills illustrate; they measure nothing. A dark still is listed (never hidden) but does not
-        # reject the measurements: the harness check fails the run's own verdict, and the report names each one.
-        notes.append("game-camera stills: %s; below %s visible: %s" % ("all show the scene" if vis[0]["passed"] else "NOT ALL show the scene",
-                                                                   vis[0]["data"].get("threshold"), vis[0]["data"].get("dark") or "none"))
-    else:
-        notes.append("game-camera stills: NOT CHECKED in this run (made before the fog-of-war correction; see still_visibility.ps1)")
-
-    return problems, notes, len(points), len(routes)
+    return problems, notes, stills_problems, stills_notes, len(points), len(routes)
 
 
 def main(run, out=None):
-    problems, notes, n_points, n_routes = validate(run)
-    fail_if(problems, "points run %s" % os.path.basename(run.rstrip("/\\")))
-    lines = ["run %s" % os.path.basename(run.rstrip("/\\")),
-             "PASS every planned point (%d) and route (%d) measured" % (n_points, n_routes),
-             "PASS instrument controls read as designed", "PASS reload repeat reproduced", "PASS no render-probe errors",
-             "PASS up/level/game still present for every measured point"] + notes
+    problems, notes, stills_problems, stills_notes, n_points, n_routes = validate(run)
+    name = os.path.basename(run.rstrip("/\\"))
+    fail_if(problems + stills_problems, "points run %s%s" % (name, "" if problems else " (numerical evidence complete; stills unusable)"))
+    lines = ["run %s" % name,
+             "NUMERICAL EVIDENCE: COMPLETE",
+             "PASS every planned point (%d) and route (%d) measured, every reading present" % (n_points, n_routes),
+             "PASS instrument controls read as designed", "PASS reload repeat complete and reproduced", "PASS no render-probe errors"] + notes + [
+             "STILLS: USABLE" if not any("NOT MEASURED" in n for n in stills_notes) else "STILLS: FILES COMPLETE; GAME-CAMERA VISIBILITY NOT MEASURED (not a pass)",
+             "PASS up/level/game still present as a complete PNG for every measured point"] + stills_notes
     print("\n".join(lines))
     if out:
         with open(out, "w", encoding="utf-8", newline="\n") as f:

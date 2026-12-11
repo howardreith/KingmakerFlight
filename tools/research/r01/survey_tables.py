@@ -7,8 +7,12 @@ survey-classes.txt (per area, probe outcome classes) and survey-validation.txt. 
 expected area is missing, unsampled, truncated or has no file, or if any cross-file total disagrees.
 
 Grid columns: x,z,navY,floorY,part,probeA,probeB,probeBName,downFirstAboveY,downFirstName,insideCount,columnClearTo,
-columnBlockName,stackedUpFacing[,dormantInBand,dormantLowestName]. Heights are relative to floorY (the placement-mask
-surface found from navY + 2 m); navY is only the navmesh node height. columnClearTo is the last clear tested height.
+columnBlockName,stackedUpFacing[,dormantInBand,dormantLowestName[,floorSource]]. Heights are relative to floorY: the
+placement-mask surface found from navY + 2 m, or, where that ray found nothing, navY itself (the navmesh fallback).
+Runs from the third harness revision record which (floorSource "mask" or "nav"); for earlier runs a row with floorY equal
+to navY is reported as a possible fallback (every fallback has that equality; a row without it took the mask floor).
+Fallback rows are counted per part and area; their heights are relative to the navmesh, not to a floor collider.
+columnClearTo is the last clear tested height.
 """
 import json
 import os
@@ -17,7 +21,7 @@ from collections import Counter, defaultdict
 
 sys.dont_write_bytecode = True  # keep the repository free of __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with -I: the shared module sits beside this script
-from r01common import classify_name, fail_if, load_json, survey_areas  # noqa: E402
+from r01common import classify_name, fail_if, floor_source, load_json, survey_areas  # noqa: E402
 
 BAND = 12.0
 
@@ -42,6 +46,14 @@ def main(run, out_dir):
         if len(grid) != a.get("gridSamples"):
             problems.append("%s: %d grid rows, %s recorded" % (area, len(grid), a.get("gridSamples")))
         has_dormant = len(d.get("gridColumns", "").split(",")) >= 16
+        try:
+            sources = [floor_source(r) for r in grid]
+        except ValueError as e:
+            problems.append("%s: %s" % (area, e))
+            continue
+        recorded_source = len(d.get("gridColumns", "").split(",")) >= 17
+        if recorded_source and d.get("floorFromNavmesh") != sources.count("nav"):
+            problems.append("%s: %d navmesh-floor rows, record says %s" % (area, sources.count("nav"), d.get("floorFromNavmesh")))
         indoor = {l["part"]: l.get("indoor") for l in d.get("localMapAreas", [])}
         lmas = {l["part"]: l for l in d.get("localMapAreas", [])}
 
@@ -50,8 +62,10 @@ def main(run, out_dir):
 
         # ---- per local-map part (summary)
         parts = defaultdict(list)
-        for row in grid:
+        source_of = {}
+        for row, src in zip(grid, sources):
             parts[row[4]].append(row)
+            source_of[id(row)] = src
         area_out = {"group": d.get("group"), "samples": len(grid), "cell": d.get("cell"), "walkableNodes": d.get("walkableNodes"),
                     "bins": d.get("bins"), "dormantGeometry": d.get("dormantGeometry"), "parts": {}}
         for part, rows in sorted(parts.items(), key=lambda kv: str(kv[0])):
@@ -60,6 +74,7 @@ def main(run, out_dir):
                 "indoor": lmas.get(part, {}).get("indoor"), "indoorType": lmas.get(part, {}).get("indoorType"), "n": len(rows),
                 "probeBHits": sum(1 for r in rows if r[6] is not None), "downHits": sum(1 for r in rows if r[8] is not None),
                 "insideOrigin": sum(1 for r in rows if r[10]), "stacked": sum(1 for r in rows if r[13]),
+                "floorSource": dict(Counter(source_of[id(r)] for r in rows)),
                 "columnClearTo": {str(k): v for k, v in sorted(clear.items(), key=lambda kv: (kv[0] is None, kv[0] or 0))},
                 "probeBTop": Counter(nm(r[7]) for r in rows if r[7] is not None).most_common(6),
                 "downTop": Counter(nm(r[9]) for r in rows if r[9] is not None).most_common(6),
@@ -97,6 +112,8 @@ def main(run, out_dir):
                     c["columnBlockedBy_" + (classify_name(nm(r[12])) or "unnamed")] += 1
                 if has_dormant and r[14]:
                     c["dormantInBand"] += 1
+                if source_of[id(r)] != "mask":
+                    c["navFloor"] += 1
             label = {True: "indoor", False: "outdoor", None: "unbound"}[cls]
             rates.append((area, label, c))
             tot_rates.update(c)
@@ -118,7 +135,8 @@ def main(run, out_dir):
         floor_nav[area] = {"cells": len(grid), "absOver0.3": sum(1 for r in grid if round(abs(r[3] - r[2]), 3) > 0.3),
                            "floorAboveNavOver0.3": sum(1 for r in grid if round(r[3] - r[2], 3) > 0.3),
                            "minFloorMinusNav": round(min(r[3] - r[2] for r in grid), 2) if grid else None,
-                           "maxFloorMinusNav": round(max(r[3] - r[2] for r in grid), 2) if grid else None}
+                           "maxFloorMinusNav": round(max(r[3] - r[2] for r in grid), 2) if grid else None,
+                           "floorSourceRecorded": recorded_source, "floorFromNavmesh": sources.count("nav"), "possibleNavmeshFallback": sources.count("possible-nav")}
 
     extra = sorted({f[len("r01-survey-"):-5] for f in os.listdir(run) if f.startswith("r01-survey-") and f.endswith(".json") and f != "r01-survey-manifest.json"} - names_seen)
     if extra:
@@ -143,14 +161,16 @@ def main(run, out_dir):
 
     has_dormant_any = any("dormantInBand" in c for _, _, c in rates)
     head = ["area", "part class", "cells", "structural overhead <=12 m (B or down)", "of which upward B missed", "helper-only overhead",
-            "critter-only overhead", "B structural 12-60 m", "column blocked below 12 m (structural/helper/critter)"]
+            "critter-only overhead", "B structural 12-60 m", "column blocked below 12 m (structural/helper/critter)",
+            "floor from navmesh (recorded or possible; heights relative to the navmesh)"]
     if has_dormant_any:
         head.append("dormant geometry in column")
     lines = [" | ".join(head)]
     for area, label, c in rates + [("TOTAL", "all", tot_rates)]:
         row = [area, label, str(c["cells"]), "%d (%.1f%%)" % (c["structural"], 100.0 * c["structural"] / c["cells"]), str(c["missedByB"]),
                str(c["helperOnly"]), str(c["critterOnly"]), str(c["bStructural12to60"]),
-               "%d (%d/%d/%d)" % (c["columnBlocked"], c["columnBlockedBy_structural"], c["columnBlockedBy_helper"], c["columnBlockedBy_critter"])]
+               "%d (%d/%d/%d)" % (c["columnBlocked"], c["columnBlockedBy_structural"], c["columnBlockedBy_helper"], c["columnBlockedBy_critter"]),
+               str(c["navFloor"])]
         if has_dormant_any:
             row.append(str(c["dormantInBand"]))
         lines.append(" | ".join(row))
@@ -164,6 +184,14 @@ def main(run, out_dir):
 
     lines = ["run %s" % summary_out["run"], "PASS every expected area sampled, with a file and no truncation (%d areas)" % len(summary),
              "PASS no unexpected survey files", "PASS totals agree: %s" % totals, "PASS per-area cells agree across summary, rates and classes"]
+    recorded = sum(v["floorFromNavmesh"] for v in floor_nav.values())
+    possible = sum(v["possibleNavmeshFallback"] for v in floor_nav.values())
+    where = ", ".join("%s %d" % (k, v["floorFromNavmesh"] + v["possibleNavmeshFallback"]) for k, v in sorted(floor_nav.items()) if v["floorFromNavmesh"] + v["possibleNavmeshFallback"])
+    if all(v["floorSourceRecorded"] for v in floor_nav.values()):
+        lines.append("NOTE floor source recorded: %d of %d cells on the navmesh fallback (%s)" % (recorded, total_samples, where or "none"))
+    else:
+        lines.append("NOTE floor source not recorded (run predates it): %d of %d cells have floorY == navY and may be navmesh fallbacks (%s); every other cell took the placement-mask floor"
+                     % (possible + recorded, total_samples, where or "none"))
     write(out_dir, "survey-validation.txt", lines)
     print("\n".join(lines))
 

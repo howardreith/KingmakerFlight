@@ -4,7 +4,12 @@ not count). The unmodified copy must pass.
 
 Usage: python -I selftest.py <points-run-dir> <corrected-survey-run-dir>
 
-Stills are hard-linked, not copied; the temporary folders are removed afterwards. Nothing in the run folders changes.
+Stills are hard-linked, not copied (a case that damages a still unlinks it first and writes a new file); the temporary
+folders are removed afterwards. Nothing in the run folders changes.
+
+The points run used here predates the harness's scene signature and floor source, so the "full capture" cases first
+upgrade the copy to that format (floor source from its recorded ground hit, the signature from its scene objects over each
+column, and the harness's reload verdict set to agree) and then damage it.
 """
 import json
 import os
@@ -42,8 +47,9 @@ def run(script, args):
     which a negative case must not count as a refusal."""
     r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, script)] + args, capture_output=True, text=True)
     if r.returncode == 0:
-        return 0
-    return 1 if r.returncode == 1 and r.stderr.startswith("FAILED:") else 2
+        return 0, ""
+    reason = " / ".join(line.strip() for line in r.stderr.splitlines()[1:3])
+    return (1, reason) if r.returncode == 1 and r.stderr.startswith("FAILED:") else (2, r.stderr.strip().splitlines()[-1:])
 
 
 def main(points_run, survey_run):
@@ -56,7 +62,7 @@ def main(points_run, survey_run):
             code = run("validate_points.py", [tmp])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-        results.append((name, expect, code))
+        results.append((name, expect) + code)
 
     def survey(name, script, mutate, expect, files=("runtime-result.json",)):
         tmp = staged(survey_run, mutate, list(files))
@@ -64,7 +70,7 @@ def main(points_run, survey_run):
             code = run(script, [tmp, out_tmp])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-        results.append((name, expect, code))
+        results.append((name, expect) + code)
 
     def strip(ids):
         def m(d, _):
@@ -118,6 +124,105 @@ def main(points_run, survey_run):
     def fail_controls(d, _):
         r01(d["runtime-result.json"])["dormantControls"] = {"passed": True}
 
+    def edit_json(tmp, name, change):
+        path = os.path.join(tmp, name)
+        v = json.load(open(path, encoding="utf-8-sig"))
+        change(v)
+        with open(path, "w", encoding="utf-8") as h:
+            json.dump(v, h)
+
+    # ---- dormant evidence reconciliation
+    def drop_dormant_object(d, tmp):
+        # Remove the largest room ceiling plane from the dormant file; the survey grid keeps its intersections.
+        edit_json(tmp, "r01-dormant-VordakaiTombLevel2.json",
+                  lambda v: v["objects"].remove(max((o for o in v["objects"] if "/Ceilings/" in o["path"]), key=lambda o: o["cells"])))
+
+    def wrong_area(d, tmp):
+        edit_json(tmp, "r01-dormant-CapitalTavern_Indoor.json", lambda v: v.__setitem__("area", "OlegsTradingPost"))
+
+    def wrong_cells(d, tmp):
+        edit_json(tmp, "r01-dormant-CapitalTavern_Indoor.json", lambda v: v.__setitem__("cells", v["cells"] - 1))
+
+    def inflate_object(d, tmp):
+        # Same total, wrong attribution: one object loses a cell, another claims it.
+        def change(v):
+            v["objects"][0]["cells"] -= 1
+            v["objects"][-1]["cells"] += 1
+        edit_json(tmp, "r01-dormant-IrovettiPalace.json", change)
+
+    # ---- floor source (third harness revision format)
+    def with_floor_source(nav_rows, recorded):
+        def m(d, tmp):
+            for a in r01(d["runtime-result.json"])["surveyed"]:
+                def change(v, area=a["area"]):
+                    v["gridColumns"] += ",floorSource"
+                    for i, row in enumerate(v["grid"]):
+                        row.append("nav" if area == "OlegsTradingPost" and i < nav_rows else "mask")
+                    v["floorFromNavmesh"] = recorded if area == "OlegsTradingPost" else 0
+                edit_json(tmp, "r01-survey-%s.json" % a["area"], change)
+        return m
+
+    # ---- reload repeat
+    def drop_reload_render(d, _):
+        del r01(d["runtime-result.json"])["reload"]["points"][0]["renderUp"]
+
+    def signature(p):
+        hints = ("[cross-area objects]", "[dynamic objects]", "ClothCollider", "Ragdoll", "UMA_")
+        out = []
+        for o in (p.get("dormantColumn") or {}).get("inBand") or []:
+            if any(h in o["path"] for h in hints) or o["kind"] == "SkinnedMeshRenderer" or o["layer"].split(":")[0] in ("9", "16", "17"):
+                continue
+            out.append("%s|%s|%s|%s" % (o["path"], o["kind"], json.dumps(o.get("worldMin", o["worldY"])), json.dumps(o.get("worldMax", o["worldY"]))))
+        return sorted(out)
+
+    def upgrade(d):
+        rec = r01(d["runtime-result.json"])
+        for p in d["r01-points.json"] + rec["reload"]["points"]:
+            if p.get("route") or p["id"].startswith("CTRL"):
+                continue
+            p["floorSource"] = "mask" if p.get("groundBelowFromPoint") is not None else "nav"
+            p["dormantColumn"]["sceneSignature"] = signature(p)
+        for c in d["runtime-result.json"]["checks"]:
+            if c["name"] == "r01: reload repeat reproduced":
+                c["passed"] = True
+
+    def full(extra=None):
+        def m(d, tmp):
+            upgrade(d)
+            if extra:
+                extra(d, tmp)
+        return m
+
+    def double_object(d, _):
+        sig = r01(d["runtime-result.json"])["reload"]["points"][0]["dormantColumn"]["sceneSignature"]
+        sig.append(sig[0])
+
+    def native_disagrees(d, _):
+        for c in d["runtime-result.json"]["checks"]:
+            if c["name"] == "r01: reload repeat reproduced":
+                c["passed"] = False
+
+    def drop_reload_signature(d, _):
+        del r01(d["runtime-result.json"])["reload"]["points"][1]["dormantColumn"]["sceneSignature"]
+
+    # ---- stills
+    def truncate_still(d, tmp):
+        path = os.path.join(tmp, "r01-TV1-game.png")
+        data = open(path, "rb").read()
+        os.remove(path)  # unlink the hard link first: the run's own file is never written
+        with open(path, "wb") as h:
+            h.write(data[: len(data) // 2])
+
+    def systematic_dark(d, _):
+        for c in d["runtime-result.json"]["checks"]:
+            if c["name"] == "r01: game-camera stills show the scene":
+                c["data"]["dark"] = ["r01-P%d-game 0.0" % i for i in range(9)]
+
+    def visibility_unmeasured(d, _):
+        for c in d["runtime-result.json"]["checks"]:
+            if c["name"] == "r01: game-camera stills show the scene":
+                c["data"]["stills"] = 20
+
     points("points: unmodified", lambda d, t: None, 0)
     points("points: PA1 and R-PA reduced to ids", strip({"PA1", "R-PA"}), 1)
     points("points: TV1 render-up absent", drop_render, 1)
@@ -126,6 +231,14 @@ def main(points_run, survey_run):
     points("points: reload transition failed", reload_failed, 1)
     points("points: repeat measurements removed", drop_repeat, 1)
     points("points: PA3 render-up height removed", drop_render_height, 1)
+    points("points: reload TR1 render-up absent", drop_reload_render, 1)
+    points("points: a game still truncated (corrupt PNG)", truncate_still, 1)
+    points("points: game stills systematically dark (9 of 33)", systematic_dark, 1)
+    points("points: game-still visibility measured for 20 of 33", visibility_unmeasured, 1)
+    points("points (full capture): unmodified", full(), 0)
+    points("points (full capture): a reload scene object doubled", full(double_object), 1)
+    points("points (full capture): harness reload verdict disagrees", full(native_disagrees), 1)
+    points("points (full capture): reload scene signature absent", full(drop_reload_signature), 1)
     survey("survey tables: unmodified", "survey_tables.py", lambda d, t: None, 0)
     survey("survey tables: one area dropped from record and files", "survey_tables.py", drop_area, 1)
     survey("dormant tables: unmodified", "dormant_tables.py", lambda d, t: None, 0)
@@ -135,11 +248,18 @@ def main(points_run, survey_run):
            ("runtime-result.json", "r01-inventory.json"))
     survey("survey tables: grids emptied, counts kept", "survey_tables.py", empty_grids, 1)
     survey("dormant tables: grids emptied, counts kept", "dormant_tables.py", empty_grids, 1)
+    survey("dormant tables: an object removed, its grid intersections kept", "dormant_tables.py", drop_dormant_object, 1)
+    survey("dormant tables: dormant file names another area", "dormant_tables.py", wrong_area, 1)
+    survey("dormant tables: dormant cell count changed", "dormant_tables.py", wrong_cells, 1)
+    survey("dormant tables: a cell moved between objects (total kept)", "dormant_tables.py", inflate_object, 1)
+    survey("survey tables (floor source recorded): unmodified", "survey_tables.py", with_floor_source(32, 32), 0)
+    survey("survey tables (floor source recorded): count disagrees with the rows", "survey_tables.py", with_floor_source(32, 0), 1)
+    survey("dormant tables (floor source recorded): unmodified", "dormant_tables.py", with_floor_source(32, 32), 0)
     shutil.rmtree(out_tmp, ignore_errors=True)
 
     bad = [r for r in results if r[2] != r[1]]
-    for name, expect, code in results:
-        print("%s %s (result %d, expected %d)" % ("PASS" if code == expect else "FAIL", name, code, expect))
+    for name, expect, code, reason in results:
+        print("%s %s (result %d, expected %d)%s" % ("PASS" if code == expect else "FAIL", name, code, expect, "\n      refused: %s" % reason if reason else ""))
     negatives = sum(1 for r in results if r[1] == 1)
     print("RESULT total=%d passed=%d failed=%d (%d damaged runs refused, %d unmodified baselines)" % (
         len(results), len(results) - len(bad), len(bad), negatives, len(results) - negatives))
