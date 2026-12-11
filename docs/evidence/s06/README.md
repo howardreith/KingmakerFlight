@@ -134,7 +134,9 @@ listed one by one here; all but the two in the table passed.
   ways an answer can go missing are covered at source level and by the unit test only: a search already calculated
   and handed back unsmoothed, and an agent that takes no search because it waits for a path of its own (a stand-in for
   the latter did not hold in the game, run `075438Z`). Whether this removes every "no route" seen with Call of the
-  Wild cannot be shown by its absence: in the 23 runs with Call of the Wild on candidate 3 the refusal did not occur, and before the fix it occurred in 2 of about 40 such runs.
+  Wild cannot be shown by its absence: it did not occur in the 10 Call of the Wild runs of the aim scenarios on
+  candidate 3, and before the fix it was seen twice in 48 such runs (2026-12-09 and 12-10). Ten runs without it prove
+  little on their own; the reproduction and the fix of its mechanism are the evidence.
 - **The aerial label at the top of the screen.** With the target raised to 9 m near the top edge the label is kept on
   screen under the top edge, where it can lie over the game's initiative portraits
   (`edge-aiming-at-the-top-edge.jpg`). That is Sprint 05's rule for the label (always wholly on screen) and was not
