@@ -1909,7 +1909,7 @@ $script:RequiredChecks = @{
         'r01: every planned area loaded' = 1; 'r01: every planned point measured' = 1; 'r01: every planned route measured' = 1
         'r01: instrument controls as expected' = 1; 'r01: dormant-geometry positive controls found' = 1
         'r01: reload repeat reproduced' = 1; 'r01: no render-probe errors' = 1; 'r01: every still written' = 1
-        'r01: game-camera stills show the scene' = 1
+        'r01: game-camera stills usable' = 1
     }
     's05-transition-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

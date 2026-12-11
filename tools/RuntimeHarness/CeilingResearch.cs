@@ -51,7 +51,8 @@ namespace KingmakerFlight.RuntimeHarness
         private readonly JArray renderProbeErrorList = new JArray();
         private readonly List<string> expectedStills = new List<string>();
         private readonly JArray gameStillVisibility = new JArray();
-        private bool stillsComplete;
+        private bool stillsWritten, stillsUsable;
+        private JArray darkStills = new JArray();
 
         private IEnumerator CeilingResearch(UnitEntityData flyer)
         {
@@ -106,7 +107,10 @@ namespace KingmakerFlight.RuntimeHarness
                 JArray missingFiles = MissingFiles(surveyed.Cast<JObject>().Where(a => a["file"] != null).SelectMany(a => new[] { (string)a["file"], (string)a["dormantFile"] }));
                 Check("r01: every survey file written", missingFiles.Count == 0 && surveyed.Count > 0, new JObject { ["missing"] = missingFiles });
                 yield return StillsCheck();
-                manifest["complete"] = allSampled && missingFiles.Count == 0 && controlsFound && stillsComplete;
+                // Numerical evidence and illustrations are judged separately: the stills never carry a measurement.
+                manifest["numericalComplete"] = allSampled && missingFiles.Count == 0 && controlsFound;
+                manifest["stillsWritten"] = stillsWritten;
+                manifest["complete"] = (bool)manifest["numericalComplete"] && stillsWritten;
                 WriteManifest("r01-survey-manifest.json", manifest, ("areas", surveyed));
                 Check("r01: survey finished", surveyed.Count > 0, new JObject { ["areas"] = surveyed.Count });
                 yield break;
@@ -220,8 +224,15 @@ namespace KingmakerFlight.RuntimeHarness
             Check("r01: reload repeat reproduced", (bool)repeatVerdict["passed"], repeatVerdict);
             Check("r01: no render-probe errors", renderProbeErrors == 0, new JObject { ["errors"] = renderProbeErrors, ["first"] = new JArray(renderProbeErrorList.Take(10)) });
             yield return StillsCheck();
-            pointsManifest["complete"] = missingPoints.Count == 0 && missingRoutes.Count == 0 && areasNotMeasured.Count == 0 && (bool)repeatVerdict["passed"]
-                && controls != null && (bool?)controls["passed"] == true && (bool?)controls["dormantPassed"] == true && renderProbeErrors == 0 && stillsComplete;
+            // Numerical evidence and illustrations are judged separately: the stills never carry a measurement. A dark game
+            // still (a black occluder, an unlit cave) is listed, not hidden; only a missing, corrupt or systematically dark
+            // set of stills fails the stills.
+            pointsManifest["numericalComplete"] = missingPoints.Count == 0 && missingRoutes.Count == 0 && areasNotMeasured.Count == 0 && (bool)repeatVerdict["passed"]
+                && controls != null && (bool?)controls["passed"] == true && (bool?)controls["dormantPassed"] == true && renderProbeErrors == 0;
+            pointsManifest["stillsWritten"] = stillsWritten;
+            pointsManifest["stillsUsable"] = stillsUsable;
+            pointsManifest["darkGameStills"] = darkStills.DeepClone();
+            pointsManifest["complete"] = (bool)pointsManifest["numericalComplete"] && stillsWritten && stillsUsable;
             WriteManifest("r01-points-manifest.json", pointsManifest, ("areas", areas), ("reload", repeat));
             Check("r01: points measured", results.Count > 0, new JObject { ["points"] = results.Count });
         }
@@ -239,32 +250,95 @@ namespace KingmakerFlight.RuntimeHarness
         private JArray MissingFiles(IEnumerable<string> names) =>
             new JArray(names.Where(n => { var f = new System.IO.FileInfo(System.IO.Path.Combine(evidence.Directory, n)); return !f.Exists || f.Length == 0; }));
 
-        /// <summary>Every still requested by the run exists with content, and no game-camera still is mostly black.</summary>
+        /// <summary>A still that is missing, empty or not a complete PNG (signature and closing IEND chunk), by name.</summary>
+        private JArray BadStills()
+        {
+            var bad = new JArray();
+            foreach (string n in expectedStills)
+            {
+                var f = new System.IO.FileInfo(System.IO.Path.Combine(evidence.Directory, n + ".png"));
+                if (!f.Exists || f.Length < 20) { bad.Add(n + " missing"); continue; }
+                try
+                {
+                    using (var fs = f.OpenRead())
+                    {
+                        var head = new byte[8];
+                        var tail = new byte[8];
+                        int h = fs.Read(head, 0, 8);
+                        fs.Seek(-8, System.IO.SeekOrigin.End);
+                        int t = fs.Read(tail, 0, 8);
+                        bool png = h == 8 && head[0] == 0x89 && head[1] == 0x50 && head[2] == 0x4E && head[3] == 0x47 && head[4] == 0x0D && head[5] == 0x0A && head[6] == 0x1A && head[7] == 0x0A;
+                        bool closed = t == 8 && tail[0] == 0x49 && tail[1] == 0x45 && tail[2] == 0x4E && tail[3] == 0x44;
+                        if (!png || !closed) bad.Add(n + " corrupt or incomplete");
+                    }
+                }
+                catch (System.IO.IOException) { bad.Add(n + " unreadable"); }
+            }
+
+            return bad;
+        }
+
+        /// <summary>
+        /// The stills, judged apart from the numerical evidence. Every requested still must exist as a complete PNG. For
+        /// the points run, every game-camera still must also have its visibility measured, and the set must not be
+        /// systematically dark (more than a quarter of the stills below the visibility threshold, as when fog of war blacked out
+        /// 26 of 33 in the first run). Individually dark stills are listed in the check data, not failed.
+        /// </summary>
         private IEnumerator StillsCheck()
         {
             // ScreenCapture writes the file asynchronously after the frame (the first survey rerun checked 90 ms too early),
             // so wait up to 20 s for every requested still before judging.
             float start = Time.realtimeSinceStartup;
-            JArray missing = MissingFiles(expectedStills.Select(n => n + ".png"));
-            stillsComplete = false;
-            while (missing.Count > 0 && Time.realtimeSinceStartup - start < 20f)
+            JArray bad = BadStills();
+            while (bad.Count > 0 && Time.realtimeSinceStartup - start < 20f)
             {
                 yield return new WaitForSecondsRealtime(0.5f);
-                missing = MissingFiles(expectedStills.Select(n => n + ".png"));
+                bad = BadStills();
             }
 
-            stillsComplete = missing.Count == 0 && expectedStills.Count > 0;
-            Check("r01: every still written", stillsComplete, new JObject { ["expected"] = expectedStills.Count, ["missing"] = missing });
+            stillsWritten = bad.Count == 0 && expectedStills.Count > 0;
+            Check("r01: every still written", stillsWritten, new JObject { ["expected"] = expectedStills.Count, ["missingOrCorrupt"] = bad });
             if (request.Scenario == "r01-ceiling-points")
             {
-                var dark = new JArray(gameStillVisibility.Cast<JObject>().Where(v => (double)v["visibleFraction"] < GameStillMinVisible).Select(v => v["name"] + " " + v["visibleFraction"]));
-                stillsComplete = stillsComplete && dark.Count == 0 && gameStillVisibility.Count > 0;
-                Check("r01: game-camera stills show the scene", dark.Count == 0 && gameStillVisibility.Count > 0,
-                    new JObject { ["stills"] = gameStillVisibility.Count, ["threshold"] = GameStillMinVisible, ["dark"] = dark });
+                int expectedGame = expectedStills.Count(n => n.EndsWith("-game", StringComparison.Ordinal));
+                darkStills = new JArray(gameStillVisibility.Cast<JObject>().Where(v => (double)v["visibleFraction"] < GameStillMinVisible).Select(v => v["name"] + " " + v["visibleFraction"]));
+                bool measured = expectedGame > 0 && gameStillVisibility.Count == expectedGame;
+                bool systematic = expectedGame > 0 && darkStills.Count > expectedGame * GameStillMaxDarkShare;
+                stillsUsable = measured && !systematic;
+                Check("r01: game-camera stills usable", stillsUsable, new JObject
+                {
+                    ["stills"] = expectedGame, ["measured"] = gameStillVisibility.Count, ["threshold"] = GameStillMinVisible, ["maxDarkShare"] = GameStillMaxDarkShare,
+                    ["systematicallyDark"] = systematic, ["dark"] = darkStills,
+                });
             }
         }
 
-        /// <summary>The reload repeat must exist for every planned repeat point and match its first measurement.</summary>
+        /// <summary>
+        /// A point measurement is complete only when every reading exists (null is a reading: no hit), both render probes ran
+        /// (a distance, a height with any distance, no error), the dormant column was recorded with its scene signature, and
+        /// all 8 offsets and 5 placement altitudes were taken. Applied to the first and the reload measurement alike.
+        /// </summary>
+        private static List<string> MeasurementProblems(JObject m)
+        {
+            var problems = new List<string>();
+            string id = (string)m["id"];
+            foreach (string key in new[] { "floorY", "floorSource", "probeA", "probeB", "downFirstAboveY", "columnClearTo", "columnFirstBlocked", "renderUp", "renderDown", "dormantColumn", "offsets", "placementFromAltitude" })
+                if (m.Property(key) == null) problems.Add(id + ": " + key + " absent");
+            if (m["floorY"]?.Type != JTokenType.Float && m["floorY"]?.Type != JTokenType.Integer) problems.Add(id + ": no floor");
+            foreach (string key in new[] { "renderUp", "renderDown" })
+            {
+                var r = m[key] as JObject;
+                if (r == null || r.Property("distance") == null || r.Property("error") != null) problems.Add(id + ": " + key + " did not run");
+                else if (r["distance"].Type != JTokenType.Null && r["y"]?.Type != JTokenType.Float && r["y"]?.Type != JTokenType.Integer) problems.Add(id + ": " + key + " has a distance but no height");
+            }
+
+            if (!(m["dormantColumn"]?["sceneSignature"] is JArray)) problems.Add(id + ": dormant scene signature absent");
+            if ((m["offsets"] as JArray)?.Count != 8) problems.Add(id + ": offsets incomplete");
+            if ((m["placementFromAltitude"] as JArray)?.Count != 5) problems.Add(id + ": placement altitudes incomplete");
+            return problems;
+        }
+
+        /// <summary>The reload repeat must exist for every planned repeat point, be complete, and match its first measurement.</summary>
         private static JObject CompareRepeat(JArray results, JArray again)
         {
             var problems = new JArray();
@@ -274,20 +348,23 @@ namespace KingmakerFlight.RuntimeHarness
                 JObject first = results.Cast<JObject>().FirstOrDefault(o => (string)o["id"] == p.Id);
                 JObject second = again.Cast<JObject>().FirstOrDefault(o => (string)o["id"] == p.Id + "-reload");
                 if (first == null || second == null) { problems.Add(p.Id + ": " + (first == null ? "first" : "repeat") + " measurement missing"); continue; }
+                List<string> incomplete = MeasurementProblems(first).Concat(MeasurementProblems(second)).ToList();
+                foreach (string problem in incomplete) problems.Add(problem);
                 var diff = new JObject();
-                foreach (string key in new[] { "floorY", "probeA", "probeB", "downFirstAboveY", "columnClearTo", "columnFirstBlocked" })
+                foreach (string key in new[] { "floorY", "floorSource", "probeA", "probeB", "downFirstAboveY", "columnClearTo", "columnFirstBlocked" })
                     if (!JToken.DeepEquals(first[key], second[key])) diff[key] = new JArray(first[key], second[key]);
                 double? r1 = (double?)first["renderUp"]?["y"], r2 = (double?)second["renderUp"]?["y"];
                 if (r1.HasValue != r2.HasValue || (r1.HasValue && Math.Abs(r1.Value - r2.Value) > 0.05)) diff["renderUp.y"] = new JArray(r1, r2);
                 // Scene geometry only: dormant objects attached to units (selection marks, cloth colliders) follow the units,
-                // which stand elsewhere after a reload (run 20261211T153359Z: TR1 37 vs 25, all unit-attached).
+                // which stand elsewhere after a reload (run 20261211T153359Z: TR1 37 vs 25, all unit-attached). The signature is
+                // the full sorted list, duplicates included, so a doubled or missing copy of the same object is a difference.
                 JToken sig1 = first["dormantColumn"]?["sceneSignature"], sig2 = second["dormantColumn"]?["sceneSignature"];
                 if (sig1 == null || sig2 == null || !JToken.DeepEquals(sig1, sig2)) diff["dormantSceneGeometry"] = new JArray(first["dormantColumn"]?["sceneInBandCount"], second["dormantColumn"]?["sceneInBandCount"]);
-                pairs.Add(new JObject { ["id"] = p.Id, ["differences"] = diff });
+                pairs.Add(new JObject { ["id"] = p.Id, ["differences"] = diff, ["incomplete"] = new JArray(incomplete) });
                 if (diff.Count > 0) problems.Add(p.Id + ": " + diff.ToString(Newtonsoft.Json.Formatting.None));
             }
 
-            return new JObject { ["passed"] = problems.Count == 0 && pairs.Count > 0, ["pairs"] = pairs, ["problems"] = problems };
+            return new JObject { ["passed"] = problems.Count == 0 && pairs.Count > 0, ["comparison"] = "complete measurements; scalar readings; scene signature with multiplicity", ["pairs"] = pairs, ["problems"] = problems };
         }
 
         // ---------- environment and inventory ----------
@@ -473,7 +550,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             // navY is the navmesh node height (either graph); floorY is the placement-mask surface found from navY + 2 m.
             // Every height in the analysis is relative to floorY. columnClearTo is the last clear tested column height.
-            areaRecord["gridColumns"] = "x,z,navY,floorY,part,probeA,probeB,probeBName,downFirstAboveY,downFirstName,insideCount,columnClearTo,columnBlockName,stackedUpFacing,dormantInBand,dormantLowestName";
+            areaRecord["gridColumns"] = "x,z,navY,floorY,part,probeA,probeB,probeBName,downFirstAboveY,downFirstName,insideCount,columnClearTo,columnBlockName,stackedUpFacing,dormantInBand,dormantLowestName,floorSource";
             areaRecord["names"] = new JArray(names);
             areaRecord["grid"] = grid;
             // Every dormant object that overlaps at least one sampled column, with its coverage and underside height above
@@ -482,6 +559,8 @@ namespace KingmakerFlight.RuntimeHarness
             evidence.WriteJson("r01-dormant-" + areaName + ".json", new JObject
             {
                 ["area"] = areaName, ["census"] = census, ["cells"] = grid.Count, ["ceilingMarkers"] = CeilingMarkers(),
+                // Sum of every listed object's cell count; equals the sum of the grid's dormantInBand column, so a missing object is detectable.
+                ["cellIntersections"] = dormant.Sum(d => d.Cells), ["objectsListed"] = dormant.Count(d => d.Cells > 0),
                 ["objects"] = new JArray(dormant.Where(d => d.Cells > 0).OrderByDescending(d => d.Cells).Select(d =>
                 {
                     JObject o = DormantInfo(d);
@@ -495,6 +574,8 @@ namespace KingmakerFlight.RuntimeHarness
             string file = "r01-survey-" + areaName + ".json";
             areaRecord["file"] = file;
             areaRecord["gridSamples"] = grid.Count;
+            areaRecord["floorFromNavmesh"] = grid.Count(r => (string)r[16] == "nav");
+            areaRecord["gridDormantIntersections"] = grid.Sum(r => (int)r[14]);
             areaRecord["status"] = grid.Count > 0 && !(bool)areaRecord["truncated"] ? "sampled" : grid.Count == 0 ? "no walkable samples" : "truncated";
             evidence.WriteJson(file, areaRecord);
             areaRecord.Remove("grid");
@@ -532,8 +613,11 @@ namespace KingmakerFlight.RuntimeHarness
                 lowest = k;
             }
 
+            // floorSource: "mask" when the placement-mask ray from navY + 2 m found the floor, "nav" when it found nothing and
+            // the navmesh node height stands in (every height in that row is then relative to the navmesh, not a collider).
             return new JArray(R(nav.x), R(nav.z), R(nav.y), R(floor), part?.AreaPart?.name, Rn(a), Rn(b), NameIndex(names, bHit?.collider),
-                down.HasValue ? R(down.Value.point.y) : null, NameIndex(names, down?.collider), inside, Rn(clear), NameIndex(names, block), stacked, inBand.Count, lowest);
+                down.HasValue ? R(down.Value.point.y) : null, NameIndex(names, down?.collider), inside, Rn(clear), NameIndex(names, block), stacked, inBand.Count, lowest,
+                ground.HasValue ? "mask" : "nav");
         }
 
         private static JToken NameIndex(List<string> names, Collider c)
@@ -606,6 +690,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ["id"] = p.Id, ["target"] = p.Target, ["area"] = Game.Instance.CurrentlyLoadedArea?.name, ["label"] = p.Label, ["expectation"] = p.Expectation,
                 ["xyz"] = NativeProbe.V(guess), ["navNearest"] = nav.HasValue ? NativeProbe.V(nav.Value) : null, ["navHorizontalOffset"] = nav.HasValue ? R(new Vector2(nav.Value.x - guess.x, nav.Value.z - guess.z).magnitude) : null,
                 ["groundBelowFromPoint"] = Rn(groundFromGuess), ["groundBelowFromNav"] = Rn(groundFromNav), ["floorY"] = R(floor),
+                ["floorSource"] = groundFromGuess.HasValue ? "mask" : nav.HasValue ? "nav" : "planned",
                 ["floorAmbiguous"] = !groundFromGuess.HasValue || !nav.HasValue || Math.Abs((groundFromGuess ?? 0f) - nav.Value.y) > 0.3f || Math.Abs(floor - p.Y) > 0.5f,
                 // The navmesh comparison is made at the nearest navmesh position, which can lie beside the point.
                 ["floorMinusNavY"] = nav.HasValue ? R(floor - nav.Value.y) : null,
@@ -1240,6 +1325,7 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         private const double GameStillMinVisible = 0.25;
+        private const double GameStillMaxDarkShare = 0.25;
 
         /// <summary>Fraction of sampled pixels in the central 60% of the frame (clear of the HUD) that are not near black.</summary>
         private static double VisibleFraction(Texture2D frame)
