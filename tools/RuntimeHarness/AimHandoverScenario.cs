@@ -616,6 +616,41 @@ namespace KingmakerFlight.RuntimeHarness
                 all.Count == 2 && (bool?)all[1]["orderRunningAtTheSecondClick"] == true && owned(all[1]), all.Count > 1 ? all[1] : into);
             Check("aim second click: once Ctrl is up the pointer is the game's again on the next frame, and a new press of Ctrl starts a new aim",
                 all.Count == 2 && all.All(o => (bool?)o["pointerFreeOnceCtrlIsUp"] == true && (bool?)o["aimsAgainOnANewPress"] == true), cases);
+
+            // Only the press the click was made with is kept. Here Ctrl comes up while the click's route is checked
+            // (the answer withheld), and is pressed again over the interface, where it is no gesture of Flight's; then
+            // the answer comes and the order is confirmed with that other press down.
+            var other = new JObject();
+            into["anotherPressDuringTheCheck"] = other;
+            yield return ReleaseAim();
+            SetRemainingMetres(a, turn, 9f);
+            yield return Seconds(0.5f);
+            Vector3 point = farEnd();
+            yield return AimTo(a, point, 0f, other, "preview");
+            int before = product.AimOrdersCommitted;
+            yield return ClickAndWait(other, keepCtrl: false, frames: 6);
+            AimInjector.OverUi = true;
+            AimInjector.Modifier = true;
+            yield return Frames(3);
+            other["waitingWithTheNewPress"] = product.AimCommitPending;
+            RouteAnswer.Withheld = false;
+            for (float w = 0f; w < 2.5f && product.AimOrdersCommitted == before; w += Time.unscaledDeltaTime) yield return null;
+            yield return Frames(3);
+            other["committed"] = product.AimOrdersCommitted - before;
+            other["heldAfterConfirm"] = product.AimHeldAfterConfirm;
+            other["pointerHeldOverTheInterface"] = product.AimPointerHeldOnFrame(Time.frameCount - 1);
+            AimInjector.OverUi = false;
+            yield return Frames(4);
+            other["pointerHeldOverTheWorld"] = product.AimPointerHeldOnFrame(Time.frameCount - 1);
+            other["aimStarted"] = product.AimActive;
+            for (float w = 0f; w < 20f && (product.AimDescentPending || w < 0.5f); w += 0.05f) yield return Seconds(0.05f);
+            AimInjector.Modifier = false;
+            yield return Seconds(0.5f);
+            other["arrival"] = Arrival(a, point, product.OwnedAltitude(a) ?? 3f);
+            Check("aim second click: a Ctrl pressed anew over the interface while the click's route is checked is not kept as Flight's when the order is then confirmed: with that Ctrl down the pointer's tick runs, over the interface and back over the world, no aim starts, and the order arrives",
+                (bool?)other["waitedWithTheClickPending"] == true && (bool?)other["waitingWithTheNewPress"] == true && (int?)other["committed"] == 1 && (bool?)other["heldAfterConfirm"] == false
+                    && (bool?)other["pointerHeldOverTheInterface"] == false && (bool?)other["pointerHeldOverTheWorld"] == false && (bool?)other["aimStarted"] == false
+                    && (bool?)other["arrival"]["atPoint"] == true, other);
         }
 
         /// <summary>

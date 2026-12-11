@@ -312,7 +312,9 @@ identity, restoration) into the gate log.
   - after a confirmed click with Ctrl still down, a second click at another point (for a height change made at once,
     and during a travelling order): the pointer's tick is held on the click and on every frame until Ctrl comes up, no
     aim and no order start, the first order is carried out; with Ctrl up the tick runs on the next frame and a new
-    press of Ctrl aims again; Page Up and Page Down during the walk of a move-then-climb order
+    press of Ctrl aims again. Only the click's own press is kept: a Ctrl pressed anew over the interface while the
+    route is checked is not, when the order is then confirmed. Not run: ability targeting begun with the kept press
+    still down (the press is then given up; source and review only); Page Up and Page Down during the walk of a move-then-climb order
     leave the order's climb unmade, its marker removed at the first key;
   - a flyer 9 cm farther from the destination is shown the route and cost from where it stands; with exactly the
     displayed total, 9 cm farther while the click waits refuses the order before anything moves; with movement to
