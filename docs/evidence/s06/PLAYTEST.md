@@ -3,8 +3,8 @@
 Native runs covered these flows with injected input (UGUI events on the real slot button, the gesture's own per-frame
 reads, the controls' own key command); no physical mouse, keyboard or controller was used, and how the stance and the
 markers read to the eye is the owner's judgment. This sheet is the physical check, on the candidate build named in the
-S06 handoff (`KingmakerFlight-s06-candidate.2.zip`, SHA-256 `7f282bb3…`; DLL `863a3a38…`; tested commit `ccc02da`; it replaces
-candidate 1 after the owner's review), with a **disposable profile and save** (never the campaign;
+S06 handoff (`KingmakerFlight-s06-candidate.3.zip`, SHA-256 `850aaef5…`; DLL `50beab4a…`; tested commit `1c3a2f1`; it replaces
+candidate 2 after the owner's second review), with a **disposable profile and save** (never the campaign;
 saving and loading in the air is still unsupported: land everyone before saving). Write "pass", "fail: what happened", or
 "not observed" for each step.
 

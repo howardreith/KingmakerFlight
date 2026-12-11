@@ -1,15 +1,176 @@
 # Sprint 06 evidence: hover stance, 0.5 m takeoff, aerial aiming, no panel
 
+## Candidate 3: the second review round (2026-12-11)
+
+**Replacement candidate after the owner's second review** ("Request changes on #16": four findings on the aim, and
+four corrections to the check sheet; #14, #15 and the product changes of #17 cleared). It supersedes candidate 2
+(commit `ccc02da`, DLL `863a3a38…`), whose evidence is kept below as it was.
+
+Candidate 3: commit `1c3a2f1` (the tested head of PRs #14 to #17; every product change of this round is on #16 and
+reaches #17 by merge), product DLL SHA-256 `50beab4ab3e0fb46d1ee25412ef3f32c47b52b27246f3f7be38aad03a631efc9`. Every run below was made from a clean checkout of that commit,
+in the isolated copy, with a clean restoration (no owner-state difference) and the reservation released. Physical
+mouse, keyboard and controller input, and how things read to the eye, are the owner's (`PLAYTEST.md`).
+
+### What the review asked for, and where it is answered
+
+| Finding (#16) | Answer | Offline (`AimPlanTests`) | Native (`s06-aim-handover-open`) |
+|---|---|---|---|
+| 1. A newer altitude command could be reversed | The click records what it approved (`AimApproval`). A height command, carried out or refused, cancels a waiting click and leaves a running order's own height change unmade, also when the height went away and back; the order's marker goes with it | `AHeightKeyWhileTheClickWaits…`, `AHeightCommandDuringTheWalk…` | Page Up while waiting; Page Down and Page Up while waiting; a refused Page Up while waiting; Page Up and Page Down during the walk |
+| 2. Flight could still swallow a Shift-click | The pointer is held only while an aim is shaped, while the confirming button is down, or while Ctrl is held; a click that only waits for its route does not hold it, and a game order given then replaces it | (native behaviour) | The route answer withheld: the pointer's tick not held on any frame of the wait; the game's own ground click carried out and the flight order cancelled; with nothing else asked the click is carried out; with Ctrl held the tick is held |
+| 3. The quote could use a stale starting position | The route's first piece follows the flyer while shown and again at dispatch; a dearer order needs a second click; with exactly the total it is refused before anything moves | `AFlyerThatDriftedNineCentimetres…`, `TheClickApprovesOneSequenceAndItsCostAsAMaximum` | 9 cm farther: shown; refused at exactly the total; refused as dearer then approved by a second click; 9 cm nearer carried out |
+| 4. The Ctrl hint obscured the combat interface | The hints are lines of the altitude readout in the upper left; nothing of Flight's is drawn over the game's bars | hint texts | Idle and aiming in turn-based combat at four screen sizes: on screen, upper left, nothing of the game's interface under it |
+| Tracked, not blocking: the intermittent "no route to that point" with Call of the Wild | Root-caused and fixed. The game's pathfinder serves one search per character's agent; its own click prediction for the acting character cancels Flight's search or hands it back unsmoothed and unanswered. Such a search is asked again (at most four times); nothing in the route's judging is relaxed | `ASearchThatAnotherSearchOnTheAgentTookThePlaceOf…` | Another search started in the call of Flight's own: four previews and two clicks. Before the fix every one was refused (`20261211T073252Z`) |
+| Asked for as a test: screen-edge aiming with the game's camera scrolling on | The two collided by design (the gesture pushes against the edge the camera scrolls from). Added: the camera's edge reading is zero while an aim is shaped | (native behaviour) | The setting on and the camera's edge reading replaced by the test: the camera scrolls before and after the aim, not during it |
+
+The four corrections to the check sheet are in `PLAYTEST.md` (3.5 m after three Page Ups; the takeoff refusal starts
+grounded; the controller panel disappears on a switch, against the Sprint 04 sheet; the cost guarantee with its two
+exceptions), with new steps for this round's changes.
+
+### Offline gate
+
+`scripts/Test.ps1` on `1c3a2f1` (clean checkout): unit tests 364 of 364, build-input self-tests 7 of 7,
+runtime-transaction self-tests 79 of 79; gate passed. (Candidate 2: 359 / 7 / 79.)
+
+### Native runs on candidate 3
+
+All on `1c3a2f1`, product DLL `50beab4a…`. Run IDs are the time part of `20261211T…Z`; "n/n" is the scenario's own
+checks. Every scenario of the candidate 2 matrix was run again on both stacks, not only the ones the aim touches.
+
+| Scenario | Flight alone | + Call of the Wild 1.14.4c-2.1 |
+|---|---|---|
+| `s06-aim-handover-open` | `075939Z` 24/24; `082013Z` 24/24; `083445Z` 24/24 | `084129Z` 24/24; `090603Z` 24/24; `092349Z` 24/24 |
+| `s05-aim-open` | `080154Z` 31/31; `083711Z` 31/31 | `084433Z` 31/31; `092620Z` 31/31 |
+| `s06-aim-marker-open` | `080538Z` 15/15 | `084842Z` 15/15 |
+| `s06-exact-budget-open` | `080725Z` 10/10; `080900Z` 10/10; `081039Z` 10/10 | `085051Z` 10/10; `085247Z` 10/10; `085441Z` 10/10 |
+| `s05-transition-open` | `081214Z` 9/9 | `085634Z` 9/9 |
+| `s05-toolbar-open` | `081350Z` 21/21 | `085831Z` 21/21 |
+| `s05-source-stack` | `082224Z` 13/13 | `090834Z` 13/13 |
+| `s06-panel-hidden-open` | `081610Z` 11/11 | `090106Z` 11/11 |
+| `s04-ui-panel-open` | `081719Z` 21/21 | `090235Z` 21/21 |
+| `s06-key-cost-open` | `081901Z` 9/9 | `090437Z` 9/9 |
+| `s03-hover-open` | `082346Z` 20/20 | `091023Z` 20/20 |
+| `s03-hover-unload` | `082527Z` 6/6 | `091224Z` 6/6 |
+| `s06-pose-bodies-open` | `082607Z` 0/0 **did not pass**; `093107Z` 10/10 | `091320Z` 10/10 |
+| `s02-movement-open` | `082619Z` 16/16 | `091528Z` 16/16 |
+| `s06-takeoff-open` | `082739Z` 24/24 | `091702Z` 24/24 |
+| `s04-gamepad-open` | `082950Z` 26/26 | `091901Z` 26/26 |
+| `s03-source-play` | `083226Z` 17/17 | `092130Z` 17/17 |
+| `s01b-controls` | `083340Z` 16/16 | `092240Z` 16/16 |
+
+47 runs on `1c3a2f1` (24 on Flight alone, 23 with Call of the Wild): 46 passed, 1 did not. The one is `082607Z` `s06-pose-bodies-open` on Flight alone, which produced no result: the game ended at startup because Windows did not load `steam_api64.dll` ("The specified module could not be found"; the file is in the copy). The same scenario passed 10 of 10 when run again (`093107Z`), and with Call of the Wild (`091320Z`). Another session saw the same startup failure in the same copy that morning (`065017Z`, not a Flight run). No run left an owner-state difference, and every reservation was released. `s06-exact-budget-open` was run three times on each stack as before, `s06-aim-handover-open` three times and `s05-aim-open` twice. In `s01b-controls` the keys were window messages to the game on both stacks (16 of 16).
+
+### What was measured (Flight alone, first run of each)
+
+`s06-aim-handover-open`, run `075939Z` (the other five runs, three of them with Call of the Wild, agree to the centimetre unless a range is given):
+
+- **The pointer while a click waits** (route answer withheld, button and Ctrl up): 22 frames observed, the click waiting
+  on all of them, the pointer's tick held on none. The readout then read "Flight order: checking the route... · Esc to
+  cancel". With Ctrl kept down: held on 4 of 4 frames.
+- **The game's click during that wait:** the character walked 2.19 m on the game's order (the turn had been left 2.5 m
+  for it); the flight order was reported "cancelled: the character was given another order"; nothing of it was
+  dispatched when the answer came. With nothing else asked, the waiting click was carried out and arrived.
+- **Height keys against a waiting click:** Page Up: 4.0 m, no move, 1.000 m charged. Page Down and Page Up: back at
+  3.0 m, no move, 2.000 m charged. A Page Up refused for lack of movement ("not enough movement left: 3.3 ft of
+  altitude…"): cancelled as well, nothing charged. Each was reported "the character's height was changed since the
+  click".
+- **Height keys during the walk** (move 3 m, then climb): both keys accepted on the way, the marker gone at the first,
+  arrived at the point at 3.0 m, "the climb was not made", 4.97 to 5.01 m charged for the 3 m walk and the two keys.
+- **Drift:** 9 cm farther, before a click: route and cost shown 9.0 cm more. With exactly the total, then 9 cm farther
+  while waiting: "not enough movement left: 13.7 ft needed, 13.4 ft left", nothing moved or charged. With movement to
+  spare: "the order would cost more than was shown (14 ft, shown 13.7 ft)"; the second click was carried out, settled
+  against a 3.27 m route, and charged 4.23 to 4.25 m of the 4.27 m then shown. 9 cm nearer with exactly the total:
+  carried out, settled against 2.91 m, 3.89 to 3.91 m charged of the 4.00 m shown.
+- **Another search on the agent in the call of Flight's own** (once or twice in a row): four previews showed 3.00 m as
+  the undisturbed aim did, none refused; two clicks carried out and arrived. In the run, 8 searches were asked again.
+- **The camera at the edge** (the game's setting on, the edge reading forced): the camera scrolled 3.9 m in half a
+  second before the aim and 3.5 to 4.3 m after it; during the aim, 0.0 mm (0.1 mm in one run) while the target rose
+  from 4 m to 9 m and the pinned point did not move; 18 to 22 edge readings were set aside.
+- **The readout:** at 1600×900, 1280×720, 1366×768 and 1024×768 it is drawn at 12, 120 (pixels from the top left),
+  556 × 28 idle and 704 × 62 while aiming, wholly on screen; the interface's raycast found nothing under it, visible or
+  transparent.
+
+The rest of the matrix is the candidate 2 matrix run again; its measurements (below) were not taken anew for this file
+beyond the pass counts in the table.
+
+### Runs of this round that did not pass, and what each was
+
+77 native runs were made in this round on ten commits; 7 did not pass. None left an owner-state difference or an
+unreleased reservation.
+
+| Run | Commit | What it was |
+|---|---|---|
+| `062426Z` `s06-aim-handover-open` 9/20 | `c13387c` | The new scenario's own first version: the game's click walked the flyer on its whole turn's movement and ended the turn, so the later stages were not on its turn. The two pointer checks passed. Scenario fixed (the game's move is given 2.5 m; the later stages run on the flyer's next turn) |
+| `062755Z` `s06-aim-handover-open` 19/20 | `5711c14` | A check of the scenario counted the game's click prediction (a move run on a temporary command list) as a move order. It now counts Flight's own moves. The product had refused correctly |
+| `065558Z` `s05-aim-open` 29/31 | `3ca95be` | **Product finding.** One aim showed a 4.32 m route for a 4.00 m walk, and the click was then refused "the route changed since the preview". The search had been handed back unsmoothed and unanswered. Root-caused in the game's pathfinder and fixed (`bdb7d89`, `203d1b8`, `4414e5b`) |
+| `071432Z` `s06-aim-handover-open` 22/23 | `3ca95be` | The game's click handler did nothing: in turn-based combat it needs the game's predicted path for the pointer, and the desktop's pointer was not over the world. The scenario now calls the handler's own next step in that case |
+| `072918Z` passed, `073252Z` `s06-aim-handover-open` 23/24 | `3dc5e1c`, `57a4f54` | The reproduction of the route finding on the unfixed product. The first attempt came too late in the frame and showed nothing; with the other search started in the call of Flight's own, all four previews and both clicks were refused "no route to that point" |
+| `075438Z` `s06-aim-handover-open` 24/25 | `455fccc` | A test case for an agent that takes no search: its stand-in did not hold in the game, so the case proved nothing and was taken out |
+| `082607Z` `s06-pose-bodies-open`, no result | `1c3a2f1` | The game ended at startup (`steam_api64.dll` not loaded); passed when run again (above) |
+
+Two blocks of the matrix were stopped at a run boundary and started again on a later commit (after the first
+independent review's corrections, and after the route finding): 19 runs on `3ca95be` and 2 on `83fc3f5` are not
+listed one by one here; all but the two in the table passed.
+
+### Evidence kinds and limits of this round
+
+- **Injected, not physical.** The gesture is the product's own per-frame input read, supplied by the test. No physical
+  mouse button, Ctrl or Shift key was pressed in any run. The game's "ordinary click" is its own ground-click handler
+  (`ClickGroundHandler.OnClick`), called as its pointer controller calls it; the five-foot step, which reads Shift
+  itself, was not run.
+- **The delayed route answer** is a test prefix on the product's own acceptance of a finished search. The product then
+  finds the finished search again on a later frame, the path it already had for a callback that does not come.
+- **The drifting flyer** has its position set (as the game's teleport does). Nothing in play was seen to move an idle
+  flyer; the review's counterexample was at source level, and so is this proof's cause.
+- **The camera at the edge.** No physical pointer was at the screen's edge. The camera's own reading of it
+  (`CameraRig.GetCameraScrollShiftByMouse`) was replaced by the test for that stage, with the game's setting on.
+  Every other scenario still runs with the setting off (the desktop's pointer is not the test's).
+- **Screen sizes** were set with `Screen.SetResolution` in a window (1600×900, 1280×720, 1366×768, 1024×768); the interface's scale option and
+  ultrawide or 4K sizes were not tried. The overlap test is the interface's own raycast on a grid of the readout's
+  box (visible elements), plus the stills.
+- **The game's ordinary click** in the handover stage: in all six runs the game's handler had no predicted path (the
+  desktop's pointer was not over the world), so the handler's own next step was called
+  (`ClickGroundHandler.MoveSelectedUnitsToPoint`), which runs the same player move for each selected character.
+- **The route fix** is proven for a search cancelled in the call of Flight's own (the reproduction). The other two
+  ways an answer can go missing are covered at source level and by the unit test only: a search already calculated
+  and handed back unsmoothed, and an agent that takes no search because it waits for a path of its own (a stand-in for
+  the latter did not hold in the game, run `075438Z`). Whether this removes every "no route" seen with Call of the
+  Wild cannot be shown by its absence: in the 23 runs with Call of the Wild on candidate 3 the refusal did not occur, and before the fix it occurred in 2 of about 40 such runs.
+- **The aerial label at the top of the screen.** With the target raised to 9 m near the top edge the label is kept on
+  screen under the top edge, where it can lie over the game's initiative portraits
+  (`edge-aiming-at-the-top-edge.jpg`). That is Sprint 05's rule for the label (always wholly on screen) and was not
+  part of this review; noted for the owner's eye.
+- **Other sessions on the machine.** A research session and a release session shared the native lane by "go" /
+  "released" windows; none of their runs overlapped one of these.
+
+### Stills of this round
+
+| File | What it shows |
+|---|---|
+| `hint-1600x900-idle.jpg`, `hint-1600x900-aiming.jpg` | The readout in turn-based combat at 1600×900: idle ("… Ctrl + mouse to aim") and aiming (two more lines); the game's bars clear |
+| `hint-1280x720-idle.jpg`, `hint-1280x720-aiming.jpg` | The same at 1280×720 |
+| `hint-1366x768-idle.jpg`, `hint-1366x768-aiming.jpg` | The same at 1366×768 |
+| `hint-1024x768-idle.jpg`, `hint-1024x768-aiming.jpg` | The same at 1024×768 |
+| `edge-aiming-at-the-top-edge.jpg` | Aiming with the pointer pushed against the top edge and the game's edge scrolling on: the target at 9 m, the view still on the flyer |
+
+All 35 stills of the candidate 2 set were taken again from the candidate 3 runs (same names, same crops), so every
+still in this folder now shows the build under review: the turn-based ones (`aim-m05-turn-based-preview.jpg`,
+`pose-05-attack-lunge.jpg` and the others) no longer have a hint over the game's bar. The six clips (`clip-*.gif`)
+are the candidate 2 recordings; the stance did not change in this round.
+
+---
+
+## Candidate 2: the first review round (2026-12-10), as it was
+
 **Replacement candidate after the owner's review of 2026-12-10** ("Do not merge or publish Sprint 06 yet"). It
 supersedes candidate 1 (commit `683a7d5`, DLL `4552a409…`), whose evidence is in this file's history (`61b957f`).
 
-Final candidate: commit `ccc02da` (the tested head of PRs #14 to #17; the last product change is `eaa4d93`, merged at `06442f3`; everything after it is the test harness), product
+Candidate 2: commit `ccc02da` (the tested head of PRs #14 to #17; the last product change is `eaa4d93`, merged at `06442f3`; everything after it is the test harness), product
 DLL SHA-256 `863a3a381ef782bf82c072d66f01275b07b21b1e7db675414cbdfb9b8adc6183`. Every run below was made from a clean
 checkout of the commit named for it, in the isolated copy, with a clean restoration (no owner-state difference) and the
 reservation released. Evidence kinds are those of `docs/VALIDATION.md`. How the stance and the markers read to the eye,
 and physical mouse, keyboard and controller input, are the owner's judgment (`PLAYTEST.md`).
 
-## What the review asked for, and where it is answered
+### What the review asked for, and where it is answered
 
 | Finding | Answer | Offline | Native |
 |---|---|---|---|
@@ -24,12 +185,12 @@ is the game's five-foot step in turn-based combat and its add-to-selection key).
 Ctrl key: the aim scenarios inject the gesture's own per-frame read, as they always have, and a unit test holds the
 hints to the key's name. The real key is step 0 of section 3 of `PLAYTEST.md`.
 
-## Offline gate
+### Offline gate
 
 `scripts/Test.ps1` on `ccc02da` (clean checkout): unit tests 359 of 359, build-input self-tests 7 of 7,
 runtime-transaction self-tests 79 of 79; gate passed. (Candidate 1: 344 / 7 / 79. Main: 320 / 7 / 78.)
 
-## Native runs on the final candidate
+### Native runs on the final candidate
 
 All on `ccc02da`, product DLL `863a3a38…`. "n of n" is the scenario's own checks; every run listed as passed also
 passed its transaction verdict.
@@ -65,7 +226,7 @@ Ctrl aim is the product's own per-frame input read, injected; gamepad presses ar
 are window messages to the game's window when the game holds the foreground, and otherwise the same command without
 key delivery, recorded per key (in the final matrix: window messages in the Call of the Wild runs, `20261210T233635Z` key cost and `20261210T234546Z` controls 16 of 16; the handler without key delivery in the Flight-alone runs, when the game did not hold the foreground). No physical mouse, keyboard or controller was used.
 
-## Runs that did not pass during the correction round, and what each was
+### Runs that did not pass during the correction round, and what each was
 
 175 native runs were made in the correction round, on 15 commits, before and including the final matrix; 26 did not pass. No run left an owner-state difference or an unreleased reservation (leaks: 0, unreleased: 0). Three were product findings, fixed before the final matrix; the others were the new
 scenarios' own assumptions, the test area or the environment.
@@ -153,7 +314,7 @@ on the pathfinder's own two routes.
 Candidate 1's three failed runs are described in `61b957f`'s version of this file; the aim run among them
 (`20261210T025517Z`) is finding 2 above.
 
-## What was measured
+### What was measured
 
 **The stance** (`s03-hover-open`, run `20261210T222949Z`; one body, a man in scale mail with flail and shield).
 "Complete foot" is the lowest foot bone less the 4 cm sole, measured by the scenario from the bones at the end of the
@@ -215,7 +376,7 @@ and the movement read before the key, and the turn was charged that. For the lan
 base speed in the instant the command returned (to 0.51 m/s); a message computed from the unit afterwards would have
 read "1.2 ft of movement spent; 4.9 ft left this turn".
 
-## Stills and clips (for visual acceptance)
+### Stills and clips (for visual acceptance)
 
 Stills are JPEG crops of the game's own screenshots, all retaken from the final candidate's Flight-alone runs (so the
 hint lines in them name Ctrl); the files marked "new" did not exist for candidate 1. The clips are candidate 1's
@@ -246,7 +407,7 @@ GIFs (252 colours): the hanging stance has not changed since, and they are cropp
 | `pad-02-flight-mode-open-panel.jpg` (new) | Controller, D-pad right held: flight mode open, the full panel |
 | `pad-03-other-flyer-no-panel.jpg` (new) | Controller: another character became the flyer while the mode was open; the mode closed, no panel, the line names the new flyer |
 
-## Limits and things seen
+### Limits and things seen
 
 - **The real Ctrl key** is not pressed by any run (see above), and nothing checks that Shift is free again for the
   game's five-foot step; both are on the check sheet. With an airborne flyer selected, the game's own Ctrl click (the
