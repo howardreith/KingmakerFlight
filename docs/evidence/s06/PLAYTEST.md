@@ -3,8 +3,8 @@
 Native runs covered these flows with injected input (UGUI events on the real slot button, the gesture's own per-frame
 reads, the controls' own key command); no physical mouse, keyboard or controller was used, and how the stance and the
 markers read to the eye is the owner's judgment. This sheet is the physical check, on the candidate build named in the
-S06 handoff (`KingmakerFlight-s06-candidate.3.zip`, SHA-256 `850aaef5…`; DLL `50beab4a…`; tested commit `1c3a2f1`; it replaces
-candidate 2 after the owner's second review), with a **disposable profile and save** (never the campaign;
+S06 handoff (`KingmakerFlight-s06-candidate.4.zip`, SHA-256 `af0db625…`; DLL `0fb9c886…`; tested commit `b8d435a`; it replaces
+candidate 3 after the owner's third review), with a **disposable profile and save** (never the campaign;
 saving and loading in the air is still unsupported: land everyone before saving). Write "pass", "fail: what happened", or
 "not observed" for each step.
 
@@ -74,8 +74,9 @@ With A flying:
 10. In a turn-based encounter with exactly, or barely more than, the movement the label asks for: the order is carried
     out in full, or refused at the click, and it spends no more than the label's cost. The guide's two exceptions
     remain: if something else spends A's movement on the way, or A's speed changes on the way (Grease, a slowing
-    effect), the height change on arrival is decided afresh and can be refused after the move. Your own Stop, a new
-    order or a height key also ends the order where it is.
+    effect), the height change on arrival is decided afresh and can be refused after the move. Your own Stop or a new
+    order ends the order where it is. A height key does not stop the move: A flies on to the point, and only the
+    height change that was to follow on arrival is dropped (step 15).
 11. With A flying and selected, hold Ctrl and click on another character: that is Flight's aim now, not the game's
     "walk to the ground under this character". Land A, and the game's Ctrl click works as it always did.
 12. **The hints.** With A flying and selected, its line in the readout at the upper left ends "… End land, Ctrl + mouse
@@ -88,13 +89,23 @@ With A flying:
     what the game's click says and Flight reports "flight order cancelled: the character was given another order"; if A
     was already on its way, the game's order replaces the rest of the flight order.
 14. **A height key against a click.** Ctrl-click a level move (no height change) and press Page Up as fast as you can
-    after the click. Either A climbs and does not move ("flight order cancelled: the character's height was changed
-    since the click"), or, if the move had already started, A moves and climbs. It must never move and then come back
-    down to the old height.
+    after the click. Either A climbs and does not move, or, if the move had already started, A moves and climbs. It
+    must never move and then come back down to the old height. When the click was cancelled, the display still shows
+    the Page Up's own message (the height and what it spent), with "Pending flight order cancelled." under it.
+    Repeat with too little movement left for the climb: the display shows the refusal ("not enough movement left")
+    with the same line under it, and nothing claims the height changed.
 15. **A height key on the way.** In a turn-based encounter order a move that climbs on arrival; while A flies, press
-    Page Up and then Page Down. The marker goes at the first key. On arrival A stays at the height your keys left it
-    ("the character's height was changed since the order; the climb was not made"), and the turn is charged the walk
-    and your two key presses, not a third metre.
+    Page Up and then Page Down. The marker goes at the first key and A keeps flying to the point. On arrival A stays
+    at the height your keys left it: the line "a height command was given since the order; the climb was not made" is
+    added under the last key's own message, and the turn is charged the walk and your two key presses, not a third
+    metre.
+16. **A second click with Ctrl still down.** Aim a height change above A's own spot, click, and with Ctrl still held
+    click again somewhere else (and once as a real double click). Nothing more happens: no ground move, no new aim.
+    Do the same with a travelling order: click to fly, keep Ctrl down, and click elsewhere while A is on its way; A
+    finishes the first order. Let go of Ctrl: an ordinary click is the game's again at once, and pressing Ctrl again
+    starts a new aim.
+17. **A game click against a waiting flight order.** As step 13, and watch where A ends up: it must reach the point of
+    your ordinary click (or make its five-foot step), not stop short or stand still.
 
 ## 4. No panel with mouse and keyboard
 
