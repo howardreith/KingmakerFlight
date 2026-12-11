@@ -59,6 +59,8 @@ POINT_KEYS = ("area", "columnBlock", "columnClearTo", "downAll", "downFirstAbove
               "target", "upAll", "xyz")
 DORMANT_COLUMN_KEYS = ("inBandCount", "inBandColliders", "above12to60Count", "inBand")
 INBAND_KEYS = ("name", "path", "kind", "layer", "collider", "inactiveObject", "worldY")
+CONTROL_BOX_KEYS = ("probeA", "probeB", "down", "renderUp", "column")
+CONTROL_QUAD_KEYS = ("probeA", "probeB", "down", "renderUp", "renderDown", "column")
 # Recorded from the third harness revision on (a run whose points carry floorSource must carry all of them).
 POINT_KEYS_V3 = ("floorSource", "columnFirstBlocked", "dormantColumn")
 MAX_DARK_SHARE = 0.25
@@ -119,8 +121,9 @@ def point_problems(p, v3=False):
         elif len(dc["inBand"]) != min(dc["inBandCount"], 40) or not 0 <= dc["inBandColliders"] <= dc["inBandCount"]:
             out.append("%s: dormant column lists %d objects for a count of %s" % (p["id"], len(dc["inBand"]), dc["inBandCount"]))
         elif any(not isinstance(o, dict) or any(k not in o for k in INBAND_KEYS) or not isinstance(o.get("worldY"), list) or len(o["worldY"]) != 2
+                 or not all(isinstance(y, (int, float)) for y in o["worldY"]) or not isinstance(o.get("path"), str)
                  for o in dc["inBand"]):
-            out.append("%s: a dormant column entry lacks %s" % (p["id"], ", ".join(INBAND_KEYS)))
+            out.append("%s: a dormant column entry lacks %s (worldY two numbers)" % (p["id"], ", ".join(INBAND_KEYS)))
         elif isinstance(dc.get("sceneSignature"), list) and len(dc["sceneSignature"]) != dc.get("sceneInBandCount"):
             out.append("%s: scene signature has %d entries for %s scene objects" % (p["id"], len(dc["sceneSignature"]), dc.get("sceneInBandCount")))
     if v3:
@@ -209,6 +212,13 @@ def validate(run):
     else:
         floor = ctrl["floorY"]
         box, quad, after = ctrl.get("box") or {}, ctrl.get("quadFacingUp") or {}, ctrl.get("afterRemoval") or {}
+        # Each control record must be present in full: an absent reading is not a "nothing found" reading.
+        for part, keys in (("box", CONTROL_BOX_KEYS), ("quadFacingUp", CONTROL_QUAD_KEYS), ("afterRemoval", ("probeA", "probeB", "down"))):
+            rec = ctrl.get(part)
+            if not isinstance(rec, dict) or any(k not in rec for k in keys):
+                problems.append("control: %s record incomplete (%s)" % (part, ", ".join(keys)))
+        if not isinstance(ctrl.get("renderFloorFrom2m"), dict):
+            problems.append("control: renderFloorFrom2m record absent")
         ru = (box.get("renderUp") or {}).get("y")
         checks = [
             ("box probeA 5.0", near(box.get("probeA"), 5.0, 0.05)), ("box probeB 5.0", near(box.get("probeB"), 5.0, 0.05)),
@@ -335,17 +345,17 @@ def validate(run):
     bad = ["%s %s" % (n, why) for n, why in bad if why]
     if bad:
         stills_problems.append("stills missing or corrupt: %s" % bad[:6])
-    # A frozen or repeated capture: no two points' stills of one kind are byte-identical in P or P'.
-    for kind in ("up", "level", "game"):
-        seen = {}
-        for i in ids:
+    # A frozen or repeated capture: no two stills of the run are byte-identical, across points and views (none in P or P').
+    seen = {}
+    for i in ids:
+        for kind in ("up", "level", "game"):
             path = os.path.join(run, "r01-%s-%s.png" % (i, kind))
             if os.path.exists(path):
                 with open(path, "rb") as f:
-                    seen.setdefault(hashlib.sha256(f.read()).hexdigest(), []).append(i)
-        same = [v for v in seen.values() if len(v) > 1]
-        if same:
-            stills_problems.append("identical %s stills for different points (a frozen or repeated capture): %s" % (kind, same[:3]))
+                    seen.setdefault(hashlib.sha256(f.read()).hexdigest(), []).append("%s-%s" % (i, kind))
+    same = [v for v in seen.values() if len(v) > 1]
+    if same:
+        stills_problems.append("identical stills (a frozen or repeated capture): %s" % [v[:4] for v in same[:3]])
     result = load_json(os.path.join(run, "runtime-result.json"))
     game = [i for i in ids if still_problem(os.path.join(run, "r01-%s-game.png" % i)) is None]
     measured = {i: visible_fraction(os.path.join(run, "r01-%s-game.png" % i)) for i in game}
@@ -385,7 +395,8 @@ def validate(run):
         disagree = sorted(set(disagree))
         if disagree:
             stills_problems.append("harness visibility disagrees with the pixels for %s" % disagree[:6])
-        stills_notes.append("harness record (%s): %d listed dark; agrees with the pixels" % (vis[0]["name"], len(data_v.get("dark") or [])) if not disagree else "harness record disagrees")
+        record_ok = not disagree and not any(x.startswith("harness") for x in stills_problems)
+        stills_notes.append("harness record (%s): %d listed dark; %s" % (vis[0]["name"], len(data_v.get("dark") or []), "agrees with the pixels" if record_ok else "REFUSED (above)"))
     else:
         stills_notes.append("harness record: none (the run predates the in-harness visibility check)")
 

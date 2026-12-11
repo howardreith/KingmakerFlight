@@ -146,6 +146,10 @@ def part_classes(area_record, grid_doc):
     unlisted = sorted({str(r[4]) for r in grid_doc.get("grid") or [] if r[4] is not None and r[4] not in listed})
     if unlisted:
         raise ValueError("grid parts with no listed class: %s" % unlisted)
+    # The harness takes each cell's part from the nearest local-map area, so a cell without one is possible only in an
+    # area that lists none (none in S or S').
+    if listed and any(r[4] is None for r in grid_doc.get("grid") or []):
+        raise ValueError("%d grid cells without a part although the area lists %d" % (sum(1 for r in grid_doc["grid"] if r[4] is None), len(listed)))
     return listed
 
 

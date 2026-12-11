@@ -489,7 +489,7 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    trusting the run's summary; a summary that disagrees with the pixels fails. P's stills are therefore now refused as
    systematically dark (26 of 33 recomputed, as `still-visibility-first-run.txt` measured), while its numerical evidence
    stays complete; P′'s 2 dark stills are listed. The failed verdicts recorded above are unchanged.
-6. *Self-test.* 56 cases (50 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
+6. *Self-test.* 61 cases (55 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
    removed with its grid intersections kept, a dormant file for another area, a changed cell count, a cell moved between
    objects, a flat class forged in `worldY` only; a recorded floor-source count that disagrees, a row without it, a
    fallback claimed where the floor differs from the navmesh; a missing reload render height, hollow reload offsets and
@@ -517,7 +517,10 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    control point SL1 is again checked as a point (a structural slip in the previous commit had skipped it), every
    dormant column entry must carry its height and identity, the harness applies the same ray-list checks, identical
    stills for different points are refused as a frozen capture (none in P or P′), and each part's indoor class must agree
-   between the survey file and the runtime record. Self-test: 56 cases.
+   between the survey file and the runtime record. After the fourth confirmation pass (`codex-review-r3-confirm4.md`):
+   dormant entry heights must be numbers, the synthetic control's box, quad, removal and floor-render records must be
+   present in full, a grid cell may lack a part only in an area that lists none, and no two stills of a run may be
+   byte-identical across points or views. Self-test: 61 cases.
 
 **Revisions.**
 - Baseline `8954315856c8cd67a7ffeef1c8cc4872a1e0bf5a`.
@@ -633,6 +636,11 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
   four material gaps in 2, 3 and 5: the control point SL1 reduced to its id passed (a loop slip in `c20103c`), a dormant entry
   without its height passed, a palace part stripped of its indoor class shrank the denominators, and one frame repeated
   as every level still passed. All are closed as listed in revision 3 item 7.
+- A fourth confirmation pass on `ae2299a` ([`codex-review-r3-confirm4.md`](../evidence/r01/codex-review-r3-confirm4.md))
+  confirmed the control-point fix (all 31 points, 5 routes and both reloads checked exactly once on both runs) and
+  judged corrections 1 and 4 resolved. Its remaining material gaps (a null dormant height, a deleted control-removal
+  record, part names cleared on grid rows, level stills replaced by up stills) are closed as listed in revision 3 item
+  7, in a commit that Codex has not re-reviewed.
 
 **Lab state.** After each run the Flight lock and the neutral reservation were released, copy Mods were empty and loader
 settings restored. Other worktrees and sprint branches are untouched.
