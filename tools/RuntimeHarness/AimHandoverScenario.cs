@@ -96,83 +96,70 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 home = Node(GroundOf(a)), away = Node(GroundOf(a) + forward * 3f);
             Vector3 side = Node(GroundOf(a) + Vector3.Cross(Vector3.up, forward).normalized * 2.5f);
 
+            // The product's own route requests are counted, and another search can be started in the call of one
+            // (OtherSearch, test instrumentation), for the whole scenario.
+            MethodInfo request = product.ApiType.Assembly.GetType("KingmakerFlight.Native.FlightAim")?.GetMethods(BindingFlags.Static | BindingFlags.NonPublic).FirstOrDefault(m => m.Name == "RequestRoute");
+            record["routeRequestEntryFound"] = request != null;
+            if (request == null)
+            {
+                Check("aim handover: the product's route request can be observed", false, record);
+                yield break;
+            }
+
+            OtherSearch.Unit = a;
+            OtherSearch.Point = Node(GroundOf(a) - forward * 2f);
+            OtherSearch.Armed = 0;
+            harmony.Patch(request, null, new Harmony12.HarmonyMethod(typeof(OtherSearch).GetMethod("After", BindingFlags.Static | BindingFlags.NonPublic)));
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("removeOtherSearch", () =>
+            {
+                OtherSearch.Armed = 0;
+                harmony.Unpatch(request, Harmony12.HarmonyPatchType.Postfix, harmony.Id);
+            }));
+
             // --- 1. the pointer while the click waits, and the game's own click then ------------------------------------
             var handover = new JObject();
             record["pointerReleased"] = handover;
-            SetRemainingMetres(a, turn, 9f);
-            yield return AimTo(a, away, 0f, handover, "preview");
-            yield return ClickAndWait(handover, keepCtrl: false, frames: 24);
-            int committedBefore = product.AimOrdersCommitted, supersededBefore = product.AimOrdersSuperseded, movesBefore = MoveOrderCounter.Moves.Count;
-            Vector3 beforeGameClick = a.Position;
-            handover["pendingAtGameClick"] = product.AimCommitPending;
-            // In turn-based combat the game's click walks the acting character along its own predicted path, as far as
-            // the turn's movement goes: the turn is left 2.5 m for it (test setup), so the walk stays near the spot.
-            SetRemainingMetres(a, turn, 2.5f);
-            try
-            {
-                // The game's handler for an ordinary click on the ground, as its pointer controller calls it. In
-                // turn-based combat it walks the acting character along the path the game has predicted for the
-                // pointer; with no such path (the desktop's pointer is not over the world) it does nothing, and the
-                // handler's own next step is called instead (ClickGroundHandler.MoveSelectedUnitsToPoint, which runs
-                // the same player move for each selected character).
-                bool handled = new ClickGroundHandler().OnClick(null, side, 0, false, false);
-                handover["gameClickBy"] = "ClickGroundHandler.OnClick";
-                if (!handled && MoveOrderCounter.Moves.Count == movesBefore)
-                {
-                    MethodInfo move = typeof(ClickGroundHandler).GetMethod("MoveSelectedUnitsToPoint", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(Vector3), typeof(bool) }, null);
-                    handover["gameClickBy"] = "ClickGroundHandler.MoveSelectedUnitsToPoint (the handler had no predicted path)";
-                    move.Invoke(null, new object[] { side, false });
-                    handled = MoveOrderCounter.Moves.Count > movesBefore;
-                }
-
-                handover["gameClickHandled"] = handled;
-            }
-            catch (Exception exception)
-            {
-                handover["gameClickError"] = exception.GetType().Name + ": " + exception.Message;
-            }
-
-            yield return Frames(4);
-            handover["pendingAfterGameClick"] = product.AimCommitPending;
-            handover["aimActiveAfterGameClick"] = product.AimActive;
-            handover["lastOrder"] = product.AimLastOrder;
-            RouteAnswer.Withheld = false;
-            for (float w = 0f; w < 8f && (w < 1f || a.View.MovementAgent.IsReallyMoving); w += 0.1f) yield return Seconds(0.1f);
-            yield return Seconds(1.6f); // past the route check's own 1.5 s: nothing of the waiting order is left to come
-            KeyValuePair<string, Vector3> gameMove = MoveOrderCounter.Moves.Skip(movesBefore).LastOrDefault(m => m.Key == a.UniqueId);
-            handover["gameMoveOrdered"] = gameMove.Key != null;
-            handover["movedByTheGamesOrderMetres"] = (a.Position - beforeGameClick).To2D().magnitude;
-            handover["fromItsDestinationMetres"] = gameMove.Key == null ? (float?)null : (a.Position - gameMove.Value).To2D().magnitude;
-            handover["flightOrdersCommitted"] = product.AimOrdersCommitted - committedBefore;
-            handover["superseded"] = product.AimOrdersSuperseded - supersededBefore;
-            handover["supersededBy"] = product.AimLastSuperseded;
-            handover["heightAfter"] = product.OwnedAltitude(a);
-            handover["descentPending"] = product.AimDescentPending;
+            yield return GameClickWhileWaiting(a, turn, away, side, false, handover);
             Check("aim handover: while a click waits for its route (the answer withheld), with the button and Ctrl up, Flight does not hold the game's pointer: on every frame of the wait the pointer's tick ran and the click was still waiting",
                 (bool?)handover["waitedWithTheClickPending"] == true && (int?)handover["framesPointerHeld"] == 0 && (int?)handover["pointerTicksHeldDuringTheWait"] == 0
                     && (int?)handover["framesObserved"] >= 8 && (int?)handover["framesWaiting"] == (int?)handover["framesObserved"] && (bool?)handover["heldOnTheClickFrame"] == true
                     && (bool?)handover["readoutSaysWaiting"] == true, handover);
-            Check("aim handover: the game's own ground click made during that wait is carried out and replaces the waiting flight order: the character walks to the game's point, the flight order is cancelled as given another order, and nothing of it is dispatched when the route's answer comes",
-                (bool?)handover["pendingAtGameClick"] == true && (bool?)handover["gameClickHandled"] == true && (bool?)handover["pendingAfterGameClick"] == false && (bool?)handover["aimActiveAfterGameClick"] == false
-                    && ((string)handover["lastOrder"] ?? "").Contains("given another order") && (bool?)handover["gameMoveOrdered"] == true && (float?)handover["movedByTheGamesOrderMetres"] > 0.5f
-                    && (int?)handover["flightOrdersCommitted"] == 0 && (int?)handover["superseded"] == 1
-                    && (float?)handover["heightAfter"] == 3f && (bool?)handover["descentPending"] == false, handover);
+            Func<JObject, bool> replaced = o => (bool?)o["pendingAtGameClick"] == true && (bool?)o["gameClickHandled"] == true && (bool?)o["pendingAfterGameClick"] == false && (bool?)o["aimActiveAfterGameClick"] == false
+                && ((string)o["lastOrder"] ?? "").Contains("given another order") && (bool?)o["gameMoveOrdered"] == true && (float?)o["movedByTheGamesOrderMetres"] > 0.5f
+                && (int?)o["flightOrdersCommitted"] == 0 && (int?)o["superseded"] == 1 && (float?)o["heightAfter"] == 3f && (bool?)o["descentPending"] == false
+                // Nothing more was asked of the pathfinder for the cancelled order, and the game's own order was carried through.
+                && (int?)o["routeRequestsAfterTheGameClick"] == 0 && (int?)o["askedAgainAfterTheGameClick"] == 0
+                && (bool?)o["stillMoving"] == false && (float?)o["fromItsDestinationMetres"] <= 0.45f;
+            Check("aim handover: the game's own ground click made during that wait is carried out and replaces the waiting flight order: the character walks to the game's point and reaches it (within its own approach distance), the flight order is cancelled as given another order, Flight asks the pathfinder for nothing more after the click, and nothing of the order is dispatched when the route's answer comes",
+                replaced(handover) && (int?)handover["askedAgainBeforeTheGameClick"] == 0, handover);
 
-            // The game's move can end A's turn (its movement is spent): everything after this is on A's next turn.
-            yield return EndTurn(turn);
+            // The game's move can end A's turn (its movement is spent): what follows is on A's next turn.
             TurnController next = null;
-            for (int round = 0; round < 3 && next?.Unit != a; round++)
-            {
-                TurnController seen = null;
-                yield return FlyerTurn(a, next ?? turn, t => seen = t);
-                if (seen != null) next = seen;
-            }
-
+            yield return NextFlyerTurn(a, turn, t => next = t);
             record["secondTurnIsTheFlyers"] = next?.Unit == a;
             if (next?.Unit != a) yield break;
             turn = next;
-            Select(a);
-            yield return Seconds(1f);
+            home = Node(GroundOf(a));
+            away = Node(GroundOf(a) + forward * 3f);
+            side = Node(GroundOf(a) + Vector3.Cross(Vector3.up, forward).normalized * 2.5f);
+            OtherSearch.Point = Node(GroundOf(a) - forward * 2f);
+
+            // --- 1b. the same with Flight's waiting search first pushed aside on the agent ------------------------------
+            // Another search is started on the flyer's agent in the call of the click's own route request, so Flight's
+            // search is taken over and Flight asks again (as it should: the click is still the player's latest word).
+            // Then the game's click comes. Flight must ask for nothing more: a repeat of its search now would take the
+            // place of the newer order's own search on the same agent (third owner review).
+            var displaced = new JObject();
+            record["displacedThenReplaced"] = displaced;
+            yield return GameClickWhileWaiting(a, turn, away, side, true, displaced);
+            Check("aim handover: with the waiting click's search first taken over on the agent (and asked again), the game's own ground click then replaces the flight order: after that click Flight asks the pathfinder for nothing more, the flight order is cancelled, and the character reaches the game's destination",
+                replaced(displaced) && (int?)displaced["otherSearchesStarted"] == 1 && (int?)displaced["askedAgainBeforeTheGameClick"] >= 1, displaced);
+
+            next = null;
+            yield return NextFlyerTurn(a, turn, t => next = t);
+            record["thirdTurnIsTheFlyers"] = next?.Unit == a;
+            if (next?.Unit != a) yield break;
+            turn = next;
             // The line the remaining orders fly along, from where A now is.
             home = Node(GroundOf(a));
             away = Node(GroundOf(a) + forward * 3f);
@@ -184,7 +171,7 @@ namespace KingmakerFlight.RuntimeHarness
             SetRemainingMetres(a, turn, 9f);
             yield return Seconds(0.5f);
             yield return AimTo(a, away, 0f, kept, "preview");
-            committedBefore = product.AimOrdersCommitted;
+            int committedBefore = product.AimOrdersCommitted;
             yield return ClickAndWait(kept, keepCtrl: false, frames: 24);
             kept["committedWhileWithheld"] = product.AimOrdersCommitted - committedBefore;
             RouteAnswer.Withheld = false;
@@ -201,9 +188,12 @@ namespace KingmakerFlight.RuntimeHarness
             var pageUp = new JObject();
             record["heightKeyWhileWaiting"] = pageUp;
             yield return HeightKeysWhileWaiting(a, turn, home, new[] { "ascend" }, pageUp);
+            Func<JObject, string> shown = o => (string)o["message"] ?? "";
+            // Nothing on the display may say that the height changed because of the cancellation.
+            Func<JObject, bool> neutral = o => shown(o).Contains("Pending flight order cancelled") && !shown(o).Contains("height was changed") && !shown(o).Contains("height changed");
             Check("aim handover: Page Up while a level move's click waits for its route (the review's sequence): the click is cancelled, the climb stands, nothing moves, and the turn is charged the climb's metre alone (not the move and a descent back)",
                 (string)pageUp["previewSequence"] == "MoveOnly" && (bool?)pageUp["pendingBeforeKeys"] == true && (bool?)pageUp["keysAccepted"] == true && (bool?)pageUp["pendingAfterKeys"] == false
-                    && ((string)pageUp["lastOrder"] ?? "").Contains("height was changed since the click") && (int?)pageUp["committed"] == 0 && (int?)pageUp["flightMovesIssued"] == 0
+                    && ((string)pageUp["lastOrder"] ?? "").Contains("a newer height command was given") && (int?)pageUp["committed"] == 0 && (int?)pageUp["flightMovesIssued"] == 0
                     && (float?)pageUp["movedMetres"] < 0.05f && (float?)pageUp["heightAfter"] == 4f && Math.Abs((float)pageUp["spentMetres"] - 1f) <= 0.01f && (int?)pageUp["heightSupersessions"] == 1, pageUp);
 
             var upAndDown = new JObject();
@@ -211,7 +201,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return HeightKeysWhileWaiting(a, turn, home, new[] { "descend", "ascend" }, upAndDown);
             Check("aim handover: Page Down and Page Up while the click waits (the height changed away and back): the click is cancelled all the same; nothing moves and the turn is charged the two key presses alone",
                 (bool?)upAndDown["pendingBeforeKeys"] == true && (bool?)upAndDown["keysAccepted"] == true && (bool?)upAndDown["pendingAfterKeys"] == false
-                    && ((string)upAndDown["lastOrder"] ?? "").Contains("height was changed since the click") && (int?)upAndDown["committed"] == 0 && (int?)upAndDown["flightMovesIssued"] == 0
+                    && ((string)upAndDown["lastOrder"] ?? "").Contains("a newer height command was given") && (int?)upAndDown["committed"] == 0 && (int?)upAndDown["flightMovesIssued"] == 0
                     && (float?)upAndDown["movedMetres"] < 0.05f && (float?)upAndDown["heightAfter"] == (float?)upAndDown["heightBefore"] && Math.Abs((float)upAndDown["spentMetres"] - 2f) <= 0.01f
                     && (int?)upAndDown["heightSupersessions"] == 1, upAndDown);
 
@@ -220,8 +210,14 @@ namespace KingmakerFlight.RuntimeHarness
             yield return HeightKeysWhileWaiting(a, turn, home, new[] { "ascend" }, refusedKey, leaveBeforeKeysMetres: 0.5f);
             Check("aim handover: a Page Up that is refused while the click waits (too little movement left for the climb) cancels the click as well: nothing moves, the height stays, and nothing is charged",
                 (bool?)refusedKey["pendingBeforeKeys"] == true && (bool?)refusedKey["keysAccepted"] == false && (bool?)refusedKey["pendingAfterKeys"] == false
-                    && ((string)refusedKey["lastOrder"] ?? "").Contains("height was changed since the click") && (int?)refusedKey["committed"] == 0 && (int?)refusedKey["flightMovesIssued"] == 0
+                    && ((string)refusedKey["lastOrder"] ?? "").Contains("a newer height command was given") && (int?)refusedKey["committed"] == 0 && (int?)refusedKey["flightMovesIssued"] == 0
                     && (float?)refusedKey["movedMetres"] < 0.05f && (float?)refusedKey["heightAfter"] == (float?)refusedKey["heightBefore"] && Math.Abs((float)refusedKey["spentAfterKeysMetres"]) <= 0.001f, refusedKey);
+
+            Check("aim handover: the display after a Page Up that was carried out while a click waited still shows that key's own message (the height it flew to and the movement it spent) from the keys' own handler, with one neutral line added, \"Pending flight order cancelled.\"; nothing says the height was changed by the cancellation",
+                (bool?)pageUp["keysByTheirOwnHandler"] == true && shown(pageUp).Contains("flying at 4.0 m") && shown(pageUp).Contains("of movement spent") && neutral(pageUp), pageUp);
+            Check("aim handover: the display after a Page Up that was refused while a click waited still shows the refusal itself (not enough movement left), with the same neutral line added; it does not say the height changed, which it did not",
+                (bool?)refusedKey["keysByTheirOwnHandler"] == true && (bool?)refusedKey["keysAccepted"] == false && shown(refusedKey).Contains("not enough movement left") && neutral(refusedKey)
+                    && (float?)refusedKey["heightAfter"] == (float?)refusedKey["heightBefore"], refusedKey);
 
             // --- 4. the height changed away and back during the walk ---------------------------------------------------
             var travel = new JObject();
@@ -229,10 +225,19 @@ namespace KingmakerFlight.RuntimeHarness
             yield return HeightKeysDuringTheWalk(a, turn, home, travel);
             Check("aim handover: an order to move and then climb a metre, with Page Up and Page Down pressed during the walk: the walk is completed, the order's own climb on arrival is not made (the newer height instruction stands), its marker goes at the first key, and the turn is charged the walk and the two key presses",
                 (string)travel["previewSequence"] == "MoveThenClimb" && (int?)travel["committed"] == 1 && (bool?)travel["orderRunningAtKeys"] == true && (bool?)travel["keysAccepted"] == true
-                    && ((string)travel["lastOrder"] ?? "").Contains("height was changed since the order") && ((string)travel["lastOrder"] ?? "").Contains("the climb was not made")
+                    && ((string)travel["lastOrder"] ?? "").Contains("a height command was given since the order") && ((string)travel["lastOrder"] ?? "").Contains("the climb was not made")
+                    // The last key's own receipt is still on the display when the order ends, with the order's line under it.
+                    && (bool?)travel["keysByTheirOwnHandler"] == true && ((string)travel["messageAfterKeys"] ?? "").Contains("of movement spent")
+                    && ((string)travel["messageAtArrival"] ?? "").Contains("of movement spent") && ((string)travel["messageAtArrival"] ?? "").Contains("the climb was not made")
+                    && !((string)travel["messageAtArrival"] ?? "").Contains("height was changed") && !((string)travel["messageAtArrival"] ?? "").Contains("height changed")
                     && (bool?)travel["arrival"]["atPoint"] == true && (float?)travel["heightAfter"] == (float?)travel["heightBefore"] && (int?)travel["settlements"] == 0
                     && (string)travel["markerEnd"] == "a newer height command" && (bool?)travel["markerGoneAfterFirstKey"] == true && (int?)travel["heightSupersessions"] == 1
                     && Math.Abs((float)travel["spentMetres"] - ((float)travel["routeMetres"] + 2f)) <= 0.07f, travel);
+
+            // --- 4b. a second click while Ctrl is still held ------------------------------------------------------------
+            var second = new JObject();
+            record["secondClickWhileCtrlHeld"] = second;
+            yield return SecondClickWhileCtrlHeld(a, turn, home, away, second);
 
             // --- 5. a flyer that is not where its route was measured from ---------------------------------------------
             var drift = new JObject();
@@ -257,6 +262,105 @@ namespace KingmakerFlight.RuntimeHarness
             record["injectedFrames"] = product.AimInjectedFrames - injectedBefore;
             Check("aim handover: every gesture frame was an injected read of the product's own input (no physical mouse in this run, no fallback read)",
                 product.AimInjectedFrames - injectedBefore > 50 && product.AimGameFrames - gameFramesBefore == 0, record);
+        }
+
+        /// <summary>Ends the flyer's current turn and waits for its next one (other units' turns are ended).</summary>
+        private IEnumerator NextFlyerTurn(UnitEntityData a, TurnController turn, Action<TurnController> found)
+        {
+            yield return EndTurn(turn);
+            TurnController next = null;
+            for (int round = 0; round < 3 && next?.Unit != a; round++)
+            {
+                TurnController seen = null;
+                yield return FlyerTurn(a, next ?? turn, t => seen = t);
+                if (seen != null) next = seen;
+            }
+
+            if (next?.Unit == a)
+            {
+                Select(a);
+                yield return Seconds(1f);
+            }
+
+            found(next?.Unit == a ? next : null);
+        }
+
+        private int AskedAgain()
+        {
+            float value = Field(product.AimRouteDeliveries ?? "", "askedAgain=");
+            return float.IsNaN(value) ? 0 : (int)value;
+        }
+
+        /// <summary>
+        /// A level flight order is clicked with the route check's answer withheld, the button and Ctrl come up, and the
+        /// game's own ground click is made during the wait. With <paramref name="displaceFirst"/>, another search is
+        /// started on the flyer's agent in the call of the click's route request, so that Flight's search has already
+        /// been taken over once (and asked again) when the game's click comes.
+        /// </summary>
+        private IEnumerator GameClickWhileWaiting(UnitEntityData a, TurnController turn, Vector3 flightPoint, Vector3 gamePoint, bool displaceFirst, JObject into)
+        {
+            SetRemainingMetres(a, turn, 9f);
+            yield return Seconds(0.3f);
+            yield return AimTo(a, flightPoint, 0f, into, "preview");
+            int askedBefore = AskedAgain(), fired = OtherSearch.Fired;
+            if (displaceFirst) OtherSearch.Armed = 1;
+            yield return ClickAndWait(into, keepCtrl: false, frames: 24);
+            OtherSearch.Armed = 0;
+            into["otherSearchesStarted"] = OtherSearch.Fired - fired;
+            into["askedAgainBeforeTheGameClick"] = AskedAgain() - askedBefore;
+            int committedBefore = product.AimOrdersCommitted, supersededBefore = product.AimOrdersSuperseded, movesBefore = MoveOrderCounter.Moves.Count;
+            Vector3 beforeGameClick = a.Position;
+            into["pendingAtGameClick"] = product.AimCommitPending;
+            // In turn-based combat the game's click walks the acting character as far as the turn's movement goes: the
+            // turn is left 3 m for a point 2.5 m away (test setup), so the walk can reach its point and stays near the spot.
+            SetRemainingMetres(a, turn, 3f);
+            int requestsAtClick = OtherSearch.Requests, askedAtClick = AskedAgain();
+            try
+            {
+                // The game's handler for an ordinary click on the ground, as its pointer controller calls it. In
+                // turn-based combat it walks the acting character along the path the game has predicted for the
+                // pointer; with no such path (the desktop's pointer is not over the world) it does nothing, and the
+                // handler's own next step is called instead (ClickGroundHandler.MoveSelectedUnitsToPoint, which runs
+                // the same player move for each selected character).
+                bool handled = new ClickGroundHandler().OnClick(null, gamePoint, 0, false, false);
+                into["gameClickBy"] = "ClickGroundHandler.OnClick";
+                if (!handled && MoveOrderCounter.Moves.Count == movesBefore)
+                {
+                    MethodInfo move = typeof(ClickGroundHandler).GetMethod("MoveSelectedUnitsToPoint", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(Vector3), typeof(bool) }, null);
+                    into["gameClickBy"] = "ClickGroundHandler.MoveSelectedUnitsToPoint (the handler had no predicted path)";
+                    move.Invoke(null, new object[] { gamePoint, false });
+                    handled = MoveOrderCounter.Moves.Count > movesBefore;
+                }
+
+                into["gameClickHandled"] = handled;
+            }
+            catch (Exception exception)
+            {
+                into["gameClickError"] = exception.GetType().Name + ": " + exception.Message;
+            }
+
+            yield return Frames(4);
+            into["pendingAfterGameClick"] = product.AimCommitPending;
+            into["aimActiveAfterGameClick"] = product.AimActive;
+            into["lastOrder"] = product.AimLastOrder;
+            into["messageAfterGameClick"] = product.PlayerMessage;
+            RouteAnswer.Withheld = false;
+            for (float w = 0f; w < 8f && (w < 1f || a.View.MovementAgent.IsReallyMoving); w += 0.1f) yield return Seconds(0.1f);
+            yield return Seconds(1.6f); // past the route check's own 1.5 s: nothing of the waiting order is left to come
+            KeyValuePair<string, Vector3> gameMove = MoveOrderCounter.Moves.Skip(movesBefore).LastOrDefault(m => m.Key == a.UniqueId);
+            into["gameMoveOrdered"] = gameMove.Key != null;
+            into["movedByTheGamesOrderMetres"] = (a.Position - beforeGameClick).To2D().magnitude;
+            into["fromItsDestinationMetres"] = gameMove.Key == null ? (float?)null : (a.Position - gameMove.Value).To2D().magnitude;
+            into["stillMoving"] = a.View.MovementAgent.IsReallyMoving;
+            // Every route request the product made after the game's click (its own entry, counted by the test), and how
+            // many searches it says it asked again.
+            into["routeRequestsAfterTheGameClick"] = OtherSearch.Requests - requestsAtClick;
+            into["askedAgainAfterTheGameClick"] = AskedAgain() - askedAtClick;
+            into["flightOrdersCommitted"] = product.AimOrdersCommitted - committedBefore;
+            into["superseded"] = product.AimOrdersSuperseded - supersededBefore;
+            into["supersededBy"] = product.AimLastSuperseded;
+            into["heightAfter"] = product.OwnedAltitude(a);
+            into["descentPending"] = product.AimDescentPending;
         }
 
         /// <summary>
@@ -322,13 +426,17 @@ namespace KingmakerFlight.RuntimeHarness
             bool accepted = true;
             foreach (string key in keys)
             {
-                CommandOutcome outcome = Outcome(a, key);
-                outcomes.Add(new JObject { ["key"] = key, ["accepted"] = outcome?.Accepted, ["text"] = outcome?.Text });
-                accepted &= outcome != null && outcome.Accepted;
+                JObject pressed = PressHeightKey(a, key);
+                outcomes.Add(pressed);
+                accepted &= (bool?)pressed["accepted"] == true;
                 yield return Frames(3);
+                // What the display shows once Flight has dealt with its waiting order: the key's own message must be there.
+                pressed["messageThreeFramesLater"] = product.PlayerMessage;
             }
 
             into["keysAccepted"] = accepted;
+            into["keysByTheirOwnHandler"] = outcomes.OfType<JObject>().All(o => (bool?)o["byTheKeysOwnHandler"] == true);
+            into["message"] = product.PlayerMessage;
             into["pendingAfterKeys"] = product.AimCommitPending;
             into["lastOrder"] = product.AimLastOrder;
             RouteAnswer.Withheld = false;
@@ -374,15 +482,20 @@ namespace KingmakerFlight.RuntimeHarness
             bool accepted = true;
             foreach (string key in new[] { "ascend", "descend" })
             {
-                CommandOutcome outcome = Outcome(a, key);
-                outcomes.Add(new JObject { ["key"] = key, ["accepted"] = outcome?.Accepted, ["text"] = outcome?.Text, ["orderRunning"] = product.AimDescentPending });
-                accepted &= outcome != null && outcome.Accepted;
+                JObject pressed = PressHeightKey(a, key);
+                pressed["orderRunning"] = product.AimDescentPending;
+                outcomes.Add(pressed);
+                accepted &= (bool?)pressed["accepted"] == true;
                 yield return Frames(2);
                 if (key == "ascend") into["markerGoneAfterFirstKey"] = product.AimOrderMarker == null;
             }
 
             into["keysAccepted"] = accepted;
-            for (float w = 0f; w < 20f && (product.AimDescentPending || w < 0.5f); w += 0.05f) yield return Seconds(0.05f);
+            into["keysByTheirOwnHandler"] = outcomes.OfType<JObject>().All(o => (bool?)o["byTheKeysOwnHandler"] == true);
+            into["messageAfterKeys"] = product.PlayerMessage;
+            for (float w = 0f; w < 20f && (product.AimDescentPending || w < 0.5f); w += 0.02f) yield return Seconds(0.02f);
+            // What the display shows as the order ends (before the key's message has run its four seconds).
+            into["messageAtArrival"] = product.PlayerMessage;
             yield return Seconds(0.7f);
             into["lastOrder"] = product.AimLastOrder;
             into["markerEnd"] = product.AimLastOrderMarkerEnd;
@@ -394,6 +507,124 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         private static Vector3 Level(Vector3 v) => new Vector3(v.x, 0f, v.z).normalized;
+
+        /// <summary>
+        /// After a confirmed click, Ctrl stays down and a second click is made (a double click, or a click after the
+        /// mouse has moved on to another point): for a height change made at once, and for an order that is travelling.
+        /// The second click must not reach the game (the pointer's tick is held on its frames, and on every frame until
+        /// Ctrl comes up), must start no aim and no order, and the first order must be carried out untouched; with Ctrl
+        /// up the pointer is the game's again on the next frame, and a new press of Ctrl aims again. No physical button
+        /// is pressed: that the game sees nothing is shown by its pointer's tick not running.
+        /// </summary>
+        private IEnumerator SecondClickWhileCtrlHeld(UnitEntityData a, TurnController turn, Vector3 home, Vector3 away, JObject into)
+        {
+            Func<Vector3> farEnd = () => (a.Position - home).To2D().magnitude > (a.Position - away).To2D().magnitude ? home : away;
+            var cases = new JArray();
+            into["cases"] = cases;
+            foreach (bool travelling in new[] { false, true })
+            {
+                var one = new JObject { ["travelling"] = travelling };
+                cases.Add(one);
+                yield return ReleaseAim();
+                SetRemainingMetres(a, turn, 9f);
+                yield return Seconds(0.5f);
+                float from = product.OwnedAltitude(a) ?? 3f;
+                float height = from >= 4f ? from - 1f : from + 1f;
+                Vector3 target = travelling ? farEnd() : a.Position;
+                Vector3 elsewhere = Node(GroundOf(a) + Vector3.Cross(Vector3.up, Level(home - away)) * 2.5f);
+                yield return AimTo(a, target, height > from ? 13f : -13f, one, "preview");
+                one["previewSequence"] = (string)one["preview"]["sequence"];
+                int committed = product.AimOrdersCommitted, refused = product.AimOrdersRefused, superseded = product.AimOrdersSuperseded, segments = product.AimSegmentsIssued;
+                int requests = OtherSearch.Requests;
+                Vector3 start = a.Position;
+                // The first click; Ctrl stays down.
+                AimInjector.ConfirmOnce = true;
+                int observed = 0, held = 0, aiming = 0;
+                for (float w = 0f; w < 2.5f && product.AimOrdersCommitted == committed && product.AimOrdersRefused == refused; w += Time.unscaledDeltaTime) yield return null;
+                one["committedByTheFirstClick"] = product.AimOrdersCommitted - committed;
+                int firstFrame = AimInjector.ConfirmFrame;
+                one["heldAfterConfirm"] = product.AimHeldAfterConfirm;
+                // The mouse moves on to another point, and the button goes down again.
+                AimInjector.Ground = new Vector3(elsewhere.x, a.Position.y - (product.OwnedAltitude(a) ?? 0f), elsewhere.z);
+                AimInjector.PointerY = AimPointerY + 60f;
+                for (int f = 0; f < 4; f++)
+                {
+                    yield return null;
+                    observed++;
+                    if (product.AimPointerHeldOnFrame(Time.frameCount - 1)) held++;
+                    if (product.AimActive) aiming++;
+                }
+
+                one["orderRunningAtTheSecondClick"] = product.AimDescentPending;
+                AimInjector.ConfirmOnce = true;
+                for (int f = 0; f < 8; f++)
+                {
+                    yield return null;
+                    observed++;
+                    if (product.AimPointerHeldOnFrame(Time.frameCount - 1)) held++;
+                    if (product.AimActive) aiming++;
+                }
+
+                int secondFrame = AimInjector.ConfirmFrame;
+                one["secondClickAfterTheFirst"] = secondFrame > firstFrame;
+                one["pointerHeldOnTheSecondClick"] = secondFrame > firstFrame && product.AimPointerHeldOnFrame(secondFrame) && product.AimPointerHeldOnFrame(secondFrame + 1);
+                one["framesObserved"] = observed;
+                one["framesPointerHeld"] = held;
+                one["framesWithAnAim"] = aiming;
+                one["stillHeldAfterConfirm"] = product.AimHeldAfterConfirm;
+                // Ctrl stays down until the order is over (the travelling one arrives), then comes up.
+                for (float w = 0f; w < 20f && (product.AimCommitPending || product.AimDescentPending || w < 0.5f); w += 0.05f) yield return Seconds(0.05f);
+                one["heldWhenTheOrderEnded"] = product.AimPointerHeldOnFrame(Time.frameCount - 1) && product.AimHeldAfterConfirm;
+                AimInjector.Modifier = false;
+                AimInjector.PointerY = AimPointerY;
+                yield return Frames(3);
+                one["pointerFreeOnceCtrlIsUp"] = !product.AimPointerHeldOnFrame(Time.frameCount - 1) && !product.AimHeldAfterConfirm;
+                yield return Seconds(0.5f);
+                one["committed"] = product.AimOrdersCommitted - committed;
+                one["refused"] = product.AimOrdersRefused - refused;
+                one["superseded"] = product.AimOrdersSuperseded - superseded;
+                one["flightMovesIssued"] = product.AimSegmentsIssued - segments;
+                one["routeRequests"] = OtherSearch.Requests - requests;
+                one["lastOrder"] = product.AimLastOrder;
+                one["arrival"] = Arrival(a, travelling ? target : start, height);
+                one["movedMetres"] = (a.Position - start).To2D().magnitude;
+                // A new press of Ctrl is a new gesture.
+                yield return AimTo(a, farEnd(), 0f, one, "newPress");
+                one["aimsAgainOnANewPress"] = (bool?)one["newPress"]["active"] == true;
+                yield return ReleaseAim();
+            }
+
+            List<JObject> all = cases.OfType<JObject>().ToList();
+            Func<JObject, bool> owned = o => (int?)o["committedByTheFirstClick"] == 1 && (bool?)o["heldAfterConfirm"] == true && (bool?)o["secondClickAfterTheFirst"] == true
+                && (bool?)o["pointerHeldOnTheSecondClick"] == true && (int?)o["framesPointerHeld"] == (int?)o["framesObserved"] && (int?)o["framesWithAnAim"] == 0
+                && (bool?)o["stillHeldAfterConfirm"] == true && (bool?)o["heldWhenTheOrderEnded"] == true
+                && (int?)o["committed"] == 1 && (int?)o["refused"] == 0 && (int?)o["superseded"] == 0 && (bool?)o["arrival"]["atPoint"] == true && (bool?)o["arrival"]["atHeight"] == true;
+            Check("aim second click: after a height change confirmed and made at once, with Ctrl still down, a second click at another point does not reach the game (its pointer's tick is held on the click and on every frame until Ctrl comes up), starts no aim and no order, and the character stays where it is at the new height",
+                all.Count == 2 && (string)all[0]["previewSequence"] == "VerticalOnly" && owned(all[0]) && (int?)all[0]["flightMovesIssued"] == 0 && (float?)all[0]["movedMetres"] < 0.05f, all.Count > 0 ? all[0] : into);
+            Check("aim second click: during an order that is travelling, with Ctrl still down, a second click at another point does not reach the game either, starts no aim and no order, and replaces nothing: the first order arrives at its point and height",
+                all.Count == 2 && (bool?)all[1]["orderRunningAtTheSecondClick"] == true && owned(all[1]), all.Count > 1 ? all[1] : into);
+            Check("aim second click: once Ctrl is up the pointer is the game's again on the next frame, and a new press of Ctrl starts a new aim",
+                all.Count == 2 && all.All(o => (bool?)o["pointerFreeOnceCtrlIsUp"] == true && (bool?)o["aimsAgainOnANewPress"] == true), cases);
+        }
+
+        /// <summary>
+        /// One flight key for the selected flyer through the keys' own handler (FlightApi.KeyCommand: the command for the
+        /// selection and the message the key shows; no key delivery), or, on a build without it, the bare command.
+        /// Whether it was carried out is read from the height.
+        /// </summary>
+        private JObject PressHeightKey(UnitEntityData a, string key)
+        {
+            float? before = product.OwnedAltitude(a);
+            bool? handled = product.TryKeyCommand(key);
+            string text = null;
+            if (!handled.HasValue) text = Outcome(a, key)?.Text;
+            float? after = product.OwnedAltitude(a);
+            return new JObject
+            {
+                ["key"] = key, ["byTheKeysOwnHandler"] = handled == true, ["heightBefore"] = before, ["heightAfter"] = after, ["accepted"] = before != after,
+                ["text"] = text, ["messageAtOnce"] = product.PlayerMessage,
+            };
+        }
 
         /// <summary>The flyer's position set a few centimetres along <paramref name="direction"/> (as the game's own teleport sets it; nothing is stopped).</summary>
         private static float Nudge(UnitEntityData unit, Vector3 direction, float metres)
@@ -549,25 +780,11 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         private IEnumerator CompetingSearch(UnitEntityData a, TurnController turn, Vector3 home, Vector3 away, JObject into)
         {
-            MethodInfo request = product.ApiType.Assembly.GetType("KingmakerFlight.Native.FlightAim")?.GetMethods(BindingFlags.Static | BindingFlags.NonPublic).FirstOrDefault(m => m.Name == "RequestRoute");
-            into["routeRequestEntryFound"] = request != null;
             const string name = "aim route: another search started on the flyer's own movement agent in the call in which Flight asks for its route (as the game's click prediction starts one; the pathfinder then cancels Flight's search or returns it unsmoothed and unanswered) changes nothing: the previews show the route an undisturbed aim shows and none is refused, and the clicks are carried out and arrive at their point and height";
-            if (request == null)
-            {
-                Check(name, false, into);
-                yield break;
-            }
-
             Func<Vector3> farEnd = () => (a.Position - home).To2D().magnitude > (a.Position - away).To2D().magnitude ? home : away;
             OtherSearch.Unit = a;
             OtherSearch.Point = Node(GroundOf(a) + Vector3.Cross(Vector3.up, Level(home - away)) * 2f);
             OtherSearch.Armed = 0;
-            harmony.Patch(request, null, new Harmony12.HarmonyMethod(typeof(OtherSearch).GetMethod("After", BindingFlags.Static | BindingFlags.NonPublic)));
-            scenarioCleanups.Add(new KeyValuePair<string, Action>("removeOtherSearch", () =>
-            {
-                OtherSearch.Armed = 0;
-                harmony.Unpatch(request, Harmony12.HarmonyPatchType.Postfix, harmony.Id);
-            }));
             yield return ReleaseAim();
             SetRemainingMetres(a, turn, 9f);
             yield return Seconds(0.5f);
@@ -639,16 +856,20 @@ namespace KingmakerFlight.RuntimeHarness
                         && (bool?)o["arrival"]["atPoint"] == true && (bool?)o["arrival"]["atHeight"] == true), into);
         }
 
-        /// <summary>Test only: starts another search on the armed unit's own movement agent right after the product asks for a route.</summary>
+        /// <summary>Test only: counts the product's route requests, and when armed starts another search on the unit's own movement agent right after one.</summary>
         private static class OtherSearch
         {
             public static UnitEntityData Unit;
             public static Vector3 Point;
             public static int Armed, Fired;
+
+            /// <summary>Every call of the product's route request since the postfix was installed.</summary>
+            public static int Requests;
             public static string LastError;
 
             private static void After()
             {
+                Requests++;
                 if (Armed <= 0 || Unit == null) return;
                 Armed--;
                 try

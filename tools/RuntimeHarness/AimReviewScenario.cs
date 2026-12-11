@@ -203,7 +203,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("aim ownership: a height key pressed during the move of a move with a descent kept its own height: the descent quoted from 5.0 m was not made from 6.0 m",
                 (string)key["preview"]["sequence"] == "MoveThenDescend" && (int)key["click"]["committed"] == 1 && (float)key["movedAtKey"] >= 0.5f && (float?)key["heightAfterKey"] == 6f
                 && (float)key["arrived"]["horizontalFromPoint"] <= 0.3f && (bool)key["arrived"]["atHeight"]
-                && ((string)key["lastOrder"] ?? "").Contains("height was changed") && ((string)key["lastOrder"] ?? "").Contains("descent was not made"), key);
+                && ((string)key["lastOrder"] ?? "").Contains("a height command was given since the order") && ((string)key["lastOrder"] ?? "").Contains("descent was not made"), key);
             yield return HeightOnly(a, -93f);
 
             // (e) Stop while the click still waits for its route to be found again.
