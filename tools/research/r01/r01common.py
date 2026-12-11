@@ -78,6 +78,12 @@ def survey_areas(run):
     if not os.path.exists(env_path) or not os.path.exists(inv_path):
         return [], problems + ["environment or inventory file missing"]
     expected = [load_json(env_path).get("area")] + [t["area"] for t in load_json(inv_path).get("surveyTargets", [])]
+    manifest_path = os.path.join(run, "r01-survey-manifest.json")
+    if os.path.exists(manifest_path):
+        # A second, independent expectation written at the start of the run: "<group>:<area>" (the fixture as "fixture:<area>").
+        listed = [e.split(":", 1)[1] for e in load_json(manifest_path).get("expected", [])]
+        if sorted(listed) != sorted(expected):
+            problems.append("inventory/environment and manifest disagree on the expected areas: %s" % sorted(set(listed) ^ set(expected)))
     areas = r01.get("surveyed") or []
     recorded = [a.get("area") for a in areas]
     for name in expected:
@@ -91,6 +97,9 @@ def survey_areas(run):
             problems.append("%s: status %s" % (a.get("area"), a.get("status")))
         if not a.get("gridSamples"):
             problems.append("%s: no grid samples recorded" % a.get("area"))
-        if not os.path.exists(os.path.join(run, "r01-survey-%s.json" % a.get("area"))):
+        path = os.path.join(run, "r01-survey-%s.json" % a.get("area"))
+        if not os.path.exists(path):
             problems.append("%s: survey file missing" % a.get("area"))
+        elif len(load_json(path).get("grid") or []) != a.get("gridSamples"):
+            problems.append("%s: grid rows do not match the recorded %s samples" % (a.get("area"), a.get("gridSamples")))
     return areas, problems

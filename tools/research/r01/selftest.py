@@ -1,5 +1,6 @@
 """Negative self-test for the KF-RESEARCH-01 analysis scripts: each copies a real run's JSON into a temporary folder,
-damages it in one way, and requires the script to refuse it (exit 1). The unmodified copy must pass.
+damages it in one way, and requires the script to refuse it deliberately (exit 1 with its "FAILED:" report; a crash does
+not count). The unmodified copy must pass.
 
 Usage: python -I selftest.py <points-run-dir> <corrected-survey-run-dir>
 
@@ -37,7 +38,12 @@ def staged(src, mutate, files):
 
 
 def run(script, args):
-    return subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, script)] + args, capture_output=True, text=True).returncode
+    """0 for success; 1 only for a deliberate refusal (the scripts' 'FAILED:' report); 2 for anything else, such as a crash,
+    which a negative case must not count as a refusal."""
+    r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, script)] + args, capture_output=True, text=True)
+    if r.returncode == 0:
+        return 0
+    return 1 if r.returncode == 1 and r.stderr.startswith("FAILED:") else 2
 
 
 def main(points_run, survey_run):
@@ -52,8 +58,8 @@ def main(points_run, survey_run):
             shutil.rmtree(tmp, ignore_errors=True)
         results.append((name, expect, code))
 
-    def survey(name, script, mutate, expect):
-        tmp = staged(survey_run, mutate, ["runtime-result.json"])
+    def survey(name, script, mutate, expect, files=("runtime-result.json",)):
+        tmp = staged(survey_run, mutate, list(files))
         try:
             code = run(script, [tmp, out_tmp])
         finally:
@@ -91,6 +97,24 @@ def main(points_run, survey_run):
             if os.path.exists(os.path.join(tmp, f)):
                 os.remove(os.path.join(tmp, f))
 
+    def drop_render_height(d, _):
+        for p in d["r01-points.json"]:
+            if p["id"] == "PA3":
+                del p["renderUp"]["y"]
+
+    def drop_area_everywhere(d, tmp):
+        drop_area(d, tmp)
+        inv = d["r01-inventory.json"]
+        inv["surveyTargets"] = [t for t in inv["surveyTargets"] if t["area"] != "VordakaiTombLevel2"]
+
+    def empty_grids(d, tmp):
+        for a in r01(d["runtime-result.json"])["surveyed"]:
+            path = os.path.join(tmp, "r01-survey-%s.json" % a["area"])
+            g = json.load(open(path, encoding="utf-8-sig"))
+            g["grid"] = []
+            with open(path, "w", encoding="utf-8") as h:
+                json.dump(g, h)
+
     def fail_controls(d, _):
         r01(d["runtime-result.json"])["dormantControls"] = {"passed": True}
 
@@ -101,17 +125,24 @@ def main(points_run, survey_run):
     points("points: area records removed", no_areas, 1)
     points("points: reload transition failed", reload_failed, 1)
     points("points: repeat measurements removed", drop_repeat, 1)
+    points("points: PA3 render-up height removed", drop_render_height, 1)
     survey("survey tables: unmodified", "survey_tables.py", lambda d, t: None, 0)
     survey("survey tables: one area dropped from record and files", "survey_tables.py", drop_area, 1)
     survey("dormant tables: unmodified", "dormant_tables.py", lambda d, t: None, 0)
     survey("dormant tables: one area dropped", "dormant_tables.py", drop_area, 1)
     survey("dormant tables: controls replaced by a passed flag", "dormant_tables.py", fail_controls, 1)
+    survey("survey tables: area removed from inventory, record and files (manifest intact)", "survey_tables.py", drop_area_everywhere, 1,
+           ("runtime-result.json", "r01-inventory.json"))
+    survey("survey tables: grids emptied, counts kept", "survey_tables.py", empty_grids, 1)
+    survey("dormant tables: grids emptied, counts kept", "dormant_tables.py", empty_grids, 1)
     shutil.rmtree(out_tmp, ignore_errors=True)
 
-    bad = [r for r in results if (r[2] == 0) != (r[1] == 0)]
+    bad = [r for r in results if r[2] != r[1]]
     for name, expect, code in results:
-        print("%s %s (exit %d)" % ("PASS" if (code == 0) == (expect == 0) else "FAIL", name, code))
-    print("RESULT total=%d passed=%d failed=%d" % (len(results), len(results) - len(bad), len(bad)))
+        print("%s %s (result %d, expected %d)" % ("PASS" if code == expect else "FAIL", name, code, expect))
+    negatives = sum(1 for r in results if r[1] == 1)
+    print("RESULT total=%d passed=%d failed=%d (%d damaged runs refused, %d unmodified baselines)" % (
+        len(results), len(results) - len(bad), len(bad), negatives, len(results) - negatives))
     sys.exit(1 if bad else 0)
 
 

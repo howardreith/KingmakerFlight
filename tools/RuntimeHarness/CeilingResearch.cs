@@ -1000,9 +1000,9 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 ["inBandCount"] = inBand.Count, ["inBandColliders"] = inBand.Count(d => d.IsCollider), ["above12to60Count"] = above,
                 ["sceneInBandCount"] = inBand.Count(d => !d.UnitAttached),
-                // Every scene (not unit-attached) dormant object over the column, as path|kind|minY|maxY, sorted: the repeat
+                // Every scene (not unit-attached) dormant object over the column, as path|kind|world min|world max, sorted: the repeat
                 // compares this list, so a moved or substituted surface cannot pass on an equal count.
-                ["sceneSignature"] = new JArray(inBand.Where(d => !d.UnitAttached).Select(d => d.Path + "|" + d.Kind + "|" + R(d.World.min.y) + "|" + R(d.World.max.y)).OrderBy(sig => sig, StringComparer.Ordinal)),
+                ["sceneSignature"] = new JArray(inBand.Where(d => !d.UnitAttached).Select(d => d.Path + "|" + d.Kind + "|" + NativeProbe.V(d.World.min).ToString(Newtonsoft.Json.Formatting.None) + "|" + NativeProbe.V(d.World.max).ToString(Newtonsoft.Json.Formatting.None)).OrderBy(sig => sig, StringComparer.Ordinal)),
                 ["inBand"] = new JArray(inBand.Take(40).Select(DormantInfo)),
             };
         }
@@ -1011,7 +1011,8 @@ namespace KingmakerFlight.RuntimeHarness
         {
             ["name"] = d.Name, ["path"] = d.Path, ["scene"] = d.Scene, ["kind"] = d.Kind, ["layer"] = d.Layer + ":" + LayerMask.LayerToName(d.Layer), ["collider"] = d.IsCollider,
             ["inactiveObject"] = d.InactiveObject, ["unitAttached"] = d.UnitAttached, ["activeSelf"] = d.ActiveSelf, ["componentEnabled"] = d.ComponentEnabled, ["trigger"] = d.HasConvexOrTrigger,
-            ["worldY"] = new JArray(R(d.World.min.y), R(d.World.max.y)), ["engineBoundsSize"] = NativeProbe.V(d.EngineBoundsSize),
+            ["worldY"] = new JArray(R(d.World.min.y), R(d.World.max.y)), ["worldMin"] = NativeProbe.V(d.World.min), ["worldMax"] = NativeProbe.V(d.World.max),
+            ["engineBoundsSize"] = NativeProbe.V(d.EngineBoundsSize),
         };
 
         /// <summary>

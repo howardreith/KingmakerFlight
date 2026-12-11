@@ -130,7 +130,7 @@ show its scenes present.
 | Target | Tested (points) | Planned rooms covered | Usable metadata | Geometry reliability | Counterexamples | Confidence | Proposed fallback |
 |---|---|---|---|---|---|---|---|
 | **Irovetti's palace** (`IrovettiPalace`, part `IrovettiPalace` IndoorLikeEvening) | PA1 central fountain hall (first labelled a colonnaded courtyard from the level still; the fog-free game still shows a walled hall, roofing not determinable from the cut-away), PA2 side chamber, PA3 doorway under arch, PA4/PA5 either side; route R-PA | throne room **not identified** (labelled "hall" from the plan; the still shows a courtyard). Side chamber, doorway: yes | Indoor class (yes, but its lighting planes include one named `OutdoorCeiling`); LOS wall tops 5.8–7.7 m; **dormant lighting-setup ceilings** over every point (3.50–8.83 m) and 89% of the main part's cells (box), none in the cellar/chambers parts | No active ceiling (S: 2.9% of 1,137 cells have active structural overhead ≤12 m, all arches); arches found by column/render, centre rays miss at PA3 | PA3 centre miss; PA4 re-base +3.48 (PA4 is 1.1 m off the navmesh, against a wall); R-PA at 5 m: ends clear, first contact a wall column beside the arch, then the arch | High that no active ceiling exists; low that the dormant planes are usable as they stand (PA3 plane 3.50 m below the 4.7 m arch); medium on room identity | Per-room limit seeded from the dormant planes after an exact-surface check; live capsule check for arches |
-| **Old Sycamore caves** (`OldSycamoreDungeon_FirstLevel`, IndoorLikeNight) | OS1 broad cavern, OS2 narrow passage, OS3 ramp (15.3→18.2 m floor), OS4 under camera helper | all three planned kinds | Indoor class; LOS cave-wall tops 5–12 m; **no dormant surface** over any level-1 cell or point; level 2: `LIGHT_SETUP_DAY` renderers over 6% at 6.6–8.9 m | No cave roof, active or dormant, on level 1 (S: 0 structural overhead in 1,742 cells); level 2: 2 structural + 3 critter hits in 1,403 | Probe B reads 0.4–2.0 m on `CameraBlock (6)` (layer 4) at OS4 — a pure camera helper; OS3 down sweep/column fooled by `CameraBlock (5)` | High | Per-part limit; filter layer 4 |
+| **Old Sycamore caves** (`OldSycamoreDungeon_FirstLevel`, IndoorLikeNight) | OS1 broad cavern, OS2 narrow passage, OS3 ramp (15.3→18.2 m floor), OS4 under camera helper | all three planned kinds | Indoor class; LOS cave-wall tops 5–12 m; **no dormant lighting-setup surface** on level 1 (the only dormant surface over its cells is a water renderer 9.75 m above five cells); level 2: `LIGHT_SETUP_DAY` renderers over 6% at 6.6–8.9 m | No cave roof, active or dormant, on level 1 (S: 0 structural overhead in 1,742 cells); level 2: 2 structural + 3 critter hits in 1,403 | Probe B reads 0.4–2.0 m on `CameraBlock (6)` (layer 4) at OS4 — a pure camera helper; OS3 down sweep/column fooled by `CameraBlock (5)` | High | Per-part limit; filter layer 4 |
 | **Vordakai's tomb** (L1 `VordakaiTombLevel1`, L2) | VT1 main chamber, VT2 corridor under arch, VT3/VT4 beside, VT5 stairs, VT6 L2 overhang; route R-VT | main chamber, corridor, stairs (no overlapping floor exists) | Indoor class; LOS tops 6–12 m; L1: no dormant ceiling; **L2: dormant `LightmapSetup/FakeObjects/Ceilings/Room*` planes named after rooms** over 79% of cells at 2.8–9.4 m (VT6 under `RoomNine` at 6.18 m, beside the real 6.0–6.2 m overhang) | Rooms open above; arch 5.01 m consistent (6/8 offsets); real overhang in L2 missed by upward probes | VT1 render-up 1.3 m from a visual-only glow; VT6 missed by A/B; `Black_Plane` (layer 0, in the placement mask) both coincides with real rock and would re-base a flyer | High (L1), medium (L2 caves) | Per-part limit + live capsule; helper list must not be name-based |
 | **Stag Lord's fort** (`StagLordFort`, outdoor; `StagLordFort_Indoor`) | SL1 open courtyard, SL2 under hall roof, SL3 eaves, SL4 outside eaves, SL5 under watch tower; route R-SL | courtyard, covered structure, boundary | Outdoor part has real roofs; the hall's interior is a separate indoor part (90 cells, no active overhead; a dormant `LightStatic/Ceiling` renderer, layer 8, over all 90 at 3.3–4.4 m) | Roof single-sided: seen from above only (down sweep 15.5–16.7 m at 8/8 offsets; upward probes 1/9; render-up 0) | SL2 missed by every upward method; eaves slope 3.9–7.5 m across 2 m | High | Outdoor = sky + live capsule (catches single-sided roofs) |
 | **Ordinary tavern** (`CapitalTavern_Indoor`) | TV1 common room, TV2 back room, TV3 doorway (estimated, lands beside the wall), TV4 post with braces, TV5/TV6 doorway sides; route R-TV | common room, smaller room, beam/post; doorway approximate | Indoor class; LOS wall tops **3.4 m**; **dormant `FakeObjectsAndBlockers/Ceiling/Quad`** over every cell of both floors and every point, at 3.21–3.24 m | No active ceiling; walls 3.4 m tall; upper floor is a separate region | R-TV: blocked at 3 m altitude by the wall top, clear from 5 m — a flyer passes **over** the wall into the next room | High | Per-part limit seeded from the dormant quad (3.24 m), consistent with the walls |
@@ -217,7 +217,7 @@ involving ambient critters (which move) differ (`survey-rerun/`). P′'s own har
 repeat check compared all dormant objects, and unit-attached ones follow the units (TR1: 37 vs 25, every difference a
 party selection volume or an NPC's cloth collider; scene geometry identical); and two game stills are dark (VT6 looks
 at `Black_Plane`, OS2 is a dark cave at 0.234 visible). The repeat check now compares the scene dormant objects one by
-one (path, kind, heights), not their count (`a7ec3e4`; built and gated, not yet run natively).
+one (path, kind, world box), not their count (`a7ec3e4`, box added afterwards; built and gated, not yet run natively).
 
 ### 3a · Dormant geometry
 
@@ -402,8 +402,12 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
      label set that fails it.
    - `survey_tables.py` and `dormant_tables.py` judge a run against an independent expectation (the fixture's area plus
      the inventory's survey targets), and the latter checks the dormant controls in detail.
-   - `selftest.py` damages real runs 11 ways and requires each script to refuse them; 12/12 pass
-     (`analysis-selftest.txt`).
+   - `selftest.py` damages real runs 13 ways and requires each script to refuse them deliberately (its `FAILED:` report;
+     a crash does not count), with 3 unmodified baselines that must pass: 16/16 (`analysis-selftest.txt`). The damage
+     cases include points reduced to ids, missing render readings, faked controls, missing area records, failed reloads,
+     an area removed from the record, files and inventory, and emptied grids with their counts kept.
+   - Survey runs with a manifest are checked against both the inventory and the manifest. The first survey, S, predates
+     manifests and is checked against its inventory alone.
    - The survey grid records truncation (`bins` > 4,000 fails).
 5. *Remaining discrepancies.*
    - The capsule column is reported as last clear and first blocked height everywhere, and scored by the first blocked.
@@ -490,6 +494,16 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
 
   All are corrected in `a7ec3e4` and this version of the report. The harness changes are built and gated but not run
   natively.
+- A Codex confirmation pass on `8e3bd74` ([`codex-review-r2-confirm.md`](../evidence/r01/codex-review-r2-confirm.md)) judged
+  corrections 1, 3 and 5 complete and 2 and 4 partial. It found six remaining gaps, all now closed:
+  - emptied grids with their counts kept passed the dormant tables;
+  - a removed render height passed validation;
+  - one table line still said "no dormant surface" for Old Sycamore L1;
+  - the repeat signature ignored horizontal position (it now carries the world box);
+  - an area removed from inventory, record and files passed despite an intact manifest (manifests are now cross-checked);
+  - the self-test accepted any non-zero exit and was miscounted (it now requires a deliberate refusal: 16/16).
+
+  The repeat signature and the other harness changes remain natively unexercised.
 
 **Lab state.** After each run the Flight lock and the neutral reservation were released, copy Mods were empty and loader
 settings restored. Other worktrees and sprint branches are untouched.

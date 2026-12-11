@@ -29,7 +29,7 @@ def scene_dormant(point):
                 continue
         elif any(h in o["path"] for h in UNIT_HINTS) or o["kind"] == "SkinnedMeshRenderer" or o["layer"].split(":")[0] in ("9", "16", "17"):
             continue
-        out.add((o["path"], o["kind"], tuple(o["worldY"])))
+        out.add((o["path"], o["kind"], tuple(o["worldY"]), tuple(o.get("worldMin") or ()), tuple(o.get("worldMax") or ())))
     return out
 
 
@@ -51,6 +51,8 @@ def point_problems(p):
         r = p.get(k)
         if not isinstance(r, dict) or "distance" not in r or "error" in r:
             out.append("%s: %s did not run" % (p["id"], k))
+        elif r["distance"] is not None and not isinstance(r.get("y"), (int, float)):
+            out.append("%s: %s has a distance but no height" % (p["id"], k))
     if len(p.get("offsets") or []) != 8:
         out.append("%s: %d offsets, 8 expected" % (p["id"], len(p.get("offsets") or [])))
     if len(p.get("placementFromAltitude") or []) != 5:
