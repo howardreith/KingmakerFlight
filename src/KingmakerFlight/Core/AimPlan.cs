@@ -158,6 +158,34 @@ namespace KingmakerFlight.Core
             return null;
         }
 
+        /// <summary>What to do with a route search that finished without its answer being delivered.</summary>
+        public enum Unanswered
+        {
+            /// <summary>Ask the game for the route again.</summary>
+            AskAgain,
+
+            /// <summary>Take the search as it stands (passed through the agent's own smoothing) and judge it.</summary>
+            TakeAsItStands,
+        }
+
+        /// <summary>How often one aim's search is asked again before it is taken as it stands.</summary>
+        public const int MaxAskAgain = 4;
+
+        /// <summary>
+        /// A search that finished without its answer. The game's pathfinder serves one search at a time for each
+        /// character's movement agent: when another is started on the same agent (the game's own click prediction
+        /// starts one for the acting character whenever the pointer has moved), the earlier one is cancelled if it is
+        /// still being calculated ("no path"), and otherwise handed back unsmoothed and without its callback (longer
+        /// than the route the game would walk, and ending beside the point). Either way it says nothing about the
+        /// route, so it is asked again, a bounded number of times. Taken at its word it was the "no route to that
+        /// point" and "the route changed since the preview" refusals seen now and then in turn-based combat (runs
+        /// 20261210T180124Z, 20261210T225652Z, 20261211T065558Z; reproduced in 20261211T073252Z).
+        /// </summary>
+        /// <param name="supersededOnTheAgent">The agent's pathfinder is now serving another search than this one.</param>
+        /// <param name="askedAgain">How often this aim's search has been asked again already.</param>
+        public static Unanswered OnUnanswered(bool supersededOnTheAgent, int askedAgain) =>
+            supersededOnTheAgent && askedAgain < MaxAskAgain ? Unanswered.AskAgain : Unanswered.TakeAsItStands;
+
         /// <summary>
         /// Makes the route begin at the flyer's ground point as it is now (its height on the navmesh is kept). The route
         /// is walked from where the flyer is when the order is dispatched, so its first piece is measured from there

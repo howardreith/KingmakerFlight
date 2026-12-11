@@ -294,6 +294,20 @@ namespace KingmakerFlight.Tests
             Assert.True(pathLength > 0f, "the snapped path is shorter than the walk by the 13 cm");
         }
 
+        public static void ASearchThatAnotherSearchOnTheAgentTookThePlaceOfIsAskedAgainNotBelieved()
+        {
+            // The game's pathfinder serves one search per movement agent: the game's own click prediction for the acting
+            // character cancels Flight's or leaves it unsmoothed and unanswered. Believed, that was "no route to that
+            // point" on open ground (reproduced in run 20261211T073252Z).
+            Assert.Equal(AimRoute.Unanswered.AskAgain, AimRoute.OnUnanswered(true, 0), "it is asked again");
+            Assert.Equal(AimRoute.Unanswered.AskAgain, AimRoute.OnUnanswered(true, AimRoute.MaxAskAgain - 1), "up to a bound");
+            Assert.Equal(AimRoute.Unanswered.TakeAsItStands, AimRoute.OnUnanswered(true, AimRoute.MaxAskAgain), "after which the last answer is judged as it stands");
+            Assert.Equal(AimRoute.Unanswered.TakeAsItStands, AimRoute.OnUnanswered(false, 0), "a search of its own that simply was not answered is judged as it stands");
+            // Judging is unchanged: a failed search is no route, whoever asked how often.
+            Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(false, null, null, LowerFloorNode, float.MaxValue, Pinned, out List<RoutePoint> none), "an incomplete search is still no route");
+            Assert.True(none == null, "and gives no route");
+        }
+
         // --- the click's approval (second review round) -----------------------------------------------------------------
 
         public static void AHeightKeyWhileTheClickWaitsCancelsTheClickInsteadOfBeingUndone()
