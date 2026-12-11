@@ -153,6 +153,8 @@ def _png_parts(path):
         if ihdr is None and kind != b"IHDR":
             raise ValueError("first chunk is not IHDR")
         if kind == b"IHDR":
+            if n != 13 or ihdr is not None:
+                raise ValueError("bad or repeated IHDR")
             ihdr = struct.unpack(">IIBBBBB", data)
         elif kind == b"IDAT":
             idat.append(data)
@@ -163,8 +165,8 @@ def _png_parts(path):
         i += 12 + n
     if not ended or i != len(b):
         raise ValueError("no IEND, or data after it")
-    w, h, depth, colour, _, _, interlace = ihdr
-    if depth != 8 or colour not in (2, 6) or interlace != 0 or w < 64 or h < 64:
+    w, h, depth, colour, compression, filtering, interlace = ihdr
+    if depth != 8 or colour not in (2, 6) or compression != 0 or filtering != 0 or interlace != 0 or w < 64 or h < 64:
         raise ValueError("unexpected format %s" % (ihdr,))
     bpp = 3 if colour == 2 else 4
     try:

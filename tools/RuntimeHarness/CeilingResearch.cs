@@ -287,6 +287,10 @@ namespace KingmakerFlight.RuntimeHarness
                 uint stored = ((uint)b[i + 8 + n] << 24) | ((uint)b[i + 9 + n] << 16) | ((uint)b[i + 10 + n] << 8) | b[i + 11 + n];
                 if (Crc32(b, i + 4, (int)n + 4) != stored) return "CRC mismatch in " + kind;
                 if (first && kind != "IHDR") return "first chunk " + kind;
+                // IHDR: 13 bytes; width and height > 0; 8-bit RGB or RGBA; compression, filter and interlace methods 0.
+                if (first && (n != 13 || b[i + 16] != 8 || (b[i + 17] != 2 && b[i + 17] != 6) || b[i + 18] != 0 || b[i + 19] != 0 || b[i + 20] != 0
+                              || (b[i + 8] | b[i + 9] | b[i + 10] | b[i + 11]) == 0 || (b[i + 12] | b[i + 13] | b[i + 14] | b[i + 15]) == 0))
+                    return "unexpected IHDR";
                 first = false;
                 if (kind == "IDAT") idat++;
                 i += 12 + (int)n;
@@ -396,12 +400,28 @@ namespace KingmakerFlight.RuntimeHarness
                 List<string> incomplete = MeasurementProblems(first).Concat(MeasurementProblems(second)).ToList();
                 foreach (string problem in incomplete) problems.Add(problem);
                 var diff = new JObject();
-                foreach (string key in new[] { "floorY", "floorSource", "probeA", "probeB", "downFirstAboveY", "columnClearTo", "columnFirstBlocked" })
-                    if (!JToken.DeepEquals(first[key], second[key])) diff[key] = new JArray(first[key], second[key]);
-                foreach (string key in new[] { "offsets", "placementFromAltitude" })
-                    if (!JToken.DeepEquals(first[key], second[key])) diff[key] = "differ";
-                double? r1 = (double?)first["renderUp"]?["y"], r2 = (double?)second["renderUp"]?["y"];
-                if (r1.HasValue != r2.HasValue || (r1.HasValue && Math.Abs(r1.Value - r2.Value) > 0.05)) diff["renderUp.y"] = new JArray(r1, r2);
+                // Every reading repeats exactly, except what units can change: the raw ray lists without unit hits, the render
+                // probes by distance and height (their coverage counts include unit renderers), the dormant column by its
+                // scene signature (below). Run 20261211T153359Z differed in exactly these, and only through units.
+                foreach (string key in first.Properties().Select(pr => pr.Name).Union(second.Properties().Select(pr => pr.Name)).ToList())
+                {
+                    if (key == "id" || key == "dormantColumn" || key == "renderUp" || key == "renderDown") continue;
+                    JToken v1 = first[key], v2 = second[key];
+                    if (key == "upAll" || key == "downAll")
+                    {
+                        v1 = new JArray((v1 as JArray ?? new JArray()).Where(h => (bool?)h["unit"] != true));
+                        v2 = new JArray((v2 as JArray ?? new JArray()).Where(h => (bool?)h["unit"] != true));
+                    }
+
+                    if (!JToken.DeepEquals(v1, v2)) diff[key] = "differ";
+                }
+
+                foreach (string key in new[] { "renderUp", "renderDown" })
+                    foreach (string f in new[] { "distance", "y" })
+                    {
+                        double? r1 = (double?)first[key]?[f], r2 = (double?)second[key]?[f];
+                        if (r1.HasValue != r2.HasValue || (r1.HasValue && Math.Abs(r1.Value - r2.Value) > 0.05)) diff[key + "." + f] = new JArray(r1, r2);
+                    }
                 // Scene geometry only: dormant objects attached to units (selection marks, cloth colliders) follow the units,
                 // which stand elsewhere after a reload (run 20261211T153359Z: TR1 37 vs 25, all unit-attached). The signature is
                 // the full sorted list, duplicates included, so a doubled or missing copy of the same object is a difference.

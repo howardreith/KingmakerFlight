@@ -68,7 +68,8 @@ Across the 13 surveyed areas the same pattern holds. Dormant lighting-setup surf
   planes at two heights) at 2.8–9.4 m;
 - the throne room, as two large light-blocking cubes at ~7 m, renderer only.
 
-There are none over Vordakai level 1, SpiderCave's cave or the palace's other parts. No object anywhere carries the game's
+There is no candidate over Vordakai level 1 (only fake-room walls and lamps, over 59 of its cells), SpiderCave's cave or
+the palace's other parts. No object anywhere carries the game's
 own `Ceiling` marker component (an empty `MonoBehaviour` in the firstpass assembly). No game code names these objects. They
 are disabled before play, and their names say they serve the lightmap bake. They are evidence that Owlcat modelled room
 heights for lighting in part of the sampled interiors: a flat plane over most of 5 of the 15 sampled indoor parts, and a
@@ -197,7 +198,8 @@ Above Flight's band: TR1 beam 16.4 m and SL2 roof 16.2 m (both "verified clear t
 every upward method). A miss is reported only as "no qualifying hit"; open sky is claimed only for SL1 and SC2.
 
 **Floors.** Every height in this report is measured from the *collider floor* (the placement-mask surface found by a
-downward ray from 2 m above the point), never from the navmesh. At the 31 points the collider floor and the height of
+downward ray from 2 m above the point), except at the at most 38 survey cells that may be navmesh fallbacks (§3a, floor
+source); every named point's floor is the collider's. At the 31 points the collider floor and the height of
 the *nearest navmesh position* agree within 0.031 m (SL3), but that comparison is made beside the point where the point is off
 the navmesh: PA4 is 1.10 m from the nearest navmesh position (against a wall), TV3 0.25 m, TV2 0.19 m, SL3 0.17 m. The
 first run's `floorAmbiguous` flag ignored that horizontal offset; the corrected harness records `offNavmesh` and
@@ -298,8 +300,8 @@ main, Oleg's upper floor, Vordakai L2); 7 of 15 counting the ceiling-named non-f
 the Stag Lord interior. The other 8 have none over most of their cells: the throne room (light cubes only), palace
 cellar, chambers and FW, Old Sycamore L1 and L2, SpiderCave's cave and Vordakai L1.
 
-**Floor source.** Every height is measured from the floor that the placement-mask ray finds below the navmesh node; where
-that ray finds nothing, the harness used the navmesh height instead. S and S′ did not record which, but a fallback always
+**Floor source.** A survey height is measured from the floor that the placement-mask ray finds below the navmesh node;
+where that ray finds nothing, the harness used the navmesh height instead. S and S′ did not record which, but a fallback always
 stores the floor equal to `navY`, so at most 38 of the 15,498 cells can be fallbacks: 32 of Oleg's upper floor's 38 cells
 and 6 Old Sycamore L1 cells (none under a candidate). Whether each is a fallback was not recorded; if it is, its
 heights are relative to the navmesh, not to a floor collider; the survey tables count them separately (`survey-rates.txt`, `survey-validation.txt`) and the dormant heights
@@ -487,18 +489,25 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    trusting the run's summary; a summary that disagrees with the pixels fails. P's stills are therefore now refused as
    systematically dark (26 of 33 recomputed, as `still-visibility-first-run.txt` measured), while its numerical evidence
    stays complete; P′'s 2 dark stills are listed. The failed verdicts recorded above are unchanged.
-6. *Self-test.* 39 cases (33 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
+6. *Self-test.* 44 cases (38 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
    removed with its grid intersections kept, a dormant file for another area, a changed cell count, a cell moved between
    objects, a flat class forged in `worldY` only; a recorded floor-source count that disagrees, a row without it, a
    fallback claimed where the floor differs from the navmesh; a missing reload render height, hollow reload offsets and
-   placements, a removed reload dormant column, a doubled reload scene object, a harness reload verdict that disagrees,
-   a missing reload signature; a truncated PNG, a 20-byte signature-and-trailer file, every game still replaced by a dark
-   image, and a harness darkness record that hides or invents dark stills.
+   placements, a removed reload or first dormant column, a reload render-down moved 10 m, a doubled reload scene object, a harness reload verdict that disagrees,
+   a missing reload signature; a truncated PNG, a 20-byte signature-and-trailer file, an invalid compression method under
+   a valid CRC, every game still replaced by a dark image, and a harness darkness record that is incomplete, hides or
+   invents dark stills; a recorded fallback count the dormant tables' rows contradict.
 7. *Reload and dormant hardening after the Codex review of revision 3* (`codex-review-r3.md`): offsets and placements
    must be full records and must repeat exactly; a reload that lacks what its first measurement has is incomplete, never
    a reason to compare less; flatness is taken from the box itself and a `worldY` that contradicts the box is refused;
    the navmesh clearance is 2 m in Vordakai L1, not 3 m everywhere; and the class counts for named points (15 of 25
    under any lighting object, 12 under a candidate) and for parts (10 without a flat plane, 8 without any candidate).
+   After the Codex confirmation pass (`codex-review-r3-confirm.md`): every reading of a reload point repeats exactly
+   except what units change (raw ray lists compared without unit hits, render probes by distance and height, the dormant
+   column by its scene objects), a run that records the dormant column must have it for every point, the PNG header's
+   compression, filter and interlace methods are checked, a harness darkness record must cover every game still and list
+   exactly the stills the pixels show dark, the dormant tables check the recorded fallback count, and the Vordakai L1
+   and floor wording is corrected. Self-test: 44 cases.
 
 **Revisions.**
 - Baseline `8954315856c8cd67a7ffeef1c8cc4872a1e0bf5a`.
@@ -599,6 +608,11 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
   scripts trusted the trailer and the run's summary; `worldY` could forge a flat class; floor-source rows could be absent
   or physically impossible; the 3 m navmesh clearance, Oleg's "definite" fallbacks, the survey's "all collider" heights
   and two class counts were wrong.
+- A Codex confirmation pass on `20b6ef4` ([`codex-review-r3-confirm.md`](../evidence/r01/codex-review-r3-confirm.md))
+  reran the self-test (39/39) and judged the flatness, floor-source fixture and navmesh findings resolved and items 2–5
+  still partial. Its new gaps (a removed *first* dormant column and a moved reload render-down passed; a PNG with an invalid
+  compression method passed; an incomplete harness darkness record was taken as agreement; the dormant tables did not
+  check the recorded fallback count; two wording slips) are closed as listed in revision 3 item 7.
 
 **Lab state.** After each run the Flight lock and the neutral reservation were released, copy Mods were empty and loader
 settings restored. Other worktrees and sprint branches are untouched.

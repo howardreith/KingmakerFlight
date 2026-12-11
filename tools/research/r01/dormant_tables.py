@@ -166,6 +166,8 @@ def main(run, out_dir):
         rec = reconcile(area, a, d, g)
         try:
             sources = [floor_source(r, g.get("gridColumns")) for r in g.get("grid") or []]
+            if "floorSource" in (g.get("gridColumns") or "").split(",") and g.get("floorFromNavmesh") != sources.count("nav"):
+                rec.append("%s: %d navmesh-floor rows, record says %s" % (area, sources.count("nav"), g.get("floorFromNavmesh")))
         except ValueError as e:
             rec.append("%s: %s" % (area, e))
         if rec:

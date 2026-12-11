@@ -19,12 +19,20 @@ PASS points: reload TR1 offsets and placements replaced by empty records (result
       refused: - repeat TR1-reload: offsets incomplete (8 positions, each with dx, dz, floorY, probeA, probeB, downFirstAboveY) / - repeat TR1-reload: placement altitudes incomplete ((0.5, 3, 5, 7, 9), each with altitude, surfaceY, jump, surface)
 PASS points: reload TR1 dormant column removed (result 1, expected 1)
       refused: - repeat TR1-reload: supports only 'legacy: no dormant record' where the first measurement supports 'legacy: scene set by path hints'
+PASS points: first TR1 dormant column removed (result 1, expected 1)
+      refused: - TR1: dormant column absent (the run records it for other points)
+PASS points: reload TR1 render-down moved 10 m (result 1, expected 1)
+      refused: - repeat TR1: renderDown.distance 42.406 vs 32.406 / - repeat TR1: renderDown.y 19.002 vs 29.002
 PASS points: a game still truncated (corrupt PNG) (result 1, expected 1)
       refused: - stills missing or corrupt: ["r01-TV1-game.png corrupt PNG (truncated b'IDAT' chunk)"]
 PASS points: an up still replaced by a 20-byte signature-and-trailer file (result 1, expected 1)
       refused: - stills missing or corrupt: ["r01-TV1-up.png corrupt PNG (truncated b'\\xaeB`\\x82' chunk)"]
 PASS points: every game still replaced by a dark image, summary kept (result 1, expected 1)
-      refused: - game-camera stills systematically dark: 33 of 33 below 0.25 visible (recomputed from the pixels) / - harness visibility disagrees with the pixels for ['OS2', 'TR1', 'TR2', 'TR3', 'PA1', 'PA2']
+      refused: - game-camera stills systematically dark: 33 of 33 below 0.25 visible (recomputed from the pixels) / - harness visibility disagrees with the pixels for ['OS1', 'OS2', 'OS3', 'OS4', 'PA1', 'PA2']
+PASS points: a level still with an invalid compression method (valid CRC) (result 1, expected 1)
+      refused: - stills missing or corrupt: ['r01-PA1-level.png corrupt PNG (unexpected format (1600, 900, 8, 2, 1, 0, 0))']
+PASS points: harness record says 1 still measured and none dark (result 1, expected 1)
+      refused: - harness says 1 game stills measured, 33 expected / - harness visibility disagrees with the pixels for ['VT6']
 PASS points: harness record hides the dark stills (result 1, expected 1)
       refused: - harness visibility disagrees with the pixels for ['VT6']
 PASS points: harness record calls two lit stills dark (result 1, expected 1)
@@ -70,4 +78,6 @@ PASS survey tables (floor source recorded): fallback claimed where floorY != nav
 PASS dormant tables (floor source recorded): unmodified (result 0, expected 0)
 PASS dormant tables (floor source recorded): one row without it (result 1, expected 1)
       refused: - OlegsTradingPost: row at -21.413, -24.857: floorSource missing or unknown (None)
-RESULT total=39 passed=39 failed=0 (33 damaged runs refused, 6 unmodified baselines)
+PASS dormant tables (floor source recorded): count disagrees with the rows (result 1, expected 1)
+      refused: - OlegsTradingPost: 32 navmesh-floor rows, record says 0
+RESULT total=44 passed=44 failed=0 (38 damaged runs refused, 6 unmodified baselines)

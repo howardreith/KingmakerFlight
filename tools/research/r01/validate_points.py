@@ -53,7 +53,6 @@ def scene_dormant(point):
 POINT_KEYS = ("floorY", "probeA", "probeB", "downFirstAboveY", "columnClearTo", "renderUp", "renderDown", "offsets", "placementFromAltitude")
 # Recorded from the third harness revision on (a run whose points carry floorSource must carry all of them).
 POINT_KEYS_V3 = ("floorSource", "columnFirstBlocked", "dormantColumn")
-REPEAT_KEYS = ("floorY", "floorSource", "probeA", "probeB", "downFirstAboveY", "columnClearTo", "columnFirstBlocked")
 MAX_DARK_SHARE = 0.25
 STILL_CHECKS = ("r01: game-camera stills usable", "r01: game-camera stills show the scene")
 GAME_STILL_MIN_VISIBLE = 0.25   # CeilingResearch.GameStillMinVisible
@@ -140,6 +139,8 @@ def validate(run):
     by_id = {p["id"]: p for p in data}
     problems, notes = [], []
     v3 = any("floorSource" in p for p in data if not p.get("route"))
+    # A run that recorded the dormant column for any point must have it for every point (P has none; P' has all).
+    with_dormant = any("dormantColumn" in p for p in data if not p.get("route"))
 
     missing = [i for i in points + routes if i not in by_id]
     if missing:
@@ -147,6 +148,8 @@ def validate(run):
     for i in points:
         if i in by_id and i != control_point:
             problems += point_problems(by_id[i], v3)
+            if with_dormant and not isinstance(by_id[i].get("dormantColumn"), dict):
+                problems.append("%s: dormant column absent (the run records it for other points)" % i)
         elif i in by_id:
             problems += point_problems(by_id[i])
     for i in routes:
@@ -227,9 +230,24 @@ def validate(run):
         for key in ("offsets", "placementFromAltitude"):
             if a.get(key) != b.get(key):
                 diffs.append("%s differ" % key)
-        for key in REPEAT_KEYS:
-            if (key in a or key in b) and a.get(key) != b.get(key):
-                diffs.append("%s %s vs %s" % (key, a.get(key), b.get(key)))
+        # Every reading repeats exactly, except what units can change: the raw ray lists are compared without unit hits,
+        # the render probes by distance and height (their coverage counts include unit renderers), and the dormant column
+        # by its scene objects (below).
+        for key in sorted(set(a) | set(b)):
+            if key in ("id", "dormantColumn", "renderUp", "renderDown"):
+                continue
+            va, vb = a.get(key), b.get(key)
+            if key in ("upAll", "downAll"):
+                va = [h for h in va or [] if not h.get("unit")]
+                vb = [h for h in vb or [] if not h.get("unit")]
+            if va != vb:
+                diffs.append("%s %s vs %s" % (key, str(va)[:60], str(vb)[:60]))
+        for key in ("renderUp", "renderDown"):
+            ra, rb = a.get(key) or {}, b.get(key) or {}
+            for f in ("distance", "y"):
+                x, y = ra.get(f), rb.get(f)
+                if (x is None) != (y is None) or (x is not None and abs(x - y) > 0.05):
+                    diffs.append("%s.%s %s vs %s" % (key, f, x, y))
         if cap == "full":
             sa, sb = sorted(a["dormantColumn"]["sceneSignature"]), sorted(b["dormantColumn"]["sceneSignature"])
             if sa != sb:
@@ -237,9 +255,6 @@ def validate(run):
                 diffs.append("scene dormant geometry differs (multiset): %s" % list(extra.elements())[:4])
         elif cap != "legacy: no dormant record" and scene_dormant(a) != scene_dormant(b):
             diffs.append("scene dormant geometry differs: %s" % sorted(scene_dormant(a) ^ scene_dormant(b))[:4])
-        ra, rb = (a.get("renderUp") or {}).get("y"), (b.get("renderUp") or {}).get("y")
-        if (ra is None) != (rb is None) or (ra is not None and abs(ra - rb) > 0.05):
-            diffs.append("renderUp %s vs %s" % (ra, rb))
         repeat_differences += ["repeat %s: %s" % (pid, x) for x in diffs]
     problems += repeat_differences
     native = [c for c in load_json(os.path.join(run, "runtime-result.json")).get("checks", []) if c.get("name") == "r01: reload repeat reproduced"]
@@ -296,8 +311,15 @@ def validate(run):
         for entry in data_v.get("all") or [{"name": d.split()[0], "visibleFraction": float(d.split()[1])} for d in data_v.get("dark") or []]:
             stored[entry["name"][len("r01-"):-len("-game")]] = entry["visibleFraction"]
         disagree = [i for i in measured if i in stored and abs(stored[i] - measured[i]) > VISIBILITY_TOLERANCE]
-        if not data_v.get("all"):
-            disagree += [i for i, v in measured.items() if v < GAME_STILL_MIN_VISIBLE - VISIBILITY_TOLERANCE and i not in stored]
+        listed_dark = {d.split()[0][len("r01-"):-len("-game")] for d in data_v.get("dark") or []}
+        # The record must cover every game still and list exactly the stills the pixels show dark (within the tolerance).
+        if data_v.get("all") is not None and set(stored) != set(ids):
+            stills_problems.append("harness visibility record covers %d of %d game stills" % (len(set(stored) & set(ids)), len(ids)))
+        if data_v.get("measured", data_v.get("stills")) != len(ids):
+            stills_problems.append("harness says %s game stills measured, %d expected" % (data_v.get("measured", data_v.get("stills")), len(ids)))
+        disagree += [i for i, v in measured.items() if v < GAME_STILL_MIN_VISIBLE - VISIBILITY_TOLERANCE and i not in listed_dark]
+        disagree += [i for i in listed_dark if i in measured and measured[i] >= GAME_STILL_MIN_VISIBLE + VISIBILITY_TOLERANCE]
+        disagree = sorted(set(disagree))
         if disagree:
             stills_problems.append("harness visibility disagrees with the pixels for %s" % disagree[:6])
         stills_notes.append("harness record (%s): %d listed dark; agrees with the pixels" % (vis[0]["name"], len(data_v.get("dark") or [])) if not disagree else "harness record disagrees")

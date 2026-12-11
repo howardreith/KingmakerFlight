@@ -13,6 +13,8 @@ column, and the harness's reload verdict set to agree) and then damage it.
 """
 import json
 import os
+import struct
+import zlib
 import shutil
 import subprocess
 import sys
@@ -192,6 +194,16 @@ def main(points_run, survey_run):
     def drop_reload_dormant(d, _):
         del r01(d["runtime-result.json"])["reload"]["points"][0]["dormantColumn"]
 
+    def drop_first_dormant(d, _):
+        for p in d["r01-points.json"]:
+            if p["id"] == "TR1":
+                del p["dormantColumn"]
+
+    def shift_reload_render_down(d, _):
+        p = r01(d["runtime-result.json"])["reload"]["points"][0]
+        p["renderDown"]["y"] += 10
+        p["renderDown"]["distance"] -= 10
+
     def signature(p):
         hints = ("[cross-area objects]", "[dynamic objects]", "ClothCollider", "Ragdoll", "UMA_")
         out = []
@@ -246,6 +258,19 @@ def main(points_run, survey_run):
         # A 20-byte file with a PNG signature and an IEND trailer, nothing else.
         replace_still(tmp, "r01-TV1-up.png", b"\x89PNG\r\n\x1a\n" + b"IEND\xaeB`\x82" + b"\x00" * 4)
 
+    def bad_compression(d, tmp):
+        # IHDR compression method set to 1 with a valid CRC: a well-formed chunk that no decoder accepts.
+        data = bytearray(open(os.path.join(tmp, "r01-PA1-level.png"), "rb").read())
+        data[26] = 1
+        data[29:33] = struct.pack(">I", zlib.crc32(bytes(data[12:29])) & 0xFFFFFFFF)
+        replace_still(tmp, "r01-PA1-level.png", bytes(data))
+
+    def record_incomplete(d, _):
+        for c in d["runtime-result.json"]["checks"]:
+            if c["name"] == "r01: game-camera stills show the scene":
+                c["data"]["stills"] = 1
+                c["data"]["dark"] = []
+
     def all_game_dark(d, tmp):
         # Every game still replaced by the dark VT6 image; the run's own summary left as it was.
         data = open(os.path.join(tmp, "r01-VT6-game.png"), "rb").read()
@@ -274,9 +299,13 @@ def main(points_run, survey_run):
     points("points: reload TR1 render-up absent", drop_reload_render, 1)
     points("points: reload TR1 offsets and placements replaced by empty records", hollow_reload_offsets, 1)
     points("points: reload TR1 dormant column removed", drop_reload_dormant, 1)
+    points("points: first TR1 dormant column removed", drop_first_dormant, 1)
+    points("points: reload TR1 render-down moved 10 m", shift_reload_render_down, 1)
     points("points: a game still truncated (corrupt PNG)", truncate_still, 1)
     points("points: an up still replaced by a 20-byte signature-and-trailer file", tiny_png, 1)
     points("points: every game still replaced by a dark image, summary kept", all_game_dark, 1)
+    points("points: a level still with an invalid compression method (valid CRC)", bad_compression, 1)
+    points("points: harness record says 1 still measured and none dark", record_incomplete, 1)
     points("points: harness record hides the dark stills", record_hides_dark, 1)
     points("points: harness record calls two lit stills dark", record_invents_dark, 1)
     points("points (full capture): unmodified", full(), 0)
@@ -303,6 +332,7 @@ def main(points_run, survey_run):
     survey("survey tables (floor source recorded): fallback claimed where floorY != navY", "survey_tables.py", with_floor_source("impossible"), 1)
     survey("dormant tables (floor source recorded): unmodified", "dormant_tables.py", with_floor_source(), 0)
     survey("dormant tables (floor source recorded): one row without it", "dormant_tables.py", with_floor_source("row"), 1)
+    survey("dormant tables (floor source recorded): count disagrees with the rows", "dormant_tables.py", with_floor_source("count"), 1)
     shutil.rmtree(out_tmp, ignore_errors=True)
 
     bad = [r for r in results if r[2] != r[1]]
