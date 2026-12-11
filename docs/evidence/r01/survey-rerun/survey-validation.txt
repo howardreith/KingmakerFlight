@@ -1,0 +1,5 @@
+run 20261211T153038Z-r01-ceiling-survey
+PASS every expected area sampled, with a file and no truncation (13 areas)
+PASS no unexpected survey files
+PASS totals agree: {'recorded gridSamples': 15498, 'summary samples': 15498, 'rates cells': 15498, 'classes cells': 15498}
+PASS per-area cells agree across summary, rates and classes

@@ -1,0 +1,509 @@
+== JamandisMansionThroneroom: 615 dormant colliders, 718 dormant renderers, 855 measured, 461 over sampled columns; unmeasured kinds {'LineRenderer': 25, 'ParticleSystemRenderer': 442, 'SpriteRenderer': 11}; Ceiling markers 0
+  lighting-setup surface: 2 objects
+     222 cells  underside 6.933..7.831 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP (1)/Static/Cube
+     203 cells  underside 6.933..7.825 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP (1)/Static/Cube (1)
+  decal or selection volume (layer 16): 103 objects
+  interactive object (layer 10): 4 objects
+  other scene geometry: 348 objects
+      21 cells  underside 0.005..0.044 m  MeshCollider  0:Default  inactive object  restov_throne_room/table_big/table_big 1
+      21 cells  underside 0.005..0.044 m  MeshRenderer  0:Default  inactive object  restov_throne_room/table_big/table_big 1
+      13 cells  underside 0.899..0.911 m  MeshRenderer  0:Default  inactive object  restov_throne_room/table_big/wooden_fort_fish
+       6 cells  underside -0.033..-0.005 m  MeshRenderer  0:Default  inactive object  restov_throne_room/table_big/crockery_018
+       5 cells  underside -1.072..-1.066 m  MeshRenderer  0:Default  component disabled  NavmeshCut/Cube (31)
+       4 cells  underside -0.026..0.0 m  MeshCollider  0:Default  inactive object  restov_throne_room/table_main/table_09
+       4 cells  underside 0.837..0.864 m  MeshRenderer  0:Default  inactive object  restov_throne_room/table_big/crockery_kitchen_09
+       4 cells  underside -0.026..0.0 m  MeshRenderer  0:Default  inactive object  restov_throne_room/table_main/table_09
+       3 cells  underside -0.326..0.504 m  CapsuleCollider  17:ClothCollider  inactive object  CapitalAdventurer_OrcBarbarianMale.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+       3 cells  underside -0.695..0.135 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/L_Pre_Up_Leg/L_Up_leg/L_leg/L_foot/ClothCollider (1) LF
+       3 cells  underside 0.009..0.009 m  MeshCollider  0:Default  inactive object  restov_throne_room/periphery/barrel9
+       3 cells  underside 0.031..0.031 m  MeshCollider  0:Default  inactive object  restov_throne_room/table_main/pasted__chair_01
+       3 cells  underside 0.135..0.135 m  MeshCollider  0:Default  inactive object  restov_throne_room/table_main/polySurface1
+       3 cells  underside -1.121..-0.685 m  MeshRenderer  0:Default  component disabled  NavmeshCut/Cube (18)
+       3 cells  underside 0.031..0.031 m  MeshRenderer  0:Default  inactive object  restov_throne_room/table_main/pasted__chair_01
+       3 cells  underside 0.135..0.135 m  MeshRenderer  0:Default  inactive object  restov_throne_room/table_main/polySurface1
+       3 cells  underside 0.89..0.892 m  MeshRenderer  0:Default  inactive object  restov_throne_room/table_big/polySurface2673
+       3 cells  underside 0.895..0.895 m  MeshRenderer  0:Default  inactive object  restov_throne_room/table_big/polySurface2701
+       3 cells  underside 0.009..0.009 m  MeshRenderer  0:Default  inactive object  restov_throne_room/periphery/barrel9
+       2 cells  underside 0.228..0.228 m  CapsuleCollider  17:ClothCollider  inactive object  CapitalCommoner_Mercenary_Male.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+       2 cells  underside -0.12..-0.117 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/L_Pre_Up_Leg/L_Up_leg/L_leg/L_foot/ClothCollider (1) LF
+       2 cells  underside 1.304..1.305 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle/Ragdoll_R_Up_arm
+       2 cells  underside 0.211..0.213 m  CapsuleCollider  17:ClothCollider  inactive object  CapitalAdventurer_ElfBarbarianFemale.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+       2 cells  underside -0.124..-0.122 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/R_Pre_Up_Leg/R_Up_leg/R_leg/R_foot/ClothCollider (1) RF
+       2 cells  underside -0.129..-0.127 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/L_Pre_Up_Leg/L_Up_leg/L_leg/L_foot/ClothCollider (1) LF
+  unit or creature: 4 objects
+== CapitalTavern_Indoor: 1399 dormant colliders, 1076 dormant renderers, 1999 measured, 480 over sampled columns; unmeasured kinds {'LineRenderer': 23, 'MeshRenderer': 4, 'ParticleSystemRenderer': 435, 'SkinnedMeshRenderer': 3, 'SpriteRenderer': 11}; Ceiling markers 0
+  lighting-setup surface: 4 objects
+     165 cells  underside 0.776..3.24 m  MeshCollider  0:Default  inactive object  1st Floor/FakeObjectsAndBlockers/Ceiling/Quad  (flat)
+     165 cells  underside 0.776..3.24 m  MeshRenderer  0:Default  inactive object  1st Floor/FakeObjectsAndBlockers/Ceiling/Quad  (flat)
+     143 cells  underside 3.135..5.132 m  MeshCollider  0:Default  inactive object  2d Floor/FakeObjectsAndBlockers/Ceiling/Quad  (flat)
+     143 cells  underside 3.135..5.132 m  MeshRenderer  0:Default  inactive object  2d Floor/FakeObjectsAndBlockers/Ceiling/Quad  (flat)
+  decal or selection volume (layer 16): 76 objects
+  interactive object (layer 10): 46 objects
+  other scene geometry: 332 objects
+      42 cells  underside -0.057..-0.025 m  MeshCollider  0:Default  inactive object  owlbear_skin
+      42 cells  underside -0.057..-0.025 m  MeshRenderer  0:Default  inactive object  owlbear_skin
+       7 cells  underside -0.047..0.0 m  MeshCollider  0:Default  component disabled  capital_tavern_first_floor/capital_tavern_first_floor/table_019
+       6 cells  underside -0.012..-0.012 m  MeshCollider  0:Default  component disabled  capital_tavern_first_floor/capital_tavern_first_floor/table_07
+       5 cells  underside 2.646..2.666 m  MeshCollider  0:Default  inactive object  capital_tavern_first_floor/capital_tavern_first_floor/luster_01
+       5 cells  underside 2.646..2.666 m  MeshRenderer  0:Default  inactive object  capital_tavern_first_floor/capital_tavern_first_floor/luster_01
+       4 cells  underside 0.0..0.0 m  MeshCollider  0:Default  component disabled  capital_tavern_first_floor/capital_tavern_first_floor/table_020
+       4 cells  underside 0.0..0.0 m  MeshCollider  0:Default  component disabled  capital_tavern_first_floor/capital_tavern_first_floor/table_018
+       4 cells  underside 0.0..0.0 m  MeshCollider  0:Default  component disabled  capital_tavern_first_floor/capital_tavern_first_floor/table_013
+       4 cells  underside 1.626..1.701 m  MeshCollider  0:Default  component disabled  capital_tavern_second_floor/capital_tavern_second_floor/wall_cap_02
+       3 cells  underside 1.161..1.202 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle/Ragdoll_R_Up_arm/Ragdoll_R_ForeArm
+       3 cells  underside 0.179..0.22 m  CapsuleCollider  17:ClothCollider  inactive object  Elf_Alchemist_F.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+       3 cells  underside -0.17..-0.13 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/R_Pre_Up_Leg/R_Up_leg/R_leg/R_foot/ClothCollider (1) RF
+       3 cells  underside 2.666..2.666 m  MeshCollider  0:Default  inactive object  capital_tavern_first_floor/capital_tavern_first_floor/luster_04
+       3 cells  underside 2.666..2.666 m  MeshCollider  0:Default  inactive object  capital_tavern_first_floor/capital_tavern_first_floor/luster_02
+       3 cells  underside 2.666..2.666 m  MeshRenderer  0:Default  inactive object  capital_tavern_first_floor/capital_tavern_first_floor/luster_02
+       3 cells  underside 2.666..2.666 m  MeshRenderer  0:Default  inactive object  capital_tavern_first_floor/capital_tavern_first_floor/luster_04
+       2 cells  underside 1.056..1.097 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle/Ragdoll_R_Up_arm/Ragdoll_R_ForeArm/Ragdoll_R_Hand
+       2 cells  underside 1.288..1.329 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle/Ragdoll_R_Up_arm
+       2 cells  underside 1.37..1.41 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle
+       2 cells  underside 1.615..1.656 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_Neck/Ragdoll_Head
+       2 cells  underside 1.55..1.59 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_Neck
+       2 cells  underside 1.299..1.34 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle/Ragdoll_L_Up_arm
+       2 cells  underside 1.376..1.416 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle
+       2 cells  underside 1.299..1.339 m  CapsuleCollider  29:WeaponCollider  inactive object  Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3
+  unit or creature: 22 objects
+== IrovettiPalace: 2613 dormant colliders, 1161 dormant renderers, 3238 measured, 693 over sampled columns; unmeasured kinds {'LineRenderer': 3, 'MeshRenderer': 22, 'ParticleSystemRenderer': 500, 'SpriteRenderer': 11}; Ceiling markers 0
+  lighting-setup surface: 36 objects
+      93 cells  underside 5.835..8.421 m  MeshCollider  0:Default  inactive object  FakeObjects/Ceilings/OutdoorCeiling  (flat)
+      93 cells  underside 5.835..8.421 m  MeshRenderer  0:Default  inactive object  FakeObjects/Ceilings/OutdoorCeiling  (flat)
+      88 cells  underside 3.481..3.533 m  MeshCollider  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room3  (flat)
+      88 cells  underside 3.481..3.533 m  MeshRenderer  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room3  (flat)
+      69 cells  underside 6.91..8.741 m  MeshCollider  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room7 (3)  (flat)
+      69 cells  underside 6.91..8.741 m  MeshRenderer  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room7 (3)  (flat)
+      67 cells  underside 4.417..6.013 m  MeshCollider  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room7 (1)  (flat)
+      67 cells  underside 4.417..6.013 m  MeshRenderer  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room7 (1)  (flat)
+      61 cells  underside 2.809..3.494 m  MeshCollider  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room11 (1)  (flat)
+      61 cells  underside 2.809..3.494 m  MeshRenderer  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room11 (1)  (flat)
+      60 cells  underside 7.229..8.833 m  MeshCollider  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room7 (2)  (flat)
+      60 cells  underside 7.229..8.833 m  MeshRenderer  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room7 (2)  (flat)
+      56 cells  underside 2.621..3.533 m  MeshCollider  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room2  (flat)
+      56 cells  underside 2.621..3.533 m  MeshRenderer  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room2  (flat)
+      48 cells  underside 3.393..3.54 m  MeshCollider  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room4  (flat)
+      48 cells  underside 3.48..3.502 m  MeshCollider  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room9  (flat)
+      48 cells  underside 3.393..3.54 m  MeshRenderer  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room4  (flat)
+      48 cells  underside 3.48..3.502 m  MeshRenderer  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room9  (flat)
+      45 cells  underside 2.085..3.338 m  MeshCollider  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room10  (flat)
+      45 cells  underside 2.085..3.338 m  MeshRenderer  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room10  (flat)
+      39 cells  underside 7.85..8.131 m  MeshCollider  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room7  (flat)
+      39 cells  underside 7.85..8.131 m  MeshRenderer  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room7  (flat)
+      37 cells  underside 3.495..5.309 m  MeshCollider  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room4 (1)  (flat)
+      37 cells  underside 3.495..5.309 m  MeshRenderer  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room4 (1)  (flat)
+      34 cells  underside 1.917..3.66 m  MeshCollider  0:Default  inactive object  FakeObjects/Ceilings/Ceiling_Room11  (flat)
+  decal or selection volume (layer 16): 19 objects
+  interactive object (layer 10): 224 objects
+  other scene geometry: 277 objects
+     446 cells  underside -4.084..0.032 m  MeshCollider  0:Default  component disabled  Irovetti_Palace/Black
+     347 cells  underside -1.804..3.261 m  MeshCollider  0:Default  component disabled  Irovetti_Palace/Irovetti_Palace_01_26
+       2 cells  underside 1.085..1.085 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle/Ragdoll_L_Up_arm/Ragdoll_L_ForeArm
+       2 cells  underside 1.178..1.178 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle/Ragdoll_L_Up_arm
+       2 cells  underside 0.747..0.747 m  MeshRenderer  0:Default  inactive object  L_Clavicle/L_Up_arm/L_ForeArm/L_Hand/L_WeaponBone/L_WeaponMarker
+       2 cells  underside 0.719..0.719 m  MeshRenderer  0:Default  inactive object  [dynamic objects]/IrovettiWeretigerMercenary_Archer[Weretiger1]/WeaponPivot/TH_LongbowBarbarianMasterwork
+       1 cells  underside 1.524..1.524 m  CapsuleCollider  17:ClothCollider  inactive object  Character.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+       1 cells  underside 1.723..1.723 m  CapsuleCollider  17:ClothCollider  inactive object  Position/Pelvis/Spine_1/Spine_2/Spine_3/ClothCollider (1) torso
+       1 cells  underside 2.233..2.233 m  SphereCollider  17:ClothCollider  inactive object  Spine_1/Spine_2/Spine_3/L_Clavicle/L_Up_arm/ClothCollider (1) LS
+       1 cells  underside -0.042..-0.042 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/L_Pre_Up_Leg/L_Up_leg/L_leg/L_foot/ClothCollider (1) LF
+       1 cells  underside 1.497..1.497 m  CapsuleCollider  17:ClothCollider  inactive object  Character.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+       1 cells  underside 2.213..2.213 m  SphereCollider  17:ClothCollider  inactive object  Spine_1/Spine_2/Spine_3/L_Clavicle/L_Up_arm/ClothCollider (1) LS
+       1 cells  underside -0.064..-0.064 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/L_Pre_Up_Leg/L_Up_leg/L_leg/L_foot/ClothCollider (1) LF
+       1 cells  underside 1.178..1.178 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle/Ragdoll_R_Up_arm
+       1 cells  underside 1.297..1.297 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle
+       1 cells  underside 1.531..1.531 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_Neck/Ragdoll_Head
+       1 cells  underside 1.495..1.495 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_Neck
+       1 cells  underside 1.297..1.297 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle
+       1 cells  underside 1.222..1.222 m  CapsuleCollider  29:WeaponCollider  inactive object  Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3
+       1 cells  underside 1.105..1.105 m  CapsuleCollider  29:WeaponCollider  inactive object  Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2
+       1 cells  underside 0.966..0.966 m  CapsuleCollider  29:WeaponCollider  inactive object  UMA_Male_Rig/Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1
+       1 cells  underside 0.045..0.045 m  CapsuleCollider  29:WeaponCollider  inactive object  Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_R_Pre_Up_Leg/Ragdoll_R_Up_leg/Ragdoll_R_leg
+       1 cells  underside 0.493..0.493 m  CapsuleCollider  29:WeaponCollider  inactive object  Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_R_Pre_Up_Leg/Ragdoll_R_Up_leg
+       1 cells  underside 0.854..0.854 m  CapsuleCollider  29:WeaponCollider  inactive object  HannisDrelev.animator/UMA_Male_Rig/Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis
+       1 cells  underside 0.762..0.762 m  CapsuleCollider  17:ClothCollider  inactive object  HannisDrelev.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+  unit or creature: 137 objects
+== IrovettiPalaceFW: 799 dormant colliders, 996 dormant renderers, 948 measured, 381 over sampled columns; unmeasured kinds {'LineRenderer': 5, 'ParticleSystemRenderer': 831, 'SpriteRenderer': 11}; Ceiling markers 0
+  decal or selection volume (layer 16): 28 objects
+  interactive object (layer 10): 45 objects
+  other scene geometry: 271 objects
+       2 cells  underside 1.178..1.178 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle/Ragdoll_R_Up_arm
+       2 cells  underside 1.297..1.297 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle
+       2 cells  underside 0.045..0.045 m  CapsuleCollider  29:WeaponCollider  inactive object  Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_R_Pre_Up_Leg/Ragdoll_R_Up_leg/Ragdoll_R_leg
+       2 cells  underside 0.493..0.493 m  CapsuleCollider  29:WeaponCollider  inactive object  Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_R_Pre_Up_Leg/Ragdoll_R_Up_leg
+       2 cells  underside 0.761..0.761 m  CapsuleCollider  17:ClothCollider  inactive object  KingIrovetti_FWClone.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+       2 cells  underside 0.864..0.864 m  CapsuleCollider  17:ClothCollider  inactive object  Position/Pelvis/Spine_1/Spine_2/Spine_3/ClothCollider (1) torso
+       2 cells  underside 1.132..1.132 m  SphereCollider  17:ClothCollider  inactive object  Spine_1/Spine_2/Spine_3/R_Clavicle/R_Up_arm/ClothCollider (1) RS
+       2 cells  underside -0.018..-0.018 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/R_Pre_Up_Leg/R_Up_leg/R_leg/R_foot/ClothCollider (1) RF
+       2 cells  underside -0.023..-0.023 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/L_Pre_Up_Leg/L_Up_leg/L_leg/L_foot/ClothCollider (1) LF
+       2 cells  underside -0.5..-0.5 m  BoxCollider  0:Default  inactive object  CameraRig/Cube
+       2 cells  underside 0.267..0.463 m  MeshCollider  0:Default  inactive object  Irovetti_Palace_FW/palace_fountain_01RNgroup/palace_fountain_01:Water
+       2 cells  underside 0.66..0.66 m  MeshRenderer  0:Default  inactive object  R_Clavicle/R_Up_arm/R_ForeArm/R_Hand/R_WeaponBone/R_WeaponMarker
+       2 cells  underside -0.5..-0.5 m  MeshRenderer  0:Default  inactive object  CameraRig/Cube
+       2 cells  underside 0.267..0.463 m  MeshRenderer  0:Default  inactive object  Irovetti_Palace_FW/palace_fountain_01RNgroup/palace_fountain_01:Water
+       1 cells  underside 0.998..0.998 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle/Ragdoll_R_Up_arm/Ragdoll_R_ForeArm/Ragdoll_R_Hand
+       1 cells  underside 1.085..1.085 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle/Ragdoll_R_Up_arm/Ragdoll_R_ForeArm
+       1 cells  underside 0.966..0.966 m  CapsuleCollider  29:WeaponCollider  inactive object  UMA_Male_Rig/Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1
+       1 cells  underside 0.854..0.854 m  CapsuleCollider  29:WeaponCollider  inactive object  KingIrovetti_FWClone.animator/UMA_Male_Rig/Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis
+       1 cells  underside 0.998..0.998 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle/Ragdoll_R_Up_arm/Ragdoll_R_ForeArm/Ragdoll_R_Hand
+       1 cells  underside 1.085..1.085 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle/Ragdoll_R_Up_arm/Ragdoll_R_ForeArm
+       1 cells  underside 1.178..1.178 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle/Ragdoll_R_Up_arm
+       1 cells  underside 1.297..1.297 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle
+       1 cells  underside 0.045..0.045 m  CapsuleCollider  29:WeaponCollider  inactive object  Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_R_Pre_Up_Leg/Ragdoll_R_Up_leg/Ragdoll_R_leg
+       1 cells  underside 0.493..0.493 m  CapsuleCollider  29:WeaponCollider  inactive object  Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_R_Pre_Up_Leg/Ragdoll_R_Up_leg
+       1 cells  underside 0.757..0.757 m  CapsuleCollider  17:ClothCollider  inactive object  KingIrovetti_FWClone.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+  unit or creature: 37 objects
+== OldSycamoreDungeon_FirstLevel: 2126 dormant colliders, 715 dormant renderers, 2391 measured, 616 over sampled columns; unmeasured kinds {'LineRenderer': 5, 'MeshRenderer': 11, 'ParticleSystemRenderer': 423, 'SpriteRenderer': 11}; Ceiling markers 0
+  decal or selection volume (layer 16): 19 objects
+  interactive object (layer 10): 225 objects
+  other scene geometry: 38 objects
+     115 cells  underside -29.086..-22.738 m  MeshRenderer  0:Default  inactive object  Old_Sycamore_Dungeon_Level_01/Water/water1
+      28 cells  underside -4.005..1.219 m  MeshRenderer  0:Default  inactive object  Old_Sycamore_Dungeon_Level_01/Water/water2
+      10 cells  underside -3.329..-1.089 m  MeshRenderer  0:Default  inactive object  GameObjects/ChamberOfTorment(4)/mite_bridge_open
+       9 cells  underside -1.766..0.271 m  MeshRenderer  12:Navmesh Ignore  inactive object  GameObjects/AbandonedMine(9)/ObjectBrake/Old_Sycamore_Dungeon_wall_01_damaged
+       8 cells  underside -0.692..-0.651 m  MeshRenderer  0:Default  component disabled  NavMeshCut/Cube (125)
+       6 cells  underside -3.01..-0.867 m  BoxCollider  8:Ground  inactive object  GameObjects/ChamberOfTorment(4)/BridgeDown/Cube
+       6 cells  underside -0.264..0.0 m  MeshRenderer  0:Default  inactive object  Old_Sycamore_Dungeon_Level_01/interior_details/wall_dark
+       5 cells  underside 9.751..9.752 m  MeshRenderer  0:Default  inactive object  Old_Sycamore_Dungeon_Level_01/Water/water3  (flat)
+       5 cells  underside -0.45..-0.123 m  MeshRenderer  0:Default  inactive object  Old_Sycamore_Dungeon_Level_01/Water/water5
+       4 cells  underside -0.937..-0.81 m  MeshRenderer  0:Default  inactive object  Old_Sycamore_Dungeon_Level_01/polySurface1292/Entrance1_blackBack
+       4 cells  underside -0.166..-0.039 m  MeshRenderer  0:Default  inactive object  maya_sceneClipBoard_polySurface492/polySurface1035/polySurface1048/polySurface1057/polySurface1078/Entrance1_black
+       3 cells  underside -0.411..-0.393 m  MeshRenderer  0:Default  inactive object  PlayerBlocker/ChamberBlocker
+       2 cells  underside 0.127..0.184 m  MeshRenderer  0:Default  inactive object  [dynamic objects]/CR3_MiteFighterMeleeLevel3[MiteMelee_1]/WeaponPivot/mite_knife
+       2 cells  underside -0.127..-0.127 m  MeshRenderer  0:Default  inactive object  Old_Sycamore_Dungeon_Level_01/fireplace_bigRNgroup/fireplace_big:fireplace_big_stones1
+       1 cells  underside 0.739..0.739 m  CapsuleCollider  17:ClothCollider  inactive object  Pregen_Human_Paladin_M(Clone).animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+       1 cells  underside 0.843..0.843 m  CapsuleCollider  17:ClothCollider  inactive object  Position/Pelvis/Spine_1/Spine_2/Spine_3/ClothCollider (1) torso
+       1 cells  underside 1.101..1.101 m  SphereCollider  17:ClothCollider  inactive object  Spine_1/Spine_2/Spine_3/L_Clavicle/L_Up_arm/ClothCollider (1) LS
+       1 cells  underside -0.064..-0.064 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/L_Pre_Up_Leg/L_Up_leg/L_leg/L_foot/ClothCollider (1) LF
+       1 cells  underside -0.508..-0.508 m  BoxCollider  0:Default  inactive object  CameraRig/Cube
+       1 cells  underside -0.121..-0.121 m  MeshCollider  0:Default  inactive object  GameObjects/AbandonedMine(9)/trolley (5)/wagon_full/fisher_house_wagon
+       1 cells  underside 0.362..0.362 m  MeshRenderer  0:Default  inactive object  [dynamic objects]/KoboldHunterMelee[KoboldHunterMelee_3]/WeaponPivot/OH_SwordShortBandits
+       1 cells  underside 0.362..0.362 m  MeshRenderer  0:Default  inactive object  [dynamic objects]/KoboldHunterMelee[KoboldHunterMelee_2]/WeaponPivot/OH_SwordShortBandits
+       1 cells  underside 0.383..0.383 m  MeshRenderer  0:Default  inactive object  [dynamic objects]/KoboldHerald[KoboldHunterMelee_1_herald]/WeaponPivot/OH_SwordShortBandits
+       1 cells  underside 0.343..0.343 m  MeshRenderer  0:Default  component disabled  [dynamic objects]/KoboldHunterMelee[KoboldHunterMelee_2]/WeaponPivot/OH_SwordShortBandits
+       1 cells  underside 0.317..0.317 m  MeshRenderer  0:Default  component disabled  [dynamic objects]/KoboldHunterMelee[KoboldHunterMelee_1]/WeaponPivot/OH_SwordShortBandits
+  unit or creature: 334 objects
+== OldSycamoreDungeon_SecondLevel: 1062 dormant colliders, 591 dormant renderers, 1219 measured, 426 over sampled columns; unmeasured kinds {'LineRenderer': 3, 'MeshRenderer': 3, 'ParticleSystemRenderer': 417, 'SpriteRenderer': 11}; Ceiling markers 0
+  lighting-setup surface: 30 objects
+      28 cells  underside 7.955..8.871 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (35)
+      27 cells  underside 7.863..8.706 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (30)
+      23 cells  underside 7.893..8.754 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (29)
+      23 cells  underside 8.075..8.876 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (28)
+      22 cells  underside 8.196..8.815 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (27)
+      20 cells  underside 6.843..8.896 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (51)
+      19 cells  underside 7.925..8.821 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (34)
+      18 cells  underside 8.288..8.765 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (26)
+      18 cells  underside 8.466..8.711 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (38)
+      16 cells  underside 8.303..8.781 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (33)
+      16 cells  underside 7.469..8.825 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (52)
+      15 cells  underside 7.813..8.648 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (31)
+      14 cells  underside 8.3..8.622 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (32)
+      14 cells  underside 7.677..8.926 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (50)
+      14 cells  underside 8.252..8.891 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (36)
+      14 cells  underside 8.556..8.726 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (37)
+      12 cells  underside 7.981..8.661 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (39)
+      12 cells  underside 8.248..8.607 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (40)
+       9 cells  underside 8.501..8.746 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (45)
+       9 cells  underside 8.434..8.608 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (42)
+       8 cells  underside 8.451..8.693 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (44)
+       8 cells  underside 8.275..8.598 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (41)
+       8 cells  underside 8.439..8.621 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (43)
+       7 cells  underside 6.658..8.946 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (49)
+       7 cells  underside 6.678..8.81 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (48)
+  camera helper (layer 4): 1 objects
+  decal or selection volume (layer 16): 17 objects
+  interactive object (layer 10): 141 objects
+  other scene geometry: 85 objects
+     102 cells  underside -0.557..0.916 m  MeshRenderer  0:Default  inactive object  Old_Sycamore_Dungeon_Level_02/water
+      30 cells  underside 0.366..1.864 m  MeshCollider  0:Default  component disabled  WaterPlane1 (1)  (flat)
+       3 cells  underside 0.967..1.174 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle/Ragdoll_R_Up_arm/Ragdoll_R_ForeArm/Ragdoll_R_Hand
+       3 cells  underside 1.054..1.26 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle/Ragdoll_R_Up_arm/Ragdoll_R_ForeArm
+       2 cells  underside 1.266..1.473 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle
+       2 cells  underside 0.7..0.907 m  CapsuleCollider  17:ClothCollider  inactive object  SkeletonChainshirt.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+       2 cells  underside 1.064..1.27 m  SphereCollider  17:ClothCollider  inactive object  Spine_1/Spine_2/Spine_3/R_Clavicle/R_Up_arm/ClothCollider (1) RS
+       1 cells  underside 1.297..1.297 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle
+       1 cells  underside 1.531..1.531 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_Neck/Ragdoll_Head
+       1 cells  underside 1.495..1.495 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_Neck
+       1 cells  underside 0.998..0.998 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle/Ragdoll_L_Up_arm/Ragdoll_L_ForeArm/Ragdoll_L_Hand
+       1 cells  underside 1.085..1.085 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle/Ragdoll_L_Up_arm/Ragdoll_L_ForeArm
+       1 cells  underside 1.178..1.178 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle/Ragdoll_L_Up_arm
+       1 cells  underside 1.297..1.297 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle
+       1 cells  underside 1.222..1.222 m  CapsuleCollider  29:WeaponCollider  inactive object  Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3
+       1 cells  underside 1.106..1.106 m  CapsuleCollider  29:WeaponCollider  inactive object  Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2
+       1 cells  underside 0.966..0.966 m  CapsuleCollider  29:WeaponCollider  inactive object  UMA_Male_Rig/Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1
+       1 cells  underside 0.048..0.048 m  CapsuleCollider  29:WeaponCollider  inactive object  Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_L_Pre_Up_Leg/Ragdoll_L_Up_leg/Ragdoll_L_leg
+       1 cells  underside 0.493..0.493 m  CapsuleCollider  29:WeaponCollider  inactive object  Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_L_Pre_Up_Leg/Ragdoll_L_Up_leg
+       1 cells  underside 0.854..0.854 m  CapsuleCollider  29:WeaponCollider  inactive object  SkeletonBreastplate.animator/UMA_Male_Rig/Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis
+       1 cells  underside 0.76..0.76 m  CapsuleCollider  17:ClothCollider  inactive object  SkeletonBreastplate.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+       1 cells  underside 0.867..0.867 m  CapsuleCollider  17:ClothCollider  inactive object  Position/Pelvis/Spine_1/Spine_2/Spine_3/ClothCollider (1) torso
+       1 cells  underside 1.117..1.117 m  SphereCollider  17:ClothCollider  inactive object  Spine_1/Spine_2/Spine_3/L_Clavicle/L_Up_arm/ClothCollider (1) LS
+       1 cells  underside -0.018..-0.018 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/R_Pre_Up_Leg/R_Up_leg/R_leg/R_foot/ClothCollider (1) RF
+       1 cells  underside -0.021..-0.021 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/L_Pre_Up_Leg/L_Up_leg/L_leg/L_foot/ClothCollider (1) LF
+  unit or creature: 152 objects
+== OldSycamoreOutdoor: 2214 dormant colliders, 803 dormant renderers, 2487 measured, 605 over sampled columns; unmeasured kinds {'LineRenderer': 4, 'MeshRenderer': 8, 'ParticleSystemRenderer': 507, 'SpriteRenderer': 11}; Ceiling markers 0
+  camera helper (layer 4): 1 objects
+  decal or selection volume (layer 16): 32 objects
+  interactive object (layer 10): 240 objects
+  other scene geometry: 67 objects
+      10 cells  underside 0.3..0.871 m  MeshCollider  0:Default  inactive object  PREFAB_Old_Sycamore/water  (flat)
+      10 cells  underside 0.3..0.871 m  MeshRenderer  0:Default  inactive object  PREFAB_Old_Sycamore/water  (flat)
+       1 cells  underside 1.0..1.0 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle/Ragdoll_R_Up_arm/Ragdoll_R_ForeArm/Ragdoll_R_Hand
+       1 cells  underside 1.066..1.066 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle/Ragdoll_R_Up_arm/Ragdoll_R_ForeArm
+       1 cells  underside 1.163..1.163 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle/Ragdoll_R_Up_arm
+       1 cells  underside 1.269..1.269 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle
+       1 cells  underside 1.465..1.465 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_Neck/Ragdoll_Head
+       1 cells  underside 1.412..1.412 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_Neck
+       1 cells  underside 1.075..1.075 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle/Ragdoll_L_Up_arm/Ragdoll_L_ForeArm
+       1 cells  underside 1.179..1.179 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle/Ragdoll_L_Up_arm
+       1 cells  underside 1.267..1.267 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle
+       1 cells  underside 1.199..1.199 m  CapsuleCollider  29:WeaponCollider  inactive object  Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3
+       1 cells  underside 1.109..1.109 m  CapsuleCollider  29:WeaponCollider  inactive object  Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2
+       1 cells  underside 1.019..1.019 m  CapsuleCollider  29:WeaponCollider  inactive object  UMA_Male_Rig/Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1
+       1 cells  underside 0.096..0.096 m  CapsuleCollider  29:WeaponCollider  inactive object  Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_R_Pre_Up_Leg/Ragdoll_R_Up_leg/Ragdoll_R_leg
+       1 cells  underside 0.53..0.53 m  CapsuleCollider  29:WeaponCollider  inactive object  Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_R_Pre_Up_Leg/Ragdoll_R_Up_leg
+       1 cells  underside 0.092..0.092 m  CapsuleCollider  29:WeaponCollider  inactive object  Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_L_Pre_Up_Leg/Ragdoll_L_Up_leg/Ragdoll_L_leg
+       1 cells  underside 0.512..0.512 m  CapsuleCollider  29:WeaponCollider  inactive object  Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_L_Pre_Up_Leg/Ragdoll_L_Up_leg
+       1 cells  underside 0.844..0.844 m  CapsuleCollider  29:WeaponCollider  inactive object  CharGen_Doll_Female(Clone).animator/UMA_Male_Rig/Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis
+       1 cells  underside 0.244..0.244 m  CapsuleCollider  17:ClothCollider  inactive object  CharGen_Doll_Female(Clone).animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+       1 cells  underside 0.816..0.816 m  CapsuleCollider  17:ClothCollider  inactive object  Global/Position/Pelvis/Spine_1/Spine_2/ClothCollider (1) torso
+       1 cells  underside 1.157..1.157 m  SphereCollider  17:ClothCollider  inactive object  Spine_1/Spine_2/Spine_3/R_Clavicle/R_Up_arm/ClothCollider (1) RS
+       1 cells  underside 1.169..1.169 m  SphereCollider  17:ClothCollider  inactive object  Spine_1/Spine_2/Spine_3/L_Clavicle/L_Up_arm/ClothCollider (1) LS
+       1 cells  underside -0.106..-0.106 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/R_Pre_Up_Leg/R_Up_leg/R_leg/R_foot/ClothCollider (1) RF
+       1 cells  underside -0.111..-0.111 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/L_Pre_Up_Leg/L_Up_leg/L_leg/L_foot/ClothCollider (1) LF
+  unit or creature: 265 objects
+== OlegsTradingPost: 62 dormant colliders, 933 dormant renderers, 468 measured, 191 over sampled columns; unmeasured kinds {'CharacterController': 2, 'LineRenderer': 3, 'ParticleSystemRenderer': 511, 'SpriteRenderer': 11}; Ceiling markers 0
+  lighting-setup surface: 23 objects
+      42 cells  underside 2.683..3.285 m  MeshRenderer  8:Ground  inactive object  LightStatic/Ceiling (1)
+      38 cells  underside 3.277..3.277 m  MeshCollider  8:Ground  inactive object  LightStatic/pasted__room1 (1)  (flat)
+      38 cells  underside 3.277..3.277 m  MeshRenderer  8:Ground  inactive object  LightStatic/pasted__room1 (1)  (flat)
+      16 cells  underside 0.38..0.461 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/TaldorTowerFW_Smoke00  (flat)
+       6 cells  underside -1.576..-1.476 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeLight00_Small (4)/Billboard_LockAxis/Ray
+       6 cells  underside -1.191..-1.191 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeFog01_Half (2)/Billboard_LockAxis/Mesh
+       5 cells  underside -2.313..-2.235 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeLight00_Small (4)/Billboard_LockAxis/Ray
+       5 cells  underside -2.302..-2.224 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeLight00_Small (4)/Billboard_LockAxis/Ray
+       5 cells  underside -1.303..-1.303 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeFog01_Half (4)/Billboard_LockAxis/Mesh
+       4 cells  underside -1.587..-1.51 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeLight00_Small (4)/Billboard_LockAxis/Ray
+       4 cells  underside -1.952..-1.952 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeLight00_Small (1)/Billboard_LockAxis/Ray
+       4 cells  underside -1.781..-1.781 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeFog01_Half (1)/Billboard_LockAxis/Mesh
+       4 cells  underside -2.086..-2.085 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeFog01_Half/Billboard_LockAxis/Mesh
+       4 cells  underside -1.432..-1.432 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeFog01_Half (7)/Billboard_LockAxis/Mesh
+       3 cells  underside -2.489..-2.489 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeLight00_Small (1)/Billboard_LockAxis/Ray
+       3 cells  underside -1.893..-1.893 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeLight00_Small (1)/Billboard_LockAxis/Ray
+       3 cells  underside -0.889..-0.889 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeLight00_Small (5)/Billboard_LockAxis/Ray
+       3 cells  underside -1.466..-1.384 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeLight00_Small (5)/Billboard_LockAxis/Ray
+       3 cells  underside -0.666..-0.666 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeLight00_Small (5)/Billboard_LockAxis/Ray
+       3 cells  underside -2.548..-2.548 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeLight00_Small (1)/Billboard_LockAxis/Ray
+       3 cells  underside -1.608..-1.608 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeLight00_Small (5)/Billboard_LockAxis/Ray
+       3 cells  underside -1.639..-1.639 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeFog01_Half (3)/Billboard_LockAxis/Mesh
+       1 cells  underside -1.296..-1.296 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/VolumeFog01_Half (5)/Billboard_LockAxis/Mesh
+  camera helper (layer 4): 4 objects
+  decal or selection volume (layer 16): 11 objects
+  interactive object (layer 10): 2 objects
+  other scene geometry: 151 objects
+      21 cells  underside -3.101..0.068 m  MeshRenderer  8:Ground  component disabled  corner_tower_collider/Cube
+      19 cells  underside -3.129..-0.086 m  MeshRenderer  8:Ground  component disabled  corner_tower_collider (3)/Plane
+      19 cells  underside -2.893..-0.044 m  MeshRenderer  8:Ground  component disabled  corner_tower_collider (1)/Cube
+      17 cells  underside -2.858..-0.355 m  MeshRenderer  8:Ground  component disabled  corner_tower_collider (1)/Plane
+      14 cells  underside -2.953..-0.383 m  MeshRenderer  8:Ground  component disabled  corner_tower_collider (2)/Plane
+      13 cells  underside -3.12..-0.3 m  MeshRenderer  8:Ground  component disabled  corner_tower_collider/Plane
+      10 cells  underside -3.178..-0.135 m  MeshRenderer  8:Ground  component disabled  corner_tower_collider (3)/Cube
+      10 cells  underside -2.999..-0.324 m  MeshRenderer  8:Ground  component disabled  corner_tower_collider (2)/Cube
+       9 cells  underside -0.59..-0.024 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 300_1
+       9 cells  underside -0.98..0.025 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 301_1
+       6 cells  underside -0.948..-0.882 m  MeshRenderer  0:Default  inactive object  PREFAB_oleg_trading_post (1)/wooden_fort_melting_pitRNgroup/wooden_fort_melting_pit:wooden_fort_melting_pit
+       5 cells  underside -0.207..-0.038 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 167_1
+       5 cells  underside -0.102..-0.03 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 335_1
+       5 cells  underside -0.074..-0.028 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 115_1
+       5 cells  underside -0.12..-0.001 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 6/plains_grass_small_08 patch 159_1
+       5 cells  underside -0.112..0.0 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 293_1
+       5 cells  underside -0.152..-0.05 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 313_1
+       4 cells  underside -0.125..-0.032 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 123_1
+       4 cells  underside -0.013..0.033 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 383_1
+       4 cells  underside -0.089..-0.025 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 171_1
+       4 cells  underside -0.015..0.082 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 387_2
+       4 cells  underside -0.092..-0.009 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 321_1
+       4 cells  underside -0.287..0.036 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 423_1
+       4 cells  underside -0.072..-0.001 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 211_2
+       4 cells  underside -0.183..-0.037 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 386_1
+== OlegsTradingPostFW: 329 dormant colliders, 514 dormant renderers, 403 measured, 201 over sampled columns; unmeasured kinds {'LineRenderer': 3, 'ParticleSystemRenderer': 426, 'SpriteRenderer': 11}; Ceiling markers 0
+  camera helper (layer 4): 4 objects
+  decal or selection volume (layer 16): 23 objects
+  interactive object (layer 10): 28 objects
+  other scene geometry: 111 objects
+      12 cells  underside -2.772..-0.057 m  MeshRenderer  8:Ground  component disabled  corner_tower_collider (1)/Cube
+       9 cells  underside -3.162..-0.096 m  MeshRenderer  8:Ground  component disabled  corner_tower_collider (3)/Plane
+       7 cells  underside -2.737..-0.526 m  MeshRenderer  8:Ground  component disabled  corner_tower_collider (1)/Plane
+       6 cells  underside -2.723..-0.559 m  MeshRenderer  8:Ground  component disabled  corner_tower_collider (2)/Plane
+       5 cells  underside -2.769..-0.232 m  MeshRenderer  8:Ground  component disabled  corner_tower_collider (2)/Cube
+       3 cells  underside -0.588..-0.444 m  BoxCollider  0:Default  inactive object  CameraRig/Cube
+       3 cells  underside -0.588..-0.444 m  MeshRenderer  0:Default  inactive object  CameraRig/Cube
+       2 cells  underside 1.078..1.087 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle/Ragdoll_L_Up_arm/Ragdoll_L_ForeArm
+       2 cells  underside 1.171..1.18 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle/Ragdoll_L_Up_arm
+       2 cells  underside 1.29..1.299 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle
+       2 cells  underside 1.215..1.224 m  CapsuleCollider  29:WeaponCollider  inactive object  Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3
+       2 cells  underside 1.099..1.108 m  CapsuleCollider  29:WeaponCollider  inactive object  Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2
+       2 cells  underside 0.959..0.968 m  CapsuleCollider  29:WeaponCollider  inactive object  UMA_Male_Rig/Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1
+       2 cells  underside 0.041..0.051 m  CapsuleCollider  29:WeaponCollider  inactive object  Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_L_Pre_Up_Leg/Ragdoll_L_Up_leg/Ragdoll_L_leg
+       2 cells  underside 0.486..0.495 m  CapsuleCollider  29:WeaponCollider  inactive object  Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_L_Pre_Up_Leg/Ragdoll_L_Up_leg
+       2 cells  underside 0.847..0.857 m  CapsuleCollider  29:WeaponCollider  inactive object  Capital_Guard.animator/UMA_Male_Rig/Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis
+       2 cells  underside 0.752..0.762 m  CapsuleCollider  17:ClothCollider  inactive object  Capital_Guard.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+       2 cells  underside 0.86..0.87 m  CapsuleCollider  17:ClothCollider  inactive object  Position/Pelvis/Spine_1/Spine_2/Spine_3/ClothCollider (1) torso
+       2 cells  underside 1.111..1.12 m  SphereCollider  17:ClothCollider  inactive object  Spine_1/Spine_2/Spine_3/L_Clavicle/L_Up_arm/ClothCollider (1) LS
+       2 cells  underside -0.028..-0.018 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/L_Pre_Up_Leg/L_Up_leg/L_leg/L_foot/ClothCollider (1) LF
+       2 cells  underside 1.141..1.17 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle/Ragdoll_L_Up_arm
+       2 cells  underside 1.26..1.289 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle
+       2 cells  underside 0.011..0.04 m  CapsuleCollider  29:WeaponCollider  inactive object  Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_L_Pre_Up_Leg/Ragdoll_L_Up_leg/Ragdoll_L_leg
+       2 cells  underside 0.456..0.485 m  CapsuleCollider  29:WeaponCollider  inactive object  Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_L_Pre_Up_Leg/Ragdoll_L_Up_leg
+       2 cells  underside 0.721..0.75 m  CapsuleCollider  17:ClothCollider  inactive object  Capital_Guard.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+  unit or creature: 35 objects
+== SpiderCave: 561 dormant colliders, 585 dormant renderers, 679 measured, 194 over sampled columns; unmeasured kinds {'LineRenderer': 4, 'ParticleSystemRenderer': 452, 'SpriteRenderer': 11}; Ceiling markers 0
+  decal or selection volume (layer 16): 25 objects
+  interactive object (layer 10): 51 objects
+  other scene geometry: 3 objects
+       1 cells  underside -0.5..-0.5 m  BoxCollider  0:Default  inactive object  CameraRig/Cube
+       1 cells  underside 0.892..0.892 m  MeshRenderer  0:Default  inactive object  R_Clavicle/R_Up_arm/R_ForeArm/R_Hand/R_WeaponBone/R_WeaponMarker
+       1 cells  underside -0.5..-0.5 m  MeshRenderer  0:Default  inactive object  CameraRig/Cube
+  unit or creature: 115 objects
+== StagLordFort: 2314 dormant colliders, 1399 dormant renderers, 3249 measured, 814 over sampled columns; unmeasured kinds {'LineRenderer': 5, 'MeshRenderer': 4, 'ParticleSystemRenderer': 444, 'SpriteRenderer': 11}; Ceiling markers 0
+  lighting-setup surface: 1 objects
+      90 cells  underside 3.285..4.363 m  MeshRenderer  8:Ground  inactive object  LightStatic/Ceiling
+  camera helper (layer 4): 1 objects
+  decal or selection volume (layer 16): 22 objects
+  interactive object (layer 10): 148 objects
+  other scene geometry: 543 objects
+     112 cells  underside -41.37..-35.094 m  MeshCollider  0:Default  component disabled  FOW_BorderObjects/middle_rock3RNgroup (5)/middle_rock3:middle_rock3 (5)
+      74 cells  underside -16.203..-10.692 m  MeshCollider  0:Default  inactive object  PREFAB_StagLord_Fort/black_border1
+      74 cells  underside -16.203..-10.692 m  MeshRenderer  0:Default  inactive object  PREFAB_StagLord_Fort/black_border1
+      30 cells  underside -33.927..-22.181 m  MeshCollider  0:Default  component disabled  FOW_BorderObjects/middle_rock3RNgroup (5)/middle_rock3:middle_rock3
+       7 cells  underside -17.673..-17.673 m  MeshCollider  0:Default  component disabled  FOW_BorderObjects/middle_rock3RNgroup (4)/middle_rock3:middle_rock3
+       5 cells  underside -0.045..-0.015 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 1/hills_grass_small_02 patch 673_1
+       4 cells  underside -0.126..-0.04 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 1/hills_grass_small_02 patch 970_1
+       4 cells  underside -0.303..0.005 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/hills_grass_small_01 patch 1133_1
+       4 cells  underside -0.055..0.011 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/hills_grass_small_01 patch 1235_1
+       3 cells  underside 0.579..0.798 m  CapsuleCollider  17:ClothCollider  inactive object  Character.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+       3 cells  underside 0.663..0.883 m  CapsuleCollider  17:ClothCollider  inactive object  Position/Pelvis/Spine_1/Spine_2/Spine_3/ClothCollider (1) torso
+       3 cells  underside -0.124..0.096 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/L_Pre_Up_Leg/L_Up_leg/L_leg/L_foot/ClothCollider (1) LF
+       3 cells  underside -0.277..-0.178 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/hills_grass_small_01 patch 1454_1
+       3 cells  underside -0.165..-0.04 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/hills_grass_small_01 patch 1134_1
+       3 cells  underside -0.205..-0.112 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 3/hills_grass_small_05 patch 1153_1
+       3 cells  underside -0.045..-0.029 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/hills_grass_small_01 patch 1124_1
+       3 cells  underside -0.365..-0.058 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 3/hills_grass_small_05 patch 1133_1
+       3 cells  underside 0.009..0.066 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/hills_grass_small_01 patch 970_1
+       3 cells  underside -0.264..-0.045 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 1/hills_grass_small_02 patch 1454_1
+       3 cells  underside -0.218..0.001 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 3/hills_grass_small_05 patch 1454_1
+       3 cells  underside -0.93..-0.254 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/hills_grass_small_01 patch 828_1
+       3 cells  underside -0.453..0.013 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/hills_grass_small_01 patch 998_1
+       3 cells  underside -2.745..-0.212 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/hills_grass_small_01 patch 940_1
+       2 cells  underside 1.194..1.414 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle
+       2 cells  underside 1.075..1.195 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle/Ragdoll_L_Up_arm
+  unit or creature: 99 objects
+== VordakaiTombLevel1: 1910 dormant colliders, 2074 dormant renderers, 3480 measured, 1176 over sampled columns; unmeasured kinds {'LineRenderer': 3, 'MeshCollider': 15, 'MeshRenderer': 46, 'ParticleSystemRenderer': 429, 'SpriteRenderer': 11}; Ceiling markers 0
+  lighting-setup surface: 944 objects
+    1513 cells  underside -15.26..-1.88 m  MeshCollider  0:Default  inactive object  LightFakeRooms/Room1/black_plane
+    1513 cells  underside -15.26..-1.88 m  MeshRenderer  0:Default  inactive object  LightFakeRooms/Room1/black_plane
+      90 cells  underside -4.909..2.475 m  MeshCollider  0:Default  inactive object  LightFakeRooms/Room3/caves/cave_wall
+      90 cells  underside -4.909..2.475 m  MeshRenderer  0:Default  inactive object  LightFakeRooms/Room3/caves/cave_wall
+      80 cells  underside -0.684..-0.077 m  MeshCollider  8:Ground  inactive object  LightFakeRooms/Room14/Floors/Floor_048
+      80 cells  underside -0.684..-0.077 m  MeshRenderer  8:Ground  inactive object  LightFakeRooms/Room14/Floors/Floor_048
+      63 cells  underside -0.32..0.01 m  MeshCollider  0:Default  inactive object  LightFakeRooms/Room10/Walls/wall_0shoort
+      63 cells  underside -0.32..0.01 m  MeshRenderer  0:Default  inactive object  LightFakeRooms/Room10/Walls/wall_0shoort
+      59 cells  underside -4.475..2.475 m  MeshCollider  8:Ground  inactive object  LightFakeRooms/Room3/caves/floor_cave
+      59 cells  underside -4.475..2.475 m  MeshRenderer  8:Ground  inactive object  LightFakeRooms/Room3/caves/floor_cave
+      46 cells  underside -0.602..0.105 m  MeshCollider  0:Default  inactive object  LightFakeRooms/Room15/caves/cave_wall3462
+      46 cells  underside -0.602..0.105 m  MeshRenderer  0:Default  inactive object  LightFakeRooms/Room15/caves/cave_wall3462
+      45 cells  underside -0.583..-0.112 m  MeshCollider  8:Ground  inactive object  LightFakeRooms/Room15/caves/floor_cave3462
+      45 cells  underside -0.583..-0.112 m  MeshRenderer  8:Ground  inactive object  LightFakeRooms/Room15/caves/floor_cave3462
+      33 cells  underside -0.072..0.009 m  MeshCollider  8:Ground  inactive object  LightFakeRooms/Room9/Floors/Floor_033
+      33 cells  underside -0.072..0.009 m  MeshRenderer  8:Ground  inactive object  LightFakeRooms/Room9/Floors/Floor_033
+      15 cells  underside -3.658..-1.263 m  MeshCollider  8:Ground  inactive object  LightFakeRooms/Room7/Stairs/stairs_01RNgroup30/stairs_01:stairs_01 7
+      15 cells  underside -0.076..-0.036 m  MeshCollider  8:Ground  inactive object  LightFakeRooms/Room6/Floors/Floor_019
+      15 cells  underside -3.658..-1.263 m  MeshRenderer  8:Ground  inactive object  LightFakeRooms/Room7/Stairs/stairs_01RNgroup30/stairs_01:stairs_01 7
+      15 cells  underside -0.076..-0.036 m  MeshRenderer  8:Ground  inactive object  LightFakeRooms/Room6/Floors/Floor_019
+      14 cells  underside -3.431..-1.097 m  MeshCollider  8:Ground  inactive object  LightFakeRooms/Room9/Stairs/stairs_01RNgroup10/stairs_01:stairs_01 4
+      14 cells  underside -3.431..-1.097 m  MeshRenderer  8:Ground  inactive object  LightFakeRooms/Room9/Stairs/stairs_01RNgroup10/stairs_01:stairs_01 4
+      13 cells  underside -0.041..-0.041 m  MeshCollider  0:Default  inactive object  LightFakeRooms/Room4/arc_01RNgroup8/arc_01:arc_08 13
+      13 cells  underside -0.041..-0.041 m  MeshCollider  0:Default  inactive object  LightFakeRooms/Room5/arc_01RNgroup8/arc_01:arc_08 13
+      13 cells  underside -0.041..-0.041 m  MeshCollider  0:Default  inactive object  LightFakeRooms/Room6/arc_01RNgroup8/arc_01:arc_08 13
+  decal or selection volume (layer 16): 15 objects
+  interactive object (layer 10): 87 objects
+  other scene geometry: 91 objects
+    1513 cells  underside -15.26..-1.88 m  MeshCollider  0:Default  component disabled  vordakai_tomb_level_01/black_plane
+       4 cells  underside -0.006..-0.006 m  MeshCollider  0:Default  inactive object  vordakai_tomb_level_01/box_04_openRNgroup/box_04_open:box_04_open
+       4 cells  underside -0.006..-0.006 m  MeshRenderer  0:Default  inactive object  vordakai_tomb_level_01/box_04_openRNgroup/box_04_open:box_04_open
+       2 cells  underside 1.076..1.076 m  CapsuleCollider  17:ClothCollider  inactive object  [dynamic objects]/CR12_DreadZombieCyclopCleric[ZombiePriest2]/Cyclope_body_RIG/Position/LowerTorso/colider
+       2 cells  underside 0.457..0.457 m  CapsuleCollider  17:ClothCollider  inactive object  CR12_DreadZombieCyclopCleric[ZombiePriest1]/Cyclope_body_RIG/Position/LowerTorso/R_Leg0_Upper/colider (2)
+       2 cells  underside 1.506..1.506 m  CapsuleCollider  17:ClothCollider  inactive object  [dynamic objects]/CR14_DreadZombieCyclopGreat[ZombieCyclopes2]/Cyclope_body_RIG/Position/LowerTorso/colider
+       2 cells  underside 0.64..0.64 m  CapsuleCollider  17:ClothCollider  inactive object  CR14_DreadZombieCyclopGreat[ZombieCyclopes2]/Cyclope_body_RIG/Position/LowerTorso/R_Leg0_Upper/colider (2)
+       2 cells  underside 0.603..0.603 m  CapsuleCollider  17:ClothCollider  inactive object  CR14_DreadZombieCyclopGreat[ZombieCyclopes2]/Cyclope_body_RIG/Position/LowerTorso/L_Leg0_Upper/colider (1)
+       2 cells  underside 0.457..0.457 m  CapsuleCollider  17:ClothCollider  inactive object  CR12_DreadZombieCyclopCleric[ZombiePriest1]/Cyclope_body_RIG/Position/LowerTorso/R_Leg0_Upper/colider (2)
+       2 cells  underside 0.995..1.076 m  CapsuleCollider  17:ClothCollider  inactive object  [dynamic objects]/CR11_DreadZombieCyclopFighter[ZombieCyclopes2]/Cyclope_body_RIG/Position/LowerTorso/colider
+       2 cells  underside 0.376..0.457 m  CapsuleCollider  17:ClothCollider  inactive object  CR11_DreadZombieCyclopFighter[ZombieCyclopes2]/Cyclope_body_RIG/Position/LowerTorso/R_Leg0_Upper/colider (2)
+       2 cells  underside -0.5..-0.5 m  BoxCollider  0:Default  inactive object  CameraRig/Cube
+       2 cells  underside 1.249..1.249 m  MeshCollider  0:Default  inactive object  vordakai_tomb_level_01/lamp_02RNgroup9/lamp_02:lamp_02 7
+       2 cells  underside 0.527..0.527 m  MeshRenderer  0:Default  inactive object  [dynamic objects]/CR11_DreadZombieCyclopFighter[ZombieCyclopes3]/WeaponPivot/cyclop_zombie_weapon
+       2 cells  underside 0.596..0.806 m  MeshRenderer  0:Default  inactive object  [dynamic objects]/CR14_DreadZombieCyclopGreat[ZombieCyclopes2]/WeaponPivot/TH_GreatswordBarbarian
+       2 cells  underside 0.768..0.806 m  MeshRenderer  0:Default  inactive object  [dynamic objects]/CR14_DreadZombieCyclopGreat[ZombieCyclopes1]/WeaponPivot/TH_GreatswordBarbarian
+       2 cells  underside 0.446..0.527 m  MeshRenderer  0:Default  inactive object  [dynamic objects]/CR11_DreadZombieCyclopFighter[ZombieCyclopes2]/WeaponPivot/cyclop_zombie_weapon
+       2 cells  underside 0.164..0.197 m  MeshRenderer  0:Default  component disabled  [dynamic objects]/CR11_DreadZombieCyclopFighter[ZombieCyclopes]/WeaponPivot/cyclop_zombie_weapon
+       2 cells  underside 0.855..0.855 m  MeshRenderer  0:Default  inactive object  R_Clavicle/R_Up_arm/R_ForeArm/R_Hand/R_WeaponBone/R_WeaponMarker
+       2 cells  underside -0.5..-0.5 m  MeshRenderer  0:Default  inactive object  CameraRig/Cube
+       2 cells  underside 1.249..1.249 m  MeshRenderer  0:Default  inactive object  vordakai_tomb_level_01/lamp_02RNgroup9/lamp_02:lamp_02 7
+       1 cells  underside 1.076..1.076 m  CapsuleCollider  17:ClothCollider  inactive object  [dynamic objects]/CR11_DreadZombieCyclopFighter[ZombieCyclopes3]/Cyclope_body_RIG/Position/LowerTorso/colider
+       1 cells  underside 0.457..0.457 m  CapsuleCollider  17:ClothCollider  inactive object  CR11_DreadZombieCyclopFighter[ZombieCyclopes3]/Cyclope_body_RIG/Position/LowerTorso/R_Leg0_Upper/colider (2)
+       1 cells  underside 0.431..0.431 m  CapsuleCollider  17:ClothCollider  inactive object  CR11_DreadZombieCyclopFighter[ZombieCyclopes3]/Cyclope_body_RIG/Position/LowerTorso/L_Leg0_Upper/colider (1)
+       1 cells  underside 0.457..0.457 m  CapsuleCollider  17:ClothCollider  inactive object  CR12_DreadZombieCyclopCleric[ZombiePriest2]/Cyclope_body_RIG/Position/LowerTorso/R_Leg0_Upper/colider (2)
+  unit or creature: 39 objects
+== VordakaiTombLevel2: 2651 dormant colliders, 833 dormant renderers, 2937 measured, 646 over sampled columns; unmeasured kinds {'LineRenderer': 3, 'MeshRenderer': 10, 'ParticleSystemRenderer': 523, 'SpriteRenderer': 11}; Ceiling markers 0
+  lighting-setup surface: 24 objects
+     165 cells  underside 3.643..4.807 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomEleven  (flat)
+     145 cells  underside 8.374..9.334 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomSix  (flat)
+     131 cells  underside 5.034..8.921 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomThree  (flat)
+     121 cells  underside 5.836..6.224 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomNine  (flat)
+     101 cells  underside 7.929..9.374 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomSeven  (flat)
+      95 cells  underside 5.817..6.231 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomThree (1)  (flat)
+      90 cells  underside 2.789..5.955 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomFour  (flat)
+      88 cells  underside 5.105..6.37 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomTen  (flat)
+      73 cells  underside 5.656..6.041 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomFive 3  (flat)
+      58 cells  underside 5.368..6.066 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomEight  (flat)
+      57 cells  underside 5.803..11.935 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomSix 2  (flat)
+      56 cells  underside 5.783..6.041 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomFive 2  (flat)
+      52 cells  underside 4.688..5.084 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomTwelve  (flat)
+      50 cells  underside 5.249..6.184 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomTen 2  (flat)
+      46 cells  underside 5.93..6.009 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomTwo (2)  (flat)
+      45 cells  underside 5.997..6.184 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomTen 3  (flat)
+      40 cells  underside 4.268..4.76 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomEleven 2  (flat)
+      37 cells  underside 5.918..6.038 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomOne  (flat)
+      20 cells  underside 5.857..6.066 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomEight 2  (flat)
+      20 cells  underside 4.208..6.127 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomTen 4  (flat)
+      17 cells  underside 6.041..6.041 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomFive  (flat)
+      13 cells  underside 6.186..6.186 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomTwelve 3  (flat)
+      12 cells  underside 4.268..4.76 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomEleven 3  (flat)
+      10 cells  underside 4.835..5.084 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomTwelve 2  (flat)
+  decal or selection volume (layer 16): 17 objects
+  interactive object (layer 10): 166 objects
+  other scene geometry: 353 objects
+     233 cells  underside -0.949..0.214 m  MeshRenderer  8:Ground  inactive object  vordakai_tomb_level_02/damaged_stones/damaged_stones_05
+      71 cells  underside 4.184..5.327 m  MeshRenderer  0:Default  inactive object  FluidFogMap_VordakaiTombLevel2_Static/FluidFog_Standard_Circle00/Fx_Parallax (3)  (flat)
+      38 cells  underside 8.125..8.727 m  MeshRenderer  0:Default  inactive object  FluidFogMap_VordakaiTombLevel2_Static/FluidFog_Standard_Circle00 (26)/Fx_Parallax  (flat)
+      23 cells  underside -0.048..-0.048 m  MeshCollider  0:Default  component disabled  vordakai_tomb_level_02/vordakai_tomb_level_02/table_01
+      10 cells  underside 0.305..0.305 m  MeshCollider  0:Default  component disabled  water_vordakai2  (flat)
+      10 cells  underside 0.305..0.305 m  MeshRenderer  0:Default  inactive object  vordakai_tomb_level_02/water_plane  (flat)
+       6 cells  underside -0.023..-0.023 m  MeshCollider  0:Default  component disabled  vordakai_tomb_level_02/vordakai_tomb_level_02/table_01RNgroup2/table_02:table_01 2
+       5 cells  underside -0.023..-0.023 m  MeshCollider  0:Default  component disabled  vordakai_tomb_level_02/vordakai_tomb_level_02/table_01RNgroup4/table_02:table_01 3
+       5 cells  underside -0.023..-0.023 m  MeshCollider  0:Default  component disabled  vordakai_tomb_level_02/vordakai_tomb_level_02/table_01RNgroup1/table_02:table_01 1
+       4 cells  underside -0.023..-0.023 m  MeshCollider  0:Default  component disabled  vordakai_tomb_level_02/vordakai_tomb_level_02/table_01RNgroup/table_02:table_01
+       3 cells  underside 0.473..0.527 m  MeshRenderer  0:Default  inactive object  [dynamic objects]/CR11_DreadZombieCyclopFighter[ZombieCyclopes2]/WeaponPivot/cyclop_zombie_weapon
+       2 cells  underside 0.705..0.705 m  CapsuleCollider  17:ClothCollider  inactive object  Character.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+       2 cells  underside -0.077..-0.077 m  CapsuleCollider  17:ClothCollider  inactive object  Character.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
+       2 cells  underside -0.094..-0.094 m  CapsuleCollider  17:ClothCollider  inactive object  Position/Pelvis/Spine_1/Spine_2/Spine_3/ClothCollider (1) torso
+       2 cells  underside 1.422..1.422 m  CapsuleCollider  17:ClothCollider  inactive object  [dynamic objects]/CR14_DreadZombieCyclopGreat[ZombieCyclopesPatrol_CR14]/Cyclope_body_RIG/Position/LowerTorso/colider
+       2 cells  underside 0.497..0.497 m  CapsuleCollider  17:ClothCollider  inactive object  CR14_DreadZombieCyclopGreat[ZombieCyclopesPatrol_CR14]/Cyclope_body_RIG/Position/LowerTorso/R_Leg0_Upper/colider (2)
+       2 cells  underside 1.076..1.076 m  CapsuleCollider  17:ClothCollider  inactive object  [dynamic objects]/CR11_DreadZombieCyclopFighter[ZombieCyclopes2 (1)]/Cyclope_body_RIG/Position/LowerTorso/colider
+       2 cells  underside 0.431..0.431 m  CapsuleCollider  17:ClothCollider  inactive object  CR11_DreadZombieCyclopFighter[ZombieCyclopes2 (1)]/Cyclope_body_RIG/Position/LowerTorso/L_Leg0_Upper/colider (1)
+       2 cells  underside 0.431..0.485 m  CapsuleCollider  17:ClothCollider  inactive object  CR12_DreadZombieCyclopCleric[ZombiePriest]/Cyclope_body_RIG/Position/LowerTorso/L_Leg0_Upper/colider (1)
+       2 cells  underside 1.022..1.076 m  CapsuleCollider  17:ClothCollider  inactive object  [dynamic objects]/CR11_DreadZombieCyclopFighter[ZombieCyclopes2]/Cyclope_body_RIG/Position/LowerTorso/colider
+       2 cells  underside -0.019..-0.019 m  MeshCollider  0:Default  inactive object  vordakai_tomb_level_02/vordakai_tomb_level_02/cyclops_atlant_02RNgroup4/cyclops_atlant_02:cyclops_atlant_02 4
+       2 cells  underside -0.049..-0.049 m  MeshCollider  0:Default  inactive object  vordakai_tomb_level_02/vordakai_tomb_level_02/altar_01RNgroup/altar_01:altar_01
+       2 cells  underside 1.283..1.283 m  MeshRenderer  0:Default  inactive object  [dynamic objects]/CR14_DreadZombieCyclopGreat[ZombieCyclopesPatrol_CR14]/WeaponPivot/TH_GreatswordBarbarian
+       2 cells  underside 0.527..0.527 m  MeshRenderer  0:Default  inactive object  [dynamic objects]/CR11_DreadZombieCyclopFighter[ZombieCyclopes2]/WeaponPivot/cyclop_zombie_weapon
+       2 cells  underside 0.806..0.806 m  MeshRenderer  0:Default  inactive object  [dynamic objects]/CR14_DreadZombieCyclopGreat[ZombieCyclopes1]/WeaponPivot/TH_GreatswordBarbarian
+  unit or creature: 86 objects

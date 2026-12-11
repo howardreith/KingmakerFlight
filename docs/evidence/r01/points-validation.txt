@@ -1,0 +1,9 @@
+run 20261211T065053Z-r01-ceiling-points
+PASS every planned point (31) and route (5) measured
+PASS instrument controls read as designed
+PASS reload repeat reproduced
+PASS no render-probe errors
+PASS up/level/game still present for every measured point
+dormant-geometry controls: NOT MEASURED in this run (made before the correction)
+harness verdict: status passed; failed checks: none
+game-camera stills: NOT CHECKED in this run (made before the fog-of-war correction; see still_visibility.ps1)

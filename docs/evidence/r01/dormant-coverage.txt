@@ -1,0 +1,22 @@
+area | part | indoor | cells | under a lighting-setup surface (box) | underside above floor: min / median / max | candidate objects
+JamandisMansionThroneroom | JamandisMansionThroneroom | True | 415 | 407 (98%) | 6.93 / 7.12 / 7.83 | Cube (222); Cube (1) (185)
+CapitalTavern_Indoor | CapitalTavern_Indoor | True | 165 | 165 (100%) | 0.78 / 3.24 / 3.24 | Quad (165)
+CapitalTavern_Indoor | CapitalTavern_Indoor_SecondFloor | True | 143 | 143 (100%) | 3.13 / 3.20 / 5.13 | Quad (143)
+IrovettiPalace | IrovettiPalace | True | 929 | 827 (89%) | 1.92 / 3.53 / 8.83 | OutdoorCeiling (93); Ceiling_Room3 (88); Ceiling_Room7 (3) (69)
+IrovettiPalace | IrovettiPalaceCellar_AreaPart | True | 159 | 0 (0%) | - | 
+IrovettiPalace | IrovettiPalaceChambers_AreaPart | True | 49 | 0 (0%) | - | 
+IrovettiPalaceFW | IrovettiPalaceFW | True | 814 | 0 (0%) | - | 
+OldSycamoreDungeon_FirstLevel | OldSycamoreDungeon_FirstLevel | True | 1742 | 0 (0%) | - | 
+OldSycamoreDungeon_SecondLevel | OldSycamoreDungeon_SecondLevel | True | 1403 | 87 (6%) | 6.59 / 8.50 / 8.87 | polySurface717 (30) (10); polySurface717 (41) (8); polySurface717 (40) (7)
+OldSycamoreOutdoor | OldSycamoreOutdoor | False | 2287 | 0 (0%) | - | 
+OlegsTradingPost | OTP_FirstFloor | True | 42 | 42 (100%) | 2.68 / 3.26 / 3.29 | Ceiling (1) (42)
+OlegsTradingPost | OTP_SecondFloor | True | 38 | 38 (100%) | 3.28 / 3.28 / 3.28 | pasted__room1 (1) (38)
+OlegsTradingPost | OlegsTradingPost | False | 833 | 0 (0%) | - | 
+OlegsTradingPostFW | OlegsTradingPostFW | False | 578 | 0 (0%) | - | 
+SpiderCave | SpiderCave | False | 455 | 0 (0%) | - | 
+SpiderCave | SpiderCaveIndoor | True | 489 | 0 (0%) | - | 
+StagLordFort | StagLordFort | False | 1541 | 0 (0%) | - | 
+StagLordFort | StagLordFort_Indoor | True | 90 | 90 (100%) | 3.29 / 3.43 / 4.36 | Ceiling (90)
+VordakaiTombLevel1 | VordakaiTombLevel1 | True | 1513 | 59 (4%) | 0.51 / 2.35 / 5.16 | cave_wall (6); lamp_01:lamp_01 6 (3); wall_element_01:wall_08 13 (2)
+VordakaiTombLevel2 | VordakaiTombLevel2 | True | 1813 | 1433 (79%) | 2.79 / 6.04 / 9.37 | RoomEleven (165); RoomThree (131); RoomSix (127)
+TOTAL | all | - | 15498 | 3291 | | indoor cells 9804, of which under a candidate 3291 (34%)

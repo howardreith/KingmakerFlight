@@ -1,0 +1,2210 @@
+{
+ "run": "20261211T153038Z-r01-ceiling-survey",
+ "areas": 13,
+ "cells": 15498,
+ "floorVsNav": {
+  "JamandisMansionThroneroom": {
+   "cells": 415,
+   "absOver0.3": 78,
+   "floorAboveNavOver0.3": 0,
+   "minFloorMinusNav": -0.8,
+   "maxFloorMinusNav": 0.2
+  },
+  "CapitalTavern_Indoor": {
+   "cells": 308,
+   "absOver0.3": 18,
+   "floorAboveNavOver0.3": 0,
+   "minFloorMinusNav": -0.55,
+   "maxFloorMinusNav": 0.04
+  },
+  "IrovettiPalace": {
+   "cells": 1137,
+   "absOver0.3": 171,
+   "floorAboveNavOver0.3": 1,
+   "minFloorMinusNav": -1.0,
+   "maxFloorMinusNav": 0.31
+  },
+  "IrovettiPalaceFW": {
+   "cells": 814,
+   "absOver0.3": 796,
+   "floorAboveNavOver0.3": 0,
+   "minFloorMinusNav": -1.05,
+   "maxFloorMinusNav": -0.06
+  },
+  "OldSycamoreDungeon_FirstLevel": {
+   "cells": 1742,
+   "absOver0.3": 871,
+   "floorAboveNavOver0.3": 0,
+   "minFloorMinusNav": -0.86,
+   "maxFloorMinusNav": 0.04
+  },
+  "OldSycamoreDungeon_SecondLevel": {
+   "cells": 1403,
+   "absOver0.3": 815,
+   "floorAboveNavOver0.3": 0,
+   "minFloorMinusNav": -0.85,
+   "maxFloorMinusNav": 0.29
+  },
+  "OldSycamoreOutdoor": {
+   "cells": 2287,
+   "absOver0.3": 1408,
+   "floorAboveNavOver0.3": 5,
+   "minFloorMinusNav": -1.89,
+   "maxFloorMinusNav": 1.8
+  },
+  "OlegsTradingPost": {
+   "cells": 913,
+   "absOver0.3": 363,
+   "floorAboveNavOver0.3": 1,
+   "minFloorMinusNav": -0.75,
+   "maxFloorMinusNav": 0.55
+  },
+  "OlegsTradingPostFW": {
+   "cells": 578,
+   "absOver0.3": 295,
+   "floorAboveNavOver0.3": 0,
+   "minFloorMinusNav": -0.69,
+   "maxFloorMinusNav": -0.02
+  },
+  "SpiderCave": {
+   "cells": 944,
+   "absOver0.3": 526,
+   "floorAboveNavOver0.3": 1,
+   "minFloorMinusNav": -0.71,
+   "maxFloorMinusNav": 0.32
+  },
+  "StagLordFort": {
+   "cells": 1631,
+   "absOver0.3": 1104,
+   "floorAboveNavOver0.3": 8,
+   "minFloorMinusNav": -2.1,
+   "maxFloorMinusNav": 1.86
+  },
+  "VordakaiTombLevel1": {
+   "cells": 1513,
+   "absOver0.3": 104,
+   "floorAboveNavOver0.3": 10,
+   "minFloorMinusNav": -1.11,
+   "maxFloorMinusNav": 0.93
+  },
+  "VordakaiTombLevel2": {
+   "cells": 1813,
+   "absOver0.3": 1578,
+   "floorAboveNavOver0.3": 2,
+   "minFloorMinusNav": -1.44,
+   "maxFloorMinusNav": 1.96
+  }
+ },
+ "byArea": {
+  "JamandisMansionThroneroom": {
+   "group": "fixture",
+   "samples": 415,
+   "cell": 2.0,
+   "walkableNodes": 6398,
+   "bins": 415,
+   "dormantGeometry": {
+    "dormantColliders": 615,
+    "dormantRenderers": 718,
+    "measured": 855,
+    "measuredColliders": 615,
+    "collidersWithEmptyEngineBounds": 615,
+    "unmeasuredByKind": {
+     "LineRenderer": 25,
+     "ParticleSystemRenderer": 442,
+     "SpriteRenderer": 11
+    }
+   },
+   "parts": {
+    "JamandisMansionThroneroom": {
+     "indoor": true,
+     "indoorType": "IndoorLikeEvening",
+     "n": 415,
+     "probeBHits": 54,
+     "downHits": 52,
+     "insideOrigin": 4,
+     "stacked": 23,
+     "columnClearTo": {
+      "5.0": 6,
+      "6.0": 66,
+      "7.0": 14,
+      "8.0": 7,
+      "9.0": 3,
+      "10.0": 2,
+      "11.0": 1,
+      "12.0": 300,
+      "None": 16
+     },
+     "probeBTop": [
+      [
+       "restov_throne_room|L0|MeshCollider",
+       33
+      ],
+      [
+       "Pillars_01|L0|MeshCollider",
+       10
+      ],
+      [
+       "LeftWallFront|L0|MeshCollider",
+       5
+      ],
+      [
+       "flag_small_020|L0|MeshCollider",
+       1
+      ],
+      [
+       "luster_010|L0|MeshCollider",
+       1
+      ],
+      [
+       "Pillars_02|L0|MeshCollider",
+       1
+      ]
+     ],
+     "downTop": [
+      [
+       "restov_throne_room|L0|MeshCollider",
+       32
+      ],
+      [
+       "Pillars_01|L0|MeshCollider",
+       10
+      ],
+      [
+       "LeftWallFront|L0|MeshCollider",
+       5
+      ],
+      [
+       "flag_small_020|L0|MeshCollider",
+       1
+      ],
+      [
+       "luster_010|L0|MeshCollider",
+       1
+      ],
+      [
+       "Pillars_02|L0|MeshCollider",
+       1
+      ]
+     ],
+     "columnBlockTop": [
+      [
+       "Pillars_01|L0|MeshCollider",
+       35
+      ],
+      [
+       "restov_throne_room|L0|MeshCollider",
+       20
+      ],
+      [
+       "Pillars_02|L0|MeshCollider",
+       13
+      ],
+      [
+       "LeftWallFront|L0|MeshCollider",
+       10
+      ],
+      [
+       "Ropes|L0|MeshCollider",
+       6
+      ],
+      [
+       "Wall_Back|L0|MeshCollider",
+       4
+      ]
+     ],
+     "dormantInBandCells": 408,
+     "dormantTop": [
+      [
+       "Cube|L0|MeshRenderer(dormant)",
+       160
+      ],
+      [
+       "Cube (1)|L0|MeshRenderer(dormant)",
+       152
+      ],
+      [
+       "AttackRangeBack|L16|BoxCollider(dormant)",
+       24
+      ],
+      [
+       "Attack|L16|BoxCollider(dormant)",
+       16
+      ],
+      [
+       "table_big 1|L0|MeshCollider(dormant)",
+       10
+      ],
+      [
+       "crockery_018|L0|MeshRenderer(dormant)",
+       6
+      ]
+     ]
+    }
+   }
+  },
+  "CapitalTavern_Indoor": {
+   "group": "tavern",
+   "samples": 308,
+   "cell": 2.0,
+   "walkableNodes": 3513,
+   "bins": 308,
+   "dormantGeometry": {
+    "dormantColliders": 1399,
+    "dormantRenderers": 1076,
+    "measured": 1999,
+    "measuredColliders": 1399,
+    "collidersWithEmptyEngineBounds": 1399,
+    "unmeasuredByKind": {
+     "LineRenderer": 23,
+     "MeshRenderer": 4,
+     "ParticleSystemRenderer": 435,
+     "SkinnedMeshRenderer": 3,
+     "SpriteRenderer": 11
+    }
+   },
+   "parts": {
+    "CapitalTavern_Indoor": {
+     "indoor": true,
+     "indoorType": "IndoorLikeEvening",
+     "n": 165,
+     "probeBHits": 1,
+     "downHits": 1,
+     "insideOrigin": 0,
+     "stacked": 1,
+     "columnClearTo": {
+      "2.0": 1,
+      "3.0": 8,
+      "12.0": 152,
+      "None": 4
+     },
+     "probeBTop": [
+      [
+       "pillars7|L0|MeshCollider",
+       1
+      ]
+     ],
+     "downTop": [
+      [
+       "pillars7|L0|MeshCollider",
+       1
+      ]
+     ],
+     "columnBlockTop": [
+      [
+       "walls 1|L0|MeshCollider",
+       6
+      ],
+      [
+       "kitchen_oven1|L0|MeshCollider",
+       2
+      ],
+      [
+       "case_empty_02|L0|MeshCollider",
+       1
+      ],
+      [
+       "pillars7|L0|MeshCollider",
+       1
+      ],
+      [
+       "pillars4|L0|MeshCollider",
+       1
+      ],
+      [
+       "hall_fire31|L0|MeshCollider",
+       1
+      ]
+     ],
+     "dormantInBandCells": 165,
+     "dormantTop": [
+      [
+       "Quad|L0|MeshCollider(dormant)",
+       79
+      ],
+      [
+       "Attack|L16|BoxCollider(dormant)",
+       25
+      ],
+      [
+       "owlbear_skin|L0|MeshCollider(dormant)",
+       18
+      ],
+      [
+       "AttackRangeBack|L16|BoxCollider(dormant)",
+       11
+      ],
+      [
+       "[soft collider]|L10|CapsuleCollider(dormant)",
+       7
+      ],
+      [
+       "ClothCollider (1) LF|L17|SphereCollider(dormant)",
+       5
+      ]
+     ]
+    },
+    "CapitalTavern_Indoor_SecondFloor": {
+     "indoor": true,
+     "indoorType": "IndoorLikeEvening",
+     "n": 143,
+     "probeBHits": 0,
+     "downHits": 0,
+     "insideOrigin": 0,
+     "stacked": 0,
+     "columnClearTo": {
+      "3.0": 3,
+      "12.0": 138,
+      "None": 2
+     },
+     "probeBTop": [],
+     "downTop": [],
+     "columnBlockTop": [
+      [
+       "walls1|L0|MeshCollider",
+       4
+      ],
+      [
+       "tavern_box_1 (1)|L0|BoxCollider",
+       1
+      ]
+     ],
+     "dormantInBandCells": 143,
+     "dormantTop": [
+      [
+       "Quad|L0|MeshCollider(dormant)",
+       117
+      ],
+      [
+       "capital_tavern_door|L10|BoxCollider(dormant)",
+       7
+      ],
+      [
+       "ClothCollider (1) LF|L17|SphereCollider(dormant)",
+       5
+      ],
+      [
+       "[soft collider]|L10|CapsuleCollider(dormant)",
+       4
+      ],
+      [
+       "[core collider]|L10|MeshCollider(dormant)",
+       3
+      ],
+      [
+       "ClothCollider (1) RF|L17|SphereCollider(dormant)",
+       2
+      ]
+     ]
+    }
+   }
+  },
+  "IrovettiPalace": {
+   "group": "palace",
+   "samples": 1137,
+   "cell": 4.024127,
+   "walkableNodes": 48945,
+   "bins": 1137,
+   "dormantGeometry": {
+    "dormantColliders": 2613,
+    "dormantRenderers": 1161,
+    "measured": 3238,
+    "measuredColliders": 2613,
+    "collidersWithEmptyEngineBounds": 2613,
+    "unmeasuredByKind": {
+     "LineRenderer": 3,
+     "MeshRenderer": 22,
+     "ParticleSystemRenderer": 500,
+     "SpriteRenderer": 11
+    }
+   },
+   "parts": {
+    "IrovettiPalace": {
+     "indoor": true,
+     "indoorType": "IndoorLikeEvening",
+     "n": 929,
+     "probeBHits": 7,
+     "downHits": 7,
+     "insideOrigin": 1,
+     "stacked": 7,
+     "columnClearTo": {
+      "3.0": 1,
+      "4.0": 9,
+      "5.0": 3,
+      "6.0": 1,
+      "7.0": 2,
+      "12.0": 891,
+      "None": 22
+     },
+     "probeBTop": [
+      [
+       "palace_wall_02_arc_01:palace_wall_02_arc_01 5|L0|MeshCollider",
+       1
+      ],
+      [
+       "palace_wall_02_arc_016|L0|MeshCollider",
+       1
+      ],
+      [
+       "palace_wall_02_arc_03:palace_wall_02_arc_01|L0|MeshCollider",
+       1
+      ],
+      [
+       "palace_wall_02_arc_01:palace_wall_02_arc_01 2|L0|MeshCollider",
+       1
+      ],
+      [
+       "palace_wall_02_arc_01:palace_wall_02_arc_01 3|L0|MeshCollider",
+       1
+      ],
+      [
+       "palace_wall_02_arc_02:palace_wall_02_arc_02|L0|MeshCollider",
+       1
+      ]
+     ],
+     "downTop": [
+      [
+       "palace_wall_02_arc_01:palace_wall_02_arc_01 5|L0|MeshCollider",
+       1
+      ],
+      [
+       "palace_wall_02_arc_016|L0|MeshCollider",
+       1
+      ],
+      [
+       "palace_wall_02_arc_03:palace_wall_02_arc_01|L0|MeshCollider",
+       1
+      ],
+      [
+       "palace_wall_02_arc_01:palace_wall_02_arc_01 2|L0|MeshCollider",
+       1
+      ],
+      [
+       "palace_wall_02_arc_01:palace_wall_02_arc_01 3|L0|MeshCollider",
+       1
+      ],
+      [
+       "palace_wall_02_arc_02:palace_wall_02_arc_02|L0|MeshCollider",
+       1
+      ]
+     ],
+     "columnBlockTop": [
+      [
+       "palace_wall_02_arc_02:palace_wall_02_arc_02|L0|MeshCollider",
+       3
+      ],
+      [
+       "palace_wall_02_arc_03:palace_wall_02_arc_01|L0|MeshCollider",
+       2
+      ],
+      [
+       "indoor_propse1120:bench002|L0|MeshCollider",
+       2
+      ],
+      [
+       "palace_wall_02_arc_01:palace_wall_02_arc_01 5|L0|MeshCollider",
+       1
+      ],
+      [
+       "palace_wall_02_arc_016|L0|MeshCollider",
+       1
+      ],
+      [
+       "Palace_pedestal (4)|L18|MeshCollider",
+       1
+      ]
+     ],
+     "dormantInBandCells": 899,
+     "dormantTop": [
+      [
+       "Black|L0|MeshCollider(dormant)",
+       440
+      ],
+      [
+       "Irovetti_Palace_01_26|L0|MeshCollider(dormant)",
+       300
+      ],
+      [
+       "Ceiling_Room7 (3)|L0|MeshCollider(dormant)",
+       31
+      ],
+      [
+       "Ceiling_Room7 (1)|L0|MeshCollider(dormant)",
+       25
+      ],
+      [
+       "Ceiling_Room7 (2)|L0|MeshCollider(dormant)",
+       23
+      ],
+      [
+       "Ceiling_Room7|L0|MeshCollider(dormant)",
+       15
+      ]
+     ]
+    },
+    "IrovettiPalaceCellar_AreaPart": {
+     "indoor": true,
+     "indoorType": "IndoorLikeNight",
+     "n": 159,
+     "probeBHits": 21,
+     "downHits": 22,
+     "insideOrigin": 3,
+     "stacked": 21,
+     "columnClearTo": {
+      "3.0": 1,
+      "4.0": 4,
+      "5.0": 19,
+      "6.0": 6,
+      "12.0": 116,
+      "None": 13
+     },
+     "probeBTop": [
+      [
+       "wall_01_03_left1:wall_01_03_left 6|L0|MeshCollider",
+       2
+      ],
+      [
+       "pCube27|L0|MeshCollider",
+       2
+      ],
+      [
+       "wall_01_03_right:wall_01_03_right 8|L0|MeshCollider",
+       2
+      ],
+      [
+       "wall_01_03_left1:wall_01_03_left 11|L0|MeshCollider",
+       2
+      ],
+      [
+       "wall_01_03_left1:wall_01_03_left 1|L0|MeshCollider",
+       2
+      ],
+      [
+       "wall_01_03_left1:wall_01_03_left 8|L0|MeshCollider",
+       1
+      ]
+     ],
+     "downTop": [
+      [
+       "wall_01_03_left1:wall_01_03_left 6|L0|MeshCollider",
+       2
+      ],
+      [
+       "pCube27|L0|MeshCollider",
+       2
+      ],
+      [
+       "wall_01_03_right:wall_01_03_right 8|L0|MeshCollider",
+       2
+      ],
+      [
+       "wall_01_03_left1:wall_01_03_left 11|L0|MeshCollider",
+       2
+      ],
+      [
+       "wall_01_03_left1:wall_01_03_left 1|L0|MeshCollider",
+       2
+      ],
+      [
+       "wall_01_03_left1:wall_01_03_left 8|L0|MeshCollider",
+       1
+      ]
+     ],
+     "columnBlockTop": [
+      [
+       "door_lattice2|L10|BoxCollider",
+       5
+      ],
+      [
+       "wall_01_03_right:wall_01_03_right 10|L0|MeshCollider",
+       3
+      ],
+      [
+       "wall_01_03_left1:wall_01_03_left 6|L0|MeshCollider",
+       2
+      ],
+      [
+       "wall_01_03_left:wall_01_03_left 2|L0|MeshCollider",
+       2
+      ],
+      [
+       "wall_01_03_right:wall_01_03_right 9|L0|MeshCollider",
+       2
+      ],
+      [
+       "barrels_big_03|L0|MeshCollider",
+       2
+      ]
+     ],
+     "dormantInBandCells": 21,
+     "dormantTop": [
+      [
+       "door_lattice1|L10|BoxCollider(dormant)",
+       5
+      ],
+      [
+       "wererat01|L9|SkinnedMeshRenderer(dormant)",
+       4
+      ],
+      [
+       "LIzard_Idle_07:gargoyle:gargoyle_3|L9|SkinnedMeshRenderer(dormant)",
+       3
+      ],
+      [
+       "Smilodon|L9|SkinnedMeshRenderer(dormant)",
+       2
+      ],
+      [
+       "[core collider]|L10|MeshCollider(dormant)",
+       2
+      ],
+      [
+       "ClothCollider (1) LF|L17|SphereCollider(dormant)",
+       2
+      ]
+     ]
+    },
+    "IrovettiPalaceChambers_AreaPart": {
+     "indoor": true,
+     "indoorType": "IndoorLikeNight",
+     "n": 49,
+     "probeBHits": 4,
+     "downHits": 4,
+     "insideOrigin": 1,
+     "stacked": 4,
+     "columnClearTo": {
+      "3.0": 2,
+      "4.0": 3,
+      "5.0": 5,
+      "6.0": 1,
+      "12.0": 37,
+      "None": 1
+     },
+     "probeBTop": [
+      [
+       "wall_01_03_left:wall_01_03_left|L0|MeshCollider",
+       1
+      ],
+      [
+       "wall_column_01:wall_column_01|L0|MeshCollider",
+       1
+      ],
+      [
+       "wall_01_03_right:wall_01_03_right|L0|MeshCollider",
+       1
+      ],
+      [
+       "wall_01_03_right:wall_01_03_right 1|L0|MeshCollider",
+       1
+      ]
+     ],
+     "downTop": [
+      [
+       "wall_01_03_left:wall_01_03_left|L0|MeshCollider",
+       1
+      ],
+      [
+       "wall_column_01:wall_column_01|L0|MeshCollider",
+       1
+      ],
+      [
+       "wall_01_03_right:wall_01_03_right|L0|MeshCollider",
+       1
+      ],
+      [
+       "wall_01_03_right:wall_01_03_right 1|L0|MeshCollider",
+       1
+      ]
+     ],
+     "columnBlockTop": [
+      [
+       "wall_01_03_left:wall_01_03_left|L0|MeshCollider",
+       3
+      ],
+      [
+       "wall_01_03_right:wall_01_03_right|L0|MeshCollider",
+       3
+      ],
+      [
+       "wall_01_03_right:wall_01_03_right 1|L0|MeshCollider",
+       2
+      ],
+      [
+       "wall_column_01:wall_column_01|L0|MeshCollider",
+       2
+      ],
+      [
+       "pCube16|L0|MeshCollider",
+       1
+      ],
+      [
+       "big_chest_06|L0|MeshCollider",
+       1
+      ]
+     ],
+     "dormantInBandCells": 3,
+     "dormantTop": [
+      [
+       "(decal mesh)|L10|MeshCollider(dormant)",
+       2
+      ],
+      [
+       "[soft collider]|L10|CapsuleCollider(dormant)",
+       1
+      ]
+     ]
+    }
+   }
+  },
+  "IrovettiPalaceFW": {
+   "group": "palace",
+   "samples": 814,
+   "cell": 2.0,
+   "walkableNodes": 10812,
+   "bins": 814,
+   "dormantGeometry": {
+    "dormantColliders": 799,
+    "dormantRenderers": 996,
+    "measured": 948,
+    "measuredColliders": 799,
+    "collidersWithEmptyEngineBounds": 799,
+    "unmeasuredByKind": {
+     "LineRenderer": 5,
+     "ParticleSystemRenderer": 831,
+     "SpriteRenderer": 11
+    }
+   },
+   "parts": {
+    "IrovettiPalaceFW": {
+     "indoor": true,
+     "indoorType": "IndoorLikeEvening",
+     "n": 814,
+     "probeBHits": 2,
+     "downHits": 16,
+     "insideOrigin": 4,
+     "stacked": 5,
+     "columnClearTo": {
+      "4.0": 10,
+      "5.0": 6,
+      "6.0": 7,
+      "7.0": 3,
+      "8.0": 2,
+      "12.0": 751,
+      "None": 35
+     },
+     "probeBTop": [
+      [
+       "palace_wall_02_arc_02:palace_wall_02_arc_02|L0|MeshCollider",
+       1
+      ],
+      [
+       "palace_wall_02_arc_03:palace_wall_02_arc_01|L0|MeshCollider",
+       1
+      ]
+     ],
+     "downTop": [
+      [
+       "first_world_palm_01:palm_trunk3|L0|MeshCollider",
+       14
+      ],
+      [
+       "palace_wall_02_arc_02:palace_wall_02_arc_02|L0|MeshCollider",
+       1
+      ],
+      [
+       "palace_wall_02_arc_03:palace_wall_02_arc_01|L0|MeshCollider",
+       1
+      ]
+     ],
+     "columnBlockTop": [
+      [
+       "first_world_palm_01:palm_trunk3|L0|MeshCollider",
+       17
+      ],
+      [
+       "palace_wall_02_arc_02:palace_wall_02_arc_02|L0|MeshCollider",
+       3
+      ],
+      [
+       "palace_wall_02_arc_03:palace_wall_02_arc_01|L0|MeshCollider",
+       3
+      ],
+      [
+       "bush_05:bush_01 8|L0|MeshCollider",
+       2
+      ],
+      [
+       "bush_05:bush_01 12|L0|MeshCollider",
+       2
+      ],
+      [
+       "palace_wall_column_02:palace_wall_column_02 3|L0|MeshCollider",
+       2
+      ]
+     ],
+     "dormantInBandCells": 62,
+     "dormantTop": [
+      [
+       "AttackRangeBack|L16|BoxCollider(dormant)",
+       18
+      ],
+      [
+       "ClothCollider (1) LF|L17|SphereCollider(dormant)",
+       9
+      ],
+      [
+       "AoERange|L16|BoxCollider(dormant)",
+       8
+      ],
+      [
+       "Renderer_Character_Diffuse_Cutout|L0|SkinnedMeshRenderer(dormant)",
+       6
+      ],
+      [
+       "[soft collider]|L10|CapsuleCollider(dormant)",
+       6
+      ],
+      [
+       "ClothCollider (1) RF|L17|SphereCollider(dormant)",
+       4
+      ]
+     ]
+    }
+   }
+  },
+  "OldSycamoreDungeon_FirstLevel": {
+   "group": "sycamore",
+   "samples": 1742,
+   "cell": 2.87447381,
+   "walkableNodes": 37929,
+   "bins": 1742,
+   "dormantGeometry": {
+    "dormantColliders": 2126,
+    "dormantRenderers": 715,
+    "measured": 2391,
+    "measuredColliders": 2126,
+    "collidersWithEmptyEngineBounds": 2126,
+    "unmeasuredByKind": {
+     "LineRenderer": 5,
+     "MeshRenderer": 11,
+     "ParticleSystemRenderer": 423,
+     "SpriteRenderer": 11
+    }
+   },
+   "parts": {
+    "OldSycamoreDungeon_FirstLevel": {
+     "indoor": true,
+     "indoorType": "IndoorLikeNight",
+     "n": 1742,
+     "probeBHits": 75,
+     "downHits": 114,
+     "insideOrigin": 3,
+     "stacked": 114,
+     "columnClearTo": {
+      "2.0": 17,
+      "3.0": 15,
+      "4.0": 9,
+      "5.0": 13,
+      "6.0": 14,
+      "7.0": 5,
+      "12.0": 1615,
+      "None": 54
+     },
+     "probeBTop": [
+      [
+       "CameraBlock (6)|L4|MeshCollider",
+       75
+      ]
+     ],
+     "downTop": [
+      [
+       "CameraBlock (6)|L4|MeshCollider",
+       75
+      ],
+      [
+       "CameraBlock (5)|L4|MeshCollider",
+       30
+      ],
+      [
+       "CameraBlock (4)|L4|MeshCollider",
+       4
+      ],
+      [
+       "CameraBlock (3)|L4|MeshCollider",
+       2
+      ],
+      [
+       "CameraBlock (2)|L4|MeshCollider",
+       2
+      ],
+      [
+       "CritterCentipede (21)|L9|CharacterController",
+       1
+      ]
+     ],
+     "columnBlockTop": [
+      [
+       "CameraBlock (6)|L4|MeshCollider",
+       76
+      ],
+      [
+       "CameraBlock (5)|L4|MeshCollider",
+       30
+      ],
+      [
+       "CameraBlock (4)|L4|MeshCollider",
+       8
+      ],
+      [
+       "CameraBlock (2)|L4|MeshCollider",
+       4
+      ],
+      [
+       "CameraBlock (3)|L4|MeshCollider",
+       2
+      ],
+      [
+       "fisher_house_wagon|L0|MeshCollider",
+       2
+      ]
+     ],
+     "dormantInBandCells": 425,
+     "dormantTop": [
+      [
+       "[soft collider]|L10|CapsuleCollider(dormant)",
+       175
+      ],
+      [
+       "water1|L0|MeshRenderer(dormant)",
+       115
+      ],
+      [
+       "water2|L0|MeshRenderer(dormant)",
+       28
+      ],
+      [
+       "Spider|L9|SkinnedMeshRenderer(dormant)",
+       18
+      ],
+      [
+       "AttackRangeBack|L16|BoxCollider(dormant)",
+       17
+      ],
+      [
+       "Old_Sycamore_Dungeon_Roots_Door|L10|MeshCollider(dormant)",
+       10
+      ]
+     ]
+    }
+   }
+  },
+  "OldSycamoreDungeon_SecondLevel": {
+   "group": "sycamore",
+   "samples": 1403,
+   "cell": 2.85972023,
+   "walkableNodes": 29151,
+   "bins": 1403,
+   "dormantGeometry": {
+    "dormantColliders": 1062,
+    "dormantRenderers": 591,
+    "measured": 1219,
+    "measuredColliders": 1062,
+    "collidersWithEmptyEngineBounds": 1062,
+    "unmeasuredByKind": {
+     "LineRenderer": 3,
+     "MeshRenderer": 3,
+     "ParticleSystemRenderer": 417,
+     "SpriteRenderer": 11
+    }
+   },
+   "parts": {
+    "OldSycamoreDungeon_SecondLevel": {
+     "indoor": true,
+     "indoorType": "IndoorLikeNight",
+     "n": 1403,
+     "probeBHits": 32,
+     "downHits": 32,
+     "insideOrigin": 9,
+     "stacked": 27,
+     "columnClearTo": {
+      "2.0": 5,
+      "3.0": 1,
+      "4.0": 3,
+      "12.0": 1359,
+      "None": 35
+     },
+     "probeBTop": [
+      [
+       "Cube (1)|L4|MeshCollider",
+       14
+      ],
+      [
+       "Cube|L4|MeshCollider",
+       11
+      ],
+      [
+       "Cylinder|L12|BoxCollider",
+       2
+      ],
+      [
+       "CritterCentipede (15)|L9|CharacterController",
+       1
+      ],
+      [
+       "CritterCentipede (11)|L9|CharacterController",
+       1
+      ],
+      [
+       "CritterCentipede (24)|L9|CharacterController",
+       1
+      ]
+     ],
+     "downTop": [
+      [
+       "Cube (1)|L4|MeshCollider",
+       14
+      ],
+      [
+       "Cube|L4|MeshCollider",
+       11
+      ],
+      [
+       "Cylinder|L12|BoxCollider",
+       2
+      ],
+      [
+       "CritterCentipede (15)|L9|CharacterController",
+       1
+      ],
+      [
+       "CritterCentipede (11)|L9|CharacterController",
+       1
+      ],
+      [
+       "CritterCentipede (24)|L9|CharacterController",
+       1
+      ]
+     ],
+     "columnBlockTop": [
+      [
+       "Cube (1)|L4|MeshCollider",
+       14
+      ],
+      [
+       "Cube|L4|MeshCollider",
+       12
+      ],
+      [
+       "Cylinder|L12|BoxCollider",
+       4
+      ],
+      [
+       "CritterCentipede (45)|L9|CharacterController",
+       2
+      ],
+      [
+       "Rat|L9|CharacterController",
+       1
+      ],
+      [
+       "CritterCentipede (14)|L9|CharacterController",
+       1
+      ]
+     ],
+     "dormantInBandCells": 295,
+     "dormantTop": [
+      [
+       "[soft collider]|L10|CapsuleCollider(dormant)",
+       118
+      ],
+      [
+       "water|L0|MeshRenderer(dormant)",
+       74
+      ],
+      [
+       "Spider|L9|SkinnedMeshRenderer(dormant)",
+       17
+      ],
+      [
+       "AttackRangeBack|L16|BoxCollider(dormant)",
+       15
+      ],
+      [
+       "WaterPlane1|L4|MeshCollider(dormant)",
+       11
+      ],
+      [
+       "Rock2|L10|MeshCollider(dormant)",
+       8
+      ]
+     ]
+    }
+   }
+  },
+  "OldSycamoreOutdoor": {
+   "group": "sycamore",
+   "samples": 2287,
+   "cell": 2.99416,
+   "walkableNodes": 58720,
+   "bins": 2287,
+   "dormantGeometry": {
+    "dormantColliders": 2214,
+    "dormantRenderers": 803,
+    "measured": 2487,
+    "measuredColliders": 2214,
+    "collidersWithEmptyEngineBounds": 2214,
+    "unmeasuredByKind": {
+     "LineRenderer": 4,
+     "MeshRenderer": 8,
+     "ParticleSystemRenderer": 507,
+     "SpriteRenderer": 11
+    }
+   },
+   "parts": {
+    "OldSycamoreOutdoor": {
+     "indoor": false,
+     "indoorType": "None",
+     "n": 2287,
+     "probeBHits": 21,
+     "downHits": 233,
+     "insideOrigin": 51,
+     "stacked": 171,
+     "columnClearTo": {
+      "2.0": 1,
+      "3.0": 18,
+      "4.0": 25,
+      "5.0": 21,
+      "6.0": 27,
+      "7.0": 11,
+      "8.0": 6,
+      "9.0": 4,
+      "10.0": 4,
+      "11.0": 4,
+      "12.0": 1916,
+      "None": 250
+     },
+     "probeBTop": [
+      [
+       "sycamore_tree:sycamore_tree|L0|MeshCollider",
+       5
+      ],
+      [
+       "large_rock_02:large_rock_06 1|L14|MeshCollider",
+       3
+      ],
+      [
+       "large_rock_02:large_rock_06|L14|MeshCollider",
+       2
+      ],
+      [
+       "roots_MeshPart2|L0|MeshCollider",
+       2
+      ],
+      [
+       "big_rock2:big_rock2 9|L14|MeshCollider",
+       2
+      ],
+      [
+       "big_rock2:big_rock2 2|L14|MeshCollider",
+       2
+      ]
+     ],
+     "downTop": [
+      [
+       "sycamore_tree:sycamore_tree|L0|MeshCollider",
+       17
+      ],
+      [
+       "sycamore_tree:black_cut|L0|MeshCollider",
+       16
+      ],
+      [
+       "large_rock_02:large_rock_06|L14|MeshCollider",
+       11
+      ],
+      [
+       "big_rock2:big_rock2 1|L14|MeshCollider",
+       11
+      ],
+      [
+       "big_rock2:big_rock2 6|L14|MeshCollider",
+       11
+      ],
+      [
+       "large_rock_02:large_rock_06 1|L14|MeshCollider",
+       10
+      ]
+     ],
+     "columnBlockTop": [
+      [
+       "sycamore_tree:sycamore_tree|L0|MeshCollider",
+       23
+      ],
+      [
+       "roots_MeshPart0|L0|MeshCollider",
+       12
+      ],
+      [
+       "big_rock2:big_rock2 1|L14|MeshCollider",
+       11
+      ],
+      [
+       "big_rock2:big_rock2 6|L14|MeshCollider",
+       11
+      ],
+      [
+       "large_rock_02:large_rock_06 1|L14|MeshCollider",
+       10
+      ],
+      [
+       "large_rock_02:large_rock_06|L14|MeshCollider",
+       8
+      ]
+     ],
+     "dormantInBandCells": 2287,
+     "dormantTop": [
+      [
+       "Rain00_Decal(Clone)|L16|BoxCollider(dormant)",
+       2287
+      ]
+     ]
+    }
+   }
+  },
+  "OlegsTradingPost": {
+   "group": "tavern",
+   "samples": 913,
+   "cell": 2.0,
+   "walkableNodes": 11795,
+   "bins": 913,
+   "dormantGeometry": {
+    "dormantColliders": 62,
+    "dormantRenderers": 933,
+    "measured": 468,
+    "measuredColliders": 60,
+    "collidersWithEmptyEngineBounds": 62,
+    "unmeasuredByKind": {
+     "CharacterController": 2,
+     "LineRenderer": 3,
+     "ParticleSystemRenderer": 511,
+     "SpriteRenderer": 11
+    }
+   },
+   "parts": {
+    "OTP_FirstFloor": {
+     "indoor": true,
+     "indoorType": "IndoorLikeEvening",
+     "n": 42,
+     "probeBHits": 0,
+     "downHits": 0,
+     "insideOrigin": 0,
+     "stacked": 0,
+     "columnClearTo": {
+      "3.0": 1,
+      "12.0": 38,
+      "None": 3
+     },
+     "probeBTop": [],
+     "downTop": [],
+     "columnBlockTop": [
+      [
+       "pillars9|L18|MeshCollider",
+       1
+      ],
+      [
+       "chair_0101|L0|MeshCollider",
+       1
+      ],
+      [
+       "chair_098|L0|MeshCollider",
+       1
+      ],
+      [
+       "barrels_big10|L0|MeshCollider",
+       1
+      ]
+     ],
+     "dormantInBandCells": 42,
+     "dormantTop": [
+      [
+       "Rain00_Decal(Clone)|L16|BoxCollider(dormant)",
+       42
+      ]
+     ]
+    },
+    "OTP_SecondFloor": {
+     "indoor": true,
+     "indoorType": "IndoorLikeEvening",
+     "n": 38,
+     "probeBHits": 0,
+     "downHits": 0,
+     "insideOrigin": 0,
+     "stacked": 0,
+     "columnClearTo": {
+      "12.0": 34,
+      "None": 4
+     },
+     "probeBTop": [],
+     "downTop": [],
+     "columnBlockTop": [
+      [
+       "chair_18|L0|MeshCollider",
+       1
+      ],
+      [
+       "polySurface58|L0|MeshCollider",
+       1
+      ],
+      [
+       "pasted__bed_020|L0|MeshCollider",
+       1
+      ],
+      [
+       "bed_018|L0|MeshCollider",
+       1
+      ]
+     ],
+     "dormantInBandCells": 38,
+     "dormantTop": [
+      [
+       "Rain00_Decal(Clone)|L16|BoxCollider(dormant)",
+       38
+      ]
+     ]
+    },
+    "OlegsTradingPost": {
+     "indoor": false,
+     "indoorType": "None",
+     "n": 833,
+     "probeBHits": 1,
+     "downHits": 57,
+     "insideOrigin": 20,
+     "stacked": 27,
+     "columnClearTo": {
+      "2.0": 5,
+      "3.0": 2,
+      "4.0": 1,
+      "5.0": 2,
+      "12.0": 758,
+      "None": 65
+     },
+     "probeBTop": [
+      [
+       "Dove|L9|CharacterController",
+       1
+      ]
+     ],
+     "downTop": [
+      [
+       "corner_tower_camera_collider_4|L4|MeshCollider",
+       22
+      ],
+      [
+       "corner_tower_camera_collider|L4|MeshCollider",
+       13
+      ],
+      [
+       "corner_tower_camera_collider_3|L4|MeshCollider",
+       11
+      ],
+      [
+       "corner_tower_camera_collider_2|L4|MeshCollider",
+       7
+      ],
+      [
+       "Well_with_bark|L12|BoxCollider",
+       1
+      ],
+      [
+       "Dove (1)|L9|CharacterController",
+       1
+      ]
+     ],
+     "columnBlockTop": [
+      [
+       "corner_tower_camera_collider_4|L4|MeshCollider",
+       22
+      ],
+      [
+       "corner_tower_camera_collider|L4|MeshCollider",
+       13
+      ],
+      [
+       "corner_tower_camera_collider_3|L4|MeshCollider",
+       10
+      ],
+      [
+       "corner_tower_camera_collider_2|L4|MeshCollider",
+       7
+      ],
+      [
+       "wooden_fort_stables:stables|L14|MeshCollider",
+       4
+      ],
+      [
+       "Brazier1 (1)|L14|BoxCollider",
+       2
+      ]
+     ],
+     "dormantInBandCells": 833,
+     "dormantTop": [
+      [
+       "Rain00_Decal(Clone)|L16|BoxCollider(dormant)",
+       833
+      ]
+     ]
+    }
+   }
+  },
+  "OlegsTradingPostFW": {
+   "group": "tavern",
+   "samples": 578,
+   "cell": 2.0,
+   "walkableNodes": 7291,
+   "bins": 578,
+   "dormantGeometry": {
+    "dormantColliders": 329,
+    "dormantRenderers": 514,
+    "measured": 403,
+    "measuredColliders": 329,
+    "collidersWithEmptyEngineBounds": 329,
+    "unmeasuredByKind": {
+     "LineRenderer": 3,
+     "ParticleSystemRenderer": 426,
+     "SpriteRenderer": 11
+    }
+   },
+   "parts": {
+    "OlegsTradingPostFW": {
+     "indoor": false,
+     "indoorType": "None",
+     "n": 578,
+     "probeBHits": 1,
+     "downHits": 11,
+     "insideOrigin": 10,
+     "stacked": 5,
+     "columnClearTo": {
+      "12.0": 565,
+      "None": 13
+     },
+     "probeBTop": [
+      [
+       "Monkey|L9|CharacterController",
+       1
+      ]
+     ],
+     "downTop": [
+      [
+       "corner_tower_camera_collider|L4|MeshCollider",
+       7
+      ],
+      [
+       "corner_tower_camera_collider_3|L4|MeshCollider",
+       4
+      ]
+     ],
+     "columnBlockTop": [
+      [
+       "corner_tower_camera_collider|L4|MeshCollider",
+       7
+      ],
+      [
+       "corner_tower_camera_collider_3|L4|MeshCollider",
+       4
+      ],
+      [
+       "Monkey|L9|CharacterController",
+       1
+      ],
+      [
+       "Monkey (1)|L9|CharacterController",
+       1
+      ]
+     ],
+     "dormantInBandCells": 249,
+     "dormantTop": [
+      [
+       "corner_tower_camera_collider|L4|MeshRenderer(dormant)",
+       82
+      ],
+      [
+       "corner_tower_camera_collider_3|L4|MeshRenderer(dormant)",
+       45
+      ],
+      [
+       "corner_tower_camera_collider_2|L4|MeshRenderer(dormant)",
+       42
+      ],
+      [
+       "[soft collider]|L10|CapsuleCollider(dormant)",
+       17
+      ],
+      [
+       "AoERange|L16|BoxCollider(dormant)",
+       15
+      ],
+      [
+       "AttackRangeBack|L16|BoxCollider(dormant)",
+       15
+      ]
+     ]
+    }
+   }
+  },
+  "SpiderCave": {
+   "group": "spidercave",
+   "samples": 944,
+   "cell": 2.643634,
+   "walkableNodes": 20346,
+   "bins": 944,
+   "dormantGeometry": {
+    "dormantColliders": 561,
+    "dormantRenderers": 585,
+    "measured": 679,
+    "measuredColliders": 561,
+    "collidersWithEmptyEngineBounds": 561,
+    "unmeasuredByKind": {
+     "LineRenderer": 4,
+     "ParticleSystemRenderer": 452,
+     "SpriteRenderer": 11
+    }
+   },
+   "parts": {
+    "SpiderCave": {
+     "indoor": false,
+     "indoorType": "None",
+     "n": 455,
+     "probeBHits": 9,
+     "downHits": 10,
+     "insideOrigin": 0,
+     "stacked": 3,
+     "columnClearTo": {
+      "2.0": 5,
+      "3.0": 8,
+      "4.0": 17,
+      "5.0": 1,
+      "12.0": 422,
+      "None": 2
+     },
+     "probeBTop": [
+      [
+       "plains_poplar_01:poplar_01 3|L14|MeshCollider",
+       2
+      ],
+      [
+       "plains_poplar_01:poplar_01 4|L14|MeshCollider",
+       1
+      ],
+      [
+       "plains_poplar_02:poplar_02 9|L14|MeshCollider",
+       1
+      ],
+      [
+       "plains_poplar_02:poplar_02 4|L14|MeshCollider",
+       1
+      ],
+      [
+       "plains_poplar_02:poplar_02 1|L14|MeshCollider",
+       1
+      ],
+      [
+       "plains_poplar_02:poplar_02 7|L14|MeshCollider",
+       1
+      ]
+     ],
+     "downTop": [
+      [
+       "plains_poplar_01:poplar_01 3|L14|MeshCollider",
+       2
+      ],
+      [
+       "plains_poplar_01:poplar_01 6|L14|MeshCollider",
+       1
+      ],
+      [
+       "plains_poplar_01:poplar_01 4|L14|MeshCollider",
+       1
+      ],
+      [
+       "plains_poplar_02:poplar_02 9|L14|MeshCollider",
+       1
+      ],
+      [
+       "plains_poplar_02:poplar_02 4|L14|MeshCollider",
+       1
+      ],
+      [
+       "plains_poplar_02:poplar_02 1|L14|MeshCollider",
+       1
+      ]
+     ],
+     "columnBlockTop": [
+      [
+       "plains_poplar_02:poplar_02 5|L14|MeshCollider",
+       4
+      ],
+      [
+       "plains_poplar_01:poplar_01 6|L14|MeshCollider",
+       3
+      ],
+      [
+       "plains_poplar_02:poplar_02 2|L14|MeshCollider",
+       3
+      ],
+      [
+       "plains_poplar_02:poplar_02 1|L14|MeshCollider",
+       3
+      ],
+      [
+       "plains_poplar_02:poplar_02 7|L14|MeshCollider",
+       3
+      ],
+      [
+       "plains_poplar_01:poplar_01 5|L14|MeshCollider",
+       3
+      ]
+     ],
+     "dormantInBandCells": 17,
+     "dormantTop": [
+      [
+       "[soft collider]|L10|CapsuleCollider(dormant)",
+       5
+      ],
+      [
+       "AoERange|L16|BoxCollider(dormant)",
+       5
+      ],
+      [
+       "monitor_lizzard_monitor_lizzard|L9|SkinnedMeshRenderer(dormant)",
+       4
+      ],
+      [
+       "KoboldArcher_Corpse|L10|CapsuleCollider(dormant)",
+       1
+      ],
+      [
+       "PoorLoot03|L10|BoxCollider(dormant)",
+       1
+      ],
+      [
+       "Orgin|L16|BoxCollider(dormant)",
+       1
+      ]
+     ]
+    },
+    "SpiderCaveIndoor": {
+     "indoor": true,
+     "indoorType": "IndoorLikeNight",
+     "n": 489,
+     "probeBHits": 0,
+     "downHits": 0,
+     "insideOrigin": 0,
+     "stacked": 0,
+     "columnClearTo": {
+      "2.0": 1,
+      "12.0": 488
+     },
+     "probeBTop": [],
+     "downTop": [],
+     "columnBlockTop": [
+      [
+       "big_roots_03:big_roots_03 3|L14|MeshCollider",
+       1
+      ]
+     ],
+     "dormantInBandCells": 74,
+     "dormantTop": [
+      [
+       "[soft collider]|L10|CapsuleCollider(dormant)",
+       37
+      ],
+      [
+       "Spider|L9|SkinnedMeshRenderer(dormant)",
+       13
+      ],
+      [
+       "AttackRangeBack|L16|BoxCollider(dormant)",
+       11
+      ],
+      [
+       "FangberryBush|L10|BoxCollider(dormant)",
+       6
+      ],
+      [
+       "Hover|L16|BoxCollider(dormant)",
+       3
+      ],
+      [
+       "BanditCorpse_3|L10|CapsuleCollider(dormant)",
+       2
+      ]
+     ]
+    }
+   }
+  },
+  "StagLordFort": {
+   "group": "staglord",
+   "samples": 1631,
+   "cell": 2.72426748,
+   "walkableNodes": 35614,
+   "bins": 1631,
+   "dormantGeometry": {
+    "dormantColliders": 2314,
+    "dormantRenderers": 1399,
+    "measured": 3249,
+    "measuredColliders": 2314,
+    "collidersWithEmptyEngineBounds": 2314,
+    "unmeasuredByKind": {
+     "LineRenderer": 5,
+     "MeshRenderer": 4,
+     "ParticleSystemRenderer": 444,
+     "SpriteRenderer": 11
+    }
+   },
+   "parts": {
+    "StagLordFort": {
+     "indoor": false,
+     "indoorType": "None",
+     "n": 1541,
+     "probeBHits": 9,
+     "downHits": 32,
+     "insideOrigin": 8,
+     "stacked": 17,
+     "columnClearTo": {
+      "2.0": 5,
+      "3.0": 2,
+      "4.0": 6,
+      "5.0": 2,
+      "6.0": 4,
+      "7.0": 1,
+      "8.0": 1,
+      "9.0": 1,
+      "10.0": 1,
+      "11.0": 5,
+      "12.0": 1477,
+      "None": 36
+     },
+     "probeBTop": [
+      [
+       "wooden_fort_base:pasted__main_terem4|L0|MeshCollider",
+       4
+      ],
+      [
+       "Snake (1)|L9|CharacterController",
+       1
+      ],
+      [
+       "watch_tower_01|L0|MeshCollider",
+       1
+      ],
+      [
+       "Doggy|L9|CharacterController",
+       1
+      ],
+      [
+       "wooden_fort_base2:watch_tower_02|L0|MeshCollider",
+       1
+      ],
+      [
+       "wooden_fort_base4:big_tower|L0|MeshCollider",
+       1
+      ]
+     ],
+     "downTop": [
+      [
+       "wooden_fort_base:pasted__main_terem4|L0|MeshCollider",
+       19
+      ],
+      [
+       "CameraPlane|L4|MeshCollider",
+       8
+      ],
+      [
+       "Snake (1)|L9|CharacterController",
+       1
+      ],
+      [
+       "watch_tower_01|L0|MeshCollider",
+       1
+      ],
+      [
+       "Doggy|L9|CharacterController",
+       1
+      ],
+      [
+       "wooden_fort_base2:watch_tower_02|L0|MeshCollider",
+       1
+      ]
+     ],
+     "columnBlockTop": [
+      [
+       "wooden_fort_base:pasted__main_terem4|L0|MeshCollider",
+       14
+      ],
+      [
+       "CameraPlane|L4|MeshCollider",
+       8
+      ],
+      [
+       "wooden_fort_base4:big_tower|L0|MeshCollider",
+       3
+      ],
+      [
+       "Snake (1)|L9|CharacterController",
+       2
+      ],
+      [
+       "wooden_fort_lumber:wooden_fort_lumber|L0|MeshCollider",
+       2
+      ],
+      [
+       "wooden_fort_base9:bath|L0|MeshCollider",
+       2
+      ]
+     ],
+     "dormantInBandCells": 1541,
+     "dormantTop": [
+      [
+       "Rain00_Decal(Clone)|L16|BoxCollider(dormant)",
+       1541
+      ]
+     ]
+    },
+    "StagLordFort_Indoor": {
+     "indoor": true,
+     "indoorType": "IndoorLikeEvening",
+     "n": 90,
+     "probeBHits": 0,
+     "downHits": 0,
+     "insideOrigin": 0,
+     "stacked": 0,
+     "columnClearTo": {
+      "3.0": 1,
+      "12.0": 86,
+      "None": 3
+     },
+     "probeBTop": [],
+     "downTop": [],
+     "columnBlockTop": [
+      [
+       "chair_03|L0|MeshCollider",
+       1
+      ],
+      [
+       "vedro_secluded_lodge_firstfloor_luster4|L0|MeshCollider",
+       1
+      ],
+      [
+       "pCube21|L0|MeshCollider",
+       1
+      ],
+      [
+       "case_01|L0|MeshCollider",
+       1
+      ]
+     ],
+     "dormantInBandCells": 90,
+     "dormantTop": [
+      [
+       "Ceiling|L8|MeshRenderer(dormant)",
+       61
+      ],
+      [
+       "Rain00_Decal(Clone)|L16|BoxCollider(dormant)",
+       25
+      ],
+      [
+       "wooden_fort_door_hatch|L10|MeshCollider(dormant)",
+       1
+      ],
+      [
+       "[soft collider]|L10|CapsuleCollider(dormant)",
+       1
+      ],
+      [
+       "doors3|L0|MeshCollider(dormant)",
+       1
+      ],
+      [
+       "Renderer_Character_Diffuse_Cutout|L0|SkinnedMeshRenderer(dormant)",
+       1
+      ]
+     ]
+    }
+   }
+  },
+  "VordakaiTombLevel1": {
+   "group": "vordakai",
+   "samples": 1513,
+   "cell": 2.91999984,
+   "walkableNodes": 34773,
+   "bins": 1513,
+   "dormantGeometry": {
+    "dormantColliders": 1910,
+    "dormantRenderers": 2074,
+    "measured": 3480,
+    "measuredColliders": 1895,
+    "collidersWithEmptyEngineBounds": 1910,
+    "unmeasuredByKind": {
+     "LineRenderer": 3,
+     "MeshCollider": 15,
+     "MeshRenderer": 46,
+     "ParticleSystemRenderer": 429,
+     "SpriteRenderer": 11
+    }
+   },
+   "parts": {
+    "VordakaiTombLevel1": {
+     "indoor": true,
+     "indoorType": "IndoorLikeNight",
+     "n": 1513,
+     "probeBHits": 12,
+     "downHits": 14,
+     "insideOrigin": 19,
+     "stacked": 13,
+     "columnClearTo": {
+      "2.0": 11,
+      "3.0": 12,
+      "4.0": 18,
+      "5.0": 18,
+      "6.0": 1,
+      "12.0": 1424,
+      "None": 29
+     },
+     "probeBTop": [
+      [
+       "arc_01:arc_08 3|L0|MeshCollider",
+       3
+      ],
+      [
+       "arc_01:arc_08 6|L0|MeshCollider",
+       2
+      ],
+      [
+       "arc_01:arc_08 9|L0|MeshCollider",
+       2
+      ],
+      [
+       "arc_01:arc_08 7|L0|MeshCollider",
+       1
+      ],
+      [
+       "wall_element_01:wall_08 13|L0|MeshCollider",
+       1
+      ],
+      [
+       "lamp_01:lamp_01 2|L0|MeshCollider",
+       1
+      ]
+     ],
+     "downTop": [
+      [
+       "arc_01:arc_08 3|L0|MeshCollider",
+       3
+      ],
+      [
+       "arc_01:arc_08 6|L0|MeshCollider",
+       2
+      ],
+      [
+       "arc_01:arc_08 9|L0|MeshCollider",
+       2
+      ],
+      [
+       "secret_wall|L10|BoxCollider",
+       2
+      ],
+      [
+       "arc_01:arc_08 7|L0|MeshCollider",
+       1
+      ],
+      [
+       "wall_element_01:wall_08 13|L0|MeshCollider",
+       1
+      ]
+     ],
+     "columnBlockTop": [
+      [
+       "secret_wall|L10|BoxCollider",
+       5
+      ],
+      [
+       "CircleUrn|L0|BoxCollider",
+       4
+      ],
+      [
+       "arc_01:arc_08 6|L0|MeshCollider",
+       3
+      ],
+      [
+       "arc_01:arc_08 9|L0|MeshCollider",
+       3
+      ],
+      [
+       "arc_01:arc_08 13|L0|MeshCollider",
+       3
+      ],
+      [
+       "arc_01:arc_08 3|L0|MeshCollider",
+       3
+      ]
+     ],
+     "dormantInBandCells": 1513,
+     "dormantTop": [
+      [
+       "black_plane|L0|MeshCollider(dormant)",
+       1500
+      ],
+      [
+       "AttackRangeBack|L16|BoxCollider(dormant)",
+       13
+      ]
+     ]
+    }
+   }
+  },
+  "VordakaiTombLevel2": {
+   "group": "vordakai",
+   "samples": 1813,
+   "cell": 2.968316,
+   "walkableNodes": 45203,
+   "bins": 1813,
+   "dormantGeometry": {
+    "dormantColliders": 2651,
+    "dormantRenderers": 833,
+    "measured": 2937,
+    "measuredColliders": 2651,
+    "collidersWithEmptyEngineBounds": 2651,
+    "unmeasuredByKind": {
+     "LineRenderer": 3,
+     "MeshRenderer": 10,
+     "ParticleSystemRenderer": 523,
+     "SpriteRenderer": 11
+    }
+   },
+   "parts": {
+    "VordakaiTombLevel2": {
+     "indoor": true,
+     "indoorType": "IndoorLikeNight",
+     "n": 1813,
+     "probeBHits": 17,
+     "downHits": 31,
+     "insideOrigin": 29,
+     "stacked": 31,
+     "columnClearTo": {
+      "3.0": 9,
+      "4.0": 26,
+      "5.0": 36,
+      "6.0": 6,
+      "12.0": 1666,
+      "None": 70
+     },
+     "probeBTop": [
+      [
+       "arc_01:arc_08 8|L0|MeshCollider",
+       3
+      ],
+      [
+       "arc_01:arc_08 9|L0|MeshCollider",
+       2
+      ],
+      [
+       "arc_01:arc_08 12|L0|MeshCollider",
+       2
+      ],
+      [
+       "arc_01:arc_08 4|L0|MeshCollider",
+       2
+      ],
+      [
+       "arc_01:arc_08 7|L0|MeshCollider",
+       2
+      ],
+      [
+       "cave_wall_01|L0|MeshCollider",
+       2
+      ]
+     ],
+     "downTop": [
+      [
+       "Black_Plane|L0|MeshCollider",
+       14
+      ],
+      [
+       "arc_01:arc_08 8|L0|MeshCollider",
+       3
+      ],
+      [
+       "arc_01:arc_08 9|L0|MeshCollider",
+       2
+      ],
+      [
+       "arc_01:arc_08 12|L0|MeshCollider",
+       2
+      ],
+      [
+       "arc_01:arc_08 4|L0|MeshCollider",
+       2
+      ],
+      [
+       "arc_01:arc_08 7|L0|MeshCollider",
+       2
+      ]
+     ],
+     "columnBlockTop": [
+      [
+       "Black_Plane|L0|MeshCollider",
+       13
+      ],
+      [
+       "cave_wall_01|L0|MeshCollider",
+       8
+      ],
+      [
+       "SmallWall (2)|L0|BoxCollider",
+       7
+      ],
+      [
+       "arc_01:arc_08 14|L0|MeshCollider",
+       5
+      ],
+      [
+       "cave_wall_02|L0|MeshCollider",
+       5
+      ],
+      [
+       "arc_door_03:arc_insert|L0|MeshCollider",
+       4
+      ]
+     ],
+     "dormantInBandCells": 1813,
+     "dormantTop": [
+      [
+       "raven_new|L9|SkinnedMeshRenderer(dormant)",
+       1796
+      ],
+      [
+       "AttackRangeBack|L16|BoxCollider(dormant)",
+       8
+      ],
+      [
+       "basrelief_02_WithStaticPart|L10|BoxCollider(dormant)",
+       2
+      ],
+      [
+       "altar_01:altar_01|L0|MeshCollider(dormant)",
+       2
+      ],
+      [
+       "RoomTwo (2)|L0|MeshCollider(dormant)",
+       2
+      ],
+      [
+       "cyclops_atlant_02:cyclops_atlant_02 4|L0|MeshCollider(dormant)",
+       1
+      ]
+     ]
+    }
+   }
+  }
+ }
+}

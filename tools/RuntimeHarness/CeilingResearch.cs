@@ -273,7 +273,9 @@ namespace KingmakerFlight.RuntimeHarness
                     if (!JToken.DeepEquals(first[key], second[key])) diff[key] = new JArray(first[key], second[key]);
                 double? r1 = (double?)first["renderUp"]?["y"], r2 = (double?)second["renderUp"]?["y"];
                 if (r1.HasValue != r2.HasValue || (r1.HasValue && Math.Abs(r1.Value - r2.Value) > 0.05)) diff["renderUp.y"] = new JArray(r1, r2);
-                if (!JToken.DeepEquals(first["dormantColumn"]?["inBandCount"], second["dormantColumn"]?["inBandCount"])) diff["dormantInBand"] = new JArray(first["dormantColumn"]?["inBandCount"], second["dormantColumn"]?["inBandCount"]);
+                // Scene geometry only: dormant objects attached to units (selection marks, cloth colliders) follow the units,
+                // which stand elsewhere after a reload (run 20261211T153359Z: TR1 37 vs 25, all unit-attached).
+                if (!JToken.DeepEquals(first["dormantColumn"]?["sceneInBandCount"], second["dormantColumn"]?["sceneInBandCount"])) diff["dormantSceneInBand"] = new JArray(first["dormantColumn"]?["sceneInBandCount"], second["dormantColumn"]?["sceneInBandCount"]);
                 pairs.Add(new JObject { ["id"] = p.Id, ["differences"] = diff });
                 if (diff.Count > 0) problems.Add(p.Id + ": " + diff.ToString(Newtonsoft.Json.Formatting.None));
             }
@@ -830,7 +832,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             public string Name, Path, Scene, Kind;
             public int Layer;
-            public bool IsCollider, InactiveObject, ActiveSelf, ComponentEnabled, HasConvexOrTrigger;
+            public bool IsCollider, InactiveObject, ActiveSelf, ComponentEnabled, HasConvexOrTrigger, UnitAttached;
             public Bounds World;
             public Vector3 EngineBoundsSize;
             // Survey statistics: grid columns this object overlaps and its underside height above those floors.
@@ -855,7 +857,7 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     Name = c.name, Path = PathOf(c.transform), Scene = c.gameObject.scene.name, Kind = c.GetType().Name, Layer = c.gameObject.layer, IsCollider = true,
                     InactiveObject = !c.gameObject.activeInHierarchy, World = ToWorld(c.transform, local.Value), EngineBoundsSize = engine,
-                    ActiveSelf = c.gameObject.activeSelf, ComponentEnabled = c.enabled, HasConvexOrTrigger = c.isTrigger,
+                    ActiveSelf = c.gameObject.activeSelf, ComponentEnabled = c.enabled, HasConvexOrTrigger = c.isTrigger, UnitAttached = UnderUnitView(c.transform),
                 });
             }
 
@@ -871,7 +873,7 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     Name = r.name, Path = PathOf(r.transform), Scene = r.gameObject.scene.name, Kind = r.GetType().Name, Layer = r.gameObject.layer, IsCollider = false,
                     InactiveObject = !r.gameObject.activeInHierarchy, World = ToWorld(r.transform, mesh.bounds), EngineBoundsSize = r.bounds.size,
-                    ActiveSelf = r.gameObject.activeSelf, ComponentEnabled = r.enabled,
+                    ActiveSelf = r.gameObject.activeSelf, ComponentEnabled = r.enabled, UnitAttached = UnderUnitView(r.transform),
                 });
             }
 
@@ -941,6 +943,13 @@ namespace KingmakerFlight.RuntimeHarness
 
         private static bool InLoadedScene(GameObject go) => go.scene.IsValid() && go.scene.isLoaded;
 
+        /// <summary>Whether the object belongs to a unit (its selection marks, cloth and ragdoll colliders), searching inactive parents too.</summary>
+        private static bool UnderUnitView(Transform t)
+        {
+            for (; t != null; t = t.parent) if (t.GetComponent<UnitEntityView>() != null) return true;
+            return false;
+        }
+
         private static Bounds? LocalShapeBounds(Collider c)
         {
             if (c is BoxCollider box) return new Bounds(box.center, box.size);
@@ -979,6 +988,7 @@ namespace KingmakerFlight.RuntimeHarness
             return new JObject
             {
                 ["inBandCount"] = inBand.Count, ["inBandColliders"] = inBand.Count(d => d.IsCollider), ["above12to60Count"] = above,
+                ["sceneInBandCount"] = inBand.Count(d => !d.UnitAttached),
                 ["inBand"] = new JArray(inBand.Take(40).Select(DormantInfo)),
             };
         }
@@ -986,7 +996,7 @@ namespace KingmakerFlight.RuntimeHarness
         private static JObject DormantInfo(Dormant d) => new JObject
         {
             ["name"] = d.Name, ["path"] = d.Path, ["scene"] = d.Scene, ["kind"] = d.Kind, ["layer"] = d.Layer + ":" + LayerMask.LayerToName(d.Layer), ["collider"] = d.IsCollider,
-            ["inactiveObject"] = d.InactiveObject, ["activeSelf"] = d.ActiveSelf, ["componentEnabled"] = d.ComponentEnabled, ["trigger"] = d.HasConvexOrTrigger,
+            ["inactiveObject"] = d.InactiveObject, ["unitAttached"] = d.UnitAttached, ["activeSelf"] = d.ActiveSelf, ["componentEnabled"] = d.ComponentEnabled, ["trigger"] = d.HasConvexOrTrigger,
             ["worldY"] = new JArray(R(d.World.min.y), R(d.World.max.y)), ["engineBoundsSize"] = NativeProbe.V(d.EngineBoundsSize),
         };
 
