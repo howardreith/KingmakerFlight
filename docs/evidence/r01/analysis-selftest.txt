@@ -1,17 +1,57 @@
 PASS points: unmodified (result 0, expected 0)
 PASS points: PA1 and R-PA reduced to ids (result 1, expected 1)
+      refused: - PA1: floorY absent / - PA1: probeA absent
 PASS points: TV1 render-up absent (result 1, expected 1)
+      refused: - TV1: renderUp absent / - TV1: renderUp did not run
 PASS points: dormant controls replaced by a passed flag (result 1, expected 1)
+      refused: - dormant-geometry controls failed: ['KF-R01-dormant-inactive-box not recorded', 'KF-R01-dormant-disabled-box not recorded', 'KF-R01-dormant-inactive-quad not recorded', 'controls not confirmed removed'] None
 PASS points: area records removed (result 1, expected 1)
+      refused: - 0 area records, 8 planned
 PASS points: reload transition failed (result 1, expected 1)
+      refused: - reload transitions not both loaded
 PASS points: repeat measurements removed (result 1, expected 1)
+      refused: - repeat TR1: repeat missing / - repeat TR3: repeat missing
 PASS points: PA3 render-up height removed (result 1, expected 1)
+      refused: - PA3: renderUp has a distance but no height
+PASS points: reload TR1 render-up absent (result 1, expected 1)
+      refused: - repeat TR1-reload: renderUp absent / - repeat TR1-reload: renderUp did not run
+PASS points: a game still truncated (corrupt PNG) (result 1, expected 1)
+      refused: - stills missing or corrupt: ['r01-TV1-game.png corrupt or incomplete PNG']
+PASS points: game stills systematically dark (9 of 33) (result 1, expected 1)
+      refused: - game-camera stills systematically dark: 9 of 33 below 0.25
+PASS points: game-still visibility measured for 20 of 33 (result 1, expected 1)
+      refused: - game-camera visibility measured for 20 of 33 stills
+PASS points (full capture): unmodified (result 0, expected 0)
+PASS points (full capture): a reload scene object doubled (result 1, expected 1)
+      refused: - repeat TR1: scene dormant geometry differs (multiset): ['LIGHT_SETUP (1)/Static/Cube|MeshRenderer|[9.185, 19.432]|[9.185, 19.432]'] / - reload: this comparison says not reproduced, the harness's own reload verdict says reproduced
+PASS points (full capture): harness reload verdict disagrees (result 1, expected 1)
+      refused: - reload: this comparison says reproduced, the harness's own reload verdict says not reproduced
+PASS points (full capture): reload scene signature absent (result 1, expected 1)
+      refused: - repeat TR3-reload: dormant scene signature absent
 PASS survey tables: unmodified (result 0, expected 0)
 PASS survey tables: one area dropped from record and files (result 1, expected 1)
+      refused: - VordakaiTombLevel2: expected once, recorded 0 times
 PASS dormant tables: unmodified (result 0, expected 0)
 PASS dormant tables: one area dropped (result 1, expected 1)
+      refused: - VordakaiTombLevel2: expected once, recorded 0 times
 PASS dormant tables: controls replaced by a passed flag (result 1, expected 1)
+      refused: - control KF-R01-dormant-inactive-box not recorded / - control KF-R01-dormant-disabled-box not recorded
 PASS survey tables: area removed from inventory, record and files (manifest intact) (result 1, expected 1)
+      refused: - inventory/environment and manifest disagree on the expected areas: ['VordakaiTombLevel2']
 PASS survey tables: grids emptied, counts kept (result 1, expected 1)
+      refused: - JamandisMansionThroneroom: grid rows do not match the recorded 415 samples / - CapitalTavern_Indoor: grid rows do not match the recorded 308 samples
 PASS dormant tables: grids emptied, counts kept (result 1, expected 1)
-RESULT total=16 passed=16 failed=0 (13 damaged runs refused, 3 unmodified baselines)
+      refused: - JamandisMansionThroneroom: grid rows do not match the recorded 415 samples / - CapitalTavern_Indoor: grid rows do not match the recorded 308 samples
+PASS dormant tables: an object removed, its grid intersections kept (result 1, expected 1)
+      refused: - VordakaiTombLevel2: listed objects account for 4512 cell intersections, the grid counted 4677 (file total None): object evidence missing or altered / - VordakaiTombLevel2: 165 grid cells count dormant objects the file does not list
+PASS dormant tables: dormant file names another area (result 1, expected 1)
+      refused: - CapitalTavern_Indoor: dormant file names area 'OlegsTradingPost'
+PASS dormant tables: dormant cell count changed (result 1, expected 1)
+      refused: - CapitalTavern_Indoor: dormant file 307 cells, grid 308 rows, record 308 samples
+PASS dormant tables: a cell moved between objects (total kept) (result 1, expected 1)
+      refused: - IrovettiPalace: 2 objects claim a cell count their box does not give: ['Irovetti_Palace/Black', 'Irovetti_Palace/irovetti_palace_lamp_01RNgroup18/irovetti_palace_lamp_01:irovetti_palace_lamp_01 10']
+PASS survey tables (floor source recorded): unmodified (result 0, expected 0)
+PASS survey tables (floor source recorded): count disagrees with the rows (result 1, expected 1)
+      refused: - OlegsTradingPost: 32 navmesh-floor rows, record says 0
+PASS dormant tables (floor source recorded): unmodified (result 0, expected 0)
+RESULT total=31 passed=31 failed=0 (25 damaged runs refused, 6 unmodified baselines)

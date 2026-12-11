@@ -8,91 +8,130 @@
    "absOver0.3": 78,
    "floorAboveNavOver0.3": 0,
    "minFloorMinusNav": -0.8,
-   "maxFloorMinusNav": 0.2
+   "maxFloorMinusNav": 0.2,
+   "floorSourceRecorded": false,
+   "floorFromNavmesh": 0,
+   "possibleNavmeshFallback": 0
   },
   "CapitalTavern_Indoor": {
    "cells": 308,
    "absOver0.3": 18,
    "floorAboveNavOver0.3": 0,
    "minFloorMinusNav": -0.55,
-   "maxFloorMinusNav": 0.04
+   "maxFloorMinusNav": 0.04,
+   "floorSourceRecorded": false,
+   "floorFromNavmesh": 0,
+   "possibleNavmeshFallback": 0
   },
   "IrovettiPalace": {
    "cells": 1137,
    "absOver0.3": 171,
    "floorAboveNavOver0.3": 1,
    "minFloorMinusNav": -1.0,
-   "maxFloorMinusNav": 0.31
+   "maxFloorMinusNav": 0.31,
+   "floorSourceRecorded": false,
+   "floorFromNavmesh": 0,
+   "possibleNavmeshFallback": 0
   },
   "IrovettiPalaceFW": {
    "cells": 814,
    "absOver0.3": 796,
    "floorAboveNavOver0.3": 0,
    "minFloorMinusNav": -1.05,
-   "maxFloorMinusNav": -0.06
+   "maxFloorMinusNav": -0.06,
+   "floorSourceRecorded": false,
+   "floorFromNavmesh": 0,
+   "possibleNavmeshFallback": 0
   },
   "OldSycamoreDungeon_FirstLevel": {
    "cells": 1742,
    "absOver0.3": 866,
    "floorAboveNavOver0.3": 0,
    "minFloorMinusNav": -0.86,
-   "maxFloorMinusNav": 0.04
+   "maxFloorMinusNav": 0.04,
+   "floorSourceRecorded": false,
+   "floorFromNavmesh": 0,
+   "possibleNavmeshFallback": 6
   },
   "OldSycamoreDungeon_SecondLevel": {
    "cells": 1403,
    "absOver0.3": 810,
    "floorAboveNavOver0.3": 0,
    "minFloorMinusNav": -0.85,
-   "maxFloorMinusNav": 0.29
+   "maxFloorMinusNav": 0.29,
+   "floorSourceRecorded": false,
+   "floorFromNavmesh": 0,
+   "possibleNavmeshFallback": 0
   },
   "OldSycamoreOutdoor": {
    "cells": 2287,
    "absOver0.3": 1406,
    "floorAboveNavOver0.3": 5,
    "minFloorMinusNav": -1.89,
-   "maxFloorMinusNav": 1.8
+   "maxFloorMinusNav": 1.8,
+   "floorSourceRecorded": false,
+   "floorFromNavmesh": 0,
+   "possibleNavmeshFallback": 0
   },
   "OlegsTradingPost": {
    "cells": 913,
    "absOver0.3": 362,
    "floorAboveNavOver0.3": 1,
    "minFloorMinusNav": -0.75,
-   "maxFloorMinusNav": 0.55
+   "maxFloorMinusNav": 0.55,
+   "floorSourceRecorded": false,
+   "floorFromNavmesh": 0,
+   "possibleNavmeshFallback": 32
   },
   "OlegsTradingPostFW": {
    "cells": 578,
    "absOver0.3": 295,
    "floorAboveNavOver0.3": 0,
    "minFloorMinusNav": -0.69,
-   "maxFloorMinusNav": -0.02
+   "maxFloorMinusNav": -0.02,
+   "floorSourceRecorded": false,
+   "floorFromNavmesh": 0,
+   "possibleNavmeshFallback": 0
   },
   "SpiderCave": {
    "cells": 944,
    "absOver0.3": 526,
    "floorAboveNavOver0.3": 1,
    "minFloorMinusNav": -0.71,
-   "maxFloorMinusNav": 0.32
+   "maxFloorMinusNav": 0.32,
+   "floorSourceRecorded": false,
+   "floorFromNavmesh": 0,
+   "possibleNavmeshFallback": 0
   },
   "StagLordFort": {
    "cells": 1631,
    "absOver0.3": 1102,
    "floorAboveNavOver0.3": 8,
    "minFloorMinusNav": -2.1,
-   "maxFloorMinusNav": 1.86
+   "maxFloorMinusNav": 1.86,
+   "floorSourceRecorded": false,
+   "floorFromNavmesh": 0,
+   "possibleNavmeshFallback": 0
   },
   "VordakaiTombLevel1": {
    "cells": 1513,
    "absOver0.3": 103,
    "floorAboveNavOver0.3": 10,
    "minFloorMinusNav": -1.11,
-   "maxFloorMinusNav": 0.93
+   "maxFloorMinusNav": 0.93,
+   "floorSourceRecorded": false,
+   "floorFromNavmesh": 0,
+   "possibleNavmeshFallback": 0
   },
   "VordakaiTombLevel2": {
    "cells": 1813,
    "absOver0.3": 1578,
    "floorAboveNavOver0.3": 2,
    "minFloorMinusNav": -1.44,
-   "maxFloorMinusNav": 1.96
+   "maxFloorMinusNav": 1.96,
+   "floorSourceRecorded": false,
+   "floorFromNavmesh": 0,
+   "possibleNavmeshFallback": 0
   }
  },
  "byArea": {
@@ -123,6 +162,9 @@
      "downHits": 52,
      "insideOrigin": 4,
      "stacked": 23,
+     "floorSource": {
+      "mask": 415
+     },
      "columnClearTo": {
       "5.0": 6,
       "6.0": 66,
@@ -271,6 +313,9 @@
      "downHits": 1,
      "insideOrigin": 0,
      "stacked": 1,
+     "floorSource": {
+      "mask": 165
+     },
      "columnClearTo": {
       "2.0": 1,
       "3.0": 8,
@@ -351,6 +396,9 @@
      "downHits": 0,
      "insideOrigin": 0,
      "stacked": 0,
+     "floorSource": {
+      "mask": 143
+     },
      "columnClearTo": {
       "3.0": 3,
       "12.0": 138,
@@ -426,6 +474,9 @@
      "downHits": 7,
      "insideOrigin": 1,
      "stacked": 7,
+     "floorSource": {
+      "mask": 929
+     },
      "columnClearTo": {
       "3.0": 1,
       "4.0": 9,
@@ -549,6 +600,9 @@
      "downHits": 22,
      "insideOrigin": 3,
      "stacked": 21,
+     "floorSource": {
+      "mask": 159
+     },
      "columnClearTo": {
       "3.0": 1,
       "4.0": 4,
@@ -671,6 +725,9 @@
      "downHits": 4,
      "insideOrigin": 1,
      "stacked": 4,
+     "floorSource": {
+      "mask": 49
+     },
      "columnClearTo": {
       "3.0": 2,
       "4.0": 3,
@@ -782,6 +839,9 @@
      "downHits": 16,
      "insideOrigin": 4,
      "stacked": 5,
+     "floorSource": {
+      "mask": 814
+     },
      "columnClearTo": {
       "4.0": 10,
       "5.0": 6,
@@ -899,6 +959,10 @@
      "downHits": 114,
      "insideOrigin": 3,
      "stacked": 114,
+     "floorSource": {
+      "mask": 1736,
+      "possible-nav": 6
+     },
      "columnClearTo": {
       "2.0": 17,
       "3.0": 15,
@@ -1025,6 +1089,9 @@
      "downHits": 32,
      "insideOrigin": 9,
      "stacked": 27,
+     "floorSource": {
+      "mask": 1403
+     },
      "columnClearTo": {
       "2.0": 5,
       "3.0": 1,
@@ -1168,6 +1235,9 @@
      "downHits": 233,
      "insideOrigin": 51,
      "stacked": 171,
+     "floorSource": {
+      "mask": 2287
+     },
      "columnClearTo": {
       "2.0": 1,
       "3.0": 18,
@@ -1298,6 +1368,9 @@
      "downHits": 0,
      "insideOrigin": 0,
      "stacked": 0,
+     "floorSource": {
+      "mask": 42
+     },
      "columnClearTo": {
       "3.0": 1,
       "12.0": 38,
@@ -1339,6 +1412,10 @@
      "downHits": 0,
      "insideOrigin": 0,
      "stacked": 0,
+     "floorSource": {
+      "possible-nav": 32,
+      "mask": 6
+     },
      "columnClearTo": {
       "12.0": 34,
       "None": 4
@@ -1379,6 +1456,9 @@
      "downHits": 57,
      "insideOrigin": 20,
      "stacked": 27,
+     "floorSource": {
+      "mask": 833
+     },
      "columnClearTo": {
       "2.0": 5,
       "3.0": 2,
@@ -1482,6 +1562,9 @@
      "downHits": 11,
      "insideOrigin": 10,
      "stacked": 5,
+     "floorSource": {
+      "mask": 578
+     },
      "columnClearTo": {
       "12.0": 565,
       "None": 13
@@ -1577,6 +1660,9 @@
      "downHits": 10,
      "insideOrigin": 0,
      "stacked": 3,
+     "floorSource": {
+      "mask": 455
+     },
      "columnClearTo": {
       "2.0": 5,
       "3.0": 8,
@@ -1699,6 +1785,9 @@
      "downHits": 0,
      "insideOrigin": 0,
      "stacked": 0,
+     "floorSource": {
+      "mask": 489
+     },
      "columnClearTo": {
       "2.0": 1,
       "12.0": 488
@@ -1769,6 +1858,9 @@
      "downHits": 32,
      "insideOrigin": 8,
      "stacked": 17,
+     "floorSource": {
+      "mask": 1541
+     },
      "columnClearTo": {
       "2.0": 5,
       "3.0": 2,
@@ -1877,6 +1969,9 @@
      "downHits": 0,
      "insideOrigin": 0,
      "stacked": 0,
+     "floorSource": {
+      "mask": 90
+     },
      "columnClearTo": {
       "3.0": 1,
       "12.0": 86,
@@ -1961,6 +2056,9 @@
      "downHits": 14,
      "insideOrigin": 19,
      "stacked": 13,
+     "floorSource": {
+      "mask": 1513
+     },
      "columnClearTo": {
       "2.0": 11,
       "3.0": 12,
@@ -2090,6 +2188,9 @@
      "downHits": 31,
      "insideOrigin": 29,
      "stacked": 31,
+     "floorSource": {
+      "mask": 1813
+     },
      "columnClearTo": {
       "3.0": 9,
       "4.0": 26,

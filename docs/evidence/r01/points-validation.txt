@@ -1,9 +1,12 @@
 run 20261211T065053Z-r01-ceiling-points
-PASS every planned point (31) and route (5) measured
+NUMERICAL EVIDENCE: COMPLETE
+PASS every planned point (31) and route (5) measured, every reading present
 PASS instrument controls read as designed
-PASS reload repeat reproduced
+PASS reload repeat complete and reproduced
 PASS no render-probe errors
-PASS up/level/game still present for every measured point
 dormant-geometry controls: NOT MEASURED in this run (made before the correction)
+reload comparison: REDUCED, legacy: no dormant record; harness verdict at capture: absent (made with an earlier comparison, reported, not required to agree)
 harness verdict: status passed; failed checks: none
-game-camera stills: NOT CHECKED in this run (made before the fog-of-war correction; see still_visibility.ps1)
+STILLS: FILES COMPLETE; GAME-CAMERA VISIBILITY NOT MEASURED (not a pass)
+PASS up/level/game still present as a complete PNG for every measured point
+game-camera stills: visibility NOT MEASURED in this run (made before the fog-of-war correction; see still_visibility.ps1)

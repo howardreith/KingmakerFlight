@@ -1,4 +1,4 @@
-== JamandisMansionThroneroom: 615 dormant colliders, 718 dormant renderers, 855 measured, 461 over sampled columns; unmeasured kinds {'LineRenderer': 25, 'ParticleSystemRenderer': 442, 'SpriteRenderer': 11}; Ceiling markers 0
+== JamandisMansionThroneroom: 615 dormant colliders, 718 dormant renderers, 855 measured, 461 over sampled columns (1279 cell intersections, reconciled with the grid); unmeasured kinds {'LineRenderer': 25, 'ParticleSystemRenderer': 442, 'SpriteRenderer': 11}; Ceiling markers 0
   lighting-setup surface: 2 objects
      222 cells  underside 6.933..7.831 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP (1)/Static/Cube
      203 cells  underside 6.933..7.825 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP (1)/Static/Cube (1)
@@ -31,7 +31,7 @@
        2 cells  underside -0.124..-0.122 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/R_Pre_Up_Leg/R_Up_leg/R_leg/R_foot/ClothCollider (1) RF
        2 cells  underside -0.129..-0.127 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/L_Pre_Up_Leg/L_Up_leg/L_leg/L_foot/ClothCollider (1) LF
   unit or creature: 4 objects
-== CapitalTavern_Indoor: 1399 dormant colliders, 1076 dormant renderers, 1999 measured, 480 over sampled columns; unmeasured kinds {'LineRenderer': 23, 'MeshRenderer': 4, 'ParticleSystemRenderer': 435, 'SkinnedMeshRenderer': 3, 'SpriteRenderer': 11}; Ceiling markers 0
+== CapitalTavern_Indoor: 1399 dormant colliders, 1076 dormant renderers, 1999 measured, 480 over sampled columns (1416 cell intersections, reconciled with the grid); unmeasured kinds {'LineRenderer': 23, 'MeshRenderer': 4, 'ParticleSystemRenderer': 435, 'SkinnedMeshRenderer': 3, 'SpriteRenderer': 11}; Ceiling markers 0
   lighting-setup surface: 4 objects
      165 cells  underside 0.776..3.24 m  MeshCollider  0:Default  inactive object  1st Floor/FakeObjectsAndBlockers/Ceiling/Quad  (flat)
      165 cells  underside 0.776..3.24 m  MeshRenderer  0:Default  inactive object  1st Floor/FakeObjectsAndBlockers/Ceiling/Quad  (flat)
@@ -66,7 +66,7 @@
        2 cells  underside 1.376..1.416 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle
        2 cells  underside 1.299..1.339 m  CapsuleCollider  29:WeaponCollider  inactive object  Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3
   unit or creature: 22 objects
-== IrovettiPalace: 2613 dormant colliders, 1161 dormant renderers, 3238 measured, 693 over sampled columns; unmeasured kinds {'LineRenderer': 3, 'MeshRenderer': 22, 'ParticleSystemRenderer': 500, 'SpriteRenderer': 11}; Ceiling markers 0
+== IrovettiPalace: 2613 dormant colliders, 1161 dormant renderers, 3238 measured, 693 over sampled columns (3263 cell intersections, reconciled with the grid); unmeasured kinds {'LineRenderer': 3, 'MeshRenderer': 22, 'ParticleSystemRenderer': 500, 'SpriteRenderer': 11}; Ceiling markers 0
   lighting-setup surface: 36 objects
       93 cells  underside 5.835..8.421 m  MeshCollider  0:Default  inactive object  FakeObjects/Ceilings/OutdoorCeiling  (flat)
       93 cells  underside 5.835..8.421 m  MeshRenderer  0:Default  inactive object  FakeObjects/Ceilings/OutdoorCeiling  (flat)
@@ -122,7 +122,7 @@
        1 cells  underside 0.854..0.854 m  CapsuleCollider  29:WeaponCollider  inactive object  HannisDrelev.animator/UMA_Male_Rig/Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis
        1 cells  underside 0.762..0.762 m  CapsuleCollider  17:ClothCollider  inactive object  HannisDrelev.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
   unit or creature: 137 objects
-== IrovettiPalaceFW: 799 dormant colliders, 996 dormant renderers, 948 measured, 381 over sampled columns; unmeasured kinds {'LineRenderer': 5, 'ParticleSystemRenderer': 831, 'SpriteRenderer': 11}; Ceiling markers 0
+== IrovettiPalaceFW: 799 dormant colliders, 996 dormant renderers, 948 measured, 381 over sampled columns (556 cell intersections, reconciled with the grid); unmeasured kinds {'LineRenderer': 5, 'ParticleSystemRenderer': 831, 'SpriteRenderer': 11}; Ceiling markers 0
   decal or selection volume (layer 16): 28 objects
   interactive object (layer 10): 45 objects
   other scene geometry: 271 objects
@@ -152,7 +152,7 @@
        1 cells  underside 0.493..0.493 m  CapsuleCollider  29:WeaponCollider  inactive object  Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_R_Pre_Up_Leg/Ragdoll_R_Up_leg
        1 cells  underside 0.757..0.757 m  CapsuleCollider  17:ClothCollider  inactive object  KingIrovetti_FWClone.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
   unit or creature: 37 objects
-== OldSycamoreDungeon_FirstLevel: 2126 dormant colliders, 715 dormant renderers, 2391 measured, 616 over sampled columns; unmeasured kinds {'LineRenderer': 5, 'MeshRenderer': 11, 'ParticleSystemRenderer': 423, 'SpriteRenderer': 11}; Ceiling markers 0
+== OldSycamoreDungeon_FirstLevel: 2126 dormant colliders, 715 dormant renderers, 2391 measured, 616 over sampled columns (1169 cell intersections, reconciled with the grid); unmeasured kinds {'LineRenderer': 5, 'MeshRenderer': 11, 'ParticleSystemRenderer': 423, 'SpriteRenderer': 11}; Ceiling markers 0
   decal or selection volume (layer 16): 19 objects
   interactive object (layer 10): 225 objects
   other scene geometry: 38 objects
@@ -182,7 +182,7 @@
        1 cells  underside 0.343..0.343 m  MeshRenderer  0:Default  component disabled  [dynamic objects]/KoboldHunterMelee[KoboldHunterMelee_2]/WeaponPivot/OH_SwordShortBandits
        1 cells  underside 0.317..0.317 m  MeshRenderer  0:Default  component disabled  [dynamic objects]/KoboldHunterMelee[KoboldHunterMelee_1]/WeaponPivot/OH_SwordShortBandits
   unit or creature: 334 objects
-== OldSycamoreDungeon_SecondLevel: 1062 dormant colliders, 591 dormant renderers, 1219 measured, 426 over sampled columns; unmeasured kinds {'LineRenderer': 3, 'MeshRenderer': 3, 'ParticleSystemRenderer': 417, 'SpriteRenderer': 11}; Ceiling markers 0
+== OldSycamoreDungeon_SecondLevel: 1062 dormant colliders, 591 dormant renderers, 1219 measured, 426 over sampled columns (1217 cell intersections, reconciled with the grid); unmeasured kinds {'LineRenderer': 3, 'MeshRenderer': 3, 'ParticleSystemRenderer': 417, 'SpriteRenderer': 11}; Ceiling markers 0
   lighting-setup surface: 30 objects
       28 cells  underside 7.955..8.871 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (35)
       27 cells  underside 7.863..8.706 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP_DAY (1)/Static/polySurface717 (30)
@@ -239,7 +239,7 @@
        1 cells  underside -0.018..-0.018 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/R_Pre_Up_Leg/R_Up_leg/R_leg/R_foot/ClothCollider (1) RF
        1 cells  underside -0.021..-0.021 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/L_Pre_Up_Leg/L_Up_leg/L_leg/L_foot/ClothCollider (1) LF
   unit or creature: 152 objects
-== OldSycamoreOutdoor: 2214 dormant colliders, 803 dormant renderers, 2487 measured, 605 over sampled columns; unmeasured kinds {'LineRenderer': 4, 'MeshRenderer': 8, 'ParticleSystemRenderer': 507, 'SpriteRenderer': 11}; Ceiling markers 0
+== OldSycamoreOutdoor: 2214 dormant colliders, 803 dormant renderers, 2487 measured, 605 over sampled columns (3152 cell intersections, reconciled with the grid); unmeasured kinds {'LineRenderer': 4, 'MeshRenderer': 8, 'ParticleSystemRenderer': 507, 'SpriteRenderer': 11}; Ceiling markers 0
   camera helper (layer 4): 1 objects
   decal or selection volume (layer 16): 32 objects
   interactive object (layer 10): 240 objects
@@ -270,9 +270,9 @@
        1 cells  underside -0.106..-0.106 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/R_Pre_Up_Leg/R_Up_leg/R_leg/R_foot/ClothCollider (1) RF
        1 cells  underside -0.111..-0.111 m  SphereCollider  17:ClothCollider  inactive object  Pelvis/L_Pre_Up_Leg/L_Up_leg/L_leg/L_foot/ClothCollider (1) LF
   unit or creature: 265 objects
-== OlegsTradingPost: 62 dormant colliders, 933 dormant renderers, 468 measured, 191 over sampled columns; unmeasured kinds {'CharacterController': 2, 'LineRenderer': 3, 'ParticleSystemRenderer': 511, 'SpriteRenderer': 11}; Ceiling markers 0
+== OlegsTradingPost: 62 dormant colliders, 933 dormant renderers, 468 measured, 191 over sampled columns (1975 cell intersections, reconciled with the grid); unmeasured kinds {'CharacterController': 2, 'LineRenderer': 3, 'ParticleSystemRenderer': 511, 'SpriteRenderer': 11}; Ceiling markers 0
   lighting-setup surface: 23 objects
-      42 cells  underside 2.683..3.285 m  MeshRenderer  8:Ground  inactive object  LightStatic/Ceiling (1)
+      42 cells  underside 2.683..3.285 m  MeshRenderer  8:Ground  inactive object  LightStatic/Ceiling (1)  (ceiling-named, not flat)
       38 cells  underside 3.277..3.277 m  MeshCollider  8:Ground  inactive object  LightStatic/pasted__room1 (1)  (flat)
       38 cells  underside 3.277..3.277 m  MeshRenderer  8:Ground  inactive object  LightStatic/pasted__room1 (1)  (flat)
       16 cells  underside 0.38..0.461 m  MeshRenderer  0:Default  inactive object  LIGHT_SETUP/FX/TaldorTowerFW_Smoke00  (flat)
@@ -324,7 +324,7 @@
        4 cells  underside -0.287..0.036 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 423_1
        4 cells  underside -0.072..-0.001 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 211_2
        4 cells  underside -0.183..-0.037 m  MeshRenderer  0:Default  inactive object  FoliagePainter (1)/FoliageType 0/plains_grass_small_01 patch 386_1
-== OlegsTradingPostFW: 329 dormant colliders, 514 dormant renderers, 403 measured, 201 over sampled columns; unmeasured kinds {'LineRenderer': 3, 'ParticleSystemRenderer': 426, 'SpriteRenderer': 11}; Ceiling markers 0
+== OlegsTradingPostFW: 329 dormant colliders, 514 dormant renderers, 403 measured, 201 over sampled columns (646 cell intersections, reconciled with the grid); unmeasured kinds {'LineRenderer': 3, 'ParticleSystemRenderer': 426, 'SpriteRenderer': 11}; Ceiling markers 0
   camera helper (layer 4): 4 objects
   decal or selection volume (layer 16): 23 objects
   interactive object (layer 10): 28 objects
@@ -355,7 +355,7 @@
        2 cells  underside 0.456..0.485 m  CapsuleCollider  29:WeaponCollider  inactive object  Global/Position/Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_L_Pre_Up_Leg/Ragdoll_L_Up_leg
        2 cells  underside 0.721..0.75 m  CapsuleCollider  17:ClothCollider  inactive object  Capital_Guard.animator/UMA_Male_Rig/Global/Position/Pelvis/ClothCollider (1) pelvis
   unit or creature: 35 objects
-== SpiderCave: 561 dormant colliders, 585 dormant renderers, 679 measured, 194 over sampled columns; unmeasured kinds {'LineRenderer': 4, 'ParticleSystemRenderer': 452, 'SpriteRenderer': 11}; Ceiling markers 0
+== SpiderCave: 561 dormant colliders, 585 dormant renderers, 679 measured, 194 over sampled columns (359 cell intersections, reconciled with the grid); unmeasured kinds {'LineRenderer': 4, 'ParticleSystemRenderer': 452, 'SpriteRenderer': 11}; Ceiling markers 0
   decal or selection volume (layer 16): 25 objects
   interactive object (layer 10): 51 objects
   other scene geometry: 3 objects
@@ -363,9 +363,9 @@
        1 cells  underside 0.892..0.892 m  MeshRenderer  0:Default  inactive object  R_Clavicle/R_Up_arm/R_ForeArm/R_Hand/R_WeaponBone/R_WeaponMarker
        1 cells  underside -0.5..-0.5 m  MeshRenderer  0:Default  inactive object  CameraRig/Cube
   unit or creature: 115 objects
-== StagLordFort: 2314 dormant colliders, 1399 dormant renderers, 3249 measured, 814 over sampled columns; unmeasured kinds {'LineRenderer': 5, 'MeshRenderer': 4, 'ParticleSystemRenderer': 444, 'SpriteRenderer': 11}; Ceiling markers 0
+== StagLordFort: 2314 dormant colliders, 1399 dormant renderers, 3249 measured, 814 over sampled columns (3017 cell intersections, reconciled with the grid); unmeasured kinds {'LineRenderer': 5, 'MeshRenderer': 4, 'ParticleSystemRenderer': 444, 'SpriteRenderer': 11}; Ceiling markers 0
   lighting-setup surface: 1 objects
-      90 cells  underside 3.285..4.363 m  MeshRenderer  8:Ground  inactive object  LightStatic/Ceiling
+      90 cells  underside 3.285..4.363 m  MeshRenderer  8:Ground  inactive object  LightStatic/Ceiling  (ceiling-named, not flat)
   camera helper (layer 4): 1 objects
   decal or selection volume (layer 16): 22 objects
   interactive object (layer 10): 148 objects
@@ -396,7 +396,7 @@
        2 cells  underside 1.194..1.414 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_ROOT/Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_R_Clavicle
        2 cells  underside 1.075..1.195 m  CapsuleCollider  29:WeaponCollider  inactive object  Ragdoll_Pelvis/Ragdoll_Spine_1/Ragdoll_Spine_2/Ragdoll_Spine_3/Ragdoll_L_Clavicle/Ragdoll_L_Up_arm
   unit or creature: 99 objects
-== VordakaiTombLevel1: 1910 dormant colliders, 2074 dormant renderers, 3480 measured, 1176 over sampled columns; unmeasured kinds {'LineRenderer': 3, 'MeshCollider': 15, 'MeshRenderer': 46, 'ParticleSystemRenderer': 429, 'SpriteRenderer': 11}; Ceiling markers 0
+== VordakaiTombLevel1: 1910 dormant colliders, 2074 dormant renderers, 3480 measured, 1176 over sampled columns (12905 cell intersections, reconciled with the grid); unmeasured kinds {'LineRenderer': 3, 'MeshCollider': 15, 'MeshRenderer': 46, 'ParticleSystemRenderer': 429, 'SpriteRenderer': 11}; Ceiling markers 0
   lighting-setup surface: 944 objects
     1513 cells  underside -15.26..-1.88 m  MeshCollider  0:Default  inactive object  LightFakeRooms/Room1/black_plane
     1513 cells  underside -15.26..-1.88 m  MeshRenderer  0:Default  inactive object  LightFakeRooms/Room1/black_plane
@@ -452,7 +452,7 @@
        1 cells  underside 0.431..0.431 m  CapsuleCollider  17:ClothCollider  inactive object  CR11_DreadZombieCyclopFighter[ZombieCyclopes3]/Cyclope_body_RIG/Position/LowerTorso/L_Leg0_Upper/colider (1)
        1 cells  underside 0.457..0.457 m  CapsuleCollider  17:ClothCollider  inactive object  CR12_DreadZombieCyclopCleric[ZombiePriest2]/Cyclope_body_RIG/Position/LowerTorso/R_Leg0_Upper/colider (2)
   unit or creature: 39 objects
-== VordakaiTombLevel2: 2651 dormant colliders, 833 dormant renderers, 2937 measured, 646 over sampled columns; unmeasured kinds {'LineRenderer': 3, 'MeshRenderer': 10, 'ParticleSystemRenderer': 523, 'SpriteRenderer': 11}; Ceiling markers 0
+== VordakaiTombLevel2: 2651 dormant colliders, 833 dormant renderers, 2937 measured, 646 over sampled columns (4677 cell intersections, reconciled with the grid); unmeasured kinds {'LineRenderer': 3, 'MeshRenderer': 10, 'ParticleSystemRenderer': 523, 'SpriteRenderer': 11}; Ceiling markers 0
   lighting-setup surface: 24 objects
      165 cells  underside 3.643..4.807 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomEleven  (flat)
      145 cells  underside 8.374..9.334 m  MeshCollider  0:Default  component disabled  LightmapSetup/FakeObjects/Ceilings/RoomSix  (flat)
