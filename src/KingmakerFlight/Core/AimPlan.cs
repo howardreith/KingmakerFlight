@@ -302,10 +302,19 @@ namespace KingmakerFlight.Core
         public bool Charged;
         public float CostMetres;
 
+        /// <summary>
+        /// The refusal the label showed when the button went down, or null. A click on a label that said "refused"
+        /// (still finding the route, the previous order still running) approves nothing, also if the reason has gone
+        /// by the time the click is read: it is refused with the reason that was shown, and the next click is made on
+        /// a label that says what it will do.
+        /// </summary>
+        public string ShownRefusal;
+
         /// <summary>The approval a click gives: the quote as it was shown, from the height the flyer then had.</summary>
         public static AimApproval Of(AimQuote shown) => new AimApproval
         {
             FromHeight = shown.FromHeight, ToHeight = shown.ToHeight, Sequence = shown.Sequence, Charged = shown.Charged, CostMetres = shown.CostMetres,
+            ShownRefusal = shown.Refusal,
         };
 
         /// <summary>The result of <see cref="Refusal"/> is a height instruction newer than the click: the order is cancelled, not offered again.</summary>
@@ -325,6 +334,7 @@ namespace KingmakerFlight.Core
         public string Refusal(AimQuote now, float? heightNow, bool heightInstructedSince)
         {
             if (heightInstructedSince || !heightNow.HasValue || Math.Abs(heightNow.Value - FromHeight) > 0.001f) return HeightChanged;
+            if (ShownRefusal != null) return ShownRefusal;
             if (now.Sequence != Sequence || Math.Abs(now.ToHeight - ToHeight) > 0.001f || (now.Charged && !Charged)) return OrderChanged;
             if (now.Charged && now.CostMetres > CostMetres + CostRounding)
                 return "the order would cost more than was shown (" + FlightPanelText.Feet(now.CostMetres) + ", shown " + FlightPanelText.Feet(CostMetres) + "): the character has moved; check it again";

@@ -597,7 +597,11 @@ namespace KingmakerFlight.Native
             if (gone != null) { Clear(gone); return; }
             // The agent's callback (with its path post-processing) takes precedence; a search that has stayed complete for
             // five frames without it (turn-based combat) is taken as it stands.
-            if (aim.Waiting && aim.Pending == null)
+            // An aim that ends in this frame (Escape, Ctrl released before a click, a click whose time is up) asks for
+            // nothing more and accepts nothing more: its last search is left alone, and so is whatever the game has asked
+            // of the agent since.
+            bool ending = input.CancelPressed || (aim.CommitRequested ? Time.realtimeSinceStartup >= aim.CommitDeadline : !input.ModifierHeld);
+            if (!ending && aim.Waiting && aim.Pending == null)
             {
                 // The agent did not take the request (AimRoute.MaxNotTaken): it is repeated from the next frame on.
                 if (Time.frameCount > aim.RequestedFrame)
@@ -617,7 +621,7 @@ namespace KingmakerFlight.Native
                     }
                 }
             }
-            else if (aim.Waiting)
+            else if (!ending && aim.Waiting)
             {
                 // Unanswered: another search has taken this one's place on the agent (seen at once, whatever state the
                 // pathfinder has left the path object in), or it failed, or it has stood finished for five frames.
@@ -916,7 +920,8 @@ namespace KingmakerFlight.Native
                 return;
             }
 
-            if (!path.error && seeker != null && path.path != null && path.vectorPath != null && path.vectorPath.Count >= 2 && state.SmoothedRequest != state.RouteRequest)
+            // (A path within one navmesh triangle has a single point until the agent's modifiers give it its two ends.)
+            if (!path.error && seeker != null && path.path != null && path.vectorPath != null && path.vectorPath.Count >= 1 && state.SmoothedRequest != state.RouteRequest)
             {
                 state.SmoothedRequest = state.RouteRequest;
                 float before = Length(path.vectorPath);
