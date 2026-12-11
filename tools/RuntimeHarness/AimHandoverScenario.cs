@@ -319,20 +319,15 @@ namespace KingmakerFlight.RuntimeHarness
             int requestsAtClick = OtherSearch.Requests, askedAtClick = AskedAgain();
             try
             {
-                // The game's handler for an ordinary click on the ground, as its pointer controller calls it. In
-                // turn-based combat it walks the acting character along the path the game has predicted for the
-                // pointer; with no such path (the desktop's pointer is not over the world) it does nothing, and the
-                // handler's own next step is called instead (ClickGroundHandler.MoveSelectedUnitsToPoint, which runs
-                // the same player move for each selected character).
-                bool handled = new ClickGroundHandler().OnClick(null, gamePoint, 0, false, false);
-                into["gameClickBy"] = "ClickGroundHandler.OnClick";
-                if (!handled && MoveOrderCounter.Moves.Count == movesBefore)
-                {
-                    MethodInfo move = typeof(ClickGroundHandler).GetMethod("MoveSelectedUnitsToPoint", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(Vector3), typeof(bool) }, null);
-                    into["gameClickBy"] = "ClickGroundHandler.MoveSelectedUnitsToPoint (the handler had no predicted path)";
-                    move.Invoke(null, new object[] { gamePoint, false });
-                    handled = MoveOrderCounter.Moves.Count > movesBefore;
-                }
+                // The game's own player move for the selection to a ground point: the step its ground-click handler
+                // takes (ClickGroundHandler.MoveSelectedUnitsToPoint). The handler itself is not called: in turn-based
+                // combat it walks to the end of the path the game has predicted for the desktop's real pointer, which
+                // is not the test's point (run 20261211T175446Z: the pointer parked over the world, the walk went
+                // 9.4 m elsewhere).
+                MethodInfo move = typeof(ClickGroundHandler).GetMethod("MoveSelectedUnitsToPoint", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(Vector3), typeof(bool) }, null);
+                into["gameClickBy"] = "ClickGroundHandler.MoveSelectedUnitsToPoint";
+                move.Invoke(null, new object[] { gamePoint, false });
+                bool handled = MoveOrderCounter.Moves.Count > movesBefore;
 
                 into["gameClickHandled"] = handled;
                 if (displaceFirst)
@@ -602,8 +597,11 @@ namespace KingmakerFlight.RuntimeHarness
                 var heldAfterUp = new JArray();
                 for (int f = upFrom; f < upFrom + 3; f++) heldAfterUp.Add(product.AimPointerHeldOnFrame(f));
                 one["pointerHeldOnTheFramesAfterCtrlUp"] = heldAfterUp;
+                // On the first of them the pointer's tick can still read the injected input of the frame before (the
+                // injector supplies a frame's input in its own Update, which may come after the tick): only the second
+                // and third frames tell what the product does with "Ctrl up". Real input is read in the frame itself.
                 one["pointerFreeOnTheFirstFrameAfterCtrlUp"] = !(bool)heldAfterUp[0];
-                one["pointerFreeOnceCtrlIsUp"] = !(bool)heldAfterUp[0] && !(bool)heldAfterUp[1] && !(bool)heldAfterUp[2] && !product.AimHeldAfterConfirm;
+                one["pointerFreeOnceCtrlIsUp"] = !(bool)heldAfterUp[1] && !(bool)heldAfterUp[2] && !product.AimHeldAfterConfirm;
                 yield return Seconds(0.5f);
                 one["committed"] = product.AimOrdersCommitted - committed;
                 one["refused"] = product.AimOrdersRefused - refused;
@@ -628,7 +626,7 @@ namespace KingmakerFlight.RuntimeHarness
                 all.Count == 2 && (string)all[0]["previewSequence"] == "VerticalOnly" && owned(all[0]) && (int?)all[0]["flightMovesIssued"] == 0 && (float?)all[0]["movedMetres"] < 0.05f, all.Count > 0 ? all[0] : into);
             Check("aim second click: during an order that is travelling, with Ctrl still down, a second click at another point does not reach the game either, starts no aim and no order, and replaces nothing: the first order arrives at its point and height",
                 all.Count == 2 && (bool?)all[1]["orderRunningAtTheSecondClick"] == true && owned(all[1]), all.Count > 1 ? all[1] : into);
-            Check("aim second click: once Ctrl is up the pointer is the game's again on the first frame whose input says so (its tick runs on each of the first three frames sampled one by one), and a new press of Ctrl starts a new aim",
+            Check("aim second click: once Ctrl is up the pointer is the game's again within one frame (its tick runs on the second and third frames after Ctrl comes up, sampled one by one; the first can still carry the test's injected input of the frame before), and a new press of Ctrl starts a new aim",
                 all.Count == 2 && all.All(o => (bool?)o["pointerFreeOnceCtrlIsUp"] == true && (bool?)o["aimsAgainOnANewPress"] == true), cases);
 
             // Only the press the click was made with is kept. Here Ctrl comes up while the click's route is checked
