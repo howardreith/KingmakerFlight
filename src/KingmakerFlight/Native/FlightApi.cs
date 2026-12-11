@@ -610,7 +610,8 @@ namespace KingmakerFlight.Native
                 string refusal = CheckSourcesThen() ?? (!Active ? "flight is disabled" : unit == null ? "no unit"
                     : CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude - (Controller.OwnedAltitude(unit.UniqueId) ?? altitude),
                         () => Controller.TrySetAltitude(Find(unit), altitude), out float _));
-                if (refusal == null) FlightAim.HeightInstructed(unit);
+                // Carried out or refused, as for the player's commands (Prepared).
+                if (unit != null) FlightAim.HeightInstructed(unit);
                 return refusal;
             });
 

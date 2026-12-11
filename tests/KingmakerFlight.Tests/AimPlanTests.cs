@@ -352,6 +352,13 @@ namespace KingmakerFlight.Tests
             // on the label was the old one, and the new one is not carried out on that click.
             AimApproval labelled = AimApproval.Of(AimPlan.Quote(1.5f, 2.5f, 3f, null, CombatMode.TurnBased, true, 9f));
             Assert.Equal(AimApproval.OrderChanged, labelled.Refusal(AimPlan.Quote(1.5f, 3.5f, 3f, null, CombatMode.TurnBased, true, 9f), 1.5f, false), "the label said 2.5 m");
+            // A click on a label that said "refused" approves nothing, also when the reason has gone as the click is read
+            // (the route arrived in the click's own frame; the previous order finished in it).
+            AimApproval finding = AimApproval.Of(AimPlan.Quote(1.5f, 1.5f, 0f, "finding the route...", CombatMode.TurnBased, true, 9f));
+            Assert.Equal("finding the route...", finding.Refusal(AimPlan.Quote(1.5f, 1.5f, 3f, null, CombatMode.TurnBased, true, 9f), 1.5f, false), "the reason that was shown refuses the click");
+            AimApproval busyLabel = AimApproval.Of(AimPlan.Quote(1.5f, 2.5f, 3f, null, CombatMode.TurnBased, true, 9f, AimPlan.Busy));
+            string stillRefused = busyLabel.Refusal(AimPlan.Quote(1.5f, 2.5f, 3f, null, CombatMode.TurnBased, true, 9f), 1.5f, false);
+            Assert.True(stillRefused == AimPlan.Busy && !AimApproval.Cancels(stillRefused), "the same order, free to go now, still was not what the label offered");
             // Approved free out of combat, charged now (combat began): not the order that was shown.
             AimApproval free = AimApproval.Of(AimPlan.Quote(1.5f, 1.5f, 3f, null, CombatMode.OutOfCombat, false, 0f));
             Assert.Equal(AimApproval.OrderChanged, free.Refusal(AimPlan.Quote(1.5f, 1.5f, 3f, null, CombatMode.TurnBased, true, 9f), 1.5f, false), "a free order that would now be charged is not carried out unasked");
