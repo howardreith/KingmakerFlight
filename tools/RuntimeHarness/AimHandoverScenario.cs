@@ -144,16 +144,17 @@ namespace KingmakerFlight.RuntimeHarness
             side = Node(GroundOf(a) + Vector3.Cross(Vector3.up, forward).normalized * 2.5f);
             OtherSearch.Point = Node(GroundOf(a) - forward * 2f);
 
-            // --- 1b. the same with Flight's waiting search first pushed aside on the agent ------------------------------
+            // --- 1b. the same with Flight's waiting search pushed aside on the agent ------------------------------------
             // Another search is started on the flyer's agent in the call of the click's own route request, so Flight's
             // search is taken over and Flight asks again (as it should: the click is still the player's latest word).
-            // Then the game's click comes. Flight must ask for nothing more: a repeat of its search now would take the
-            // place of the newer order's own search on the same agent (third owner review).
+            // Then the game's click comes, and the newer order's search is on the agent before Flight's next frame.
+            // Flight must ask for nothing more: a repeat of its search now would take the place of the newer order's
+            // own search on the same agent (third owner review).
             var displaced = new JObject();
             record["displacedThenReplaced"] = displaced;
             yield return GameClickWhileWaiting(a, turn, away, side, true, displaced);
-            Check("aim handover: with the waiting click's search first taken over on the agent (and asked again), the game's own ground click then replaces the flight order: after that click Flight asks the pathfinder for nothing more, the flight order is cancelled, and the character reaches the game's destination",
-                replaced(displaced) && (int?)displaced["otherSearchesStarted"] == 1 && (int?)displaced["askedAgainBeforeTheGameClick"] >= 1, displaced);
+            Check("aim handover: with the waiting click's search first taken over on the agent (and asked again), the game's own ground click then replaces the flight order, the newer order's search being on the agent before Flight looks again: after that click Flight asks the pathfinder for nothing more, the flight order is cancelled, and the character reaches the game's destination",
+                replaced(displaced) && (int?)displaced["otherSearchesStarted"] == 1 && (int?)displaced["askedAgainBeforeTheGameClick"] >= 1 && (bool?)displaced["newerSearchStartedAtOnce"] == true, displaced);
 
             next = null;
             yield return NextFlyerTurn(a, turn, t => next = t);
@@ -333,6 +334,16 @@ namespace KingmakerFlight.RuntimeHarness
                 }
 
                 into["gameClickHandled"] = handled;
+                if (displaceFirst)
+                {
+                    // The newer order's own search, started on the agent at once (the game starts it with the order's
+                    // first tick, which can come before or after Flight's next frame): Flight's waiting search has been
+                    // taken over by the time Flight looks again. Flight must cancel, and must not ask again first. In
+                    // run 20261211T151209Z, without this, the game's search had not yet started when Flight looked, and
+                    // the product before the correction passed.
+                    a.View.AgentASP.FindPath(gamePoint, null, null, false, 0);
+                    into["newerSearchStartedAtOnce"] = true;
+                }
             }
             catch (Exception exception)
             {
