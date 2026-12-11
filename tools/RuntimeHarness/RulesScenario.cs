@@ -110,9 +110,10 @@ namespace KingmakerFlight.RuntimeHarness
                 chain != null && shield != null && (int?)armoured["armorCheckPenalty"] == chain.ArmorChecksPenalty
                     && (int?)shielded["armorCheckPenalty"] == chain.ArmorChecksPenalty + shield.ArmorComponent.ArmorChecksPenalty
                     && (int?)shielded["armorCheckPenalty"] < (int?)armoured["armorCheckPenalty"] && (int?)armoured["armorCheckPenalty"] < 0, readings);
-            Check("rules readings: the Fly modifier is Dex + armor check + size + maneuverability (Average +0), each once: its total and parts match the readings in each outfit, and Mobility's own total is not used",
-                new[] { asIs, armoured, shielded }.All(r => (bool?)r["available"] == true && (int?)r["flyModifier"] == (int?)r["dexterityModifier"] + (int?)r["armorCheckPenalty"] + (int?)r["sizeModifier"])
-                    && (int?)shielded["flyModifier"] != (int?)shielded["mobilityTotal"], readings);
+            // (Mobility's own total is recorded beside it; for a character without Mobility ranks or bonuses it can equal the
+            // Fly modifier by coincidence, so it is not compared. That Mobility is never read is the unit tests' and the source's.)
+            Check("rules readings: the Fly modifier is Dex + armor check + size + maneuverability (Average +0), each once: its total and parts match the readings in each outfit",
+                new[] { asIs, armoured, shielded }.All(r => (bool?)r["available"] == true && (int?)r["flyModifier"] == (int?)r["dexterityModifier"] + (int?)r["armorCheckPenalty"] + (int?)r["sizeModifier"]), readings);
 
             // --- 2. two active sources, the choice and its loss ------------------------------------------------------------
             var choice = new JObject();
