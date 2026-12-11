@@ -1900,10 +1900,16 @@ $script:RequiredChecks = @{
     'r01-ceiling-survey' = [ordered]@{
         'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'r01: physics environment recorded' = 1; 'r01: area inventory recorded' = 1; 'r01: survey finished' = 1
+        'r01: dormant-geometry positive controls found' = 1; 'r01: every survey target loaded and sampled' = 1
+        'r01: every survey file written' = 1; 'r01: every still written' = 1
     }
     'r01-ceiling-points' = [ordered]@{
         'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'r01: physics environment recorded' = 1; 'r01: points measured' = 1
+        'r01: every planned area loaded' = 1; 'r01: every planned point measured' = 1; 'r01: every planned route measured' = 1
+        'r01: instrument controls as expected' = 1; 'r01: dormant-geometry positive controls found' = 1
+        'r01: reload repeat reproduced' = 1; 'r01: no render-probe errors' = 1; 'r01: every still written' = 1
+        'r01: game-camera stills show the scene' = 1
     }
     's05-transition-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

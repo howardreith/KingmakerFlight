@@ -11,6 +11,8 @@ using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.View;
+using Kingmaker.Visual;
+using Kingmaker.Visual.FogOfWar;
 using Kingmaker.Visual.LocalMap;
 using Newtonsoft.Json.Linq;
 using Pathfinding;
@@ -44,6 +46,12 @@ namespace KingmakerFlight.RuntimeHarness
             new[] { "spidercave", "SpiderCave" },
         };
 
+        // Run-wide bookkeeping so missing or failed measurements cannot pass silently.
+        private int renderProbeErrors;
+        private readonly JArray renderProbeErrorList = new JArray();
+        private readonly List<string> expectedStills = new List<string>();
+        private readonly JArray gameStillVisibility = new JArray();
+
         private IEnumerator CeilingResearch(UnitEntityData flyer)
         {
             var record = new JObject();
@@ -59,52 +67,90 @@ namespace KingmakerFlight.RuntimeHarness
                 record["inventorySummary"] = inventory["summary"];
                 Check("r01: area inventory recorded", ((JArray)inventory["areas"]).Count > 0, inventory["summary"]);
 
-                // The fixture's own area first (no load), then the target areas.
+                // The expected survey: the fixture's own area (no load), then every inventory target. The manifest is
+                // rewritten after each area so an interrupted run leaves an accurate partial record.
                 var surveyed = new JArray();
                 record["surveyed"] = surveyed;
+                var manifest = new JObject { ["scenario"] = request.Scenario, ["expected"] = new JArray("fixture:" + Game.Instance.CurrentlyLoadedArea?.name), ["areas"] = surveyed, ["complete"] = false };
+                foreach (JObject target in (JArray)inventory["surveyTargets"]) ((JArray)manifest["expected"]).Add((string)target["group"] + ":" + (string)target["area"]);
+                evidence.WriteJson("r01-survey-manifest.json", manifest);
+
+                // Positive control for the dormant-geometry measurement, in the fixture area beside the party.
+                var dormantControl = new JObject();
+                record["dormantControls"] = dormantControl;
+                Vector3 party = flyer.View != null ? flyer.View.transform.position : flyer.Position;
+                bool controlsFound = false;
+                yield return DormantControls(party, dormantControl, r => controlsFound = r);
+                Check("r01: dormant-geometry positive controls found", controlsFound, dormantControl);
+
                 yield return SurveyLoadedArea("fixture", surveyed);
+                evidence.WriteJson("r01-survey-manifest.json", manifest);
                 foreach (JObject target in (JArray)inventory["surveyTargets"])
                 {
+                    var failed = new JObject { ["group"] = target["group"], ["area"] = target["area"], ["enterPointGuid"] = target["enterPointGuid"] };
                     var enter = ResourcesLibrary.TryGetBlueprint<BlueprintAreaEnterPoint>((string)target["enterPointGuid"]);
-                    if (enter == null) continue;
+                    if (enter == null) { failed["status"] = "enter point not found"; surveyed.Add(failed); evidence.WriteJson("r01-survey-manifest.json", manifest); continue; }
                     bool ok = false;
-                    yield return LoadForResearch(enter, target, r => ok = r);
-                    if (!ok) { surveyed.Add(target); continue; }
+                    yield return LoadForResearch(enter, failed, r => ok = r);
+                    if (!ok) { failed["status"] = "load failed"; surveyed.Add(failed); evidence.WriteJson("r01-survey-manifest.json", manifest); continue; }
                     yield return SurveyLoadedArea((string)target["group"], surveyed);
+                    evidence.WriteJson("r01-survey-manifest.json", manifest);
                 }
 
+                yield return null;
+                int expected = ((JArray)manifest["expected"]).Count;
+                var incomplete = new JArray(surveyed.Cast<JObject>().Where(a => (string)a["status"] != "sampled").Select(a => (string)a["area"] + ": " + (string)a["status"]));
+                bool allSampled = surveyed.Count == expected && incomplete.Count == 0;
+                Check("r01: every survey target loaded and sampled", allSampled, new JObject { ["expected"] = expected, ["surveyed"] = surveyed.Count, ["incomplete"] = incomplete });
+                JArray missingFiles = MissingFiles(surveyed.Cast<JObject>().Where(a => a["file"] != null).Select(a => (string)a["file"]));
+                Check("r01: every survey file written", missingFiles.Count == 0 && surveyed.Count > 0, new JObject { ["missing"] = missingFiles });
+                yield return StillsCheck();
+                manifest["complete"] = allSampled && missingFiles.Count == 0;
+                evidence.WriteJson("r01-survey-manifest.json", manifest);
                 Check("r01: survey finished", surveyed.Count > 0, new JObject { ["areas"] = surveyed.Count });
                 yield break;
             }
 
-            // r01-ceiling-points: instrument controls, then named positions grouped by area, then one reload repeat.
+            // r01-ceiling-points: instrument controls, then named positions grouped by area, then one reload repeat. The
+            // manifest lists what was planned and what was measured and is rewritten after each area.
             var groups = CeilingPoints.All.GroupBy(p => p.EnterPoint).ToList();
             var results = new JArray();
             record["points"] = results;
             var areas = new JArray();
             record["areas"] = areas;
+            var pointsManifest = new JObject
+            {
+                ["scenario"] = request.Scenario, ["plannedPoints"] = new JArray(CeilingPoints.All.Select(p => p.Id)), ["plannedRoutes"] = new JArray(CeilingPoints.Routes.Select(r => r.Id)),
+                ["plannedAreas"] = new JArray(groups.Select(g => g.Key)), ["plannedRepeat"] = new JArray(CeilingPoints.All.Where(p => p.Repeat).Select(p => p.Id + "-reload")),
+                ["areas"] = areas, ["complete"] = false,
+            };
+            evidence.WriteJson("r01-points-manifest.json", pointsManifest);
+            JObject controls = null;
             foreach (var group in groups)
             {
                 var enter = ResourcesLibrary.TryGetBlueprint<BlueprintAreaEnterPoint>(group.Key);
-                var areaRecord = new JObject { ["enterPointGuid"] = group.Key, ["enterPoint"] = enter?.name, ["area"] = enter?.Area?.name };
+                var areaRecord = new JObject { ["enterPointGuid"] = group.Key, ["enterPoint"] = enter?.name, ["area"] = enter?.Area?.name, ["status"] = "pending" };
                 areas.Add(areaRecord);
-                if (enter == null) continue;
+                if (enter == null) { areaRecord["status"] = "enter point not found"; evidence.WriteJson("r01-points-manifest.json", pointsManifest); continue; }
                 if (Game.Instance.CurrentlyLoadedArea != enter.Area)
                 {
                     bool ok = false;
                     yield return LoadForResearch(enter, areaRecord, r => ok = r);
-                    if (!ok) continue;
+                    if (!ok) { areaRecord["status"] = "load failed"; evidence.WriteJson("r01-points-manifest.json", pointsManifest); continue; }
                 }
                 else areaRecord["loadedBy"] = "fixture";
 
                 areaRecord["scene"] = LoadedScenes();
                 areaRecord["localMapAreas"] = LocalMapAreas();
-                List<Collider> inactive = InactiveColliders();
-                areaRecord["inactiveColliders"] = inactive.Count;
+                var census = new JObject();
+                List<Dormant> dormant = DormantGeometry(census);
+                areaRecord["dormantGeometry"] = census;
+                areaRecord["measured"] = new JArray();
                 foreach (CeilingPoint point in group)
                 {
-                    JObject measured = MeasurePoint(point, inactive);
+                    JObject measured = MeasurePoint(point, dormant);
                     results.Add(measured);
+                    ((JArray)areaRecord["measured"]).Add(point.Id);
                     yield return PointStills(point);
                     yield return null;
                 }
@@ -113,19 +159,30 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     CeilingPoint a = CeilingPoints.All.First(p => p.Id == route.From), b = CeilingPoints.All.First(p => p.Id == route.To);
                     results.Add(MeasureRoute(route, a, b));
+                    ((JArray)areaRecord["measured"]).Add(route.Id);
                 }
 
-                if (CeilingPoints.ControlEnterPoint == group.Key) yield return InstrumentControls(results);
+                if (CeilingPoints.ControlEnterPoint == group.Key)
+                {
+                    controls = new JObject();
+                    yield return InstrumentControls(results, controls);
+                }
+
+                areaRecord["status"] = "measured";
                 evidence.WriteJson("r01-points.json", results);
+                evidence.WriteJson("r01-points-manifest.json", pointsManifest);
             }
 
             // Reload repeat: leave for another area and come back, then measure the repeat points again.
+            var repeat = new JObject();
+            record["reload"] = repeat;
+            var again = new JArray();
+            repeat["points"] = again;
+            pointsManifest["reload"] = repeat;
             if (CeilingPoints.RepeatEnterPoint != null && CeilingPoints.RepeatAwayEnterPoint != null)
             {
                 var away = ResourcesLibrary.TryGetBlueprint<BlueprintAreaEnterPoint>(CeilingPoints.RepeatAwayEnterPoint);
                 var back = ResourcesLibrary.TryGetBlueprint<BlueprintAreaEnterPoint>(CeilingPoints.RepeatEnterPoint);
-                var repeat = new JObject();
-                record["reload"] = repeat;
                 bool ok1 = false, ok2 = false;
                 var awayRecord = new JObject();
                 var backRecord = new JObject();
@@ -135,20 +192,77 @@ namespace KingmakerFlight.RuntimeHarness
                 if (back != null && ok1) yield return LoadForResearch(back, backRecord, r => ok2 = r);
                 if (ok2)
                 {
-                    List<Collider> inactive = InactiveColliders();
-                    var again = new JArray();
-                    repeat["points"] = again;
+                    List<Dormant> dormant = DormantGeometry(new JObject());
                     foreach (CeilingPoint point in CeilingPoints.All.Where(p => p.Repeat))
                     {
                         CeilingPoint copy = point.Copy("-reload");
-                        again.Add(MeasurePoint(copy, inactive));
+                        again.Add(MeasurePoint(copy, dormant));
                         yield return PointStills(copy);
                     }
                 }
             }
 
             evidence.WriteJson("r01-points.json", results);
+
+            // Completeness: every planned area, point, route, control and repeat, with no render error and every still.
+            var measuredIds = new HashSet<string>(results.Cast<JObject>().Select(o => (string)o["id"]));
+            var missingPoints = new JArray(CeilingPoints.All.Select(p => p.Id).Where(id => !measuredIds.Contains(id)));
+            var missingRoutes = new JArray(CeilingPoints.Routes.Select(r => r.Id).Where(id => !measuredIds.Contains(id)));
+            var areasNotMeasured = new JArray(areas.Cast<JObject>().Where(a => (string)a["status"] != "measured").Select(a => (string)a["area"] + ": " + (string)a["status"]));
+            Check("r01: every planned area loaded", areasNotMeasured.Count == 0 && areas.Count == groups.Count, new JObject { ["planned"] = groups.Count, ["notMeasured"] = areasNotMeasured });
+            Check("r01: every planned point measured", missingPoints.Count == 0, new JObject { ["planned"] = CeilingPoints.All.Length, ["missing"] = missingPoints });
+            Check("r01: every planned route measured", missingRoutes.Count == 0, new JObject { ["planned"] = CeilingPoints.Routes.Length, ["missing"] = missingRoutes });
+            Check("r01: instrument controls as expected", controls != null && (bool?)controls["passed"] == true, (JToken)controls ?? new JObject { ["status"] = "not run" });
+            Check("r01: dormant-geometry positive controls found", controls != null && (bool?)controls["dormantPassed"] == true, controls?["dormant"] ?? new JObject { ["status"] = "not run" });
+            JObject repeatVerdict = CompareRepeat(results, again);
+            Check("r01: reload repeat reproduced", (bool)repeatVerdict["passed"], repeatVerdict);
+            Check("r01: no render-probe errors", renderProbeErrors == 0, new JObject { ["errors"] = renderProbeErrors, ["first"] = new JArray(renderProbeErrorList.Take(10)) });
+            yield return StillsCheck();
+            pointsManifest["complete"] = missingPoints.Count == 0 && missingRoutes.Count == 0 && areasNotMeasured.Count == 0 && (bool)repeatVerdict["passed"];
+            evidence.WriteJson("r01-points-manifest.json", pointsManifest);
             Check("r01: points measured", results.Count > 0, new JObject { ["points"] = results.Count });
+        }
+
+        private JArray MissingFiles(IEnumerable<string> names) =>
+            new JArray(names.Where(n => { var f = new System.IO.FileInfo(System.IO.Path.Combine(evidence.Directory, n)); return !f.Exists || f.Length == 0; }));
+
+        /// <summary>Every still requested by the run exists with content, and no game-camera still is mostly black.</summary>
+        private IEnumerator StillsCheck()
+        {
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            yield return null;
+            JArray missing = MissingFiles(expectedStills.Select(n => n + ".png"));
+            Check("r01: every still written", missing.Count == 0 && expectedStills.Count > 0, new JObject { ["expected"] = expectedStills.Count, ["missing"] = missing });
+            if (request.Scenario == "r01-ceiling-points")
+            {
+                var dark = new JArray(gameStillVisibility.Cast<JObject>().Where(v => (double)v["visibleFraction"] < GameStillMinVisible).Select(v => v["name"] + " " + v["visibleFraction"]));
+                Check("r01: game-camera stills show the scene", dark.Count == 0 && gameStillVisibility.Count > 0,
+                    new JObject { ["stills"] = gameStillVisibility.Count, ["threshold"] = GameStillMinVisible, ["dark"] = dark });
+            }
+        }
+
+        /// <summary>The reload repeat must exist for every planned repeat point and match its first measurement.</summary>
+        private static JObject CompareRepeat(JArray results, JArray again)
+        {
+            var problems = new JArray();
+            var pairs = new JArray();
+            foreach (CeilingPoint p in CeilingPoints.All.Where(q => q.Repeat))
+            {
+                JObject first = results.Cast<JObject>().FirstOrDefault(o => (string)o["id"] == p.Id);
+                JObject second = again.Cast<JObject>().FirstOrDefault(o => (string)o["id"] == p.Id + "-reload");
+                if (first == null || second == null) { problems.Add(p.Id + ": " + (first == null ? "first" : "repeat") + " measurement missing"); continue; }
+                var diff = new JObject();
+                foreach (string key in new[] { "floorY", "probeA", "probeB", "downFirstAboveY", "columnClearTo", "columnFirstBlocked" })
+                    if (!JToken.DeepEquals(first[key], second[key])) diff[key] = new JArray(first[key], second[key]);
+                double? r1 = (double?)first["renderUp"]?["y"], r2 = (double?)second["renderUp"]?["y"];
+                if (r1.HasValue != r2.HasValue || (r1.HasValue && Math.Abs(r1.Value - r2.Value) > 0.05)) diff["renderUp.y"] = new JArray(r1, r2);
+                if (!JToken.DeepEquals(first["dormantColumn"]?["inBandCount"], second["dormantColumn"]?["inBandCount"])) diff["dormantInBand"] = new JArray(first["dormantColumn"]?["inBandCount"], second["dormantColumn"]?["inBandCount"]);
+                pairs.Add(new JObject { ["id"] = p.Id, ["differences"] = diff });
+                if (diff.Count > 0) problems.Add(p.Id + ": " + diff.ToString(Newtonsoft.Json.Formatting.None));
+            }
+
+            return new JObject { ["passed"] = problems.Count == 0 && pairs.Count > 0, ["pairs"] = pairs, ["problems"] = problems };
         }
 
         // ---------- environment and inventory ----------
@@ -294,8 +408,11 @@ namespace KingmakerFlight.RuntimeHarness
         {
             string areaName = Game.Instance.CurrentlyLoadedArea?.name ?? "unknown";
             Game.Instance.IsPaused = true;
-            var areaRecord = new JObject { ["group"] = group, ["area"] = areaName, ["scenes"] = LoadedScenes(), ["localMapAreas"] = LocalMapAreas(), ["navGraphs"] = PhysicsEnvironment()["navGraphsAtFixture"] };
+            var areaRecord = new JObject { ["group"] = group, ["area"] = areaName, ["status"] = "sampling", ["scenes"] = LoadedScenes(), ["localMapAreas"] = LocalMapAreas(), ["navGraphs"] = PhysicsEnvironment()["navGraphsAtFixture"] };
             surveyed.Add(areaRecord);
+            var census = new JObject();
+            List<Dormant> dormant = DormantGeometry(census);
+            areaRecord["dormantGeometry"] = census;
 
             // Navmesh nodes, binned by 2 m columns and 1.5 m levels so stacked floors stay separate.
             var nodes = new List<Vector3>();
@@ -321,22 +438,32 @@ namespace KingmakerFlight.RuntimeHarness
             var names = new List<string>();
             var grid = new JArray();
             int i = 0;
-            foreach (Vector3 n in bins.Values.Take(4000))
+            areaRecord["bins"] = bins.Count;
+            areaRecord["truncated"] = bins.Count > MaxSurveyCells;
+            foreach (Vector3 n in bins.Values.Take(MaxSurveyCells))
             {
-                grid.Add(GridSample(n, names));
+                grid.Add(GridSample(n, names, dormant));
                 if (++i % 25 == 0) yield return null;
             }
 
-            areaRecord["gridColumns"] = "x,z,navY,floorY,part,probeA,probeB,probeBName,downFirstAboveY,downFirstName,insideCount,columnClearTo,columnBlockName,stackedUpFacing";
+            // navY is the navmesh node height (either graph); floorY is the placement-mask surface found from navY + 2 m.
+            // Every height in the analysis is relative to floorY. columnClearTo is the last clear tested column height.
+            areaRecord["gridColumns"] = "x,z,navY,floorY,part,probeA,probeB,probeBName,downFirstAboveY,downFirstName,insideCount,columnClearTo,columnBlockName,stackedUpFacing,dormantInBand,dormantLowestName";
             areaRecord["names"] = new JArray(names);
             areaRecord["grid"] = grid;
-            evidence.WriteJson("r01-survey-" + areaName + ".json", areaRecord);
-            yield return PlanStills(areaName);
-            areaRecord.Remove("grid");
+            string file = "r01-survey-" + areaName + ".json";
+            areaRecord["file"] = file;
             areaRecord["gridSamples"] = grid.Count;
+            areaRecord["status"] = grid.Count > 0 && !(bool)areaRecord["truncated"] ? "sampled" : grid.Count == 0 ? "no walkable samples" : "truncated";
+            evidence.WriteJson(file, areaRecord);
+            areaRecord.Remove("grid");
+            areaRecord.Remove("names");
+            yield return PlanStills(areaName);
         }
 
-        private static JArray GridSample(Vector3 nav, List<string> names)
+        private const int MaxSurveyCells = 4000;
+
+        private static JArray GridSample(Vector3 nav, List<string> names, List<Dormant> dormant)
         {
             float? ground = Physics.Raycast(nav + Vector3.up * 2f, Vector3.down, out RaycastHit g, 100f, NativeProbe.GroundMask) ? g.point.y : (float?)null;
             float floor = ground ?? nav.y;
@@ -347,8 +474,18 @@ namespace KingmakerFlight.RuntimeHarness
             int inside = Physics.OverlapSphere(origin, 0.05f, ~0, QueryTriggerInteraction.Ignore).Count(c => c.GetComponentInParent<UnitEntityView>() == null);
             float? clear = ColumnClearTo(new Vector3(nav.x, floor, nav.z), out Collider block);
             LocalMapArea part = LocalMapArea.GetClosest(nav);
+            List<Dormant> inBand = DormantInColumn(dormant, nav.x, nav.z, floor);
+            JToken lowest = null;
+            if (inBand.Count > 0)
+            {
+                string key = inBand[0].Name + "|L" + inBand[0].Layer + "|" + inBand[0].Kind + "(dormant)";
+                int k = names.IndexOf(key);
+                if (k < 0) { names.Add(key); k = names.Count - 1; }
+                lowest = k;
+            }
+
             return new JArray(R(nav.x), R(nav.z), R(nav.y), R(floor), part?.AreaPart?.name, Rn(a), Rn(b), NameIndex(names, bHit?.collider),
-                down.HasValue ? R(down.Value.point.y) : null, NameIndex(names, down?.collider), inside, Rn(clear), NameIndex(names, block), stacked);
+                down.HasValue ? R(down.Value.point.y) : null, NameIndex(names, down?.collider), inside, Rn(clear), NameIndex(names, block), stacked, inBand.Count, lowest);
         }
 
         private static JToken NameIndex(List<string> names, Collider c)
@@ -408,7 +545,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         // ---------- detailed points ----------
 
-        private JObject MeasurePoint(CeilingPoint p, List<Collider> inactive)
+        private JObject MeasurePoint(CeilingPoint p, List<Dormant> dormant)
         {
             Vector3 guess = new Vector3(p.X, p.Y, p.Z);
             NNInfo nn = ObstacleAnalyzer.GetNearestNode(guess);
@@ -422,6 +559,9 @@ namespace KingmakerFlight.RuntimeHarness
                 ["xyz"] = NativeProbe.V(guess), ["navNearest"] = nav.HasValue ? NativeProbe.V(nav.Value) : null, ["navHorizontalOffset"] = nav.HasValue ? R(new Vector2(nav.Value.x - guess.x, nav.Value.z - guess.z).magnitude) : null,
                 ["groundBelowFromPoint"] = Rn(groundFromGuess), ["groundBelowFromNav"] = Rn(groundFromNav), ["floorY"] = R(floor),
                 ["floorAmbiguous"] = !groundFromGuess.HasValue || !nav.HasValue || Math.Abs((groundFromGuess ?? 0f) - nav.Value.y) > 0.3f || Math.Abs(floor - p.Y) > 0.5f,
+                // The navmesh comparison is made at the nearest navmesh position, which can lie beside the point.
+                ["floorMinusNavY"] = nav.HasValue ? R(floor - nav.Value.y) : null,
+                ["offNavmesh"] = !nav.HasValue || new Vector2(nav.Value.x - guess.x, nav.Value.z - guess.z).magnitude > 0.1f,
             };
             LocalMapArea lma = LocalMapArea.GetClosest(guess);
             o["localMapPart"] = lma?.AreaPart?.name;
@@ -448,7 +588,9 @@ namespace KingmakerFlight.RuntimeHarness
             o["stackedUpFacing"] = stacked;
             o["originInside"] = new JArray(Physics.OverlapSphere(origin, 0.05f, ~0, QueryTriggerInteraction.Collide).Select(c => c.name + "|L" + c.gameObject.layer + "|trigger=" + c.isTrigger));
             float? clear = ColumnClearTo(new Vector3(p.X, floor, p.Z), out Collider block);
+            // Last clear tested height and the first blocked one (whole-metre steps; null first-blocked = clear to 12 m).
             o["columnClearTo"] = Rn(clear);
+            o["columnFirstBlocked"] = FirstBlocked(clear);
             o["columnBlock"] = block != null ? ColliderInfo(block) : null;
             o["renderUp"] = RenderProbe(new Vector3(p.X, floor + 0.5f, p.Z), Vector3.up, 0.5f);
             o["renderDown"] = RenderProbe(top, Vector3.down, floor + SweepTop);
@@ -469,7 +611,7 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             o["placementFromAltitude"] = placement;
-            o["inactiveAbove"] = new JArray(inactive.Where(c => c != null && ContainsXZ(c.bounds, p.X, p.Z) && c.bounds.max.y > floor + 0.3f).Take(15).Select(ColliderInfo));
+            o["dormantColumn"] = DormantColumnRecord(dormant, p.X, p.Z, floor);
 
             var offsets = new JArray();
             foreach (Vector2 off in new[] { new Vector2(0.5f, 0), new Vector2(-0.5f, 0), new Vector2(0, 0.5f), new Vector2(0, -0.5f), new Vector2(1, 0), new Vector2(-1, 0), new Vector2(0, 1), new Vector2(0, -1) })
@@ -493,7 +635,12 @@ namespace KingmakerFlight.RuntimeHarness
             return o;
         }
 
-        private static bool ContainsXZ(Bounds b, float x, float z) => x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z;
+        private static JToken FirstBlocked(float? clear)
+        {
+            if (!clear.HasValue) return R(ColumnHeights[0]);
+            int i = Array.IndexOf(ColumnHeights, clear.Value);
+            return i >= 0 && i + 1 < ColumnHeights.Length ? R(ColumnHeights[i + 1]) : null;
+        }
 
         private JObject MeasureRoute(CeilingRoute route, CeilingPoint a, CeilingPoint b)
         {
@@ -536,7 +683,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         // ---------- instrument controls ----------
 
-        private IEnumerator InstrumentControls(JArray results)
+        private IEnumerator InstrumentControls(JArray results, JObject verdict)
         {
             CeilingPoint open = CeilingPoints.All.First(p => p.Id == CeilingPoints.ControlPointId);
             float floor = Physics.Raycast(new Vector3(open.X, open.Y + 2f, open.Z), Vector3.down, out RaycastHit g, 100f, NativeProbe.GroundMask) ? g.point.y : open.Y;
@@ -591,7 +738,234 @@ namespace KingmakerFlight.RuntimeHarness
             Physics.SyncTransforms();
             Vector3 o2 = new Vector3(open.X, floor + FloorLift, open.Z);
             control["afterRemoval"] = new JObject { ["probeA"] = Rn(ProbeA(o2, out _)), ["probeB"] = Rn(ProbeB(o2, out _)), ["down"] = DownFirstAbove(o2, floor, out _)?.point.y };
+
+            // The controls must behave as designed or the run fails: the box is seen by both upward rays at its underside;
+            // the up-facing quad is missed by both upward rays and render-up and found by the downward sweep; the render
+            // probe reads the floor from 2 m; nothing remains after removal.
+            var problems = new JArray();
+            JObject box = (JObject)control["box"], quadRecord = (JObject)control["quadFacingUp"];
+            if (box == null || quadRecord == null) problems.Add("control objects not measured");
+            else
+            {
+                Expect(problems, "box probeA", (double?)box["probeA"], 5.0, 0.05);
+                Expect(problems, "box probeB", (double?)box["probeB"], 5.0, 0.05);
+                Expect(problems, "box renderUp", (double?)box["renderUp"]?["y"] - floor, 5.0, 0.1);
+                if (box["renderUp"]?["error"] != null) problems.Add("box renderUp error");
+                if (quadRecord["probeA"].Type != JTokenType.Null) problems.Add("quad seen by probeA");
+                if (quadRecord["probeB"].Type != JTokenType.Null) problems.Add("quad seen by probeB");
+                if (quadRecord["renderUp"]?["distance"] != null && quadRecord["renderUp"]["distance"].Type != JTokenType.Null) problems.Add("quad seen by renderUp");
+                if (quadRecord["renderUp"]?["error"] != null) problems.Add("quad renderUp error");
+                Expect(problems, "quad down", (double?)quadRecord["down"] - floor, 7.0, 0.05);
+                Expect(problems, "render floor from 2 m", (double?)control["renderFloorFrom2m"]?["distance"], 2.0, 0.1);
+            }
+
+            JObject after = (JObject)control["afterRemoval"];
+            foreach (string k in new[] { "probeA", "probeB", "down" }) if (after[k] != null && after[k].Type != JTokenType.Null) problems.Add("after removal " + k + " not null");
+            control["problems"] = problems;
+            verdict["passed"] = problems.Count == 0;
+            verdict["problems"] = problems;
+
+            var dormantControl = new JObject();
+            bool found = false;
+            yield return DormantControls(new Vector3(open.X, floor, open.Z), dormantControl, r => found = r);
+            control["dormant"] = dormantControl;
+            verdict["dormant"] = dormantControl;
+            verdict["dormantPassed"] = found;
             results.Add(control);
+        }
+
+        private static void Expect(JArray problems, string what, double? value, double expected, double tolerance)
+        {
+            if (!value.HasValue || Math.Abs(value.Value - expected) > tolerance) problems.Add(what + " = " + (value.HasValue ? Math.Round(value.Value, 3).ToString() : "null") + ", expected " + expected + " ± " + tolerance);
+        }
+
+        // ---------- dormant (inactive or disabled) geometry ----------
+
+        /// <summary>
+        /// A disabled collider or renderer, or one on an inactive object. Unity returns empty Collider.bounds for these (the
+        /// first run's inactive-collider check relied on them and was therefore ineffective), so the world box is computed
+        /// from the shape itself (collider centre/size/radius, or the mesh's local bounds) through the object's transform:
+        /// a conservative axis-aligned box. The engine's own bounds size is kept for comparison.
+        /// </summary>
+        private sealed class Dormant
+        {
+            public string Name, Path, Scene, Kind;
+            public int Layer;
+            public bool IsCollider, InactiveObject;
+            public Bounds World;
+            public Vector3 EngineBoundsSize;
+        }
+
+        private static List<Dormant> DormantGeometry(JObject census)
+        {
+            var list = new List<Dormant>();
+            int colliders = 0, renderers = 0, emptyEngineBounds = 0;
+            var unmeasured = new Dictionary<string, int>();
+            foreach (Collider c in Resources.FindObjectsOfTypeAll<Collider>())
+            {
+                if (c == null || !InLoadedScene(c.gameObject) || (c.enabled && c.gameObject.activeInHierarchy)) continue;
+                colliders++;
+                Vector3 engine = c.bounds.size;
+                if (engine == Vector3.zero) emptyEngineBounds++;
+                Bounds? local = LocalShapeBounds(c);
+                if (!local.HasValue) { Tally(unmeasured, c.GetType().Name); continue; }
+                list.Add(new Dormant
+                {
+                    Name = c.name, Path = PathOf(c.transform), Scene = c.gameObject.scene.name, Kind = c.GetType().Name, Layer = c.gameObject.layer, IsCollider = true,
+                    InactiveObject = !c.gameObject.activeInHierarchy, World = ToWorld(c.transform, local.Value), EngineBoundsSize = engine,
+                });
+            }
+
+            foreach (Renderer r in Resources.FindObjectsOfTypeAll<Renderer>())
+            {
+                if (r == null || !InLoadedScene(r.gameObject) || (r.enabled && r.gameObject.activeInHierarchy)) continue;
+                renderers++;
+                Mesh mesh = null;
+                if (r is MeshRenderer) { MeshFilter mf = r.GetComponent<MeshFilter>(); mesh = mf != null ? mf.sharedMesh : null; }
+                else if (r is SkinnedMeshRenderer) mesh = ((SkinnedMeshRenderer)r).sharedMesh;
+                if (mesh == null) { Tally(unmeasured, r.GetType().Name); continue; }
+                list.Add(new Dormant
+                {
+                    Name = r.name, Path = PathOf(r.transform), Scene = r.gameObject.scene.name, Kind = r.GetType().Name, Layer = r.gameObject.layer, IsCollider = false,
+                    InactiveObject = !r.gameObject.activeInHierarchy, World = ToWorld(r.transform, mesh.bounds), EngineBoundsSize = r.bounds.size,
+                });
+            }
+
+            census["dormantColliders"] = colliders;
+            census["dormantRenderers"] = renderers;
+            census["measured"] = list.Count;
+            census["measuredColliders"] = list.Count(d => d.IsCollider);
+            census["collidersWithEmptyEngineBounds"] = emptyEngineBounds;
+            census["unmeasuredByKind"] = JObject.FromObject(unmeasured);
+            return list;
+        }
+
+        private static void Tally(Dictionary<string, int> counts, string key) => counts[key] = counts.TryGetValue(key, out int n) ? n + 1 : 1;
+
+        private static bool InLoadedScene(GameObject go) => go.scene.IsValid() && go.scene.isLoaded;
+
+        private static Bounds? LocalShapeBounds(Collider c)
+        {
+            if (c is BoxCollider box) return new Bounds(box.center, box.size);
+            if (c is SphereCollider sphere) return new Bounds(sphere.center, Vector3.one * 2f * sphere.radius);
+            if (c is CapsuleCollider capsule)
+            {
+                Vector3 size = Vector3.one * 2f * capsule.radius;
+                size[capsule.direction] = Mathf.Max(capsule.height, 2f * capsule.radius);
+                return new Bounds(capsule.center, size);
+            }
+
+            if (c is MeshCollider mesh) return mesh.sharedMesh != null ? mesh.sharedMesh.bounds : (Bounds?)null;
+            return null;
+        }
+
+        private static Bounds ToWorld(Transform t, Bounds local)
+        {
+            Matrix4x4 m = t.localToWorldMatrix;
+            Vector3 c = local.center, e = local.extents;
+            var world = new Bounds(m.MultiplyPoint3x4(c + new Vector3(-e.x, -e.y, -e.z)), Vector3.zero);
+            for (int i = 1; i < 8; i++)
+                world.Encapsulate(m.MultiplyPoint3x4(c + new Vector3((i & 1) != 0 ? e.x : -e.x, (i & 2) != 0 ? e.y : -e.y, (i & 4) != 0 ? e.z : -e.z)));
+            return world;
+        }
+
+        /// <summary>Dormant geometry whose world box overlaps the body column (radius 0.4 m) from floor+0.3 to floor+12 m.</summary>
+        private static List<Dormant> DormantInColumn(List<Dormant> dormant, float x, float z, float floor) =>
+            dormant.Where(d => OverlapsXZ(d.World, x, z, CapsuleRadius) && d.World.max.y >= floor + 0.3f && d.World.min.y <= floor + 12f).OrderBy(d => d.World.min.y).ToList();
+
+        private static bool OverlapsXZ(Bounds b, float x, float z, float r) => x + r >= b.min.x && x - r <= b.max.x && z + r >= b.min.z && z - r <= b.max.z;
+
+        private static JObject DormantColumnRecord(List<Dormant> dormant, float x, float z, float floor)
+        {
+            List<Dormant> inBand = DormantInColumn(dormant, x, z, floor);
+            int above = dormant.Count(d => OverlapsXZ(d.World, x, z, CapsuleRadius) && d.World.min.y > floor + 12f && d.World.min.y <= floor + 60f);
+            return new JObject
+            {
+                ["inBandCount"] = inBand.Count, ["inBandColliders"] = inBand.Count(d => d.IsCollider), ["above12to60Count"] = above,
+                ["inBand"] = new JArray(inBand.Take(15).Select(DormantInfo)),
+            };
+        }
+
+        private static JObject DormantInfo(Dormant d) => new JObject
+        {
+            ["name"] = d.Name, ["path"] = d.Path, ["scene"] = d.Scene, ["kind"] = d.Kind, ["layer"] = d.Layer + ":" + LayerMask.LayerToName(d.Layer), ["collider"] = d.IsCollider,
+            ["inactiveObject"] = d.InactiveObject, ["worldY"] = new JArray(R(d.World.min.y), R(d.World.max.y)), ["engineBoundsSize"] = NativeProbe.V(d.EngineBoundsSize),
+        };
+
+        /// <summary>
+        /// Positive control for the dormant-geometry measurement at a floor point: an inactive box (collider + renderer) whose
+        /// underside is 5.0 m up, an active box with collider and renderer disabled at 6.0 m, and an inactive up-facing quad
+        /// (mesh collider) at 7.0 m. Each must be found in the column at its height; the active physics queries must not
+        /// change; the engine's own Collider.bounds for them is recorded (expected empty).
+        /// </summary>
+        private IEnumerator DormantControls(Vector3 at, JObject record, Action<bool> done)
+        {
+            float floor = Physics.Raycast(at + Vector3.up * 2f, Vector3.down, out RaycastHit g, 100f, NativeProbe.GroundMask) ? g.point.y : at.y;
+            Vector3 origin = new Vector3(at.x, floor + FloorLift, at.z);
+            record["floorY"] = R(floor);
+            record["xz"] = new JArray(R(at.x), R(at.z));
+            float? baseA = ProbeA(origin, out _), baseB = ProbeB(origin, out _);
+            var created = new List<GameObject>();
+            bool passed = false;
+            try
+            {
+                GameObject inactiveBox = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                inactiveBox.name = "KF-R01-dormant-inactive-box";
+                inactiveBox.transform.position = new Vector3(at.x, floor + 5.1f, at.z);
+                inactiveBox.transform.localScale = new Vector3(3f, 0.2f, 3f);
+                inactiveBox.SetActive(false);
+                created.Add(inactiveBox);
+                GameObject disabledBox = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                disabledBox.name = "KF-R01-dormant-disabled-box";
+                disabledBox.transform.position = new Vector3(at.x, floor + 6.1f, at.z);
+                disabledBox.transform.localScale = new Vector3(3f, 0.2f, 3f);
+                disabledBox.GetComponent<Collider>().enabled = false;
+                disabledBox.GetComponent<Renderer>().enabled = false;
+                created.Add(disabledBox);
+                GameObject inactiveQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                inactiveQuad.name = "KF-R01-dormant-inactive-quad";
+                inactiveQuad.transform.position = new Vector3(at.x, floor + 7f, at.z);
+                inactiveQuad.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                inactiveQuad.transform.localScale = new Vector3(3f, 3f, 1f);
+                inactiveQuad.SetActive(false);
+                created.Add(inactiveQuad);
+                Physics.SyncTransforms();
+                var census = new JObject();
+                List<Dormant> dormant = DormantGeometry(census);
+                record["census"] = census;
+                List<Dormant> column = DormantInColumn(dormant, at.x, at.z, floor);
+                var found = new JArray();
+                var problems = new JArray();
+                foreach (var expect in new[] { ("KF-R01-dormant-inactive-box", 5.0f, 5.2f), ("KF-R01-dormant-disabled-box", 6.0f, 6.2f), ("KF-R01-dormant-inactive-quad", 7.0f, 7.0f) })
+                {
+                    Dormant hit = column.FirstOrDefault(d => d.IsCollider && d.Name == expect.Item1);
+                    if (hit == null) { problems.Add(expect.Item1 + " not found in the column"); continue; }
+                    found.Add(DormantInfo(hit));
+                    if (Math.Abs(hit.World.min.y - floor - expect.Item2) > 0.05f || Math.Abs(hit.World.max.y - floor - expect.Item3) > 0.05f)
+                        problems.Add(expect.Item1 + " at " + R(hit.World.min.y - floor) + ".." + R(hit.World.max.y - floor) + ", expected " + expect.Item2 + ".." + expect.Item3);
+                    if (!column.Any(d => !d.IsCollider && d.Name == expect.Item1)) problems.Add(expect.Item1 + " renderer not found");
+                }
+
+                float? nowA = ProbeA(origin, out _), nowB = ProbeB(origin, out _);
+                if (!Nullable.Equals(baseA, nowA) || !Nullable.Equals(baseB, nowB)) problems.Add("active probes changed: A " + baseA + " -> " + nowA + ", B " + baseB + " -> " + nowB);
+                record["found"] = found;
+                record["activeProbes"] = new JObject { ["before"] = new JArray(Rn(baseA), Rn(baseB)), ["withControls"] = new JArray(Rn(nowA), Rn(nowB)) };
+                record["engineBoundsEmptyForAllControls"] = found.Count == 3 && found.All(f => JToken.DeepEquals(f["engineBoundsSize"], NativeProbe.V(Vector3.zero)));
+                record["problems"] = problems;
+                passed = problems.Count == 0 && found.Count == 3;
+            }
+            finally
+            {
+                foreach (GameObject go in created) if (go != null) UnityEngine.Object.Destroy(go);
+            }
+
+            yield return null;
+            Physics.SyncTransforms();
+            List<Dormant> afterwards = DormantGeometry(new JObject());
+            bool gone = !afterwards.Any(d => d.Name.StartsWith("KF-R01-dormant-", StringComparison.Ordinal));
+            record["removed"] = gone;
+            record["passed"] = passed && gone;
+            done(passed && gone);
         }
 
         // ---------- render probe ----------
@@ -607,7 +981,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// subject to back-face culling and to visual-only geometry (decals, light shafts, particles). Null when nothing
         /// renders within 60 m. "Y" is the world height of that distance along the direction.
         /// </summary>
-        private static JObject RenderProbe(Vector3 origin, Vector3 direction, float referenceY)
+        private JObject RenderProbe(Vector3 origin, Vector3 direction, float referenceY)
         {
             try
             {
@@ -642,10 +1016,12 @@ namespace KingmakerFlight.RuntimeHarness
                 }
 
                 float y = origin.y + direction.normalized.y * hi;
-                return new JObject { ["distance"] = R(hi), ["y"] = R(y), ["aboveReference"] = R(y - referenceY), ["coveredAt60"] = full, ["coveredAtHitPlus05"] = Covered(Mathf.Min(ProbeRange, hi + 0.5f)) };
+                return new JObject { ["distance"] = R(hi), ["y"] = R(y), ["coveredAt60"] = full, ["coveredAtHitPlus05"] = Covered(Mathf.Min(ProbeRange, hi + 0.5f)) };
             }
             catch (Exception e)
             {
+                renderProbeErrors++;
+                renderProbeErrorList.Add(e.GetType().Name + ": " + e.Message);
                 return new JObject { ["error"] = e.GetType().Name + ": " + e.Message };
             }
         }
@@ -684,6 +1060,7 @@ namespace KingmakerFlight.RuntimeHarness
                 go.transform.position = position;
                 go.transform.rotation = rotation;
                 yield return null;
+                expectedStills.Add(name);
                 evidence.Shot(name);
                 yield return new WaitForEndOfFrame();
                 yield return null;
@@ -712,10 +1089,46 @@ namespace KingmakerFlight.RuntimeHarness
             // Looking straight up (magenta = nothing rendered within 200 m), then a level view and the game's own camera.
             yield return ScreenCamera("r01-" + p.Id + "-up", eye, Quaternion.LookRotation(Vector3.up, Vector3.forward), false, 100f, 200f);
             yield return ScreenCamera("r01-" + p.Id + "-level", eye, Quaternion.Euler(-20f, p.Facing, 0f), false, 90f, 200f);
-            Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(new Vector3(p.X, floor, p.Z));
-            evidence.Shot("r01-" + p.Id + "-game");
-            yield return new WaitForEndOfFrame();
-            yield return null;
+            // The game's own camera: fog of war hides every place the party has not explored (the first run's game stills
+            // were black for that reason), so it is switched off for this still and restored, as the game's own doll room does.
+            FogOfWarSettings fog = LocationMaskRenderer.Instance != null ? LocationMaskRenderer.Instance.FogOfWar : null;
+            bool fogWas = fog != null && fog.Enabled;
+            try
+            {
+                if (fog != null) fog.Enabled = false;
+                Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(new Vector3(p.X, floor, p.Z));
+                for (int i = 0; i < 3; i++) yield return null;
+                string name = "r01-" + p.Id + "-game";
+                expectedStills.Add(name);
+                evidence.Shot(name);
+                yield return new WaitForEndOfFrame();
+                Texture2D frame = ScreenCapture.CaptureScreenshotAsTexture();
+                try { gameStillVisibility.Add(new JObject { ["name"] = name, ["visibleFraction"] = Math.Round(VisibleFraction(frame), 3), ["fogOfWarWas"] = fogWas }); }
+                finally { UnityEngine.Object.Destroy(frame); }
+                yield return null;
+            }
+            finally
+            {
+                if (fog != null) fog.Enabled = fogWas;
+            }
+        }
+
+        private const double GameStillMinVisible = 0.25;
+
+        /// <summary>Fraction of sampled pixels in the central 60% of the frame (clear of the HUD) that are not near black.</summary>
+        private static double VisibleFraction(Texture2D frame)
+        {
+            int seen = 0, total = 0;
+            for (int gy = 0; gy < 18; gy++)
+                for (int gx = 0; gx < 32; gx++)
+                {
+                    int x = (int)(frame.width * (0.2f + 0.6f * (gx + 0.5f) / 32f)), y = (int)(frame.height * (0.2f + 0.6f * (gy + 0.5f) / 18f));
+                    Color c = frame.GetPixel(x, y);
+                    total++;
+                    if (Mathf.Max(c.r, Mathf.Max(c.g, c.b)) > 0.03f) seen++;
+                }
+
+            return total == 0 ? 0 : seen / (double)total;
         }
 
         // ---------- scene records ----------
@@ -739,8 +1152,6 @@ namespace KingmakerFlight.RuntimeHarness
             ["cameraBoundsMin"] = NativeProbe.V(l.CameraBounds.min), ["cameraBoundsMax"] = NativeProbe.V(l.CameraBounds.max),
         }));
 
-        private static List<Collider> InactiveColliders() =>
-            Resources.FindObjectsOfTypeAll<Collider>().Where(c => c != null && c.gameObject.scene.IsValid() && c.gameObject.scene.isLoaded && (!c.enabled || !c.gameObject.activeInHierarchy)).ToList();
 
         private static JObject Hit(RaycastHit h)
         {
