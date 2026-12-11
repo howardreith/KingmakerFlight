@@ -9,4 +9,5 @@ reload comparison: REDUCED, legacy: scene set by path hints; harness verdict at 
 harness verdict: status failed; failed checks: ['r01: reload repeat reproduced', 'r01: game-camera stills show the scene']
 STILLS: USABLE
 PASS up/level/game still present as a complete PNG for every measured point
-game-camera stills: 33 measured, 2 individually dark below 0.25 visible (listed, not failed): r01-OS2-game 0.234, r01-VT6-game 0.007
+game-camera stills, recomputed from the pixels: 33 of 33, 2 dark below 0.25 visible (individually dark: listed, not failed): VT6 0.007, OS2 0.236
+harness record (r01: game-camera stills show the scene): 2 listed dark; agrees with the pixels

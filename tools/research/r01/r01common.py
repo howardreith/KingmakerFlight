@@ -6,7 +6,9 @@ area, point, label, control, repeat or file is an error, never a silently smalle
 import json
 import os
 import re
+import struct
 import sys
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
@@ -111,26 +113,119 @@ def survey_areas(run):
 FLOOR_SOURCES = ("mask", "nav", "possible-nav")
 
 
-def floor_source(row):
-    """'mask', 'nav' (recorded fallback) or 'possible-nav' (legacy row with floorY == navY, which every fallback has)."""
-    if len(row) >= 17:
-        if row[16] not in ("mask", "nav"):
-            raise ValueError("unknown floorSource %r" % (row[16],))
+def floor_source(row, columns):
+    """'mask', 'nav' (recorded fallback) or 'possible-nav' (legacy row with floorY == navY, which every fallback has).
+    A grid whose columns declare floorSource must give it on every row, and a recorded fallback must have floorY == navY
+    (the harness's fallback stores the navmesh height itself); anything else raises ValueError."""
+    declared = "floorSource" in (columns or "").split(",")
+    if declared:
+        if len(row) < 17 or row[16] not in ("mask", "nav"):
+            raise ValueError("row at %s, %s: floorSource missing or unknown (%r)" % (row[0], row[1], row[16] if len(row) >= 17 else None))
+        if row[16] == "nav" and row[3] != row[2]:
+            raise ValueError("row at %s, %s: recorded navmesh fallback with floorY %s != navY %s" % (row[0], row[1], row[3], row[2]))
         return row[16]
+    if len(row) >= 17:
+        raise ValueError("row at %s, %s: a floorSource value the columns do not declare" % (row[0], row[1]))
     return "possible-nav" if row[3] == row[2] else "mask"
 
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
-def still_problem(path):
-    """None for a complete PNG (signature and closing IEND chunk); otherwise why it is unusable as evidence."""
-    if not os.path.exists(path) or os.path.getsize(path) < 20:
-        return "missing or empty"
+def _png_parts(path):
+    """Parse a PNG strictly: signature, every chunk's length and CRC, IHDR first (8-bit RGB or RGBA, not interlaced, at
+    least 64 x 64), IEND last with nothing after it, and IDAT data that inflates to exactly one filter byte (0-4) plus one
+    row per scanline. Returns (width, height, bytes per pixel, inflated data); raises ValueError otherwise."""
     with open(path, "rb") as f:
-        head = f.read(8)
-        f.seek(-8, os.SEEK_END)
-        tail = f.read(8)
-    if head != PNG_SIGNATURE or tail[:4] != b"IEND":
-        return "corrupt or incomplete PNG"
+        b = f.read()
+    if b[:8] != PNG_SIGNATURE:
+        raise ValueError("no PNG signature")
+    i, ihdr, idat, ended = 8, None, [], False
+    while i < len(b):
+        if i + 12 > len(b):
+            raise ValueError("truncated chunk header")
+        n = struct.unpack(">I", b[i:i + 4])[0]
+        kind, data = b[i + 4:i + 8], b[i + 8:i + 8 + n]
+        if len(data) != n or i + 12 + n > len(b):
+            raise ValueError("truncated %s chunk" % kind)
+        if struct.unpack(">I", b[i + 8 + n:i + 12 + n])[0] != zlib.crc32(kind + data) & 0xFFFFFFFF:
+            raise ValueError("CRC mismatch in %s" % kind)
+        if ihdr is None and kind != b"IHDR":
+            raise ValueError("first chunk is not IHDR")
+        if kind == b"IHDR":
+            ihdr = struct.unpack(">IIBBBBB", data)
+        elif kind == b"IDAT":
+            idat.append(data)
+        elif kind == b"IEND":
+            ended = True
+            i += 12 + n
+            break
+        i += 12 + n
+    if not ended or i != len(b):
+        raise ValueError("no IEND, or data after it")
+    w, h, depth, colour, _, _, interlace = ihdr
+    if depth != 8 or colour not in (2, 6) or interlace != 0 or w < 64 or h < 64:
+        raise ValueError("unexpected format %s" % (ihdr,))
+    bpp = 3 if colour == 2 else 4
+    try:
+        raw = zlib.decompress(b"".join(idat))
+    except zlib.error as e:
+        raise ValueError("image data does not inflate: %s" % e)
+    if len(raw) != h * (w * bpp + 1) or any(raw[r * (w * bpp + 1)] > 4 for r in range(h)):
+        raise ValueError("image data size or row filters invalid")
+    return w, h, bpp, raw
+
+
+def still_problem(path):
+    """None for a structurally complete PNG (see _png_parts); otherwise why it is unusable as evidence."""
+    if not os.path.exists(path) or os.path.getsize(path) == 0:
+        return "missing or empty"
+    try:
+        _png_parts(path)
+    except ValueError as e:
+        return "corrupt PNG (%s)" % e
     return None
+
+
+def _rows(w, h, bpp, raw):
+    """Unfilter the scanlines (PNG filters None, Sub, Up, Average, Paeth), top row first."""
+    stride = w * bpp
+    prev = bytearray(stride)
+    for r in range(h):
+        f = raw[r * (stride + 1)]
+        line = bytearray(raw[r * (stride + 1) + 1:(r + 1) * (stride + 1)])
+        if f == 1:
+            for x in range(bpp, stride):
+                line[x] = (line[x] + line[x - bpp]) & 255
+        elif f == 2:
+            line = bytearray((a + c) & 255 for a, c in zip(line, prev))
+        elif f == 3:
+            for x in range(stride):
+                line[x] = (line[x] + ((line[x - bpp] if x >= bpp else 0) + prev[x]) // 2) & 255
+        elif f == 4:
+            for x in range(stride):
+                a = line[x - bpp] if x >= bpp else 0
+                c = prev[x - bpp] if x >= bpp else 0
+                up = prev[x]
+                pv = a + up - c
+                pa, pb, pc = abs(pv - a), abs(pv - up), abs(pv - c)
+                line[x] = (line[x] + (a if pa <= pb and pa <= pc else up if pb <= pc else c)) & 255
+        yield line
+        prev = line
+
+
+def visible_fraction(path):
+    """The harness's own darkness metric (CeilingResearch.VisibleFraction), recomputed from the file's pixels: of 32 x 18
+    samples over the central 60% of the frame, the fraction whose brightest channel exceeds 0.03 (8 of 255). Unity's
+    texture rows run bottom-up; the sample rows are symmetric about the centre, so the set differs by at most one row."""
+    w, h, bpp, raw = _png_parts(path)
+    ys = {int(h * (0.2 + 0.6 * (gy + 0.5) / 18)): gy for gy in range(18)}
+    xs = [int(w * (0.2 + 0.6 * (gx + 0.5) / 32)) for gx in range(32)]
+    seen = total = 0
+    for y, line in enumerate(_rows(w, h, bpp, raw)):
+        if (h - 1 - y) in ys:   # the harness's y counts from the bottom
+            for x in xs:
+                total += 1
+                if max(line[x * bpp:x * bpp + 3]) > 0.03 * 255:
+                    seen += 1
+    return seen / total if total else 0.0

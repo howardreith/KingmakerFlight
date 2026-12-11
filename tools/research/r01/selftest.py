@@ -151,20 +151,46 @@ def main(points_run, survey_run):
         edit_json(tmp, "r01-dormant-IrovettiPalace.json", change)
 
     # ---- floor source (third harness revision format)
-    def with_floor_source(nav_rows, recorded):
+    def with_floor_source(defect=None):
+        """Every row gets a floorSource as the harness would write it: 'nav' exactly where floorY == navY (the 38 possible
+        fallbacks), 'mask' elsewhere, with the per-area count recorded. A defect then damages one area's copy."""
         def m(d, tmp):
             for a in r01(d["runtime-result.json"])["surveyed"]:
                 def change(v, area=a["area"]):
                     v["gridColumns"] += ",floorSource"
-                    for i, row in enumerate(v["grid"]):
-                        row.append("nav" if area == "OlegsTradingPost" and i < nav_rows else "mask")
-                    v["floorFromNavmesh"] = recorded if area == "OlegsTradingPost" else 0
+                    for row in v["grid"]:
+                        row.append("nav" if row[3] == row[2] else "mask")
+                    v["floorFromNavmesh"] = sum(1 for row in v["grid"] if row[16] == "nav")
+                    if area == "OlegsTradingPost" and defect == "count":
+                        v["floorFromNavmesh"] = 0
+                    if area == "OlegsTradingPost" and defect == "row":
+                        v["grid"][5].pop()
+                    if area == "OlegsTradingPost" and defect == "impossible":
+                        row = next(r for r in v["grid"] if r[3] != r[2])
+                        row[16] = "nav"
+                        v["floorFromNavmesh"] += 1
                 edit_json(tmp, "r01-survey-%s.json" % a["area"], change)
         return m
+
+    def flatten_cubes(d, tmp):
+        # The throne room's light cubes made "flat" by editing only their worldY copy, not their box.
+        def change(v):
+            for o in v["objects"]:
+                if o["path"].startswith("LIGHT_SETUP"):
+                    o["worldY"] = [o["worldY"][0], o["worldY"][0]]
+        edit_json(tmp, "r01-dormant-JamandisMansionThroneroom.json", change)
 
     # ---- reload repeat
     def drop_reload_render(d, _):
         del r01(d["runtime-result.json"])["reload"]["points"][0]["renderUp"]
+
+    def hollow_reload_offsets(d, _):
+        p = r01(d["runtime-result.json"])["reload"]["points"][0]
+        p["offsets"] = [{} for _ in p["offsets"]]
+        p["placementFromAltitude"] = [{} for _ in p["placementFromAltitude"]]
+
+    def drop_reload_dormant(d, _):
+        del r01(d["runtime-result.json"])["reload"]["points"][0]["dormantColumn"]
 
     def signature(p):
         hints = ("[cross-area objects]", "[dynamic objects]", "ClothCollider", "Ragdoll", "UMA_")
@@ -205,23 +231,37 @@ def main(points_run, survey_run):
     def drop_reload_signature(d, _):
         del r01(d["runtime-result.json"])["reload"]["points"][1]["dormantColumn"]["sceneSignature"]
 
-    # ---- stills
-    def truncate_still(d, tmp):
-        path = os.path.join(tmp, "r01-TV1-game.png")
-        data = open(path, "rb").read()
-        os.remove(path)  # unlink the hard link first: the run's own file is never written
+    # ---- stills (a damaged still is a new file: the hard link to the run's own still is removed first)
+    def replace_still(tmp, name, data):
+        path = os.path.join(tmp, name)
+        os.remove(path)
         with open(path, "wb") as h:
-            h.write(data[: len(data) // 2])
+            h.write(data)
 
-    def systematic_dark(d, _):
+    def truncate_still(d, tmp):
+        data = open(os.path.join(tmp, "r01-TV1-game.png"), "rb").read()
+        replace_still(tmp, "r01-TV1-game.png", data[: len(data) // 2])
+
+    def tiny_png(d, tmp):
+        # A 20-byte file with a PNG signature and an IEND trailer, nothing else.
+        replace_still(tmp, "r01-TV1-up.png", b"\x89PNG\r\n\x1a\n" + b"IEND\xaeB`\x82" + b"\x00" * 4)
+
+    def all_game_dark(d, tmp):
+        # Every game still replaced by the dark VT6 image; the run's own summary left as it was.
+        data = open(os.path.join(tmp, "r01-VT6-game.png"), "rb").read()
+        for f in os.listdir(tmp):
+            if f.endswith("-game.png") and f != "r01-VT6-game.png":
+                replace_still(tmp, f, data)
+
+    def record_hides_dark(d, _):
         for c in d["runtime-result.json"]["checks"]:
             if c["name"] == "r01: game-camera stills show the scene":
-                c["data"]["dark"] = ["r01-P%d-game 0.0" % i for i in range(9)]
+                c["data"]["dark"] = []
 
-    def visibility_unmeasured(d, _):
+    def record_invents_dark(d, _):
         for c in d["runtime-result.json"]["checks"]:
             if c["name"] == "r01: game-camera stills show the scene":
-                c["data"]["stills"] = 20
+                c["data"]["dark"] += ["r01-PA1-game 0.0", "r01-TV1-game 0.0"]
 
     points("points: unmodified", lambda d, t: None, 0)
     points("points: PA1 and R-PA reduced to ids", strip({"PA1", "R-PA"}), 1)
@@ -232,9 +272,13 @@ def main(points_run, survey_run):
     points("points: repeat measurements removed", drop_repeat, 1)
     points("points: PA3 render-up height removed", drop_render_height, 1)
     points("points: reload TR1 render-up absent", drop_reload_render, 1)
+    points("points: reload TR1 offsets and placements replaced by empty records", hollow_reload_offsets, 1)
+    points("points: reload TR1 dormant column removed", drop_reload_dormant, 1)
     points("points: a game still truncated (corrupt PNG)", truncate_still, 1)
-    points("points: game stills systematically dark (9 of 33)", systematic_dark, 1)
-    points("points: game-still visibility measured for 20 of 33", visibility_unmeasured, 1)
+    points("points: an up still replaced by a 20-byte signature-and-trailer file", tiny_png, 1)
+    points("points: every game still replaced by a dark image, summary kept", all_game_dark, 1)
+    points("points: harness record hides the dark stills", record_hides_dark, 1)
+    points("points: harness record calls two lit stills dark", record_invents_dark, 1)
     points("points (full capture): unmodified", full(), 0)
     points("points (full capture): a reload scene object doubled", full(double_object), 1)
     points("points (full capture): harness reload verdict disagrees", full(native_disagrees), 1)
@@ -252,9 +296,13 @@ def main(points_run, survey_run):
     survey("dormant tables: dormant file names another area", "dormant_tables.py", wrong_area, 1)
     survey("dormant tables: dormant cell count changed", "dormant_tables.py", wrong_cells, 1)
     survey("dormant tables: a cell moved between objects (total kept)", "dormant_tables.py", inflate_object, 1)
-    survey("survey tables (floor source recorded): unmodified", "survey_tables.py", with_floor_source(32, 32), 0)
-    survey("survey tables (floor source recorded): count disagrees with the rows", "survey_tables.py", with_floor_source(32, 0), 1)
-    survey("dormant tables (floor source recorded): unmodified", "dormant_tables.py", with_floor_source(32, 32), 0)
+    survey("dormant tables: light cubes made flat in worldY only", "dormant_tables.py", flatten_cubes, 1)
+    survey("survey tables (floor source recorded): unmodified", "survey_tables.py", with_floor_source(), 0)
+    survey("survey tables (floor source recorded): count disagrees with the rows", "survey_tables.py", with_floor_source("count"), 1)
+    survey("survey tables (floor source recorded): one row without it", "survey_tables.py", with_floor_source("row"), 1)
+    survey("survey tables (floor source recorded): fallback claimed where floorY != navY", "survey_tables.py", with_floor_source("impossible"), 1)
+    survey("dormant tables (floor source recorded): unmodified", "dormant_tables.py", with_floor_source(), 0)
+    survey("dormant tables (floor source recorded): one row without it", "dormant_tables.py", with_floor_source("row"), 1)
     shutil.rmtree(out_tmp, ignore_errors=True)
 
     bad = [r for r in results if r[2] != r[1]]

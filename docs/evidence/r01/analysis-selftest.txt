@@ -15,19 +15,27 @@ PASS points: PA3 render-up height removed (result 1, expected 1)
       refused: - PA3: renderUp has a distance but no height
 PASS points: reload TR1 render-up absent (result 1, expected 1)
       refused: - repeat TR1-reload: renderUp absent / - repeat TR1-reload: renderUp did not run
+PASS points: reload TR1 offsets and placements replaced by empty records (result 1, expected 1)
+      refused: - repeat TR1-reload: offsets incomplete (8 positions, each with dx, dz, floorY, probeA, probeB, downFirstAboveY) / - repeat TR1-reload: placement altitudes incomplete ((0.5, 3, 5, 7, 9), each with altitude, surfaceY, jump, surface)
+PASS points: reload TR1 dormant column removed (result 1, expected 1)
+      refused: - repeat TR1-reload: supports only 'legacy: no dormant record' where the first measurement supports 'legacy: scene set by path hints'
 PASS points: a game still truncated (corrupt PNG) (result 1, expected 1)
-      refused: - stills missing or corrupt: ['r01-TV1-game.png corrupt or incomplete PNG']
-PASS points: game stills systematically dark (9 of 33) (result 1, expected 1)
-      refused: - game-camera stills systematically dark: 9 of 33 below 0.25
-PASS points: game-still visibility measured for 20 of 33 (result 1, expected 1)
-      refused: - game-camera visibility measured for 20 of 33 stills
+      refused: - stills missing or corrupt: ["r01-TV1-game.png corrupt PNG (truncated b'IDAT' chunk)"]
+PASS points: an up still replaced by a 20-byte signature-and-trailer file (result 1, expected 1)
+      refused: - stills missing or corrupt: ["r01-TV1-up.png corrupt PNG (truncated b'\\xaeB`\\x82' chunk)"]
+PASS points: every game still replaced by a dark image, summary kept (result 1, expected 1)
+      refused: - game-camera stills systematically dark: 33 of 33 below 0.25 visible (recomputed from the pixels) / - harness visibility disagrees with the pixels for ['OS2', 'TR1', 'TR2', 'TR3', 'PA1', 'PA2']
+PASS points: harness record hides the dark stills (result 1, expected 1)
+      refused: - harness visibility disagrees with the pixels for ['VT6']
+PASS points: harness record calls two lit stills dark (result 1, expected 1)
+      refused: - harness visibility disagrees with the pixels for ['PA1', 'TV1']
 PASS points (full capture): unmodified (result 0, expected 0)
 PASS points (full capture): a reload scene object doubled (result 1, expected 1)
       refused: - repeat TR1: scene dormant geometry differs (multiset): ['LIGHT_SETUP (1)/Static/Cube|MeshRenderer|[9.185, 19.432]|[9.185, 19.432]'] / - reload: this comparison says not reproduced, the harness's own reload verdict says reproduced
 PASS points (full capture): harness reload verdict disagrees (result 1, expected 1)
       refused: - reload: this comparison says reproduced, the harness's own reload verdict says not reproduced
 PASS points (full capture): reload scene signature absent (result 1, expected 1)
-      refused: - repeat TR3-reload: dormant scene signature absent
+      refused: - repeat TR3-reload: dormant scene signature absent / - repeat TR3-reload: supports only 'legacy: scene set by path hints' where the first measurement supports 'full'
 PASS survey tables: unmodified (result 0, expected 0)
 PASS survey tables: one area dropped from record and files (result 1, expected 1)
       refused: - VordakaiTombLevel2: expected once, recorded 0 times
@@ -50,8 +58,16 @@ PASS dormant tables: dormant cell count changed (result 1, expected 1)
       refused: - CapitalTavern_Indoor: dormant file 307 cells, grid 308 rows, record 308 samples
 PASS dormant tables: a cell moved between objects (total kept) (result 1, expected 1)
       refused: - IrovettiPalace: 2 objects claim a cell count their box does not give: ['Irovetti_Palace/Black', 'Irovetti_Palace/irovetti_palace_lamp_01RNgroup18/irovetti_palace_lamp_01:irovetti_palace_lamp_01 10']
+PASS dormant tables: light cubes made flat in worldY only (result 1, expected 1)
+      refused: - JamandisMansionThroneroom: object 0 (LIGHT_SETUP (1)/Static/Cube) has worldY [9.185, 9.185] against box [0.9979, 9.1854, -17.427]..[20.0604, 19.4323, 27.4961] / - JamandisMansionThroneroom: object 1 (LIGHT_SETUP (1)/Static/Cube (1)) has worldY [9.185, 9.185] against box [20.3679, 9.1854, -17.427]..[39.4304, 19.4324, 27.4961]
 PASS survey tables (floor source recorded): unmodified (result 0, expected 0)
 PASS survey tables (floor source recorded): count disagrees with the rows (result 1, expected 1)
       refused: - OlegsTradingPost: 32 navmesh-floor rows, record says 0
+PASS survey tables (floor source recorded): one row without it (result 1, expected 1)
+      refused: - OlegsTradingPost: row at -21.413, -24.857: floorSource missing or unknown (None) / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
+PASS survey tables (floor source recorded): fallback claimed where floorY != navY (result 1, expected 1)
+      refused: - OlegsTradingPost: row at -24.48, -26.257: recorded navmesh fallback with floorY -1.347 != navY -1.3 / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
 PASS dormant tables (floor source recorded): unmodified (result 0, expected 0)
-RESULT total=31 passed=31 failed=0 (25 damaged runs refused, 6 unmodified baselines)
+PASS dormant tables (floor source recorded): one row without it (result 1, expected 1)
+      refused: - OlegsTradingPost: row at -21.413, -24.857: floorSource missing or unknown (None)
+RESULT total=39 passed=39 failed=0 (33 damaged runs refused, 6 unmodified baselines)

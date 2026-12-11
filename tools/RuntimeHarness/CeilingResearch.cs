@@ -250,32 +250,70 @@ namespace KingmakerFlight.RuntimeHarness
         private JArray MissingFiles(IEnumerable<string> names) =>
             new JArray(names.Where(n => { var f = new System.IO.FileInfo(System.IO.Path.Combine(evidence.Directory, n)); return !f.Exists || f.Length == 0; }));
 
-        /// <summary>A still that is missing, empty or not a complete PNG (signature and closing IEND chunk), by name.</summary>
+        /// <summary>
+        /// A still that is missing, empty or not a structurally complete PNG, by name: the signature, then chunks whose
+        /// lengths fit and whose CRCs match, IHDR first, IEND last with nothing after it, and at least one IDAT.
+        /// </summary>
         private JArray BadStills()
         {
             var bad = new JArray();
             foreach (string n in expectedStills)
             {
                 var f = new System.IO.FileInfo(System.IO.Path.Combine(evidence.Directory, n + ".png"));
-                if (!f.Exists || f.Length < 20) { bad.Add(n + " missing"); continue; }
+                if (!f.Exists || f.Length == 0) { bad.Add(n + " missing"); continue; }
                 try
                 {
-                    using (var fs = f.OpenRead())
-                    {
-                        var head = new byte[8];
-                        var tail = new byte[8];
-                        int h = fs.Read(head, 0, 8);
-                        fs.Seek(-8, System.IO.SeekOrigin.End);
-                        int t = fs.Read(tail, 0, 8);
-                        bool png = h == 8 && head[0] == 0x89 && head[1] == 0x50 && head[2] == 0x4E && head[3] == 0x47 && head[4] == 0x0D && head[5] == 0x0A && head[6] == 0x1A && head[7] == 0x0A;
-                        bool closed = t == 8 && tail[0] == 0x49 && tail[1] == 0x45 && tail[2] == 0x4E && tail[3] == 0x44;
-                        if (!png || !closed) bad.Add(n + " corrupt or incomplete");
-                    }
+                    string why = PngProblem(System.IO.File.ReadAllBytes(f.FullName));
+                    if (why != null) bad.Add(n + " corrupt: " + why);
                 }
                 catch (System.IO.IOException) { bad.Add(n + " unreadable"); }
             }
 
             return bad;
+        }
+
+        private static readonly byte[] PngSignature = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+
+        private static string PngProblem(byte[] b)
+        {
+            if (b.Length < 8 || !b.Take(8).SequenceEqual(PngSignature)) return "no signature";
+            int i = 8, idat = 0;
+            bool first = true;
+            while (i + 12 <= b.Length)
+            {
+                long n = ((long)b[i] << 24) | ((long)b[i + 1] << 16) | ((long)b[i + 2] << 8) | b[i + 3];
+                if (i + 12 + n > b.Length) return "truncated chunk";
+                string kind = System.Text.Encoding.ASCII.GetString(b, i + 4, 4);
+                uint stored = ((uint)b[i + 8 + n] << 24) | ((uint)b[i + 9 + n] << 16) | ((uint)b[i + 10 + n] << 8) | b[i + 11 + n];
+                if (Crc32(b, i + 4, (int)n + 4) != stored) return "CRC mismatch in " + kind;
+                if (first && kind != "IHDR") return "first chunk " + kind;
+                first = false;
+                if (kind == "IDAT") idat++;
+                i += 12 + (int)n;
+                if (kind == "IEND") return i == b.Length && idat > 0 ? null : "no image data, or bytes after IEND";
+            }
+
+            return "no IEND";
+        }
+
+        private static uint[] crcTable;
+
+        private static uint Crc32(byte[] b, int offset, int count)
+        {
+            if (crcTable == null)
+            {
+                crcTable = new uint[256];
+                for (uint k = 0; k < 256; k++)
+                {
+                    uint c = k;
+                    for (int j = 0; j < 8; j++) c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+                    crcTable[k] = c;
+                }
+            }
+
+            uint crc = 0xFFFFFFFFu;
+            for (int i = offset; i < offset + count; i++) crc = crcTable[(crc ^ b[i]) & 0xFF] ^ (crc >> 8);
+            return crc ^ 0xFFFFFFFFu;
         }
 
         /// <summary>
@@ -308,7 +346,7 @@ namespace KingmakerFlight.RuntimeHarness
                 Check("r01: game-camera stills usable", stillsUsable, new JObject
                 {
                     ["stills"] = expectedGame, ["measured"] = gameStillVisibility.Count, ["threshold"] = GameStillMinVisible, ["maxDarkShare"] = GameStillMaxDarkShare,
-                    ["systematicallyDark"] = systematic, ["dark"] = darkStills,
+                    ["systematicallyDark"] = systematic, ["dark"] = darkStills, ["all"] = gameStillVisibility.DeepClone(),
                 });
             }
         }
@@ -333,8 +371,15 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             if (!(m["dormantColumn"]?["sceneSignature"] is JArray)) problems.Add(id + ": dormant scene signature absent");
-            if ((m["offsets"] as JArray)?.Count != 8) problems.Add(id + ": offsets incomplete");
-            if ((m["placementFromAltitude"] as JArray)?.Count != 5) problems.Add(id + ": placement altitudes incomplete");
+            // Every offset and placement reading must be a full record, not merely an entry.
+            var offsets = m["offsets"] as JArray;
+            if (offsets == null || offsets.Count != 8 || offsets.Any(o => !(o is JObject oo) || new[] { "dx", "dz", "floorY", "probeA", "probeB", "downFirstAboveY" }.Any(k => oo.Property(k) == null))
+                || offsets.Select(o => (string)o["dx"] + "," + (string)o["dz"]).Distinct().Count() != 8)
+                problems.Add(id + ": offsets incomplete");
+            var placement = m["placementFromAltitude"] as JArray;
+            if (placement == null || placement.Count != 5 || placement.Any(o => !(o is JObject oo) || new[] { "altitude", "surfaceY", "jump", "surface" }.Any(k => oo.Property(k) == null))
+                || !placement.Select(o => (double)o["altitude"]).OrderBy(v => v).SequenceEqual(new[] { 0.5, 3.0, 5.0, 7.0, 9.0 }))
+                problems.Add(id + ": placement altitudes incomplete");
             return problems;
         }
 
@@ -353,6 +398,8 @@ namespace KingmakerFlight.RuntimeHarness
                 var diff = new JObject();
                 foreach (string key in new[] { "floorY", "floorSource", "probeA", "probeB", "downFirstAboveY", "columnClearTo", "columnFirstBlocked" })
                     if (!JToken.DeepEquals(first[key], second[key])) diff[key] = new JArray(first[key], second[key]);
+                foreach (string key in new[] { "offsets", "placementFromAltitude" })
+                    if (!JToken.DeepEquals(first[key], second[key])) diff[key] = "differ";
                 double? r1 = (double?)first["renderUp"]?["y"], r2 = (double?)second["renderUp"]?["y"];
                 if (r1.HasValue != r2.HasValue || (r1.HasValue && Math.Abs(r1.Value - r2.Value) > 0.05)) diff["renderUp.y"] = new JArray(r1, r2);
                 // Scene geometry only: dormant objects attached to units (selection marks, cloth colliders) follow the units,

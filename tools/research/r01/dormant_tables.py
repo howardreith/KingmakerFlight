@@ -113,6 +113,10 @@ def reconcile(area, a, d, g):
         absent = [k for k in OBJECT_KEYS if k not in o]
         if absent:
             problems.append("%s: object %d (%s) lacks %s" % (area, i, o.get("path"), absent))
+        elif (abs(o["worldY"][0] - o["worldMin"][1]) > EPS or abs(o["worldY"][1] - o["worldMax"][1]) > EPS
+              or any(o["worldMin"][k] > o["worldMax"][k] for k in range(3))):
+            # worldY is a copy of the box's vertical extent; a contradiction means the record was altered.
+            problems.append("%s: object %d (%s) has worldY %s against box %s..%s" % (area, i, o["path"], o["worldY"], o["worldMin"], o["worldMax"]))
     if problems:
         return problems
     if "objectsListed" in d and d["objectsListed"] != len(objs):
@@ -160,6 +164,10 @@ def main(run, out_dir):
             continue
         d, g = load_json(dpath), load_json(gpath)
         rec = reconcile(area, a, d, g)
+        try:
+            sources = [floor_source(r, g.get("gridColumns")) for r in g.get("grid") or []]
+        except ValueError as e:
+            rec.append("%s: %s" % (area, e))
         if rec:
             problems += rec
             continue
@@ -176,19 +184,18 @@ def main(run, out_dir):
             objects_lines.append("  %s: %d objects" % (cls, len(items)))
             if cls in ("lighting-setup surface", "other scene geometry"):
                 for o in sorted(items, key=lambda o: -o["cells"])[:25]:
-                    flat = abs(o["worldY"][1] - o["worldY"][0]) < 0.05
+                    flat = o["worldMax"][1] - o["worldMin"][1] < 0.05
                     kind = "flat" if flat else "ceiling-named, not flat" if cls == "lighting-setup surface" and CEILING_NAMED_RE.search(o["path"]) else ""
                     objects_lines.append("    %4d cells  underside %s..%s m  %s  %s  %s  %s%s" % (
                         o["cells"], o["undersideAboveFloor"][0], o["undersideAboveFloor"][1], o["kind"], o["layer"],
                         "inactive object" if o["inactiveObject"] else "component disabled", o["path"], "  (%s)" % kind if kind else ""))
         cands = list(classes["lighting-setup surface"])
-        is_flat = {id(o): abs(o["worldY"][1] - o["worldY"][0]) < 0.05 for o in cands}
+        is_flat = {id(o): o["worldMax"][1] - o["worldMin"][1] < 0.05 for o in cands}   # flat: the box's own thickness
         is_named = {id(o): bool(CEILING_NAMED_RE.search(o["path"])) for o in cands}
         indoor = {l["part"]: l.get("indoor") for l in g.get("localMapAreas", [])}
         parts = defaultdict(list)
-        for row in g["grid"]:
+        for row, source in zip(g["grid"], sources):
             x, z, floor, part = row[0], row[1], row[3], row[4]
-            source = floor_source(row)
             lows, seeds, centre, flat = [], [], False, False
             for o in cands:
                 mn, mx = o["worldMin"], o["worldMax"]

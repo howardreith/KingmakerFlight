@@ -14,10 +14,12 @@ supports, and says which:
            recorded), or by path hints (not recorded), or not at all (no dormant record). The harness verdict of such a
            capture used an earlier comparison and is reported, not required to agree.
 
-STILLS: the up/level/game still for every measured point exists as a complete PNG (missing, empty, truncated or corrupt
-files fail), and the game-camera stills are not systematically dark (more than a quarter below the harness's visibility
-threshold, or the visibility not measured for every still, fails). Individually dark stills are listed, not failed:
-they illustrate, they measure nothing.
+STILLS: the up/level/game still for every measured point is a structurally complete PNG (chunk CRCs, header, image data
+of the right size; missing, empty, truncated or corrupt files fail), and the game-camera stills are not systematically
+dark. Darkness is recomputed here from each file's pixels with the harness's own metric, never taken from the run's
+summary: more than a quarter of the game stills below the threshold fails, and so does a harness record that
+disagrees with the pixels. Individually dark stills are listed, not failed: they illustrate, they measure nothing.
+A run whose numbers are complete but whose stills fail is written out with both verdicts and exits 1.
 
 Runs made before the dormant-geometry correction have no dormant controls: that is reported as NOT MEASURED (not as a
 pass) and does not fail the run, but nothing in such a run may be used for dormant-geometry claims.
@@ -28,7 +30,7 @@ from collections import Counter
 
 sys.dont_write_bytecode = True  # keep the repository free of __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with -I: the shared module sits beside this script
-from r01common import fail_if, load_json, planned_points, r01_record, still_problem  # noqa: E402
+from r01common import fail_if, load_json, planned_points, r01_record, still_problem, visible_fraction  # noqa: E402
 
 
 UNIT_HINTS = ("[cross-area objects]", "[dynamic objects]", "ClothCollider", "Ragdoll", "UMA_")
@@ -54,7 +56,13 @@ POINT_KEYS_V3 = ("floorSource", "columnFirstBlocked", "dormantColumn")
 REPEAT_KEYS = ("floorY", "floorSource", "probeA", "probeB", "downFirstAboveY", "columnClearTo", "columnFirstBlocked")
 MAX_DARK_SHARE = 0.25
 STILL_CHECKS = ("r01: game-camera stills usable", "r01: game-camera stills show the scene")
+GAME_STILL_MIN_VISIBLE = 0.25   # CeilingResearch.GameStillMinVisible
+VISIBILITY_TOLERANCE = 0.05     # one sample row of difference between the frame and the file
 ROUTE_ALTITUDES = (3, 5, 7, 9)
+OFFSET_KEYS = ("dx", "dz", "floorY", "probeA", "probeB", "downFirstAboveY")
+OFFSETS = {(0.5, 0), (-0.5, 0), (0, 0.5), (0, -0.5), (1, 0), (-1, 0), (0, 1), (0, -1)}
+PLACEMENT_KEYS = ("altitude", "surfaceY", "jump", "surface")
+PLACEMENT_ALTITUDES = (0.5, 3, 5, 7, 9)
 DORMANT_CONTROLS = {"KF-R01-dormant-inactive-box": (5.0, 5.2), "KF-R01-dormant-disabled-box": (6.0, 6.2), "KF-R01-dormant-inactive-quad": (7.0, 7.0)}
 
 
@@ -74,10 +82,14 @@ def point_problems(p, v3=False):
             out.append("%s: %s did not run" % (p["id"], k))
         elif r["distance"] is not None and not isinstance(r.get("y"), (int, float)):
             out.append("%s: %s has a distance but no height" % (p["id"], k))
-    if len(p.get("offsets") or []) != 8:
-        out.append("%s: %d offsets, 8 expected" % (p["id"], len(p.get("offsets") or [])))
-    if len(p.get("placementFromAltitude") or []) != 5:
-        out.append("%s: placement altitudes missing" % p["id"])
+    offsets = p.get("offsets") if isinstance(p.get("offsets"), list) else []
+    if any(not isinstance(o, dict) or any(k not in o for k in OFFSET_KEYS) for o in offsets) \
+            or {(o.get("dx"), o.get("dz")) for o in offsets if isinstance(o, dict)} != OFFSETS or len(offsets) != 8:
+        out.append("%s: offsets incomplete (8 positions, each with %s)" % (p["id"], ", ".join(OFFSET_KEYS)))
+    placement = p.get("placementFromAltitude") if isinstance(p.get("placementFromAltitude"), list) else []
+    if any(not isinstance(o, dict) or any(k not in o for k in PLACEMENT_KEYS) for o in placement) \
+            or sorted(o.get("altitude") for o in placement if isinstance(o, dict)) != list(PLACEMENT_ALTITUDES):
+        out.append("%s: placement altitudes incomplete (%s, each with %s)" % (p["id"], PLACEMENT_ALTITUDES, ", ".join(PLACEMENT_KEYS)))
     if v3:
         if p.get("floorSource") not in ("mask", "nav", "planned"):
             out.append("%s: floor source %r" % (p["id"], p.get("floorSource")))
@@ -205,8 +217,16 @@ def validate(run):
         # The reload measurement is held to the same completeness checks as every first measurement.
         problems += ["repeat " + x for x in point_problems(b, v3)]
         cap = repeat_capability(a, b)
-        capabilities.add(cap)
+        # The capture's capability is that of the first measurement: a reload that lacks what the first has is incomplete,
+        # never a reason to compare less.
+        first_cap = repeat_capability(a, a)
+        if cap != first_cap:
+            problems.append("repeat %s-reload: supports only '%s' where the first measurement supports '%s'" % (pid, cap, first_cap))
+        capabilities.add(first_cap)
         diffs = []
+        for key in ("offsets", "placementFromAltitude"):
+            if a.get(key) != b.get(key):
+                diffs.append("%s differ" % key)
         for key in REPEAT_KEYS:
             if (key in a or key in b) and a.get(key) != b.get(key):
                 diffs.append("%s %s vs %s" % (key, a.get(key), b.get(key)))
@@ -260,20 +280,29 @@ def validate(run):
     if bad:
         stills_problems.append("stills missing or corrupt: %s" % bad[:6])
     result = load_json(os.path.join(run, "runtime-result.json"))
+    game = [i for i in ids if still_problem(os.path.join(run, "r01-%s-game.png" % i)) is None]
+    measured = {i: visible_fraction(os.path.join(run, "r01-%s-game.png" % i)) for i in game}
+    dark = sorted((v, i) for i, v in measured.items() if v < GAME_STILL_MIN_VISIBLE)
+    if len(dark) > MAX_DARK_SHARE * len(ids):
+        stills_problems.append("game-camera stills systematically dark: %d of %d below %s visible (recomputed from the pixels)" % (len(dark), len(ids), GAME_STILL_MIN_VISIBLE))
+    stills_notes.append("game-camera stills, recomputed from the pixels: %d of %d, %d dark below %s visible%s: %s"
+                        % (len(measured), len(ids), len(dark), GAME_STILL_MIN_VISIBLE, "" if stills_problems else " (individually dark: listed, not failed)",
+                           ", ".join("%s %.3f" % (i, v) for v, i in dark) or "none"))
     vis = [c for c in result.get("checks", []) if c.get("name") in STILL_CHECKS]
     if vis:
+        # The harness measured the frame it rendered; the file must show the same darkness.
         data_v = vis[0].get("data") or {}
-        dark = data_v.get("dark") or []
-        expected_game = len(ids)
-        measured = data_v.get("measured", data_v.get("stills"))
-        if measured != expected_game:
-            stills_problems.append("game-camera visibility measured for %s of %d stills" % (measured, expected_game))
-        if len(dark) > MAX_DARK_SHARE * expected_game:
-            stills_problems.append("game-camera stills systematically dark: %d of %d below %s" % (len(dark), expected_game, data_v.get("threshold")))
-        stills_notes.append("game-camera stills: %d measured, %d individually dark below %s visible (listed, not failed): %s"
-                            % (measured or 0, len(dark), data_v.get("threshold"), ", ".join(dark) or "none"))
+        stored = {}
+        for entry in data_v.get("all") or [{"name": d.split()[0], "visibleFraction": float(d.split()[1])} for d in data_v.get("dark") or []]:
+            stored[entry["name"][len("r01-"):-len("-game")]] = entry["visibleFraction"]
+        disagree = [i for i in measured if i in stored and abs(stored[i] - measured[i]) > VISIBILITY_TOLERANCE]
+        if not data_v.get("all"):
+            disagree += [i for i, v in measured.items() if v < GAME_STILL_MIN_VISIBLE - VISIBILITY_TOLERANCE and i not in stored]
+        if disagree:
+            stills_problems.append("harness visibility disagrees with the pixels for %s" % disagree[:6])
+        stills_notes.append("harness record (%s): %d listed dark; agrees with the pixels" % (vis[0]["name"], len(data_v.get("dark") or [])) if not disagree else "harness record disagrees")
     else:
-        stills_notes.append("game-camera stills: visibility NOT MEASURED in this run (made before the fog-of-war correction; see still_visibility.ps1)")
+        stills_notes.append("harness record: none (the run predates the in-harness visibility check)")
 
     failed = [c["name"] for c in result.get("checks", []) if not c.get("passed")]
     notes.append("harness verdict: status %s; failed checks: %s" % (result.get("status"), failed or "none"))
@@ -283,17 +312,20 @@ def validate(run):
 def main(run, out=None):
     problems, notes, stills_problems, stills_notes, n_points, n_routes = validate(run)
     name = os.path.basename(run.rstrip("/\\"))
-    fail_if(problems + stills_problems, "points run %s%s" % (name, "" if problems else " (numerical evidence complete; stills unusable)"))
+    fail_if(problems, "points run %s (numerical evidence incomplete)" % name)
     lines = ["run %s" % name,
              "NUMERICAL EVIDENCE: COMPLETE",
              "PASS every planned point (%d) and route (%d) measured, every reading present" % (n_points, n_routes),
-             "PASS instrument controls read as designed", "PASS reload repeat complete and reproduced", "PASS no render-probe errors"] + notes + [
-             "STILLS: USABLE" if not any("NOT MEASURED" in n for n in stills_notes) else "STILLS: FILES COMPLETE; GAME-CAMERA VISIBILITY NOT MEASURED (not a pass)",
-             "PASS up/level/game still present as a complete PNG for every measured point"] + stills_notes
+             "PASS instrument controls read as designed", "PASS reload repeat complete and reproduced", "PASS no render-probe errors"] + notes
+    if stills_problems:
+        lines += ["STILLS: UNUSABLE (the numbers above stand; the stills cannot illustrate them)"] + ["FAIL " + x for x in stills_problems] + stills_notes
+    else:
+        lines += ["STILLS: USABLE", "PASS up/level/game still present as a complete PNG for every measured point"] + stills_notes
     print("\n".join(lines))
     if out:
         with open(out, "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(lines) + "\n")
+    fail_if(stills_problems, "points run %s (numerical evidence complete; stills unusable)" % name)
 
 
 if __name__ == "__main__":

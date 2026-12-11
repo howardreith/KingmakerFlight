@@ -47,7 +47,7 @@ def main(run, out_dir):
             problems.append("%s: %d grid rows, %s recorded" % (area, len(grid), a.get("gridSamples")))
         has_dormant = len(d.get("gridColumns", "").split(",")) >= 16
         try:
-            sources = [floor_source(r) for r in grid]
+            sources = [floor_source(r, d.get("gridColumns")) for r in grid]
         except ValueError as e:
             problems.append("%s: %s" % (area, e))
             continue

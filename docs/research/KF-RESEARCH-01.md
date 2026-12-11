@@ -83,7 +83,8 @@ dormant planes, after an exact-surface check and review. In others, starting wit
   - An indoor/outdoor **lighting class** per area part (`BlueprintAreaPart.m_IndoorType`, or ≤1 light scene), read by
     post-processing, the local map and the weather switch, never as a height.
   - **Wall-top heights for line of sight** (`FogOfWarBlocker.HeightMinMax`).
-  - A navmesh bake clearance of 3 m (`RecastGraph.walkableHeight`), a lower bound only.
+  - A navmesh bake clearance (`RecastGraph.walkableHeight`) of 3 m in 12 of the 13 surveyed areas and 2 m in Vordakai
+    level 1, a lower bound only.
   - One native flying ability (`FlyTest`, `AbilityCustomFly.MaxHeight` 15 m) with no cover test.
   - **Dormant lighting-setup surfaces** in part of the interiors, inactive at runtime (new in revision 2).
 - **What Flight can reliably infer.** Inside Flight's band (0.5–9 m altitude, plus a ~1.9 m humanoid body), the active
@@ -202,8 +203,9 @@ the navmesh: PA4 is 1.10 m from the nearest navmesh position (against a wall), T
 first run's `floorAmbiguous` flag ignored that horizontal offset; the corrected harness records `offNavmesh` and
 `floorMinusNavY` per point. In the survey grid, `navY` is the height of a navmesh node (either graph) and differs from
 the collider floor by more than 0.3 m in 8,111 of 15,498 cells (millimetre values), almost always with the node *above* the collider (down
-to −2.1 m floor−node; `survey-summary.json` `floorVsNav`). The survey's heights all use the collider floor. No point
-started inside a collider. Dormant (inactive or disabled) geometry: §3a.
+to −2.1 m floor−node; `survey-summary.json` `floorVsNav`). The survey's heights use the collider floor except at
+the at most 38 cells that may be navmesh fallbacks (§3a, floor source). Every named point's floor is the collider's. No
+point started inside a collider. Dormant (inactive or disabled) geometry: §3a.
 
 **Lateral offsets (±0.5, ±1 m; probe B at 8 offsets).** Of the 9 in-range obstructions, the centre rays miss 6 (TR2, PA3,
 PA4, VT6, TV3, TV4). Five of those six are hit by at least one offset ray within 1 m (TR2 1/8, PA3 2/8, PA4 1/8, TV3 1/8,
@@ -284,7 +286,7 @@ Vordakai L1's fake-room walls and lamps (59), which are not ceilings:
 | Palace cellar, chambers; palace FW | 159, 49; 814 | 0% | — |
 | Old Sycamore L1 / L2 | 1,742 / 1,403 | 0% / 6.2% any (renderers, not flat) | — / 8.50 median |
 | Oleg's ground floor | 42 | 100% ceiling-named, not flat (`LightStatic/Ceiling (1)`) | 2.68 / 3.26 / 3.29 |
-| Oleg's upper floor | 38 | 100% flat | 3.28 over 6 cells; the other 32 stand on the navmesh fallback and are excluded from heights |
+| Oleg's upper floor | 38 | 100% flat | 3.28 over the 6 cells known to stand on a collider floor; the other 32 have a floor equal to the navmesh height and may be navmesh fallbacks (the runs predate the record), so they are excluded from heights |
 | Stag Lord indoor | 90 | 100% ceiling-named, not flat (`LightStatic/Ceiling`, renderer only) | 3.29 / 3.43 / 4.36 |
 | Vordakai L1 | 1,513 | 3.9% any (fake-room walls and lamps, not ceilings) | — |
 | Vordakai L2 | 1,813 | 79.0% flat (planes named after rooms) | 2.79 / 6.04 / 9.37 |
@@ -299,8 +301,8 @@ cellar, chambers and FW, Old Sycamore L1 and L2, SpiderCave's cave and Vordakai 
 **Floor source.** Every height is measured from the floor that the placement-mask ray finds below the navmesh node; where
 that ray finds nothing, the harness used the navmesh height instead. S and S′ did not record which, but a fallback always
 stores the floor equal to `navY`, so at most 38 of the 15,498 cells can be fallbacks: 32 of Oleg's upper floor's 38 cells
-and 6 Old Sycamore L1 cells (none under a candidate). Their heights are relative to the navmesh, not to a floor
-collider; the survey tables count them separately (`survey-rates.txt`, `survey-validation.txt`) and the dormant heights
+and 6 Old Sycamore L1 cells (none under a candidate). Whether each is a fallback was not recorded; if it is, its
+heights are relative to the navmesh, not to a floor collider; the survey tables count them separately (`survey-rates.txt`, `survey-validation.txt`) and the dormant heights
 exclude them. Every named point's floor came from the collider (P′ `groundBelowFromPoint`). The harness now records the
 source per cell (`floorSource`) and per point.
 
@@ -347,8 +349,8 @@ limit is chosen here.
 not lean on it; a layer-filtered version is expected to remove the 2 camera-helper errors but was not measured.
 Misleading hits: 2 of 22 clear points (camera helpers). Missed known cover by the original probes: 6 of 9 in-range
 obstructions. Unknown: the vertical limit of every interior point (25 of 31 points lie in indoor-classified parts; none
-has an active ceiling to measure; 12 of the 25 lie under a dormant lighting-setup box, PA1–PA5, TV1–TV6 and VT6, plus
-TR1–TR3 under the throne room's light cubes).
+has an active ceiling to measure; 15 of the 25 lie under some lighting-setup object's box: 12 under a flat or
+ceiling-named candidate, PA1–PA5, TV1–TV6 and VT6, and TR1–TR3 under the throne room's light cubes only).
 
 **Authoring job (bounded, not extrapolated).**
 - *Templates:* 2–3 suffice for the sample: an open-top room set (palace, tomb, tavern, throne room), an open-top cave
@@ -379,7 +381,7 @@ TR1–TR3 under the throne room's light cubes).
 
 | Option | Verdict |
 |---|---|
-| Direct metadata | Not available: no height that any system reads. The indoor class is a useful regime switch only. Dormant lighting-setup planes are authored geometry but not metadata: disabled, unvalidated, and absent or not flat over most of 8 of the 15 sampled indoor parts. |
+| Direct metadata | Not available: no height that any system reads. The indoor class is a useful regime switch only. Dormant lighting-setup planes are authored geometry but not metadata: disabled, unvalidated, with no flat plane over most of 10 of the 15 sampled indoor parts and no flat or ceiling-named candidate over most of 8. |
 | Live collision queries alone | Rejected as an authority for interiors: they declare open-top rooms "clear to 60 m" (no active ceiling exists), and upward rays miss single-sided cover (SL2, VT6). A capsule overlap/sweep is the best candidate for *local obstacles* inside the band (29/31 raw, partly self-graded; filtered accuracy not yet measured). |
 | Offline derivation | Useful as the seed: the dormant lighting-setup planes per room where they exist, wall-top heights elsewhere, and a helper/overhead census per scene; cannot supply a ceiling where none was modelled (Old Sycamore L1, SpiderCave's cave, Vordakai L1). |
 | Authored defaults with exceptions | Needed for every indoor/cave part; cheap per part. |
@@ -476,16 +478,27 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    possible fallbacks (floor equal to `navY`: 38 cells, 32 of them on Oleg's upper floor), counted separately and excluded
    from the dormant heights.
 5. *Stills apart from the numbers.* The manifests carry `numericalComplete` separately from `stillsWritten` and
-   `stillsUsable`. "Every still written" now requires a complete PNG (signature and `IEND`), and "game-camera stills
-   usable" (replacing "show the scene") fails only on missing visibility measurements or a systematically dark set (over
-   a quarter below the threshold, as the first run's 26 of 33). Individually dark stills are listed, not failed.
-   `validate_points.py` reports NUMERICAL EVIDENCE and STILLS as two verdicts. The failed verdicts recorded above are
-   unchanged.
-6. *Self-test.* 31 cases (25 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
+   `stillsUsable`. "Every still written" now requires a structurally complete PNG (every chunk's length and CRC, IHDR
+   first, image data, IEND last), and "game-camera stills usable" (replacing "show the scene") fails only on missing
+   visibility measurements or a systematically dark set (over a quarter below the threshold, as the first run's 26 of
+   33); its data lists every still's visibility. Individually dark stills are listed, not failed. `validate_points.py`
+   reports NUMERICAL EVIDENCE and STILLS as two verdicts. It parses every still the same way (and checks the inflated
+   image size), and recomputes each game still's darkness from the file's own pixels with the harness's metric instead of
+   trusting the run's summary; a summary that disagrees with the pixels fails. P's stills are therefore now refused as
+   systematically dark (26 of 33 recomputed, as `still-visibility-first-run.txt` measured), while its numerical evidence
+   stays complete; P′'s 2 dark stills are listed. The failed verdicts recorded above are unchanged.
+6. *Self-test.* 39 cases (33 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
    removed with its grid intersections kept, a dormant file for another area, a changed cell count, a cell moved between
-   objects, a recorded floor-source count that disagrees, a missing reload render height, a doubled reload scene object,
-   a harness reload verdict that disagrees, a missing reload signature, a truncated PNG, a systematically dark set and
-   unmeasured visibility.
+   objects, a flat class forged in `worldY` only; a recorded floor-source count that disagrees, a row without it, a
+   fallback claimed where the floor differs from the navmesh; a missing reload render height, hollow reload offsets and
+   placements, a removed reload dormant column, a doubled reload scene object, a harness reload verdict that disagrees,
+   a missing reload signature; a truncated PNG, a 20-byte signature-and-trailer file, every game still replaced by a dark
+   image, and a harness darkness record that hides or invents dark stills.
+7. *Reload and dormant hardening after the Codex review of revision 3* (`codex-review-r3.md`): offsets and placements
+   must be full records and must repeat exactly; a reload that lacks what its first measurement has is incomplete, never
+   a reason to compare less; flatness is taken from the box itself and a `worldY` that contradicts the box is refused;
+   the navmesh clearance is 2 m in Vordakai L1, not 3 m everywhere; and the class counts for named points (15 of 25
+   under any lighting object, 12 under a candidate) and for parts (10 without a flat plane, 8 without any candidate).
 
 **Revisions.**
 - Baseline `8954315856c8cd67a7ffeef1c8cc4872a1e0bf5a`.
@@ -578,6 +591,14 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
   - the self-test accepted any non-zero exit and was miscounted (it now requires a deliberate refusal: 16/16).
 
   The repeat signature and the other harness changes remain natively unexercised.
+- Revision 3 (`c5bb914`) was reviewed by Codex, read-only ([`codex-review-r3.md`](../evidence/r01/codex-review-r3.md)). It
+  reran every script and the self-test, reproduced the counts (5/15, 7/15, 26.6/27.9/33.6%, 35,631 intersections, the
+  tavern ranges, 26/33 and 2/33 dark stills) and judged item 1 complete and items 2–5 partial. Its findings, all rechecked
+  and confirmed, are addressed as revision 3 item 7 and in item 5: hollow offset and placement records and a removed
+  reload dormant column passed; a 20-byte signature-and-trailer file and a set of all-dark game stills passed because the
+  scripts trusted the trailer and the run's summary; `worldY` could forge a flat class; floor-source rows could be absent
+  or physically impossible; the 3 m navmesh clearance, Oleg's "definite" fallbacks, the survey's "all collider" heights
+  and two class counts were wrong.
 
 **Lab state.** After each run the Flight lock and the neutral reservation were released, copy Mods were empty and loader
 settings restored. Other worktrees and sprint branches are untouched.
@@ -598,7 +619,7 @@ game still and restores it, as the game's own doll room does, and measures every
 (black occluder) and OS2 (dark cave, 0.234) are the two below the threshold (`still-visibility-rerun.txt`). The stills
 illustrate and measure nothing, so from revision 3 they are judged apart from the numerical evidence: a missing or
 corrupt still fails, as does a systematically dark set (over a quarter of the game stills below the threshold), but an
-individually dark still is listed, not failed. Game stills
+individually dark still is listed, not failed. `validate_points.py` measures the darkness from each file's own pixels. Game stills
 from P′ are named `P2-…`; up, level and plan stills use the harness's own camera and are unaffected by fog of war.
 
 | Still | Shows |
@@ -660,7 +681,8 @@ python -I tools/research/r01/selftest.py        <points-run-dir> <corrected-surv
 The committed files came from these commands:
 - S: `survey-*.txt`, `survey-summary.json`
 - S′: `survey-rerun/`, `dormant-*.txt`
-- P: `score.txt`, `points-validation.txt`, `still-visibility-first-run.txt`
+- P: `score.txt`, `points-validation.txt` (numerical evidence complete; stills refused as systematically dark, so the
+  command exits 1 after writing both verdicts), `still-visibility-first-run.txt`
 - P′: `samples.csv`, `score-rerun.txt`, `points-validation-rerun.txt`, `still-visibility-rerun.txt`
 - P′ and S′: `analysis-selftest.txt`
 
@@ -680,7 +702,7 @@ Source: local decompile of the copy's pinned `Assembly-CSharp.dll` (`3b6450ff…
 | A1 | `BlueprintAreaPart.m_IndoorType` (enum) and derived `IsIndoor` (`m_IndoorType != None` or ≤1 time-of-day light scene) | area part | enum | 296 parts explicit (`IndoorLikeEvening`, `IndoorLikeNight` …), 75 implied by one light scene, 249 outdoor (S-RUN inventory) | `LocalMapArea.IsIndoor` → `RenderingManager.ApplySettings` (post-process choice), `LocalMapRenderer.InstantiatePPLight` (map light); `SceneLoader` (weather forced Normal indoors) | No. Lighting/weather class. Useful to pick a default, not a height. Counterexample: Stag Lord fort's outdoor part has real roofs; SpiderCave's area mixes an outdoor clearing and an indoor cave part |
 | A2 | `LocalMapArea.m_Bounds` / `m_CameraBounds` (scene `Bounds`, Y extent) | area part (scene object) | metres, world | Y −25…25 in 15 of 21 surveyed LocalMapAreas (a default box); Oleg's interiors 25.2…33.5 / 26.8…31.5; throne room 0.8…20.8; tavern −8.8…41.2 for both storeys | `LocalMapRenderer.UpdateCamera` (frames the map camera; Y size only sizes the frustum), `LocalMapArea.GetClosest` (Y ignored: `point.y = bounds.min.y`) | No. Mostly default; never used to clip roofs |
 | A3 | `FogOfWarBlocker.HeightMinMax` (computed at `OnEnable` from the blocker polygon or mesh: min/max Y ± `Height`) | wall/obstacle blocker | metres, world | per blocker; recorded per point in the points run | `LineOfSightGeometry` (2D LOS: a segment blocks only if its top ≥ the viewer's eye height) | No: wall tops for line of sight. Bounds walls, not roofs; potentially useful as a room-height hint |
-| A4 | `RecastGraph.walkableHeight` (navmesh bake) | area graph | metres | 3 in all 13 surveyed areas (S-RUN `navGraphs`) | navmesh bake only (Voxelize) | No. A bake-time lower bound of 3 m over baked geometry; says nothing above 3 m |
+| A4 | `RecastGraph.walkableHeight` (navmesh bake) | area graph | metres | 3 in 12 of the 13 surveyed areas, 2 in Vordakai level 1 (S and S′ `navGraphs`) | navmesh bake only (Voxelize) | No. A bake-time lower bound (2–3 m) over baked geometry; says nothing above it |
 | A5 | `GridGraph` (second graph, `nodeSize` 0.5, `maxSlope` 90) | area | — | present in every surveyed area | pathfinding | No height data |
 | A6 | `AbilityCustomFly.MaxHeight` | ability | metres above ground | 1 blueprint: `FlyTest` (`cdcf060b…`), 15 m | `Deliver` sets `FlyHeight = curve × MaxHeight`, no overhead test | Native flight ignores ceilings; only a test ability uses it |
 | A7 | `BlueprintArea` fields, `BlueprintAreaPart` components | area | — | components are scripting triggers (`ActivateTrigger` 561, `SummonPoolTrigger` 243, …); no height-bearing field | — | No |
