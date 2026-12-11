@@ -16,7 +16,7 @@ namespace KingmakerFlight.Native
     /// The engine's turn-based turn lifecycle, observed (Sprint 07: what marks a new acting turn, and what is only a
     /// prediction or a reconstruction). Three read-only hooks, each never throwing:
     /// <list type="bullet">
-    /// <item>CombatController.StartTurn(unit), postfix: the game has begun a turn for the unit and made a new
+    /// <item>CombatController.StartTurn(unit), prefix and postfix: the game has begun a turn for the unit and made a new
     /// TurnController for it (one per turn). This is a new acting turn.</item>
     /// <item>CombatController.set_CurrentTurn, postfix: every assignment of the current turn, recorded with the object's
     /// identity, so a replacement that did not come from StartTurn (the object changing under a scenario, seen in
@@ -31,6 +31,7 @@ namespace KingmakerFlight.Native
     internal static class TurnLifecycle
     {
         private static readonly CarrierHookLifecycle lifecycle = new CarrierHookLifecycle();
+        private static readonly MethodInfo startPrefix = typeof(TurnLifecycle).GetMethod(nameof(StartTurnPrefix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo startPostfix = typeof(TurnLifecycle).GetMethod(nameof(StartTurnPostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo assignPostfix = typeof(TurnLifecycle).GetMethod(nameof(AssignPostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo endPrefix = typeof(TurnLifecycle).GetMethod(nameof(EndPrefix), BindingFlags.NonPublic | BindingFlags.Static);
@@ -63,10 +64,10 @@ namespace KingmakerFlight.Native
             try
             {
                 harmony = harmony ?? HarmonyInstance.Create(harmonyId);
-                harmony.Patch(startTurn, null, new HarmonyMethod(startPostfix), null);
+                harmony.Patch(startTurn, new HarmonyMethod(startPrefix), new HarmonyMethod(startPostfix), null);
                 harmony.Patch(assignTurn, null, new HarmonyMethod(assignPostfix), null);
                 harmony.Patch(endTurn, new HarmonyMethod(endPrefix), null, null);
-                bool listed = Owned(startTurn, false) && Owned(assignTurn, false) && Owned(endTurn, true);
+                bool listed = Owned(startTurn, true) && Owned(startTurn, false) && Owned(assignTurn, false) && Owned(endTurn, true);
                 lifecycle.Installed(listed, "postfixes on CombatController.StartTurn and set_CurrentTurn, prefix on TurnController.End" + (listed ? "" : " (not all listed)"));
             }
             catch (Exception exception)
@@ -76,13 +77,14 @@ namespace KingmakerFlight.Native
             }
         }
 
-        internal static bool Remove() => lifecycle.TryRemove(UnpatchEach, () => Owned(startTurn, false) || Owned(assignTurn, false) || Owned(endTurn, true));
+        internal static bool Remove() => lifecycle.TryRemove(UnpatchEach, () => Owned(startTurn, true) || Owned(startTurn, false) || Owned(assignTurn, false) || Owned(endTurn, true));
 
         private static void UnpatchEach()
         {
             if (harmony == null) return;
             foreach (KeyValuePair<MethodInfo, HarmonyPatchType> patch in new[]
             {
+                new KeyValuePair<MethodInfo, HarmonyPatchType>(startTurn, HarmonyPatchType.Prefix),
                 new KeyValuePair<MethodInfo, HarmonyPatchType>(startTurn, HarmonyPatchType.Postfix),
                 new KeyValuePair<MethodInfo, HarmonyPatchType>(assignTurn, HarmonyPatchType.Postfix),
                 new KeyValuePair<MethodInfo, HarmonyPatchType>(endTurn, HarmonyPatchType.Prefix),
@@ -166,8 +168,13 @@ namespace KingmakerFlight.Native
         }
 
         // StartTurn assigns CurrentTurn inside itself: the depth tells an assignment made by StartTurn from any other.
+        private static int startTurnDepth;
+
+        private static void StartTurnPrefix() => startTurnDepth++;
+
         private static void StartTurnPostfix(CombatController __instance)
         {
+            if (startTurnDepth > 0) startTurnDepth--;
             try
             {
                 TurnController turn = __instance?.CurrentTurn;
@@ -187,7 +194,7 @@ namespace KingmakerFlight.Native
             {
                 TurnController turn = __instance?.CurrentTurn;
                 if (turn == null) return;
-                bool fromStartTurn = new System.Diagnostics.StackTrace(false).GetFrames()?.Any(f => f.GetMethod()?.Name == "StartTurn") ?? false;
+                bool fromStartTurn = startTurnDepth > 0;
                 if (!fromStartTurn) AssignmentsOutsideStartTurn++;
                 Record("assigned", turn, fromStartTurn);
             }

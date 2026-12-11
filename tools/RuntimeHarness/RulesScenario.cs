@@ -205,9 +205,11 @@ namespace KingmakerFlight.RuntimeHarness
             string[] entries = product.TurnLifecycleEntries();
             turns["entries"] = new JArray(entries.Skip(Math.Max(0, entries.Length - 40)));
             List<JObject> fts = flyerTurns.OfType<JObject>().ToList();
-            Check("rules turns: the turn lifecycle hooks are installed, every turn the game started was recorded with a new turn object, and the flyer's two turns were two different turn objects, each ended through TurnController.End",
+            Check("rules turns: the turn lifecycle hooks are installed, every turn the game started was recorded with a new turn object, and the flyer's two turns were two different turn objects, each ended through TurnController.End, and every current-turn assignment came from StartTurn",
                 (bool?)turns["ready"] == true && fts.Count == 2 && (long?)fts[0]["serial"] != (long?)fts[1]["serial"] && countsAfter[0] - countsBefore[0] >= 2 && countsAfter[2] - countsBefore[2] >= 2
-                    && fts.All(t => entries.Any(e => e.Contains(" ending ") && e.Contains("turn#" + (long)t["serial"] + " "))), turns);
+                    && fts.All(t => entries.Any(e => e.Contains(" ending ") && e.Contains("turn#" + (long)t["serial"] + " ")))
+                    // Every current-turn assignment in these rounds came from StartTurn: no turn object was replaced otherwise.
+                    && countsAfter[1] - countsBefore[1] == 0, turns);
             Check("rules turns: one normal move is the Speed stat in metres, and at the start of the flyer's turn it equals the game's own move-action range (its remaining movement for a move action), within 5 cm",
                 fts.Count >= 1 && fts.All(t => Math.Abs((float)t["normalMoveMetres"] - (int)t["speedFeet"] * 0.3048f) < 0.001f && Math.Abs((float)t["normalMoveMetres"] - (float)t["moveActionFeet"] * 0.3048f) <= 0.05f), turns);
         }
