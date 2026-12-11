@@ -1897,6 +1897,14 @@ $script:RequiredChecks = @{
         'hover unload: a controlled landing (the probe''s known rotations as the stance''s base, no animator rewriting the legs) released the stance' = 1
         'hover unload: the product''s unload, with no animation tick after the stance was applied' = 1
     }
+    'r01-ceiling-survey' = [ordered]@{
+        'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'r01: physics environment recorded' = 1; 'r01: area inventory recorded' = 1; 'r01: survey finished' = 1
+    }
+    'r01-ceiling-points' = [ordered]@{
+        'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'r01: physics environment recorded' = 1; 'r01: points measured' = 1
+    }
     's05-transition-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -2198,7 +2206,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*') {
+        elseif ($Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*') {
             # S02 encounter and S03 source/hover scenarios: their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).

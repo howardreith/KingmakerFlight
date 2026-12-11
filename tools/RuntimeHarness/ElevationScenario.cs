@@ -135,6 +135,12 @@ namespace KingmakerFlight.RuntimeHarness
             Focus(flyer);
             yield return Seconds(2);
 
+            if (request.Scenario.StartsWith("r01-", StringComparison.Ordinal))
+            {
+                yield return CeilingResearch(flyer);
+                yield break;
+            }
+
             if (request.Scenario == "s01a-teardown")
             {
                 yield return AbortAfterTakeoff(flyer);
