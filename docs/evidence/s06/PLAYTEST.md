@@ -3,8 +3,8 @@
 Native runs covered these flows with injected input (UGUI events on the real slot button, the gesture's own per-frame
 reads, the controls' own key command); no physical mouse, keyboard or controller was used, and how the stance and the
 markers read to the eye is the owner's judgment. This sheet is the physical check, on the candidate build named in the
-S06 handoff (`KingmakerFlight-s06-candidate.4.zip`, SHA-256 `af0db625…`; DLL `0fb9c886…`; tested commit `b8d435a`; it replaces
-candidate 3 after the owner's third review), with a **disposable profile and save** (never the campaign;
+S06 handoff and the release notes (the release build; DLL `73a07e90…`; it replaces candidate 4 after the owner's
+fourth review), with a **disposable profile and save** (never the campaign;
 saving and loading in the air is still unsupported: land everyone before saving). Write "pass", "fail: what happened", or
 "not observed" for each step.
 
@@ -106,6 +106,14 @@ With A flying:
     starts a new aim.
 17. **A game click against a waiting flight order.** As step 13, and watch where A ends up: it must reach the point of
     your ordinary click (or make its five-foot step), not stop short or stand still.
+18. **Ability targeting after a flight order, Ctrl still down.** Ctrl-click a flight order, keep Ctrl held, and pick a
+    targeted spell or ability (from the action bar, or its hotkey). The game's targeting must work as always: the
+    target click is the game's and casts on what you click; Flight does not take it. Do it once while the order is
+    still travelling and once after it has finished.
+19. **A refused click and a new press of Ctrl.** In a turn-based encounter, Ctrl-click a flight order with exactly
+    the movement the label asks for, let go of Ctrl at once, press it again over the action bar, then move the
+    pointer back over the ground. If the order is refused (for example a cost that rose), no preview must come back,
+    and a click with that Ctrl still down must do nothing of Flight's.
 
 ## 4. No panel with mouse and keyboard
 

@@ -1,6 +1,54 @@
 # Sprint 06 evidence: hover stance, 0.5 m takeoff, aerial aiming, no panel
 
-## Candidate 4: the third review round (2026-12-11)
+## Candidate 5: the fourth review round (2026-12-11)
+
+**After the owner's fourth review** (one correction on #16; #14, #15 and #17's product cleared; no new full matrix
+required for the isolated change). It supersedes candidate 4 (commit `b8d435a`, DLL `0fb9c886…`), whose evidence is
+kept below as it was.
+
+Candidate 5: product DLL SHA-256 `73a07e9098a7b2afb1c6b4fb4139103dfdc373b1bc3ad9053ff666c4ab4e08be`, the same file
+built from every commit from `1c92b2b` (the correction merged) to the documentation head; the focused runs below are
+on `8075c5d`. The only product change since candidate 4 is `8029b56` (one condition).
+
+### The finding and the correction
+
+| Finding (#16) | Correction | Native (`s06-aim-handover-open`) |
+|---|---|---|
+| A refused click could bring its old aim back under a new press of Ctrl (released during the route check, pressed again over the interface): the old preview took the pointer and a further click could approve the old destination | A refused click keeps its preview only while the click's own press of Ctrl is still down (`ReleaseUnlessHeld` honours `CtrlReleasedSinceClick`) | New check: the click refused as dearer (the flyer 9 cm farther) with a new press down leaves no aim and no preview, the pointer is not held over the interface or the world, and a further click approves nothing. Kept: with the original press down, the refused preview stays and a second click approves the new cost ("aim drift: a second click on that preview approves the new cost") |
+
+**Before** (`175446Z`, the regression on the candidate 4 product, DLL `0fb9c886…`): after the refusal the aim and its
+preview were back, the pointer was held on 3 of 3 frames over the world, the further click was held, and an order was
+committed: the flyer moved 3.09 m. **After** (four runs on `8075c5d`): no aim, no preview, 0 of 3 frames held, the
+further click not held, nothing committed, nothing moved.
+
+### The two evidence corrections
+
+- **Input after Ctrl comes up.** The frames are now sampled one by one: in every run the pointer's tick was held on
+  the first frame after the test released Ctrl and ran on the second and third. On that first frame the tick can
+  still read the test's injected input of the frame before (the injector supplies a frame's input in its own Update,
+  which may come after the tick), so the claim is narrowed to "within one frame". Real input is read in the frame
+  itself; the physical check is step 16.
+- **Ability targeting** with the kept Ctrl press is now step 18 of section 3 of `PLAYTEST.md`, and the refused click
+  under a new press is step 19.
+
+### Native runs on candidate 5
+
+`s06-aim-handover-open` on `8075c5d`, 32 checks: Flight alone `190441Z` 32/32, `191545Z` 32/32; with Call of the Wild
+1.14.4c-2.1 `190757Z` 32/32, `191141Z` 32/32. Offline gate on the documentation head: 364 / 7 / 79. No run left an
+owner-state difference; every reservation was released. As the review allowed, the full matrix was not run again for
+this one-condition change; candidate 4's matrix (below) stands for everything else.
+
+### Runs of this round that did not pass, and what each was
+
+| Run | Commit | What it was |
+|---|---|---|
+| `175424Z`, `190742Z`, no result | `3c5e431`, `8075c5d` | The game ended at startup (`steam_api64.dll` not loaded); the next start was fine |
+| `175446Z` 28/32 | `3c5e431` | The "before" run on the candidate 4 product: the new check failed as it should. Two game-click checks also failed: see the next row. The Ctrl-up check failed on its first frame: narrowed, above |
+| `180329Z` to `185958Z`, 12 runs, 30/32 each | `1c92b2b`, `a04dab7`, `8265039` | **Harness.** The two game-click checks: with the desktop's real pointer over the world, the game's ordinary move in turn-based combat (its click handler, its formation step, and a plain player move alike) follows the game's prediction for that pointer, not the test's point, so the character did not reach the test's point; two runs with Call of the Wild reached it and the airborne move reported "Interrupt". In all twelve Flight cancelled its order and asked for no route, and the new check passed. The test's game order now walks a straight forced path to the test's point, and arrival is judged by position (`8075c5d`) |
+
+---
+
+### Candidate 4: the third review round (2026-12-11)
 
 **Replacement candidate after the owner's third review** ("Request changes on #16": three findings where Flight did not
 respect the player's latest instruction, and one correction to the check sheet; #14, #15 and the product changes of #17
@@ -11,7 +59,7 @@ reaches #17 by merge), product DLL SHA-256 `0fb9c8866d848ad967a5bf50465dbe58ccff
 for it, in the isolated copy, with a clean restoration (no owner-state difference) and the reservation released.
 Physical mouse, keyboard and controller input, and how things read to the eye, are the owner's (`PLAYTEST.md`).
 
-### What the review asked for, and where it is answered
+#### What the review asked for, and where it is answered
 
 | Finding (#16) | Answer | Offline (`AimPlanTests`) | Native (`s06-aim-handover-open`) |
 |---|---|---|---|
@@ -20,7 +68,7 @@ Physical mouse, keyboard and controller input, and how things read to the eye, a
 | 3. Cancelling an old order hid the newer command's result | The newer command's message is never replaced. One neutral line is added under it ("Pending flight order cancelled."); the reasons no longer say the height changed | `AHeightKeyWhileTheClickWaits…`, `AHeightCommandDuringTheWalk…` (the two wordings) | The display read after a Page Up that was carried out, after one that was refused, and at arrival after keys on the way, through the keys' own handler |
 | Check sheet: step 10 disagreed with step 15 | Step 10 now says a height key does not stop the move; only the height change on arrival is dropped | | |
 
-### Before and after
+#### Before and after
 
 The regressions were first run against the candidate 3 product (harness only, commit `0ea8b2f`, DLL `50beab4a…`), then
 against the corrected product. `s06-aim-handover-open`, Flight alone:
@@ -37,13 +85,13 @@ An earlier "before" run (`151209Z`, 22 of 30, commit `1971558`) showed findings 
 started its own search when Flight looked again, so the old order of checks did no harm in that timing. The regression
 was then made to start the newer order's search on the agent in the step of the game's click (`0ea8b2f`).
 
-### Offline gate
+#### Offline gate
 
 `scripts/Test.ps1` on `b8d435a` (clean checkout): unit tests 364 of 364, build-input self-tests 7 of 7,
 runtime-transaction self-tests 79 of 79; gate passed. (No new unit test methods in this round; the two height
 wordings and the neutral line are asserted inside existing ones.)
 
-### Native runs on candidate 4
+#### Native runs on candidate 4
 
 All on `b8d435a`, product DLL `0fb9c886…`. Run IDs are the time part of `20261211T…Z`; "n/n" is the scenario's own
 checks. Every scenario of the earlier matrices was run again on both stacks.
@@ -71,7 +119,7 @@ checks. Every scenario of the earlier matrices was run again on both stacks.
 
 46 runs on `b8d435a` (23 on Flight alone, 23 with Call of the Wild): 45 passed, 1 did not, `171410Z` `s06-aim-handover-open` with Call of the Wild (below). After a harness correction (`13a4b48`, test harness only; the product DLL is the same file, `0fb9c886…`) the scenario passed 31 of 31 three times with Call of the Wild and once on Flight alone (`173204Z`). No run left an owner-state difference, and every reservation was released. `s06-exact-budget-open` was run three times on each stack; `s06-aim-handover-open` three times on each stack on `b8d435a` and four more on `13a4b48`; `s05-aim-open` twice on each. In `s01b-controls` the keys were window messages to the game on both stacks (16 of 16).
 
-### What was measured (`s06-aim-handover-open`)
+#### What was measured (`s06-aim-handover-open`)
 
 In all nine passing runs on candidate 4 (five with Call of the Wild), the same to the millimetre:
 
@@ -81,7 +129,7 @@ In all nine passing runs on candidate 4 (five with Call of the Wild), the same t
   click: 0 in both.
 - **A second click with Ctrl still down:** the game's pointer tick was held on the second click and on 12 of 12
   observed frames, for the height change made at once and for the travelling order; no aim started, the first order
-  arrived, nothing was superseded. With Ctrl up the tick ran on the next frame; a new press aimed again. A Ctrl
+  arrived, nothing was superseded. With Ctrl up the tick ran again (sampled three frames later; the frame-by-frame figures are in candidate 5's section); a new press aimed again. A Ctrl
   pressed anew over the interface during the route check was not kept (the tick ran with it down, over the interface
   and over the world).
 - **The display**, read after each height key through the keys' own handler:
@@ -94,7 +142,7 @@ In all nine passing runs on candidate 4 (five with Call of the Wild), the same t
 - The rest of the scenario's stages (pointer while waiting, drift, competing search, camera at the edge, the readout
   at four screen sizes) gave the candidate 3 figures again.
 
-### Runs of this round that did not pass, and what each was
+#### Runs of this round that did not pass, and what each was
 
 54 native runs of Flight were made in this round on five commits (and four by a research session in its own windows);
 4 did not pass. None left an owner-state difference or an unreleased reservation.
@@ -109,7 +157,7 @@ In all nine passing runs on candidate 4 (five with Call of the Wild), the same t
 The matrix was paused once at a run boundary for another session's ten-minute window; the four remaining runs were
 made after it.
 
-### Evidence kinds and limits of this round
+#### Evidence kinds and limits of this round
 
 - **Injected, not physical**, as before: the gesture is the product's own per-frame input read, supplied by the test.
   No physical mouse button, Ctrl or Shift key was pressed. That a second click does not reach the game is shown by
@@ -128,14 +176,14 @@ made after it.
 - **The startup failure** of the copy (`steam_api64.dll` not loaded) occurred again in this round (run `151143Z`; and the other sessions reported it in their own runs).
   Each time the next start was fine.
 
-### Stills
+#### Stills
 
 All 44 stills in this folder were taken again from the candidate 4 runs (same names, same crops). The readout's
 lines are unchanged from candidate 3; the stills that show a message after a height key are not part of the set.
 
 ---
 
-### Candidate 3: the second review round (2026-12-11)
+#### Candidate 3: the second review round (2026-12-11)
 
 **Replacement candidate after the owner's second review** ("Request changes on #16": four findings on the aim, and
 four corrections to the check sheet; #14, #15 and the product changes of #17 cleared). It supersedes candidate 2
@@ -146,7 +194,7 @@ reaches #17 by merge), product DLL SHA-256 `50beab4ab3e0fb46d1ee25412ef3f32c47b5
 in the isolated copy, with a clean restoration (no owner-state difference) and the reservation released. Physical
 mouse, keyboard and controller input, and how things read to the eye, are the owner's (`PLAYTEST.md`).
 
-#### What the review asked for, and where it is answered
+##### What the review asked for, and where it is answered
 
 | Finding (#16) | Answer | Offline (`AimPlanTests`) | Native (`s06-aim-handover-open`) |
 |---|---|---|---|
@@ -161,12 +209,12 @@ The four corrections to the check sheet are in `PLAYTEST.md` (3.5 m after three 
 grounded; the controller panel disappears on a switch, against the Sprint 04 sheet; the cost guarantee with its two
 exceptions), with new steps for this round's changes.
 
-#### Offline gate
+##### Offline gate
 
 `scripts/Test.ps1` on `1c3a2f1` (clean checkout): unit tests 364 of 364, build-input self-tests 7 of 7,
 runtime-transaction self-tests 79 of 79; gate passed. (Candidate 2: 359 / 7 / 79.)
 
-#### Native runs on candidate 3
+##### Native runs on candidate 3
 
 All on `1c3a2f1`, product DLL `50beab4a…`. Run IDs are the time part of `20261211T…Z`; "n/n" is the scenario's own
 checks. Every scenario of the candidate 2 matrix was run again on both stacks, not only the ones the aim touches.
@@ -194,7 +242,7 @@ checks. Every scenario of the candidate 2 matrix was run again on both stacks, n
 
 47 runs on `1c3a2f1` (24 on Flight alone, 23 with Call of the Wild): 46 passed, 1 did not. The one is `082607Z` `s06-pose-bodies-open` on Flight alone, which produced no result: the game ended at startup because Windows did not load `steam_api64.dll` ("The specified module could not be found"; the file is in the copy). The same scenario passed 10 of 10 when run again (`093107Z`), and with Call of the Wild (`091320Z`). Another session saw the same startup failure in the same copy that morning (`065017Z`, not a Flight run). No run left an owner-state difference, and every reservation was released. `s06-exact-budget-open` was run three times on each stack as before, `s06-aim-handover-open` three times and `s05-aim-open` twice. In `s01b-controls` the keys were window messages to the game on both stacks (16 of 16).
 
-#### What was measured (Flight alone, first run of each)
+##### What was measured (Flight alone, first run of each)
 
 `s06-aim-handover-open`, run `075939Z` (the other five runs, three of them with Call of the Wild, agree to the centimetre unless a range is given):
 
@@ -227,7 +275,7 @@ checks. Every scenario of the candidate 2 matrix was run again on both stacks, n
 The rest of the matrix is the candidate 2 matrix run again; its measurements (below) were not taken anew for this file
 beyond the pass counts in the table.
 
-#### Runs of this round that did not pass, and what each was
+##### Runs of this round that did not pass, and what each was
 
 77 native runs were made in this round on ten commits; 7 did not pass. None left an owner-state difference or an
 unreleased reservation.
@@ -246,7 +294,7 @@ Two blocks of the matrix were stopped at a run boundary and started again on a l
 independent review's corrections, and after the route finding): 19 runs on `3ca95be` and 2 on `83fc3f5` are not
 listed one by one here; all but the two in the table passed.
 
-#### Evidence kinds and limits of this round
+##### Evidence kinds and limits of this round
 
 - **Injected, not physical.** The gesture is the product's own per-frame input read, supplied by the test. No physical
   mouse button, Ctrl or Shift key was pressed in any run. The game's "ordinary click" is its own ground-click handler
@@ -279,7 +327,7 @@ listed one by one here; all but the two in the table passed.
 - **Other sessions on the machine.** A research session and a release session shared the native lane by "go" /
   "released" windows; none of their runs overlapped one of these.
 
-#### Stills of this round
+##### Stills of this round
 
 | File | What it shows |
 |---|---|
@@ -296,7 +344,7 @@ are the candidate 2 recordings; the stance did not change in this round.
 
 ---
 
-### Candidate 2: the first review round (2026-12-10), as it was
+#### Candidate 2: the first review round (2026-12-10), as it was
 
 **Replacement candidate after the owner's review of 2026-12-10** ("Do not merge or publish Sprint 06 yet"). It
 supersedes candidate 1 (commit `683a7d5`, DLL `4552a409…`), whose evidence is in this file's history (`61b957f`).
@@ -307,7 +355,7 @@ checkout of the commit named for it, in the isolated copy, with a clean restorat
 reservation released. Evidence kinds are those of `docs/VALIDATION.md`. How the stance and the markers read to the eye,
 and physical mouse, keyboard and controller input, are the owner's judgment (`PLAYTEST.md`).
 
-#### What the review asked for, and where it is answered
+##### What the review asked for, and where it is answered
 
 | Finding | Answer | Offline | Native |
 |---|---|---|---|
@@ -322,12 +370,12 @@ is the game's five-foot step in turn-based combat and its add-to-selection key).
 Ctrl key: the aim scenarios inject the gesture's own per-frame read, as they always have, and a unit test holds the
 hints to the key's name. The real key is step 0 of section 3 of `PLAYTEST.md`.
 
-#### Offline gate
+##### Offline gate
 
 `scripts/Test.ps1` on `ccc02da` (clean checkout): unit tests 359 of 359, build-input self-tests 7 of 7,
 runtime-transaction self-tests 79 of 79; gate passed. (Candidate 1: 344 / 7 / 79. Main: 320 / 7 / 78.)
 
-#### Native runs on the final candidate
+##### Native runs on the final candidate
 
 All on `ccc02da`, product DLL `863a3a38…`. "n of n" is the scenario's own checks; every run listed as passed also
 passed its transaction verdict.
@@ -363,7 +411,7 @@ Ctrl aim is the product's own per-frame input read, injected; gamepad presses ar
 are window messages to the game's window when the game holds the foreground, and otherwise the same command without
 key delivery, recorded per key (in the final matrix: window messages in the Call of the Wild runs, `20261210T233635Z` key cost and `20261210T234546Z` controls 16 of 16; the handler without key delivery in the Flight-alone runs, when the game did not hold the foreground). No physical mouse, keyboard or controller was used.
 
-#### Runs that did not pass during the correction round, and what each was
+##### Runs that did not pass during the correction round, and what each was
 
 175 native runs were made in the correction round, on 15 commits, before and including the final matrix; 26 did not pass. No run left an owner-state difference or an unreleased reservation (leaks: 0, unreleased: 0). Three were product findings, fixed before the final matrix; the others were the new
 scenarios' own assumptions, the test area or the environment.
@@ -451,7 +499,7 @@ on the pathfinder's own two routes.
 Candidate 1's three failed runs are described in `61b957f`'s version of this file; the aim run among them
 (`20261210T025517Z`) is finding 2 above.
 
-#### What was measured
+##### What was measured
 
 **The stance** (`s03-hover-open`, run `20261210T222949Z`; one body, a man in scale mail with flail and shield).
 "Complete foot" is the lowest foot bone less the 4 cm sole, measured by the scenario from the bones at the end of the
@@ -513,7 +561,7 @@ and the movement read before the key, and the turn was charged that. For the lan
 base speed in the instant the command returned (to 0.51 m/s); a message computed from the unit afterwards would have
 read "1.2 ft of movement spent; 4.9 ft left this turn".
 
-#### Stills and clips (for visual acceptance)
+##### Stills and clips (for visual acceptance)
 
 Stills are JPEG crops of the game's own screenshots, all retaken from the final candidate's Flight-alone runs (so the
 hint lines in them name Ctrl); the files marked "new" did not exist for candidate 1. The clips are candidate 1's
@@ -544,7 +592,7 @@ GIFs (252 colours): the hanging stance has not changed since, and they are cropp
 | `pad-02-flight-mode-open-panel.jpg` (new) | Controller, D-pad right held: flight mode open, the full panel |
 | `pad-03-other-flyer-no-panel.jpg` (new) | Controller: another character became the flyer while the mode was open; the mode closed, no panel, the line names the new flyer |
 
-#### Limits and things seen
+##### Limits and things seen
 
 - **The real Ctrl key** is not pressed by any run (see above), and nothing checks that Shift is free again for the
   game's five-foot step; both are on the check sheet. With an airborne flyer selected, the game's own Ctrl click (the
