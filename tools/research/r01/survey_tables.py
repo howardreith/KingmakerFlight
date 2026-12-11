@@ -15,7 +15,9 @@ import os
 import sys
 from collections import Counter, defaultdict
 
-from r01common import classify_name, fail_if, load_json, r01_record
+sys.dont_write_bytecode = True  # keep the repository free of __pycache__
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with -I: the shared module sits beside this script
+from r01common import classify_name, fail_if, load_json, r01_record  # noqa: E402
 
 BAND = 12.0
 
