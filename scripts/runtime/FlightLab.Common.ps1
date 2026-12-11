@@ -1854,7 +1854,7 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'rules readings: the Dexterity modifier read for the Fly check is the attribute''s own bonus' = 1
-        'rules readings: with chain mail put on, the armor check penalty read is negative and equals the armour''s own penalty' = 1
+        'rules readings: with standard chain mail put on (no shield), the armor check penalty read is negative and equals the armour''s own penalty' = 1
         'rules readings: the Fly modifier is Dex + armor check + size + maneuverability' = 1
         'rules sources: with Red Draconic Wings and the mutagen''s Wings both active, the takeoff chooses Red' = 1
         'rules sources: when the chosen Red Wings end, the flight ends with them' = 1
@@ -2330,7 +2330,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*') {
+        elseif ($Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*') {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).

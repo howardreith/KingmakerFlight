@@ -45,11 +45,9 @@ namespace KingmakerFlight.RuntimeHarness
             readings["aAsIs"] = Readings(a);
             readings["bAsIs"] = Readings(b);
             BlueprintItemArmor chain = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintItemArmor>()
-                .Where(x => x.name.StartsWith("Chainmail", StringComparison.OrdinalIgnoreCase) && x.ArmorChecksPenalty < 0)
-                .OrderBy(x => x.name, StringComparer.Ordinal).FirstOrDefault();
+                .Where(x => x.name == "ChainmailStandard" && x.ArmorChecksPenalty < 0).FirstOrDefault();
             BlueprintItemShield shield = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintItemShield>()
-                .Where(x => x.name.StartsWith("HeavyShield", StringComparison.OrdinalIgnoreCase) && x.ArmorComponent != null && x.ArmorComponent.ArmorChecksPenalty < 0)
-                .OrderBy(x => x.name, StringComparer.Ordinal).FirstOrDefault();
+                .Where(x => x.name == "HeavyShield" && x.ArmorComponent != null && x.ArmorComponent.ArmorChecksPenalty < 0).FirstOrDefault();
             readings["armourItem"] = chain == null ? null : new JObject { ["name"] = chain.name, ["guid"] = chain.AssetGuid, ["blueprintPenalty"] = chain.ArmorChecksPenalty };
             readings["shieldItem"] = shield == null ? null : new JObject { ["name"] = shield.name, ["guid"] = shield.AssetGuid, ["blueprintPenalty"] = shield.ArmorComponent.ArmorChecksPenalty };
             var armourBefore = a.Body.Armor.MaybeItem;
@@ -72,6 +70,9 @@ namespace KingmakerFlight.RuntimeHarness
             }));
             try
             {
+                // Unenchanted standard chain mail alone (the character's own shield taken off: restored at cleanup), so the
+                // reading can be compared with the armour's own penalty.
+                if (a.Body.CurrentHandsEquipmentSet.SecondaryHand.HasItem) a.Body.CurrentHandsEquipmentSet.SecondaryHand.RemoveItem();
                 if (chain != null)
                 {
                     if (a.Body.Armor.HasItem) a.Body.Armor.RemoveItem();
@@ -105,7 +106,7 @@ namespace KingmakerFlight.RuntimeHarness
             int dexScore = (int?)asIs["dexterityScore"] ?? -99;
             Check("rules readings: the Dexterity modifier read for the Fly check is the attribute's own bonus ((score - 10) / 2, rounded down), on the flyer and on a second party character",
                 (int?)asIs["dexterityModifier"] == (int)Math.Floor((dexScore - 10) / 2.0) && (int?)((JObject)readings["bAsIs"])["dexterityModifier"] == (int)Math.Floor((((int?)((JObject)readings["bAsIs"])["dexterityScore"] ?? -99) - 10) / 2.0), readings);
-            Check("rules readings: with chain mail put on, the armor check penalty read is negative and equals the armour's own penalty; with a heavy shield as well, it is the sum of the two; nothing positive is ever read",
+            Check("rules readings: with standard chain mail put on (no shield), the armor check penalty read is negative and equals the armour's own penalty; with a standard heavy shield as well, it is the sum of the two; nothing positive is ever read",
                 chain != null && shield != null && (int?)armoured["armorCheckPenalty"] == chain.ArmorChecksPenalty
                     && (int?)shielded["armorCheckPenalty"] == chain.ArmorChecksPenalty + shield.ArmorComponent.ArmorChecksPenalty
                     && (int?)shielded["armorCheckPenalty"] < (int?)armoured["armorCheckPenalty"] && (int?)armoured["armorCheckPenalty"] < 0, readings);

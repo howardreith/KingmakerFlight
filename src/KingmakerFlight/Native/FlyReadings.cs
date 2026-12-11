@@ -69,10 +69,14 @@ namespace KingmakerFlight.Native
             {
                 ModifiableValue mobility = unit.Stats.SkillMobility;
                 int armor = 0, shield = 0, load = 0;
+                // A shield's penalty arrives through its own armour component (an ItemEntityArmor), so the parts are
+                // told apart by item, not by type: the shield in the current hands set, everything else from armour.
+                ItemEntity shieldArmour = unit.Body?.CurrentHandsEquipmentSet?.SecondaryHand?.MaybeShield?.ArmorComponent;
                 foreach (ModifiableValue.Modifier modifier in mobility.Modifiers)
                 {
-                    if (modifier?.ItemSource is ItemEntityArmor) armor += modifier.ModValue;
-                    else if (modifier?.ItemSource is ItemEntityShield) shield += modifier.ModValue;
+                    if (modifier?.ItemSource == null) continue;
+                    if (ReferenceEquals(modifier.ItemSource, shieldArmour) || modifier.ItemSource is ItemEntityShield) shield += modifier.ModValue;
+                    else if (modifier.ItemSource is ItemEntityArmor) armor += modifier.ModValue;
                 }
 
                 UnitPartEncumbrance part = unit.Descriptor.Get<UnitPartEncumbrance>();
