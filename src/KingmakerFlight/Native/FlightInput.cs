@@ -100,7 +100,8 @@ namespace KingmakerFlight.Native
             }
 
             string text = string.Join("\n", lines.ToArray());
-            var style = new GUIStyle(GUI.skin.box) { fontSize = 15, wordWrap = false };
+            // Lines of different lengths (a flyer's line, the aim's two hints, a message) read as a list from the left.
+            var style = new GUIStyle(GUI.skin.box) { fontSize = 15, wordWrap = false, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(10, 6, 3, 3) };
             Vector2 size = style.CalcSize(new GUIContent(text));
             // With mouse and keyboard the readout sits at the left edge. The game's controller interface has the party's
             // portraits there (a column about a sixth of the screen's height wide), so in its gamepad mode the readout
