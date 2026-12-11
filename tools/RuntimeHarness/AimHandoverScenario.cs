@@ -129,7 +129,7 @@ namespace KingmakerFlight.RuntimeHarness
                 && (int?)o["flightOrdersCommitted"] == 0 && (int?)o["superseded"] == 1 && (float?)o["heightAfter"] == 3f && (bool?)o["descentPending"] == false
                 // Nothing more was asked of the pathfinder for the cancelled order, and the game's own order was carried through.
                 && (int?)o["routeRequestsAfterTheGameClick"] == 0 && (int?)o["askedAgainAfterTheGameClick"] == 0
-                && (bool?)o["stillMoving"] == false && (float?)o["fromItsDestinationMetres"] <= 0.45f;
+                && (bool?)o["stillMoving"] == false && (string)o["gameOrderResult"] == "Success" && (float?)o["fromItsDestinationMetres"] <= 0.45f;
             Check("aim handover: the game's own ground click made during that wait is carried out and replaces the waiting flight order: the character walks to the game's point and reaches it (within its own approach distance), the flight order is cancelled as given another order, Flight asks the pathfinder for nothing more after the click, and nothing of the order is dispatched when the route's answer comes",
                 replaced(handover) && (int?)handover["askedAgainBeforeTheGameClick"] == 0, handover);
 
@@ -313,9 +313,11 @@ namespace KingmakerFlight.RuntimeHarness
             int committedBefore = product.AimOrdersCommitted, supersededBefore = product.AimOrdersSuperseded, movesBefore = MoveOrderCounter.Moves.Count;
             Vector3 beforeGameClick = a.Position;
             into["pendingAtGameClick"] = product.AimCommitPending;
-            // In turn-based combat the game's click walks the acting character as far as the turn's movement goes: the
-            // turn is left 3 m for a point 2.5 m away (test setup), so the walk can reach its point and stays near the spot.
-            SetRemainingMetres(a, turn, 3f);
+            // In turn-based combat the game's move walks the acting character as far as the turn's movement goes, and
+            // along the path the game itself has worked out for it (which can lead to its prediction for the desktop's
+            // pointer rather than to the test's point: runs 20261211T180329Z-184813Z). The turn is left 9 m (test setup)
+            // so the walk is never cut short by the budget, and arrival is judged at the end of that path.
+            SetRemainingMetres(a, turn, 9f);
             int requestsAtClick = OtherSearch.Requests, askedAtClick = AskedAgain();
             Kingmaker.UnitLogic.Commands.UnitMoveTo gameOrder = null;
             try
@@ -361,7 +363,21 @@ namespace KingmakerFlight.RuntimeHarness
             // moves on a temporary command list towards the desktop's pointer).
             into["gameMoveOrdered"] = gameOrder != null;
             into["movedByTheGamesOrderMetres"] = (a.Position - beforeGameClick).To2D().magnitude;
-            into["fromItsDestinationMetres"] = gameOrder == null ? (float?)null : (a.Position - gamePoint).To2D().magnitude;
+            into["fromTheTestsPointMetres"] = gameOrder == null ? (float?)null : (a.Position - gamePoint).To2D().magnitude;
+            // The end of the path the game's order walked (the movement agent's path), and how far the character stands from it.
+            Vector3? walkedTo = null;
+            try
+            {
+                List<Vector3> path = a.View.AgentASP.Path?.vectorPath;
+                if (path != null && path.Count > 0) walkedTo = path[path.Count - 1];
+            }
+            catch (Exception)
+            {
+                walkedTo = null;
+            }
+
+            into["gameOrderPathEnd"] = walkedTo.HasValue ? new JArray(walkedTo.Value.x, walkedTo.Value.y, walkedTo.Value.z) : null;
+            into["fromItsDestinationMetres"] = gameOrder == null ? (float?)null : walkedTo.HasValue ? (a.Position - walkedTo.Value).To2D().magnitude : (a.Position - gamePoint).To2D().magnitude;
             into["gameOrderResult"] = gameOrder?.Result.ToString();
             into["stillMoving"] = a.View.MovementAgent.IsReallyMoving;
             // Every route request the product made after the game's click (its own entry, counted by the test), and how
