@@ -124,7 +124,7 @@ listed one by one here; all but the two in the table passed.
 - **The camera at the edge.** No physical pointer was at the screen's edge. The camera's own reading of it
   (`CameraRig.GetCameraScrollShiftByMouse`) was replaced by the test for that stage, with the game's setting on.
   Every other scenario still runs with the setting off (the desktop's pointer is not the test's).
-- **Screen sizes** were set with `Screen.SetResolution` in a window (1600×900, 1280×720, 1366×768, 1024×768); the interface's scale option and
+- **Screen sizes** were set with `Screen.SetResolution` in full-screen mode, as the copy runs (1600×900, 1280×720, 1366×768, 1024×768), and the starting size was restored; the interface's scale option and
   ultrawide or 4K sizes were not tried. The overlap test is the interface's own raycast on a grid of the readout's
   box (visible elements), plus the stills.
 - **The game's ordinary click** in the handover stage: in all six runs the game's handler had no predicted path (the
