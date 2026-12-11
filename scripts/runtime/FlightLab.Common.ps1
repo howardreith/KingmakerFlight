@@ -1870,6 +1870,7 @@ $script:RequiredChecks = @{
         'aim handover: while a click waits with Ctrl still held, the pointer stays Flight''s' = 1
         'aim handover: Page Up while a level move''s click waits for its route' = 1
         'aim handover: Page Down and Page Up while the click waits' = 1
+        'aim handover: a Page Up that is refused while the click waits' = 1
         'aim handover: an order to move and then climb a metre, with Page Up and Page Down pressed during the walk' = 1
         'aim drift: a flyer that stands 9 cm farther from the destination than where its route was found is shown the route and the cost from where it stands' = 1
         'aim drift: approved with exactly its displayed total, then 9 cm farther from the destination while the click waits' = 1
