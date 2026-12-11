@@ -105,6 +105,9 @@ namespace KingmakerFlight.RuntimeHarness
             int committedBefore = product.AimOrdersCommitted, supersededBefore = product.AimOrdersSuperseded, movesBefore = MoveOrderCounter.Moves.Count;
             Vector3 beforeGameClick = a.Position;
             handover["pendingAtGameClick"] = product.AimCommitPending;
+            // In turn-based combat the game's click walks the acting character along its own predicted path, as far as
+            // the turn's movement goes: the turn is left 2.5 m for it (test setup), so the walk stays near the spot.
+            SetRemainingMetres(a, turn, 2.5f);
             try
             {
                 // The game's handler for an ordinary click on the ground, as its pointer controller calls it.
@@ -140,12 +143,32 @@ namespace KingmakerFlight.RuntimeHarness
                     && (int?)handover["flightOrdersCommitted"] == 0 && (int?)handover["superseded"] == 1
                     && (float?)handover["heightAfter"] == 3f && (bool?)handover["descentPending"] == false, handover);
 
+            // The game's move can end A's turn (its movement is spent): everything after this is on A's next turn.
+            yield return EndTurn(turn);
+            TurnController next = null;
+            for (int round = 0; round < 3 && next?.Unit != a; round++)
+            {
+                TurnController seen = null;
+                yield return FlyerTurn(a, next ?? turn, t => seen = t);
+                if (seen != null) next = seen;
+            }
+
+            record["secondTurnIsTheFlyers"] = next?.Unit == a;
+            if (next?.Unit != a) yield break;
+            turn = next;
+            Select(a);
+            yield return Seconds(1f);
+            // The line the remaining orders fly along, from where A now is.
+            home = Node(GroundOf(a));
+            away = Node(GroundOf(a) + forward * 3f);
+            record["line"] = new JObject { ["home"] = new JArray(home.x, home.y, home.z), ["away"] = new JArray(away.x, away.y, away.z), ["metres"] = (home - away).To2D().magnitude };
+
             // --- 2. the same wait with nothing else asked: the order is still made when the answer comes ---------------
             var kept = new JObject();
             record["waitingOrderKept"] = kept;
             SetRemainingMetres(a, turn, 9f);
             yield return Seconds(0.5f);
-            yield return AimTo(a, home, 0f, kept, "preview");
+            yield return AimTo(a, away, 0f, kept, "preview");
             committedBefore = product.AimOrdersCommitted;
             yield return ClickAndWait(kept, keepCtrl: false, frames: 24);
             kept["committedWhileWithheld"] = product.AimOrdersCommitted - committedBefore;
@@ -154,7 +177,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.5f);
             kept["committed"] = product.AimOrdersCommitted - committedBefore;
             kept["lastOrder"] = product.AimLastOrder;
-            kept["arrival"] = Arrival(a, home, 3f);
+            kept["arrival"] = Arrival(a, away, 3f);
             Check("aim handover: with nothing else asked of the character, the click that waited without the pointer is carried out when the route's answer comes (the search does not need the pointer): one order, arrived at its point",
                 (bool?)kept["waitedWithTheClickPending"] == true && (int?)kept["framesPointerHeld"] == 0 && (int?)kept["committedWhileWithheld"] == 0 && (int?)kept["committed"] == 1
                     && (bool?)kept["arrival"]["atPoint"] == true && (bool?)kept["arrival"]["atHeight"] == true, kept);
@@ -162,7 +185,7 @@ namespace KingmakerFlight.RuntimeHarness
             // --- 3. a height key while the click waits -----------------------------------------------------------------
             var pageUp = new JObject();
             record["heightKeyWhileWaiting"] = pageUp;
-            yield return HeightKeysWhileWaiting(a, turn, away, new[] { "ascend" }, pageUp);
+            yield return HeightKeysWhileWaiting(a, turn, home, new[] { "ascend" }, pageUp);
             Check("aim handover: Page Up while a level move's click waits for its route (the review's sequence): the click is cancelled, the climb stands, nothing moves, and the turn is charged the climb's metre alone (not the move and a descent back)",
                 (string)pageUp["previewSequence"] == "MoveOnly" && (bool?)pageUp["pendingBeforeKeys"] == true && (bool?)pageUp["keysAccepted"] == true && (bool?)pageUp["pendingAfterKeys"] == false
                     && ((string)pageUp["lastOrder"] ?? "").Contains("height was changed since the click") && (int?)pageUp["committed"] == 0 && (int?)pageUp["moveOrders"] == 0
@@ -170,7 +193,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             var upAndDown = new JObject();
             record["heightKeysAwayAndBackWhileWaiting"] = upAndDown;
-            yield return HeightKeysWhileWaiting(a, turn, away, new[] { "descend", "ascend" }, upAndDown);
+            yield return HeightKeysWhileWaiting(a, turn, home, new[] { "descend", "ascend" }, upAndDown);
             Check("aim handover: Page Down and Page Up while the click waits (the height changed away and back): the click is cancelled all the same; nothing moves and the turn is charged the two key presses alone",
                 (bool?)upAndDown["pendingBeforeKeys"] == true && (bool?)upAndDown["keysAccepted"] == true && (bool?)upAndDown["pendingAfterKeys"] == false
                     && ((string)upAndDown["lastOrder"] ?? "").Contains("height was changed since the click") && (int?)upAndDown["committed"] == 0 && (int?)upAndDown["moveOrders"] == 0
@@ -180,7 +203,7 @@ namespace KingmakerFlight.RuntimeHarness
             // --- 4. the height changed away and back during the walk ---------------------------------------------------
             var travel = new JObject();
             record["heightKeysDuringTheWalk"] = travel;
-            yield return HeightKeysDuringTheWalk(a, turn, away, travel);
+            yield return HeightKeysDuringTheWalk(a, turn, home, travel);
             Check("aim handover: an order to move and then climb a metre, with Page Up and Page Down pressed during the walk: the walk is completed, the order's own climb on arrival is not made (the newer height instruction stands), its marker goes at the first key, and the turn is charged the walk and the two key presses",
                 (string)travel["previewSequence"] == "MoveThenClimb" && (int?)travel["committed"] == 1 && (bool?)travel["orderRunningAtKeys"] == true && (bool?)travel["keysAccepted"] == true
                     && ((string)travel["lastOrder"] ?? "").Contains("height was changed since the order") && ((string)travel["lastOrder"] ?? "").Contains("the climb was not made")
