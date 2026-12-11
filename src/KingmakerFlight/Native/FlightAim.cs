@@ -817,11 +817,14 @@ namespace KingmakerFlight.Native
             }
         }
 
-        // A refused click keeps its preview only while Ctrl is still held. With Ctrl up there is no aim to go back to, and
-        // the pointer (and the camera's edge) are the game's again in this same frame, not one frame later.
+        // A refused click keeps its preview only while the press of Ctrl it was made with is still held. With Ctrl up
+        // there is no aim to go back to, and the pointer (and the camera's edge) are the game's again in this same frame,
+        // not one frame later. A Ctrl that is down again after being released since the click is another press: it
+        // does not bring the old aim back (fourth owner review of Sprint 06: refused while a new press was down, the old
+        // preview took the pointer again and a further click could approve the old destination).
         private static void ReleaseUnlessHeld(AimInput input)
         {
-            if (aim != null && !input.ModifierHeld) Clear(null);
+            if (aim != null && (!input.ModifierHeld || aim.CtrlReleasedSinceClick)) Clear(null);
         }
 
         private static void Start(UnitEntityData flyer, Vector3 ground, float pointerY)
