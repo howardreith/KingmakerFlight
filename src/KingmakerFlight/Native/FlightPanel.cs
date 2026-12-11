@@ -149,7 +149,9 @@ namespace KingmakerFlight.Native
                 ? "Flying at " + FlightPanelText.Height(owned) + " (" + FlightPanelText.Feet(owned.Value) + ")." + movement
                 : SourceName() + ": can fly." + movement;
 
-            raiseLabel.text = owned.HasValue || plan.Pending ? "Higher +" + plan.Step.ToString("0.#") + " m" : "Take off";
+            // On the ground the button is the takeoff and stays so with the takeoff planned: a takeoff is never planned
+            // above the takeoff height (FlightPlan.Raise), so there is nothing "higher" to offer until the character flies.
+            raiseLabel.text = owned.HasValue ? "Higher +" + plan.Step.ToString("0.#") + " m" : "Take off";
             lower.interactable = owned.HasValue || plan.Pending;
             if (plan.Pending)
             {

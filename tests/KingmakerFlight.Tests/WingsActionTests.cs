@@ -89,6 +89,35 @@ namespace KingmakerFlight.Tests
             Assert.True(WingsAction.PressHolds(noBudget, noBudget), "a refused press, still refused, stands (its click shows the refusal)");
         }
 
+        public static void TheHintNamesTheMinimumHeightTakeoffAndItsCost()
+        {
+            // The quotes are the controls' own, with the product's configuration: the takeoff height is the limits' minimum.
+            var controller = new FlightController(new AltitudeLimits(0.5f, 9f));
+            var controls = new FlightControls(controller, controller.Limits.Minimum, 1f);
+            var body = new FakeBody("valerie");
+            var free = new ControlContext { PartyControllable = true };
+            string takeoff = WingsAction.Hint(Grounded(), controls.Quote(body, controls.TakeoffAltitude, free));
+            Assert.Equal("Click to take off to 0.5 m. Free out of combat.", takeoff, "out of combat");
+            string activate = WingsAction.Hint(Grounded(sourceActive: false, toggleOn: false), controls.Quote(body, controls.TakeoffAltitude, free));
+            Assert.Equal("Click to take off to 0.5 m (turns the Wings on). Free out of combat.", activate, "with the Wings off");
+
+            var budget = new FakeBudget { Remaining = 2f, Speed = 3f }; // 6 m left
+            var turn = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = budget };
+            string paid = WingsAction.Hint(Grounded(), controls.Quote(body, controls.TakeoffAltitude, turn));
+            Assert.Equal("Click to take off to 0.5 m. Costs 1.6 ft of movement; 19.7 ft left this turn.", paid, "on the character's own turn");
+
+            budget.Remaining = 0.3f / 3f; // 0.3 m left
+            string refused = WingsAction.Hint(Grounded(), controls.Quote(body, controls.TakeoffAltitude, turn));
+            Assert.True(refused.StartsWith("Click to take off to 0.5 m. Refused: not enough movement left") && refused.Contains("1.6 ft of movement"), refused);
+
+            Assert.True(controls.Execute(body, FlightCommand.Ascend, free).Accepted, "take off");
+            WingsClickState airborne = Grounded();
+            airborne.Airborne = true;
+            budget.Remaining = 2f;
+            string landing = WingsAction.Hint(airborne, controls.Quote(body, null, turn));
+            Assert.Equal("Click to land from 0.5 m. Costs 1.6 ft of movement; 19.7 ft left this turn.", landing, "the landing from the takeoff height");
+        }
+
         public static void FlightOffOrAnotherCharacterKeepsTheGamesToggle()
         {
             WingsClickState off = Grounded();

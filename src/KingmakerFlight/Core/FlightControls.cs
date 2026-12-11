@@ -5,7 +5,7 @@ namespace KingmakerFlight.Core
     /// <summary>A player's flight request for one unit.</summary>
     public enum FlightCommand
     {
-        /// <summary>Take off to the default altitude when grounded; otherwise climb one step.</summary>
+        /// <summary>Take off to the takeoff altitude (the minimum airborne height in the product) when grounded; otherwise climb one step.</summary>
         Ascend,
 
         /// <summary>Descend one step, never below the minimum altitude (landing is its own command).</summary>

@@ -12,7 +12,7 @@ namespace KingmakerFlight.Core
         /// <summary>Refused with a reason; nothing changes.</summary>
         Refuse,
 
-        /// <summary>Grounded with active Wings: a validated takeoff to the default height.</summary>
+        /// <summary>Grounded with active Wings: a validated takeoff to the minimum airborne height.</summary>
         TakeOff,
 
         /// <summary>Grounded with the Wings toggled off: turn the Wings on, then take off once Flight recognizes them.</summary>
@@ -75,8 +75,8 @@ namespace KingmakerFlight.Core
 
     /// <summary>
     /// The Wings action's decision and wording, with no game types. The icon is lit exactly when Flight holds the character
-    /// airborne. A grounded click takes off to the default height (turning the Wings on first if they are off and the game
-    /// allows it); an airborne click lands at the quoted cost; the underlying Wings buff is never removed to land.
+    /// airborne. A grounded click takes off to the minimum airborne height (turning the Wings on first if they are off and
+    /// the game allows it); an airborne click lands at the quoted cost; the underlying Wings buff is never removed to land.
     /// </summary>
     public static class WingsAction
     {
@@ -130,7 +130,7 @@ namespace KingmakerFlight.Core
 
         /// <summary>
         /// The hover hint for the next click: the order and its cost line, or why it would be refused, or the pending
-        /// status. <paramref name="quote"/> is the order's quote (a takeoff to the default height, or the landing).
+        /// status. <paramref name="quote"/> is the order's quote (a takeoff to the minimum airborne height, or the landing).
         /// </summary>
         public static string Hint(WingsClickState state, FlightQuote quote)
         {

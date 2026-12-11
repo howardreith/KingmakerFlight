@@ -55,12 +55,14 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>
-        /// Plans one step higher: from the ground, the takeoff altitude; otherwise one step above the plan (or the current
-        /// altitude), up to the maximum. Returns true when the plan changed.
+        /// Plans one step higher: in the air, one step above the plan (or the current altitude), up to the maximum. From
+        /// the ground the only plan is the takeoff, to the takeoff altitude: raising it again changes nothing, so a
+        /// takeoff is never planned straight to a higher altitude (charter 1.2: activating flight raises the character
+        /// only to the minimum airborne height; the climb is its own order afterwards). Returns true when the plan changed.
         /// </summary>
         public bool Raise()
         {
-            float next = Target.HasValue ? Target.Value + Step : Basis.HasValue ? Basis.Value + Step : TakeoffAltitude;
+            float next = !Basis.HasValue ? TakeoffAltitude : (Target ?? Basis.Value) + Step;
             return Set(Math.Min(next, Limits.Maximum));
         }
 

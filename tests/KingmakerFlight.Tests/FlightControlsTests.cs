@@ -20,6 +20,40 @@ namespace KingmakerFlight.Tests
             Assert.Equal((float?)3f, controls.Controller.OwnedAltitude("valerie"), "owned altitude");
         }
 
+        // The product's configuration (charter 1.2): the takeoff height is the limits' minimum itself, never a cruise height.
+        private static FlightControls MinimumTakeoffControls()
+        {
+            var controller = new FlightController(new AltitudeLimits(0.5f, 9f));
+            return new FlightControls(controller, controller.Limits.Minimum, 1f);
+        }
+
+        public static void ATakeoffAtTheMinimumHeightReachesHalfAMetreAndTheNextAscendClimbsOneStep()
+        {
+            FlightControls controls = MinimumTakeoffControls();
+            var body = new FakeBody("valerie");
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, Party);
+            Assert.True(takeoff.Accepted && takeoff.Action == "takeoff" && takeoff.AltitudeBefore == null, "takeoff: " + takeoff);
+            Assert.Near(0.5f, body.NativeHeight, "carrier at the minimum airborne height");
+            Assert.Near(body.Surface + 0.5f, body.Elevation, "elevation at the minimum airborne height");
+            Assert.Equal((float?)0.5f, controls.Controller.OwnedAltitude("valerie"), "owned altitude");
+            Assert.Equal(0f, takeoff.SpentSeconds, "free out of combat");
+
+            ControlResult climb = controls.Execute(body, FlightCommand.Ascend, Party);
+            Assert.True(climb.Accepted && climb.Action == "altitude" && climb.AltitudeBefore == 0.5f, "climb: " + climb);
+            Assert.Near(1.5f, body.NativeHeight, "one step above the takeoff height");
+            Assert.Equal((float?)1.5f, controls.Controller.OwnedAltitude("valerie"), "owned altitude after the climb");
+
+            ControlResult down = controls.Execute(body, FlightCommand.Descend, Party);
+            Assert.True(down.Accepted, "descent: " + down);
+            Assert.Near(0.5f, body.NativeHeight, "back at the takeoff height");
+            int writes = body.Writes, placements = body.Placements;
+            ControlResult floor = controls.Execute(body, FlightCommand.Descend, Party);
+            Assert.Contains("land instead", floor.Refusal, "the takeoff height is the minimum: nothing lower but the ground");
+            Assert.True(body.Writes == writes && body.Placements == placements, "a refused descent wrote nothing");
+            Assert.True(controls.Controller.IsAirborne("valerie"), "still airborne at the minimum");
+            Assert.True(controls.Execute(body, FlightCommand.Land, Party).Accepted && body.Grounded, "landed from the minimum");
+        }
+
         public static void AscendAndDescendStepTheOwnedAltitudeAndPlaceTheUnit()
         {
             FlightControls controls = NewControls();

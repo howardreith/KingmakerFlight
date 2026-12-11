@@ -8,12 +8,12 @@ namespace KingmakerFlight
     /// <summary>Unity Mod Manager entry point. Owns the flight controller's lifetime and every release path.</summary>
     public static class Main
     {
-        // Prototype bounds for Sprint 1 (metres above the reference surface); not a rules decision.
-        internal static readonly AltitudeLimits Limits = new AltitudeLimits(0.5f, 9f);
+        // The shipped configuration (FlightDefaults, in Core, where the offline tests pin it).
+        internal static AltitudeLimits Limits => FlightDefaults.Limits;
 
-        // Sprint 1 controls: PageUp takes off to TakeoffAltitude, then each PageUp/PageDown changes altitude by Step.
-        internal const float TakeoffAltitude = 3f;
-        internal const float Step = 1f;
+        internal static float TakeoffAltitude => FlightDefaults.TakeoffAltitude;
+
+        internal const float Step = FlightDefaults.Step;
 
         private static UnityModManager.ModEntry entry;
         private static AreaWatcher areaWatcher;
@@ -93,7 +93,7 @@ namespace KingmakerFlight
                 EventBus.Subscribe(areaWatcher);
             }
 
-            Log("Flight enabled; altitude " + Limits.Minimum + "-" + Limits.Maximum + " m; the Wings icon takes off and lands; hold Shift to aim a move and height; PageUp take off/climb, PageDown descend, End land (out of combat).");
+            Log("Flight enabled; altitude " + Limits.Minimum + "-" + Limits.Maximum + " m; takeoff to " + TakeoffAltitude + " m; the Wings icon takes off and lands; hold Shift to aim a move and height; PageUp take off/climb, PageDown descend, End land (out of combat).");
         }
 
         private static void Disable(ReleaseReason reason)

@@ -12,13 +12,16 @@ humanoid holds a hover stance (see `HOVER-POSE.md`).
 The quickest way to fly is the character's own **Wings** ability on the action bar. The game places it there when the
 character gains Wings.
 
-- **Take off.** Click the icon while the character is on the ground: it takes off to 3 m.
+- **Take off.** Click the icon while the character is on the ground: it takes off to 0.5 m, the lowest height Flight
+  holds. Climb from there with the keys, the panel or the mouse.
   - If the Wings are switched off, the same click switches them on and takes off. One click is enough, and the
     ability's own requirements still apply.
+  - Out of combat the takeoff is free. In turn-based combat it costs its 0.5 m (1.6 ft) of movement, and is refused,
+    with nothing changed, if less than that is left.
 - **Land.** Click it again in the air to land, at the landing's cost. The Wings stay on.
 - **Lit icon.** The icon is lit only while the character is flying. Visible wings on the ground do not light it.
 - **Hover hint.** Hovering the icon shows what the next click does and what it costs, or why it would be refused.
-  For example: "Click to take off to 3.0 m. Costs 9.8 ft of movement; 40 ft left this turn." The game's own Wings
+  For example: "Click to take off to 0.5 m. Costs 1.6 ft of movement; 40 ft left this turn." The game's own Wings
   tooltip still appears beside it.
 - **Busy.** Right after a takeoff or landing the icon is busy for a moment, so a double click never takes off and lands
   again.
@@ -129,8 +132,10 @@ Select a party character with active Wings. A **Flight** panel appears at the le
 and its Wings by the toggle's name (for Red Draconic Wings the game calls it "Wings": "Wings: can fly."). When several
 characters are selected, it shows the first one that is flying, otherwise the first one with Wings.
 
-1. **Choose a height.** On the ground, **Take off** plans a takeoff to 3 m. In the air, **Higher** and **Lower** plan
-   one metre up or down, between 0.5 m and 9 m. Choosing changes nothing in the game yet.
+1. **Choose a height.** On the ground, **Take off** plans a takeoff to 0.5 m, the lowest height, and nothing higher:
+   the climb is its own order once the character flies. In the air,
+   **Higher** and **Lower** plan one metre up or down, between 0.5 m and 9 m (from the takeoff height: 1.5 m, 2.5 m and
+   so on). Choosing changes nothing in the game yet.
 2. **Inspect the cost.** Under the plan, the panel says what confirming will do ("Climb to 5.0 m?") and what it costs.
    Out of combat it is free. In turn-based combat it shows the movement spent, a metre of movement for each metre of
    height, and the movement left this turn. If the order cannot be carried out, the panel shows why in red, for
@@ -157,7 +162,8 @@ In the game's own gamepad mode (the game's controller setting), the flight panel
 2. **Open flight mode** by holding D-pad right for half a second. A short tap is still the game's. While flight mode is
    open, Flight has the D-pad and the face buttons, and the game's own bindings for them stand aside. The game's
    triggers and its menu button stay the game's.
-3. **Choose a height** with D-pad up and down. The panel shows the order and its cost, or why it would be refused.
+3. **Choose a height** with D-pad up and down. On the ground, D-pad up plans the takeoff to 0.5 m. The panel shows the
+   order and its cost, or why it would be refused.
 4. **Confirm** with A (Cross) or **cancel** with B (Circle). A refused order stays planned: lower it, or cancel it.
 5. **Land** with Y (Triangle).
 6. **Close flight mode** with B when nothing is planned. Every button is the
@@ -177,7 +183,7 @@ The keys reach the same controls directly, without a plan:
 
 | Key | Effect |
 |---|---|
-| **PageUp** | Grounded: take off to 3 m. Flying: climb 1 m (up to 9 m). |
+| **PageUp** | Grounded: take off to 0.5 m. Flying: climb 1 m (from the takeoff height to 1.5 m, and so on up to 9 m). |
 | **PageDown** | Descend 1 m (down to 0.5 m; landing is separate). |
 | **End** | Land. |
 

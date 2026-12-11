@@ -27,12 +27,13 @@ namespace KingmakerFlight.RuntimeHarness
     /// mode handled exactly that press from its gamepad poll; when the injection cannot be installed the press is the
     /// product's direct API exercise instead, recorded as such. The test flyer (the fixture's human with the vanilla Red
     /// Wings) is selected; the game is switched to gamepad mode. The open button opens flight mode, which takes the game's
-    /// input (its own layer on the game's stack); out of combat D-pad up plans a free takeoff to 3 m, Confirm takes off,
-    /// D-pad up plans a climb that Decline cancels, and Decline with nothing planned closes the mode and gives every
-    /// button back to the game. In native turn-based combat, after a walk has used most of the turn: a climb beyond the
-    /// movement left is shown refused with its reason and Confirm refuses it, D-pad down recovers an affordable climb and
-    /// Confirm spends exactly the quoted movement; on the next turn the land button lands the flyer for its quoted cost.
-    /// No press may issue a move order or move the flyer.
+    /// input (its own layer on the game's stack); out of combat D-pad up plans a free takeoff to 0.5 m (the minimum
+    /// airborne height) and Confirm takes off; the flyer is then brought to 3.0 m by an explicit altitude, so the later
+    /// stages keep their heights; D-pad up plans a climb that Decline cancels, and Decline with nothing planned closes the
+    /// mode and gives every button back to the game. In native turn-based combat, after a walk has used most of the turn: a
+    /// climb beyond the movement left is shown refused with its reason and Confirm refuses it, D-pad down recovers an
+    /// affordable climb and Confirm spends exactly the quoted movement; on the next turn the land button lands the flyer
+    /// for its quoted cost. No press may issue a move order or move the flyer.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
@@ -104,9 +105,19 @@ namespace KingmakerFlight.RuntimeHarness
             tookOff["flyer"] = NativeProbe.Unit(flyer, product);
             outOfCombat["afterTakeoff"] = tookOff;
             yield return Shot("03-took-off");
-            Check("gamepad: D-pad up planned a free takeoff to 3.0 m and Confirm took off to it",
-                LinesContain(planned, "Take off to 3.0 m?") && LinesContain(planned, "Free out of combat.") && product.OwnedAltitude(flyer) == 3f && Raised(tookOff["flyer"], 3f)
-                && product.PanelPlannedAltitude == null, tookOff);
+            Check("gamepad: D-pad up planned a free takeoff to 0.5 m and Confirm took off to it",
+                LinesContain(planned, "Take off to 0.5 m?") && LinesContain(planned, "Free out of combat.") && product.OwnedAltitude(flyer) == PlayerTakeoffAltitude
+                && Raised(tookOff["flyer"], PlayerTakeoffAltitude) && product.PanelPlannedAltitude == null, tookOff);
+
+            // Every stage below was built at 3.0 m (the cancelled climb, the refused melee order, the combat stages): the
+            // flyer is brought there by an explicit altitude, free out of combat. It is no gamepad press, and flight mode
+            // must stay open through it.
+            var climbTo3 = new JObject();
+            outOfCombat["climbTo3"] = climbTo3;
+            yield return ClimbToStageAltitude(flyer, climbTo3);
+            climbTo3["pad"] = PadState(flyer);
+            Check("gamepad: from the 0.5 m takeoff an explicit altitude brought the flyer to 3.0 m for the later stages, with flight mode still open",
+                ClimbedToStageAltitude(climbTo3) && product.OwnedAltitude(flyer) == 3f && product.PanelPlannedAltitude == null && product.GamepadModeOpen, climbTo3);
 
             yield return PadPress(flyer, "DPadUp", outOfCombat, "climbPlan");
             JObject climbPlanned = PadState(flyer);

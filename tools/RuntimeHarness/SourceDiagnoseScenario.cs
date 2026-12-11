@@ -139,7 +139,7 @@ namespace KingmakerFlight.RuntimeHarness
                 CommandOutcome on = Outcome(unit, "ascend", record, "takeoffWithToggleOn");
                 yield return Seconds(2f);
                 record["afterTakeoff"] = NativeProbe.Unit(unit, product);
-                record["measuredAt3"] = ReachedStep(unit, 3f);
+                record["measuredAtTakeoffHeight"] = ReachedStep(unit, PlayerTakeoffAltitude);
                 if (on != null && on.Accepted)
                 {
                     Outcome(unit, "land", record, "land");
@@ -161,10 +161,10 @@ namespace KingmakerFlight.RuntimeHarness
                 bool expectedBuff = toggleOn["wingsBuffs"].Any(x => (string)x["name"] == spec[3] && (bool)x["active"] && !(bool)x["suppressed"] && (bool)x["libraryObject"]);
                 record["expectedBuffActive"] = expectedBuff;
                 bool recognized = (string)toggleOn["productActiveSource"] != null;
-                // Recognized: the takeoff was measured at 3 m and then landed. Not recognized: refused for want of a source,
+                // Recognized: the takeoff was measured at 0.5 m and then landed. Not recognized: refused for want of a source,
                 // grounded. Toggled off: refused for want of a source, grounded.
                 bool consistent = on != null && on.Accepted == recognized
-                    && (recognized ? (bool)record["measuredAt3"] && (bool?)record["landed"] == true
+                    && (recognized ? (bool)record["measuredAtTakeoffHeight"] && (bool?)record["landed"] == true
                                    : (on.Refusal ?? "").Contains("no flight source") && LandedState(unit))
                     && off != null && !off.Accepted && (off.Refusal ?? "").Contains("no flight source") && (bool)record["groundedAfterToggleOffAttempt"];
                 record["recognizedWithToggleOn"] = recognized;

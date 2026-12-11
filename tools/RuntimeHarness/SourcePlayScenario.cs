@@ -30,7 +30,8 @@ namespace KingmakerFlight.RuntimeHarness
     /// <item>without the source, and with the Wings ability toggled off, the player's takeoff is refused;</item>
     /// <item>toggling AbilityWingsDraconicRed on (what the action bar's toggle does) applies BuffWingsDraconicRed, which the
     /// product recognizes;</item>
-    /// <item>takeoff, climb, descend and land, each from its measured starting state to its measured result: by key
+    /// <item>takeoff (to the minimum airborne height, 0.5 m), climb (to 1.5 m), descend (back to 0.5 m) and land, each
+    /// from its measured starting state to its measured result: by key
     /// (window messages to the game's window while it holds the foreground) when the press passes the per-press rule,
     /// otherwise by the same control path called directly ("api"), which must then be accepted;</item>
     /// <item>toggling the Wings off during a measured sourced flight lands the flyer (a new completed SourceLost release
@@ -148,21 +149,23 @@ namespace KingmakerFlight.RuntimeHarness
             // 5. The player controls, each step from its measured starting state to its measured result.
             var controls = new JObject();
             stages.Add(new JObject { ["label"] = "source-play-controls", ["controls"] = controls });
-            yield return PlayStep(flyer, NativeKeyboard.PageUp, "ascend", "PageUp", () => LandedState(flyer), () => ReachedStep(flyer, 3f), controls, "takeoff");
+            // The takeoff reaches the minimum airborne height (0.5 m); the climb is one step above it (1.5 m).
+            const float low = PlayerTakeoffAltitude, high = PlayerTakeoffAltitude + PlayerAltitudeStep;
+            yield return PlayStep(flyer, NativeKeyboard.PageUp, "ascend", "PageUp", () => LandedState(flyer), () => ReachedStep(flyer, low), controls, "takeoff");
             controls["sourcedFlight"] = product.SourcedFlightOf(flyer);
-            Check("source play: takeoff through the player controls with the Wings (grounded to 3 m, recorded against its source)",
+            Check("source play: takeoff through the player controls with the Wings (grounded to 0.5 m, recorded against its source)",
                 StepPassed(controls["takeoff"]) && SourcedOn(flyer, PlayBuff), controls["takeoff"]);
-            yield return PlayStep(flyer, NativeKeyboard.PageUp, "ascend", "PageUp", () => ReachedStep(flyer, 3f), () => ReachedStep(flyer, 4f), controls, "climb");
-            Check("source play: climb through the player controls (3 m to 4 m)", StepPassed(controls["climb"]), controls["climb"]);
-            yield return PlayStep(flyer, NativeKeyboard.PageDown, "descend", "PageDown", () => ReachedStep(flyer, 4f), () => ReachedStep(flyer, 3f), controls, "descend");
-            Check("source play: descend through the player controls (4 m to 3 m)", StepPassed(controls["descend"]), controls["descend"]);
+            yield return PlayStep(flyer, NativeKeyboard.PageUp, "ascend", "PageUp", () => ReachedStep(flyer, low), () => ReachedStep(flyer, high), controls, "climb");
+            Check("source play: climb through the player controls (0.5 m to 1.5 m)", StepPassed(controls["climb"]), controls["climb"]);
+            yield return PlayStep(flyer, NativeKeyboard.PageDown, "descend", "PageDown", () => ReachedStep(flyer, high), () => ReachedStep(flyer, low), controls, "descend");
+            Check("source play: descend through the player controls (1.5 m to 0.5 m)", StepPassed(controls["descend"]), controls["descend"]);
             long landCursor = product.EventsRecorded;
-            yield return PlayStep(flyer, NativeKeyboard.End, "land", "End", () => ReachedStep(flyer, 3f), () => LandedState(flyer), controls, "land");
+            yield return PlayStep(flyer, NativeKeyboard.End, "land", "End", () => ReachedStep(flyer, low), () => LandedState(flyer), controls, "land");
             string[] landEvents = NewEvents(landCursor);
             controls["land"]["newEvents"] = new JArray(landEvents);
             // The player's own landing completed: a release event of this flyer whose detail is exactly "Landed".
             bool landedRelease = landEvents.Any(e => e.Contains(" released " + flyer.UniqueId + " ") && e.EndsWith("(Landed)", StringComparison.Ordinal));
-            Check("source play: land through the player controls (3 m to grounded and released, by Flight's own completed Landed release)",
+            Check("source play: land through the player controls (0.5 m to grounded and released, by Flight's own completed Landed release)",
                 StepPassed(controls["land"]) && landedRelease, controls["land"]);
             controls["keysForAllSteps"] = new[] { "takeoff", "climb", "descend", "land" }.All(s => (string)controls[s]?["route"] == "key");
 
@@ -171,7 +174,7 @@ namespace KingmakerFlight.RuntimeHarness
             stages.Add(new JObject { ["label"] = "source-play-lost", ["lost"] = lost });
             CommandOutcome again = Outcome(flyer, "ascend", lost, "takeoff");
             yield return Seconds(1f);
-            bool sourcedBefore = ReachedStep(flyer, 3f) && SourcedOn(flyer, PlayBuff);
+            bool sourcedBefore = ReachedStep(flyer, low) && SourcedOn(flyer, PlayBuff);
             lost["sourcedFlightBeforeToggle"] = sourcedBefore;
             lost["sourceToken"] = product.SourcedFlightOf(flyer);
             lost["airborne"] = NativeProbe.Unit(flyer, product);
@@ -241,7 +244,7 @@ namespace KingmakerFlight.RuntimeHarness
             // The same flight throughout: its source token, and no event for the flyer while the casts resolve.
             string flightBefore = product.SourcedFlightOf(flyer);
             long dispelCursor = product.EventsRecorded;
-            // The flyer measured at 3 m before the first cast, after every attempt, and at the end.
+            // The flyer measured at its takeoff height (0.5 m) before the first cast, after every attempt, and at the end.
             var heights = new JArray();
             dispel["measuredAboveSurface"] = heights;
             heights.Add(F(NativeProbe.Unit(flyer, product)["entityAboveSurface"]));
@@ -280,7 +283,7 @@ namespace KingmakerFlight.RuntimeHarness
                 // succeeded on the exact control buff, and it is gone (run 20261206T212135Z: the rule's context ability is
                 // the dispelled buff's, MageArmor).
                 cast["removedByThisCast"] = (string)cast["result"] == "cast" && presentBefore && !presentAfter
-                    && onlyOurDispel && rules.Any(r => r.Buff == control && r.Success && r.Initiator == ally && TracedTo(r, ourCast) && Near(r.FlyerAboveSurface, 3f, 0.05f));
+                    && onlyOurDispel && rules.Any(r => r.Buff == control && r.Success && r.Initiator == ally && TracedTo(r, ourCast) && Near(r.FlyerAboveSurface, low, 0.05f));
                 cast["sameWingsPresent"] = wingsBefore != null && flyer.Descriptor.Buffs.Enumerable.Contains(wingsBefore);
                 heights.Add(F(NativeProbe.Unit(flyer, product)["entityAboveSurface"]));
                 attempts.Add(cast);
@@ -297,7 +300,7 @@ namespace KingmakerFlight.RuntimeHarness
             dispel["flyerEventsDuringDispel"] = new JArray(flyerEvents);
             dispel["flightSerialAfter"] = product.FlightSerialOf(flyer);
             heights.Add(F(NativeProbe.Unit(flyer, product)["entityAboveSurface"]));
-            bool heldAirborne = heights.Count >= 3 && heights.All(h => Near((float?)h, 3f, 0.05f));
+            bool heldAirborne = heights.Count >= 3 && heights.All(h => Near((float?)h, low, 0.05f));
             bool sameFlight = third != null && third.Accepted && flightSerial > 0 && product.FlightSerialOf(flyer) == flightSerial
                 && flightBefore != null && flightBefore == product.SourcedFlightOf(flyer) && flyerEvents.Length == 0 && eventWindowComplete;
             bool controlRemoved = control != null && attempts.Any(a => (bool?)a["removedByThisCast"] == true);
@@ -313,7 +316,7 @@ namespace KingmakerFlight.RuntimeHarness
             };
             Check("source play: Dispel Magic on the airborne flyer removed the Mage Armor control but left the same Wings buff (not from a spell; no dispel rule on it) and the same flight",
                 third != null && third.Accepted && control != null && controlRemoved && wingsBefore != null && wingsBefore.IsFromSpell == false
-                && sameWings && sameFlight && heldAirborne && !(bool)dispel["dispelRuleOnWings"] && product.ActiveFlightSource(flyer) == PlayBuff && product.OwnedAltitude(flyer) == 3f, dispel);
+                && sameWings && sameFlight && heldAirborne && !(bool)dispel["dispelRuleOnWings"] && product.ActiveFlightSource(flyer) == PlayBuff && product.OwnedAltitude(flyer) == low, dispel);
 
             // Land; the common teardown removes the granted feature and any control buff left.
             Outcome(flyer, "land", dispel, "landAtEnd");

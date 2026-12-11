@@ -1940,6 +1940,30 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         $refused = New-Sources; $refused[2].verdict = 'BuffWingsDevil: component graph differs'
         Assert-That (-not (Get-RunVerdict 's03-source-survey' (New-Survey $refused) $ok $clean).passed) 'a mismatched source passed'
     }
+
+    Test-Case 'the takeoff verdict needs each of its own checks, named for 0.5 m, and no elevation evidence' {
+        param($lab)
+        $clean = [pscustomobject]@{ clean = $true }
+        $ok = [pscustomobject]@{ terminated = $false; exit_code = 0; contention = $null }
+        $req = $script:RequiredChecks['s06-takeoff-open']
+        Assert-That ($null -ne $req -and @($req.Keys).Count -gt 4) 'the takeoff scenario has no required checks of its own'
+        $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+            savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+        function New-Takeoff($checks) { [pscustomobject]@{ status = 'passed'; checks = @($checks); teardown = [pscustomobject]@{ grounded = $true }; isolation = $isolation } }
+        $all = @($req.Keys | ForEach-Object { [pscustomobject]@{ name = "$_ (detail)"; passed = $true } })
+        # No stills, writer trace or window input: the scenario certifies its own observations by its checks.
+        $good = Get-RunVerdict 's06-takeoff-open' (New-Takeoff $all) $ok $clean
+        Assert-That $good.passed "the complete takeoff run failed: $($good.problems -join '; ')"
+        foreach ($prefix in @($req.Keys)) {
+            $without = @($all | Where-Object { -not $_.name.StartsWith($prefix) })
+            Assert-That ((Get-RunVerdict 's06-takeoff-open' (New-Takeoff $without) $ok $clean).problems -contains "required check missing: $prefix") "a takeoff run without '$prefix' passed"
+        }
+        # The old default: checks named for a 3.0 m takeoff do not stand in for the 0.5 m ones.
+        $old = @($all | ForEach-Object { [pscustomobject]@{ name = $_.name.Replace('0.5 m', '3.0 m'); passed = $true } })
+        Assert-That (-not (Get-RunVerdict 's06-takeoff-open' (New-Takeoff $old) $ok $clean).passed) 'checks named for a 3.0 m takeoff passed as the 0.5 m ones'
+        $oneFailed = @($all | ForEach-Object { [pscustomobject]@{ name = $_.name; passed = ($_.name -notlike 'takeoff combat: with less than 0.5 m of movement left the key command*') } })
+        Assert-That (-not (Get-RunVerdict 's06-takeoff-open' (New-Takeoff $oneFailed) $ok $clean).passed) 'a failed atomic refusal passed'
+    }
 }
 finally {
     Remove-FakeLab
