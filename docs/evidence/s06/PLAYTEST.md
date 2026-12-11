@@ -21,8 +21,11 @@ a robe. Note the stack (Flight alone, or with Call of the Wild and which version
 4. Turn A's Wings off, then click the icon once: the Wings come on and A takes off to 0.5 m. A quick double click takes
    off once and does not land again.
 5. In a turn-based encounter on A's turn, on the ground: the hint shows the takeoff costing 1.6 ft of movement; the
-   click spends that. Walk until under 1.6 ft is left, land (if you can afford it) and try again on the ground: refused,
-   "not enough movement left", nothing changes.
+   click spends that.
+6. The refusal needs A **on the ground with under 1.6 ft left**, and a landing costs 1.6 ft itself, so do it on a turn
+   that A starts on the ground (land at the end of the turn before, or begin the fight grounded): walk until under
+   1.6 ft of movement is left, then click the icon. Refused, "not enough movement left"; A stays on the ground and
+   nothing is spent.
 
 ## 2. The stance (your eye is the test)
 
@@ -31,9 +34,9 @@ legs should hang beneath the hips with the knees only slightly relaxed and the f
 down. It must not read as sitting, squatting, kneeling or riding.
 
 1. Hovering at 0.5 m, idle.
-2. Climb to 3 m (Page Up three times, or Ctrl and the mouse), idle.
+2. Climb to 3.5 m (Page Up three times from 0.5 m: 1.5, 2.5, 3.5; or Ctrl and the mouse), idle.
 3. Travelling at each height: the legs sweep a little back and do not walk or run.
-4. A melee attack and a ranged attack or spell at 0.5 m and at 3 m. At 0.5 m the lunge may draw the legs up to keep the
+4. A melee attack and a ranged attack or spell at 0.5 m and at 3.5 m. At 0.5 m the lunge may draw the legs up to keep the
    feet off the ground: note whether that still reads as a flyer and not as a seat.
 5. Landing: the ordinary stance returns at once, with no leftover leg angle.
 6. The same on B, and on the woman and the robe if you have them. Note anything odd with a shield, a two-handed weapon
@@ -50,9 +53,12 @@ With A flying:
    through the air. Move the mouse up and down: the marker and the label follow in whole metres, the ground ring stays.
 2. Click while holding Ctrl. The marker stays in the air (paler) until A has arrived and finished its height change,
    then disappears.
-3. **Screen edges.** Pin a point near the top of the screen and push the pointer against the edge: the height keeps
-   rising to 9 m, the label stays readable. Repeat near the bottom edge, down to 0.5 m. Note whether the marker or the
-   vertical line is hard to see against the scenery or hidden by foliage.
+3. **Screen edges, with the game's screen-edge scrolling on** (its default; Options, Controls). Pin a point near the
+   top of the screen and push the pointer against the edge: the height keeps rising to 9 m, the label stays readable,
+   and **the camera does not scroll** while Ctrl is held. Repeat near the bottom edge, down to 0.5 m, and once with the
+   pointer in a corner. Release Ctrl with the pointer still at the edge: the camera scrolls again as it always did.
+   Note whether the marker or the vertical line is hard to see against the scenery or hidden by foliage. (No run has
+   had a real pointer at the screen's edge: the runs replace the camera's own reading of it.)
 4. **Around an obstacle.** Pin a point behind a rock, wall or gap. No route is drawn, yet after the click A flies around
    the obstacle to the point. Note whether the missing route ever surprised you.
 5. **Invalid destination.** Pin a point A cannot reach: the ring, the line, the marker and the label turn red ("no route
@@ -66,9 +72,29 @@ With A flying:
    ground while A flies: A finishes the whole order. It does not stop between the pieces of its route, and the height
    change on arrival is made. (The game's own click prediction used to end such an order.)
 10. In a turn-based encounter with exactly, or barely more than, the movement the label asks for: the order is carried
-    out in full, or refused at the click; it is never half done. The label's cost is the most that is spent.
+    out in full, or refused at the click, and it spends no more than the label's cost. The guide's two exceptions
+    remain: if something else spends A's movement on the way, or A's speed changes on the way (Grease, a slowing
+    effect), the height change on arrival is decided afresh and can be refused after the move. Your own Stop, a new
+    order or a height key also ends the order where it is.
 11. With A flying and selected, hold Ctrl and click on another character: that is Flight's aim now, not the game's
     "walk to the ground under this character". Land A, and the game's Ctrl click works as it always did.
+12. **The hints.** With A flying and selected, its line in the readout at the upper left ends "… End land, Ctrl + mouse
+    to aim)". While you hold Ctrl two more lines appear there (how to set the height; "Click to fly · Release Ctrl or
+    press Esc to cancel"). Nothing of Flight's is drawn over the game's bars, in or out of a turn-based fight. If you
+    play at another resolution or with a scaled interface, check it there as well.
+13. **The next click is the game's.** In a turn-based encounter on A's turn: Ctrl-click a flight order to a point some
+    way off, let go of Ctrl and the button, and at once click somewhere else without Ctrl (an ordinary move), or
+    Shift-click a five-foot step. The game's click must never be swallowed. If it comes before A has set off, A does
+    what the game's click says and Flight reports "flight order cancelled: the character was given another order"; if A
+    was already on its way, the game's order replaces the rest of the flight order.
+14. **A height key against a click.** Ctrl-click a level move (no height change) and press Page Up as fast as you can
+    after the click. Either A climbs and does not move ("flight order cancelled: the character's height was changed
+    since the click"), or, if the move had already started, A moves and climbs. It must never move and then come back
+    down to the old height.
+15. **A height key on the way.** In a turn-based encounter order a move that climbs on arrival; while A flies, press
+    Page Up and then Page Down. The marker goes at the first key. On arrival A stays at the height your keys left it
+    ("the character's height was changed since the order; the climb was not made"), and the turn is charged the walk
+    and your two key presses, not a third metre.
 
 ## 4. No panel with mouse and keyboard
 
@@ -94,7 +120,10 @@ With A flying:
 
 ## 6. Controller
 
-Use the Sprint 04 controller sheet (`docs/evidence/s04/GAMEPAD-PLAYTEST.md`) with these differences:
+Use the Sprint 04 controller sheet (`docs/evidence/s04/GAMEPAD-PLAYTEST.md`) with these differences. Where the two
+disagree, this sheet is the one to follow. In particular the Sprint 04 step "Switch character while holding" expects
+the panel to stay visible and follow the new character: **that is no longer so**. Selecting another character closes
+flight mode and the panel disappears (step 6 below); only the one line names the new character.
 
 1. **Flight mode closed.** In the game's gamepad mode, select A (Wings on, on the ground): there is **no Flight panel**.
    One line near the upper left, to the right of the party portraits and not over them, reads "A: Hold D-pad right
