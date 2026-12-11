@@ -74,6 +74,8 @@ namespace KingmakerFlight.Tests
             Assert.Equal("Ctrl + mouse to aim", AimGesture.SelectedHint, "the persistent hint");
             Assert.Equal("(PgUp/PgDn altitude, End land, Ctrl + mouse to aim)", AimGesture.ReadoutKeys(true), "in the line of the character the gesture would aim for");
             Assert.Equal("(PgUp/PgDn altitude, End land)", AimGesture.ReadoutKeys(false), "and not in any other character's line");
+            // While a click waits for its route, releasing Ctrl no longer cancels: the readout does not say it does.
+            Assert.True(AimGesture.HintWaiting.Contains("Esc") && !AimGesture.HintWaiting.Contains("Release"), "the waiting line names the one way to cancel: " + AimGesture.HintWaiting);
         }
 
         public static void ABusyCharacterIsRefusedInThePreviewAsAtTheClick()
@@ -314,6 +316,10 @@ namespace KingmakerFlight.Tests
             // Up and down again before the route came back: the same height, the same quote, but a newer instruction.
             Assert.Equal(AimApproval.HeightChanged, approval.Refusal(shown, 1.5f, true), "away and back is still a newer instruction");
             Assert.Null(approval.Refusal(shown, 1.5f, false), "untouched, the approved order goes ahead");
+            // A refused key is told to the approval like any other (Page Up at the ceiling against a move that descends):
+            // the height and the quote are what they were, and the click is cancelled all the same.
+            AimApproval descending = AimApproval.Of(AimPlan.Quote(9f, 8f, 3f, null, CombatMode.TurnBased, true, 9f));
+            Assert.Equal(AimApproval.HeightChanged, descending.Refusal(AimPlan.Quote(9f, 8f, 3f, null, CombatMode.TurnBased, true, 9f), 9f, true), "a refused height key is still the newer instruction");
         }
 
         public static void TheClickApprovesOneSequenceAndItsCostAsAMaximum()
@@ -325,6 +331,10 @@ namespace KingmakerFlight.Tests
             string dearer = approval.Refusal(AimPlan.Quote(1.5f, 2.5f, 3.09f, null, CombatMode.TurnBased, true, 9f), 1.5f, false);
             Assert.True(dearer != null && dearer.Contains("cost more than was shown") && !AimApproval.Cancels(dearer), "a cost that rose needs approval again: " + dearer);
             Assert.Equal(AimApproval.OrderChanged, approval.Refusal(AimPlan.Quote(1.5f, 3.5f, 3f, null, CombatMode.TurnBased, true, 9f), 1.5f, false), "another target is another order");
+            // A click is made on the label as it stood: if the target moved a step in the click's own frame, the order
+            // on the label was the old one, and the new one is not carried out on that click.
+            AimApproval labelled = AimApproval.Of(AimPlan.Quote(1.5f, 2.5f, 3f, null, CombatMode.TurnBased, true, 9f));
+            Assert.Equal(AimApproval.OrderChanged, labelled.Refusal(AimPlan.Quote(1.5f, 3.5f, 3f, null, CombatMode.TurnBased, true, 9f), 1.5f, false), "the label said 2.5 m");
             // Approved free out of combat, charged now (combat began): not the order that was shown.
             AimApproval free = AimApproval.Of(AimPlan.Quote(1.5f, 1.5f, 3f, null, CombatMode.OutOfCombat, false, 0f));
             Assert.Equal(AimApproval.OrderChanged, free.Refusal(AimPlan.Quote(1.5f, 1.5f, 3f, null, CombatMode.TurnBased, true, 9f), 1.5f, false), "a free order that would now be charged is not carried out unasked");

@@ -72,7 +72,11 @@ namespace KingmakerFlight.Native
                 if (altitude.HasValue) lines.Add(unit.CharacterName + " flying at " + altitude.Value.ToString("0.0") + " m  " + AimGesture.ReadoutKeys(FlightAim.AimsFor(unit)));
             }
 
-            if (keyHints && FlightAim.Aiming)
+            if (keyHints && FlightAim.AwaitingRoute)
+            {
+                lines.Add(AimGesture.HintWaiting);
+            }
+            else if (keyHints && FlightAim.Aiming)
             {
                 lines.Add(AimGesture.Hint);
                 lines.Add(AimGesture.HintConfirm);

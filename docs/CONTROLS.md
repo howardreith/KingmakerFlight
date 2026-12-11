@@ -109,16 +109,18 @@ way ends the order the same way: the character stops where it is, and does not g
 Leaving the area, or anything that lands the character (a real-time fight starting, the Wings ending), ends the order
 at that moment too. Nothing of it carries over into the next area or goes on after the landing.
 
-**Changing height on the way.** If you change the character's height yourself while it is flying to the point (Page Up
-or Page Down, the panel, the Wings icon), that is the newer instruction about height. The climb or descent that was to
+**Changing height on the way.** If you give the character a height command yourself while it is flying to the point (Page Up
+or Page Down, the panel, the Wings icon), that is the newer instruction about height, also if it was refused (Page Up
+at the ceiling). The climb or descent that was to
 follow on arrival is not made, also if a second key has brought the character back to the height it started from; the
 order's marker, which stood at the old target height, goes at once, and the move itself goes on.
 
-**What a click approves.** The click approves the order on the label: from the height the character has, those legs,
-at that cost. The game then checks the route once more, which can take a moment (at most a second and a half). In that
+**What a click approves.** The click approves the order on the label as it stood when the button went down: from the
+height the character has, those legs, at that cost. The game then checks the route once more, which can take a moment (at most a second and a half). In that
 moment:
-- a height command (a key, the panel, the Wings icon) cancels the click. The order is not made from the new height: it
-  would, for example, move and then descend back to the old height, undoing what you just asked and charging for it;
+- a height command (a key, the panel, the Wings icon), carried out or refused, cancels the click. The order is not
+  made from the new height: it would, for example, move and then descend back to the old height, undoing what you just
+  asked and charging for it;
 - if the character has shifted a little (up to 10 cm; farther and you are asked to aim again), the route's first piece
   is measured again from where it stands. A cost that fell, or stayed, is the approved order. A cost that rose (by more
   than a millimetre) is not carried out unasked: the click is refused, the label shows the new cost, and a second click
@@ -162,7 +164,8 @@ checked. Ground level is not a target: land with the Wings icon, the panel or En
 **Hints.** The hints are lines of the altitude readout in the screen's upper left, never over the game's bars. A flying
 character's line there ends "(PgUp/PgDn altitude, End land, Ctrl + mouse to aim)" for the character the gesture would
 aim for. While aiming, two lines are added: how to set the height, and "Click to fly · Release Ctrl or press Esc to
-cancel".
+cancel". While a click's route is being checked the line reads "Flight order: checking the route... · Esc to cancel"
+(releasing Ctrl no longer cancels then).
 
 **Only in ordinary play.** The gesture works in normal play and while paused, like the keys and the panel. Opening the
 inventory or another full-screen window, the menu, a dialogue or a cutscene clears the preview and cancels a click that
