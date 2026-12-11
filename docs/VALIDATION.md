@@ -296,11 +296,22 @@ identity, restoration) into the gate log.
   is the game's own handler (`ClickGroundHandler.OnClick`), called as its pointer controller calls it; a "drifting"
   flyer has its position set, as the game's teleport sets it. Required:
   - with the button and Ctrl up, the pointer's tick is not held on any frame of the wait while the click is still
-    waiting; the game's ground click then walks the character and cancels the waiting order, of which nothing is
-    dispatched afterwards; with nothing else asked, the waiting click is carried out when the answer comes; with Ctrl
+    waiting; the game's ground click then walks the character to its point (it must reach it and stop) and cancels the
+    waiting order, of which nothing is dispatched afterwards, and after that click the product asks the pathfinder for
+    nothing more (its route requests are counted by a postfix on its own request). The same again with the click's
+    search first taken over on the agent and asked again before the game's click (third owner review: a repeat after
+    the click would take the place of the newer order's own search); with nothing else asked, the waiting click is carried out when the answer comes; with Ctrl
     still held, the pointer's tick is held on every frame of the wait;
   - Page Up while a level move's click waits cancels the click (the climb stands, nothing moves, one metre charged);
-    Page Down and Page Up cancel it all the same, and so does a Page Up that is refused for lack of movement; Page Up and Page Down during the walk of a move-then-climb order
+    Page Down and Page Up cancel it all the same, and so does a Page Up that is refused for lack of movement. The keys
+    go through their own handler (`FlightApi.KeyCommand`: the command and the message, no key delivery) and the message
+    on the display is read: after the Page Up that was carried out it still shows the height and the movement spent,
+    after the refused one the refusal, each with the one line "Pending flight order cancelled." added and nothing
+    saying the height changed;
+  - after a confirmed click with Ctrl still down, a second click at another point (for a height change made at once,
+    and during a travelling order): the pointer's tick is held on the click and on every frame until Ctrl comes up, no
+    aim and no order start, the first order is carried out; with Ctrl up the tick runs on the next frame and a new
+    press of Ctrl aims again; Page Up and Page Down during the walk of a move-then-climb order
     leave the order's climb unmade, its marker removed at the first key;
   - a flyer 9 cm farther from the destination is shown the route and cost from where it stands; with exactly the
     displayed total, 9 cm farther while the click waits refuses the order before anything moves; with movement to
