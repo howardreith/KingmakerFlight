@@ -359,7 +359,9 @@ namespace KingmakerFlight.Native
                 // Ctrl held is Flight's only when it was admitted as it went down (not over the interface, an eligible
                 // flyer, the pointer in its ordinary mode): a Ctrl pressed over the interface, or kept after Escape, never is.
                 // A press whose click was confirmed stays Flight's until it is released.
-                if (admitted || heldAfterConfirm) return true;
+                if (admitted) return true;
+                // (Not in ability targeting: a click there is the game's target click.)
+                if (heldAfterConfirm) return PointerModeDefault();
                 return !lastModifier && !input.OverUi && PointerModeDefault() && Flyer() != null;
             }
         }
@@ -495,6 +497,12 @@ namespace KingmakerFlight.Native
 
             /// <summary>A height command was given to the character since the click (it cancels the click).</summary>
             public bool HeightInstructed;
+
+            /// <summary>Ctrl has been up since the click: a Ctrl that is down when the order is confirmed is another press.</summary>
+            public bool CtrlReleasedSinceClick;
+
+            /// <summary>When the click's route check was answered (real time), to hold it to the click's deadline.</summary>
+            public float RouteAnsweredAt;
             public Vector3 ShownFrom;
 
             /// <summary>
@@ -579,9 +587,15 @@ namespace KingmakerFlight.Native
             {
                 admitted = false;
                 heldAfterConfirm = false;
+                // The click's own press of Ctrl is over: a later press is another gesture (Commit).
+                if (aim != null) aim.CtrlReleasedSinceClick = true;
             }
             else if (modifierDown) admitted = ordinary && !input.OverUi && PointerModeDefault() && Flyer() != null && Ready && FlightApi.Active && !GamepadMode();
             if (holdUntilRelease && !input.ConfirmHeld && !input.ConfirmPressed) holdUntilRelease = false;
+            // A press kept as Flight's after its confirmed click is given up as soon as the game is in another way of
+            // taking input: ability targeting (its click is the game's target click), a window, dialogue or the menu,
+            // the gamepad. Ctrl still down afterwards is then no longer Flight's.
+            if (heldAfterConfirm && (!ordinary || !PointerModeDefault() || !Ready || !FlightApi.Active || GamepadMode())) heldAfterConfirm = false;
             if (!Ready || !FlightApi.Active || GamepadMode())
             {
                 Clear(null);
@@ -599,7 +613,7 @@ namespace KingmakerFlight.Native
 
             if (aim == null)
             {
-                if (!modifierDown || input.OverUi || !PointerModeDefault()) return;
+                if (!modifierDown || input.OverUi || !PointerModeDefault() || input.CancelPressed) return;
                 UnitEntityData flyer = Flyer();
                 Vector3? ground = input.Ground;
                 if (flyer == null || !ground.HasValue || ground.Value == Vector3.zero) { admitted = false; return; }
@@ -618,19 +632,23 @@ namespace KingmakerFlight.Native
                 // Whether the click is still the player's latest word is settled first, before anything more is asked
                 // of the pathfinder for it: a click that has been cancelled or replaced asks for no route again (its
                 // repeat would take the place of the newer order's own search on the same agent: third owner review).
-                if (input.CancelPressed) { admitted = false; Clear("flight order cancelled"); return; }
-                if (!PointerModeDefault()) { admitted = false; Clear("flight order cancelled: ability targeting started"); return; }
                 if (aim.HeightInstructed)
                 {
                     // A height key, the panel or the Wings icon since the click: that instruction stands, and the order
                     // approved from the earlier height is not carried out (it would undo it, at a cost: AimApproval). The
                     // command's own message (what it cost, or why it was refused) stays; a neutral line is added to it.
-                    LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|flight order cancelled: " + AimApproval.HeightInstructed + ".";
+                    // (First of these checks: an Escape in the same frame does not replace that message either.) A
+                    // command that showed no message of its own (the API) gets a line that names the character.
+                    string name = aim.Unit.CharacterName;
+                    LastOrder = name + "|" + aim.Quote.Sequence + "|flight order cancelled: " + AimApproval.HeightInstructed + ".";
                     admitted = false;
                     Clear(null);
-                    FlightInput.AppendMessage(AimApproval.PendingCancelled);
+                    FlightInput.AppendToFresh(AimApproval.PendingCancelled, name + ": pending flight order cancelled: " + AimApproval.HeightInstructed + ".");
                     return;
                 }
+
+                if (input.CancelPressed) { admitted = false; Clear("flight order cancelled"); return; }
+                if (!PointerModeDefault()) { admitted = false; Clear("flight order cancelled: ability targeting started"); return; }
 
                 if (aim.Superseded != null)
                 {
@@ -658,7 +676,8 @@ namespace KingmakerFlight.Native
             {
                 if (aim.Waiting && Time.realtimeSinceStartup < aim.CommitDeadline) return;
                 aim.CommitRequested = false;
-                if (aim.Waiting)
+                // An answer that came after the click's time (a long frame) is not acted on either.
+                if (aim.Waiting || aim.RouteAnsweredAt > aim.CommitDeadline)
                 {
                     aim.Waiting = false;
                     aim.Pending = null;
@@ -743,6 +762,7 @@ namespace KingmakerFlight.Native
                 // order is the new one and is not carried out on a click that never saw it (Commit).
                 aim.Approval = AimApproval.Of(wasShown ? onScreen : aim.Quote);
                 aim.HeightInstructed = false;
+                aim.CtrlReleasedSinceClick = false;
                 if (aim.VerticalOnly || !aim.Quote.Allowed || aim.Route == null)
                 {
                     Commit();
@@ -988,6 +1008,7 @@ namespace KingmakerFlight.Native
             if (!state.Waiting) return;
             state.Waiting = false;
             state.Pending = null;
+            state.RouteAnsweredAt = Time.realtimeSinceStartup;
             bool complete = path != null && !path.error && path.CompleteState == PathCompleteState.Complete && path.vectorPath != null && path.vectorPath.Count >= 2;
             // Reachable at all: the pinned point's own navmesh node is in the flyer's graph and connected region (the game's
             // flood-filled regions). The search's own answer is not enough: in turn-based combat it drew a straight route to
@@ -1437,9 +1458,10 @@ namespace KingmakerFlight.Native
             }
 
             OrdersCommitted++;
-            // The click was Flight's and was acted on: this press of Ctrl is Flight's until it is released (Poll clears
-            // it on the first frame without Ctrl; with Ctrl already up it holds nothing).
-            heldAfterConfirm = true;
+            // The click was Flight's and was acted on: the press of Ctrl it was made with, if it has been down ever since,
+            // is Flight's until it is released. A click confirmed after Ctrl came up holds nothing, and neither does a
+            // Ctrl pressed anew while the route was checked (that press was never admitted as a gesture).
+            heldAfterConfirm = lastModifier && !state.CtrlReleasedSinceClick && PointerModeDefault();
             LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + outcome;
             FlightInput.ShowMessage(unit.CharacterName + ": " + outcome);
             // The confirmation: the order's destination stays marked at its aerial endpoint (never only on the ground)
@@ -1744,7 +1766,18 @@ namespace KingmakerFlight.Native
             float? at = FlightApi.OwnedAltitude(pending.Unit);
             if (pending.Sequence == "MoveOnly" || pending.Sequence == "ClimbThenMove" || (at.HasValue && Math.Abs(at.Value - pending.Target) < 0.001f))
             {
-                Report(pending.Unit, pending.Sequence, "arrived.");
+                if (pending.HeightInstructed)
+                {
+                    // A height key was pressed on the way (it may itself have reached the order's height): its message
+                    // stays, and the order's last word goes under it.
+                    LastOrder = (pending.Unit?.CharacterName ?? "") + "|" + pending.Sequence + "|arrived.";
+                    FlightInput.AppendMessage((pending.Unit?.CharacterName ?? "Flight") + ": arrived.");
+                }
+                else
+                {
+                    Report(pending.Unit, pending.Sequence, "arrived.");
+                }
+
                 return false;
             }
 

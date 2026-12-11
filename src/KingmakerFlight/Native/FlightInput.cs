@@ -167,7 +167,8 @@ namespace KingmakerFlight.Native
 
         /// <summary>
         /// Adds a line under the message on the display, which stays as it is (a command's cost or refusal is not replaced
-        /// by what it ended); with no message showing, the line is the message.
+        /// by what it ended); with no message showing, the line is the message. The line names its own character, so it
+        /// reads rightly under a message about another one.
         /// </summary>
         internal static void AppendMessage(string text)
         {
@@ -183,9 +184,25 @@ namespace KingmakerFlight.Native
             Main.Log(text);
         }
 
+        /// <summary>
+        /// Adds <paramref name="line"/> under the message of the command that has just been given (shown in this frame
+        /// or the one before: the command whose result it is about). If the message on the display is an older one, about
+        /// something else, the line is not attached to it: <paramref name="standalone"/> is shown in its place, as any
+        /// new message is.
+        /// </summary>
+        internal static void AppendToFresh(string line, string standalone)
+        {
+            if (CurrentMessage != null && Time.frameCount - messageFrame <= 1) AppendMessage(line);
+            else Show(standalone);
+        }
+
+        // The frame the message on the display was shown in.
+        private static int messageFrame = -10;
+
         private static void Show(string text)
         {
             message = text;
+            messageFrame = Time.frameCount;
             messageUntil = Time.realtimeSinceStartup + MessageSeconds;
             Main.Log(text.Replace("\n", "; "));
         }
