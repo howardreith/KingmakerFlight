@@ -110,8 +110,22 @@ namespace KingmakerFlight.RuntimeHarness
             SetRemainingMetres(a, turn, 2.5f);
             try
             {
-                // The game's handler for an ordinary click on the ground, as its pointer controller calls it.
-                handover["gameClickHandled"] = new ClickGroundHandler().OnClick(null, side, 0, false, false);
+                // The game's handler for an ordinary click on the ground, as its pointer controller calls it. In
+                // turn-based combat it walks the acting character along the path the game has predicted for the
+                // pointer; with no such path (the desktop's pointer is not over the world) it does nothing, and the
+                // handler's own next step is called instead (ClickGroundHandler.MoveSelectedUnitsToPoint, which runs
+                // the same player move for each selected character).
+                bool handled = new ClickGroundHandler().OnClick(null, side, 0, false, false);
+                handover["gameClickBy"] = "ClickGroundHandler.OnClick";
+                if (!handled && MoveOrderCounter.Moves.Count == movesBefore)
+                {
+                    MethodInfo move = typeof(ClickGroundHandler).GetMethod("MoveSelectedUnitsToPoint", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(Vector3), typeof(bool) }, null);
+                    handover["gameClickBy"] = "ClickGroundHandler.MoveSelectedUnitsToPoint (the handler had no predicted path)";
+                    move.Invoke(null, new object[] { side, false });
+                    handled = MoveOrderCounter.Moves.Count > movesBefore;
+                }
+
+                handover["gameClickHandled"] = handled;
             }
             catch (Exception exception)
             {
@@ -224,6 +238,11 @@ namespace KingmakerFlight.RuntimeHarness
             var drift = new JObject();
             record["drift"] = drift;
             yield return Drift(a, turn, home, away, drift);
+
+            // --- 5b. another search on the flyer's own agent while Flight's is under way --------------------------------
+            var competing = new JObject();
+            record["competingSearch"] = competing;
+            yield return CompetingSearch(a, turn, home, away, competing);
 
             // --- 6. the screen's edge with the game's edge scrolling on ----------------------------------------------
             var edge = new JObject();
@@ -516,6 +535,114 @@ namespace KingmakerFlight.RuntimeHarness
             into["movedAfterNudgeMetres"] = (a.Position - nudged).To2D().magnitude;
             into["heightAfter"] = product.OwnedAltitude(a);
             into["spentMetres"] = (before - turn.GetRemainingTime()) * speed;
+        }
+
+        /// <summary>
+        /// The game's pathfinder answers one search at a time for each character's movement agent: when another search
+        /// is started on the same agent (the game's own click prediction does that for the acting character whenever
+        /// the pointer has moved), the earlier one is cancelled if it is still being calculated, and otherwise returned
+        /// without its smoothing and without its callback (Seeker.StartPathInternal, Seeker.OnPathComplete). Here that
+        /// other search is started by the test on the flyer's own agent (UnitMovementAgent.FindPath, the method the
+        /// product and the game both use), in the frame Flight's search starts and one, two and three frames after it,
+        /// for a preview and for a click. Each preview must show the route an undisturbed aim shows, and each click
+        /// must be carried out.
+        /// </summary>
+        private IEnumerator CompetingSearch(UnitEntityData a, TurnController turn, Vector3 home, Vector3 away, JObject into)
+        {
+            Func<Vector3> farEnd = () => (a.Position - home).To2D().magnitude > (a.Position - away).To2D().magnitude ? home : away;
+            Vector3 elsewhere = Node(GroundOf(a) + Vector3.Cross(Vector3.up, Level(home - away)) * 2f);
+            yield return ReleaseAim();
+            SetRemainingMetres(a, turn, 9f);
+            yield return Seconds(0.5f);
+            Vector3 point = farEnd();
+            yield return AimTo(a, point, 13f, into, "undisturbed");
+            float control = (float?)into["undisturbed"]["routeMetres"] ?? 0f;
+            into["undisturbedRouteMetres"] = control;
+            yield return ReleaseAim();
+            yield return Seconds(0.3f);
+
+            var previews = new JArray();
+            into["previews"] = previews;
+            for (int delay = 0; delay < 4; delay++)
+            {
+                var one = new JObject { ["framesAfterTheSearchStarted"] = delay };
+                previews.Add(one);
+                Vector3 ground = point;
+                ground.y = a.Position.y - (product.OwnedAltitude(a) ?? 0f);
+                AimInjector.Modifier = false;
+                AimInjector.PointerY = AimPointerY;
+                AimInjector.Ground = ground;
+                yield return Frames(3);
+                AimInjector.Modifier = true;
+                for (int f = 0; f < 10 && !product.AimActive; f++) yield return null;
+                for (int f = 0; f < delay; f++) yield return null;
+                one["searchUnderWay"] = product.AimActive && product.AimRouteMetres == null;
+                try
+                {
+                    Pathfinding.Path other = a.View.AgentASP.FindPath(elsewhere, null, null, false, 0);
+                    one["otherSearchStarted"] = other != null;
+                }
+                catch (Exception exception)
+                {
+                    one["otherSearchError"] = exception.GetType().Name + ": " + exception.Message;
+                }
+
+                for (int f = 0; f < 150 && product.AimActive && product.AimRouteMetres == null && (product.AimLabel ?? "").Contains("finding"); f++) yield return null;
+                AimInjector.PointerY = AimPointerY + 13f;
+                yield return Frames(10);
+                one["active"] = product.AimActive;
+                one["routeMetres"] = product.AimRouteMetres;
+                one["allowed"] = product.AimAllowed;
+                one["label"] = product.AimLabel;
+                one["routeState"] = product.AimRouteState;
+                one["delivery"] = product.AimRouteDelivery;
+                one["sameAsUndisturbed"] = product.AimRouteMetres.HasValue && Math.Abs(product.AimRouteMetres.Value - control) <= 0.02f;
+                yield return ReleaseAim();
+                yield return Seconds(0.3f);
+            }
+
+            var clicks = new JArray();
+            into["clicks"] = clicks;
+            for (int delay = 0; delay < 2; delay++)
+            {
+                var one = new JObject { ["framesAfterTheClick"] = delay };
+                clicks.Add(one);
+                SetRemainingMetres(a, turn, 9f);
+                Vector3 target = farEnd();
+                float height = (product.OwnedAltitude(a) ?? 3f) >= 4f ? 3f : 4f;
+                yield return AimTo(a, target, height > (product.OwnedAltitude(a) ?? 3f) ? 13f : -13f, one, "preview");
+                int committed = product.AimOrdersCommitted, refused = product.AimOrdersRefused;
+                AimInjector.ConfirmOnce = true;
+                for (int f = 0; f < 6 && !product.AimCommitPending; f++) yield return null;
+                for (int f = 0; f < delay; f++) yield return null;
+                one["clickWaiting"] = product.AimCommitPending;
+                try
+                {
+                    Pathfinding.Path other = a.View.AgentASP.FindPath(elsewhere, null, null, false, 0);
+                    one["otherSearchStarted"] = other != null;
+                }
+                catch (Exception exception)
+                {
+                    one["otherSearchError"] = exception.GetType().Name + ": " + exception.Message;
+                }
+
+                yield return Frames(4);
+                yield return ReleaseAim();
+                for (float w = 0f; w < 20f && (product.AimCommitPending || product.AimDescentPending || w < 0.5f); w += 0.05f) yield return Seconds(0.05f);
+                yield return Seconds(0.7f);
+                one["committed"] = product.AimOrdersCommitted - committed;
+                one["refused"] = product.AimOrdersRefused - refused;
+                one["lastOrder"] = product.AimLastOrder;
+                one["delivery"] = product.AimRouteDelivery;
+                one["arrival"] = Arrival(a, target, height);
+            }
+
+            into["deliveries"] = product.AimRouteDeliveries;
+            List<JObject> shown = previews.OfType<JObject>().ToList(), made = clicks.OfType<JObject>().ToList();
+            Check("aim route: another search started on the flyer's own movement agent while Flight's search is under way (as the game's click prediction starts one; the pathfinder then cancels Flight's search or returns it unsmoothed and unanswered) changes nothing: four previews show the route an undisturbed aim shows and none is refused, and two clicks are carried out and arrive at their point and height",
+                control > 1f && shown.Count == 4 && shown.All(o => (bool?)o["otherSearchStarted"] == true && (bool?)o["active"] == true && (bool?)o["allowed"] == true && (bool?)o["sameAsUndisturbed"] == true)
+                    && made.Count == 2 && made.All(o => (bool?)o["otherSearchStarted"] == true && (int?)o["committed"] == 1 && (int?)o["refused"] == 0
+                        && (bool?)o["arrival"]["atPoint"] == true && (bool?)o["arrival"]["atHeight"] == true), into);
         }
 
         /// <summary>

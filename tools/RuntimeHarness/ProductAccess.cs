@@ -311,6 +311,11 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Calls on a command list that was not the character's own, which end no order (FlightApi.AimForeignListCalls).</summary>
         public int AimForeignListCalls => (int)api.GetProperty("AimForeignListCalls").GetValue(null, null);
 
+        /// <summary>How the aim's last route search was answered, and the counts by kind (FlightApi.AimRouteDelivery, AimRouteDeliveries); null on a build without them.</summary>
+        public string AimRouteDelivery => (string)api.GetProperty("AimRouteDelivery")?.GetValue(null, null);
+
+        public string AimRouteDeliveries => (string)api.GetProperty("AimRouteDeliveries")?.GetValue(null, null);
+
         /// <summary>Frames on which the camera's screen-edge reading was set aside for an aim being shaped (FlightApi.AimEdgeScrollsHeld).</summary>
         public int AimEdgeScrollsHeld => (int)api.GetProperty("AimEdgeScrollsHeld").GetValue(null, null);
 
