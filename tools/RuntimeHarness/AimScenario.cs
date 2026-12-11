@@ -484,11 +484,24 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Test setup: sets the turn's movement left (in metres) through the engine's own movement cooldown.</summary>
         private static void SetRemainingMetres(UnitEntityData unit, TurnController turn, float metres)
         {
+            // Through the unit's live turn when that is a turn of this unit: a turn object kept by a scenario can be one
+            // the game has already replaced, and a delta measured on it set the wrong budget (run 20261211T171410Z:
+            // "20 ft left" where 9 m had been asked for). A replacement is counted (TurnReplacements).
+            TurnController live = CurrentTurn;
+            if (live != null && live.Unit == unit && !ReferenceEquals(live, turn))
+            {
+                TurnReplacements++;
+                turn = live;
+            }
+
             float speed = Math.Max(0.01f, unit.CurrentSpeedMps);
             float delta = turn.GetRemainingTime() - metres / speed;
             unit.CombatState.Cooldown.MoveAction += delta;
             turn.ActionsStates.UpdateMoveDistance();
         }
+
+        /// <summary>How often a scenario's kept turn object had been replaced by the game when the budget was set.</summary>
+        private static int TurnReplacements;
 
         private static IEnumerator WaitArrived(UnitEntityData unit, Vector3 point, float timeout)
         {

@@ -260,6 +260,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["hints"] = hints;
             yield return HintsAtResolutions(a, turn, home, away, hints);
 
+            record["turnReplacementsSeen"] = TurnReplacements;
             record["injectedFrames"] = product.AimInjectedFrames - injectedBefore;
             Check("aim handover: every gesture frame was an injected read of the product's own input (no physical mouse in this run, no fallback read)",
                 product.AimInjectedFrames - injectedBefore > 50 && product.AimGameFrames - gameFramesBefore == 0, record);
@@ -426,12 +427,12 @@ namespace KingmakerFlight.RuntimeHarness
             into["previewCostMetres"] = (float?)into["preview"]["costMetres"];
             int committed = product.AimOrdersCommitted, moves = MoveOrderCounter.Count, heights = product.AimHeightSupersessions, segments = product.AimSegmentsIssued;
             Vector3 at = a.Position;
-            float speed = a.CurrentSpeedMps, before = turn.GetRemainingTime();
+            float speed = a.CurrentSpeedMps, before = LiveRemaining(a, turn);
             yield return ClickAndWait(into, keepCtrl: false, frames: 6);
             into["pendingBeforeKeys"] = product.AimCommitPending;
             // For a key that is to be refused: the turn is left too little movement for it (test setup, after the click).
             if (leaveBeforeKeysMetres.HasValue) SetRemainingMetres(a, turn, leaveBeforeKeysMetres.Value);
-            float beforeKeys = turn.GetRemainingTime();
+            float beforeKeys = LiveRemaining(a, turn);
             var outcomes = new JArray();
             into["keys"] = outcomes;
             bool accepted = true;
@@ -459,8 +460,8 @@ namespace KingmakerFlight.RuntimeHarness
             into["flightMovesIssued"] = product.AimSegmentsIssued - segments;
             into["movedMetres"] = (a.Position.To2D() - at.To2D()).magnitude;
             into["heightAfter"] = product.OwnedAltitude(a);
-            into["spentMetres"] = (before - turn.GetRemainingTime()) * speed;
-            into["spentAfterKeysMetres"] = (beforeKeys - turn.GetRemainingTime()) * speed;
+            into["spentMetres"] = (before - LiveRemaining(a, turn)) * speed;
+            into["spentAfterKeysMetres"] = (beforeKeys - LiveRemaining(a, turn)) * speed;
             into["heightSupersessions"] = product.AimHeightSupersessions - heights;
             // Back to 3.0 m for what follows (an ordinary altitude change, test setup).
             if (product.OwnedAltitude(a) != 3f)
@@ -480,7 +481,7 @@ namespace KingmakerFlight.RuntimeHarness
             into["previewSequence"] = (string)into["preview"]["sequence"];
             into["routeMetres"] = (float?)into["preview"]["routeMetres"];
             int committed = product.AimOrdersCommitted, settlements = product.Settlements, heights = product.AimHeightSupersessions;
-            float speed = a.CurrentSpeedMps, before = turn.GetRemainingTime();
+            float speed = a.CurrentSpeedMps, before = LiveRemaining(a, turn);
             Vector3 from = a.Position;
             yield return CommitAim(a, point, 13f, into);
             into["committed"] = product.AimOrdersCommitted - committed;
@@ -513,11 +514,18 @@ namespace KingmakerFlight.RuntimeHarness
             into["arrival"] = Arrival(a, point, 3f);
             into["heightAfter"] = product.OwnedAltitude(a);
             into["settlements"] = product.Settlements - settlements;
-            into["spentMetres"] = (before - turn.GetRemainingTime()) * speed;
+            into["spentMetres"] = (before - LiveRemaining(a, turn)) * speed;
             into["heightSupersessions"] = product.AimHeightSupersessions - heights;
         }
 
         private static Vector3 Level(Vector3 v) => new Vector3(v.x, 0f, v.z).normalized;
+
+        // The movement left on the unit's live turn (the kept turn object may have been replaced; SetRemainingMetres).
+        private static float LiveRemaining(UnitEntityData unit, TurnController turn)
+        {
+            TurnController live = CurrentTurn;
+            return (live != null && live.Unit == unit ? live : turn).GetRemainingTime();
+        }
 
         /// <summary>
         /// After a confirmed click, Ctrl stays down and a second click is made (a double click, or a click after the
@@ -727,7 +735,7 @@ namespace KingmakerFlight.RuntimeHarness
             again["previewAfterRefusal"] = new JObject { ["active"] = product.AimActive, ["routeMetres"] = product.AimRouteMetres, ["costMetres"] = product.AimCostMetres, ["allowed"] = product.AimAllowed, ["label"] = product.AimLabel };
             float dearer = product.AimCostMetres ?? 0f, dearerRoute = product.AimRouteMetres ?? 0f;
             int committedBefore = product.AimOrdersCommitted, settlementsBefore = product.Settlements;
-            float speed = a.CurrentSpeedMps, before = turn.GetRemainingTime();
+            float speed = a.CurrentSpeedMps, before = LiveRemaining(a, turn);
             Vector3 target = farEnd();
             float heightTarget = (product.OwnedAltitude(a) ?? 3f) + 1f;
             yield return CommitAim(a, target, 13f, again, "secondClick");
@@ -735,7 +743,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.7f);
             again["secondCommitted"] = product.AimOrdersCommitted - committedBefore;
             again["secondLastOrder"] = product.AimLastOrder;
-            again["secondSpentMetres"] = (before - turn.GetRemainingTime()) * speed;
+            again["secondSpentMetres"] = (before - LiveRemaining(a, turn)) * speed;
             again["secondArrival"] = Arrival(a, target, heightTarget);
             again["secondSettlement"] = product.Settlements > settlementsBefore ? product.LastSettlement : null;
             again["secondSettledRouteMetres"] = product.Settlements > settlementsBefore ? Field(product.LastSettlement, "route=") : (float?)null;
@@ -759,7 +767,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.7f);
             float[] nearerPoint = nearer.Value<JArray>("point").ToObject<float[]>();
             nearer["arrival"] = Arrival(a, new Vector3(nearerPoint[0], nearerPoint[1], nearerPoint[2]), (float)nearer["heightBefore"] - 1f);
-            nearer["spentAfterArrivalMetres"] = ((float)nearer["remainingSecondsBefore"] - turn.GetRemainingTime()) * a.CurrentSpeedMps;
+            nearer["spentAfterArrivalMetres"] = ((float)nearer["remainingSecondsBefore"] - LiveRemaining(a, turn)) * a.CurrentSpeedMps;
             nearer["settlement"] = product.LastSettlement;
             nearer["settledRouteMetres"] = Field(product.LastSettlement ?? "", "route=");
             Check("aim drift: approved with exactly its displayed total, then 9 cm nearer the destination while the click waits: it is still the approved order; it is carried out, settled against the shorter route it walks, arrives at its point and height, and costs no more than was shown",
@@ -790,7 +798,7 @@ namespace KingmakerFlight.RuntimeHarness
             into["previewAllowed"] = product.AimAllowed && product.AimCostMetres.HasValue && Math.Abs(product.AimCostMetres.Value - total) < 0.0001f;
             into["label"] = product.AimLabel;
             int committed = product.AimOrdersCommitted, refused = product.AimOrdersRefused, moves = MoveOrderCounter.Count, segments = product.AimSegmentsIssued;
-            float speed = a.CurrentSpeedMps, before = turn.GetRemainingTime();
+            float speed = a.CurrentSpeedMps, before = LiveRemaining(a, turn);
             into["remainingSecondsBefore"] = before;
             into["remainingAtClickMetres"] = before * speed;
             // Ctrl stays down, as a player's would who is still looking at the preview.
@@ -811,7 +819,7 @@ namespace KingmakerFlight.RuntimeHarness
             into["flightMovesIssued"] = product.AimSegmentsIssued - segments;
             into["movedAfterNudgeMetres"] = (a.Position - nudged).To2D().magnitude;
             into["heightAfter"] = product.OwnedAltitude(a);
-            into["spentMetres"] = (before - turn.GetRemainingTime()) * speed;
+            into["spentMetres"] = (before - LiveRemaining(a, turn)) * speed;
         }
 
         /// <summary>
