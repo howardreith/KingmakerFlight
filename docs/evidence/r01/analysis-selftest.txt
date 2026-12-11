@@ -100,7 +100,7 @@ PASS survey tables: the palace main part's name cleared on its grid rows (result
       refused: - IrovettiPalace: 929 grid cells without a part although the area lists 3 / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14361, 'rates cells': 14361, 'classes cells': 14361}
 PASS survey tables (floor source recorded): unmodified (result 0, expected 0)
 PASS survey tables (floor source recorded): count disagrees with the rows (result 1, expected 1)
-      refused: - OlegsTradingPost: navmesh-fallback rows 32, survey file says 0, runtime record says 32 / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
+      refused: - OlegsTradingPost: navmesh-fallback rows 32, survey file says 33, runtime record says 32 / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
 PASS survey tables (floor source recorded): one row without it (result 1, expected 1)
       refused: - OlegsTradingPost: row at -21.413, -24.857: floorSource missing or unknown (None) / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
 PASS survey tables (floor source recorded): fallback claimed where floorY != navY (result 1, expected 1)
@@ -109,9 +109,9 @@ PASS dormant tables (floor source recorded): unmodified (result 0, expected 0)
 PASS dormant tables (floor source recorded): one row without it (result 1, expected 1)
       refused: - OlegsTradingPost: row at -21.413, -24.857: floorSource missing or unknown (None)
 PASS dormant tables (floor source recorded): count disagrees with the rows (result 1, expected 1)
-      refused: - OlegsTradingPost: navmesh-fallback rows 32, survey file says 0, runtime record says 32
-PASS survey tables (floor source recorded): file and rows say none, runtime record says 32 (result 1, expected 1)
+      refused: - OlegsTradingPost: navmesh-fallback rows 32, survey file says 33, runtime record says 32
+PASS survey tables (floor source recorded): file and rows say none, runtime record keeps its count (result 1, expected 1)
       refused: - OlegsTradingPost: navmesh-fallback rows 0, survey file says 0, runtime record says 32 / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
-PASS dormant tables (floor source recorded): file and rows say none, runtime record says 32 (result 1, expected 1)
+PASS dormant tables (floor source recorded): file and rows say none, runtime record keeps its count (result 1, expected 1)
       refused: - OlegsTradingPost: navmesh-fallback rows 0, survey file says 0, runtime record says 32
 RESULT total=61 passed=61 failed=0 (55 damaged runs refused, 6 unmodified baselines)

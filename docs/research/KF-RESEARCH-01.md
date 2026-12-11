@@ -1,23 +1,26 @@
 # KF-RESEARCH-01 · Ceiling heights in Pathfinder: Kingmaker
 
 Research only: no product change, no flight restriction and no re-basing guard implemented. The product DLL built from
-this branch is byte-identical to the 0.1.1 release; the branch adds test-only harness scenarios, this report, reduced
+this branch is byte-identical to the current release, 0.1.2 (`73a07e90…`, after `main` was merged in; before that, to
+0.1.1); the branch adds test-only harness scenarios, this report, reduced
 evidence and the offline analysis scripts. **Revision 2** (owner review of PR #18): corrected obstruction statistics,
 a valid dormant-geometry measurement with positive controls (which changed the answer to Q1), complete survey tables,
 strict completeness checks, and the floor, column and still discrepancies. **Revision 3** (independent review of
 `8ffc21f`): the dormant evidence reconciled cell by cell with the survey grid, complete reload validation with an explicit
 comparison capability, corrected candidate denominators (15 indoor parts; 26.6% flat-plane against 33.6% any-lighting-
-object coverage) and tavern ranges, the floor source recorded, and the stills judged apart from the numbers. The final
-harness is built and gated and awaits one native run of each scenario after Sprint 06 lands. §6 lists every change.
+object coverage) and tavern ranges, the floor source recorded, and the stills judged apart from the numbers. After
+Sprint 06 landed, `main` was merged in and the final harness ran once per scenario (S″, P″): both passed every required
+check and reproduce the findings. §6 lists every change.
 
 Evidence status: **sufficient to choose the design direction (interiors need a per-part limit that Flight owns; live
 collision is a local-obstacle layer); partial for the dormant lighting-setup surfaces as seeds (box-based coverage, exact
-surfaces untested), the capsule detector's accuracy, the re-basing guard and the size of the authoring job; the
-revision-3 harness checks are not yet exercised natively** (§5–6).
+surfaces untested), the capsule detector's accuracy, the re-basing guard and the size of the authoring job. The
+revision-2 and revision-3 harness checks have run natively and passed (S″, P″)** (§5–6).
 
 Game: Pathfinder: Kingmaker 2.1.7b in the lab's isolated copy, `Assembly-CSharp.dll` `3b6450ff…5afb` (MVID
 `07fa1e4d…`), matching `references/game-identity.json`; loader UMM 0.33.0.0 runtime / 0.31.1 compile pin, Harmony12
-1.2.0.1 (`aa1cd483…`). Baseline `main` = `8954315856c8cd67a7ffeef1c8cc4872a1e0bf5a` (charter v1.2).
+1.2.0.1 (`aa1cd483…`). Baseline `main` = `8954315856c8cd67a7ffeef1c8cc4872a1e0bf5a` (charter v1.2); `main` merged in
+at `a749ca2` (Sprint 06, `85f739a`) and `3c86cc0` (0.1.2 metadata, `9ac4e15`).
 
 Evidence IDs:
 - **S** = survey `20261211T064032Z-r01-ceiling-survey`: inventory and a 15,498-cell headroom grid over 13 areas, plan
@@ -29,6 +32,10 @@ Evidence IDs:
 - **P′** = points repeat `20261211T153359Z-r01-ceiling-points` (corrected harness): every physical reading of P reproduced
   exactly, plus dormant geometry per point, first-blocked column heights, navmesh offsets, dormant positive controls and
   fog-free game stills.
+- **S″** = survey `20261211T224020Z-r01-ceiling-survey` and **P″** = points `20261211T224301Z-r01-ceiling-points`: the
+  final harness (`85f739a`; harness `3fbaee48…`, byte-identical when built from `9ac4e15`). Both passed every required check.
+  S″ records each cell's floor source and reproduces S′'s coverage counts; P″ reproduces every score of P and P′
+  and is the first run with a full reload comparison (`final/`).
 
 Data files named without a path are in [`docs/evidence/r01/`](../evidence/r01/) and are rebuilt by the scripts in
 `tools/research/r01/` (§8), which refuse incomplete input. Raw run evidence stays local to the lab (`docs/VALIDATION.md`).
@@ -62,7 +69,7 @@ Across the 13 surveyed areas the same pattern holds. Dormant lighting-setup surf
   named point), just under the 3.4 m walls, but 0.78–2.33 m over six ground-floor stair cells and 4.72–5.13 m over five
   upper-floor stair cells;
 - **all** sampled cells of Oleg's interiors (ground floor 2.7–3.3 m, a ceiling-named object that is not flat; upper floor
-  a flat plane at 3.28 m, measured over the 6 of its 38 cells whose floor came from a collider, §3a) and of the Stag Lord
+  a flat plane at 3.28 m over all 38 cells, each on a collider floor as S″ records, §3a) and of the Stag Lord
   hall interior (3.3–4.4 m, ceiling-named, not flat);
 - **79%** of Vordakai level 2, with planes named after rooms (24 collider records across 12 room names, some rooms with
   planes at two heights) at 2.8–9.4 m;
@@ -198,15 +205,16 @@ Above Flight's band: TR1 beam 16.4 m and SL2 roof 16.2 m (both "verified clear t
 every upward method). A miss is reported only as "no qualifying hit"; open sky is claimed only for SL1 and SC2.
 
 **Floors.** Every height in this report is measured from the *collider floor* (the placement-mask surface found by a
-downward ray from 2 m above the point), except at the at most 38 survey cells that may be navmesh fallbacks (§3a, floor
-source); every named point's floor is the collider's. At the 31 points the collider floor and the height of
+downward ray from 2 m above the point), except at 6 survey cells in Old Sycamore L1 that S″ records as navmesh fallbacks
+(§3a, floor source); every named point's floor is the collider's. At the 31 points the collider floor and the height of
 the *nearest navmesh position* agree within 0.031 m (SL3), but that comparison is made beside the point where the point is off
 the navmesh: PA4 is 1.10 m from the nearest navmesh position (against a wall), TV3 0.25 m, TV2 0.19 m, SL3 0.17 m. The
 first run's `floorAmbiguous` flag ignored that horizontal offset; the corrected harness records `offNavmesh` and
 `floorMinusNavY` per point. In the survey grid, `navY` is the height of a navmesh node (either graph) and differs from
 the collider floor by more than 0.3 m in 8,111 of 15,498 cells (millimetre values), almost always with the node *above* the collider (down
 to −2.1 m floor−node; `survey-summary.json` `floorVsNav`). The survey's heights use the collider floor except at
-the at most 38 cells that may be navmesh fallbacks (§3a, floor source). Every named point's floor is the collider's. No
+the 6 recorded navmesh fallbacks (§3a, floor source). Every named point's floor is the collider's (`floorSource` `mask`
+at all 31 points in P″). No
 point started inside a collider. Dormant (inactive or disabled) geometry: §3a.
 
 **Lateral offsets (±0.5, ±1 m; probe B at 8 offsets).** Of the 9 in-range obstructions, the centre rays miss 6 (TR2, PA3,
@@ -235,7 +243,11 @@ one (path, kind, world box), not their count (`a7ec3e4`, box added afterwards), 
 checks as every point and compares the scene signature as a multiset, duplicates included; `validate_points.py` does the
 same and must agree with the harness's verdict. P and P′ predate the signature, so their reload comparison is labelled
 **reduced**: P has no dormant record; P′ compares scene objects by path hints, as a set without multiplicity
-(`points-validation*.txt`). The full comparison is first exercised by the final native run (§6).
+(`points-validation*.txt`). The final run P″ is the first full capture: both reload points are complete, repeat every
+reading, and match their scene signatures as multisets, and the script's verdict agrees with the harness's passed
+"reload repeat reproduced" (`final/points-validation.txt`). P″ also repeats P′'s per-method score exactly
+(`final/score.txt`); its samples differ from P′'s only where units move (an ambient centipede under one OS3 offset ray,
+and the number of in-band dormant objects at OS4, which counts unit-attached volumes).
 
 ### 3a · Dormant geometry
 
@@ -252,8 +264,8 @@ counted per area in `dormant-objects.txt`, so absence is claimed only for the me
 - **Positive controls**, in both S′ (fixture area) and P′ (SL1): an inactive box at 5.0–5.2 m, an active box with
   collider and renderer disabled at 6.0–6.2 m, and an inactive up-facing quad at 7.0 m.
 - All three colliders were found in the column at their designed heights within 0.05 m, and all three renderers were
-  found. Those runs did not assert renderer heights; the harness does from `a7ec3e4` (not yet run natively), and the
-  offline validators check the collider heights in detail.
+  found. Those runs did not assert renderer heights; the harness does from `a7ec3e4`, and S″ and P″ passed that check.
+  The offline validators check the collider heights in detail.
 - The active probes read the same before and with them (they stayed dormant), and the engine's own `Collider.bounds`
   was empty for all three. All were removed afterwards.
 
@@ -288,7 +300,7 @@ Vordakai L1's fake-room walls and lamps (59), which are not ceilings:
 | Palace cellar, chambers; palace FW | 159, 49; 814 | 0% | — |
 | Old Sycamore L1 / L2 | 1,742 / 1,403 | 0% / 6.2% any (renderers, not flat) | — / 8.50 median |
 | Oleg's ground floor | 42 | 100% ceiling-named, not flat (`LightStatic/Ceiling (1)`) | 2.68 / 3.26 / 3.29 |
-| Oleg's upper floor | 38 | 100% flat | 3.28 over the 6 cells known to stand on a collider floor; the other 32 have a floor equal to the navmesh height and may be navmesh fallbacks (the runs predate the record), so they are excluded from heights |
+| Oleg's upper floor | 38 | 100% flat | 3.28 / 3.28 / 3.28 over all 38 cells (S″, every floor recorded as the collider's); S′ could not tell 32 of them from navmesh fallbacks and excluded them, giving 3.28 over 6 |
 | Stag Lord indoor | 90 | 100% ceiling-named, not flat (`LightStatic/Ceiling`, renderer only) | 3.29 / 3.43 / 4.36 |
 | Vordakai L1 | 1,513 | 3.9% any (fake-room walls and lamps, not ceilings) | — |
 | Vordakai L2 | 1,813 | 79.0% flat (planes named after rooms) | 2.79 / 6.04 / 9.37 |
@@ -301,12 +313,14 @@ the Stag Lord interior. The other 8 have none over most of their cells: the thro
 cellar, chambers and FW, Old Sycamore L1 and L2, SpiderCave's cave and Vordakai L1.
 
 **Floor source.** A survey height is measured from the floor that the placement-mask ray finds below the navmesh node;
-where that ray finds nothing, the harness used the navmesh height instead. S and S′ did not record which, but a fallback always
-stores the floor equal to `navY`, so at most 38 of the 15,498 cells can be fallbacks: 32 of Oleg's upper floor's 38 cells
-and 6 Old Sycamore L1 cells (none under a candidate). Whether each is a fallback was not recorded; if it is, its
-heights are relative to the navmesh, not to a floor collider; the survey tables count them separately (`survey-rates.txt`, `survey-validation.txt`) and the dormant heights
-exclude them. Every named point's floor came from the collider (P′ `groundBelowFromPoint`). The harness now records the
-source per cell (`floorSource`) and per point.
+where that ray finds nothing, the harness used the navmesh height instead. The final harness records which, per cell
+(`floorSource`) and per point. **S″: 6 of the 15,498 cells are navmesh fallbacks, all in Old Sycamore L1, none under any
+lighting-setup box**; their heights are relative to the navmesh, not to a floor collider, so the survey tables count them
+separately (`final/survey-rates.txt`, `final/survey-validation.txt`) and the dormant heights exclude them. Every other
+cell, and every named point (P″), stands on the collider floor. S and S′ did not record the source; a fallback always
+stores the floor equal to `navY`, so their tables treat the 38 such cells (those 6 and 32 on Oleg's upper floor) as
+possible fallbacks and exclude them. S″ shows the 32 on Oleg's upper floor to be collider floors that coincide with the
+navmesh; including them leaves that floor's height at 3.28 m.
 
 **How far to trust them.** In favour:
 - They are flat planes in Vordakai level 2, the palace, the tavern and Oleg's upper floor, named after rooms.
@@ -339,8 +353,8 @@ limit is chosen here.
   room 6.5%, palace 2.9%, Vordakai ≤1%, caves ≤0.1%, tavern 0.3%). Exceptions to "no ray hit within 60 m" elsewhere: 27
   throne-room cells hit the truss beam above 12 m; one SpiderCaveIndoor cell's column is clear to 2 m and first blocked
   at 3 m by roots (`big_roots_03`, layer 14); ambient critters are counted separately (4 cells in S). Flat dormant planes lie
-  over 26.6% of the 9,804 indoor cells, any lighting-setup object's box over 33.6% (§3a). At most 38 cells' floors are
-  navmesh fallbacks (§3a). The grid keeps one walkable node per 2–4 m × 1.5 m bin, so these are sampled-location claims
+  over 26.6% of the 9,804 indoor cells, any lighting-setup object's box over 33.6% (§3a; S″ the same). 6 cells' floors,
+  all in Old Sycamore L1, are navmesh fallbacks (S″, §3a). The grid keeps one walkable node per 2–4 m × 1.5 m bin, so these are sampled-location claims
   under the loaded story state.
 - Inventory (all, not physically validated): 517 area blueprints, 510 enterable; 620 part references in enterable
   areas: 371 indoor references (296 explicit `IndoorType`, 75 implied by one light scene) = **352 distinct indoor part
@@ -478,7 +492,8 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    points' 3.21–3.24 m in context; 20 local-map parts (not "16 area-part groups"); the Appendix A12 range.
 4. *Floor source.* Grid column `floorSource` and point field `floorSource` (`mask`, `nav`, `planned`); legacy runs report
    possible fallbacks (floor equal to `navY`: 38 cells, 32 of them on Oleg's upper floor), counted separately and excluded
-   from the dormant heights.
+   from the dormant heights. The final survey S″ records 6 fallbacks, all in Old Sycamore L1 and under no candidate; the
+   32 Oleg's cells are collider floors.
 5. *Stills apart from the numbers.* The manifests carry `numericalComplete` separately from `stillsWritten` and
    `stillsUsable`. "Every still written" now requires a structurally complete PNG (every chunk's length and CRC, IHDR
    first, image data, IEND last), and "game-camera stills usable" (replacing "show the scene") fails only on missing
@@ -496,7 +511,12 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    placements, a removed reload or first dormant column, a reload render-down moved 10 m, a doubled reload scene object, a harness reload verdict that disagrees,
    a missing reload signature; a truncated PNG, a 20-byte signature-and-trailer file, an invalid compression method under
    a valid CRC, every game still replaced by a dark image, and a harness darkness record that is incomplete, hides or
-   invents dark stills; a recorded fallback count the dormant tables' rows contradict.
+   invents dark stills; a recorded fallback count the dormant tables' rows contradict. On the final runs the first
+   self-test attempt failed 11 cases, all fixture faults: the floor-source cases added a column that S″ already records
+   and aimed at Oleg's (no fallbacks in S″), and the darkness cases edited only the legacy record name. The fixtures now
+   damage whichever format the run carries, aimed at the area with fallbacks, and keep a native capture's own signature
+   and reload verdict. All 61 cases pass on P′ and S′ (`analysis-selftest.txt`) and on P″ and S″
+   (`final/analysis-selftest.txt`); no analysis script changed.
 7. *Reload and dormant hardening after the Codex review of revision 3* (`codex-review-r3.md`): offsets and placements
    must be full records and must repeat exactly; a reload that lacks what its first measurement has is incomplete, never
    a reason to compare less; flatness is taken from the box itself and a `worldY` that contradicts the box is refused;
@@ -535,17 +555,21 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
   - `4ad3aaf`: scene-only repeat comparison.
   - `a7ec3e4`: after the Codex review, dormant control renderer heights, capsule control readings, repeat by scene
     signature, manifests' `complete` covering controls/stills/render errors, a checkpoint after every point. Built and
-    gated; **not yet run natively**: S′ and P′ ran on `37ccac4`.
+    gated; S′ and P′ ran on `37ccac4`; first run natively in S″ and P″.
 - Revision 2 analysis: `a755d905f1eb0be7fb9e7d57f28c242514c42577`, `9921974ac181a98a87767b2c9fbc80436ae9539b`, `4ad3aaf…`
   (evidence), `c5d77eb` (report), `a7ec3e4` (strict scripts, self-test), and the commit carrying this version of the
   report.
-- Revision 3: the commit carrying this version of the report (harness, scripts, regenerated tables).
-- The product DLL is unchanged throughout (`1b066e5122d5a827…`, the 0.1.1 release).
+- Revision 3: `e18ca57` (harness), `0d90bf3` (analysis), `c5bb914` (report, tables), `20b6ef4`, `0a6ce1c`, `c20103c`,
+  `ae2299a`, `92a84cf` (each Codex pass's fixes); `85f739a` merges `main` after Sprint 06 (no force-push; the r01 and s06 scenarios both kept);
+  `9ac4e15` merges the 0.1.2 metadata; the commit carrying this version of the report adds the final runs' evidence.
+- The branch makes no product change. Its product DLL was the 0.1.1 release's (`1b066e5122d5a827…`) until the merge of
+  `main`, and is now the 0.1.2 release's (`73a07e9098a7b2af…`, compared with the release zip).
 
 **Tests.** `scripts/Test.ps1`:
 - **Gate passed** on `8b7f315` (revision 1) and on `37ccac4` (the harness of S′ and P′): offline 320/320, build inputs 7/7,
   runtime-lab self-tests 78/78.
-- On the final commit: see the PR.
+- Passed on every revision-3 commit (320/320, 7/7, 78/78) and, after `main` was merged in, on `85f739a` and on the
+  final tree (offline 364/364, build inputs 7/7, runtime-lab self-tests 79/79; Sprint 06 added the extra tests).
 - `scripts/Build.ps1` passed on every harness commit before its run.
 
 **Instrument notes.**
@@ -571,14 +595,21 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
 - `20261211T153038Z-r01-ceiling-survey` (S′): **passed**, every required check including the dormant controls.
 - `20261211T153359Z-r01-ceiling-points` (P′): **failed** two checks, with every data and control check passing.
   - The reload repeat check compared all dormant objects; the differences are unit-attached. It now compares scene
-    geometry only (`4ad3aaf`); not re-run natively, verified offline by `validate_points.py` on P′.
+    geometry only (`4ad3aaf`); verified offline on P′ and passed natively in P″.
   - Two game stills are dark (VT6, OS2), left failing on purpose. Under the revision-3 rule (stills judged apart from
     the numbers; only missing, corrupt or systematically dark stills fail) the same two would be listed, not failed; the
     run's recorded verdict stays as it was.
 - Lane shared with the Sprint 06 session by "go"/"released" per slot.
-- **Pending:** one run of each scenario on the final harness, after Sprint 06's PRs land and `main` is merged into this
-  branch (no force-push; both scenario sets kept). Until then the revision-2 and revision-3 harness checks (`a7ec3e4`,
-  `8ffc21f` and revision 3) are built and gated but natively unexercised.
+- `20261211T224020Z-r01-ceiling-survey` (S″, final harness `85f739a`): **passed** every required check, first try (no
+  startup fault). Every analysis script accepts it. Its dormant evidence reconciles exactly with its grid in all 13
+  areas (35,639 cell intersections, against S′'s 35,631: the difference is unit-attached volumes, which move), its
+  lighting-setup coverage and part classes equal S′'s, and it records 6 navmesh-fallback cells.
+- `20261211T224301Z-r01-ceiling-points` (P″, final harness): **passed** every required check, including the revision-3
+  "reload repeat reproduced" (complete measurements, scene signature as a multiset) and "game-camera stills usable"
+  (2 dark stills listed, VT6 0.012 and OS2 0.233, as the pixels show). `validate_points.py`: NUMERICAL EVIDENCE COMPLETE,
+  reload comparison full and in agreement with the harness, STILLS USABLE. The score equals P's and P′'s.
+- The harness built from `9ac4e15` is byte-identical to the one S″ and P″ ran (`3fbaee48…`): the merge after the runs
+  changed only `Info.json`, and later commits change only documents, evidence and the offline self-test.
 
 **Untested.**
 - The dormant planes as exact surfaces (next experiment).
@@ -601,8 +632,8 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
     exact-surface experiment's upward ray would miss an up-facing plane.
   - **Low:** roots first block at 3 m; 8,111 not 8,127; 24/36 not 23/35; SL3 differs by 0.031 m.
 
-  All are corrected in `a7ec3e4` and this version of the report. The harness changes are built and gated but not run
-  natively.
+  All are corrected in `a7ec3e4` and this version of the report. The harness changes were built and gated, and first ran
+  natively in S″ and P″.
 - A Codex confirmation pass on `8e3bd74` ([`codex-review-r2-confirm.md`](../evidence/r01/codex-review-r2-confirm.md)) judged
   corrections 1, 3 and 5 complete and 2 and 4 partial. It found six remaining gaps, all now closed:
   - emptied grids with their counts kept passed the dormant tables;
@@ -612,7 +643,7 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
   - an area removed from inventory, record and files passed despite an intact manifest (manifests are now cross-checked);
   - the self-test accepted any non-zero exit and was miscounted (it now requires a deliberate refusal: 16/16).
 
-  The repeat signature and the other harness changes remain natively unexercised.
+  The repeat signature and the other harness changes first ran natively in S″ and P″ (passed).
 - Revision 3 (`c5bb914`) was reviewed by Codex, read-only ([`codex-review-r3.md`](../evidence/r01/codex-review-r3.md)). It
   reran every script and the self-test, reproduced the counts (5/15, 7/15, 26.6/27.9/33.6%, 35,631 intersections, the
   tavern ranges, 26/33 and 2/33 dark stills) and judged item 1 complete and items 2–5 partial. Its findings, all rechecked
@@ -727,6 +758,8 @@ The committed files came from these commands:
   command exits 1 after writing both verdicts), `still-visibility-first-run.txt`
 - P′: `samples.csv`, `score-rerun.txt`, `points-validation-rerun.txt`, `still-visibility-rerun.txt`
 - P′ and S′: `analysis-selftest.txt`
+- S″ and P″ (final harness): `final/` holds the survey tables, dormant tables, `points-validation.txt`, `score.txt` and
+  `samples.csv` (labels `interpretations.json`), and `final/analysis-selftest.txt` (the self-test run on P″ and S″)
 
 The Appendix A source trace was read from a local ilspycmd 9.1 decompile of the copy's pinned assemblies, which is
 never committed.

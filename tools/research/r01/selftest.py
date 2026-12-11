@@ -7,9 +7,11 @@ Usage: python -I selftest.py <points-run-dir> <corrected-survey-run-dir>
 Stills are hard-linked, not copied (a case that damages a still unlinks it first and writes a new file); the temporary
 folders are removed afterwards. Nothing in the run folders changes.
 
-The points run used here predates the harness's scene signature and floor source, so the "full capture" cases first
-upgrade the copy to that format (floor source from its recorded ground hit, the signature from its scene objects over each
-column, and the harness's reload verdict set to agree) and then damage it.
+A points run that predates the harness's scene signature and floor source (P') is first upgraded to that format for the
+"full capture" cases (floor source from its recorded ground hit, the signature from its scene objects over each column,
+and the harness's reload verdict set to agree) and then damaged; a run that records them natively (the final run) is
+damaged as it is. Likewise a survey run without a floor-source column gets one where floorY == navY, and the darkness
+cases edit whichever game-still record the run carries.
 """
 import json
 import os
@@ -154,27 +156,45 @@ def main(points_run, survey_run):
 
     # ---- floor source (third harness revision format)
     def with_floor_source(defect=None):
-        """Every row gets a floorSource as the harness would write it: 'nav' exactly where floorY == navY (the 38 possible
-        fallbacks), 'mask' elsewhere, with the per-area count recorded. A defect then damages one area's copy."""
+        """A legacy run (no floorSource column) first gets one as the harness would write it: 'nav' exactly where
+        floorY == navY (the 38 possible fallbacks), 'mask' elsewhere, with the per-area count recorded; a run that records
+        the column natively keeps its own. A defect then damages the copy of the area with the most fallbacks."""
         def m(d, tmp):
-            for a in r01(d["runtime-result.json"])["surveyed"]:
+            surveyed = r01(d["runtime-result.json"])["surveyed"]
+            docs = {a["area"]: json.load(open(os.path.join(tmp, "r01-survey-%s.json" % a["area"]), encoding="utf-8-sig"))
+                    for a in surveyed}
+            def fallbacks(v):
+                cols = v["gridColumns"].split(",")
+                if "floorSource" in cols:
+                    i = cols.index("floorSource")
+                    return sum(1 for row in v["grid"] if row[i] == "nav")
+                return sum(1 for row in v["grid"] if row[3] == row[2])
+            target = max(docs, key=lambda a: fallbacks(docs[a]))
+            assert fallbacks(docs[target]) > 0, "no area with a navmesh fallback to damage"
+            for a in surveyed:
                 def change(v, area=a["area"], rec=a):
-                    v["gridColumns"] += ",floorSource"
-                    for row in v["grid"]:
-                        row.append("nav" if row[3] == row[2] else "mask")
-                    v["floorFromNavmesh"] = rec["floorFromNavmesh"] = sum(1 for row in v["grid"] if row[16] == "nav")
-                    if area == "OlegsTradingPost" and defect == "count":
-                        v["floorFromNavmesh"] = 0
-                    if area == "OlegsTradingPost" and defect == "row":
-                        v["grid"][5].pop()
-                    if area == "OlegsTradingPost" and defect == "record":
-                        # The file and its rows say no fallback; the runtime record still says 32.
+                    cols = v["gridColumns"].split(",")
+                    if "floorSource" not in cols:
+                        v["gridColumns"] += ",floorSource"
                         for row in v["grid"]:
-                            row[16] = "mask"
+                            row.append("nav" if row[3] == row[2] else "mask")
+                        cols.append("floorSource")
+                        v["floorFromNavmesh"] = rec["floorFromNavmesh"] = sum(1 for row in v["grid"] if row[-1] == "nav")
+                    fs = cols.index("floorSource")
+                    if area != target:
+                        return
+                    if defect == "count":
+                        v["floorFromNavmesh"] += 1
+                    if defect == "row":
+                        v["grid"][5].pop()
+                    if defect == "record":
+                        # The file and its rows say no fallback; the runtime record keeps its count.
+                        for row in v["grid"]:
+                            row[fs] = "mask"
                         v["floorFromNavmesh"] = 0
-                    if area == "OlegsTradingPost" and defect == "impossible":
+                    if defect == "impossible":
                         row = next(r for r in v["grid"] if r[3] != r[2])
-                        row[16] = "nav"
+                        row[fs] = "nav"
                         v["floorFromNavmesh"] += 1
                 edit_json(tmp, "r01-survey-%s.json" % a["area"], change)
         return m
@@ -266,12 +286,18 @@ def main(points_run, survey_run):
 
     def upgrade(d):
         rec = r01(d["runtime-result.json"])
+        native = False
         for p in d["r01-points.json"] + rec["reload"]["points"]:
             if p.get("route") or p["id"].startswith("CTRL"):
+                continue
+            if "sceneSignature" in p["dormantColumn"]:
+                native = True     # a full capture already: keep its own fields and its own reload verdict
                 continue
             p["floorSource"] = "mask" if p.get("groundBelowFromPoint") is not None else "nav"
             p["dormantColumn"]["sceneSignature"] = signature(p)
             p["dormantColumn"]["sceneInBandCount"] = len(p["dormantColumn"]["sceneSignature"])
+        if native:
+            return
         for c in d["runtime-result.json"]["checks"]:
             if c["name"] == "r01: reload repeat reproduced":
                 c["passed"] = True
@@ -318,18 +344,23 @@ def main(points_run, survey_run):
         data[29:33] = struct.pack(">I", zlib.crc32(bytes(data[12:29])) & 0xFFFFFFFF)
         replace_still(tmp, "r01-PA1-level.png", bytes(data))
 
+    STILL_RECORDS = ("r01: game-camera stills show the scene", "r01: game-camera stills usable")
+
+    def still_record(d):
+        found = [c for c in d["runtime-result.json"]["checks"] if c["name"] in STILL_RECORDS]
+        assert len(found) == 1, "expected one game-still record"
+        return found[0]
+
     def record_current_without_values(d, _):
         # A current-format record ("usable") with its per-still values removed.
-        for c in d["runtime-result.json"]["checks"]:
-            if c["name"] == "r01: game-camera stills show the scene":
-                c["name"] = "r01: game-camera stills usable"
-                c["data"]["measured"] = c["data"]["stills"]
-                c["data"]["all"] = []
+        c = still_record(d)
+        c["name"] = "r01: game-camera stills usable"
+        c["data"]["measured"] = c["data"]["stills"]
+        c["data"]["all"] = []
 
     def record_omits_os2(d, _):
-        for c in d["runtime-result.json"]["checks"]:
-            if c["name"] == "r01: game-camera stills show the scene":
-                c["data"]["dark"] = [x for x in c["data"]["dark"] if "OS2" not in x]
+        c = still_record(d)
+        c["data"]["dark"] = [x for x in c["data"]["dark"] if "OS2" not in x]
 
     def frozen_level_stills(d, tmp):
         # Every level still replaced by the same frame (PA1's), nothing else changed.
@@ -345,10 +376,12 @@ def main(points_run, survey_run):
                 replace_still(tmp, f, open(os.path.join(tmp, f[:-len("level.png")] + "up.png"), "rb").read())
 
     def record_incomplete(d, _):
-        for c in d["runtime-result.json"]["checks"]:
-            if c["name"] == "r01: game-camera stills show the scene":
-                c["data"]["stills"] = 1
-                c["data"]["dark"] = []
+        c = still_record(d)
+        c["data"]["stills"] = 1
+        c["data"]["dark"] = []
+        if "measured" in c["data"]:
+            c["data"]["measured"] = 1
+            c["data"]["all"] = c["data"]["all"][:1]
 
     def all_game_dark(d, tmp):
         # Every game still replaced by the dark VT6 image; the run's own summary left as it was.
@@ -358,14 +391,10 @@ def main(points_run, survey_run):
                 replace_still(tmp, f, data)
 
     def record_hides_dark(d, _):
-        for c in d["runtime-result.json"]["checks"]:
-            if c["name"] == "r01: game-camera stills show the scene":
-                c["data"]["dark"] = []
+        still_record(d)["data"]["dark"] = []
 
     def record_invents_dark(d, _):
-        for c in d["runtime-result.json"]["checks"]:
-            if c["name"] == "r01: game-camera stills show the scene":
-                c["data"]["dark"] += ["r01-PA1-game 0.0", "r01-TV1-game 0.0"]
+        still_record(d)["data"]["dark"] += ["r01-PA1-game 0.0", "r01-TV1-game 0.0"]
 
     points("points: unmodified", lambda d, t: None, 0)
     points("points: PA1 and R-PA reduced to ids", strip({"PA1", "R-PA"}), 1)
@@ -427,8 +456,8 @@ def main(points_run, survey_run):
     survey("dormant tables (floor source recorded): unmodified", "dormant_tables.py", with_floor_source(), 0)
     survey("dormant tables (floor source recorded): one row without it", "dormant_tables.py", with_floor_source("row"), 1)
     survey("dormant tables (floor source recorded): count disagrees with the rows", "dormant_tables.py", with_floor_source("count"), 1)
-    survey("survey tables (floor source recorded): file and rows say none, runtime record says 32", "survey_tables.py", with_floor_source("record"), 1)
-    survey("dormant tables (floor source recorded): file and rows say none, runtime record says 32", "dormant_tables.py", with_floor_source("record"), 1)
+    survey("survey tables (floor source recorded): file and rows say none, runtime record keeps its count", "survey_tables.py", with_floor_source("record"), 1)
+    survey("dormant tables (floor source recorded): file and rows say none, runtime record keeps its count", "dormant_tables.py", with_floor_source("record"), 1)
     shutil.rmtree(out_tmp, ignore_errors=True)
 
     bad = [r for r in results if r[2] != r[1]]
