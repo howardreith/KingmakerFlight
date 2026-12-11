@@ -596,8 +596,14 @@ namespace KingmakerFlight.RuntimeHarness
                 one["heldWhenTheOrderEnded"] = product.AimPointerHeldOnFrame(Time.frameCount - 1) && product.AimHeldAfterConfirm;
                 AimInjector.Modifier = false;
                 AimInjector.PointerY = AimPointerY;
-                yield return Frames(3);
-                one["pointerFreeOnceCtrlIsUp"] = !product.AimPointerHeldOnFrame(Time.frameCount - 1) && !product.AimHeldAfterConfirm;
+                // Each of the first three frames after Ctrl comes up (the injector supplies "Ctrl up" from the next frame on).
+                int upFrom = Time.frameCount + 1;
+                yield return Frames(4);
+                var heldAfterUp = new JArray();
+                for (int f = upFrom; f < upFrom + 3; f++) heldAfterUp.Add(product.AimPointerHeldOnFrame(f));
+                one["pointerHeldOnTheFramesAfterCtrlUp"] = heldAfterUp;
+                one["pointerFreeOnTheFirstFrameAfterCtrlUp"] = !(bool)heldAfterUp[0];
+                one["pointerFreeOnceCtrlIsUp"] = !(bool)heldAfterUp[0] && !(bool)heldAfterUp[1] && !(bool)heldAfterUp[2] && !product.AimHeldAfterConfirm;
                 yield return Seconds(0.5f);
                 one["committed"] = product.AimOrdersCommitted - committed;
                 one["refused"] = product.AimOrdersRefused - refused;
@@ -622,7 +628,7 @@ namespace KingmakerFlight.RuntimeHarness
                 all.Count == 2 && (string)all[0]["previewSequence"] == "VerticalOnly" && owned(all[0]) && (int?)all[0]["flightMovesIssued"] == 0 && (float?)all[0]["movedMetres"] < 0.05f, all.Count > 0 ? all[0] : into);
             Check("aim second click: during an order that is travelling, with Ctrl still down, a second click at another point does not reach the game either, starts no aim and no order, and replaces nothing: the first order arrives at its point and height",
                 all.Count == 2 && (bool?)all[1]["orderRunningAtTheSecondClick"] == true && owned(all[1]), all.Count > 1 ? all[1] : into);
-            Check("aim second click: once Ctrl is up the pointer is the game's again on the next frame, and a new press of Ctrl starts a new aim",
+            Check("aim second click: once Ctrl is up the pointer is the game's again on the first frame whose input says so (its tick runs on each of the first three frames sampled one by one), and a new press of Ctrl starts a new aim",
                 all.Count == 2 && all.All(o => (bool?)o["pointerFreeOnceCtrlIsUp"] == true && (bool?)o["aimsAgainOnANewPress"] == true), cases);
 
             // Only the press the click was made with is kept. Here Ctrl comes up while the click's route is checked
@@ -659,6 +665,62 @@ namespace KingmakerFlight.RuntimeHarness
                 (bool?)other["waitedWithTheClickPending"] == true && (bool?)other["waitingWithTheNewPress"] == true && (int?)other["committed"] == 1 && (bool?)other["heldAfterConfirm"] == false
                     && (bool?)other["pointerHeldOverTheInterface"] == false && (bool?)other["pointerHeldOverTheWorld"] == false && (bool?)other["aimStarted"] == false
                     && (bool?)other["arrival"]["atPoint"] == true, other);
+
+            // The same new press, but the click is refused: the flyer is 9 cm farther from the point when the route's
+            // answer comes, so the order would cost more than was shown (the drift fixture). The old aim must not come
+            // back under the new press: no preview, the pointer not held, and a further click approves nothing
+            // (fourth owner review). With the original press kept down, the same refusal keeps its preview and a second
+            // click approves the new cost: "aim drift: a second click on that preview approves the new cost".
+            var refusedOther = new JObject();
+            into["refusedUnderAnotherPress"] = refusedOther;
+            yield return ReleaseAim();
+            SetRemainingMetres(a, turn, 9f);
+            yield return Seconds(0.5f);
+            point = farEnd();
+            yield return AimTo(a, point, 13f, refusedOther, "preview");
+            int committedR = product.AimOrdersCommitted, refusedR = product.AimOrdersRefused, segmentsR = product.AimSegmentsIssued, requestsR = OtherSearch.Requests;
+            yield return ClickAndWait(refusedOther, keepCtrl: false, frames: 6);
+            AimInjector.OverUi = true;
+            AimInjector.Modifier = true;
+            yield return Frames(3);
+            refusedOther["waitingWithTheNewPress"] = product.AimCommitPending;
+            refusedOther["nudgedMetres"] = Nudge(a, Level(a.Position - point), 0.09f);
+            Vector3 stood = a.Position;
+            yield return Frames(2);
+            RouteAnswer.Withheld = false;
+            for (float w = 0f; w < 2.5f && product.AimCommitPending; w += Time.unscaledDeltaTime) yield return null;
+            refusedOther["refused"] = product.AimOrdersRefused - refusedR;
+            refusedOther["lastOrder"] = product.AimLastOrder;
+            refusedOther["aimAfterTheRefusal"] = product.AimActive;
+            refusedOther["previewDrawnAfterTheRefusal"] = product.AimPreviewDrawn;
+            refusedOther["pointerHeldOverTheInterface"] = product.AimPointerHeldOnFrame(Time.frameCount - 1);
+            // Back over the world, the new press still down, and a click there.
+            AimInjector.OverUi = false;
+            yield return Frames(3);
+            int heldBeforeClick = 0;
+            for (int f = 0; f < 3; f++) { yield return null; if (product.AimPointerHeldOnFrame(Time.frameCount - 1)) heldBeforeClick++; }
+            refusedOther["framesPointerHeldOverTheWorld"] = heldBeforeClick;
+            AimInjector.ConfirmOnce = true;
+            yield return Frames(4);
+            int clickFrame = AimInjector.ConfirmFrame;
+            refusedOther["pointerHeldOnTheFurtherClick"] = clickFrame > 0 && product.AimPointerHeldOnFrame(clickFrame);
+            refusedOther["aimAfterTheFurtherClick"] = product.AimActive;
+            refusedOther["commitPendingAfterTheFurtherClick"] = product.AimCommitPending;
+            yield return Seconds(2f);
+            AimInjector.Modifier = false;
+            yield return Seconds(0.3f);
+            refusedOther["committed"] = product.AimOrdersCommitted - committedR;
+            refusedOther["flightMovesIssued"] = product.AimSegmentsIssued - segmentsR;
+            refusedOther["routeRequestsAfterTheClick"] = OtherSearch.Requests - requestsR;
+            refusedOther["movedSinceTheNudgeMetres"] = (a.Position - stood).To2D().magnitude;
+            Check("aim second click: a click refused (the order would now cost more) while a Ctrl pressed anew over the interface is down leaves no aim and no preview; the pointer is not held, over the interface or back over the world, and a further click there approves nothing: no order, no move",
+                (bool?)refusedOther["waitedWithTheClickPending"] == true && (bool?)refusedOther["waitingWithTheNewPress"] == true && (int?)refusedOther["refused"] == 1
+                    && ((string)refusedOther["lastOrder"] ?? "").Contains("would cost more than was shown")
+                    && (bool?)refusedOther["aimAfterTheRefusal"] == false && (bool?)refusedOther["previewDrawnAfterTheRefusal"] == false
+                    && (bool?)refusedOther["pointerHeldOverTheInterface"] == false && (int?)refusedOther["framesPointerHeldOverTheWorld"] == 0
+                    && (bool?)refusedOther["pointerHeldOnTheFurtherClick"] == false && (bool?)refusedOther["aimAfterTheFurtherClick"] == false
+                    && (bool?)refusedOther["commitPendingAfterTheFurtherClick"] == false && (int?)refusedOther["committed"] == 0 && (int?)refusedOther["flightMovesIssued"] == 0
+                    && (float?)refusedOther["movedSinceTheNudgeMetres"] < 0.02f, refusedOther);
         }
 
         /// <summary>
