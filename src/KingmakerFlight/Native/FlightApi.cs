@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using Kingmaker.EntitySystem.Entities;
 using KingmakerFlight.Core;
@@ -828,6 +829,66 @@ namespace KingmakerFlight.Native
 
         /// <summary>The token of the exact source buff instance a held flight took off on ("BuffName#n"), or null.</summary>
         public static string SourcedFlightOf(UnitEntityData unit) => unit == null ? null : Controls?.SourceOf(unit.UniqueId);
+
+        // --- maneuverability (Sprint 07) -----------------------------------------------------------------------------------
+
+        /// <summary>
+        /// The maneuverability profile that applies to the unit: its flight's own source while Flight holds it airborne
+        /// (the exact buff instance it took off on), otherwise the source a takeoff would choose now (the canonical order).
+        /// Null when it has no recognized source.
+        /// </summary>
+        internal static ManeuverProfile ProfileOf(UnitEntityData unit)
+        {
+            if (unit == null) return null;
+            string token = Controls?.SourceOf(unit.UniqueId);
+            Kingmaker.UnitLogic.Buffs.Buff buff = token != null ? FlightSourceRegistry.BuffFor(token) : FlightSourceRegistry.ActiveSource(unit);
+            return ManeuverProfiles.ForBuffGuid(buff?.Blueprint?.AssetGuid);
+        }
+
+        /// <summary>The profile's buff name and status ("BuffWingsDraconicRed Qualified"), or null (diagnostics and tests).</summary>
+        public static string ManeuverProfileName(UnitEntityData unit)
+        {
+            ManeuverProfile profile = ProfileOf(unit);
+            return profile == null ? null : profile.BuffName + " " + profile.Status;
+        }
+
+        /// <summary>Every active recognized source on the unit, in storage order, and the one a takeoff chooses (tests).</summary>
+        public static string[] ActiveSourceNames(UnitEntityData unit) => FlightSourceRegistry.ActiveSources(unit).Select(b => b.Blueprint.name).ToArray();
+
+        public static string ChosenSourceName(UnitEntityData unit) => FlightSourceRegistry.ActiveSource(unit)?.Blueprint?.name;
+
+        /// <summary>The unit's untrained Fly modifier as the game's readings give it (FlyReadings, FlyModifier).</summary>
+        internal static FlyModifier FlyModifierOf(UnitEntityData unit) => FlyModifier.Compose(FlyReadings.Read(unit), ProfileOf(unit));
+
+        /// <summary>
+        /// The Fly modifier's parts for tests: [available (1/0), total, Dex, armor check, size, maneuverability], with the
+        /// readings' provenance in <see cref="FlyReadingsNote"/>. Parts the game could not supply are reported missing.
+        /// </summary>
+        public static string FlyModifierText(UnitEntityData unit) => FlyModifierOf(unit).Describe();
+
+        public static int? FlyModifierTotal(UnitEntityData unit)
+        {
+            FlyModifier modifier = FlyModifierOf(unit);
+            return modifier.Available ? modifier.Total : (int?)null;
+        }
+
+        public static string FlyReadingsNote(UnitEntityData unit) => FlyReadings.Read(unit).Provenance;
+
+        public static int? FlyArmorCheckPenalty(UnitEntityData unit) => FlyReadings.ArmorCheckPenalty(unit, null);
+
+        /// <summary>One normal move (the Speed stat) in metres, or null.</summary>
+        public static float? NormalMoveMetres(UnitEntityData unit) => FlyReadings.NormalMoveMetres(unit);
+
+        /// <summary>The observed turn lifecycle (TurnLifecycle): readiness, the recent events and the counts.</summary>
+        public static bool TurnLifecycleReady => TurnLifecycle.Ready;
+
+        public static string TurnLifecycleStatus => TurnLifecycle.Status;
+
+        public static string[] TurnLifecycleEntries() => TurnLifecycle.Entries.Select(e => e.ToString()).ToArray();
+
+        public static int[] TurnLifecycleCounts() => new[] { TurnLifecycle.TurnsStarted, TurnLifecycle.AssignmentsOutsideStartTurn, TurnLifecycle.TurnsEnded };
+
+        public static long TurnSerialOf(object turn) => TurnLifecycle.SerialOf(turn as TurnBased.Controllers.TurnController);
 
         /// <summary>The unit's current flight's unique serial (each takeoff gets a new one), or -1 when not held.</summary>
         public static long FlightSerialOf(UnitEntityData unit) => unit == null ? -1 : Controller?.Find(unit.UniqueId)?.Serial ?? -1;

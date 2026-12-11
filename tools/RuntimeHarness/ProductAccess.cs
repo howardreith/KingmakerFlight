@@ -102,6 +102,33 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string SourcedFlightOf(UnitEntityData unit) => (string)Call("SourcedFlightOf", unit);
 
+        // --- Sprint 07: maneuverability readings, profiles and the turn lifecycle ---
+        public string[] ActiveSourceNames(UnitEntityData unit) => (string[])Call("ActiveSourceNames", unit);
+
+        public string ChosenSourceName(UnitEntityData unit) => (string)Call("ChosenSourceName", unit);
+
+        public string ManeuverProfileName(UnitEntityData unit) => (string)Call("ManeuverProfileName", unit);
+
+        public int? FlyArmorCheckPenalty(UnitEntityData unit) => (int?)Call("FlyArmorCheckPenalty", unit);
+
+        public int? FlyModifierTotal(UnitEntityData unit) => (int?)Call("FlyModifierTotal", unit);
+
+        public string FlyModifierText(UnitEntityData unit) => (string)Call("FlyModifierText", unit);
+
+        public string FlyReadingsNote(UnitEntityData unit) => (string)Call("FlyReadingsNote", unit);
+
+        public float? NormalMoveMetres(UnitEntityData unit) => (float?)Call("NormalMoveMetres", unit);
+
+        public bool TurnLifecycleReady => (bool)api.GetProperty("TurnLifecycleReady").GetValue(null, null);
+
+        public string TurnLifecycleStatus => (string)api.GetProperty("TurnLifecycleStatus").GetValue(null, null);
+
+        public string[] TurnLifecycleEntries() => (string[])Call("TurnLifecycleEntries");
+
+        public int[] TurnLifecycleCounts() => (int[])Call("TurnLifecycleCounts");
+
+        public long TurnSerialOf(object turn) => (long)Call("TurnSerialOf", turn);
+
         public long FlightSerialOf(UnitEntityData unit) => (long)Call("FlightSerialOf", unit);
 
         public long EventsRecorded => (long)api.GetProperty("EventsRecorded").GetValue(null, null);

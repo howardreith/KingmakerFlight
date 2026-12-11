@@ -166,7 +166,10 @@ namespace KingmakerFlight.Core
     public static class FlightPanelText
     {
         /// <summary>Metres as the game shows distance, in feet.</summary>
-        public static string Feet(float metres) => (metres / 0.3048f).ToString("0.#") + " ft";
+        /// <summary>Metres in one foot (the exact international foot): distances are kept in metres and shown in feet.</summary>
+        public const float MetresPerFoot = 0.3048f;
+
+        public static string Feet(float metres) => (metres / MetresPerFoot).ToString("0.#") + " ft";
 
         /// <summary>A blueprint name made readable: "BuffWingsDraconicRed" becomes "Wings Draconic Red".</summary>
         public static string Readable(string blueprintName)

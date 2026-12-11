@@ -206,16 +206,26 @@ namespace KingmakerFlight.Native
         public static string LastCandidateFailure { get; private set; }
 
         /// <summary>
-        /// The unit's active, unsuppressed recognized source buff, checked against the library now, or null. Read-only and
-        /// never throws: a candidate whose lookup or components cannot be read is skipped (recorded), and the unit's other
-        /// buffs are still checked.
+        /// The unit's active, unsuppressed recognized source buff, checked against the library now, or null. With several,
+        /// the first in the canonical source order (SourceChoice, Sprint 07), never the order the buffs happen to be stored
+        /// in. Read-only and never throws: a candidate whose lookup or components cannot be read is skipped (recorded), and
+        /// the unit's other buffs are still checked.
         /// </summary>
         public static Buff ActiveSource(UnitEntityData unit)
         {
-            if (unit == null || ResourcesLibrary.LibraryObject == null) return null;
+            List<Buff> valid = ActiveSources(unit);
+            int chosen = SourceChoice.Choose(valid.Select(b => b.Blueprint.AssetGuid).ToList());
+            return chosen < 0 ? null : valid[chosen];
+        }
+
+        /// <summary>Every active, unsuppressed, verified recognized source buff on the unit, in storage order.</summary>
+        public static List<Buff> ActiveSources(UnitEntityData unit)
+        {
+            var found = new List<Buff>();
+            if (unit == null || ResourcesLibrary.LibraryObject == null) return found;
             List<Buff> buffs;
             try { buffs = unit.Descriptor.Buffs.Enumerable.ToList(); }
-            catch (Exception exception) { Fail(exception); return null; }
+            catch (Exception exception) { Fail(exception); return found; }
             foreach (Buff buff in buffs)
             {
                 try
@@ -226,7 +236,7 @@ namespace KingmakerFlight.Native
                     BlueprintScriptableObject current = ResourcesLibrary.TryGetBlueprint(source.BuffGuid);
                     if (!ReferenceEquals(current, blueprint)) continue; // a copy under the GUID
                     if (Identify(source, current, Signatures(blueprint)) != null) continue;
-                    return buff;
+                    found.Add(buff);
                 }
                 catch (Exception exception)
                 {
@@ -234,8 +244,11 @@ namespace KingmakerFlight.Native
                 }
             }
 
-            return null;
+            return found;
         }
+
+        /// <summary>The buff instance behind a flight's source token, if it is still held (diagnostics and profiles).</summary>
+        public static Buff BuffFor(string token) => token != null && tokens.TryGetValue(token, out WeakReference reference) ? reference.Target as Buff : null;
 
         // Opaque tokens for the exact buff instances flights took off on ("BuffName#n" -> that instance, weakly held).
         private static readonly Dictionary<string, WeakReference> tokens = new Dictionary<string, WeakReference>(StringComparer.Ordinal);

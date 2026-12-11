@@ -1850,6 +1850,17 @@ $script:RequiredChecks = @{
         'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m is observed' = 1
         'hover: the landing clip opens on the hover stance (applied, legs hanging, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance' = 1; 'hover: the review clips were recorded' = 1
     }
+    's07-rules-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'rules readings: the Dexterity modifier read for the Fly check is the attribute''s own bonus' = 1
+        'rules readings: with chain mail put on, the armor check penalty read is negative and equals the armour''s own penalty' = 1
+        'rules readings: the Fly modifier is Dex + armor check + size + maneuverability' = 1
+        'rules sources: with Red Draconic Wings and the mutagen''s Wings both active, the takeoff chooses Red' = 1
+        'rules sources: when the chosen Red Wings end, the flight ends with them' = 1
+        'rules turns: the turn lifecycle hooks are installed' = 1
+        'rules turns: one normal move is the Speed stat in metres' = 1
+    }
     's06-key-cost-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
