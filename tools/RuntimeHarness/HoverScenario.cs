@@ -21,19 +21,47 @@ namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
     /// S03-3 native scenario ("s03-hover", run as "s03-hover-open" in the qualified open area): the hover stance, seen and
-    /// measured. The test flyer gets the vanilla Wings (as in s03-source-play), the camera is brought close beside it, and
-    /// six short clips are recorded as GIFs for visual review: grounded idle; hover idle at the lowest airborne altitude
-    /// (0.5 m); the same hover with the stance switched off (comparison); horizontal travel at 0.5 m; an attack in native
-    /// turn-based combat; and the landing back to the grounded stance. Every phase samples the rendered legs after the
-    /// stance is applied (end of frame): feet clearance above the ground, knee bend, whether the feet trail the hips,
-    /// whether the legs cycle during travel, and the entity, view, carrier and owned altitude. With the stance on and off
+    /// measured; reworked in Sprint 06 for the hanging-leg stance. The test flyer gets the vanilla Wings (as in
+    /// s03-source-play), the camera is brought close beside it, and seven short clips are recorded as GIFs for visual
+    /// review, each with a full-resolution still: grounded idle; hover idle at the lowest airborne altitude (0.5 m); the
+    /// same hover with the stance switched off (comparison); hover idle at 3 m; horizontal travel at 0.5 m; an attack in
+    /// native turn-based combat; and the landing back to the grounded stance. Every phase samples the rendered legs after
+    /// the stance is applied (end of frame): how far the thighs and lower legs are from straight down, the knee bend,
+    /// whether the feet are below the knees and trail the hips, every foot bone's clearance above the ground, whether the
+    /// legs cycle during travel, and the entity, view, carrier and owned altitude. With the stance on and off
     /// the scenario compares the mechanical height, the reach distance to the target and the movement charged for a 1 m
     /// climb: the stance must change none of them.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
         private const float HoverAltitude = 0.5f;
-        private const float FeetClearMinimum = 0.3f;
+        private const float ComfortableAltitude = 3f;
+
+        /// <summary>Every foot bone (ankle and toes) stays at least this far above the ground beneath the unit (HoverPose.MinFootClearance).</summary>
+        private const float FootClearMinimum = 0.05f;
+
+        /// <summary>
+        /// The hanging stance on one sampled frame: both thighs within <paramref name="thighLimit"/> degrees of straight
+        /// down, both knees bent at most <paramref name="kneeLimit"/> degrees, the feet below the knees and trailing the hips
+        /// (by at most <paramref name="trailLimit"/> metres), and every foot bone clear of the ground. The defaults are the
+        /// free hang (thighs mostly downward, knees only slightly relaxed); a crouch near the ground may draw the legs up.
+        /// </summary>
+        private static bool Hanging(JObject x, float thighLimit = 15f, float kneeLimit = 30f, float trailLimit = 0.3f) =>
+            (bool?)x["valid"] == true && F(x["thighFromDown"]) <= thighLimit && F(x["kneeBendMaxDegrees"]) <= kneeLimit && (bool?)x["feetBelowKnees"] == true
+            && F(x["footForward"]) < 0f && F(x["footTrail"]) <= trailLimit && F(x["footBonesClearance"]) >= FootClearMinimum;
+
+        /// <summary>The stance's own allowance for the sole below the lowest foot bone (HoverPose.SoleBelowBone).</summary>
+        private const float SoleBelowBone = 0.04f;
+
+        /// <summary>
+        /// Not a seat even when the legs are drawn up for clearance: thighs nearer down than level, feet below the knees and
+        /// trailing; the lowest foot bone leaves the sole its 5 cm (the bones 9 cm, to half a centimetre); and a frame that
+        /// is drawn up is drawn up no further than that needs (the lowest foot bone within 3 cm of the 9 cm it was solved
+        /// for), so a fixed or excessive fold does not pass (review of S06-A).
+        /// </summary>
+        private static bool HangingOrDrawnUp(JObject x) => Hanging(x, 40f, 125f, 0.7f)
+            && F(x["footBonesClearance"]) >= FootClearMinimum + SoleBelowBone
+            && (F(x["fold"]) == 0f || F(x["fold"]) >= 0.999f || F(x["footBonesClearance"]) <= FootClearMinimum + SoleBelowBone + 0.03f);
 
         private IEnumerator Hover(UnitEntityData flyer, UnitEntityData ally)
         {
@@ -149,9 +177,9 @@ namespace KingmakerFlight.RuntimeHarness
             idleSummary["poseFramesDuringClip"] = product.HoverPoseFrames - framesBefore;
             idleSummary["poseStatus"] = product.HoverPoseStatus(flyer);
             stages.Add(new JObject { ["label"] = "hover-idle", ["summary"] = idleSummary });
-            Check("hover: at 0.5 m the foot bones hang measurably above the surface beneath the unit, with relaxed knees and trailing feet, every sampled frame",
-                idle.Count >= 10 && AppliedEveryFrame(idle) && idle.All(s => (bool?)s["valid"] == true) && MinOf(idle, "feetClearance") >= FeetClearMinimum
-                && MinOf(idle, "feetClearance") >= groundedClearance + 0.25f && MinOf(idle, "kneeBendDegrees") >= 25f && MaxOf(idle, "footForward") < 0f
+            Check("hover: at 0.5 m the legs hang beneath the hips (thighs within 15 degrees of straight down, knees bent at most 30 degrees, feet below the knees and trailing the hips by at most 0.3 m, nothing drawn up) with every foot bone at least 0.05 m above the surface beneath the unit, every sampled frame",
+                idle.Count >= 10 && AppliedEveryFrame(idle) && idle.All(s => Hanging(s) && F(s["fold"]) == 0f)
+                && MinOf(idle, "feetClearance") >= groundedClearance + 0.25f && MinOf(idle, "kneeBendDegrees") >= 5f
                 && (long)idleSummary["poseFramesDuringClip"] > 0, idleSummary);
             Check("hover: the stance moves no mechanical height (entity at 0.5 m above the ground, view on the entity, carrier and owned altitude unchanged)",
                 idle.All(s => Near(F(s["entityAboveGround"]), HoverAltitude, 0.02f) && F(s["viewEntityDelta"]) < 0.001f && F(s["ownedAltitude"]) == HoverAltitude), idleSummary);
@@ -219,6 +247,36 @@ namespace KingmakerFlight.RuntimeHarness
                 && reenableBlend.Frames >= 20 && reenableBlend.Consecutive && reenableBlend.LargestStep <= 30f && reenableBlend.WeightRose && reenableBlend.DurationMatched, offSummary);
             yield return Seconds(0.5f);
 
+            // 4b. Hover idle at a comfortable altitude (3 m): the legs hang free, nothing drawn up. Out of combat the height
+            // changes are free; the flyer returns to 0.5 m for the rest.
+            var high = new List<JObject>();
+            var highStage = new JObject { ["climb"] = product.TrySetAltitude(flyer, ComfortableAltitude) };
+            yield return Seconds(1f);
+            FrameCamera(flyer);
+            yield return Seconds(1f);
+            yield return Clip("02b-hover-idle-3m", 3f, flyer, high, clips);
+            JObject highSummary = Summary(high);
+            highSummary["poseStatus"] = product.HoverPoseStatus(flyer);
+            highStage["summary"] = highSummary;
+            highStage["label"] = "hover-idle-3m";
+            stages.Add(highStage);
+            Check("hover: at 3 m the legs hang free beneath the hips (thighs within 15 degrees of straight down, knees bent at most 30 degrees, feet below the knees, nothing drawn up) with the flyer held at 3 m, every sampled frame",
+                (string)highStage["climb"] == null && high.Count >= 10 && AppliedEveryFrame(high)
+                && high.All(s => Hanging(s) && F(s["fold"]) == 0f && F(s["ownedAltitude"]) == ComfortableAltitude && Near(F(s["entityAboveGround"]), ComfortableAltitude, 0.05f))
+                && MinOf(high, "kneeBendDegrees") >= 5f, highSummary);
+            highStage["descend"] = product.TrySetAltitude(flyer, HoverAltitude);
+            yield return Seconds(1f);
+            FrameCamera(flyer);
+            yield return Seconds(1f);
+            Check("hover: back at 0.5 m after the 3 m clip", (string)highStage["descend"] == null && product.OwnedAltitude(flyer) == HoverAltitude, highStage);
+
+            // 4c. The clearance rule at its limit (owner review of Sprint 06). A test component lowers the pelvis after the
+            // animation, as an animation with low hips would. Lowered 0.6 m the legs must be drawn up and every complete foot
+            // stay 5 cm clear. Lowered 1.0 m no fold can keep the feet clear: the stance must write nothing (all six leg
+            // bones hold the animator's own rotations at the end of every frame, and the product says it withheld the
+            // stance on that frame). Released, the legs hang free again.
+            yield return HipsTooLow(flyer, liveLegs);
+
             // 5. Horizontal travel at 0.5 m: the legs hold the stance instead of walking.
             // Out 3 m and back to the qualified spot (run 20261206T193547Z: a 4 m leg ended under trees, which hid the
             // flyer in the later clips).
@@ -258,12 +316,23 @@ namespace KingmakerFlight.RuntimeHarness
                 && Math.Sqrt(Math.Pow((float)leg[i]["entityX"] - (float)leg[i - 1]["entityX"], 2) + Math.Pow((float)leg[i]["entityZ"] - (float)leg[i - 1]["entityZ"], 2)) >= 0.01);
             travelSummary["movingSamplesOut"] = moving(travelOut);
             travelSummary["movingSamplesBack"] = moving(travelBack);
-            Func<List<JObject>, bool> stanceHeld = leg => moving(leg) >= 5 && AppliedEveryFrame(leg) && leg.All(x => (bool?)x["valid"] == true && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f
-                && F(x["feetClearance"]) >= FeetClearMinimum && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.05f));
-            Check("hover: travelling 3 m (to 0.25 m) each way, out and back, at 0.5 m the legs keep the stance in each direction (bent, trailing, feet clear, no walk cycle in position, roll or ankle) and the flyer stays at 0.5 m",
+            Func<List<JObject>, bool> stanceHeld = leg => moving(leg) >= 5 && AppliedEveryFrame(leg) && leg.All(x => Hanging(x, 20f, 35f, 0.35f)
+                && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.05f));
+            // The travel sweep eases in and out with the motion; while it is fully in, the legs must be still (the walk-cycle
+            // measure: feet fixed under their hips, every leg bone's orientation held, roll and ankle included; run
+            // 20261207T002531Z: pelvis-relative 6.7 cm was the pelvis's sway). Each direction needs at least five such frames.
+            Func<List<JObject>, List<JObject>> swept = leg => leg.Where(x => F(x["travelWeight"]) >= 0.999f).ToList();
+            JObject sweptOut = Summary(swept(travelOut)), sweptBack = Summary(swept(travelBack));
+            travelSummary["sweptOut"] = sweptOut;
+            travelSummary["sweptBack"] = sweptBack;
+            travelSummary["footTrailIdle"] = MaxOf(idle, "footTrail");
+            travelSummary["footTrailSweptOut"] = MaxOf(swept(travelOut), "footTrail");
+            travelSummary["footTrailSweptBack"] = MaxOf(swept(travelBack), "footTrail");
+            Func<JObject, bool> still = x => (int)x["samples"] >= 5 && (float)x["footFromHipSpread"] < 0.03f && (float)x["footTurnSpreadDegrees"] < 10f && (float)x["legTurnSpreadDegrees"] < 10f;
+            Check("hover: travelling 3 m (to 0.25 m) each way, out and back, at 0.5 m the legs keep hanging in each direction with a modest rearward sweep (thighs within 20 degrees of straight down, knees bent at most 35 degrees, feet below the knees, trailing more than at rest and at most 0.35 m, every foot bone clear; with the sweep fully in, no walk cycle in position, roll or ankle) and the flyer stays at 0.5 m",
                 move.IsFinished && back.IsFinished && move.Result.ToString() == "Success" && back.Result.ToString() == "Success" && Near(outward, 3f, 0.25f) && Near(returnLeg, 3f, 0.25f) && returned <= 0.25f
-                && stanceHeld(travelOut) && stanceHeld(travelBack) && (float)travelSummary["footFromHipSpread"] < 0.03f // the walk-cycle measure: feet fixed under their hips (run 20261207T002531Z: pelvis-relative 6.7 cm was the pelvis's sway)
-                && (float)travelSummary["footTurnSpreadDegrees"] < 10f && (float)travelSummary["legTurnSpreadDegrees"] < 10f, travelSummary); // every leg bone's orientation held, roll included
+                && stanceHeld(travelOut) && stanceHeld(travelBack) && still(sweptOut) && still(sweptBack)
+                && (float)travelSummary["footTrailSweptOut"] >= (float)travelSummary["footTrailIdle"] + 0.05f && (float)travelSummary["footTrailSweptBack"] >= (float)travelSummary["footTrailIdle"] + 0.05f, travelSummary);
 
             // 6. Combat: an attack at 0.5 m, and the stance's mechanical neutrality for reach and movement cost.
             yield return HoverCombat(flyer, clips);
@@ -334,8 +403,10 @@ namespace KingmakerFlight.RuntimeHarness
             List<AttackSample> tagged = attack.Select(x => new AttackSample
             {
                 Started = (bool?)x["attackStarted"] == true, Finished = (bool?)x["attackFinished"] == true, RulesSoFar = (int?)x["attackRulesSoFar"] ?? 0,
-                StanceHeld = AppliedEveryFrame(new List<JObject> { x }) && (bool?)x["valid"] == true && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.02f)
-                    && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f && F(x["feetClearance"]) >= FeetClearMinimum,
+                // In the lunge the hips may come down near the ground at 0.5 m: the legs may be drawn up for clearance, but
+                // never into a seat, and every foot bone stays clear.
+                StanceHeld = AppliedEveryFrame(new List<JObject> { x }) && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.02f)
+                    && HangingOrDrawnUp(x),
             }).ToList();
             AttackCredit credit = HoverChecks.Attack(tagged, rulesWhenFinished, attackLog.Records.Count - rulesBefore);
             List<JObject> swing = credit.SwingFrames.Select(i => attack[i]).ToList();
@@ -355,7 +426,7 @@ namespace KingmakerFlight.RuntimeHarness
             // Measurements over the credited frames only (the pre-rule command frames and the first frame after the rule);
             // the clip's footage extends beyond them.
             JObject credited = Summary(strike == null ? swing : swing.Concat(new[] { strike }).ToList());
-            foreach (string k in new[] { "feetClearanceMin", "feetClearanceMax", "kneeBendMin", "footForwardMax", "footTurnSpreadDegrees" }) attackSummary["credited_" + k] = credited[k];
+            foreach (string k in new[] { "feetClearanceMin", "feetClearanceMax", "kneeBendMin", "kneeBendMax", "thighFromDownMax", "footBonesClearanceMin", "foldMax", "footForwardMax", "footTurnSpreadDegrees" }) attackSummary["credited_" + k] = credited[k];
             // Every frame captured while the issued command was running (follow-through included): the stance must hold on
             // each, and the attack's measurements are reported over that same set.
             List<JObject> runningFrames = attack.Where(x => (bool?)x["attackStarted"] == true && (bool?)x["attackFinished"] != true).ToList();
@@ -364,7 +435,7 @@ namespace KingmakerFlight.RuntimeHarness
             attackSummary["running_footTurnSpreadDegrees"] = running["footTurnSpreadDegrees"];
             attackSummary["running_samples"] = running["samples"];
             attackSummary["running_stanceHeldEveryFrame"] = runningTagged.Count > 0 && runningTagged.All(t => t.StanceHeld);
-            foreach (string k in new[] { "feetClearanceMin", "feetClearanceMax", "kneeBendMin", "footForwardMax" }) attackSummary["running_" + k] = running[k];
+            foreach (string k in new[] { "feetClearanceMin", "feetClearanceMax", "kneeBendMin", "kneeBendMax", "thighFromDownMax", "footBonesClearanceMin", "completeFootClearanceMin", "withheldFrames", "foldMax", "footForwardMax" }) attackSummary["running_" + k] = running[k];
             attackSummary["ruleInitiatorAboveGroundAtEntry"] = rules.FirstOrDefault()?.InitiatorAboveGroundAtEntry;
             attackSummary["strikeFrame"] = credit.StrikeFrame;
             attackSummary["strikeSample"] = strike;
@@ -374,7 +445,7 @@ namespace KingmakerFlight.RuntimeHarness
             attackSummary["mechanicsDistance"] = rules.FirstOrDefault()?.MechanicsDistance;
             attackSummary["ruleInitiatorAboveGround"] = rules.FirstOrDefault()?.InitiatorAboveGround;
             stages.Add(new JObject { ["label"] = "hover-attack", ["summary"] = attackSummary });
-            Check("hover combat: the flyer's attack at 0.5 m is observed with its rule while the legs keep the stance (credit bounded to the issued command: its only rule, the pre-rule command frames and the first frame captured after the rule while it ran; this command's recorded result is in the summary)",
+            Check("hover combat: the flyer's attack at 0.5 m is observed with its rule while the legs keep hanging, drawn up no further than clearance needs and never into a seat (credit bounded to the issued command: its only rule, the pre-rule command frames and the first frame captured after the rule while it ran; this command's recorded result is in the summary)",
                 command.IsFinished && command.IsStarted && rules.Count == 1 && rules[0].FromIssuedCommand == true && credit.Credited
                 && Near(rules[0].InitiatorAboveGroundAtEntry, HoverAltitude, 0.02f) && Near(rules[0].InitiatorAboveGround, HoverAltitude, 0.02f) // at 0.5 m as the rule began and as it resolved
                 && (bool)attackSummary["running_stanceHeldEveryFrame"]
@@ -504,7 +575,8 @@ namespace KingmakerFlight.RuntimeHarness
             landingSummary["openingFrames"] = new JArray(beforeLanding.Select(x => new JObject
             {
                 ["frame"] = x["frame"], ["poseStatus"] = x["poseStatus"], ["valid"] = x["valid"], ["feetClearance"] = x["feetClearance"],
-                ["kneeBendDegrees"] = x["kneeBendDegrees"], ["footForward"] = x["footForward"],
+                ["kneeBendDegrees"] = x["kneeBendDegrees"], ["kneeBendMaxDegrees"] = x["kneeBendMaxDegrees"], ["thighFromDown"] = x["thighFromDown"],
+                ["footBonesClearance"] = x["footBonesClearance"], ["footForward"] = x["footForward"],
             }));
             landingSummary["openingAppliedEveryFrame"] = AppliedEveryFrame(beforeLanding);
             landingSummary["lastFrames"] = new JArray(lastFrames.Select(x => new JObject
@@ -535,22 +607,131 @@ namespace KingmakerFlight.RuntimeHarness
             // After landing the feet are only required back at the floor, with the leading foot not behind the hip: the game's
             // own combat-ready stance may set the other foot well back (run 20261207T063539Z: 0.31 m forward and 0.28 m back,
             // stance off, clip reviewed), and the six rotations holding the animator's own values is the restoration proof.
-            Check("hover: the landing clip opens on the hover stance (applied, knees bent, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance (no stance applied: all six leg bones hold the animator's own rotations; both feet back at the floor)",
-                // The stance itself on the opening frames (Codex round 16): applied that frame, knees bent and feet trailing
-                // as in the idle hover, not ordinary airborne legs that happen to clear the floor.
+            Check("hover: the landing clip opens on the hover stance (applied, legs hanging, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance (no stance applied: all six leg bones hold the animator's own rotations; both feet back at the floor)",
+                // The stance itself on the opening frames (Codex round 16): applied that frame, the legs hanging and the feet
+                // trailing as in the hover, not ordinary airborne legs that happen to clear the floor.
                 // The release is this landing (Codex round 17): the command accepted, and the Wings still active after it.
                 landOutcome != null && landOutcome.Accepted && product.ActiveFlightSource(flyer) == PlayBuff
                 && beforeLanding.Count >= 2 && AppliedEveryFrame(beforeLanding)
-                && beforeLanding.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= FeetClearMinimum && F(x["kneeBendDegrees"]) >= 25f && F(x["footForward"]) < 0f)
+                && beforeLanding.All(HangingOrDrawnUp)
                 && LandedState(flyer) && product.HoverPoseStatus(flyer) == "not posed" && lastFrames.Count >= 5
                 && lastFrames.All(x => (bool?)x["valid"] == true && F(x["feetClearance"]) >= -0.05f && F(x["feetClearanceHighest"]) < 0.2f && F(x["footForward"]) > -0.05f)
                 && hoverDifferFrames == 3 && groundedAnimatorFrames == 5, landingSummary);
             yield return EndTurn(turn);
             JObject written = clips;
-            Check("hover: the six review clips were recorded without a capture error, with the leg mesh's renderer visibility flag set and every leg joint projected inside the crop in every captured frame (occlusion is judged by viewing the clips)", new[] { "01-grounded-idle", "02-hover-idle", "03-hover-pose-off", "04-hover-travel", "05-hover-attack", "06-landing-grounded" }
+            Check("hover: the review clips were recorded without a capture error, with the leg mesh's renderer visibility flag set and every leg joint projected inside the crop in every captured frame (occlusion is judged by viewing the clips)", new[] { "01-grounded-idle", "02-hover-idle", "02b-hover-idle-3m", "03-hover-pose-off", "04-hover-travel", "05-hover-attack", "06-landing-grounded" }
                 .All(n => (long?)written[n]?["bytes"] > 0 && (int?)written[n]?["frames"] >= 5 && string.IsNullOrEmpty((string)written[n]?["failure"])
                     && (int?)written[n]?["frames"] == (int?)written[n]?["samples"] && (int?)written[n]?["visibleFrames"] == (int?)written[n]?["samples"]
                     && (int?)written[n]?["legsInCropFrames"] == (int?)written[n]?["samples"]), written);
+        }
+
+        private IEnumerator HipsTooLow(UnitEntityData flyer, Func<Transform[]> liveLegs)
+        {
+            var stage = new JObject { ["label"] = "hover-hips-low" };
+            stages.Add(stage);
+            Transform avatar = flyer.View.CharacterAvatar != null ? flyer.View.CharacterAvatar.transform : null;
+            Transform pelvis = Bone(avatar, "Pelvis");
+            var lowered = flyer.View.gameObject.AddComponent<HipsLowered>();
+            lowered.Pelvis = pelvis;
+            var recorder = flyer.View.gameObject.AddComponent<PreStanceRecorder>();
+            recorder.Resolve = liveLegs;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("removeHipsLowered", () =>
+            {
+                if (lowered != null) UnityEngine.Object.Destroy(lowered);
+                if (recorder != null) UnityEngine.Object.Destroy(recorder);
+            }));
+            Action<JObject> againstAnimator = x =>
+            {
+                Transform[] bones = liveLegs();
+                bool current = recorder != null && recorder.Frame == Time.frameCount && recorder.Seen != null && recorder.Bones != null
+                    && bones.All(b => b != null) && Enumerable.Range(0, bones.Length).All(k => bones[k] == recorder.Bones[k]);
+                x["animatorRecordCurrent"] = current;
+                x["legsMatchAnimator"] = current && Enumerable.Range(0, bones.Length).All(k => SameRotation(bones[k].localRotation, recorder.Seen[k]));
+                x["legsDifferFromAnimator"] = current && Enumerable.Range(0, bones.Length).All(k => !SameRotation(bones[k].localRotation, recorder.Seen[k]));
+                x["pelvisLowered"] = lowered != null ? lowered.Drop : 0f;
+            };
+            var drawnUp = new List<JObject>();
+            var withheld = new List<JObject>();
+            var released = new List<JObject>();
+            Func<List<JObject>, int, IEnumerator> take = (into, count) => SampleLegs(flyer, into, count, againstAnimator);
+
+            lowered.Drop = 0.6f;
+            yield return Seconds(0.8f); // the stance is on throughout; the fold follows the hips at once
+            yield return take(drawnUp, 12);
+            yield return Shot("pose-07-hips-lowered-legs-drawn-up");
+            lowered.Drop = 1.0f;
+            for (int i = 0; i < 3; i++) yield return null;
+            yield return take(withheld, 12);
+            yield return Shot("pose-08-hips-too-low-stance-withheld");
+            lowered.Drop = 0f;
+            UnityEngine.Object.Destroy(lowered);
+            yield return Seconds(0.8f); // the stance blends in again from the animated legs
+            yield return take(released, 8);
+            UnityEngine.Object.Destroy(recorder);
+            stage["drawnUp"] = Summary(drawnUp);
+            stage["withheld"] = Summary(withheld);
+            stage["released"] = Summary(released);
+            stage["drawnUpFrames"] = new JArray(drawnUp.Select(Brief));
+            stage["withheldFrames"] = new JArray(withheld.Select(Brief));
+            stage["statusWhileWithheld"] = withheld.Count > 0 ? withheld[withheld.Count - 1]["poseStatus"] : null;
+            Check("hover: with the hips lowered 0.6 m at 0.5 m (a test component moving the pelvis after the animation) the legs are drawn up, never into a seat, and every complete foot stays 5 cm clear of the surface on every frame",
+                pelvis != null && drawnUp.Count >= 10 && AppliedEveryFrame(drawnUp) && drawnUp.All(x => HangingOrDrawnUp(x) && F(x["fold"]) > 0f && F(x["fold"]) < 0.999f
+                    && F(x["completeFootClearance"]) >= FootClearMinimum && (bool?)x["legsDifferFromAnimator"] == true && (bool?)x["withheld"] != true), stage);
+            Check("hover: with the hips lowered 1.0 m no fold can keep the feet clear and the stance is withheld: nothing is written (all six leg bones hold the animator's own rotations at the end of every frame, and the product reports the stance withheld on that frame); released, the legs hang free again with nothing drawn up",
+                withheld.Count >= 10 && withheld.All(x => (bool?)x["withheld"] == true && (bool?)x["legsMatchAnimator"] == true && ((string)x["poseStatus"] ?? "").Contains("withheld:")
+                    && F(x["ownedAltitude"]) == HoverAltitude && Near(F(x["entityAboveGround"]), HoverAltitude, 0.02f))
+                && released.Count >= 5 && AppliedEveryFrame(released) && released.All(x => Hanging(x) && F(x["fold"]) == 0f && (bool?)x["withheld"] != true), stage);
+        }
+
+        private static JObject Brief(JObject x) => new JObject
+        {
+            ["frame"] = x["frame"], ["fold"] = x["fold"], ["withheld"] = x["withheld"], ["legsMatchAnimator"] = x["legsMatchAnimator"], ["completeFootClearance"] = x["completeFootClearance"],
+            ["kneeBendMaxDegrees"] = x["kneeBendMaxDegrees"], ["thighFromDown"] = x["thighFromDown"], ["pelvisAboveEntity"] = x["pelvisAboveEntity"],
+        };
+
+        /// <summary>Leg samples at the end of consecutive frames, the camera kept on the unit, each annotated.</summary>
+        private IEnumerator SampleLegs(UnitEntityData unit, List<JObject> into, int count, Action<JObject> annotate = null)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(unit.Position);
+                yield return new WaitForEndOfFrame();
+                JObject x = LegSample(unit);
+                annotate?.Invoke(x);
+                into.Add(x);
+                yield return null;
+            }
+        }
+
+        /// <summary>
+        /// Test only: lowers the pelvis by <see cref="Drop"/> metres each frame after the animation and before the hover
+        /// stance (execution orders 31998, 31999 for the recorder, 32000 for the stance), as an animation with low hips
+        /// would. The animator's own value is put back when it did not rewrite the bone, so nothing accumulates.
+        /// </summary>
+        [DefaultExecutionOrder(31998)]
+        private sealed class HipsLowered : MonoBehaviour
+        {
+            public Transform Pelvis;
+            public float Drop;
+            private Vector3 written, animated;
+            private bool wrote;
+
+            private void LateUpdate()
+            {
+                if (Pelvis == null) return;
+                if (wrote && Pelvis.localPosition == written) Pelvis.localPosition = animated;
+                else animated = Pelvis.localPosition;
+                wrote = false;
+                if (!(Drop > 0f)) return;
+                Pelvis.position += Vector3.down * Drop;
+                written = Pelvis.localPosition;
+                wrote = true;
+            }
+
+            private void OnDestroy()
+            {
+                if (wrote && Pelvis != null && Pelvis.localPosition == written) Pelvis.localPosition = animated;
+            }
         }
 
         private JObject PoseState(UnitEntityData unit) => new JObject
@@ -718,11 +899,17 @@ namespace KingmakerFlight.RuntimeHarness
         private static float StatusWeight(string status)
         {
             if (status == "not posed") return 0f;
-            int at = status?.IndexOf("weight=", StringComparison.Ordinal) ?? -1;
-            if (at < 0) return -1f;
+            return StatusValue(status, "weight=") ?? -1f;
+        }
+
+        /// <summary>A numeric field of the stance's status ("weight=", "fold=", "travel="), or null when it has none.</summary>
+        private static float? StatusValue(string status, string key)
+        {
+            int at = status?.IndexOf(key, StringComparison.Ordinal) ?? -1;
+            if (at < 0) return null;
             int stop = status.IndexOf(';', at);
-            string value = stop < 0 ? status.Substring(at + 7) : status.Substring(at + 7, stop - at - 7);
-            return float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float w) ? w : -1f;
+            string value = stop < 0 ? status.Substring(at + key.Length) : status.Substring(at + key.Length, stop - at - key.Length);
+            return float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float w) ? w : (float?)null;
         }
 
         private static bool AppliedEveryFrame(List<JObject> frames)
@@ -804,9 +991,24 @@ namespace KingmakerFlight.RuntimeHarness
                 clipRecorders[name] = recorder;
             }
 
-            float end = Time.realtimeSinceStartup + seconds;
+            float began = Time.realtimeSinceStartup, end = began + seconds;
+            // One full-resolution still per recording (the GIF is reduced to 252 colours): once the clip has run 0.8 s, or
+            // half its length if that is sooner.
+            bool stillTaken = false;
+            float stillAfter = Math.Min(0.8f, seconds * 0.5f);
             while (Time.realtimeSinceStartup < end && (stop == null || !stop()))
             {
+                if (!stillTaken && Time.realtimeSinceStartup - began >= stillAfter)
+                {
+                    stillTaken = true;
+                    int number = clipStills.TryGetValue(name, out int taken) ? taken + 1 : 1;
+                    clipStills[name] = number;
+                    Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(unit.Position);
+                    evidence.Shot("pose-" + name + (number > 1 ? "-" + number : ""));
+                    yield return new WaitForEndOfFrame();
+                    yield return null;
+                }
+
                 // Every clip keeps the camera on the flyer (runs 20261206T203606Z to 204806Z: after a single scroll the camera
                 // drifted off it, leaving the flyer off screen, its animator culled, in the clips without follow).
                 Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(unit.Position);
@@ -845,6 +1047,7 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         private readonly Dictionary<string, ClipRecorder> clipRecorders = new Dictionary<string, ClipRecorder>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> clipStills = new Dictionary<string, int>(StringComparer.Ordinal);
 
         /// <summary>The rendered legs and the unit's mechanical state, sampled at the end of a frame.</summary>
         private JObject LegSample(UnitEntityData unit, Rect? crop = null)
@@ -893,6 +1096,22 @@ namespace KingmakerFlight.RuntimeHarness
                 s["feetClearance"] = Math.Min(lf.position.y, rf.position.y) - ground.Value;
                 s["kneeBendDegrees"] = Math.Min(Vector3.Angle(lc.position - lt.position, lf.position - lc.position), Vector3.Angle(rc.position - rt.position, rf.position - rc.position));
                 s["footForward"] = Math.Max(Vector3.Dot(lf.position - lt.position, t.forward), Vector3.Dot(rf.position - rt.position, t.forward));
+                // The hanging stance's own measures (Sprint 06), each leg and the worse of the two: how far the thigh and the
+                // lower leg are from straight down, the larger knee bend, the feet below the knees, how far the further foot
+                // trails its hip, and the lowest of every foot bone (ankles and toes) above the ground.
+                s["thighFromDown"] = Math.Max(Vector3.Angle(lc.position - lt.position, Vector3.down), Vector3.Angle(rc.position - rt.position, Vector3.down));
+                s["shinFromDown"] = Math.Max(Vector3.Angle(lf.position - lc.position, Vector3.down), Vector3.Angle(rf.position - rc.position, Vector3.down));
+                s["kneeBendMaxDegrees"] = Math.Max(Vector3.Angle(lc.position - lt.position, lf.position - lc.position), Vector3.Angle(rc.position - rt.position, rf.position - rc.position));
+                s["feetBelowKnees"] = lf.position.y < lc.position.y && rf.position.y < rc.position.y;
+                s["footTrail"] = -Math.Min(Vector3.Dot(lf.position - lt.position, t.forward), Vector3.Dot(rf.position - rt.position, t.forward));
+                s["footBonesClearance"] = new[] { lf, rf }.SelectMany(f => f.GetComponentsInChildren<Transform>(true)).Min(b => b.position.y) - ground.Value;
+                // The complete feet (owner review of Sprint 06): each foot's lowest bone less the stance's own allowance for
+                // the sole around the bones. (Grounded, the lowest foot bone lies within a centimetre of the surface the unit
+                // stands on, so the allowance is on the safe side.) And whether the stance was withheld on this frame.
+                s["completeFootClearance"] = (float)s["footBonesClearance"] - SoleBelowBone;
+                s["withheld"] = ((string)s["poseStatus"] ?? "").Contains("withheldFrame=" + Time.frameCount + ";");
+                s["fold"] = StatusValue((string)s["poseStatus"], "fold=");
+                s["travelWeight"] = StatusValue((string)s["poseStatus"], "travel=");
                 // Each foot separately (Codex round 18: the combined measures let one planted foot hide a raised one).
                 s["feetClearanceHighest"] = Math.Max(lf.position.y, rf.position.y) - ground.Value;
                 s["footForwardLowest"] = Math.Min(Vector3.Dot(lf.position - lt.position, t.forward), Vector3.Dot(rf.position - rt.position, t.forward));
@@ -978,6 +1197,10 @@ namespace KingmakerFlight.RuntimeHarness
                 ["samples"] = samples.Count, ["valid"] = samples.Count(s => (bool?)s["valid"] == true), ["footTurnSpreadDegrees"] = turn, ["legTurnSpreadDegrees"] = legTurn, ["footFromHipSpread"] = fromHip,
                 ["feetClearanceMin"] = MinOf(samples, "feetClearance"), ["feetClearanceMax"] = MaxOf(samples, "feetClearance"),
                 ["kneeBendMin"] = MinOf(samples, "kneeBendDegrees"), ["footForwardMax"] = MaxOf(samples, "footForward"),
+                ["kneeBendMax"] = MaxOf(samples, "kneeBendMaxDegrees"), ["thighFromDownMax"] = MaxOf(samples, "thighFromDown"), ["shinFromDownMax"] = MaxOf(samples, "shinFromDown"),
+                ["footTrailMax"] = MaxOf(samples, "footTrail"), ["footBonesClearanceMin"] = MinOf(samples, "footBonesClearance"),
+                ["foldMax"] = MaxOf(samples, "fold"), ["travelWeightMax"] = MaxOf(samples, "travelWeight"),
+                ["completeFootClearanceMin"] = MinOf(samples, "completeFootClearance"), ["withheldFrames"] = samples.Count(x => (bool?)x["withheld"] == true),
                 ["entityAboveGroundMin"] = MinOf(samples, "entityAboveGround"), ["entityAboveGroundMax"] = MaxOf(samples, "entityAboveGround"),
                 ["viewEntityDeltaMax"] = MaxOf(samples, "viewEntityDelta"), ["footLocalSpread"] = spread,
                 ["pelvisAboveEntityMin"] = MinOf(samples, "pelvisAboveEntity"), ["pelvisAboveEntityMax"] = MaxOf(samples, "pelvisAboveEntity"),

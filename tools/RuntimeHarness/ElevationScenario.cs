@@ -102,7 +102,7 @@ namespace KingmakerFlight.RuntimeHarness
             // TryTakeOff, which now applies the same source rule); teardown restores it.
             originalAllowUnsourced = product.AllowUnsourcedFlight;
             product.AllowUnsourcedFlight = !request.Scenario.StartsWith("s03-", StringComparison.Ordinal) && !request.Scenario.StartsWith("s04-", StringComparison.Ordinal)
-                && !request.Scenario.StartsWith("s05-", StringComparison.Ordinal);
+                && !request.Scenario.StartsWith("s05-", StringComparison.Ordinal) && !request.Scenario.StartsWith("s06-", StringComparison.Ordinal);
             result["product"]["allowUnsourcedFlight"] = product.AllowUnsourcedFlight;
             if (request.Scenario == "s00-make-fixture")
             {
@@ -258,6 +258,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s03-hover")
             {
                 yield return Hover(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s06-pose-bodies")
+            {
+                yield return PoseBodies(flyer, ally);
                 yield break;
             }
 
