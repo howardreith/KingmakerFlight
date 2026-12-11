@@ -171,6 +171,20 @@ namespace KingmakerFlight.Core
         /// <summary>The recognized sources, the Wings family of the installed game (a read-only view; the list cannot be changed).</summary>
         public static IReadOnlyList<FlightSource> Supported => supported;
 
+        /// <summary>
+        /// The position of a recognized source buff in the canonical order (<see cref="Supported"/>), or -1: the order a
+        /// flight chooses among several active sources in (<see cref="SourceChoice"/>).
+        /// </summary>
+        public static int RankOf(string buffGuid)
+        {
+            for (int i = 0; i < supported.Count; i++)
+            {
+                if (string.Equals(supported[i].BuffGuid, buffGuid, StringComparison.OrdinalIgnoreCase)) return i;
+            }
+
+            return -1;
+        }
+
         public static FlightSource ByBuffGuid(string guid) =>
             guid == null ? null : wings.FirstOrDefault(s => string.Equals(s.BuffGuid, guid, StringComparison.OrdinalIgnoreCase));
 
