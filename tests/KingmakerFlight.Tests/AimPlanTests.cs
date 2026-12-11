@@ -303,6 +303,9 @@ namespace KingmakerFlight.Tests
             Assert.Equal(AimRoute.Unanswered.AskAgain, AimRoute.OnUnanswered(true, AimRoute.MaxAskAgain - 1), "up to a bound");
             Assert.Equal(AimRoute.Unanswered.TakeAsItStands, AimRoute.OnUnanswered(true, AimRoute.MaxAskAgain), "after which the last answer is judged as it stands");
             Assert.Equal(AimRoute.Unanswered.TakeAsItStands, AimRoute.OnUnanswered(false, 0), "a search of its own that simply was not answered is judged as it stands");
+            // A request the agent did not take at all (it waits for a path of its own) is repeated for a while, then said.
+            Assert.True(AimRoute.RepeatNotTaken(0) && AimRoute.RepeatNotTaken(AimRoute.MaxNotTaken - 1), "repeated on the following frames");
+            Assert.True(!AimRoute.RepeatNotTaken(AimRoute.MaxNotTaken) && AimRoute.AgentBusy.Contains("try again"), "and given up with a reason instead of waiting for ever");
             // Judging is unchanged: a failed search is no route, whoever asked how often.
             Assert.Equal(AimRoute.NoRoute, AimRoute.Accept(false, null, null, LowerFloorNode, float.MaxValue, Pinned, out List<RoutePoint> none), "an incomplete search is still no route");
             Assert.True(none == null, "and gives no route");

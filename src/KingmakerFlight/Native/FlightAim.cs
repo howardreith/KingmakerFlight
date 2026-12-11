@@ -470,6 +470,10 @@ namespace KingmakerFlight.Native
 
             /// <summary>The request whose unanswered path has been passed through the agent's own smoothing (once).</summary>
             public int SmoothedRequest = -1;
+
+            /// <summary>The frame of the last request, and for how many frames in a row the agent did not take it (AimRoute.MaxNotTaken).</summary>
+            public int RequestedFrame;
+            public int RouteNotTaken;
             public bool Waiting;
             public bool CommitRequested;
 
@@ -593,10 +597,34 @@ namespace KingmakerFlight.Native
             if (gone != null) { Clear(gone); return; }
             // The agent's callback (with its path post-processing) takes precedence; a search that has stayed complete for
             // five frames without it (turn-based combat) is taken as it stands.
-            if (aim.Waiting && aim.Pending != null && aim.Pending.CompleteState != PathCompleteState.NotCalculated)
+            if (aim.Waiting && aim.Pending == null)
             {
-                if (aim.PendingCompleteFrame < 0) aim.PendingCompleteFrame = Time.frameCount;
-                else if (Time.frameCount - aim.PendingCompleteFrame >= 5 || aim.Pending.error) AcceptUnanswered(aim, aim.Pending);
+                // The agent did not take the request (AimRoute.MaxNotTaken): it is repeated from the next frame on.
+                if (Time.frameCount > aim.RequestedFrame)
+                {
+                    if (AimRoute.RepeatNotTaken(aim.RouteNotTaken))
+                    {
+                        aim.RouteNotTaken++;
+                        RoutesAskedAgain++;
+                        LastRouteDelivery = "not taken by the character's agent (busy with a search of its own); asked again (" + aim.RouteNotTaken + ")";
+                        RequestRoute();
+                    }
+                    else
+                    {
+                        aim.Waiting = false;
+                        aim.RouteProblem = AimRoute.AgentBusy;
+                        LastRouteDelivery = "not taken by the character's agent for " + aim.RouteNotTaken + " frames; given up";
+                    }
+                }
+            }
+            else if (aim.Waiting)
+            {
+                // Unanswered: another search has taken this one's place on the agent (seen at once, whatever state the
+                // pathfinder has left the path object in), or it failed, or it has stood finished for five frames.
+                Path pending = aim.Pending;
+                bool done = pending.CompleteState != PathCompleteState.NotCalculated;
+                if (done && aim.PendingCompleteFrame < 0) aim.PendingCompleteFrame = Time.frameCount;
+                if (SupersededOnAgent(aim.Unit, pending) || (done && (pending.error || Time.frameCount - aim.PendingCompleteFrame >= 5))) AcceptUnanswered(aim, pending);
             }
             if (aim.CommitRequested)
             {
@@ -698,7 +726,7 @@ namespace KingmakerFlight.Native
             aim.Offset = AimGesture.Advance(aim.Offset, input.Pointer.y - aim.LastPointerY, input.Pointer.y, Screen.height, Time.unscaledDeltaTime, aim.StartHeight, Main.Limits);
             aim.LastPointerY = input.Pointer.y;
             aim.Target = AimGesture.TargetHeight(aim.StartHeight, aim.Offset, Main.Limits);
-            if (!aim.VerticalOnly && !aim.Waiting && (aim.Unit.Position - aim.RouteFrom).To2D().magnitude > 0.1f) RequestRoute(); // the flyer moved: the route is redone
+            if (!aim.VerticalOnly && !aim.Waiting && (aim.Unit.Position - aim.RouteFrom).To2D().magnitude > 0.1f) RequestNewRoute(); // the flyer moved: the route is redone
             // Within those 10 cm the route found is kept, but it is shown, measured and quoted from where the flyer is now.
             // The label on screen as this frame began (drawn last frame) is what a click in this frame was made on.
             AimQuote onScreen = aim.Quote;
@@ -730,7 +758,7 @@ namespace KingmakerFlight.Native
                 aim.CommitRequested = true;
                 RememberCommands(aim.Unit);
                 aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
-                RequestRoute();
+                RequestNewRoute();
             }
         }
 
@@ -809,6 +837,30 @@ namespace KingmakerFlight.Native
                 Accept(state, path);
             }, null, false, 0);
             if (state.Waiting && state.RouteRequest == request) state.Pending = started;
+            state.RequestedFrame = Time.frameCount;
+        }
+
+        // A search the gesture itself asks for (a new aim, the click's check, a flyer that moved): it starts with its
+        // full allowance of repeats, whatever an earlier search of this aim used up.
+        private static void RequestNewRoute()
+        {
+            aim.RouteAskedAgain = 0;
+            aim.RouteNotTaken = 0;
+            RequestRoute();
+        }
+
+        // Whether the agent's pathfinder is now serving another search than this one.
+        private static bool SupersededOnAgent(UnitEntityData unit, Path path)
+        {
+            try
+            {
+                Seeker seeker = SeekerOf(unit);
+                return seeker != null && path != null && !ReferenceEquals(seeker.GetCurrentPath(), path);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         private static readonly FieldInfo agentSeeker = typeof(UnitMovementAgent).GetField("m_Seeker", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -839,16 +891,9 @@ namespace KingmakerFlight.Native
         {
             if (!state.Waiting || path == null) return;
             Seeker seeker = null;
-            bool superseded = false;
-            try
-            {
-                seeker = SeekerOf(state.Unit);
-                superseded = seeker != null && !ReferenceEquals(seeker.GetCurrentPath(), path);
-            }
-            catch (Exception)
-            {
-                seeker = null;
-            }
+            try { seeker = SeekerOf(state.Unit); }
+            catch (Exception) { seeker = null; }
+            bool superseded = SupersededOnAgent(state.Unit, path);
 
             if (ReferenceEquals(aim, state) && AimRoute.OnUnanswered(superseded, state.RouteAskedAgain) == AimRoute.Unanswered.AskAgain)
             {
@@ -856,6 +901,18 @@ namespace KingmakerFlight.Native
                 RoutesAskedAgain++;
                 LastRouteDelivery = (path.error ? "cancelled" : "left unanswered") + " by another search on the character's agent; asked again (" + state.RouteAskedAgain + ")";
                 RequestRoute();
+                return;
+            }
+
+            // Only a path that is still the agent's own current one is read further: one that was taken over may have been
+            // handed back to the pathfinder's pool.
+            if (superseded)
+            {
+                LastRouteDelivery = "taken over by another search on the character's agent " + (state.RouteAskedAgain + 1) + " times; no route from it";
+                state.Waiting = false;
+                state.Pending = null;
+                state.RouteProblem = AimRoute.NoRoute;
+                LastTerminalCheck = "taken over on the agent";
                 return;
             }
 
@@ -877,7 +934,7 @@ namespace KingmakerFlight.Native
             }
             else if (path.error)
             {
-                LastRouteDelivery = "unanswered and failed" + (superseded ? " (another search on the character's agent, asked again " + state.RouteAskedAgain + " times)" : "");
+                LastRouteDelivery = "unanswered and failed";
             }
 
             Accept(state, path);
@@ -940,6 +997,7 @@ namespace KingmakerFlight.Native
 
             // The route as it is drawn, quoted, compared at the click and submitted.
             state.RouteAskedAgain = 0;
+            state.RouteNotTaken = 0;
             state.Route = accepted.Select(point => new Vector3(point.X, point.Y, point.Z)).ToList();
             state.FoundRoute = new List<Vector3>(state.Route);
             state.FoundRoute[0] = path.vectorPath[0];

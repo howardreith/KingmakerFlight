@@ -172,6 +172,19 @@ namespace KingmakerFlight.Core
         public const int MaxAskAgain = 4;
 
         /// <summary>
+        /// For how many frames a request the agent did not take is repeated. The game's movement agent takes no new
+        /// search while it waits for a path of its own (a move just ordered): it returns nothing, and no answer ever
+        /// comes. Such a request is repeated on the following frames; if the agent stays busy this long, the preview
+        /// says so instead of waiting for ever.
+        /// </summary>
+        public const int MaxNotTaken = 30;
+
+        public const string AgentBusy = "the character is still working out a move of its own; try again in a moment";
+
+        /// <summary>Whether a request the agent did not take is repeated (true) or given up with <see cref="AgentBusy"/>.</summary>
+        public static bool RepeatNotTaken(int repeated) => repeated < MaxNotTaken;
+
+        /// <summary>
         /// A search that finished without its answer. The game's pathfinder serves one search at a time for each
         /// character's movement agent: when another is started on the same agent (the game's own click prediction
         /// starts one for the acting character whenever the pointer has moved), the earlier one is cancelled if it is
