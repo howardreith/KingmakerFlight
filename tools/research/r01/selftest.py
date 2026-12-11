@@ -23,6 +23,9 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True
+sys.path.insert(0, HERE)
+from r01common import _png_parts, _rows, decoded  # noqa: E402
 
 
 def r01(rr):
@@ -58,6 +61,9 @@ def run(script, args):
 
 def main(points_run, survey_run):
     out_tmp = tempfile.mkdtemp(prefix="r01-selftest-out-")
+    # The cases reuse one run's stills (hard links): decoded pixels are cached by each file's exact bytes.
+    pixel_cache = tempfile.mkdtemp(prefix="r01-selftest-pixels-")
+    os.environ["R01_PIXEL_CACHE"] = pixel_cache
     results = []
 
     def points(name, mutate, expect):
@@ -276,15 +282,20 @@ def main(points_run, survey_run):
         p["renderDown"]["distance"] -= 10
 
     def signature(p):
+        """Annotate a legacy column as the harness would (unitAttached by the path hints; P' records no box, so a
+        degenerate one is built from worldY) and return its scene signature."""
         hints = ("[cross-area objects]", "[dynamic objects]", "ClothCollider", "Ragdoll", "UMA_")
         out = []
         for o in (p.get("dormantColumn") or {}).get("inBand") or []:
-            if any(h in o["path"] for h in hints) or o["kind"] == "SkinnedMeshRenderer" or o["layer"].split(":")[0] in ("9", "16", "17"):
+            o["unitAttached"] = any(h in o["path"] for h in hints) or o["kind"] == "SkinnedMeshRenderer" or o["layer"].split(":")[0] in ("9", "16", "17")
+            if o["unitAttached"]:
                 continue
-            out.append("%s|%s|%s|%s" % (o["path"], o["kind"], json.dumps(o.get("worldMin", o["worldY"])), json.dumps(o.get("worldMax", o["worldY"]))))
+            if "worldMin" not in o:
+                o["worldMin"], o["worldMax"] = [0.0, o["worldY"][0], 0.0], [0.0, o["worldY"][1], 0.0]
+            out.append("%s|%s|%s|%s" % (o["path"], o["kind"], json.dumps(o["worldMin"]), json.dumps(o["worldMax"])))
         return sorted(out)
 
-    def upgrade(d):
+    def upgrade(d, tmp):
         rec = r01(d["runtime-result.json"])
         native = False
         for p in d["r01-points.json"] + rec["reload"]["points"]:
@@ -301,13 +312,62 @@ def main(points_run, survey_run):
         for c in d["runtime-result.json"]["checks"]:
             if c["name"] == "r01: reload repeat reproduced":
                 c["passed"] = True
+            if c["name"] == "r01: game-camera stills show the scene":
+                # A third-revision run carries the current record, with every still's value (here from its pixels).
+                names = sorted(f[:-len(".png")] for f in os.listdir(tmp) if f.endswith("-game.png"))
+                values = {n: round(decoded(os.path.join(tmp, n + ".png"))[1], 3) for n in names}
+                c["name"] = "r01: game-camera stills usable"
+                c["passed"] = True
+                c["data"] = {"stills": len(names), "measured": len(names), "threshold": 0.25, "maxDarkShare": 0.25,
+                             "systematicallyDark": False, "dark": ["%s %s" % (n, v) for n, v in values.items() if v < 0.25],
+                             "all": [{"name": n, "visibleFraction": v} for n, v in values.items()]}
 
     def full(extra=None):
         def m(d, tmp):
-            upgrade(d)
+            upgrade(d, tmp)
             if extra:
                 extra(d, tmp)
         return m
+
+    def raise_reload_height(d, _):
+        # One scene object's listed height over TR3's reload moved 1,000 m up; its box and the signature kept.
+        p = next(q for q in r01(d["runtime-result.json"])["reload"]["points"] if q["id"] == "TR3-reload")
+        o = next(o for o in p["dormantColumn"]["inBand"] if not o.get("unitAttached"))
+        o["worldY"] = [o["worldY"][0] + 1000, o["worldY"][1] + 1000]
+
+    def drop_usable_record(d, _):
+        d["runtime-result.json"]["checks"] = [c for c in d["runtime-result.json"]["checks"] if c["name"] != "r01: game-camera stills usable"]
+
+    def boolean_heights(d, _):
+        p = next(q for q in d["r01-points.json"] if q["id"] == "PA1")
+        p["probeA"] = True
+        p["offsets"][0]["probeB"] = False
+
+    def empty_quad_render(d, _):
+        next(q for q in d["r01-points.json"] if q["id"] == "CTRL-synthetic")["quadFacingUp"]["renderUp"] = {}
+
+    def reencode(path):
+        """The same pixels written as a different file: filter 0 on every row, another compression level."""
+        w, h, bpp, raw = _png_parts(path)
+        rows = b"".join(b"\x00" + bytes(line) for line in _rows(w, h, bpp, raw))
+
+        def chunk(kind, data):
+            return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2 if bpp == 3 else 6, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(rows, 1)) + chunk(b"IEND", b""))
+
+    def level_from_reencoded_up(d, tmp):
+        for f in os.listdir(tmp):
+            if f.endswith("-level.png"):
+                replace_still(tmp, f, reencode(os.path.join(tmp, f[:-len("level.png")] + "up.png")))
+
+    def relabel_otp_upper(d, tmp):
+        # Oleg's upper floor's cells relabelled as the outdoor part (indoor class and counts otherwise consistent).
+        def change(v):
+            for row in v["grid"]:
+                if row[4] == "OTP_SecondFloor":
+                    row[4] = "OlegsTradingPost"
+        edit_json(tmp, "r01-survey-OlegsTradingPost.json", change)
 
     def double_object(d, _):
         col = r01(d["runtime-result.json"])["reload"]["points"][0]["dormantColumn"]
@@ -431,6 +491,11 @@ def main(points_run, survey_run):
     points("points (full capture): a reload scene object doubled", full(double_object), 1)
     points("points (full capture): harness reload verdict disagrees", full(native_disagrees), 1)
     points("points (full capture): reload scene signature absent", full(drop_reload_signature), 1)
+    points("points (full capture): a reload dormant height moved 1,000 m, box and signature kept", full(raise_reload_height), 1)
+    points("points (full capture): the stills-usable record deleted", full(drop_usable_record), 1)
+    points("points: PA1 readings given as booleans", boolean_heights, 1)
+    points("points: the synthetic quad's render-up record emptied", empty_quad_render, 1)
+    points("points: each level still replaced by a lossless re-encoding of its up still", level_from_reencoded_up, 1)
     survey("survey tables: unmodified", "survey_tables.py", lambda d, t: None, 0)
     survey("survey tables: one area dropped from record and files", "survey_tables.py", drop_area, 1)
     survey("dormant tables: unmodified", "dormant_tables.py", lambda d, t: None, 0)
@@ -449,6 +514,8 @@ def main(points_run, survey_run):
     survey("survey tables: the palace part's indoor class removed from its survey file", "survey_tables.py", drop_palace_class, 1)
     survey("dormant tables: the palace main part's name cleared on its grid rows", "dormant_tables.py", clear_palace_part, 1)
     survey("survey tables: the palace main part's name cleared on its grid rows", "survey_tables.py", clear_palace_part, 1)
+    survey("survey tables: Oleg's upper floor relabelled as the outdoor part", "survey_tables.py", relabel_otp_upper, 1)
+    survey("dormant tables: Oleg's upper floor relabelled as the outdoor part", "dormant_tables.py", relabel_otp_upper, 1)
     survey("survey tables (floor source recorded): unmodified", "survey_tables.py", with_floor_source(), 0)
     survey("survey tables (floor source recorded): count disagrees with the rows", "survey_tables.py", with_floor_source("count"), 1)
     survey("survey tables (floor source recorded): one row without it", "survey_tables.py", with_floor_source("row"), 1)
@@ -459,6 +526,7 @@ def main(points_run, survey_run):
     survey("survey tables (floor source recorded): file and rows say none, runtime record keeps its count", "survey_tables.py", with_floor_source("record"), 1)
     survey("dormant tables (floor source recorded): file and rows say none, runtime record keeps its count", "dormant_tables.py", with_floor_source("record"), 1)
     shutil.rmtree(out_tmp, ignore_errors=True)
+    shutil.rmtree(pixel_cache, ignore_errors=True)
 
     bad = [r for r in results if r[2] != r[1]]
     for name, expect, code, reason in results:

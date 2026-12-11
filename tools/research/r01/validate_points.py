@@ -24,14 +24,13 @@ A run whose numbers are complete but whose stills fail is written out with both 
 Runs made before the dormant-geometry correction have no dormant controls: that is reported as NOT MEASURED (not as a
 pass) and does not fail the run, but nothing in such a run may be used for dormant-geometry claims.
 """
-import hashlib
 import os
 import sys
 from collections import Counter
 
 sys.dont_write_bytecode = True  # keep the repository free of __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with -I: the shared module sits beside this script
-from r01common import fail_if, load_json, planned_points, r01_record, still_problem, visible_fraction  # noqa: E402
+from r01common import decoded, fail_if, load_json, planned_points, r01_record, still_problem  # noqa: E402
 
 
 UNIT_HINTS = ("[cross-area objects]", "[dynamic objects]", "ClothCollider", "Ragdoll", "UMA_")
@@ -72,7 +71,74 @@ OFFSET_KEYS = ("dx", "dz", "floorY", "probeA", "probeB", "downFirstAboveY")
 OFFSETS = {(0.5, 0), (-0.5, 0), (0, 0.5), (0, -0.5), (1, 0), (-1, 0), (0, 1), (0, -1)}
 PLACEMENT_KEYS = ("altitude", "surfaceY", "jump", "surface")
 PLACEMENT_ALTITUDES = (0.5, 3, 5, 7, 9)
+# Readings that are a number, or null for "no hit" (never a boolean or a string).
+NUMERIC_READINGS = ("probeA", "probeB", "probeAOverheadY", "probeBOverheadY", "downFirstAboveY", "columnClearTo", "columnFirstBlocked",
+                    "navHorizontalOffset")
+NUMERIC_OFFSET = ("floorY", "probeA", "probeB", "downFirstAboveY")
+NUMERIC_PLACEMENT = ("surfaceY", "jump")
+# Every required check of the third harness revision's points scenario (scripts/runtime/FlightLab.Common.ps1); a run
+# that records the floor source was made by it, so each record must be present.
+REQUIRED_V3 = ("r01: physics environment recorded", "r01: every planned area loaded", "r01: every planned point measured",
+               "r01: every planned route measured", "r01: instrument controls as expected", "r01: dormant-geometry positive controls found",
+               "r01: reload repeat reproduced", "r01: no render-probe errors", "r01: every still written", "r01: game-camera stills usable",
+               "r01: points measured")
+STILL_RECORDS = ("r01: every still written", "r01: game-camera stills usable")
 DORMANT_CONTROLS = {"KF-R01-dormant-inactive-box": (5.0, 5.2), "KF-R01-dormant-disabled-box": (6.0, 6.2), "KF-R01-dormant-inactive-quad": (7.0, 7.0)}
+
+
+def num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def signature_entry(s):
+    """A scene-signature entry 'path|kind|[min x,y,z]|[max x,y,z]' as (path, kind, min, max); None if malformed."""
+    import json
+    parts = s.rsplit("|", 3) if isinstance(s, str) else []
+    if len(parts) != 4:
+        return None
+    try:
+        lo, hi = json.loads(parts[2]), json.loads(parts[3])
+    except ValueError:
+        return None
+    if not (isinstance(lo, list) and isinstance(hi, list) and len(lo) == 3 and len(hi) == 3 and all(num(v) for v in lo + hi)):
+        return None
+    return parts[0], parts[1], tuple(lo), tuple(hi)
+
+
+def column_signature_problems(pid, dc):
+    """A full capture lists each dormant object over the column with its box (inBand, at most 40) and every scene object
+    once more in its signature. The two must agree: each listed scene object's height is its box's, and its box is a
+    signature entry (all of them, as a multiset, when the list is not capped). Otherwise a listed height could be moved
+    without the signature, which the reload comparison uses, noticing."""
+    out = []
+    sig = [signature_entry(s) for s in dc["sceneSignature"]]
+    if any(e is None for e in sig):
+        return ["%s: malformed scene signature entry" % pid]
+    listed = []
+    for o in dc["inBand"]:
+        if not isinstance(o.get("unitAttached"), bool):
+            return ["%s: a dormant column entry lacks a true/false unitAttached" % pid]
+        if o["unitAttached"]:
+            continue
+        lo, hi = o.get("worldMin"), o.get("worldMax")
+        if not (isinstance(lo, list) and isinstance(hi, list) and len(lo) == 3 and len(hi) == 3 and all(num(v) for v in lo + hi)):
+            return ["%s: a scene dormant entry lacks its box" % pid]
+        if abs(o["worldY"][0] - lo[1]) > 0.002 or abs(o["worldY"][1] - hi[1]) > 0.002:
+            out.append("%s: dormant entry %s has worldY %s against its box %s..%s" % (pid, o["path"], o["worldY"], lo[1], hi[1]))
+        listed.append((o["path"], o["kind"], tuple(lo), tuple(hi)))
+
+    def same(a, b):
+        return a[0] == b[0] and a[1] == b[1] and all(abs(x - y) <= 0.0005 for x, y in zip(a[2] + a[3], b[2] + b[3]))
+    pool = list(sig)
+    for e in listed:
+        k = next((i for i, s in enumerate(pool) if same(e, s)), None)
+        if k is None:
+            out.append("%s: dormant entry %s is not in the scene signature" % (pid, e[0]))
+        else:
+            pool.pop(k)
+    if dc["inBandCount"] <= 40 and not out and pool:
+        out.append("%s: scene signature holds %d objects the column does not list" % (pid, len(pool)))
+    return out
 
 
 def point_problems(p, v3=False):
@@ -83,13 +149,19 @@ def point_problems(p, v3=False):
     for k in POINT_KEYS + (POINT_KEYS_V3 if v3 else ()):
         if k not in p:
             out.append("%s: %s absent" % (p["id"], k))
-    if not isinstance(p.get("floorY"), (int, float)):
+    if not num(p.get("floorY")):
         out.append("%s: no floor" % p["id"])
+    bad = [k for k in NUMERIC_READINGS if k in p and p[k] is not None and not num(p[k])]
+    bad += ["offsets." + k for o in p.get("offsets") or [] if isinstance(o, dict) for k in NUMERIC_OFFSET if o.get(k) is not None and not num(o.get(k))]
+    bad += ["placementFromAltitude." + k for o in p.get("placementFromAltitude") or [] if isinstance(o, dict)
+            for k in NUMERIC_PLACEMENT if o.get(k) is not None and not num(o.get(k))]
+    if bad:
+        out.append("%s: readings that are neither a number nor null: %s" % (p["id"], sorted(set(bad))[:5]))
     for k in ("renderUp", "renderDown"):
         r = p.get(k)
         if not isinstance(r, dict) or "distance" not in r or "error" in r:
             out.append("%s: %s did not run" % (p["id"], k))
-        elif r["distance"] is not None and not isinstance(r.get("y"), (int, float)):
+        elif r["distance"] is not None and not num(r.get("y")):
             out.append("%s: %s has a distance but no height" % (p["id"], k))
     offsets = p.get("offsets") if isinstance(p.get("offsets"), list) else []
     if any(not isinstance(o, dict) or any(k not in o for k in OFFSET_KEYS) for o in offsets) \
@@ -104,15 +176,15 @@ def point_problems(p, v3=False):
     lists = {k: p.get(k) for k in ("upAll", "downAll", "originInside", "losBlockersWithin12m")}
     if any(not isinstance(v, list) for v in lists.values()):
         out.append("%s: a raw ray or blocker list is not a list" % p["id"])
-    elif isinstance(p.get("floorY"), (int, float)):
-        down = [h.get("y") for h in lists["downAll"] if isinstance(h, dict) and isinstance(h.get("y"), (int, float))]
-        up = [h.get("y") for h in lists["upAll"] if isinstance(h, dict) and isinstance(h.get("y"), (int, float))]
+    elif num(p.get("floorY")):
+        down = [h.get("y") for h in lists["downAll"] if isinstance(h, dict) and num(h.get("y"))]
+        up = [h.get("y") for h in lists["upAll"] if isinstance(h, dict) and num(h.get("y"))]
         if not any(abs(y - p["floorY"]) < 0.06 for y in down):
             out.append("%s: the downward ray list does not meet the floor" % p["id"])
-        if isinstance(p.get("downFirstAboveY"), (int, float)) and not any(abs(y - p["downFirstAboveY"]) < 0.002 for y in down):
+        if num(p.get("downFirstAboveY")) and not any(abs(y - p["downFirstAboveY"]) < 0.002 for y in down):
             out.append("%s: the downward ray list does not hold the first surface above the floor" % p["id"])
         for k in ("probeAOverheadY", "probeBOverheadY"):
-            if isinstance(p.get(k), (int, float)) and not any(abs(y - p[k]) < 0.002 for y in up):
+            if num(p.get(k)) and not any(abs(y - p[k]) < 0.002 for y in up):
                 out.append("%s: the upward ray list does not hold the %s hit" % (p["id"], k[:6]))
     dc = p.get("dormantColumn")
     if dc is not None:
@@ -121,11 +193,13 @@ def point_problems(p, v3=False):
         elif len(dc["inBand"]) != min(dc["inBandCount"], 40) or not 0 <= dc["inBandColliders"] <= dc["inBandCount"]:
             out.append("%s: dormant column lists %d objects for a count of %s" % (p["id"], len(dc["inBand"]), dc["inBandCount"]))
         elif any(not isinstance(o, dict) or any(k not in o for k in INBAND_KEYS) or not isinstance(o.get("worldY"), list) or len(o["worldY"]) != 2
-                 or not all(isinstance(y, (int, float)) for y in o["worldY"]) or not isinstance(o.get("path"), str)
+                 or not all(num(y) for y in o["worldY"]) or not isinstance(o.get("path"), str)
                  for o in dc["inBand"]):
             out.append("%s: a dormant column entry lacks %s (worldY two numbers)" % (p["id"], ", ".join(INBAND_KEYS)))
         elif isinstance(dc.get("sceneSignature"), list) and len(dc["sceneSignature"]) != dc.get("sceneInBandCount"):
             out.append("%s: scene signature has %d entries for %s scene objects" % (p["id"], len(dc["sceneSignature"]), dc.get("sceneInBandCount")))
+        elif isinstance(dc.get("sceneSignature"), list):
+            out += column_signature_problems(p["id"], dc)
     if v3:
         if p.get("floorSource") not in ("mask", "nav", "planned"):
             out.append("%s: floor source %r" % (p["id"], p.get("floorSource")))
@@ -219,6 +293,13 @@ def validate(run):
                 problems.append("control: %s record incomplete (%s)" % (part, ", ".join(keys)))
         if not isinstance(ctrl.get("renderFloorFrom2m"), dict):
             problems.append("control: renderFloorFrom2m record absent")
+        # A render probe that ran records a distance (null: nothing rendered); an emptied record is not a miss.
+        for part, rec in (("box", box), ("quadFacingUp", quad)):
+            for k in ("renderUp", "renderDown"):
+                if k in rec and (not isinstance(rec[k], dict) or "distance" not in rec[k] or "error" in rec[k]):
+                    problems.append("control: %s %s did not run" % (part, k))
+        if "distance" not in (ctrl.get("renderFloorFrom2m") or {"distance": 0}):
+            problems.append("control: renderFloorFrom2m did not run")
         ru = (box.get("renderUp") or {}).get("y")
         checks = [
             ("box probeA 5.0", near(box.get("probeA"), 5.0, 0.05)), ("box probeB 5.0", near(box.get("probeB"), 5.0, 0.05)),
@@ -254,6 +335,13 @@ def validate(run):
             else:
                 notes.append("dormant-geometry controls: PASS (3 colliders at designed heights; engine Collider.bounds empty for all: %s)"
                              % dormant.get("engineBoundsEmptyForAllControls"))
+
+    # A third-revision run was made by a harness that writes every one of these records; one missing is missing evidence.
+    if v3:
+        names = {c.get("name") for c in load_json(os.path.join(run, "runtime-result.json")).get("checks", [])}
+        absent = [n for n in REQUIRED_V3 if n not in names and n not in STILL_RECORDS]
+        if absent:
+            problems.append("required harness records absent (third-revision run): %s" % absent)
 
     # Reload repeat: both transitions must have loaded.
     reload = r01.get("reload") or {}
@@ -345,20 +433,25 @@ def validate(run):
     bad = ["%s %s" % (n, why) for n, why in bad if why]
     if bad:
         stills_problems.append("stills missing or corrupt: %s" % bad[:6])
-    # A frozen or repeated capture: no two stills of the run are byte-identical, across points and views (none in P or P').
-    seen = {}
+    # A frozen or repeated capture: no two stills of the run show the same frame, across points and views, compared by
+    # their decoded pixels, so a re-encoded copy counts (none in P, P' or P'').
+    seen, decodes = {}, {}
     for i in ids:
         for kind in ("up", "level", "game"):
             path = os.path.join(run, "r01-%s-%s.png" % (i, kind))
-            if os.path.exists(path):
-                with open(path, "rb") as f:
-                    seen.setdefault(hashlib.sha256(f.read()).hexdigest(), []).append("%s-%s" % (i, kind))
+            if still_problem(path) is None:
+                decodes[(i, kind)] = decoded(path)
+                seen.setdefault(decodes[(i, kind)][0], []).append("%s-%s" % (i, kind))
     same = [v for v in seen.values() if len(v) > 1]
     if same:
-        stills_problems.append("identical stills (a frozen or repeated capture): %s" % [v[:4] for v in same[:3]])
+        stills_problems.append("identical stills (a frozen or repeated capture, same pixels): %s" % [v[:4] for v in same[:3]])
     result = load_json(os.path.join(run, "runtime-result.json"))
-    game = [i for i in ids if still_problem(os.path.join(run, "r01-%s-game.png" % i)) is None]
-    measured = {i: visible_fraction(os.path.join(run, "r01-%s-game.png" % i)) for i in game}
+    if v3:
+        names = {c.get("name") for c in result.get("checks", [])}
+        absent = [n for n in STILL_RECORDS if n not in names]
+        if absent:
+            stills_problems.append("required harness records absent (third-revision run): %s" % absent)
+    measured = {i: decodes[(i, "game")][1] for i in ids if (i, "game") in decodes}
     dark = sorted((v, i) for i, v in measured.items() if v < GAME_STILL_MIN_VISIBLE)
     if len(dark) > MAX_DARK_SHARE * len(ids):
         stills_problems.append("game-camera stills systematically dark: %d of %d below %s visible (recomputed from the pixels)" % (len(dark), len(ids), GAME_STILL_MIN_VISIBLE))
@@ -366,6 +459,8 @@ def validate(run):
                         % (len(measured), len(ids), len(dark), GAME_STILL_MIN_VISIBLE, "" if stills_problems else " (individually dark: listed, not failed)",
                            ", ".join("%s %.3f" % (i, v) for v, i in dark) or "none"))
     vis = [c for c in result.get("checks", []) if c.get("name") in STILL_CHECKS]
+    if v3:
+        vis = [c for c in vis if c["name"] == "r01: game-camera stills usable"]   # the legacy record does not stand in
     if vis:
         # The harness measured the frame it rendered; the file must show the same darkness.
         data_v = vis[0].get("data") or {}
@@ -397,7 +492,7 @@ def validate(run):
             stills_problems.append("harness visibility disagrees with the pixels for %s" % disagree[:6])
         record_ok = not disagree and not any(x.startswith("harness") for x in stills_problems)
         stills_notes.append("harness record (%s): %d listed dark; %s" % (vis[0]["name"], len(data_v.get("dark") or []), "agrees with the pixels" if record_ok else "REFUSED (above)"))
-    else:
+    elif not v3:
         stills_notes.append("harness record: none (the run predates the in-harness visibility check)")
 
     failed = [c["name"] for c in result.get("checks", []) if not c.get("passed")]

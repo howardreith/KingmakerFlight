@@ -3,7 +3,9 @@
 Every script fails loudly (exit status 1, with the list of problems) instead of producing a partial result: a missing
 area, point, label, control, repeat or file is an error, never a silently smaller table.
 """
+import hashlib
 import json
+import math
 import os
 import re
 import struct
@@ -143,6 +145,8 @@ def part_classes(area_record, grid_doc):
     listed = classes(grid_doc)
     if "localMapAreas" in area_record and classes(area_record) != listed:
         raise ValueError("indoor classes differ between the survey file and the runtime record")
+    if "localMapAreas" in area_record and _bounds(area_record) != _bounds(grid_doc):
+        raise ValueError("local-map part bounds differ between the survey file and the runtime record")
     unlisted = sorted({str(r[4]) for r in grid_doc.get("grid") or [] if r[4] is not None and r[4] not in listed})
     if unlisted:
         raise ValueError("grid parts with no listed class: %s" % unlisted)
@@ -150,7 +154,43 @@ def part_classes(area_record, grid_doc):
     # area that lists none (none in S or S').
     if listed and any(r[4] is None for r in grid_doc.get("grid") or []):
         raise ValueError("%d grid cells without a part although the area lists %d" % (sum(1 for r in grid_doc["grid"] if r[4] is None), len(listed)))
+    # The nearest local-map area is the one whose horizontal bounds are nearest the cell (inside: distance 0). That rule
+    # reproduces every label of S, S' and S'' (15,370 cells inside exactly one part's bounds, 128 outside all, no overlap),
+    # so a label that names another part is a relabelled cell, which would move it between denominators.
+    if len(listed) > 1:
+        bounds = _bounds(grid_doc)
+        cols = grid_doc["gridColumns"].split(",") if isinstance(grid_doc.get("gridColumns"), str) else []
+        ix, iz = (cols.index("x"), cols.index("z")) if "x" in cols and "z" in cols else (0, 1)
+        wrong = []
+        for r in grid_doc.get("grid") or []:
+            x, z = r[ix], r[iz]
+            if not _num(x) or not _num(z):
+                raise ValueError("grid cell without numeric coordinates: %s" % r[:2])
+            gaps = {part: math.hypot(max(lo[0] - x, 0, x - hi[0]), max(lo[2] - z, 0, z - hi[2])) for part, (lo, hi) in bounds.items()}
+            best = min(gaps.values())
+            if gaps.get(r[4], float("inf")) - best > PART_TIE:
+                wrong.append((x, z, r[4], min(gaps, key=gaps.get)))
+        if wrong:
+            raise ValueError("%d grid cells labelled with a part other than the nearest local-map bounds, e.g. %s" % (len(wrong), wrong[:2]))
     return listed
+
+
+PART_TIE = 0.01  # metres: parts this close to equally near are both accepted
+
+
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _bounds(doc):
+    """Each part's horizontal bounds (boundsMin, boundsMax as three numbers each)."""
+    out = {}
+    for l in doc.get("localMapAreas") or []:
+        lo, hi = l.get("boundsMin"), l.get("boundsMax")
+        if not (isinstance(lo, list) and isinstance(hi, list) and len(lo) == 3 and len(hi) == 3 and all(_num(v) for v in lo + hi)):
+            raise ValueError("local-map part %s without numeric bounds" % l.get("part"))
+        out[l["part"]] = (tuple(lo), tuple(hi))
+    return out
 
 
 def grid_floor_sources(area_record, grid_doc):
@@ -254,18 +294,48 @@ def _rows(w, h, bpp, raw):
         prev = line
 
 
-def visible_fraction(path):
-    """The harness's own darkness metric (CeilingResearch.VisibleFraction), recomputed from the file's pixels: of 32 x 18
-    samples over the central 60% of the frame, the fraction whose brightest channel exceeds 0.03 (8 of 255). Unity's
-    texture rows run bottom-up; the sample rows are symmetric about the centre, so the set differs by at most one row."""
+def decoded(path):
+    """One full decode of a still: (pixel digest, visible fraction). The digest is the SHA-256 of the image size and its
+    unfiltered RGB samples (alpha dropped), so a lossless re-encoding of one frame as another file is still recognised as
+    the same frame. The visible fraction is the harness's own darkness metric (CeilingResearch.VisibleFraction),
+    recomputed from the pixels: of 32 x 18 samples over the central 60% of the frame, the fraction whose brightest
+    channel exceeds 0.03 (8 of 255). Unity's texture rows run bottom-up; the sample rows are symmetric about the centre,
+    so the set differs by at most one row.
+
+    With R01_PIXEL_CACHE set to a folder, results are cached there under the SHA-256 of the file's exact bytes (the
+    self-test reuses one run's stills across many cases); without it nothing is cached."""
+    with open(path, "rb") as f:
+        key = hashlib.sha256(f.read()).hexdigest()
+    cache = os.environ.get("R01_PIXEL_CACHE")
+    if cache:
+        hit = os.path.join(cache, key + ".json")
+        if os.path.exists(hit):
+            with open(hit, encoding="utf-8") as f:
+                v = json.load(f)
+            return v["digest"], v["visible"]
     w, h, bpp, raw = _png_parts(path)
     ys = {int(h * (0.2 + 0.6 * (gy + 0.5) / 18)): gy for gy in range(18)}
     xs = [int(w * (0.2 + 0.6 * (gx + 0.5) / 32)) for gx in range(32)]
     seen = total = 0
+    digest = hashlib.sha256(struct.pack(">II", w, h))
     for y, line in enumerate(_rows(w, h, bpp, raw)):
         if (h - 1 - y) in ys:   # the harness's y counts from the bottom
             for x in xs:
                 total += 1
                 if max(line[x * bpp:x * bpp + 3]) > 0.03 * 255:
                     seen += 1
-    return seen / total if total else 0.0
+        if bpp == 4:
+            line = bytearray(line)
+            del line[3::4]
+        digest.update(line)
+    result = (digest.hexdigest(), seen / total if total else 0.0)
+    if cache:
+        os.makedirs(cache, exist_ok=True)
+        with open(os.path.join(cache, key + ".json"), "w", encoding="utf-8") as f:
+            json.dump({"digest": result[0], "visible": result[1]}, f)
+    return result
+
+
+def visible_fraction(path):
+    """The harness's darkness metric recomputed from the file's pixels (see decoded)."""
+    return decoded(path)[1]

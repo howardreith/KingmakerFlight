@@ -504,7 +504,7 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    trusting the run's summary; a summary that disagrees with the pixels fails. P's stills are therefore now refused as
    systematically dark (26 of 33 recomputed, as `still-visibility-first-run.txt` measured), while its numerical evidence
    stays complete; P′'s 2 dark stills are listed. The failed verdicts recorded above are unchanged.
-6. *Self-test.* 61 cases (55 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
+6. *Self-test.* 68 cases (62 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
    removed with its grid intersections kept, a dormant file for another area, a changed cell count, a cell moved between
    objects, a flat class forged in `worldY` only; a recorded floor-source count that disagrees, a row without it, a
    fallback claimed where the floor differs from the navmesh; a missing reload render height, hollow reload offsets and
@@ -515,8 +515,8 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    self-test attempt failed 11 cases, all fixture faults: the floor-source cases added a column that S″ already records
    and aimed at Oleg's (no fallbacks in S″), and the darkness cases edited only the legacy record name. The fixtures now
    damage whichever format the run carries, aimed at the area with fallbacks, and keep a native capture's own signature
-   and reload verdict. All 61 cases pass on P′ and S′ (`analysis-selftest.txt`) and on P″ and S″
-   (`final/analysis-selftest.txt`); no analysis script changed.
+   and reload verdict; that change touched no analysis script. With the cases added after the final confirmation pass
+   (item 7), all 68 pass on P′ and S′ (`analysis-selftest.txt`) and on P″ and S″ (`final/analysis-selftest.txt`).
 7. *Reload and dormant hardening after the Codex review of revision 3* (`codex-review-r3.md`): offsets and placements
    must be full records and must repeat exactly; a reload that lacks what its first measurement has is incomplete, never
    a reason to compare less; flatness is taken from the box itself and a `worldY` that contradicts the box is refused;
@@ -540,7 +540,16 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    between the survey file and the runtime record. After the fourth confirmation pass (`codex-review-r3-confirm4.md`):
    dormant entry heights must be numbers, the synthetic control's box, quad, removal and floor-render records must be
    present in full, a grid cell may lack a part only in an area that lists none, and no two stills of a run may be
-   byte-identical across points or views. Self-test: 61 cases.
+   byte-identical across points or views. After the final confirmation pass (`codex-review-r3-final.md`, on `5eb0358`,
+   with the final runs): a listed dormant height must match its own box, and each listed scene object must be an entry
+   of the column's scene signature (all of them when the list is not capped), so a height cannot move without the
+   signature the reload comparison uses; readings must be numbers or null, never booleans; the synthetic control's
+   render records must show the probe ran; stills are compared by their decoded pixels, so a re-encoded copy of another
+   frame is refused; a third-revision run must carry every required harness record, including "game-camera stills
+   usable"; and each survey cell's part must be the one whose recorded bounds are nearest (the rule reproduces every
+   label of S, S′ and S″), checked with the bounds against the runtime record, so relabelled cells cannot move between
+   the indoor and outdoor denominators. Self-test: 68 cases. None of these changes the harness, so S″ and P″ stand; every
+   committed table and validation file regenerates byte for byte.
 
 **Revisions.**
 - Baseline `8954315856c8cd67a7ffeef1c8cc4872a1e0bf5a`.
@@ -602,7 +611,9 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
 - Lane shared with the Sprint 06 session by "go"/"released" per slot.
 - `20261211T224020Z-r01-ceiling-survey` (S″, final harness `85f739a`): **passed** every required check, first try (no
   startup fault). Every analysis script accepts it. Its dormant evidence reconciles exactly with its grid in all 13
-  areas (35,639 cell intersections, against S′'s 35,631: the difference is unit-attached volumes, which move), its
+  areas (35,639 cell intersections, against S′'s 35,631; every object whose count changed belongs to a creature or
+  unit, which move: body colliders, selection volumes, skinned meshes, and four that the harness marks not
+  unit-attached, an ambient crow's renderer and three cloth colliders), its
   lighting-setup coverage and part classes equal S′'s, and it records 6 navmesh-fallback cells.
 - `20261211T224301Z-r01-ceiling-points` (P″, final harness): **passed** every required check, including the revision-3
   "reload repeat reproduced" (complete measurements, scene signature as a multiset) and "game-camera stills usable"
@@ -670,8 +681,15 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
 - A fourth confirmation pass on `ae2299a` ([`codex-review-r3-confirm4.md`](../evidence/r01/codex-review-r3-confirm4.md))
   confirmed the control-point fix (all 31 points, 5 routes and both reloads checked exactly once on both runs) and
   judged corrections 1 and 4 resolved. Its remaining material gaps (a null dormant height, a deleted control-removal
-  record, part names cleared on grid rows, level stills replaced by up stills) are closed as listed in revision 3 item
-  7, in a commit that Codex has not re-reviewed.
+  record, part names cleared on grid rows, level stills replaced by up stills) are closed in `92a84cf`.
+- A final confirmation pass on `5eb0358` ([`codex-review-r3-final.md`](../evidence/r01/codex-review-r3-final.md)), with
+  the final native runs, regenerated all nine `final/` files byte for byte, reran the self-test (61/61), confirmed the
+  `92a84cf` fixes, and judged corrections 1, 4 and 6 complete (integration, both native runs, gate, no product change,
+  release DLL identity) and 2, 3 and 5 partial. Its material findings, each a damaged input that a script accepted: a
+  reload dormant height moved without its box or signature, boolean readings and an emptied control render record (2);
+  Oleg's upper floor relabelled as the outdoor part, shrinking the counts to 4/14 and 6/14 (3); level stills replaced by
+  re-encoded up stills, and P″'s stills record deleted (5). Its low finding (the intersection difference attributed
+  wholly to unit-attached objects) is corrected in §6. All are closed as listed in revision 3 item 7.
 
 **Lab state.** After each run the Flight lock and the neutral reservation were released, copy Mods were empty and loader
 settings restored. Other worktrees and sprint branches are untouched.
