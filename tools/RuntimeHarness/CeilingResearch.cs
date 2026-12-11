@@ -836,7 +836,9 @@ namespace KingmakerFlight.RuntimeHarness
             census["measured"] = list.Count;
             census["measuredColliders"] = list.Count(d => d.IsCollider);
             census["collidersWithEmptyEngineBounds"] = emptyEngineBounds;
-            census["unmeasuredByKind"] = JObject.FromObject(unmeasured);
+            var byKind = new JObject();
+            foreach (KeyValuePair<string, int> kv in unmeasured.OrderBy(e => e.Key)) byKind[kv.Key] = kv.Value;
+            census["unmeasuredByKind"] = byKind;
             return list;
         }
 
