@@ -311,6 +311,14 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Calls on a command list that was not the character's own, which end no order (FlightApi.AimForeignListCalls).</summary>
         public int AimForeignListCalls => (int)api.GetProperty("AimForeignListCalls").GetValue(null, null);
 
+        /// <summary>Aimed orders whose click or arrival height change a newer height command ended (FlightApi.AimHeightSupersessions).</summary>
+        public int AimHeightSupersessions => (int)api.GetProperty("AimHeightSupersessions").GetValue(null, null);
+
+        /// <summary>Where the altitude readout was last drawn (x, y, width, height from the top left), and on which frame.</summary>
+        public float[] ReadoutRect => (float[])api.GetProperty("ReadoutRect").GetValue(null, null);
+
+        public int ReadoutFrame => (int)api.GetProperty("ReadoutFrame").GetValue(null, null);
+
         public int AimSegmentsIssued => (int)api.GetProperty("AimSegmentsIssued").GetValue(null, null);
 
         public int AimMovesStoppedWithTheirOrder => (int)api.GetProperty("AimMovesStoppedWithTheirOrder").GetValue(null, null);
