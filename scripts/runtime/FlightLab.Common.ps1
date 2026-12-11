@@ -1850,6 +1850,63 @@ $script:RequiredChecks = @{
         'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m is observed' = 1
         'hover: the landing clip opens on the hover stance (applied, legs hanging, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance' = 1; 'hover: the review clips were recorded' = 1
     }
+    's06-exact-budget-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'exact budget setup: native turn-based combat on A''s turn, A at 3.0 m on its Wings' = 1
+        'exact budget: with exactly the displayed total left, three orders (a route of about 3 m and a 1 m height change) each arrived' = 1
+        'exact budget: with exactly the displayed total left and the native walk charged more than the previewed route' = 1
+        'exact budget: a walk charged more than the bound over its previewed route' = 1
+        'exact budget: the game''s own click prediction run on the flyer during an order' = 1
+        'exact budget: every gesture frame was an injected read of the product''s own input' = 1
+    }
+    's06-aim-handover-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'aim handover setup: native turn-based combat on A''s turn, A at 3.0 m on its Wings, the route check''s answer under the test''s control' = 1
+        'aim handover: while a click waits for its route (the answer withheld), with the button and Ctrl up, Flight does not hold the game''s pointer' = 1
+        'aim handover: the game''s own ground click made during that wait is carried out and replaces the waiting flight order' = 1
+        'aim handover: with the waiting click''s search first taken over on the agent (and asked again), the game''s own ground click then replaces the flight order' = 1
+        'aim handover: with nothing else asked of the character, the click that waited without the pointer is carried out' = 1
+        'aim handover: while a click waits with Ctrl still held, the pointer stays Flight''s' = 1
+        'aim handover: Page Up while a level move''s click waits for its route' = 1
+        'aim handover: Page Down and Page Up while the click waits' = 1
+        'aim handover: a Page Up that is refused while the click waits' = 1
+        'aim handover: the display after a Page Up that was carried out while a click waited still shows that key''s own message' = 1
+        'aim handover: the display after a Page Up that was refused while a click waited still shows the refusal itself' = 1
+        'aim handover: an order to move and then climb a metre, with Page Up and Page Down pressed during the walk' = 1
+        'aim second click: after a height change confirmed and made at once, with Ctrl still down, a second click at another point does not reach the game' = 1
+        'aim second click: during an order that is travelling, with Ctrl still down, a second click at another point does not reach the game either' = 1
+        'aim second click: once Ctrl is up the pointer is the game''s again within one frame' = 1
+        'aim second click: a Ctrl pressed anew over the interface while the click''s route is checked is not kept as Flight''s' = 1
+        'aim second click: a click refused (the order would now cost more) while a Ctrl pressed anew over the interface is down leaves no aim and no preview' = 1
+        'aim drift: a flyer that stands 9 cm farther from the destination than where its route was found is shown the route and the cost from where it stands' = 1
+        'aim drift: approved with exactly its displayed total, then 9 cm farther from the destination while the click waits' = 1
+        'aim drift: with movement to spare, 9 cm farther while the click waits' = 1
+        'aim drift: a second click on that preview approves the new cost' = 1
+        'aim drift: approved with exactly its displayed total, then 9 cm nearer the destination while the click waits' = 1
+        'aim route: another search started on the flyer''s own movement agent in the call in which Flight asks for its route' = 1
+        'aim edge: with the game''s screen-edge scrolling on, the camera scrolls from the screen''s edge before and after an aim and not while the aim is shaped' = 1
+        'aim hints: in turn-based combat with the flyer selected and no aim, the gesture is named in the flyer''s own line of the altitude readout' = 1
+        'aim hints: while aiming there, the readout adds how to set the height and how to confirm or cancel' = 1
+        'aim hints: the screen size the run started with was restored' = 1
+        'aim handover: every gesture frame was an injected read of the product''s own input' = 1
+    }
+    's06-aim-marker-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'aim marker setup: the mouse aim is installed, A is airborne at 3.0 m on its Wings and nothing of the preview exists before the first aim' = 1
+        'aim marker: out of combat the preview shows the footprint on the ground point, the vertical cue and the primary marker at the aerial endpoint' = 1
+        'aim marker: the committed order kept its confirmation marker at the aerial endpoint on every sample while it was carried out' = 1
+        'aim marker: out of combat an order around a gap in the navmesh, previewed with its aerial destination and no route line, flew its hidden route' = 1
+        'aim marker: a destination without a route is drawn refused' = 1
+        'aim marker: releasing Ctrl and pressing Escape each removed the footprint, the vertical cue, the endpoint' = 1
+        'aim marker: a height change alone was confirmed at its aerial endpoint, and the game''s Stop removed that confirmation in the same call' = 1
+        'aim marker: selecting another character while the order was carried out removed its confirmation marker at once' = 1
+        'aim marker combat setup: native turn-based combat on A''s turn, at 3.0 m' = 1
+        'aim marker turn-based: the verified route is still drawn' = 1
+        'aim marker: every gesture frame was an injected read of the product''s own input' = 1
+    }
     's06-pose-bodies-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -1914,18 +1971,19 @@ $script:RequiredChecks = @{
         'transition setup: the mouse aim is installed and A is airborne at 3.0 m on its Wings, on the stack the launcher staged' = 1
         'transition setup: A stands before a gap in the navmesh with a route of several points around it' = 1
         'transition: the area unloading ended the flight order inside the unload itself' = 1
+        'transition: the area unloading removed the order''s confirmation marker and destroyed every preview object' = 1
         'transition: real-time combat starting during an aimed order ended the order with the forced landing, in the same call' = 1
     }
     's05-aim-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'aim setup: the mouse aim is installed and A is airborne at 3.0 m on its Wings, on the stack the launcher staged' = 1
-        'aim: Shift on a point 4 m ahead and the mouse raised 2 steps show the native route' = 1
+        'aim: Ctrl on a point 4 m ahead and the mouse raised 2 steps show the native route' = 1
         'aim: one click climbed A to 5.0 m and moved it along the previewed route to the previewed point' = 1
         'aim combat: a plan allowed in its preview and refused at the click after the movement left changed' = 1
         'aim: a move with a descent arrived at the previewed point and then descended to 3.0 m' = 1
-        'aim: Shift on A''s own ground point and the mouse raised 3 steps changed only the height' = 1
-        'aim: releasing Shift and pressing Escape each discarded the preview' = 1
+        'aim: Ctrl on A''s own ground point and the mouse raised 3 steps changed only the height' = 1
+        'aim: releasing Ctrl and pressing Escape each discarded the preview' = 1
         'aim: a move with a descent interrupted after it started skipped the descent' = 1
         'aim combat setup: native turn-based combat on A''s turn, at 3.0 m' = 1
         'aim combat: the owner''s example (route plus climb from 3 m to 5 m) with a metre too little movement left was shown refused' = 1
@@ -1939,7 +1997,7 @@ $script:RequiredChecks = @{
         'aim abandon: a command queued during an aimed order''s segment ended the order and stopped that segment at once' = 1
         'aim combat: a point whose own navmesh triangle was cut off after its preview was refused at the click as no route in turn-based combat' = 1
         'aim modes: opening the game''s inventory window while the preview was shown cleared it and freed the pointer' = 1
-        'aim modes: Shift pressed over the interface started nothing, and a click over the interface during an aim committed nothing' = 1
+        'aim modes: Ctrl pressed over the interface started nothing, and a click over the interface during an aim committed nothing' = 1
         'aim combat: the inventory window opened while a click waited for its route cancelled the order' = 1
         'aim edges: a point pinned 80 px under the screen''s top edge still reached 9.0 m' = 1
         'aim route: a point the game''s pathfinder cannot reach from A was shown and refused as no route' = 1

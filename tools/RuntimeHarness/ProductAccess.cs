@@ -308,6 +308,38 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string AimLastSuperseded => (string)api.GetProperty("AimLastSuperseded").GetValue(null, null);
 
+        /// <summary>Calls on a command list that was not the character's own, which end no order (FlightApi.AimForeignListCalls).</summary>
+        public int AimForeignListCalls => (int)api.GetProperty("AimForeignListCalls").GetValue(null, null);
+
+        /// <summary>Whether a confirmed click's Ctrl press is still held as Flight's (FlightApi.AimHeldAfterConfirm).</summary>
+        public bool AimHeldAfterConfirm => (bool?)api.GetProperty("AimHeldAfterConfirm")?.GetValue(null, null) ?? false; // false on a build without it
+
+        /// <summary>
+        /// The flight keys' own handler for the selection (FlightApi.KeyCommand: the command and the message the key
+        /// shows, without key delivery), or null on a build that has no such entry.
+        /// </summary>
+        public bool? TryKeyCommand(string command)
+        {
+            System.Reflection.MethodInfo entry = api.GetMethod("KeyCommand", new[] { typeof(string) });
+            return entry == null ? (bool?)null : (bool)entry.Invoke(null, new object[] { command });
+        }
+
+        /// <summary>How the aim's last route search was answered, and the counts by kind (FlightApi.AimRouteDelivery, AimRouteDeliveries); null on a build without them.</summary>
+        public string AimRouteDelivery => (string)api.GetProperty("AimRouteDelivery")?.GetValue(null, null);
+
+        public string AimRouteDeliveries => (string)api.GetProperty("AimRouteDeliveries")?.GetValue(null, null);
+
+        /// <summary>Frames on which the camera's screen-edge reading was set aside for an aim being shaped (FlightApi.AimEdgeScrollsHeld).</summary>
+        public int AimEdgeScrollsHeld => (int)api.GetProperty("AimEdgeScrollsHeld").GetValue(null, null);
+
+        /// <summary>Aimed orders whose click or arrival height change a newer height command ended (FlightApi.AimHeightSupersessions).</summary>
+        public int AimHeightSupersessions => (int)api.GetProperty("AimHeightSupersessions").GetValue(null, null);
+
+        /// <summary>Where the altitude readout was last drawn (x, y, width, height from the top left), and on which frame.</summary>
+        public float[] ReadoutRect => (float[])api.GetProperty("ReadoutRect").GetValue(null, null);
+
+        public int ReadoutFrame => (int)api.GetProperty("ReadoutFrame").GetValue(null, null);
+
         public int AimSegmentsIssued => (int)api.GetProperty("AimSegmentsIssued").GetValue(null, null);
 
         public int AimMovesStoppedWithTheirOrder => (int)api.GetProperty("AimMovesStoppedWithTheirOrder").GetValue(null, null);
@@ -341,6 +373,39 @@ namespace KingmakerFlight.RuntimeHarness
         public string AimLastMoveState => (string)api.GetProperty("AimLastMoveState").GetValue(null, null);
 
         public bool AimPreviewDrawn => (bool)api.GetProperty("AimPreviewDrawn").GetValue(null, null);
+
+        /// <summary>The preview as drawn (Sprint 06): route line points on screen, footprint, aerial endpoint, refusal colour.</summary>
+        public int AimRouteLinePoints => (int)api.GetProperty("AimRouteLinePoints").GetValue(null, null);
+
+        public float[] AimFootprint => (float[])api.GetProperty("AimFootprint").GetValue(null, null);
+
+        public float[] AimEndpoint => (float[])api.GetProperty("AimEndpoint").GetValue(null, null);
+
+        public bool AimDrawnRefused => (bool)api.GetProperty("AimDrawnRefused").GetValue(null, null);
+
+        /// <summary>The committed order's confirmation marker (its aerial endpoint while shown), how many were shown, why the last ended.</summary>
+        public float[] AimOrderMarker => (float[])api.GetProperty("AimOrderMarker").GetValue(null, null);
+
+        public int AimOrderMarkersShown => (int)api.GetProperty("AimOrderMarkersShown").GetValue(null, null);
+
+        public string AimLastOrderMarkerEnd => (string)api.GetProperty("AimLastOrderMarkerEnd").GetValue(null, null);
+
+        public bool AimPreviewObjectsExist => (bool)api.GetProperty("AimPreviewObjectsExist").GetValue(null, null);
+
+        /// <summary>Arrivals settled against their order's approval, and the last one (FlightApi.Settlements, LastSettlement).</summary>
+        public int Settlements => (int)api.GetProperty("Settlements").GetValue(null, null);
+
+        public string LastSettlement => (string)api.GetProperty("LastSettlement").GetValue(null, null);
+
+        /// <summary>The product's API type (for a test's own instrumentation of it).</summary>
+        public Type ApiType => api;
+
+        /// <summary>The markers and the route line as their line renderers draw them now (FlightApi.AimPreviewLive and its siblings).</summary>
+        public float[] AimPreviewLive => (float[])api.GetProperty("AimPreviewLive").GetValue(null, null);
+
+        public float[] AimOrderMarkerLive => (float[])api.GetProperty("AimOrderMarkerLive").GetValue(null, null);
+
+        public float[] AimRouteLineLive => (float[])api.GetProperty("AimRouteLineLive").GetValue(null, null);
 
         public float[] AimPreviewRoute => (float[])api.GetProperty("AimPreviewRoute").GetValue(null, null);
 

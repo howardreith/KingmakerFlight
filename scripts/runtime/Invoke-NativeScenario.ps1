@@ -2,7 +2,7 @@
 param(
     # s00-make-fixture is the supervised fixture tool: it starts a new vanilla game in the isolated copy and saves it into
     # the run profile (no fixture is needed or loaded); the save is copied to the lab's fixtures only by hand.
-    [ValidateSet('s01a-elevation', 's01a-teardown', 's01a-deadline', 's01a-unload-interrupt', 's00-make-fixture', 's01b-controls', 's02-survey', 's02-reach', 's02-movement', 's02-open-survey', 's02-reach-open', 's02-movement-open', 's02-encounter', 's02-encounter-open', 's03-source-survey', 's03-source-play', 's03-hover', 's03-hover-open', 's03-hover-unload', 's04-ui-panel-open', 's04-gamepad-probe', 's04-gamepad-open', 's05-source-diagnose', 's05-source-stack', 's05-toolbar-open', 's05-aim-open', 's05-transition-open', 's06-pose-bodies-open', 's06-takeoff-open')][string] $Scenario = 's01a-elevation',
+    [ValidateSet('s01a-elevation', 's01a-teardown', 's01a-deadline', 's01a-unload-interrupt', 's00-make-fixture', 's01b-controls', 's02-survey', 's02-reach', 's02-movement', 's02-open-survey', 's02-reach-open', 's02-movement-open', 's02-encounter', 's02-encounter-open', 's03-source-survey', 's03-source-play', 's03-hover', 's03-hover-open', 's03-hover-unload', 's04-ui-panel-open', 's04-gamepad-probe', 's04-gamepad-open', 's05-source-diagnose', 's05-source-stack', 's05-toolbar-open', 's05-aim-open', 's05-transition-open', 's06-pose-bodies-open', 's06-takeoff-open', 's06-aim-marker-open', 's06-exact-budget-open', 's06-aim-handover-open')][string] $Scenario = 's01a-elevation',
     [string] $Fixture = 'FLIGHT_FIXTURE_NO_MODS_SEED.master.zks',
     [int] $TimeoutMinutes = 25,
     [ValidateSet('Release', 'Debug')][string] $Configuration = 'Release',

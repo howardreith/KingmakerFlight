@@ -66,7 +66,20 @@ namespace KingmakerFlight.Native
             foreach (UnitEntityData unit in keyHints ? SelectedUnits() : new List<UnitEntityData>())
             {
                 float? altitude = FlightApi.OwnedAltitude(unit);
-                if (altitude.HasValue) lines.Add(unit.CharacterName + " flying at " + altitude.Value.ToString("0.0") + " m  (PgUp/PgDn altitude, End land)");
+                // The mouse gesture is named in the line of the character it would aim for, and while aiming the readout
+                // says how to finish or cancel. (These hints were drawn above the game's bar and lay across its
+                // turn-based movement and action bar: owner review of Sprint 06.)
+                if (altitude.HasValue) lines.Add(unit.CharacterName + " flying at " + altitude.Value.ToString("0.0") + " m  " + AimGesture.ReadoutKeys(FlightAim.AimsFor(unit)));
+            }
+
+            if (keyHints && FlightAim.AwaitingRoute)
+            {
+                lines.Add(AimGesture.HintWaiting);
+            }
+            else if (keyHints && FlightAim.Aiming)
+            {
+                lines.Add(AimGesture.Hint);
+                lines.Add(AimGesture.HintConfirm);
             }
 
             if (message != null && Time.realtimeSinceStartup < messageUntil) lines.Add(message);
@@ -77,11 +90,20 @@ namespace KingmakerFlight.Native
             }
 
             string text = string.Join("\n", lines.ToArray());
-            var style = new GUIStyle(GUI.skin.box) { fontSize = 15, wordWrap = false };
+            // Lines of different lengths (a flyer's line, the aim's two hints, a message) read as a list from the left.
+            var style = new GUIStyle(GUI.skin.box) { fontSize = 15, wordWrap = false, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(10, 6, 3, 3) };
             Vector2 size = style.CalcSize(new GUIContent(text));
-            GUI.Box(new Rect(12f, 120f, size.x + 16f, size.y + 8f), text, style);
+            var box = new Rect(12f, 120f, size.x + 16f, size.y + 8f);
+            GUI.Box(box, text, style);
+            LastDrawnRect = new[] { box.x, box.y, box.width, box.height };
+            LastDrawnFrame = Time.frameCount;
             LastDrawnLines = lines.ToArray();
         }
+
+        /// <summary>Where the readout was last drawn (x, y, width, height in pixels from the top left) and on which frame.</summary>
+        internal static float[] LastDrawnRect { get; private set; }
+
+        internal static int LastDrawnFrame { get; private set; } = -1;
 
         /// <summary>The lines the readout drew most recently (diagnostics for native tests).</summary>
         internal static string[] LastDrawnLines { get; private set; } = new string[0];
@@ -143,9 +165,44 @@ namespace KingmakerFlight.Native
         /// <summary>Shows a message to the player on the flight display (for example why an attack was refused).</summary>
         internal static void ShowMessage(string text) => Show(text);
 
+        /// <summary>
+        /// Adds a line under the message on the display, which stays as it is (a command's cost or refusal is not replaced
+        /// by what it ended); with no message showing, the line is the message. The line names its own character, so it
+        /// reads rightly under a message about another one.
+        /// </summary>
+        internal static void AppendMessage(string text)
+        {
+            if (CurrentMessage == null)
+            {
+                Show(text);
+                return;
+            }
+
+            if (message.EndsWith(text, StringComparison.Ordinal)) return;
+            message = message + "\n" + text;
+            messageUntil = Time.realtimeSinceStartup + MessageSeconds;
+            Main.Log(text);
+        }
+
+        /// <summary>
+        /// Adds <paramref name="line"/> under the message of the command that has just been given (shown in this frame
+        /// or the one before: the command whose result it is about). If the message on the display is an older one, about
+        /// something else, the line is not attached to it: <paramref name="standalone"/> is shown in its place, as any
+        /// new message is.
+        /// </summary>
+        internal static void AppendToFresh(string line, string standalone)
+        {
+            if (CurrentMessage != null && Time.frameCount - messageFrame <= 1) AppendMessage(line);
+            else Show(standalone);
+        }
+
+        // The frame the message on the display was shown in.
+        private static int messageFrame = -10;
+
         private static void Show(string text)
         {
             message = text;
+            messageFrame = Time.frameCount;
             messageUntil = Time.realtimeSinceStartup + MessageSeconds;
             Main.Log(text.Replace("\n", "; "));
         }
