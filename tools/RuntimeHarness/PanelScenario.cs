@@ -27,11 +27,12 @@ namespace KingmakerFlight.RuntimeHarness
     /// the button's position (<see cref="NativeMouse"/>), and is counted only when the product's panel recorded that same
     /// button. The test flyer (the fixture's human, given the vanilla Red Wings in the isolated copy) is selected; the
     /// panel must stay hidden until it has Wings, then appear and say it can fly. Out of combat: Take off plans a free
-    /// takeoff to 3 m, Confirm takes off, a planned climb to 5 m is cancelled with nothing changed. In native turn-based
-    /// combat, on the flyer's turn after a walk has used most of its movement: a climb beyond the movement left is shown
-    /// refused with its reason, Confirm refuses it and spends nothing, Lower recovers an affordable climb and Confirm spends
-    /// exactly the quoted movement; on its next turn Land, with its cost shown, lands it for exactly the quoted movement.
-    /// No click on the panel may issue a move order or move the flyer.
+    /// takeoff to 0.5 m (the minimum airborne height) and Confirm takes off; the flyer is then brought to 3.0 m by an
+    /// explicit altitude, so the later stages keep their heights; a planned climb to 5 m is cancelled with nothing changed.
+    /// In native turn-based combat, on the flyer's turn after a walk has used most of its movement: a climb beyond the
+    /// movement left is shown refused with its reason, Confirm refuses it and spends nothing, Lower recovers an affordable
+    /// climb and Confirm spends exactly the quoted movement; on its next turn Land, with its cost shown, lands it for
+    /// exactly the quoted movement. No click on the panel may issue a move order or move the flyer.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
@@ -42,6 +43,14 @@ namespace KingmakerFlight.RuntimeHarness
             for (float w = 0f; w < 15f && flyer.View != null && flyer.View.MovementAgent.IsReallyMoving; w += 0.1f) yield return Seconds(0.1f);
             var panel = new JObject();
             stages.Add(new JObject { ["label"] = "ui-panel", ["panel"] = panel });
+            // Sprint 06: ordinary mouse-and-keyboard play has no panel. This scenario is the diagnostic panel's: the option
+            // must be off by default, and is switched on here (restored at cleanup). Everything below is as before.
+            bool diagnosticDefault = product.DiagnosticPanel;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreDiagnosticPanelOption", () => product.DiagnosticPanel = diagnosticDefault));
+            product.DiagnosticPanel = true;
+            panel["diagnosticOption"] = new JObject { ["default"] = diagnosticDefault, ["now"] = product.DiagnosticPanel, ["gamepadAvailable"] = product.GamepadAvailable };
+            Check("ui panel: the diagnostic option is off by default and was switched on for this scenario (mouse-and-keyboard mode)",
+                !diagnosticDefault && product.DiagnosticPanel && !product.GamepadAvailable, panel["diagnosticOption"]);
             Game.Instance.UI.SelectionManager.SelectUnit(flyer.View, true, true, false);
             Focus(flyer);
             yield return Seconds(1f);
@@ -85,8 +94,16 @@ namespace KingmakerFlight.RuntimeHarness
             if (!LastClickReceived()) yield break;
             JObject planned = (JObject)outOfCombat["takeoffPlan"]["after"];
             yield return Shot("02-takeoff-planned");
-            Check("ui panel: Take off planned a takeoff to 3.0 m, free out of combat, and changed nothing",
-                product.PanelPlannedAltitude == 3f && product.OwnedAltitude(flyer) == null && LinesContain(planned, "Take off to 3.0 m?") && LinesContain(planned, "Free out of combat."), planned);
+            Check("ui panel: Take off planned a takeoff to 0.5 m, free out of combat, and changed nothing",
+                product.PanelPlannedAltitude == PlayerTakeoffAltitude && product.OwnedAltitude(flyer) == null && LinesContain(planned, "Take off to 0.5 m?") && LinesContain(planned, "Free out of combat."), planned);
+
+            // Review of S06-B: a second press on the ground before confirming raised the planned takeoff to 1.5 m.
+            yield return ClickPanel(flyer, "higher", outOfCombat, "takeoffPlanAgain");
+            if (!LastClickReceived()) yield break;
+            JObject again = (JObject)outOfCombat["takeoffPlanAgain"]["after"];
+            Check("ui panel: pressed again on the ground, the button still plans the takeoff to 0.5 m and nothing higher",
+                product.PanelPlannedAltitude == PlayerTakeoffAltitude && product.OwnedAltitude(flyer) == null && LinesContain(again, "Take off to 0.5 m?")
+                && ((JArray)again["lines"]).Any(l => (string)l == "[higher] Take off"), again);
 
             yield return ClickPanel(flyer, "confirm", outOfCombat, "takeoffConfirm");
             if (!LastClickReceived()) yield break;
@@ -94,8 +111,18 @@ namespace KingmakerFlight.RuntimeHarness
             JObject tookOff = PanelState(flyer);
             tookOff["flyer"] = NativeProbe.Unit(flyer, product);
             outOfCombat["afterTakeoff"] = tookOff;
-            Check("ui panel: Confirm took off to the planned 3.0 m", product.OwnedAltitude(flyer) == 3f && product.PanelPlannedAltitude == null && LinesContain(tookOff, "Flying at 3.0 m")
-                && Raised(tookOff["flyer"], 3f), tookOff);
+            Check("ui panel: Confirm took off to the planned 0.5 m", product.OwnedAltitude(flyer) == PlayerTakeoffAltitude && product.PanelPlannedAltitude == null && LinesContain(tookOff, "Flying at 0.5 m")
+                && Raised(tookOff["flyer"], PlayerTakeoffAltitude), tookOff);
+
+            // Every stage below was built at 3.0 m (the held Land press beside an ally at 3 m, the cancelled climb to 5 m,
+            // the combat stages): the flyer is brought there by an explicit altitude, free out of combat. It is no panel
+            // action, and the panel must follow it.
+            var climbTo3 = new JObject();
+            outOfCombat["climbTo3"] = climbTo3;
+            yield return ClimbToStageAltitude(flyer, climbTo3);
+            climbTo3["panel"] = PanelState(flyer);
+            Check("ui panel: from the 0.5 m takeoff an explicit altitude brought the flyer to 3.0 m for the later stages, and the panel shows it",
+                ClimbedToStageAltitude(climbTo3) && product.OwnedAltitude(flyer) == 3f && product.PanelPlannedAltitude == null && LinesContain((JObject)climbTo3["panel"], "Flying at 3.0 m"), climbTo3);
 
             // A Land press held while the selection changes to another airborne flyer (Pro S04-9-F1): the press is sent as the
             // game's event system sends a mouse press (pointer down on the button), the selection changes and the panel

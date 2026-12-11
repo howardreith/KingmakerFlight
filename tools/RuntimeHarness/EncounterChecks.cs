@@ -218,6 +218,26 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
+        /// A free altitude step out of combat: accepted and decided out of combat; owned altitude from the expected value to
+        /// the expected value (null means grounded) and the measured height there; nothing charged.
+        /// </summary>
+        public static bool FreeStep(CommandOutcome outcome, float? expectedBefore, float? expectedAfter, float? measuredAfter)
+        {
+            if (outcome == null || !outcome.Accepted || outcome.Mode != "OutOfCombat" || outcome.SpentSeconds != 0f) return false;
+            if (expectedBefore.HasValue ? !Near(outcome.AltitudeBefore, expectedBefore, 0.001f) : outcome.AltitudeBefore.HasValue) return false;
+            if (expectedAfter.HasValue ? !Near(outcome.AltitudeAfter, expectedAfter, 0.001f) : outcome.AltitudeAfter.HasValue) return false;
+            return Near(measuredAfter, expectedAfter ?? 0f, 0.05f);
+        }
+
+        /// <summary>
+        /// A descent refused at the minimum altitude: refused with the "land instead" reason, the unit at the minimum before
+        /// and after by the product's outcome and still measured there, nothing charged.
+        /// </summary>
+        public static bool RefusedAtMinimum(CommandOutcome outcome, float minimum, float? measured) =>
+            outcome != null && !outcome.Accepted && outcome.Refusal != null && outcome.Refusal.Contains("land instead") && outcome.SpentSeconds == 0f
+            && Near(outcome.AltitudeBefore, minimum, 0.001f) && Near(outcome.AltitudeAfter, minimum, 0.001f) && Near(measured, minimum, 0.05f);
+
+        /// <summary>
         /// A refusal while airborne: refused with the expected reason, the unit airborne before and still at the same
         /// altitude, nothing charged and the unit's movement budget unchanged.
         /// </summary>
@@ -226,6 +246,34 @@ namespace KingmakerFlight.RuntimeHarness
             if (outcome == null || outcome.Accepted || outcome.Refusal == null || !outcome.Refusal.Contains(reasonPart)) return false;
             if (!outcome.AltitudeBefore.HasValue || !Near(outcome.AltitudeAfter, outcome.AltitudeBefore, 0.0001f)) return false;
             return outcome.SpentSeconds == 0f && Near(budgetBefore, budgetAfter, 0.001f);
+        }
+
+        /// <summary>
+        /// A takeoff refused atomically for want of movement, on the unit's own turn in turn-based combat: refused with the
+        /// expected reason; the unit on the ground before and after by the product's own outcome; nothing charged; and
+        /// nothing changed by the command (<see cref="UnchangedOnTheGround"/>). A missing measurement is a failure.
+        /// </summary>
+        public static bool RefusedWhileGrounded(CommandOutcome outcome, string reasonPart, float takeoffMetres, float? metresLeft, float? remainingBefore, float? remainingAfter,
+            float? cooldownBefore, float? cooldownAfter, float? carrier, float? entityAboveSurface, float? ownedAltitude, int? ownedRecords, int? carrierWrites)
+        {
+            if (outcome == null || outcome.Accepted || outcome.Refusal == null || !outcome.Refusal.Contains(reasonPart) || outcome.Mode != "TurnBased") return false;
+            if (outcome.AltitudeBefore.HasValue || outcome.AltitudeAfter.HasValue || outcome.SpentSeconds != 0f) return false;
+            return UnchangedOnTheGround(takeoffMetres, metresLeft, remainingBefore, remainingAfter, cooldownBefore, cooldownAfter, carrier, entityAboveSurface, ownedAltitude, ownedRecords, carrierWrites);
+        }
+
+        /// <summary>
+        /// What an unaffordable takeoff must leave behind, whichever control asked for it: less movement left than the
+        /// takeoff costs (so a refusal is the rule's own, at the takeoff height stated); the turn's movement left and the
+        /// engine's move cooldown both exactly as before the order; and, measured at the refusal, the carrier exactly 0 with
+        /// the entity on its surface, no owned altitude, no product record, and no carrier write at all during the order.
+        /// </summary>
+        public static bool UnchangedOnTheGround(float takeoffMetres, float? metresLeft, float? remainingBefore, float? remainingAfter, float? cooldownBefore, float? cooldownAfter,
+            float? carrier, float? entityAboveSurface, float? ownedAltitude, int? ownedRecords, int? carrierWrites)
+        {
+            if (!metresLeft.HasValue || metresLeft.Value < 0f || !(metresLeft.Value < takeoffMetres)) return false;
+            if (!remainingBefore.HasValue || !remainingAfter.HasValue || remainingBefore.Value != remainingAfter.Value) return false;
+            if (!cooldownBefore.HasValue || !cooldownAfter.HasValue || cooldownBefore.Value != cooldownAfter.Value) return false;
+            return ScenarioChecks.Grounded(carrier, entityAboveSurface) && !ownedAltitude.HasValue && ownedRecords == 0 && carrierWrites == 0;
         }
 
         /// <summary>

@@ -322,6 +322,35 @@ namespace KingmakerFlight.Native
 
         public static string AimLastSuperseded => FlightAim.LastSuperseded;
 
+        /// <summary>
+        /// Calls seen on a command list that stood in a character's place but was not its own (the game's turn-based click
+        /// prediction), since load: they end no order (diagnostics for native tests).
+        /// </summary>
+        public static int AimForeignListCalls => FlightAim.ForeignListCalls;
+
+        /// <summary>Whether a confirmed click's Ctrl press is still held as Flight's (the pointer stays Flight's until Ctrl is released).</summary>
+        public static bool AimHeldAfterConfirm => FlightAim.HeldAfterConfirm;
+
+        /// <summary>Route searches the aim has asked the game for since load (every request, first or repeated).</summary>
+        public static int AimRouteRequests => FlightAim.RouteRequests;
+
+        /// <summary>How the aim's last route search was answered (diagnostics), and the counts by kind since load.</summary>
+        public static string AimRouteDelivery => FlightAim.LastRouteDelivery;
+
+        public static string AimRouteDeliveries =>
+            "answered=" + FlightAim.RoutesAnswered + " takenAsTheyStood=" + FlightAim.RoutesTakenAsTheyStood + " askedAgain=" + FlightAim.RoutesAskedAgain;
+
+        /// <summary>Frames on which the camera's screen-edge scrolling was set aside for an aim being shaped.</summary>
+        public static int AimEdgeScrollsHeld => FlightAim.EdgeScrollsHeld;
+
+        /// <summary>Aimed orders whose click, or whose height change on arrival, was ended by a newer height command.</summary>
+        public static int AimHeightSupersessions => FlightAim.HeightSupersessions;
+
+        /// <summary>Where the altitude readout was last drawn (x, y, width, height from the top left) and on which frame.</summary>
+        public static float[] ReadoutRect => FlightInput.LastDrawnRect;
+
+        public static int ReadoutFrame => FlightInput.LastDrawnFrame;
+
         /// <summary>Two-point segments ordered since load.</summary>
         public static int AimSegmentsIssued => FlightAim.SegmentsIssued;
 
@@ -355,6 +384,43 @@ namespace KingmakerFlight.Native
 
         /// <summary>Whether the preview's lines are drawn now.</summary>
         public static bool AimPreviewDrawn => FlightAim.PreviewDrawn;
+
+        /// <summary>
+        /// The preview as it is drawn (Sprint 06): the points of the route line on screen (0 out of combat, where the route
+        /// is found and flown but not drawn), the footprint's centre, the aerial endpoint, and whether it is drawn refused.
+        /// </summary>
+        public static int AimRouteLinePoints => FlightAim.PreviewRouteLinePoints;
+
+        public static float[] AimFootprint => Triple(FlightAim.PreviewFootprint);
+
+        public static float[] AimEndpoint => Triple(FlightAim.PreviewEndpoint);
+
+        public static bool AimDrawnRefused => FlightAim.PreviewDrawnRefused;
+
+        /// <summary>The committed order's confirmation marker: its aerial endpoint and footprint while shown (else null), how many were shown, and why the last was removed.</summary>
+        public static float[] AimOrderMarker => Triple(FlightAim.OrderMarkerEndpoint);
+
+        public static float[] AimOrderMarkerFootprint => Triple(FlightAim.OrderMarkerFootprint);
+
+        public static int AimOrderMarkersShown => FlightAim.OrderMarkersShown;
+
+        public static string AimLastOrderMarkerEnd => FlightAim.LastOrderMarkerEnd;
+
+        /// <summary>Whether any preview or confirmation object exists (none after a disable, an unload or an area unload).</summary>
+        public static bool AimPreviewObjectsExist => FlightAim.PreviewObjectsExist;
+
+        /// <summary>
+        /// The preview's and the confirmation's markers as their line renderers draw them now: five point counts
+        /// (footprint, vertical, ring, two diamonds; 0 when not drawn), then the footprint's centre, the endpoint ring's
+        /// centre and the vertical cue's two ends; null when the marker does not exist. And the route line's drawn points.
+        /// </summary>
+        public static float[] AimPreviewLive => FlightAim.PreviewLive;
+
+        public static float[] AimOrderMarkerLive => FlightAim.OrderMarkerLive;
+
+        public static float[] AimRouteLineLive => Flatten(FlightAim.RouteLineLive);
+
+        private static float[] Triple(Vector3? point) => point.HasValue ? new[] { point.Value.x, point.Value.y, point.Value.z } : null;
 
         /// <summary>The preview's route and the last committed move's route, as x,y,z triples.</summary>
         public static float[] AimPreviewRoute => Flatten(FlightAim.PreviewRoute);
@@ -448,6 +514,19 @@ namespace KingmakerFlight.Native
 
         /// <summary>Whether the flight panel is shown (diagnostics for native tests).</summary>
         public static bool PanelVisible => FlightPanel.Visible;
+
+        /// <summary>Whether the panel's objects exist in the scene at all, shown or hidden.</summary>
+        public static bool PanelBuilt => FlightPanel.Built;
+
+        /// <summary>
+        /// The diagnostic flight panel for mouse and keyboard (the mod manager's option; default off). Changing it shows or
+        /// hides the panel on the next frame and changes no flight; it is saved only from the mod manager's window.
+        /// </summary>
+        public static bool DiagnosticPanel
+        {
+            get => Main.Settings.DiagnosticPanel;
+            set => Main.SetDiagnosticPanel(value);
+        }
 
         /// <summary>The flight panel's text and buttons, top to bottom (diagnostics).</summary>
         public static string[] PanelLines => FlightPanel.Lines;
@@ -545,9 +624,15 @@ namespace KingmakerFlight.Native
         public static int CarrierStoresWithheld => Controller?.CarrierStoresWithheld ?? 0;
 
         public static string TrySetAltitude(UnitEntityData unit, float altitude) =>
-            Guarded(() => CheckSourcesThen() ?? (!Active ? "flight is disabled" : unit == null ? "no unit"
-                : CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude - (Controller.OwnedAltitude(unit.UniqueId) ?? altitude),
-                    () => Controller.TrySetAltitude(Find(unit), altitude), out float _)));
+            Guarded(() =>
+            {
+                string refusal = CheckSourcesThen() ?? (!Active ? "flight is disabled" : unit == null ? "no unit"
+                    : CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude - (Controller.OwnedAltitude(unit.UniqueId) ?? altitude),
+                        () => Controller.TrySetAltitude(Find(unit), altitude), out float _));
+                // Carried out or refused, as for the player's commands (Prepared).
+                if (unit != null) FlightAim.HeightInstructed(unit);
+                return refusal;
+            });
 
         /// <summary>True when the landing completed now; false if the unit was not airborne or the landing is pending.</summary>
         public static bool Land(UnitEntityData unit) => Guarded(() =>
@@ -572,7 +657,15 @@ namespace KingmakerFlight.Native
         /// <param name="plannedFrom">The owned altitude the order was planned at (null: on the ground). If the unit's
         /// altitude is different once the command is prepared (another command, a release, a lost source), the order is
         /// refused: it was decided for a situation that no longer holds.</param>
-        internal static ControlResult ExecuteTo(UnitEntityData unit, float? target, float? plannedFrom)
+        internal static ControlResult ExecuteTo(UnitEntityData unit, float? target, float? plannedFrom) => ExecuteTo(unit, target, plannedFrom, null);
+
+        /// <summary>
+        /// <see cref="ExecuteTo(UnitEntityData, float?, float?)"/> for the height change that completes an approved combined
+        /// order (<paramref name="reservation"/>, null for any other order): in turn-based combat it is settled against
+        /// the order's approval (<see cref="OrderReservation"/>), so the order as a whole costs what was shown and is not
+        /// refused for a few millimetres of the native walk's charge.
+        /// </summary>
+        internal static ControlResult ExecuteTo(UnitEntityData unit, float? target, float? plannedFrom, OrderReservation reservation)
         {
             string action = !target.HasValue ? "land" : plannedFrom.HasValue ? "altitude" : "takeoff";
             float? before = OwnedAltitude(unit);
@@ -587,9 +680,24 @@ namespace KingmakerFlight.Native
                 // or landing, never a takeoff on another source) is not carried out.
                 float? now = body == null ? null : controls.Controller.OwnedAltitude(body.Id);
                 if (!SameAltitude(now, plannedFrom)) return new ControlResult(action, sourceLost ? FlightController.SourceEndedDuring : PlanOutdated, now, plannedFrom, 0f, context.Mode);
-                return controls.ExecuteTo(body, target, context);
+                ControlResult result = ApprovedOrder.Arrive(controls, body, target, context, reservation, out OrderSettlement settlement);
+                if (settlement.Outcome != null)
+                {
+                    System.Globalization.CultureInfo plain = System.Globalization.CultureInfo.InvariantCulture;
+                    LastSettlement = "walked=" + settlement.WalkedMetres.ToString("0.0000", plain) + " route=" + reservation.RouteMetres.ToString("0.0000", plain)
+                        + " total=" + reservation.TotalMetres.ToString("0.0000", plain) + " pieces=" + reservation.RoutePieces + " bound=" + reservation.SettledUpToMetres.ToString("0.0000", plain)
+                        + " forgivenSeconds=" + settlement.ForgivenSeconds.ToString("0.00000", plain) + " outcome=" + settlement.Outcome;
+                    Settlements++;
+                }
+
+                return result;
             });
         }
+
+        /// <summary>Arrivals settled against their order's approval since load, and the last one (diagnostics for native tests).</summary>
+        public static int Settlements { get; private set; }
+
+        public static string LastSettlement { get; private set; }
 
         private static bool SameAltitude(float? a, float? b) => a.HasValue == b.HasValue && (!a.HasValue || a.Value == b.Value);
 
@@ -649,6 +757,10 @@ namespace KingmakerFlight.Native
                     if (!Active || !ReferenceEquals(controls, Controls)) return new ControlResult(action, "flight was disabled while the command was prepared", null);
                     ControlResult result = run(controls, unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), context);
                     if (!result.Accepted) LogNoSource(unit, result.Refusal);
+                    // A height command is the newest instruction about the character's height, carried out or refused
+                    // (Page Up at the ceiling is still "not lower"): an aimed order approved before it does not go on to
+                    // change the height (FlightAim ignores its own orders' legs).
+                    FlightAim.HeightInstructed(unit);
                     return result;
                 }
                 finally
@@ -761,10 +873,26 @@ namespace KingmakerFlight.Native
             return Execute(unit, parsed).ToString();
         }
 
+        /// <summary>
+        /// The flight keys' own handler for the current selection ("ascend", "descend" or "land"), without key delivery:
+        /// the command for every selected character and the message the key would show. Test use, reported as its own tier
+        /// (the keys themselves are window messages in the key scenarios). False for an unknown command or outside ordinary play.
+        /// </summary>
+        public static bool KeyCommand(string command)
+        {
+            FlightCommand? parsed = Parse(command);
+            if (!parsed.HasValue || !Active || !FlightInput.InOrdinaryPlay()) return false;
+            FlightInput.Issue(parsed.Value);
+            return true;
+        }
+
         /// <summary>Key commands handled since load, and the readout's latest lines (diagnostics for native tests).</summary>
         public static int HandledKeys => FlightInput.HandledKeys;
 
         public static string[] ReadoutLines() => FlightInput.LastDrawnLines;
+
+        /// <summary>The left edge the readout was last drawn at, in screen pixels (diagnostics for native tests).</summary>
+        public static float ReadoutLeft => FlightInput.LastDrawnLeft;
 
         /// <summary>
         /// The build's combat outcome: in the game's native turn-based combat (the supported combat mode) flyers stay
@@ -875,7 +1003,8 @@ namespace KingmakerFlight.Native
             try
             {
                 LastAreaUnload = "frame=" + Time.frameCount + " " + before + "aim=" + (FlightAim.Current != null) + " legs=" + FlightAim.LegCount + " unfinishedMoves=" + FlightAim.UnfinishedMoves
-                    + " capturing=" + FlightAim.Capturing + " segments=" + FlightAim.SegmentsIssued + " releasesPending=" + pending;
+                    + " capturing=" + FlightAim.Capturing + " segments=" + FlightAim.SegmentsIssued + " releasesPending=" + pending
+                    + " previewObjects=" + FlightAim.PreviewObjectsExist + " orderMarker=" + FlightAim.OrderMarkerEndpoint.HasValue;
             }
             catch (Exception exception)
             {
@@ -975,9 +1104,9 @@ namespace KingmakerFlight.Native
             private void OnGUI()
             {
                 if (!Active) return;
-                // The keyboard readout names keys; in the game's gamepad mode the panel, with its gamepad hints, replaces
-                // it (run 20261208T050233Z showed both), but Flight's messages (an attack refused for height, whoever is
-                // selected) are still drawn (Pro S04-10-F2).
+                // The keyboard readout names keys; in the game's gamepad mode it shows instead the one line that says how
+                // to open flight mode (while the mode is closed; open, the panel carries the gamepad hints), and Flight's
+                // messages (an attack refused for height, whoever is selected) are still drawn (Pro S04-10-F2).
                 try { FlightInput.Draw(keyHints: !GamepadFlightInput.Available); }
                 catch (Exception exception) { Main.Log("Flight readout failed: " + exception.Message); }
                 try { WingsActionBar.Draw(); }

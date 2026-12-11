@@ -101,6 +101,50 @@ namespace KingmakerFlight.Core
         }
     }
 
+    /// <summary>
+    /// What an order was charged, with the readings it was decided on: the unit's speed and its movement left before the
+    /// charge, both read once when the order was decided, and the seconds then spent. Distances told to the player are
+    /// computed from these, so they are the order's own cost whatever happens to the unit's speed afterwards.
+    /// </summary>
+    public struct MovementReceipt
+    {
+        public MovementReceipt(float speedMetresPerSecond, float remainingSecondsBefore, float spentSeconds, float dueSeconds = 0f)
+        {
+            SpeedMetresPerSecond = speedMetresPerSecond;
+            RemainingSecondsBefore = remainingSecondsBefore;
+            SpentSeconds = spentSeconds;
+            DueSeconds = dueSeconds;
+        }
+
+        /// <summary>
+        /// A charge decided but not yet made (seconds): a landing still finishing is charged when it completes, if that
+        /// is still on the turn that ordered it. 0 once charged, and for every other order.
+        /// </summary>
+        public float DueSeconds { get; }
+
+        public bool Due => DueSeconds > 0f && SpeedMetresPerSecond > 0f;
+
+        public float DueMetres => Due ? DueSeconds * SpeedMetresPerSecond : 0f;
+
+        public float SpeedMetresPerSecond { get; }
+
+        public float RemainingSecondsBefore { get; }
+
+        public float SpentSeconds { get; }
+
+        /// <summary>Something was charged (turn-based combat, on the unit's own turn).</summary>
+        public bool Charged => SpentSeconds > 0f && SpeedMetresPerSecond > 0f;
+
+        public float SpentMetres => Charged ? SpentSeconds * SpeedMetresPerSecond : 0f;
+
+        /// <summary>The movement left after the charge, in metres at the speed the order was decided at.</summary>
+        public float RemainingMetres => Charged ? Math.Max(0f, RemainingSecondsBefore - SpentSeconds) * SpeedMetresPerSecond : 0f;
+
+        /// <summary>The same order with part of its charge waived (an approved order's settlement): spent and "before" both less by it.</summary>
+        public MovementReceipt Less(float waivedSeconds) =>
+            new MovementReceipt(SpeedMetresPerSecond, RemainingSecondsBefore - waivedSeconds, Math.Max(0f, SpentSeconds - waivedSeconds), DueSeconds);
+    }
+
     /// <summary>The combat situation a discretionary altitude change happens in, read from one native signal.</summary>
     public enum CombatMode
     {
@@ -163,20 +207,34 @@ namespace KingmakerFlight.Core
         /// Carries out an altitude change under the rule above. <paramref name="spent"/> is the movement charged, in seconds:
         /// non-zero only for a change carried out in turn-based combat.
         /// </summary>
-        public static string Apply(CombatMode mode, IMovementBudget budget, string unitId, float metres, Func<string> change, out float spent)
+        public static string Apply(CombatMode mode, IMovementBudget budget, string unitId, float metres, Func<string> change, out float spent) =>
+            Apply(mode, budget, unitId, metres, change, out spent, out MovementReceipt _);
+
+        /// <summary>
+        /// <see cref="Apply(CombatMode, IMovementBudget, string, float, Func{string}, out float)"/> with its receipt: the
+        /// speed and the movement left as they were read to decide the change, and what was charged. Whatever is told to
+        /// the player about the cost comes from this receipt, never from a later reading of the unit (owner review of
+        /// Sprint 06: the change itself, or what follows it, may alter the speed).
+        /// </summary>
+        public static string Apply(CombatMode mode, IMovementBudget budget, string unitId, float metres, Func<string> change, out float spent, out MovementReceipt receipt)
         {
             spent = 0f;
+            receipt = default(MovementReceipt);
             string refusal = TurnRefusal(mode, budget, unitId);
             if (refusal != null) return refusal;
             // In turn-based combat the cost is decided once, from one reading of the speed and the movement left, and that
             // approved cost is what is spent (Codex round 2: a speed changed by the change itself must not alter the charge).
             float cost = 0f;
+            float decidedSpeed = 0f, decidedRemaining = 0f;
             if (mode == CombatMode.TurnBased)
             {
                 float speed = budget.SpeedMetresPerSecond(unitId);
-                refusal = Affordability(metres, speed, budget.RemainingSeconds(unitId));
+                float remaining = budget.RemainingSeconds(unitId);
+                refusal = Affordability(metres, speed, remaining);
                 if (refusal != null) return refusal;
                 cost = CostSeconds(metres, speed);
+                decidedSpeed = speed;
+                decidedRemaining = remaining;
             }
 
             string result = change();
@@ -184,6 +242,7 @@ namespace KingmakerFlight.Core
             {
                 spent = cost;
                 budget.Spend(unitId, spent);
+                receipt = new MovementReceipt(decidedSpeed, decidedRemaining, spent);
             }
 
             return result;

@@ -6,6 +6,16 @@ namespace KingmakerFlight.Tests
 {
     public static class FlightPlanTests
     {
+        public static void TheShippedConfigurationTakesOffToTheMinimumHover()
+        {
+            // The product's Main passes exactly these to its controller, controls and panel plan (review of S06-B: the
+            // tests built their own limits and takeoff height, so a product put back to 3 m would have passed them).
+            Assert.Equal(0.5f, FlightDefaults.Limits.Minimum, "the minimum airborne height is not lowered");
+            Assert.Equal(9f, FlightDefaults.Limits.Maximum, "the maximum is unchanged");
+            Assert.Equal(FlightDefaults.Limits.Minimum, FlightDefaults.TakeoffAltitude, "the takeoff height is the minimum itself");
+            Assert.Equal(1f, FlightDefaults.Step, "the altitude step is unchanged");
+        }
+
         private const string Wings = "BuffWingsDraconicRed";
 
         private static FlightControls NewControls() => new FlightControls(new FlightController(new AltitudeLimits(0.5f, 9f)), 3f, 1f);
@@ -274,6 +284,10 @@ namespace KingmakerFlight.Tests
             Assert.Near(2f, taken.NativeHeight, "the other writer's height is left as it is");
             Assert.Equal(1, charged.Spent.Count, "the restore took effect on this turn and was paid");
             Assert.Near(1f, yielded.SpentSeconds, "the movement already spent is reported as spent");
+            // And said: the receipt goes with whatever was charged, also when the order did not end as a landing.
+            Assert.True(restored.Receipt.Charged && yielded.Receipt.Charged, "both outcomes carry the receipt of what was charged");
+            Assert.Near(3f, yielded.Receipt.SpentMetres, "3 m of descent, at the speed it was decided on");
+            Assert.True(FlightPanelText.KeyMessage(yielded).Contains("(9.8 ft of movement spent; "), "the key's message says so: " + FlightPanelText.KeyMessage(yielded));
         }
 
         public static void ALandingTurnedIntoAQueuedFreeReleaseIsReportedAsThatRelease()
@@ -497,13 +511,16 @@ namespace KingmakerFlight.Tests
             Assert.True(!plan.Lower(), "nothing lower than the ground");
             Assert.True(plan.Raise(), "first raise plans the takeoff");
             Assert.Equal((float?)3f, plan.Target, "takeoff altitude planned");
+            Assert.True(plan.Cancel() && !plan.Pending, "cancelled");
+            Assert.True(!plan.Cancel(), "nothing left to cancel");
+
+            plan.Follow("valerie", 3f);
             for (int i = 0; i < 10; i++) plan.Raise();
             Assert.Equal((float?)9f, plan.Target, "raised to the maximum");
             Assert.True(!plan.Raise(), "no change at the maximum");
             for (int i = 0; i < 12; i++) plan.Lower();
             Assert.Equal((float?)0.5f, plan.Target, "lowered to the minimum, not the ground");
-            Assert.True(plan.Cancel() && !plan.Pending, "cancelled");
-            Assert.True(!plan.Cancel(), "nothing left to cancel");
+            Assert.True(plan.Cancel() && !plan.Pending, "cancelled again");
 
             plan.Follow("valerie", 4f);
             Assert.True(!plan.Pending, "a new altitude starts without a plan");
@@ -512,6 +529,28 @@ namespace KingmakerFlight.Tests
             Assert.True(plan.Lower() && !plan.Pending, "back to the held altitude is no plan");
             plan.Lower();
             Assert.Equal((float?)3f, plan.Target, "one step below");
+        }
+
+        public static void ThePlansFirstRaiseFromTheGroundIsTheMinimumHeightAndTheNextOneStepAbove()
+        {
+            // The product's own configuration (charter 1.2): the takeoff height is the limits' minimum itself.
+            var plan = new FlightPlan(FlightDefaults.Limits, FlightDefaults.TakeoffAltitude, FlightDefaults.Step);
+            plan.Follow("valerie", null);
+            Assert.True(plan.Raise(), "the first raise plans the takeoff");
+            Assert.Equal((float?)0.5f, plan.Target, "the takeoff is planned at the minimum airborne height");
+            // Review of S06-B: Take off, Higher, Confirm (or D-pad up twice, A) took off straight to 1.5 m.
+            Assert.True(!plan.Raise(), "a second raise before confirming changes nothing");
+            Assert.Equal((float?)0.5f, plan.Target, "a takeoff is never planned above the takeoff height");
+            for (int i = 0; i < 10; i++) plan.Raise();
+            Assert.Equal((float?)0.5f, plan.Target, "however often it is raised from the ground");
+            Assert.True(!plan.Lower() && plan.Target == 0.5f, "nothing lower than the takeoff height can be planned from the ground");
+
+            // After that takeoff: the panel follows the unit at 0.5 m.
+            plan.Follow("valerie", 0.5f);
+            Assert.True(!plan.Pending, "the confirmed takeoff leaves no plan");
+            Assert.True(!plan.Lower() && !plan.Pending, "at the minimum there is nothing lower to plan (landing is its own order)");
+            plan.Raise();
+            Assert.Equal((float?)1.5f, plan.Target, "the next raise is the ordinary one-metre step");
         }
 
         public static void ThePlanIsDiscardedWhenTheUnitOrItsAltitudeChanges()

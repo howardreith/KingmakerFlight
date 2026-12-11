@@ -8,19 +8,29 @@ namespace KingmakerFlight
     /// <summary>Unity Mod Manager entry point. Owns the flight controller's lifetime and every release path.</summary>
     public static class Main
     {
-        // Prototype bounds for Sprint 1 (metres above the reference surface); not a rules decision.
-        internal static readonly AltitudeLimits Limits = new AltitudeLimits(0.5f, 9f);
+        // The shipped configuration (FlightDefaults, in Core, where the offline tests pin it).
+        internal static AltitudeLimits Limits => FlightDefaults.Limits;
 
-        // Sprint 1 controls: PageUp takes off to TakeoffAltitude, then each PageUp/PageDown changes altitude by Step.
-        internal const float TakeoffAltitude = 3f;
-        internal const float Step = 1f;
+        internal static float TakeoffAltitude => FlightDefaults.TakeoffAltitude;
+
+        internal const float Step = FlightDefaults.Step;
 
         private static UnityModManager.ModEntry entry;
         private static AreaWatcher areaWatcher;
 
+        /// <summary>The saved options (defaults when none were saved or they could not be read).</summary>
+        internal static FlightSettings Settings { get; private set; } = new FlightSettings();
+
         public static bool Load(UnityModManager.ModEntry modEntry)
         {
             entry = modEntry;
+            try { Settings = UnityModManager.ModSettings.Load<FlightSettings>(modEntry) ?? new FlightSettings(); }
+            catch (System.Exception exception)
+            {
+                Settings = new FlightSettings();
+                Log("The saved options could not be read; defaults are used: " + exception.Message);
+            }
+
             // First, before gameplay compiles any caller of the carrier's setter (see CarrierWriteHook).
             CarrierWriteHook.Install(modEntry.Info.Id);
             Log("Carrier write hook: " + CarrierWriteHook.Status + ".");
@@ -34,11 +44,38 @@ namespace KingmakerFlight
             Log("Flight aim: " + FlightAim.Status + ".");
             modEntry.OnToggle = OnToggle;
             modEntry.OnUnload = OnUnload;
+            modEntry.OnGUI = OnGUI;
+            modEntry.OnSaveGUI = OnSaveGUI;
             Enable(); // UMM also calls OnToggle(true) for an enabled mod; Enable is idempotent.
             return true;
         }
 
         internal static void Log(string message) => entry?.Logger.Log(message);
+
+        // The mod manager's options for Flight: routine flight never needs this window.
+        private static void OnGUI(UnityModManager.ModEntry modEntry)
+        {
+            bool shown = UnityEngine.GUILayout.Toggle(Settings.DiagnosticPanel, " " + PanelDisplay.DiagnosticLabel);
+            if (shown == Settings.DiagnosticPanel) return;
+            SetDiagnosticPanel(shown);
+            Log("Diagnostic flight panel " + (shown ? "shown" : "hidden") + " (mod manager option).");
+        }
+
+        /// <summary>
+        /// Switches the diagnostic panel option. Switched off, the panel is hidden in this same call (its plan dropped, a
+        /// held press disowned), not at the next frame's refresh: nothing of it can act in between.
+        /// </summary>
+        internal static void SetDiagnosticPanel(bool shown)
+        {
+            Settings.DiagnosticPanel = shown;
+            if (!shown && !PanelDisplay.Shown(GamepadFlightInput.Mode.IsOpen, false)) FlightPanel.Hide();
+        }
+
+        private static void OnSaveGUI(UnityModManager.ModEntry modEntry)
+        {
+            try { Settings.Save(modEntry); }
+            catch (System.Exception exception) { Log("The options could not be saved: " + exception.Message); }
+        }
 
         private static bool OnToggle(UnityModManager.ModEntry modEntry, bool enabled)
         {
@@ -93,7 +130,7 @@ namespace KingmakerFlight
                 EventBus.Subscribe(areaWatcher);
             }
 
-            Log("Flight enabled; altitude " + Limits.Minimum + "-" + Limits.Maximum + " m; the Wings icon takes off and lands; hold Shift to aim a move and height; PageUp take off/climb, PageDown descend, End land (out of combat).");
+            Log("Flight enabled; altitude " + Limits.Minimum + "-" + Limits.Maximum + " m; takeoff to " + TakeoffAltitude + " m; the Wings icon takes off and lands; hold Ctrl to aim a move and height; PageUp take off/climb, PageDown descend, End land (out of combat).");
         }
 
         private static void Disable(ReleaseReason reason)

@@ -49,11 +49,14 @@ namespace KingmakerFlight.RuntimeHarness
             CommandOutcome takeoff = Outcome(a, "ascend", record, "takeoff");
             StartInjector();
             yield return Seconds(2.5f);
-            var setup = new JObject { ["aimReady"] = product.AimReady, ["takeoff"] = record["takeoff"], ["measuredAt3"] = ReachedStep(a, 3f) };
+            // Both transitions were built from 3.0 m: once the controls' takeoff is measured at 0.5 m, A is brought there by
+            // an explicit altitude (free out of combat).
+            var setup = new JObject { ["aimReady"] = product.AimReady, ["takeoff"] = record["takeoff"] };
+            yield return ClimbToStageAltitude(a, setup);
             setup["expectedGraph"] = ExpectedGraph(setup);
             record["setup"] = setup;
             Check("transition setup: the mouse aim is installed and A is airborne at 3.0 m on its Wings, on the stack the launcher staged",
-                product.AimReady && takeoff != null && takeoff.Accepted && (bool)setup["measuredAt3"] && (string)setup["expectedGraph"] != null, setup);
+                product.AimReady && takeoff != null && takeoff.Accepted && ClimbedToStageAltitude(setup) && (string)setup["expectedGraph"] != null, setup);
             if (!(bool)setup["measuredAt3"]) yield break;
 
             // A stands before a natural gap whose route to the far side has several points.
@@ -92,7 +95,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return ReleaseAim();
             for (float w = 0f; w < 8f && (a.Position - start).To2D().magnitude < 1f; w += 0.02f) yield return Seconds(0.02f);
             unload["movedBeforeUnload"] = (a.Position - start).To2D().magnitude;
-            // A preview for another point while the order runs (Shift pressed again; no waiting for its route, so the first
+            // A preview for another point while the order runs (Ctrl pressed again; no waiting for its route, so the first
             // segment is still being flown when the area is left).
             AimInjector.Ground = GroundOf(a) + (home.Value - GroundOf(a)).normalized * 3f;
             AimInjector.Modifier = true;
@@ -101,6 +104,8 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 ["aimActive"] = product.AimActive, ["previewDrawn"] = product.AimPreviewDrawn, ["capturing"] = product.AimCapturing, ["legPending"] = product.AimDescentPending,
                 ["moveState"] = product.AimLastMoveState, ["ownedHeight"] = product.OwnedAltitude(a), ["area"] = Game.Instance.CurrentlyLoadedArea?.name,
+                // Sprint 06: what is drawn before the unload (the order's confirmation marker and the new preview).
+                ["orderMarkerShown"] = product.AimOrderMarker != null, ["previewObjectsExist"] = product.AimPreviewObjectsExist,
             };
             int segments = product.AimSegmentsIssued, unloads = product.AreaUnloadsHandled, flightMoves = MoveOrderCounter.Count;
             long eventsBefore = product.EventsRecorded;
@@ -137,6 +142,10 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 ["aimActive"] = product.AimActive, ["previewDrawn"] = product.AimPreviewDrawn, ["capturing"] = product.AimCapturing, ["legPending"] = product.AimDescentPending,
                 ["moveState"] = product.AimLastMoveState, ["segmentsSince"] = product.AimSegmentsIssued - segmentsAtUnload,
+                ["orderMarkerShown"] = product.AimOrderMarker != null, ["previewObjectsExist"] = product.AimPreviewObjectsExist,
+                // Looked up in the scene itself, not through the product (review of S06-C: a hierarchy hidden and forgotten
+                // but not destroyed would outlive the area unseen by the product's own flag).
+                ["previewObjectInScene"] = GameObject.Find("KingmakerFlight.AimPreview") != null,
             };
             bool loaded = false;
             var states = new JArray();
@@ -165,6 +174,11 @@ namespace KingmakerFlight.RuntimeHarness
                 && !(bool)next["aimActive"] && !(bool)next["previewDrawn"] && !(bool)next["legPending"] && (int)next["segmentsSince"] == 0
                 && loaded && (float)after["moved"] < 0.1f && !(bool)after["moving"] && (float?)after["ownedHeight"] == null && (float?)after["ownedHeightOnArrival"] == null
                 && !(bool)after["aimActive"] && !(bool)after["capturing"] && !(bool)after["legPending"] && (int)after["segmentsSinceTheUnload"] == 0 && (int)after["moveOrdersSinceArrival"] == 0, unload);
+            // Sprint 06: the preview's and the confirmation marker's objects outlive a scene (they are Flight's own, not the
+            // area's), so the unload itself must destroy them, not a later frame.
+            Check("transition: the area unloading removed the order's confirmation marker and destroyed every preview object (shown before the unload; gone inside the unload by the product's own reading there, and no such object in the scene on the harness's next look)",
+                (bool)before["orderMarkerShown"] && (bool)before["previewObjectsExist"] && inside.Contains(" previewObjects=False") && inside.Contains(" orderMarker=False")
+                && !(bool)next["orderMarkerShown"] && !(bool)next["previewObjectsExist"] && !(bool)next["previewObjectInScene"], unload);
             if (!loaded) yield break;
 
             // The forced landing: real-time combat starting on the way.
@@ -182,8 +196,9 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             CommandOutcome again = Outcome(a, "ascend", combat, "takeoff");
             yield return Seconds(2.5f);
-            combat["measuredAt3"] = ReachedStep(a, 3f);
-            if (again == null || !again.Accepted || !(bool)combat["measuredAt3"])
+            // As at the start: the takeoff measured at 0.5 m, then the explicit altitude to 3.0 m this stage was built from.
+            yield return ClimbToStageAltitude(a, combat);
+            if (again == null || !again.Accepted || !ClimbedToStageAltitude(combat))
             {
                 Check(combatName, false, combat);
                 yield break;

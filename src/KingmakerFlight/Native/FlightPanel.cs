@@ -11,8 +11,12 @@ using UnityEngine.UI;
 namespace KingmakerFlight.Native
 {
     /// <summary>
-    /// The flight panel: the gameplay UI for one selected character that can fly. It appears when a selected party
-    /// character has active Wings or is flying, says so, and offers the whole flight order:
+    /// The flight panel: gamepad flight mode's overlay, shown only while that mode is open, and a diagnostic option (off
+    /// by default) whatever the input (<see cref="PanelDisplay"/>). Ordinary mouse-and-keyboard play has no panel, and
+    /// neither has controller play with flight mode closed: the panel is not built until an open flight mode or the
+    /// diagnostic option first asks for it, and once hidden it is inactive (its objects stay in the scene, deactivated,
+    /// until Flight unloads). Where it is shown, it is for the selected party character that has active Wings or is
+    /// flying, says so, and offers the whole flight order:
     /// <list type="bullet">
     /// <item>Higher and Lower choose a height (from the ground, Higher plans the takeoff);</item>
     /// <item>the panel shows what confirming would do and what it costs (free out of combat; movement on the character's
@@ -50,6 +54,9 @@ namespace KingmakerFlight.Native
         private static UnitEntityData unit;
         private static bool failed;
 
+        /// <summary>Whether the plan was last followed in the game's gamepad mode (a change of mode discards it).</summary>
+        private static bool plannedInGamepadMode;
+
         /// <summary>The owned altitude the panel last showed (null: on the ground); a click acts only on that.</summary>
         private static float? shownAltitude;
         private static readonly Dictionary<string, Button> Buttons = new Dictionary<string, Button>();
@@ -74,10 +81,48 @@ namespace KingmakerFlight.Native
         /// <summary>The character the panel shows (null when hidden).</summary>
         internal static UnitEntityData Unit => Visible ? unit : null;
 
+        /// <summary>
+        /// The character a flight panel would be for now, shown or not: the selected party character that is flying or has
+        /// active Wings, in ordinary play (null otherwise, and once the panel has failed). Gamepad flight mode opens for
+        /// this character without the panel being visible first (owner review of Sprint 06).
+        /// </summary>
+        internal static UnitEntityData Candidate =>
+            !failed && FlightApi.Controls != null && Game.Instance?.Player != null && FlightInput.InOrdinaryPlay() ? Choose() : null;
+
+        /// <summary>The full panel is asked for: gamepad flight mode is open, or the diagnostic option is on.</summary>
+        private static bool Offered => PanelDisplay.Shown(GamepadFlightInput.Mode.IsOpen, Main.Settings.DiagnosticPanel);
+
+        /// <summary>Gamepad flight mode opened: the panel is shown in this same call, not at the next frame's refresh.</summary>
+        internal static void ShowNow()
+        {
+            try { Refresh(); }
+            catch (Exception exception) { Fail(exception); }
+        }
+
+        /// <summary>
+        /// Gamepad flight mode closed (by the player or forced): in this same call the panel is hidden and its plan
+        /// dropped. With the diagnostic option on the panel stays, but the plan made in flight mode goes all the same (and
+        /// a held press is disowned): no close leaves a plan that a later open could act on.
+        /// </summary>
+        internal static void ModeClosed()
+        {
+            if (!Main.Settings.DiagnosticPanel)
+            {
+                Hide();
+                return;
+            }
+
+            plan?.Cancel();
+            foreach (HeldPress press in Presses.Values) press.View = null;
+        }
+
         /// <summary>The planned altitude, or null when nothing is planned.</summary>
         internal static float? PlannedAltitude => plan?.Target;
 
         internal static bool Visible => root != null && root.activeSelf;
+
+        /// <summary>Whether the panel's objects exist at all (never in a session that only played with mouse and keyboard).</summary>
+        internal static bool Built => root != null;
 
         /// <summary>The panel last showed its character flying.</summary>
         internal static bool ShownAirborne => Visible && shownAltitude.HasValue;
@@ -107,7 +152,9 @@ namespace KingmakerFlight.Native
         {
             if (failed) return;
             FlightControls controls = FlightApi.Controls;
-            UnitEntityData shown = controls != null && Game.Instance?.Player != null && FlightInput.InOrdinaryPlay() ? Choose() : null;
+            // Only while gamepad flight mode is open, or with the diagnostic option (PanelDisplay): otherwise hidden, it
+            // keeps no plan and no held press, and its buttons take no pointer.
+            UnitEntityData shown = controls != null && Game.Instance?.Player != null && FlightInput.InOrdinaryPlay() && Offered ? Choose() : null;
             if (shown == null)
             {
                 Hide();
@@ -119,6 +166,16 @@ namespace KingmakerFlight.Native
                 plan = new FlightPlan(controls.Controller.Limits, controls.TakeoffAltitude, controls.Step);
             unit = shown;
             float? owned = FlightApi.OwnedAltitude(shown);
+            // A plan belongs to the input it was made with: a height planned on the controller is not left for a mouse
+            // click on the diagnostic panel (or the reverse) when the game changes between its gamepad and mouse modes.
+            bool gamepad = GamepadFlightInput.Available;
+            if (gamepad != plannedInGamepadMode)
+            {
+                plannedInGamepadMode = gamepad;
+                plan.Cancel();
+                foreach (HeldPress press in Presses.Values) press.View = null;
+            }
+
             plan.Follow(shown.UniqueId, owned);
             Build();
             Vector2 position = GamepadFlightInput.Available ? GamepadPosition : MousePosition;
@@ -149,7 +206,9 @@ namespace KingmakerFlight.Native
                 ? "Flying at " + FlightPanelText.Height(owned) + " (" + FlightPanelText.Feet(owned.Value) + ")." + movement
                 : SourceName() + ": can fly." + movement;
 
-            raiseLabel.text = owned.HasValue || plan.Pending ? "Higher +" + plan.Step.ToString("0.#") + " m" : "Take off";
+            // On the ground the button is the takeoff and stays so with the takeoff planned: a takeoff is never planned
+            // above the takeoff height (FlightPlan.Raise), so there is nothing "higher" to offer until the character flies.
+            raiseLabel.text = owned.HasValue ? "Higher +" + plan.Step.ToString("0.#") + " m" : "Take off";
             lower.interactable = owned.HasValue || plan.Pending;
             if (plan.Pending)
             {
@@ -239,6 +298,9 @@ namespace KingmakerFlight.Native
         private static string Stale()
         {
             if (FlightApi.Controls == null || plan == null || !FlightInput.InOrdinaryPlay()) return "flight orders are not available now";
+            // A click that reaches a button after the panel stopped being offered (the option switched off, or gamepad
+            // flight mode closed, before the next refresh hid it) acts on nothing.
+            if (!Offered) return "the flight panel is not shown now";
             if (!ReferenceEquals(Choose(), unit)) return "the selection changed; check the panel again";
             // Against what the panel showed, not only against the plan: with nothing planned, Land must not act from an
             // altitude the player has not seen (Codex round 2).
@@ -338,6 +400,9 @@ namespace KingmakerFlight.Native
             if (failed) return;
             failed = true;
             Main.Log("Flight panel failed and is hidden; the flight keys still work: " + exception);
+            // An open flight mode has nothing to show any more: it closes with the panel, not at the next poll.
+            try { GamepadFlightInput.Close("the panel failed", finishRelease: true); }
+            catch (Exception closing) { Main.Log("Gamepad flight mode could not close: " + closing.Message); }
             Hide();
         }
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Kingmaker;
 using Kingmaker.Assets.Console.GamepadInput;
 using Kingmaker.Blueprints.Console;
+using Kingmaker.EntitySystem.Entities;
 using KingmakerFlight.Core;
 
 namespace KingmakerFlight.Native
@@ -106,6 +107,27 @@ namespace KingmakerFlight.Native
         internal static string Hint(bool planPending, bool airborne) =>
             Available ? GamepadHints.Line(Style, OpenName(Style), Mode.IsOpen, planPending, airborne) : null;
 
+        /// <summary>
+        /// The readout's line while flight mode is closed in the game's gamepad mode (owner review of Sprint 06: the
+        /// closed state's discoverability is this one line, never the panel): who the mode would open for and the gesture
+        /// that opens it. Null when the gesture would do nothing now (not gamepad play, a game window has the input, the
+        /// open button's release is still Flight's, nobody selected can fly), while the mode is open, and when the
+        /// diagnostic panel is shown (its own hint line says the same).
+        /// </summary>
+        internal static string ClosedHint()
+        {
+            try
+            {
+                if (!Available || Mode.IsOpen || FlightPanel.Visible || !OrdinaryPlay()) return null;
+                UnitEntityData candidate = FlightPanel.Candidate;
+                return candidate == null ? null : GamepadHints.Closed(OpenName(Style), candidate.CharacterName, FlightApi.OwnedAltitude(candidate));
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
         /// <summary>Reads the buttons once per frame (after the panel's refresh).</summary>
         internal static void Poll()
         {
@@ -117,10 +139,13 @@ namespace KingmakerFlight.Native
                 return;
             }
 
-            if (!FlightPanel.Visible && !releasePending)
+            // The selected character flight mode is, or would be, for: the mode needs no visible panel to open (owner
+            // review of Sprint 06); the panel is the open mode's overlay.
+            UnitEntityData candidate = FlightPanel.Candidate;
+            if (candidate == null && !releasePending)
             {
-                // A forced close (Pro S04-10-F1): the mode ends now, but a hold of the open button that is still down stays
-                // Flight's until it is released, so the game's release-only binding never receives it.
+                // A forced close (Pro S04-10-F1): the mode ends now (and its panel with it), but a hold of the open button
+                // that is still down stays Flight's until it is released, so the game's release-only binding never receives it.
                 Close("the panel went away", finishRelease: true);
                 return;
             }
@@ -176,15 +201,29 @@ namespace KingmakerFlight.Native
                 return;
             }
 
-            if (FlightPanel.Unit == null || FlightPanel.Unit.UniqueId != openedFor)
+            if (candidate == null || candidate.UniqueId != openedFor)
             {
                 // No command reaches the new character (the mode is closed); the open button's hold stays protected.
                 Close("the panel's character changed", finishRelease: true);
                 return;
             }
 
-            // While open, Flight's layer is current; anything else on top (a game window opened meanwhile) has the input.
-            if (!ReferenceEquals(GamePad.Instance.CurrentInputLayer, layer)) return;
+            if (!FlightPanel.Visible)
+            {
+                // An open mode whose panel is not shown (it could not be drawn) offers nothing: it closes.
+                Close("the panel could not be shown", finishRelease: true);
+                return;
+            }
+
+            // While open, Flight's layer is current. Anything else on top is a game window that opened meanwhile, whether
+            // or not the game left ordinary play for it: the input is the window's, so the mode closes, and its panel and
+            // plan go with it (review of the Sprint 06 corrections: the mode used to wait under the window, plan and all).
+            if (!ReferenceEquals(GamePad.Instance.CurrentInputLayer, layer))
+            {
+                Close("a game window took the input", finishRelease: true);
+                return;
+            }
+
             foreach (KeyValuePair<PadButton, RewiredActionType> button in ModeButtons)
             {
                 if (!player.GetButtonDown((int)button.Value)) continue;
@@ -199,9 +238,10 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static PanelAction Handle(PadButton button, string source)
         {
-            // The panel now shows another character (a new turn selected it, or the player did): the mode closes before
-            // the press can act on that character, and the press is the game's.
-            if (Mode.IsOpen && (FlightPanel.Unit == null || FlightPanel.Unit.UniqueId != openedFor))
+            // The panel would now be for another character (a new turn selected it, or the player did): the mode closes
+            // before the press can act on that character, and the press is the game's.
+            UnitEntityData candidate = FlightPanel.Candidate;
+            if (Mode.IsOpen && (candidate == null || candidate.UniqueId != openedFor))
             {
                 Close("the panel's character changed", finishRelease: true);
                 Handled.Add(source + ": " + button + " -> None (mode closed: the panel's character changed)");
@@ -209,14 +249,24 @@ namespace KingmakerFlight.Native
             }
 
             bool wasOpen = Mode.IsOpen;
-            PanelAction action = Mode.Press(button, FlightPanel.Visible, FlightPanel.PlannedAltitude.HasValue, FlightPanel.ShownAirborne);
+            PanelAction action = Mode.Press(button, candidate != null, FlightPanel.PlannedAltitude.HasValue, FlightPanel.ShownAirborne);
             switch (action)
             {
                 case PanelAction.OpenMode:
-                    Push();
+                    Push(candidate);
+                    // The full panel is the open mode's overlay: shown in the call that opened it. A mode whose panel
+                    // cannot be shown closes at once (the hold that opened it keeps its release).
+                    if (Mode.IsOpen)
+                    {
+                        FlightPanel.ShowNow();
+                        if (!FlightPanel.Visible) Close("the panel could not be shown", finishRelease: true);
+                    }
+
                     break;
                 case PanelAction.CloseMode:
-                    // Closed by the player: if the open button is still held, its release stays Flight's.
+                    // Closed by the player: the panel goes in this call; if the open button is still held, its release
+                    // stays Flight's.
+                    FlightPanel.ModeClosed();
                     if (OpenButtonHeld()) releasePending = true;
                     else Pop();
                     break;
@@ -267,6 +317,8 @@ namespace KingmakerFlight.Native
         {
             holdStarted = null; // a hold begun before a disable never opens after it (Codex gamepad round 3)
             bool wasOpen = Mode.Close();
+            // The panel is the open mode's overlay: it goes in the call that closes the mode, whatever happens to the layer.
+            if (wasOpen) FlightPanel.ModeClosed();
             if (finishRelease && (releasePending || wasOpen) && layer != null && OpenButtonHeld())
             {
                 releasePending = true;
@@ -294,12 +346,12 @@ namespace KingmakerFlight.Native
             catch (Exception) { return false; }
         }
 
-        private static void Push()
+        private static void Push(UnitEntityData candidate)
         {
             if (layer != null || pushed != null) return;
-            // The character is fixed before the push (Codex gamepad round 2, low): a hook in the push that changes the panel's
-            // character closes the mode instead of retargeting it.
-            string target = FlightPanel.Unit?.UniqueId;
+            // The character is fixed before the push (Codex gamepad round 2, low): a hook in the push that changes the
+            // selected flyer closes the mode instead of retargeting it.
+            string target = candidate?.UniqueId;
             bool failed = false;
             pushing = true;
             try
@@ -333,7 +385,7 @@ namespace KingmakerFlight.Native
             // the mode ends now. The hold that opened it is still down, so its release stays Flight's, as in every forced
             // close (Codex review of the rereview corrections: a plain close here undid a pending release a hook's refused
             // unload had set); without gamepad input the layer leaves at once.
-            if (!FlightApi.Active || !Mode.IsOpen || target == null || FlightPanel.Unit?.UniqueId != target)
+            if (!FlightApi.Active || !Mode.IsOpen || target == null || FlightPanel.Candidate?.UniqueId != target)
                 Close("the mode could not stay open after its push", finishRelease: true);
         }
 

@@ -15,12 +15,13 @@ namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
     /// S05-3 native scenario ("s05-aim", run as "s05-aim-open" in the qualified open area): choosing a destination and a
-    /// height with the mouse gesture. Input tier: injected gesture reads (the product's own per-frame read of Shift, the
+    /// height with the mouse gesture. Input tier: injected gesture reads (the product's own per-frame read of Ctrl, the
     /// pointer, the left button and Escape, replaced by the harness for each frame, with the world point under the pointer
-    /// given as the game's pointer would give it); no physical mouse. A (Red Draconic Wings) takes off through the controls.
+    /// given as the game's pointer would give it); no physical mouse. A (Red Draconic Wings) takes off through the controls
+    /// (to the minimum airborne height, 0.5 m) and is brought to 3.0 m by an explicit altitude, where every stage starts.
     /// Out of combat: a climb with a move (preview: the native route, the target height, free), committed by one click,
     /// arrives at the previewed point and height; a move with a descent; a vertical-only change above A's own ground point;
-    /// releasing Shift and pressing Escape discard the preview with nothing changed; a move interrupted after it starts skips
+    /// releasing Ctrl and pressing Escape discard the preview with nothing changed; a move interrupted after it starts skips
     /// its descent. Every commit issues exactly one native move order (Flight's own) and the game's pointer is held while
     /// aiming. In native turn-based combat on A's turn: a climb with a move the movement left does not cover is shown and
     /// refused before either leg; lowering it to an affordable plan and clicking spends the quoted movement once.
@@ -45,11 +46,14 @@ namespace KingmakerFlight.RuntimeHarness
             CommandOutcome takeoff = Outcome(a, "ascend", record, "takeoff");
             StartInjector();
             yield return Seconds(2.5f);
-            var setup = new JObject { ["aimReady"] = product.AimReady, ["aimStatus"] = product.AimStatus, ["takeoff"] = record["takeoff"], ["measuredAt3"] = ReachedStep(a, 3f) };
+            // Every stage of this scenario was built from 3.0 m: once the controls' takeoff is measured at 0.5 m, A is
+            // brought there by an explicit altitude (free out of combat).
+            var setup = new JObject { ["aimReady"] = product.AimReady, ["aimStatus"] = product.AimStatus, ["takeoff"] = record["takeoff"] };
+            yield return ClimbToStageAltitude(a, setup);
             setup["expectedGraph"] = ExpectedGraph(setup);
             record["setup"] = setup;
             Check("aim setup: the mouse aim is installed and A is airborne at 3.0 m on its Wings, on the stack the launcher staged",
-                product.AimReady && takeoff != null && takeoff.Accepted && (bool)setup["measuredAt3"] && (string)setup["expectedGraph"] != null, setup);
+                product.AimReady && takeoff != null && takeoff.Accepted && ClimbedToStageAltitude(setup) && (string)setup["expectedGraph"] != null, setup);
             if (!(bool)setup["measuredAt3"]) yield break;
 
             Vector3 forward = a.View.transform.forward;
@@ -67,7 +71,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["climbMove"] = climb;
             yield return AimTo(a, p1, 53f, climb);
             yield return Shot("a01-preview-climb-move");
-            Check("aim: Shift on a point 4 m ahead and the mouse raised 2 steps show the native route, a 5.0 m target and a free order",
+            Check("aim: Ctrl on a point 4 m ahead and the mouse raised 2 steps show the native route, a 5.0 m target and a free order",
                 (bool)climb["preview"]["active"] && (float?)climb["preview"]["target"] == 5f && ((float?)climb["preview"]["routeMetres"] ?? 0f) > 2.5f
                 && (string)climb["preview"]["sequence"] == "ClimbThenMove" && (bool)climb["preview"]["allowed"] && ((string)climb["preview"]["label"] ?? "").Contains("free out of combat"), climb);
             float[] previewRoute = product.AimPreviewRoute;
@@ -127,13 +131,13 @@ namespace KingmakerFlight.RuntimeHarness
             yield return CommitAim(a, here, 93f, vertical);
             yield return Seconds(2f);
             vertical["arrived"] = Arrival(a, here, 6f);
-            Check("aim: Shift on A's own ground point and the mouse raised 3 steps changed only the height, to 6.0 m",
+            Check("aim: Ctrl on A's own ground point and the mouse raised 3 steps changed only the height, to 6.0 m",
                 (string)vertical["preview"]["sequence"] == "VerticalOnly" && (bool)vertical["arrived"]["atPoint"] && (bool)vertical["arrived"]["atHeight"] && (int)vertical["moveOrders"] == 0, vertical);
             yield return AimTo(a, a.Position, -93f, vertical, "backPreview");
             yield return CommitAim(a, a.Position, -93f, vertical, "back");
             yield return Seconds(2f);
 
-            // 4. Cancel: releasing Shift, then Escape, discard the preview; nothing changes.
+            // 4. Cancel: releasing Ctrl, then Escape, discard the preview; nothing changes.
             var cancel = new JObject();
             record["cancel"] = cancel;
             long events = product.EventsRecorded;
@@ -152,7 +156,7 @@ namespace KingmakerFlight.RuntimeHarness
             cancel["ordersDuring"] = MoveOrderCounter.Count - orders;
             cancel["moved"] = (a.Position - before).To2D().magnitude;
             cancel["measuredAt3"] = ReachedStep(a, 3f);
-            Check("aim: releasing Shift and pressing Escape each discarded the preview; nothing moved, nothing was ordered, the height stayed 3.0 m",
+            Check("aim: releasing Ctrl and pressing Escape each discarded the preview; nothing moved, nothing was ordered, the height stayed 3.0 m",
                 (bool)cancel["releasePreview"]["active"] && (bool)cancel["escapePreview"]["active"]
                 && !(bool)cancel["afterRelease"] && !(bool)cancel["afterEscape"] && (long)cancel["eventsDuring"] == 0 && (int)cancel["ordersDuring"] == 0
                 && (float)cancel["moved"] < 0.05f && (bool)cancel["measuredAt3"], cancel);
@@ -382,7 +386,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         private GameObject aimInjector;
 
-        /// <summary>Shift down on the ground point, then the pointer moved by <paramref name="pixels"/>; the preview is recorded once the route is known.</summary>
+        /// <summary>Ctrl down on the ground point, then the pointer moved by <paramref name="pixels"/>; the preview is recorded once the route is known.</summary>
         private IEnumerator AimTo(UnitEntityData unit, Vector3 ground, float pixels, JObject into, string label = "preview", float startY = AimPointerY, bool pointAsGiven = false)
         {
             StartInjector();
@@ -407,14 +411,14 @@ namespace KingmakerFlight.RuntimeHarness
             };
         }
 
-        /// <summary>Releases Shift (the injector keeps supplying "no Shift").</summary>
+        /// <summary>Releases Ctrl (the injector keeps supplying "no Ctrl").</summary>
         private IEnumerator ReleaseAim(int frames = 3)
         {
             AimInjector.Modifier = false;
             yield return Frames(frames);
         }
 
-        /// <summary>The click while Shift is held, then Shift released; records move orders and whether the pointer was held.</summary>
+        /// <summary>The click while Ctrl is held, then Ctrl released; records move orders and whether the pointer was held.</summary>
         private IEnumerator CommitAim(UnitEntityData unit, Vector3 ground, float pixels, JObject into, string label = "commit")
         {
             int orders = MoveOrderCounter.Count;
@@ -480,11 +484,24 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Test setup: sets the turn's movement left (in metres) through the engine's own movement cooldown.</summary>
         private static void SetRemainingMetres(UnitEntityData unit, TurnController turn, float metres)
         {
+            // Through the unit's live turn when that is a turn of this unit: a turn object kept by a scenario can be one
+            // the game has already replaced, and a delta measured on it set the wrong budget (run 20261211T171410Z:
+            // "20 ft left" where 9 m had been asked for). A replacement is counted (TurnReplacements).
+            TurnController live = CurrentTurn;
+            if (live != null && live.Unit == unit && !ReferenceEquals(live, turn))
+            {
+                TurnReplacements++;
+                turn = live;
+            }
+
             float speed = Math.Max(0.01f, unit.CurrentSpeedMps);
             float delta = turn.GetRemainingTime() - metres / speed;
             unit.CombatState.Cooldown.MoveAction += delta;
             turn.ActionsStates.UpdateMoveDistance();
         }
+
+        /// <summary>How often a scenario's kept turn object had been replaced by the game when the budget was set.</summary>
+        private static int TurnReplacements;
 
         private static IEnumerator WaitArrived(UnitEntityData unit, Vector3 point, float timeout)
         {

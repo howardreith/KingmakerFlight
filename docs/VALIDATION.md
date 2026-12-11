@@ -161,11 +161,12 @@ identity, restoration) into the gate log.
   unload, the pending landing finished on the product's host, a second callback returned true and the product ended
   inactive with its host stopped, the unit grounded and released. The full two-callback unload in `s01a-elevation`
   remains its control.
-- **`s01b-controls` (PR B):** the player's controls on the selected flyer. PageUp (takeoff to 3 m, climb to 4 m),
-  PageDown (back to 3 m) and End (land) are window messages (`WM_KEYDOWN`/`WM_KEYUP` with the extended-key flag posted
-  to the game's own window; not operating-system input) under one per-press rule: a complete key-down/key-up pair to
-  the game's window and process, the foreground observed at dispatch (checked, and requested from the game's own
-  window only, before each press; a press is withheld without it), exactly one handling by the product's controls, and
+- **`s01b-controls` (PR B):** the player's controls on the selected flyer. PageUp (takeoff to 0.5 m, the minimum
+  airborne height; climb to 1.5 m), PageDown (back to 0.5 m) and End (land) are window messages
+  (`WM_KEYDOWN`/`WM_KEYUP` with the extended-key flag posted to the game's own window; not operating-system input)
+  under one per-press rule: a complete key-down/key-up pair to the game's window and process, the foreground observed
+  at dispatch (checked, and requested from the game's own window only, before each press; a press is withheld without
+  it), exactly one handling by the product's controls, and
   the expected state measured afterwards (each altitude step: carrier, entity above its surface, owned altitude, view
   on entity; End: carrier 0, entity on its surface, nothing owned). Once a press does not pass, no further key is sent
   and the sequence finishes through the API-driven control path (`FlightApi.Command`), labelled `api`. The route
@@ -176,11 +177,13 @@ identity, restoration) into the gate log.
   is decided after End: `pass` only when all four presses passed, `not_run` only when no key event was dispatched at
   all (every command then ran through the API, and the verdict refuses a `not_run` record with a step that did not),
   otherwise `fail` (a partial or mixed sequence, such as three passes and a withheld End, never passes); the verdict
-  re-checks the persisted per-press fields. Then the API path alone (ascend, descend), the altitude readout's drawn
-  line, a short native move order while airborne sampled on every frame (height above the ground under the entity
-  within 0.15 m of the carrier height, carrier unchanged, owned throughout, stopped near its target), descent to the
-  0.5 m minimum and the refusal below it, landing and a grounded move afterwards; stills `b01-before` ... `b05-landed`
-  are required. Combat restriction and non-party refusal are offline-tested only.
+  re-checks the persisted per-press fields. Then the API path alone (ascend to 1.5 m, descend to 0.5 m) and the
+  altitude readout's drawn line. The remaining stages keep the heights they were built at: the flyer is brought to 3 m
+  by an explicit altitude (measured at 0.5 m before and at 3 m after), then a short native move order while airborne
+  sampled on every frame (height above the ground under the entity within 0.15 m of the carrier height, carrier
+  unchanged, owned throughout, stopped near its target), descent to the 0.5 m minimum (3, 2, 1, then the last step cut
+  short) and the refusal below it, landing and a grounded move afterwards; stills `b01-before` ... `b05-landed` are
+  required. Combat restriction and non-party refusal are offline-tested only.
 - **S02 encounter scenarios** (Sprint 2, native turn-based combat). `s02-survey` is read-only: it records the
   loaded area and how open it is around the party, the turn-based setting, the party's weapons and speeds, and the
   identities of the candidate enemy and ground-hazard blueprints. `s02-reach` spawns a kobold melee warrior 1.2 m from
@@ -197,15 +200,185 @@ identity, restoration) into the gate log.
 
   `s02-movement` judges every altitude command by the product's structured outcome (accepted, altitudes before and
   after, movement charged) and by the engine's own debit of the turn's remaining movement.
-  - On the flyer's first turn: takeoff 0 to 3 m, climb 3 to 4 m and descend 4 to 3 m, each measured and charged its
-    metres. Then an unaffordable climb at 3 m is refused with nothing charged or changed.
-  - On another unit's turn, with the flyer airborne: a climb is refused with altitude and budget unchanged. Grease,
-    the pinned area blueprint, is spawned between the airborne flyer and the grounded ally: the ally must be inside and
-    the flyer excluded. Saving throws caused by the hazard are recorded but not required (membership is the claim).
-  - On the flyer's next turn: an ordinary landing is charged 3 m and leaves it grounded and released, and inside the
+  - On the flyer's first turn, still on the ground: with less than the takeoff's 0.5 m of movement left (a test-only
+    adjustment of the engine's budget field, undone in the same frame), the ordinary takeoff is refused atomically:
+    nothing charged, the turn's movement and the engine's move cooldown unchanged, the carrier 0, nothing owned and no
+    carrier write. Then takeoff 0 to 0.5 m (the minimum airborne height), climb 0.5 to 1.5 m and descend 1.5 to 0.5 m,
+    each measured and charged its metres. Then an unaffordable climb at 0.5 m is refused with nothing charged or
+    changed.
+  - On another unit's turn, with the flyer airborne at 0.5 m: a climb is refused with altitude and budget unchanged.
+    Grease, the pinned area blueprint, is spawned between the airborne flyer and the grounded ally: the ally must be
+    inside and the flyer excluded (membership follows Flight's airborne state, not the altitude). Saving throws caused
+    by the hazard are recorded but not required (membership is the claim).
+  - On the flyer's next turn: an ordinary landing is charged 0.5 m and leaves it grounded and released, and inside the
     hazard.
 
   The encounter (enemies, raised hit points, the turn-based setting, the hazard) is removed at teardown.
+- **Takeoff height in the earlier scenarios (Sprint 06).** The player's ordinary takeoff (the Wings icon, PageUp, the
+  panel's Take off, the gamepad's D-pad up) goes to the minimum airborne height, 0.5 m, and every scenario that takes
+  off that way asserts it there, with its cost: free out of combat, 0.5 m of movement in turn-based combat. Stages
+  that were built at 3 m keep their checks: once the takeoff is measured at 0.5 m, the flyer is brought to 3 m by an
+  explicit altitude through the product's public call (free out of combat, charged its 2.5 m on the flyer's own turn),
+  measured there and recorded (`s01b-controls` before its airborne move, `s04-ui-panel` and `s04-gamepad` after their
+  takeoff, `s05-toolbar` in its combat stage, `s05-aim` and `s05-transition` at setup). The source scenarios
+  (`s03-source-play`, `s05-source-stack`, `s05-source-diagnose`) need no more height and run at 0.5 m throughout.
+  Scenarios that take off with an explicit altitude (`s01a-*`, `s02-reach`, `s02-encounter`) are unchanged.
+- **`s06-takeoff` (Sprint 06, run as `s06-takeoff-open`):** the ordinary takeoff by the Wings icon and by the key
+  command, at 0.5 m and at its cost. (The panel's and the gamepad's takeoff are measured at 0.5 m out of combat in
+  `s04-ui-panel` and `s04-gamepad`; their grounded takeoff in turn-based combat is the same `FlightApi.ExecuteTo` order
+  and is covered offline only.) One flyer with the vanilla Red Wings (granted in the isolated copy, the developer override off) and its Wings
+  icon on the action bar; clicks and hovers are the UGUI events of `s05-toolbar`, and the key path is the controls' own
+  command (key delivery is `s01b-controls`).
+  - Out of combat: the icon's drawn hint offers a takeoff to 0.5 m, free; the click takes off to exactly 0.5 m (carrier,
+    entity above its surface, owned altitude); the next hint offers the landing from 0.5 m and the click lands. The key
+    command takes off to 0.5 m, climbs to 1.5 m, descends to 0.5 m, is refused below it and lands, each step judged by
+    the product's structured outcome (free, out of combat) and the measured state. With the Wings toggled off, the hint
+    offers the takeoff that turns them on, and one click turns them on and takes off to 0.5 m.
+  - In native turn-based combat on the flyer's own turn: the icon's hint shows the takeoff costing 0.5 m (1.6 ft) and the
+    click spends exactly that, by the turn's movement left and by the engine's move cooldown; the key command lands
+    and takes off again, each charged 0.5 m by the product's outcome and by the engine's same-frame debit; the icon's
+    hint shows the landing's 0.5 m and the click spends it.
+  - On the same turn, grounded, with 0.25 m of movement left: the icon's hint shows the takeoff refused, and the click
+    and the key command are each refused with nothing charged or changed (the turn's movement and the engine's move
+    cooldown exactly as before, the carrier 0, the entity on its surface, nothing owned, no carrier write, the Wings
+    still on). The movement is withheld by a test-only adjustment of the engine's budget field and given back within
+    the same frame, so the hint there is the product's hint for the next click, read directly, not a drawn frame.
+    Neither refusal may place the flyer: the entity's and the view's positions are compared exactly and the writer
+    trace's stage for the two orders must be empty (`s02-movement` checks its refusal the same way).
+  - With 0.75 m of movement left (more than the takeoff's 0.5 m, a quarter of the old 3 m): the key command's takeoff is
+    accepted to 0.5 m and spends 0.5 m.
+- **`s06-aim-marker` (Sprint 06, PR C; run as `s06-aim-marker-open`):** how an aimed destination is drawn. Input tier as in
+  `s05-aim` (injected gesture reads; no physical mouse). What is drawn is read twice: from the marker's own state
+  (`FlightApi.AimFootprint`, `AimEndpoint`, `AimDrawnRefused`, `AimOrderMarker`) and from the line renderers themselves
+  (`AimPreviewLive`, `AimOrderMarkerLive`, `AimRouteLineLive`: each line's point count while it is active and enabled,
+  the rings' centres, the vertical cue's ends, the route line's points), so a renderer switched off or a marker left on
+  after its aim ended fails the check. Stills are for the eye.
+  - Out of combat: the footprint is on the pinned ground point, the primary marker is above it at the chosen height, the
+    label is beside the marker and wholly on screen, and the route line has no points, while the route is found and the
+    order quoted. The committed order keeps its confirmation marker at the aerial endpoint on every sample while it is
+    carried out and loses it when it is over. Around a natural gap in the navmesh the hidden route of several points is
+    flown to within 0.5 m. A point without a route is drawn refused, still with no route line, and the refused click
+    confirms nothing. Releasing Ctrl and Escape remove everything. A height change alone is confirmed at its endpoint,
+    and the game's Stop removes that confirmation in the same call. Selecting another character removes the confirmation
+    at once while the order goes on.
+  - In native turn-based combat: the route line follows the route found point for point, the label carries the cost, and
+    the committed order spends no more than its quote.
+  - `s05-transition` additionally requires that the area unload removed the confirmation marker and destroyed every
+    preview object: by the product's own reading inside the unload, and by looking for the object in the scene afterwards.
+- **`s06-exact-budget` (Sprint 06, owner review of PR C; run as `s06-exact-budget-open`):** a combined order approved
+  with exactly its displayed total either completes within that total or is refused before it starts. In native
+  turn-based combat on the flyer's turn, nine orders (a straight route of about 3 m and a 1 m height change each, aimed
+  and committed by the injected gesture) are each given exactly the displayed total of movement (to 0.2 mm, through the
+  engine's move cooldown). Three run as they come: each must arrive at its point and height with no more than the
+  displayed total charged. Four have their walk made to have cost more than the previewed route, by 5 mm, 7.4 mm (the
+  excess of run 20261210T025517Z), 30 mm and 49 mm: the walk is the game's own, and in the instant the product's arrival
+  entry is called (a prefix on `FlightApi.ExecuteTo`, test instrumentation) the turn's movement left is set to what
+  such a walk would have left; each must complete its height change, settled against the approval
+  (`FlightApi.LastSettlement`), with exactly the displayed total charged. One has its walk made 5 cm more than its
+  bound (5 cm for each straight piece of its route) over its route: nothing may be settled, the ordinary rule decides,
+  and the height change must be refused for the movement left, the height and the movement left unchanged by the
+  refusal. One
+  more runs as it comes while the game's own click prediction is run on the flyer on its way: the harness makes and
+  disposes the game's `UnitCommands.Temporary` for it, which puts a temporary command list in the flyer's place and
+  interrupts it, as the turn-based controller does whenever the acting character is idle and the pointer has moved
+  (`TurnController.UpdateActionPredictions`). Flight once took those calls for the player's Stop (run
+  20261210T164909Z: between two segments of a route the order was dropped, the move made and the climb not). The order
+  must complete, with the calls counted as not the flyer's own (`FlightApi.AimForeignListCalls`). The turn is given the
+  displayed total of the aim that is clicked, while that aim is held, and each order's approval must be for the route
+  and total that aim showed. The scenario is run three times on each stack for a qualification. The offline regressions are in `AimPlanTests`, on the
+  same arrival path the product uses (`ApprovedOrder.Arrive`): the numbers of run 20261210T025517Z with and without
+  the approval, the bound for one piece and for six (run 20261210T180535Z), beyond the bound with and without movement
+  to spare, a height change smaller than the excess, a speed changed on the way, and the route measured from the flyer.
+- **`s06-aim-handover` (Sprint 06, second owner review of PR C; run as `s06-aim-handover-open`):** what a click
+  approves, whose the pointer is while its route is checked again, and where the hints are. Native turn-based combat on
+  the flyer's turn at 3.0 m, the gesture injected. The route check's answer is withheld on purpose by a prefix on the
+  product's acceptance of a finished search (`FlightAim.Accept`, test instrumentation); the game's ordinary ground click
+  is a player move for the flyer, a `UnitMoveTo` created by the player and run on the character's commands, on a
+  straight forced path to the test's point (in turn-based combat the handler, its formation step and a plain player
+  move all follow the game's prediction for the desktop's real pointer, which is not the test's point); a "drifting"
+  flyer has its position set, as the game's teleport sets it. Required:
+  - with the button and Ctrl up, the pointer's tick is not held on any frame of the wait while the click is still
+    waiting; the game's ground click then walks the character to its point (it must reach it and stop) and cancels the
+    waiting order, of which nothing is dispatched afterwards, and after that click the product asks the pathfinder for
+    nothing more (its route requests are counted by a postfix on its own request). The same again with the click's
+    search first taken over on the agent and asked again before the game's click, and with the newer order's search
+    started on the agent in the step of the game's click, before Flight's next frame (third owner review: a repeat
+    after the click would take the place of the newer order's own search); with nothing else asked, the waiting click is carried out when the answer comes; with Ctrl
+    still held, the pointer's tick is held on every frame of the wait;
+  - Page Up while a level move's click waits cancels the click (the climb stands, nothing moves, one metre charged);
+    Page Down and Page Up cancel it all the same, and so does a Page Up that is refused for lack of movement. The keys
+    go through their own handler (`FlightApi.KeyCommand`: the command and the message, no key delivery) and the message
+    on the display is read: after the Page Up that was carried out it still shows the height and the movement spent,
+    after the refused one the refusal, each with the one line "Pending flight order cancelled." added and nothing
+    saying the height changed;
+  - after a confirmed click with Ctrl still down, a second click at another point (for a height change made at once,
+    and during a travelling order): the pointer's tick is held on the click and on every frame until Ctrl comes up, no
+    aim and no order start, the first order is carried out; with Ctrl up the tick runs again within one frame (on the second
+    and third frames after it, sampled one by one; on the first, the pointer's tick can still read the test's injected
+    input of the frame before, so the run cannot say whether it is free there), and a new press of Ctrl aims again. Only the click's own press is kept: a Ctrl pressed
+    anew over the interface while the route is checked is not, when the order is then confirmed, and when the order is
+    instead refused (the flyer 9 cm farther, a dearer order) no aim or preview is left under that press, the pointer
+    is not held, and a further click approves nothing (fourth owner review). Not run: ability targeting begun with the kept press
+    still down (the press is then given up; source and review only); Page Up and Page Down during the walk of a move-then-climb order
+    leave the order's climb unmade, its marker removed at the first key;
+  - a flyer 9 cm farther from the destination is shown the route and cost from where it stands; with exactly the
+    displayed total, 9 cm farther while the click waits refuses the order before anything moves; with movement to
+    spare the order is refused as dearer than shown and a second click on the new cost carries it out, settled against
+    the route as walked; 9 cm nearer is still the approved order;
+  - with another search started on the flyer's own movement agent in the very call in which Flight asks for its
+    route (a postfix on the product's request; the game's pathfinder serves one search per agent and cancels the
+    earlier one or hands it back unsmoothed and unanswered, as happens when the game's click prediction asks the same
+    agent): four previews show the route an undisturbed aim shows and two clicks are carried out. Before the fix every
+    one of them was refused "no route to that point" (run 20261211T073252Z). Not proven by a run: an agent that
+    takes no search at all because it waits for a path of its own (a stand-in for that did not hold in the game, run
+    20261211T075438Z); its handling is covered by `ASearchThatAnotherSearchOnTheAgentTookThePlaceOf…` only;
+  - with the game's screen-edge scrolling switched on for the stage and the camera's own reading of the pointer at the
+    edge (`CameraRig.GetCameraScrollShiftByMouse`) replaced by the test ("pushed against the top edge" while it says
+    so): the camera scrolls before and after an aim, and while an aim is shaped with the pointer pushed against the top
+    edge the target rises, the pinned point does not move and the camera does not move
+    (`FlightApi.AimEdgeScrollsHeld` counts the readings set aside);
+  - at three or more screen sizes, idle and aiming, the hints are lines of the readout in the upper left, wholly on
+    screen, with no visible element of the game's interface under them (the interface's own raycast on a grid of the
+    readout's box), and the starting screen size is restored. A still of each is kept for the eye.
+  No physical mouse button, Ctrl or Shift key is pressed and no physical pointer is at the screen's edge (elsewhere
+  the harness keeps the game's screen-edge scrolling off, because the desktop's pointer is not the test's): a real
+  pointer at the edge, a real Shift click and a real Ctrl are on the physical sheet. Offline: `AimPlanTests`
+  (`AHeightKeyWhileTheClickWaits…`, `TheClickApprovesOneSequenceAndItsCostAsAMaximum`,
+  `AFlyerThatDriftedNineCentimetres…`, `AHeightCommandDuringTheWalk…`).
+- **`s06-panel-hidden` (Sprint 06, PR D; run as `s06-panel-hidden-open`):** ordinary mouse-and-keyboard play has no
+  flight panel. With the diagnostic option at its default (off), the flyer is taken off by its Wings icon, aimed and
+  moved by the injected gesture, refused once, and landed by the icon. At each stage (grounded, hovering, aiming,
+  moving, landed; a still each) the panel is not shown, none of its objects exists (`FlightApi.PanelBuilt`), and the
+  game's own UI raycast at the middle of where the panel was drawn hits nothing of Flight's. The cost and refusal
+  feedback is read from the icon's hint, the aerial label and Flight's message. Then the option is switched on and off
+  with a plan pending: the panel appears with working buttons and disappears with the plan dropped, and the flight's
+  serial, height and recorded events do not change. Switching the option off hides the panel in that same call (its Confirm cannot be pressed before any frame passes). The option's window and save callbacks must be registered with the mod manager, and saving through that callback must write the value to the mod's settings file in the isolated copy. The Wings hint and the aerial label are required as drawn frames, and a sample without the game's event system does not count as a clear pointer. `s04-ui-panel` now switches the option on for itself (it is the
+  diagnostic panel's scenario) and requires that it was off by default; `s04-gamepad` proves the controller's side (owner review of
+  PR D): (1) in the game's gamepad mode with flight mode closed there is no panel (none built in that session yet) and
+  the readout shows the one line that names the flyer and the open gesture; (2) holding D-pad right opens the mode and
+  the full, actionable panel appears in place of the line; (3) closing it removes the panel and brings the line back;
+  (4) closing it while D-pad right is still held removes the panel while Flight's layer keeps the release; (5) with a
+  height planned, each of these closes the mode and leaves no panel and no plan: the game leaving ordinary play for a
+  full-screen window (the inventory's own event opens nothing in the game's gamepad mode, so the full-screen game mode
+  is started directly, recorded as such), a window that takes the controller without leaving ordinary play (an input
+  layer pushed above Flight's, the harness's own: no particular game window is opened), and a change of the flyer (two
+  selected characters with Wings on the ground, the other one taking off); so do the Wings ending, the disable and the
+  refused unload during a hold. A test component compares the panel with the mode at the end of every frame of the run:
+  no frame may show the panel with the mode closed, the mode open without the panel, or a plan without the panel.
+- **`s06-key-cost` (Sprint 06, owner review of PR D; run as `s06-key-cost-open`):** what a flight key says an order cost
+  in turn-based combat is the order's own receipt. On the flyer's own turn, grounded with its Wings and alone selected:
+  the takeoff key (0.5 m), the height key (1 m) and the landing key from 1.5 m into Grease spawned under the flyer. Each
+  message must end with exactly the cost and the movement left computed from the speed and the movement read before the
+  key, and the turn must have been charged that. For the landing the harness halves the flyer's base speed in the
+  instant the product's command entry returns, before the message is written (a postfix on `FlightApi.Execute`, test
+  instrumentation, recorded with the speeds): Grease's own fall arrives a moment later and only on a failed save, too
+  late and too uncertain to prove anything. A message computed from the unit after the command would report half the
+  cost, and the scenario records that such a message would differ. Keys are window messages while the game holds the
+  foreground; otherwise the keys' own handler is called without key delivery (`FlightApi.KeyCommand`: the same command
+  and message), the tier recorded per key. Offline: `PanelViewTests.AnOrdersReceiptKeepsTheSpeedAndMovementItWasDecidedOn`
+  (on `FlightPanelText.KeyMessage`, the text the key path itself shows), and the two landing outcomes that are not a
+  plain landing: charged and then taken over by another effect (`FlightPlanTests.ALandingFinishedByAQueuedPassIsReportedByHowThatPassEnded`),
+  and still finishing (`CombatMovementTests.ALandingWriteThatThrowsBeforeStoringIsChargedOnceWhenALaterTickSucceeds`).
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.

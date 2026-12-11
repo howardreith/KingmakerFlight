@@ -97,12 +97,12 @@ namespace KingmakerFlight.RuntimeHarness
             result["product"]["carrierHook"] = new JObject { ["ready"] = product.CarrierHookReady, ["status"] = product.CarrierHookStatus };
             Check("product carrier write hook ready: setter prefix and store gate installed with inlining disabled", product.CarrierHookReady, result["product"]["carrierHook"]);
             // The Sprint 01-02 scenarios fly a wingless test character through the player controls: they use the product's
-            // developer override. Sprint 03 scenarios leave it off, so a takeoff needs an active flight source.
+            // developer override. The scenarios from Sprint 03 on leave it off, so a takeoff needs an active flight source.
             // Every pre-Sprint-03 scenario uses the override (its wingless flyer takes off through the controls or the public
             // TryTakeOff, which now applies the same source rule); teardown restores it.
             originalAllowUnsourced = product.AllowUnsourcedFlight;
             product.AllowUnsourcedFlight = !request.Scenario.StartsWith("s03-", StringComparison.Ordinal) && !request.Scenario.StartsWith("s04-", StringComparison.Ordinal)
-                && !request.Scenario.StartsWith("s05-", StringComparison.Ordinal);
+                && !request.Scenario.StartsWith("s05-", StringComparison.Ordinal) && !request.Scenario.StartsWith("s06-", StringComparison.Ordinal);
             result["product"]["allowUnsourcedFlight"] = product.AllowUnsourcedFlight;
             if (request.Scenario == "s00-make-fixture")
             {
@@ -203,6 +203,11 @@ namespace KingmakerFlight.RuntimeHarness
 
             // The "-open" variants run the same scenario in a qualified open area (OpenAreaScenario).
             string scenario = BaseScenario(request.Scenario);
+            // The camera must not follow the desktop's real pointer. With the game in front, a pointer at a screen edge
+            // scrolls the camera for the whole run (2026-12-10, from 21:30Z: a Remote Desktop session reported the pointer
+            // at 0,0 and would not let it be moved; every scenario that places the camera then failed, on any build). The
+            // game's own setting for it is switched off for the run and put back to the game's default at cleanup.
+            NoScreenEdgeScrolling();
             // The game's console UI and its gamepad layers load with an area, not on a runtime switch (run
             // 20261208T034015Z): the gamepad scenario switches to gamepad mode before the area transition.
             if (scenario == "s04-gamepad") EnterGamepadMode();
@@ -237,6 +242,30 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s06-key-cost")
+            {
+                yield return KeyCost(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s06-exact-budget")
+            {
+                yield return ExactBudget(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s06-aim-handover")
+            {
+                yield return AimHandover(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s06-aim-marker")
+            {
+                yield return AimMarker(flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s05-transition")
             {
                 yield return Transition(flyer, ally);
@@ -246,6 +275,18 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s05-toolbar")
             {
                 yield return Toolbar(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s06-takeoff")
+            {
+                yield return MinimumTakeoff(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s06-panel-hidden")
+            {
+                yield return PanelHidden(flyer, ally);
                 yield break;
             }
 
@@ -264,6 +305,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s03-hover")
             {
                 yield return Hover(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s06-pose-bodies")
+            {
+                yield return PoseBodies(flyer, ally);
                 yield break;
             }
 

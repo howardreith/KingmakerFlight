@@ -12,13 +12,16 @@ humanoid holds a hover stance (see `HOVER-POSE.md`).
 The quickest way to fly is the character's own **Wings** ability on the action bar. The game places it there when the
 character gains Wings.
 
-- **Take off.** Click the icon while the character is on the ground: it takes off to 3 m.
+- **Take off.** Click the icon while the character is on the ground: it takes off to 0.5 m, the lowest height Flight
+  holds. Climb from there with the mouse (hold Ctrl) or the keys.
   - If the Wings are switched off, the same click switches them on and takes off. One click is enough, and the
     ability's own requirements still apply.
+  - Out of combat the takeoff is free. In turn-based combat it costs its 0.5 m (1.6 ft) of movement, and is refused,
+    with nothing changed, if less than that is left.
 - **Land.** Click it again in the air to land, at the landing's cost. The Wings stay on.
 - **Lit icon.** The icon is lit only while the character is flying. Visible wings on the ground do not light it.
 - **Hover hint.** Hovering the icon shows what the next click does and what it costs, or why it would be refused.
-  For example: "Click to take off to 3.0 m. Costs 9.8 ft of movement; 40 ft left this turn." The game's own Wings
+  For example: "Click to take off to 0.5 m. Costs 1.6 ft of movement; 40 ft left this turn." The game's own Wings
   tooltip still appears beside it.
 - **Busy.** Right after a takeoff or landing the icon is busy for a moment, so a double click never takes off and lands
   again.
@@ -38,33 +41,49 @@ character gains Wings.
   behaves as before.
 
 Flight never switches on, takes off or lands when a character gains Wings, loads or redraws the bar: only a click does.
-The icon, the panel, the keys and the controller all use the same orders, costs and refusals.
+The icon, the mouse, the keys, the controller and the diagnostic panel all use the same orders, costs and refusals.
 
 ## Choosing a point and a height with the mouse
 
 With a flying character selected:
 
-1. **Pin the point.** Point at the floor where the character should go, and hold **Shift**. The point under the
+1. **Pin the point.** Point at the floor where the character should go, and hold **Ctrl**. The point under the
    pointer is pinned.
 2. **Set the height.** Move the mouse up to climb or down to descend. The target changes in whole metres, after a small
    dead zone, between 0.5 m and 9 m. The pinned point stays put while you do this.
 
    If the pointer reaches the top or bottom edge of the screen before the height you want, keep pushing against that
    edge: the height keeps changing, about two metres a second, until you move the pointer back. A point pinned near an
-   edge can therefore still reach every height.
-3. **Read the preview.** It shows, in green:
-   - the character's own ground route;
-   - a ring at the pinned point;
-   - a vertical line up to where the character will be;
-   - a label with the target height and the cost, for example "5.0 m · costs 19.7 ft of 40 ft left", or "free out of
-     combat".
+   edge can therefore still reach every height. While you are setting an aim the pointer at the screen's edge does not
+   scroll the camera (the game's screen-edge scrolling stands aside until the click or until Ctrl is released), so the
+   view stays on the point you are aiming at.
+3. **Read the preview.** The destination is the point in the air. In green it shows:
+   - the marker at that point: a level ring with an upright diamond in it, at the height chosen;
+   - a thin vertical line down from it;
+   - a faint footprint ring on the ground under it, at the pinned point;
+   - a label beside the marker with the target height and the cost, for example "5.0 m · costs 19.7 ft of 40 ft left", or
+     "free out of combat".
+
+   Out of combat nothing else is drawn: no line runs from the character across the ground or through the air. The
+   character still flies its own ground route to the point (around rocks, walls and gaps), and a point it cannot reach
+   is still refused; the route is just not drawn. In turn-based combat the route is drawn as well, because its length is
+   what the turn's movement pays for.
 
    A plan that would be refused turns red and says why: no route (the point cannot be reached on foot from where the
    character is), another character's turn, not enough movement left, or the character's previous flight order still
    being carried out. The label stays on screen even when its endpoint
    is above the view.
-4. **Fly or cancel.** Click while still holding Shift to fly there. Release Shift first, or press Esc, to cancel. Nothing
+
+   The route is the game's own answer for that character. The game answers one route question at a time for each
+   character, and in turn-based combat it asks one of its own for the acting character whenever the pointer has moved
+   (to predict what a click would do). When that pushes Flight's question aside, Flight asks again, up to four times,
+   instead of reporting "no route" or showing a route that was never smoothed; if the character is busy working out a
+   move of its own for longer than half a second or so, the label says so and you can try again.
+4. **Fly or cancel.** Click while still holding Ctrl to fly there. Release Ctrl first, or press Esc, to cancel. Nothing
    moves and nothing is spent.
+5. **Confirmation.** After the click the marker stays at the point in the air, in a paler green, until the character has
+   arrived and finished its height change (a height change alone is confirmed for a second). It goes at once if the order
+   is stopped or replaced, the flight ends, or you select someone else.
 
 **How the order is carried out.** The order follows the route the preview showed:
 - out of combat, a climb is made first, then the move;
@@ -74,7 +93,8 @@ With a flying character selected:
 
 A route with corners is flown one straight piece at a time, in and out of combat.
 
-At the click the route is searched again. If it has changed, the order is refused and the preview shows the new route.
+At the click the route is searched again. If it has changed, the order is refused with that reason: aim again. (In
+turn-based combat the preview then draws the new route; out of combat no route is drawn.)
 
 **One order at a time.** While a character's flight order is still being carried out, a new one for that character is
 shown red and refused: wait for it, or stop the character first. Another flying character can be ordered meanwhile.
@@ -95,42 +115,113 @@ way ends the order the same way: the character stops where it is, and does not g
 Leaving the area, or anything that lands the character (a real-time fight starting, the Wings ending), ends the order
 at that moment too. Nothing of it carries over into the next area or goes on after the landing.
 
-**Changing height on the way.** If you change the character's height yourself while it is flying to the point (Page Up
-or Page Down, the panel, the Wings icon), that height stands. The climb or descent that was to follow on arrival is
-not made, because its cost was shown for the height you started from.
+**Changing height on the way.** If you give the character a height command yourself while it is flying to the point (Page Up
+or Page Down, the panel, the Wings icon), that is the newer instruction about height, also if it was refused (Page Up
+at the ceiling). The climb or descent that was to
+follow on arrival is not made, also if a second key has brought the character back to the height it started from; the
+order's marker, which stood at the old target height, goes at once, and the move itself goes on. The key's own message
+(what it spent, or why it was refused) stays on the display; when the order ends, its line is added underneath
+("a height command was given since the order; the climb was not made").
+
+**What a click approves.** The click approves the order on the label as it stood when the button went down: from the
+height the character has, those legs, at that cost. The game then checks the route once more, which can take a moment (at most a second and a half). In that
+moment:
+- a height command (a key, the panel, the Wings icon), carried out or refused, cancels the click. The order is not
+  made from the new height: it would, for example, move and then descend back to the old height, undoing what you just
+  asked and charging for it. The command's own message stays on the display as it is (the height and the movement it
+  spent, or the reason it was refused), with one line added under it: "Pending flight order cancelled.";
+- if the character has shifted a little (up to 10 cm; farther and you are asked to aim again), the route's first piece
+  is measured again from where it stands. A cost that fell, or stayed, is the approved order. A cost that rose (by more
+  than a millimetre) is not carried out unasked: the click is refused, the label shows the new cost, and a second click
+  approves it;
+- the pointer is the game's again as soon as the mouse button and Ctrl are both up. A click you make then (a move, an
+  attack, a five-foot step) is the game's, and if it orders the character anything, that order replaces the waiting
+  flight order.
 
 **Cost.** In turn-based combat the order costs the route's movement plus a metre for each metre of height. It is refused
 before anything happens unless the movement left covers all of it. For example, a 4 m route and a climb from 3 m to 5 m
 cost 6 m: with 5 m left it is refused, with 6 m it is made. The check runs again at the click, against the movement
-left at that moment. The quote is the most the order spends: the height change is charged in full and the walk as
-walked, which in tests came to a few centimetres to 0.2 m under the quote.
+left at that moment.
+
+The quote is the most the order spends on its own account, and an order that starts is finished, with the two exceptions
+at the end of this list: movement spent by something else on the way, and a change of speed on the way. The route
+shown and charged is measured from where the character is, also at the moment the order is sent off. The game charges
+the walk as it was walked, which is not the shown length to the millimetre: on a route of one straight piece it was between 5 cm less and 1.4 cm more in tests, and a route of several
+pieces costs a little more at each new start (about 8 cm more on six pieces). So the height change on arrival is settled
+against what was approved at the click, not against whatever the walk left:
+- the walk cost the shown route or less: the height change is charged in full, and the order costs the quote or a
+  little less;
+- the walk was charged more than the shown route, by up to 5 cm for each straight piece of the route (and never more
+  than the height change itself): that excess is not charged again. The height change is made and the whole order costs
+  exactly the quote;
+- the walk was charged more than that (something else spent the character's movement on the way), or the character's
+  speed changed between the click and the arrival: nothing is settled. The height change is decided afresh by the
+  ordinary rule: made at its ordinary cost if the movement left covers it, refused with that reason if not.
+
+Whatever the turn was charged between the click and the arrival counts as the walk. The game's own housekeeping while
+the character is idle for a moment (its prediction of what a click would do) does not end an order; your Stop, Hold or
+a new order does.
 
 **Interruption.** If the move is interrupted on the way, the climb or descent on arrival is skipped and only the
 movement actually walked is spent.
 
-**The game's own clicks.** While Shift is held with a flying character selected, the game's world clicks stand aside, so
-the click that flies never also issues a ground order. Ground level is not a target: land with the Wings icon, the
-panel or End.
+**The game's own clicks.** While Ctrl is held with a flying character selected, the game's world clicks stand aside, so
+the click that flies never also issues a ground order; the confirming click is Flight's until its button comes up.
+Once a click has been confirmed, that press of Ctrl stays Flight's until you let go of Ctrl: a second click made while
+Ctrl is still down (a double click, or a click after the mouse has moved on) does nothing. It is not handed to the
+game as a ground order, and it starts no new aim; for another aim, release Ctrl and press it again.
+With the button and Ctrl both up, clicks are the game's again, also while a flight order's route is still being
+checked. If such a click orders the character anything, the waiting flight order is cancelled and asks the game for
+nothing more, so the new order's own route is not disturbed. Ground level is not a target: land with the Wings icon,
+the panel or End.
 
-**Hints.** A one-line hint names the gesture while aiming. When a flying character is selected, "Flight: hold Shift to
-aim a move and a height" appears above the bar.
+**Hints.** The hints are lines of the altitude readout in the screen's upper left, never over the game's bars. A flying
+character's line there ends "(PgUp/PgDn altitude, End land, Ctrl + mouse to aim)" for the character the gesture would
+aim for. While aiming, two lines are added: how to set the height, and "Click to fly · Release Ctrl or press Esc to
+cancel". While a click's route is being checked the line reads "Flight order: checking the route... · Esc to cancel"
+(releasing Ctrl no longer cancels then).
 
 **Only in ordinary play.** The gesture works in normal play and while paused, like the keys and the panel. Opening the
 inventory or another full-screen window, the menu, a dialogue or a cutscene clears the preview and cancels a click that
-has not been carried out yet. Shift held through such a window starts nothing until you press it again.
+has not been carried out yet. Ctrl held through such a window starts nothing until you press it again.
 
-**Shift for other uses.** The gesture takes Shift only while a flying party character is selected and the pointer is
-not over the interface. The game's other uses of Shift work as before otherwise. The Shift key and this gesture are a
-proposed default, to be checked with a real mouse.
+**Ctrl for other uses.** The gesture takes Ctrl only while a flying party character is selected and the pointer is
+not over the interface. The game's other uses of Ctrl (key combinations, splitting a stack while dragging) work as
+before. One of them changes while a flyer is in the air and selected: the game's own Ctrl click, which clicks the
+ground even when a character is under the pointer, is then Flight's aim. The gesture was on Shift until the Sprint 06
+review; Shift is the game's five-foot step in turn-based combat and its add-to-selection key, so the owner moved it.
 
-## The flight panel
+## Normal play has no panel
 
-Select a party character with active Wings. A **Flight** panel appears at the left of the screen and names the character
+With mouse and keyboard nothing of Flight's is fixed on screen. The controls are:
+- the character's **Wings icon** to take off and land, with the cost or the refusal in its hover hint;
+- **Ctrl and the mouse** to choose where to fly and how high, with the cost or the refusal in the label at the aerial
+  marker;
+- **PageUp, PageDown and End** as keys.
+
+A one-line readout at the upper left shows a selected flyer's height, and Flight's messages (an order carried out, a
+refusal and its reason) appear there for a few seconds.
+
+**Wings without an icon.** A character whose Wings come without a toggle on the action bar (the mutagen's wings) takes
+off with **PageUp** and lands with **End**; in the air, Ctrl and the mouse work as for anyone.
+
+## The diagnostic flight panel (off by default)
+
+The panel of earlier builds is still there for diagnosis. Open the mod manager (Ctrl+F10), find Kingmaker Flight, and
+tick **Show the diagnostic flight panel with mouse and keyboard**. Untick it to hide the panel again. Showing or hiding it
+changes no flight: a hidden panel only drops the height it was planning. The panel is not built unless this option, or
+an open gamepad flight mode, first asks for it; once hidden it is inactive (its objects stay in the scene, switched
+off, until Flight unloads). On a controller the panel does not need this option: it is shown while flight mode is open,
+and only then (see Gamepad).
+
+With the option on, select a party character with active Wings. A **Flight** panel appears at the left of the screen and names the character
 and its Wings by the toggle's name (for Red Draconic Wings the game calls it "Wings": "Wings: can fly."). When several
 characters are selected, it shows the first one that is flying, otherwise the first one with Wings.
 
-1. **Choose a height.** On the ground, **Take off** plans a takeoff to 3 m. In the air, **Higher** and **Lower** plan
-   one metre up or down, between 0.5 m and 9 m. Choosing changes nothing in the game yet.
+1. **Choose a height.** On the ground, **Take off** plans a takeoff to 0.5 m, the lowest height, and nothing higher:
+   the climb is its own order once the character flies. In the air,
+   **Higher** and **Lower** plan one metre up or down, between 0.5 m and 9 m (from the takeoff height: 1.5 m, 2.5 m and
+   so on). Choosing changes nothing in the game yet.
 2. **Inspect the cost.** Under the plan, the panel says what confirming will do ("Climb to 5.0 m?") and what it costs.
    Out of combat it is free. In turn-based combat it shows the movement spent, a metre of movement for each metre of
    height, and the movement left this turn. If the order cannot be carried out, the panel shows why in red, for
@@ -150,26 +241,35 @@ to that path.
 
 ## Gamepad
 
-In the game's own gamepad mode (the game's controller setting), the flight panel works from the controller alone.
+In the game's own gamepad mode (the game's controller setting), flight works from the controller alone. The flight
+panel is flight mode's own overlay: it is on screen while flight mode is open, and at no other time.
 
-1. **Select the flyer** with the game's own gamepad controls. The panel appears with the hint "Hold D-pad right: flight
-   controls".
-2. **Open flight mode** by holding D-pad right for half a second. A short tap is still the game's. While flight mode is
-   open, Flight has the D-pad and the face buttons, and the game's own bindings for them stand aside. The game's
-   triggers and its menu button stay the game's.
-3. **Choose a height** with D-pad up and down. The panel shows the order and its cost, or why it would be refused.
+1. **Select the flyer** with the game's own gamepad controls. No panel appears. One line near the upper left, beside
+   the party portraits, says who can fly and how to open flight mode: "Valerie: Hold D-pad right for Flight", or, in the air, "Valerie flying at 3.0 m
+   (Hold D-pad right for Flight)". The line is shown only when the gesture would work (ordinary play, no game window
+   open).
+2. **Open flight mode** by holding D-pad right for half a second. A short tap is still the game's. The flight panel
+   appears for that character, with its buttons and a last line that says what each controller button does at that
+   moment. While flight mode is open, Flight has the D-pad and the face buttons, and the game's own bindings for them
+   stand aside. The game's triggers and its menu button stay the game's.
+3. **Choose a height** with D-pad up and down. On the ground, D-pad up plans the takeoff to 0.5 m. The panel shows the
+   order and its cost, or why it would be refused.
 4. **Confirm** with A (Cross) or **cancel** with B (Circle). A refused order stays planned: lower it, or cancel it.
 5. **Land** with Y (Triangle).
-6. **Close flight mode** with B when nothing is planned. Every button is the
-   game's again, so you choose a destination and move with the game's own gamepad controls. A flying character keeps
-   its height along the way.
+6. **Close flight mode** with B when nothing is planned. The panel disappears at once and the one line is back. Every
+   button is the game's again, so you choose a destination and move with the game's own gamepad controls. A flying
+   character keeps its height along the way.
 
-The panel's last line always says what each button does at that moment.
-
-Flight mode also closes by itself when the panel goes away, when the panel shows another character, and when Flight is
-disabled or unloaded. If D-pad right is still held then, Flight keeps the game's D-pad bindings aside until you let
-go, so that release is not meant to reach the game. In gamepad mode the key readout is not shown, but Flight's messages are: for
+Flight mode also closes by itself, and its panel and any planned height go with it, when nobody selected can fly any
+more (the Wings end, the selection changes), when another selected character becomes the flyer, when a game window
+or menu takes the controller (whether or not the game leaves ordinary play for it), and when Flight is disabled or
+unloaded. If D-pad right is still held when the mode closes, by you or by
+itself, the panel still disappears at once, and Flight keeps the game's D-pad bindings aside until you let go, so that
+release is not meant to reach the game. In gamepad mode the key readout is not shown, but Flight's messages are: for
 example, why a melee attack on a flyer out of reach was refused.
+
+A character whose Wings have no icon is flown on a controller the same way: the one line names it, and flight mode
+takes it off, changes its height and lands it.
 
 ## Keys
 
@@ -177,12 +277,16 @@ The keys reach the same controls directly, without a plan:
 
 | Key | Effect |
 |---|---|
-| **PageUp** | Grounded: take off to 3 m. Flying: climb 1 m (up to 9 m). |
+| **PageUp** | Grounded: take off to 0.5 m. Flying: climb 1 m (from the takeoff height to 1.5 m, and so on up to 9 m). |
 | **PageDown** | Descend 1 m (down to 0.5 m; landing is separate). |
 | **End** | Land. |
 
 While a selected character flies, a readout at the upper left shows its height, and a key that is refused explains why
-there. Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod manager window has the keyboard.
+there. In turn-based combat a key's message also says what the order spent and what is left, for example "flying at
+0.5 m (1.6 ft of movement spent; 38.4 ft left this turn)." Both figures are the order's own: the cost it was charged and
+the movement left as they stood when the order was decided, whatever the landing or the order then does to the
+character's speed (a landing into Grease, for example). In the rare case that a landing is still finishing when the
+message is written, it says what will be spent when it completes. Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod manager window has the keyboard.
 
 ## Support boundary of this build
 

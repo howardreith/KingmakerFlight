@@ -16,8 +16,33 @@ namespace KingmakerFlight.Core
         /// <summary>Pixels of vertical motion per metre of height after the dead zone.</summary>
         public const float PixelsPerMetre = 40f;
 
-        /// <summary>The one-line hint shown while aiming.</summary>
-        public const string Hint = "Hold Shift and move the mouse to set height (push against the screen's top or bottom edge to keep going) · Click to fly · Release Shift or press Esc to cancel";
+        /// <summary>
+        /// The key held for the gesture, as the hints name it. Ctrl, by the owner's decision in the Sprint 06 review: the
+        /// first choice, Shift, is the game's five-foot step in turn-based combat and its add-to-selection key. With an
+        /// airborne flyer selected the game's own Ctrl click (a click on the ground even over a character) is Flight's aim.
+        /// </summary>
+        public const string Modifier = "Ctrl";
+
+        /// <summary>
+        /// The two lines the altitude readout shows while aiming. The hints are part of the readout in the screen's
+        /// upper left (owner review of Sprint 06, second round): drawn above the game's bar, where they first were, they
+        /// lay across its turn-based movement and action bar.
+        /// </summary>
+        public const string Hint = "Aiming: move the mouse up or down for height (hold it at the screen's top or bottom edge to keep going)";
+
+        public const string HintConfirm = "Click to fly · Release " + Modifier + " or press Esc to cancel";
+
+        /// <summary>
+        /// The readout's line while a click waits for its route to be checked again: releasing Ctrl no longer cancels
+        /// then (the pointer is the game's again), Escape still does.
+        /// </summary>
+        public const string HintWaiting = "Flight order: checking the route... · Esc to cancel";
+
+        /// <summary>What the readout's line for a flying character adds when the gesture would aim for it.</summary>
+        public const string SelectedHint = Modifier + " + mouse to aim";
+
+        /// <summary>The keys in a flying character's readout line; the aim is named for the character it would aim for.</summary>
+        public static string ReadoutKeys(bool aimable) => "(PgUp/PgDn altitude, End land" + (aimable ? ", " + SelectedHint : "") + ")";
 
         /// <summary>A pointer this close (pixels) to the screen's top or bottom edge is pushed against it.</summary>
         public const float EdgePixels = 3f;
@@ -106,7 +131,19 @@ namespace KingmakerFlight.Core
         /// <param name="route">The accepted route, or null.</param>
         /// <returns>Null when the route is accepted, else the refusal.</returns>
         public static string Accept(bool complete, IList<RoutePoint> path, object terminalNode, object destinationNode, float endToDestinationNode,
-            RoutePoint destination, out List<RoutePoint> route)
+            RoutePoint destination, out List<RoutePoint> route) =>
+            Accept(complete, path, terminalNode, destinationNode, endToDestinationNode, destination, null, out route);
+
+        /// <summary>
+        /// <see cref="Accept(bool, IList{RoutePoint}, object, object, float, RoutePoint, out List{RoutePoint})"/> with the
+        /// flyer's own ground point: the accepted route begins there, as it ends at the pinned point. The pathfinder's
+        /// first point is where it snapped the search's start (with its clearance from the navmesh's edges it can stand
+        /// some 13 cm from the flyer), but the order is walked from where the flyer is. A route measured from the snapped
+        /// start was quoted that much short or long (run 20261210T180535Z: 2.87 m shown for a 3.0 m walk); from the flyer
+        /// it is the length that is walked, drawn and charged.
+        /// </summary>
+        public static string Accept(bool complete, IList<RoutePoint> path, object terminalNode, object destinationNode, float endToDestinationNode,
+            RoutePoint destination, RoutePoint? start, out List<RoutePoint> route)
         {
             route = null;
             if (!complete || path == null || path.Count < 2 || destinationNode == null) return NoRoute;
@@ -117,7 +154,73 @@ namespace KingmakerFlight.Core
             if (Math.Sqrt(dx * dx + dz * dz) > EndTolerance) return NoRoute;
             route = new List<RoutePoint>(path);
             route[route.Count - 1] = destination;
+            if (start.HasValue) StartAt(route, start.Value);
             return null;
+        }
+
+        /// <summary>What to do with a route search that finished without its answer being delivered.</summary>
+        public enum Unanswered
+        {
+            /// <summary>Ask the game for the route again.</summary>
+            AskAgain,
+
+            /// <summary>Take the search as it stands (passed through the agent's own smoothing) and judge it.</summary>
+            TakeAsItStands,
+        }
+
+        /// <summary>How often one aim's search is asked again before it is taken as it stands.</summary>
+        public const int MaxAskAgain = 4;
+
+        /// <summary>
+        /// For how many frames a request the agent did not take is repeated. The game's movement agent takes no new
+        /// search while it waits for a path of its own (a move just ordered): it returns nothing, and no answer ever
+        /// comes. Such a request is repeated on the following frames; if the agent stays busy this long, the preview
+        /// says so instead of waiting for ever.
+        /// </summary>
+        public const int MaxNotTaken = 30;
+
+        public const string AgentBusy = "the character is still working out a move of its own; try again in a moment";
+
+        /// <summary>Whether a request the agent did not take is repeated (true) or given up with <see cref="AgentBusy"/>.</summary>
+        public static bool RepeatNotTaken(int repeated) => repeated < MaxNotTaken;
+
+        /// <summary>
+        /// A search that finished without its answer. The game's pathfinder serves one search at a time for each
+        /// character's movement agent: when another is started on the same agent (the game's own click prediction
+        /// starts one for the acting character whenever the pointer has moved), the earlier one is cancelled if it is
+        /// still being calculated ("no path"), and otherwise handed back unsmoothed and without its callback (longer
+        /// than the route the game would walk, and ending beside the point). Either way it says nothing about the
+        /// route, so it is asked again, a bounded number of times. Taken at its word it was the "no route to that
+        /// point" and "the route changed since the preview" refusals seen now and then in turn-based combat (runs
+        /// 20261210T180124Z, 20261210T225652Z, 20261211T065558Z; reproduced in 20261211T073252Z).
+        /// </summary>
+        /// <param name="supersededOnTheAgent">The agent's pathfinder is now serving another search than this one.</param>
+        /// <param name="askedAgain">How often this aim's search has been asked again already.</param>
+        public static Unanswered OnUnanswered(bool supersededOnTheAgent, int askedAgain) =>
+            supersededOnTheAgent && askedAgain < MaxAskAgain ? Unanswered.AskAgain : Unanswered.TakeAsItStands;
+
+        /// <summary>
+        /// Makes the route begin at the flyer's ground point as it is now (its height on the navmesh is kept). The route
+        /// is walked from where the flyer is when the order is dispatched, so its first piece is measured from there
+        /// every time the route is shown, approved or dispatched, not from where the flyer was when the route was found.
+        /// </summary>
+        public static void StartAt(IList<RoutePoint> route, RoutePoint start)
+        {
+            if (route == null || route.Count == 0) return;
+            route[0] = new RoutePoint(start.X, route[0].Y, start.Z);
+        }
+
+        /// <summary>The route's horizontal length in metres: what a walk along it is charged.</summary>
+        public static float Length(IList<RoutePoint> route)
+        {
+            double metres = 0d;
+            for (int i = 1; route != null && i < route.Count; i++)
+            {
+                double dx = route[i].X - route[i - 1].X, dz = route[i].Z - route[i - 1].Z;
+                metres += Math.Sqrt(dx * dx + dz * dz);
+            }
+
+            return (float)metres;
         }
     }
 
@@ -173,6 +276,332 @@ namespace KingmakerFlight.Core
         public bool Allowed => Refusal == null;
     }
 
+    /// <summary>
+    /// What the player approved with the click (owner review of Sprint 06, second round). The click is one decision: a
+    /// height to start from, a sequence of legs and a cost. Between the click and the order's dispatch the game checks
+    /// the route again, which can take over a second, and the order is then made from the situation as it is. Without
+    /// this record a height key pressed in that time turned an approved level move into a move followed by a descent
+    /// back to the old height, at a higher cost: the newer instruction undone, with movement spent on undoing it. The
+    /// order is dispatched only as the click approved it (<see cref="Refusal"/>).
+    /// </summary>
+    public struct AimApproval
+    {
+        /// <summary>
+        /// The dispatched order may cost this much more than the approved one and still be the approved order (metres):
+        /// arithmetic only. A millimetre is a thirtieth of the smallest step the label shows (a tenth of a foot).
+        /// </summary>
+        public const float CostRounding = 0.001f;
+
+        /// <summary>
+        /// A height command was given after the click. It says nothing about the height itself: the command may have
+        /// been refused (third owner review of Sprint 06: "the character's height was changed" was shown for a Page
+        /// Up that was refused for lack of movement).
+        /// </summary>
+        public const string HeightInstructed = "a newer height command was given";
+
+        /// <summary>The flyer is not at the height the click was made at, whatever moved it.</summary>
+        public const string HeightChanged = "the character's height changed since the click";
+
+        /// <summary>
+        /// The line added to the newer command's own message when it ends a waiting flight order. The command's
+        /// message (what it cost, or why it was refused) is the player's latest feedback and is never replaced.
+        /// </summary>
+        public const string PendingCancelled = "Pending flight order cancelled.";
+
+        public const string OrderChanged = "the order is no longer the one that was shown; check it again";
+
+        public float FromHeight;
+        public float ToHeight;
+        public AimSequence Sequence;
+        public bool Charged;
+        public float CostMetres;
+
+        /// <summary>
+        /// The refusal the label showed when the button went down, or null. A click on a label that said "refused"
+        /// (still finding the route, the previous order still running) approves nothing, also if the reason has gone
+        /// by the time the click is read: it is refused with the reason that was shown, and the next click is made on
+        /// a label that says what it will do.
+        /// </summary>
+        public string ShownRefusal;
+
+        /// <summary>The approval a click gives: the quote as it was shown, from the height the flyer then had.</summary>
+        public static AimApproval Of(AimQuote shown) => new AimApproval
+        {
+            FromHeight = shown.FromHeight, ToHeight = shown.ToHeight, Sequence = shown.Sequence, Charged = shown.Charged, CostMetres = shown.CostMetres,
+            ShownRefusal = shown.Refusal,
+        };
+
+        /// <summary>The result of <see cref="Refusal"/> is a height instruction newer than the click: the order is cancelled, not offered again.</summary>
+        public static bool Cancels(string refusal) => refusal == HeightChanged || refusal == HeightInstructed;
+
+        /// <summary>
+        /// Why the order as it would be dispatched now is not the one this click approved, or null when it is.
+        /// <list type="bullet">
+        /// <item>A height command was given since the click (<paramref name="heightInstructedSince"/>), or the flyer is
+        /// not at the height it was approved from: the newer instruction stands and the click is cancelled.</item>
+        /// <item>The legs are no longer the approved ones, the order would now be charged when it was not, or it would
+        /// cost more than was shown (the flyer drifted from where the route was measured): it needs the player's
+        /// approval again, with the new figure on the label.</item>
+        /// </list>
+        /// A cost that fell is still the approved order.
+        /// </summary>
+        public string Refusal(AimQuote now, float? heightNow, bool heightInstructedSince)
+        {
+            if (heightInstructedSince) return HeightInstructed;
+            if (!heightNow.HasValue || Math.Abs(heightNow.Value - FromHeight) > 0.001f) return HeightChanged;
+            if (ShownRefusal != null) return ShownRefusal;
+            if (now.Sequence != Sequence || Math.Abs(now.ToHeight - ToHeight) > 0.001f || (now.Charged && !Charged)) return OrderChanged;
+            if (now.Charged && now.CostMetres > CostMetres + CostRounding)
+                return "the order would cost more than was shown (" + FlightPanelText.Feet(now.CostMetres) + ", shown " + FlightPanelText.Feet(CostMetres) + "): the character has moved; check it again";
+            return null;
+        }
+    }
+
+    /// <summary>What the aim preview draws for one plan.</summary>
+    public struct AimPresentation
+    {
+        /// <summary>The verified ground route from the flyer to the footprint, as a polyline.</summary>
+        public bool Route;
+
+        /// <summary>The ring on the reference surface under the destination (secondary).</summary>
+        public bool Footprint;
+
+        /// <summary>The vertical cue from the footprint up to the chosen altitude.</summary>
+        public bool Vertical;
+
+        /// <summary>The primary destination marker, at the aerial endpoint.</summary>
+        public bool Endpoint;
+    }
+
+    /// <summary>
+    /// How an aimed destination is presented (Sprint 06, charter 1.2). The destination the player chooses is the point in
+    /// the air: its marker is the primary one, a subtle footprint ring shows the horizontal position on the reference
+    /// surface, and a vertical cue joins the two. Out of combat nothing else is drawn: no line from the flyer to the ground
+    /// point (it read as a ground move followed by a jump) and none to the aerial point. In turn-based combat the verified
+    /// ground route is drawn as well, because its shape and length are what the turn's movement pays for. This is
+    /// presentation only: the same route is searched, validated, compared at the click and flown in both modes.
+    /// </summary>
+    public static class AimPreview
+    {
+        /// <summary>The opacity of the footprint ring and of the vertical cue relative to the endpoint marker (1).</summary>
+        public const float FootprintOpacity = 0.45f;
+
+        public const float VerticalOpacity = 0.7f;
+
+        /// <summary>How long the confirmation marker of an order that has no later leg (a height change alone) stays, in seconds.</summary>
+        public const float ConfirmationSeconds = 1f;
+
+        public static AimPresentation For(CombatMode mode) => new AimPresentation
+        {
+            Route = mode == CombatMode.TurnBased,
+            Footprint = true,
+            Vertical = true,
+            Endpoint = true,
+        };
+
+        /// <summary>
+        /// Why the confirmation marker of a committed order is removed now, or null while it stays. The marker stands at
+        /// the order's aerial endpoint while the order is being carried out (<paramref name="orderRunning"/>: a later leg
+        /// of it is still pending), or for <see cref="ConfirmationSeconds"/> when the order was complete at the click. It
+        /// never outlives the situation it was given in: another selection, another combat mode, the game leaving ordinary
+        /// play, a switch to the gamepad or the flight ending removes it at once. (Stop, Hold and a newer order end it
+        /// where they are heard, in the command hooks: <see cref="MarkerStopped"/>.)
+        /// </summary>
+        public static string MarkerEnds(bool hadLaterLeg, bool orderRunning, float secondsShown, bool sameSelection, bool sameMode, bool ordinaryPlay, bool sameFlight, bool mouseMode = true)
+        {
+            if (!ordinaryPlay) return "the game left ordinary play";
+            if (!mouseMode) return "the game switched to the gamepad";
+            if (!sameFlight) return "the flight ended";
+            if (!sameSelection) return "the selection changed";
+            if (!sameMode) return "the combat mode changed";
+            if (hadLaterLeg) return orderRunning ? null : "the order is over";
+            return secondsShown >= ConfirmationSeconds ? "shown" : null;
+        }
+
+        /// <summary>
+        /// Why the confirmation ends when something else is asked of its character: the game's Stop or Hold ("stopped") or
+        /// any command Flight did not issue. This holds for a height change that was complete at the click too: its
+        /// moment of confirmation does not outlast the player's next instruction.
+        /// </summary>
+        public static string MarkerStopped(string what) => what == "stopped" ? "the character was stopped" : "the character was given another order";
+    }
+
+    /// <summary>
+    /// The movement a combined order was approved for (owner review of Sprint 06). The order is approved once, before
+    /// either leg, against the turn's movement left: its previewed route plus its height change. The route is then walked
+    /// by the game, which charges what it walked, and that is not the previewed length to the millimetre. Measured on a
+    /// route of one straight piece: between 4.9 cm less and 1.4 cm more, in 117 orders. A route of several pieces is
+    /// walked piece by piece and each new start costs a little more: up to about 8 cm more on six pieces. Without a rule
+    /// for that difference an order approved with exactly its quote could walk and then find too little left for its
+    /// height change. The rule (<see cref="Settle"/>): the height change on arrival is settled against this approval,
+    /// not against whatever the walk left.
+    /// <list type="bullet">
+    /// <item>The walk was charged the previewed route or less: nothing to settle. The height change is charged in full
+    /// and the order costs its displayed total or less.</item>
+    /// <item>The walk was charged more than the route, by no more than <see cref="RouteVarianceMetres"/> for each
+    /// straight piece of the route and no more than the height change itself: it is still the approved route. The
+    /// excess is not charged again, so the height change is carried out and the order as a whole costs exactly its
+    /// displayed total, never more.</item>
+    /// <item>The walk was charged more than that, or the character's speed is no longer the speed the order was
+    /// approved at (an effect on the way): the approval no longer measures the turn. Nothing is settled or forgiven;
+    /// the height change is decided by the ordinary rule, as it was before this rule existed: carried out at its
+    /// ordinary cost when the movement left covers it, refused with that reason when it does not.</item>
+    /// </list>
+    /// Whatever the turn was charged between the approval and the arrival counts as the walk: within the bound a debit
+    /// from elsewhere cannot be told from the walk's own, and is settled like it.
+    /// </summary>
+    public sealed class OrderReservation
+    {
+        /// <summary>
+        /// For each straight piece of the route, the most by which the native walk's charge may exceed the previewed
+        /// route and still be settled as that route (metres). Measured: 1.4 cm at most on one piece (117 orders), about
+        /// 8 cm on six (docs/evidence/s06).
+        /// </summary>
+        public const float RouteVarianceMetres = 0.05f;
+
+        /// <summary>Speeds within this fraction of each other are the same speed (float noise).</summary>
+        public const float SameSpeedFraction = 0.001f;
+
+        /// <summary>The bound's own rounding (metres): seconds turned into metres do not land on the bound exactly.</summary>
+        public const float BoundRounding = 0.0001f;
+
+        public OrderReservation(float routeMetres, float verticalMetres, float speedMetresPerSecond, float remainingSecondsAtApproval, int routePieces = 1)
+        {
+            RouteMetres = Math.Max(0f, routeMetres);
+            VerticalMetres = Math.Abs(verticalMetres);
+            SpeedMetresPerSecond = speedMetresPerSecond;
+            RemainingSecondsAtApproval = remainingSecondsAtApproval;
+            RoutePieces = Math.Max(1, routePieces);
+        }
+
+        public float RouteMetres { get; }
+
+        public float VerticalMetres { get; }
+
+        /// <summary>The unit's speed at the approval: the reservation is kept in the units the quote showed.</summary>
+        public float SpeedMetresPerSecond { get; }
+
+        public float RemainingSecondsAtApproval { get; }
+
+        /// <summary>The straight pieces the route is walked in (at least one).</summary>
+        public int RoutePieces { get; }
+
+        /// <summary>The displayed maximum: the whole order's cost in metres.</summary>
+        public float TotalMetres => RouteMetres + VerticalMetres;
+
+        /// <summary>
+        /// The most the walk's charge may exceed the route and be settled: the bound for each piece of the route, and
+        /// never more than the height change (more could not be made good, and the total would be exceeded).
+        /// </summary>
+        public float SettledUpToMetres => Math.Min(RouteVarianceMetres * RoutePieces, VerticalMetres);
+
+        /// <summary>What the walk was charged since the approval, in metres at the approval's speed.</summary>
+        public float WalkedMetres(float remainingSecondsNow) => (RemainingSecondsAtApproval - remainingSecondsNow) * SpeedMetresPerSecond;
+
+        /// <summary>Settles the arrival from the turn's movement left and the unit's speed as they are now.</summary>
+        public OrderSettlement Settle(float remainingSecondsNow, float speedNow)
+        {
+            float walked = WalkedMetres(remainingSecondsNow);
+            if (!(SpeedMetresPerSecond > 0f) || !(speedNow > 0f) || Math.Abs(speedNow - SpeedMetresPerSecond) > SameSpeedFraction * SpeedMetresPerSecond)
+                return new OrderSettlement(OrderSettlement.SpeedChanged, 0f, walked);
+            float over = walked - RouteMetres;
+            if (over <= 0f) return new OrderSettlement(OrderSettlement.AsWalked, 0f, walked);
+            // A tenth of a millimetre for the arithmetic: an excess exactly at the bound is within it.
+            if (over > SettledUpToMetres + BoundRounding) return new OrderSettlement(OrderSettlement.BeyondBound, 0f, walked);
+            return new OrderSettlement(OrderSettlement.Settled, over / SpeedMetresPerSecond, walked);
+        }
+    }
+
+    /// <summary>How an approved order's arrival was settled (<see cref="OrderReservation.Settle"/>).</summary>
+    public struct OrderSettlement
+    {
+        public const string AsWalked = "as walked";
+        public const string Settled = "settled";
+        public const string BeyondBound = "not settled: the walk was charged more than the approved route allows for";
+        public const string SpeedChanged = "not settled: the speed changed since the approval";
+
+        public OrderSettlement(string outcome, float forgivenSeconds, float walkedMetres)
+        {
+            Outcome = outcome;
+            ForgivenSeconds = forgivenSeconds;
+            WalkedMetres = walkedMetres;
+        }
+
+        /// <summary>One of the outcomes above; null when there was nothing to settle (no approval, not the unit's turn).</summary>
+        public string Outcome { get; }
+
+        /// <summary>The part of the walk's charge beyond the previewed route that is not charged again (seconds).</summary>
+        public float ForgivenSeconds { get; }
+
+        public float WalkedMetres { get; }
+    }
+
+    /// <summary>
+    /// The turn's budget as an approved order's arrival sees it: the seconds the walk was charged beyond its previewed
+    /// route (<see cref="OrderReservation.Settle"/>) count as still there for the height change's affordability, and are
+    /// taken off what the height change then spends, once. Everything else is the turn's own budget.
+    /// </summary>
+    public sealed class SettledBudget : IMovementBudget
+    {
+        private readonly IMovementBudget inner;
+        private float forgiven;
+
+        public SettledBudget(IMovementBudget inner, float forgivenSeconds)
+        {
+            this.inner = inner ?? throw new ArgumentNullException(nameof(inner));
+            forgiven = Math.Max(0f, forgivenSeconds);
+        }
+
+        /// <summary>The seconds not charged again so far (0 until the height change is spent).</summary>
+        public float ForgivenSeconds { get; private set; }
+
+        public bool IsActing(string unitId) => inner.IsActing(unitId);
+
+        public float RemainingSeconds(string unitId) => inner.RemainingSeconds(unitId) + forgiven;
+
+        public float SpeedMetresPerSecond(string unitId) => inner.SpeedMetresPerSecond(unitId);
+
+        public void Spend(string unitId, float seconds)
+        {
+            float waived = Math.Min(forgiven, Math.Max(0f, seconds));
+            forgiven -= waived;
+            ForgivenSeconds += waived;
+            inner.Spend(unitId, seconds - waived);
+        }
+
+        public object TurnIdentity(string unitId) => inner.TurnIdentity(unitId);
+    }
+
+    /// <summary>
+    /// The height change that completes an approved combined order, as the game adapter carries it out: settled against
+    /// the approval, then the ordinary command on the settled budget. One path for the product and its tests.
+    /// </summary>
+    public static class ApprovedOrder
+    {
+        /// <summary>
+        /// Carries out the arrival's height change to <paramref name="target"/> (null lands). With no
+        /// <paramref name="reservation"/>, or outside the unit's own turn in turn-based combat, it is the ordinary command.
+        /// </summary>
+        public static ControlResult Arrive(FlightControls controls, IFlightBody body, float? target, ControlContext context, OrderReservation reservation, out OrderSettlement settlement)
+        {
+            settlement = default(OrderSettlement);
+            if (controls == null) throw new ArgumentNullException(nameof(controls));
+            IMovementBudget turn = context.Budget;
+            if (reservation == null || body == null || context.Mode != CombatMode.TurnBased || turn == null || !turn.IsActing(body.Id))
+                return controls.ExecuteTo(body, target, context);
+
+            settlement = reservation.Settle(turn.RemainingSeconds(body.Id), turn.SpeedMetresPerSecond(body.Id));
+            if (!(settlement.ForgivenSeconds > 0f)) return controls.ExecuteTo(body, target, context);
+            var settled = new SettledBudget(turn, settlement.ForgivenSeconds);
+            context.Budget = settled; // the caller's context is its own copy
+            ControlResult result = controls.ExecuteTo(body, target, context);
+
+            // What was spent is what the turn was charged: the part of the walk's charge not charged again is not in it.
+            // The receipt likewise (ControlResult.WithWaived): the cost a message reports is what the turn was charged.
+            return settled.ForgivenSeconds > 0f ? result.WithWaived(settled.ForgivenSeconds) : result;
+        }
+    }
+
     /// <summary>The combined order's rules: one quote for the route and the height change, refused before either leg.</summary>
     public static class AimPlan
     {
@@ -216,6 +645,22 @@ namespace KingmakerFlight.Core
                 quote.Refusal = "not enough movement left: " + FlightPanelText.Feet(quote.CostMetres) + " needed, " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
             return quote;
         }
+
+        /// <summary>
+        /// Why the height change that completes a combined order is not made on arrival, or null when it is. The change
+        /// was approved from the height the order was given at. Any height command since then (a key, the panel, the
+        /// Wings icon) is the newer instruction about height, also when it was followed by another that brought the
+        /// character back to the same height: the order's own change is not made, at any cost.
+        /// </summary>
+        public static string ArrivalHeightRefusal(float? heightNow, float? heightAtOrder, bool heightInstructedSince) =>
+            heightInstructedSince ? ArrivalHeightInstructed
+            : !heightNow.HasValue || !heightAtOrder.HasValue || Math.Abs(heightNow.Value - heightAtOrder.Value) > 0.001f ? ArrivalHeightChanged
+            : null;
+
+        /// <summary>A height command was given during the order (carried out or refused; it claims nothing about the height).</summary>
+        public const string ArrivalHeightInstructed = "a height command was given since the order";
+
+        public const string ArrivalHeightChanged = "the character's height changed since the order";
 
         /// <summary>The refusal of a new order while the character's previous flight order is still being carried out.</summary>
         public const string Busy = "the previous flight order is still being carried out; wait for it, or stop the character first";

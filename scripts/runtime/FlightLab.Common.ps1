@@ -1796,10 +1796,11 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'product ground-hazard guard ready' = 1; 'movement setup: kobold enemies spawned' = 1
         'movement setup: native turn-based combat started with the flyer grounded' = 1
-        'movement: takeoff to 3 m in combat spends 3 m of movement' = 1; 'movement: climbing 1 m spends 1 m of movement' = 1
+        'movement: a takeoff the remaining movement does not cover (less than 0.5 m left) is refused on the ground' = 1
+        'movement: takeoff to 0.5 m in combat spends 0.5 m of movement' = 1; 'movement: climbing 1 m spends 1 m of movement' = 1
         'movement: descending 1 m spends 1 m of movement' = 1; 'movement: a climb the remaining movement does not cover is refused while airborne' = 1
         'movement: a climb on another unit''s turn is refused while airborne' = 1
-        'movement: an ordinary landing on a fresh own turn spends 3 m of movement' = 1
+        'movement: an ordinary landing on a fresh own turn spends 0.5 m of movement' = 1
         'hazard: the pinned Grease area holds the grounded ally and excludes the airborne flyer' = 1
         'hazard: after the ordinary landing the flyer is inside the hazard' = 1
     }
@@ -1830,31 +1831,118 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'hover setup: Wings active and recognized, the stance enabled' = 1
         'hover: the flyer is held at the lowest airborne altitude' = 1
-        'hover: at 0.5 m the foot bones hang measurably above the surface beneath the unit' = 1; 'hover: the stance moves no mechanical height' = 1
+        'hover: at 0.5 m the legs hang beneath the hips' = 1; 'hover: at 3 m the legs hang free beneath the hips' = 1; 'hover: back at 0.5 m after the 3 m clip' = 1; 'hover: with the hips lowered 0.6 m at 0.5 m' = 1; 'hover: with the hips lowered 1.0 m no fold can keep the feet clear and the stance is withheld' = 1; 'hover: the stance moves no mechanical height' = 1
         'hover: switching the stance off changes the legs but not the entity' = 1
-        'hover: travelling 3 m (to 0.25 m) each way, out and back, at 0.5 m the legs keep the stance in each direction' = 1
+        'hover: travelling 3 m (to 0.25 m) each way, out and back, at 0.5 m the legs keep hanging in each direction with a modest rearward sweep' = 1
         'hover combat setup: a kobold warrior spawned beside the flyer' = 1; 'hover combat setup: native turn-based combat started' = 1
         'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m is observed' = 1
-        'hover: the landing clip opens on the hover stance (applied, knees bent, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance' = 1; 'hover: the six review clips were recorded' = 1
+        'hover: the landing clip opens on the hover stance (applied, legs hanging, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance' = 1; 'hover: the review clips were recorded' = 1
     }
     's03-hover-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'hover setup: Wings active and recognized, the stance enabled' = 1
         'hover: the flyer is held at the lowest airborne altitude' = 1
-        'hover: at 0.5 m the foot bones hang measurably above the surface beneath the unit' = 1; 'hover: the stance moves no mechanical height' = 1
+        'hover: at 0.5 m the legs hang beneath the hips' = 1; 'hover: at 3 m the legs hang free beneath the hips' = 1; 'hover: back at 0.5 m after the 3 m clip' = 1; 'hover: with the hips lowered 0.6 m at 0.5 m' = 1; 'hover: with the hips lowered 1.0 m no fold can keep the feet clear and the stance is withheld' = 1; 'hover: the stance moves no mechanical height' = 1
         'hover: switching the stance off changes the legs but not the entity' = 1
-        'hover: travelling 3 m (to 0.25 m) each way, out and back, at 0.5 m the legs keep the stance in each direction' = 1
+        'hover: travelling 3 m (to 0.25 m) each way, out and back, at 0.5 m the legs keep hanging in each direction with a modest rearward sweep' = 1
         'hover combat setup: a kobold warrior spawned beside the flyer' = 1; 'hover combat setup: native turn-based combat started' = 1
         'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m is observed' = 1
-        'hover: the landing clip opens on the hover stance (applied, knees bent, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance' = 1; 'hover: the six review clips were recorded' = 1
+        'hover: the landing clip opens on the hover stance (applied, legs hanging, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance' = 1; 'hover: the review clips were recorded' = 1
+    }
+    's06-key-cost-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'key cost setup: native turn-based combat on A''s own turn, A on the ground with its Wings and alone selected' = 1
+        'key cost: the takeoff key''s message reports the 0.5 m spent and the movement left from the readings the order was decided on' = 1
+        'key cost: the height key''s message reports the 1 m spent and the movement left from the readings the order was decided on' = 1
+        'key cost: the landing key''s message reports the decision-time cost of the 1.5 m landing into Grease although the flyer''s speed had changed' = 1
+        'key cost: every command went through the flight keys'' own handler' = 1
+    }
+    's06-exact-budget-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'exact budget setup: native turn-based combat on A''s turn, A at 3.0 m on its Wings' = 1
+        'exact budget: with exactly the displayed total left, three orders (a route of about 3 m and a 1 m height change) each arrived' = 1
+        'exact budget: with exactly the displayed total left and the native walk charged more than the previewed route' = 1
+        'exact budget: a walk charged more than the bound over its previewed route' = 1
+        'exact budget: the game''s own click prediction run on the flyer during an order' = 1
+        'exact budget: every gesture frame was an injected read of the product''s own input' = 1
+    }
+    's06-aim-handover-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'aim handover setup: native turn-based combat on A''s turn, A at 3.0 m on its Wings, the route check''s answer under the test''s control' = 1
+        'aim handover: while a click waits for its route (the answer withheld), with the button and Ctrl up, Flight does not hold the game''s pointer' = 1
+        'aim handover: the game''s own ground click made during that wait is carried out and replaces the waiting flight order' = 1
+        'aim handover: with the waiting click''s search first taken over on the agent (and asked again), the game''s own ground click then replaces the flight order' = 1
+        'aim handover: with nothing else asked of the character, the click that waited without the pointer is carried out' = 1
+        'aim handover: while a click waits with Ctrl still held, the pointer stays Flight''s' = 1
+        'aim handover: Page Up while a level move''s click waits for its route' = 1
+        'aim handover: Page Down and Page Up while the click waits' = 1
+        'aim handover: a Page Up that is refused while the click waits' = 1
+        'aim handover: the display after a Page Up that was carried out while a click waited still shows that key''s own message' = 1
+        'aim handover: the display after a Page Up that was refused while a click waited still shows the refusal itself' = 1
+        'aim handover: an order to move and then climb a metre, with Page Up and Page Down pressed during the walk' = 1
+        'aim second click: after a height change confirmed and made at once, with Ctrl still down, a second click at another point does not reach the game' = 1
+        'aim second click: during an order that is travelling, with Ctrl still down, a second click at another point does not reach the game either' = 1
+        'aim second click: once Ctrl is up the pointer is the game''s again within one frame' = 1
+        'aim second click: a Ctrl pressed anew over the interface while the click''s route is checked is not kept as Flight''s' = 1
+        'aim second click: a click refused (the order would now cost more) while a Ctrl pressed anew over the interface is down leaves no aim and no preview' = 1
+        'aim drift: a flyer that stands 9 cm farther from the destination than where its route was found is shown the route and the cost from where it stands' = 1
+        'aim drift: approved with exactly its displayed total, then 9 cm farther from the destination while the click waits' = 1
+        'aim drift: with movement to spare, 9 cm farther while the click waits' = 1
+        'aim drift: a second click on that preview approves the new cost' = 1
+        'aim drift: approved with exactly its displayed total, then 9 cm nearer the destination while the click waits' = 1
+        'aim route: another search started on the flyer''s own movement agent in the call in which Flight asks for its route' = 1
+        'aim edge: with the game''s screen-edge scrolling on, the camera scrolls from the screen''s edge before and after an aim and not while the aim is shaped' = 1
+        'aim hints: in turn-based combat with the flyer selected and no aim, the gesture is named in the flyer''s own line of the altitude readout' = 1
+        'aim hints: while aiming there, the readout adds how to set the height and how to confirm or cancel' = 1
+        'aim hints: the screen size the run started with was restored' = 1
+        'aim handover: every gesture frame was an injected read of the product''s own input' = 1
+    }
+    's06-aim-marker-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'aim marker setup: the mouse aim is installed, A is airborne at 3.0 m on its Wings and nothing of the preview exists before the first aim' = 1
+        'aim marker: out of combat the preview shows the footprint on the ground point, the vertical cue and the primary marker at the aerial endpoint' = 1
+        'aim marker: the committed order kept its confirmation marker at the aerial endpoint on every sample while it was carried out' = 1
+        'aim marker: out of combat an order around a gap in the navmesh, previewed with its aerial destination and no route line, flew its hidden route' = 1
+        'aim marker: a destination without a route is drawn refused' = 1
+        'aim marker: releasing Ctrl and pressing Escape each removed the footprint, the vertical cue, the endpoint' = 1
+        'aim marker: a height change alone was confirmed at its aerial endpoint, and the game''s Stop removed that confirmation in the same call' = 1
+        'aim marker: selecting another character while the order was carried out removed its confirmation marker at once' = 1
+        'aim marker combat setup: native turn-based combat on A''s turn, at 3.0 m' = 1
+        'aim marker turn-based: the verified route is still drawn' = 1
+        'aim marker: every gesture frame was an injected read of the product''s own input' = 1
+    }
+    's06-panel-hidden-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'panel hidden setup: mouse-and-keyboard mode, the diagnostic option off by default' = 1
+        'panel hidden: grounded with Wings and hovering after the Wings icon''s takeoff, no panel is shown' = 1
+        'panel hidden: while aiming (the preview''s label carries the height and the cost) and while the committed order moved A' = 1
+        'panel hidden: a refused order is shown refused in the preview''s label and reported through Flight''s message, with no panel' = 1
+        'panel hidden: the diagnostic option shows the panel for A with its buttons working' = 1
+        'panel hidden: the option is registered with the mod manager (its window and save callbacks) and saving wrote its value' = 1
+        'panel hidden: after a selection change and the Wings icon''s landing A is on the ground with no panel shown' = 1
+    }
+    's06-pose-bodies-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'pose bodies setup: a female and a male pregenerated character and a vanilla robe item are available' = 1
+        'pose bodies: male-armour-fixture is posed by Flight''s own rig' = 1; 'pose bodies: female-own-outfit is posed by Flight''s own rig' = 1
+        'pose bodies: female-robe is posed by Flight''s own rig' = 1; 'pose bodies: male-robe is posed by Flight''s own rig' = 1
+        'pose bodies: a spell cast while hovering at 0.5 m' = 1
     }
     's04-ui-panel-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'ui panel: the diagnostic option is off by default and was switched on for this scenario' = 1
         'ui panel: hidden for the selected flyer before it has Wings' = 1
         'ui panel: discovered: with Wings on, the panel shows the selected flyer, says it can fly and offers Take off' = 1
-        'ui panel: Take off planned a takeoff to 3.0 m, free out of combat, and changed nothing' = 1; 'ui panel: Confirm took off to the planned 3.0 m' = 1
+        'ui panel: Take off planned a takeoff to 0.5 m, free out of combat, and changed nothing' = 1; 'ui panel: pressed again on the ground, the button still plans the takeoff to 0.5 m and nothing higher' = 1; 'ui panel: Confirm took off to the planned 0.5 m' = 1
+        'ui panel: from the 0.5 m takeoff an explicit altitude brought the flyer to 3.0 m for the later stages' = 1
         'ui panel: Cancel discarded a planned climb to 5.0 m and changed nothing' = 1
         'ui panel: a Land press held while the selection changed to another flyer landed neither flyer' = 1
         'ui panel combat setup: native turn-based combat on the flyer''s turn, at 3.0 m' = 1
@@ -1870,15 +1958,20 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'gamepad setup: the game is in gamepad mode with its gameplay input layers loaded' = 1
-        'gamepad: in the game''s gamepad mode the panel shows the selected flyer with its Wings and names the open button' = 1
+        'gamepad: in the game''s gamepad mode with flight mode closed there is no flight panel (none built) and the readout''s one line names the selected flyer' = 1
         'gamepad: holding the open button opened flight mode, which took the game''s input' = 1
-        'gamepad: D-pad up planned a free takeoff to 3.0 m and Confirm took off to it' = 1
+        'gamepad: D-pad up planned a free takeoff to 0.5 m and Confirm took off to it' = 1
+        'gamepad: from the 0.5 m takeoff an explicit altitude brought the flyer to 3.0 m for the later stages' = 1
         'gamepad: Decline cancelled a planned climb, changed nothing, and kept flight mode open' = 1
         'gamepad: Decline with nothing planned closed flight mode and every button is the game''s again' = 1
         'gamepad: closing flight mode while the open button is still held keeps Flight''s layer' = 1
         'gamepad: when the panel goes away while the open button is held' = 1
         'gamepad: a player''s melee order on a flyer out of height reach is refused with its reason drawn on screen' = 1
         'gamepad: disabling Flight while the open button is held' = 1
+        'gamepad: the game leaving ordinary play for a full-screen window while flight mode is open with a height planned closes the mode and leaves no panel and no plan' = 1
+        'gamepad: a window that takes the controller''s input without the game leaving ordinary play' = 1
+        'gamepad: when another selected character becomes the flyer while flight mode is open with a takeoff planned' = 1
+        'gamepad: on every frame of the run the full panel was shown exactly while flight mode was open' = 1
         'gamepad combat setup: native turn-based combat on the flyer''s turn, at 3.0 m' = 1
         'gamepad combat: a planned climb beyond the movement left is shown refused with the reason, and Confirm refuses it, spending nothing' = 1
         'gamepad combat: D-pad down recovered an affordable climb, and Confirm spent exactly the quoted movement' = 1
@@ -1917,18 +2010,19 @@ $script:RequiredChecks = @{
         'transition setup: the mouse aim is installed and A is airborne at 3.0 m on its Wings, on the stack the launcher staged' = 1
         'transition setup: A stands before a gap in the navmesh with a route of several points around it' = 1
         'transition: the area unloading ended the flight order inside the unload itself' = 1
+        'transition: the area unloading removed the order''s confirmation marker and destroyed every preview object' = 1
         'transition: real-time combat starting during an aimed order ended the order with the forced landing, in the same call' = 1
     }
     's05-aim-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'aim setup: the mouse aim is installed and A is airborne at 3.0 m on its Wings, on the stack the launcher staged' = 1
-        'aim: Shift on a point 4 m ahead and the mouse raised 2 steps show the native route' = 1
+        'aim: Ctrl on a point 4 m ahead and the mouse raised 2 steps show the native route' = 1
         'aim: one click climbed A to 5.0 m and moved it along the previewed route to the previewed point' = 1
         'aim combat: a plan allowed in its preview and refused at the click after the movement left changed' = 1
         'aim: a move with a descent arrived at the previewed point and then descended to 3.0 m' = 1
-        'aim: Shift on A''s own ground point and the mouse raised 3 steps changed only the height' = 1
-        'aim: releasing Shift and pressing Escape each discarded the preview' = 1
+        'aim: Ctrl on A''s own ground point and the mouse raised 3 steps changed only the height' = 1
+        'aim: releasing Ctrl and pressing Escape each discarded the preview' = 1
         'aim: a move with a descent interrupted after it started skipped the descent' = 1
         'aim combat setup: native turn-based combat on A''s turn, at 3.0 m' = 1
         'aim combat: the owner''s example (route plus climb from 3 m to 5 m) with a metre too little movement left was shown refused' = 1
@@ -1942,7 +2036,7 @@ $script:RequiredChecks = @{
         'aim abandon: a command queued during an aimed order''s segment ended the order and stopped that segment at once' = 1
         'aim combat: a point whose own navmesh triangle was cut off after its preview was refused at the click as no route in turn-based combat' = 1
         'aim modes: opening the game''s inventory window while the preview was shown cleared it and freed the pointer' = 1
-        'aim modes: Shift pressed over the interface started nothing, and a click over the interface during an aim committed nothing' = 1
+        'aim modes: Ctrl pressed over the interface started nothing, and a click over the interface during an aim committed nothing' = 1
         'aim combat: the inventory window opened while a click waited for its route cancelled the order' = 1
         'aim edges: a point pinned 80 px under the screen''s top edge still reached 9.0 m' = 1
         'aim route: a point the game''s pathfinder cannot reach from A was shown and refused as no route' = 1
@@ -1954,10 +2048,10 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'toolbar setup: A and B have their Wings icon on the action bar; granting and redrawing took nobody off; the stack is the one the launcher staged' = 1
-        'toolbar: grounded with Wings on, A''s icon is unlit and hovering it offers Take off to 3.0 m' = 1
-        'toolbar: a click on A''s Wings icon took A off to 3.0 m and lit the icon' = 1
+        'toolbar: grounded with Wings on, A''s icon is unlit and hovering it offers Take off to 0.5 m' = 1
+        'toolbar: a click on A''s Wings icon took A off to 0.5 m and lit the icon' = 1
         'toolbar: the next click landed A, the icon is unlit, and the Wings are still on' = 1
-        'toolbar: with the Wings off, one click turned them on and took A off to 3.0 m' = 1
+        'toolbar: with the Wings off, one click turned them on and took A off to 0.5 m' = 1
         'toolbar: B''s own Wings icon took B off and landed it while A stayed grounded' = 1
         'toolbar: a press on A''s Wings icon held while the selection changed to B ordered nobody' = 1
         'toolbar: a press on another of A''s abilities held while the selection changed to B''s Wings in that position ordered nobody' = 1
@@ -1965,21 +2059,46 @@ $script:RequiredChecks = @{
         'toolbar combat: a press that showed a refused landing did not land when the refusal cleared while the button was held' = 1
         'toolbar: a press on A''s Wings icon whose button was given another of A''s abilities while held triggered nothing' = 1
         'toolbar combat setup: native turn-based combat on A''s turn, A grounded' = 1
-        'toolbar combat: the Wings icon showed the takeoff''s cost, took A off to 3.0 m and spent exactly the quoted movement' = 1
+        'toolbar combat: the Wings icon showed the takeoff''s cost, took A off to 0.5 m and spent exactly the quoted movement' = 1
+        'toolbar combat: from the 0.5 m takeoff an explicit altitude brought A to 3.0 m for the landing stages' = 1
         'toolbar combat: with too little movement the Wings icon refused the landing with its reason' = 1
         'toolbar combat: on a fresh turn the Wings icon landed A and spent exactly the quoted movement' = 1
         'toolbar: every click was the game''s UGUI event sequence on the slot''s own button' = 1
     }
+    's06-takeoff-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'takeoff setup: A has its Wings icon on the action bar; granting and redrawing took nobody off; the developer override is off; the stack is the one the launcher staged' = 1
+        'takeoff: out of combat, grounded with the Wings on, the Wings icon''s hint offers a takeoff to 0.5 m, free' = 1
+        'takeoff: the click on the Wings icon took A off to exactly 0.5 m' = 1
+        'takeoff: the next click landed A from 0.5 m' = 1
+        'takeoff keys: the ascend command took A from the ground to 0.5 m' = 1
+        'takeoff keys: a second ascend climbed one step, 0.5 m to 1.5 m' = 1
+        'takeoff keys: descend returned A to 0.5 m' = 1
+        'takeoff keys: a further descend is refused at the 0.5 m minimum' = 1
+        'takeoff keys: land restored the ground from 0.5 m' = 1
+        'takeoff: with the Wings off, the hint offers a takeoff to 0.5 m that turns the Wings on, and one click turned them on and took A off to 0.5 m' = 1
+        'takeoff combat setup: native turn-based combat on A''s own turn, A grounded with the Wings on' = 1
+        'takeoff combat: on A''s own turn the Wings icon''s hint shows the takeoff to 0.5 m costing 0.5 m (1.6 ft) of movement, and the click took A off to 0.5 m and spent exactly that' = 1
+        'takeoff combat: the key command landed A from 0.5 m, charged exactly 0.5 m' = 1
+        'takeoff combat: the key command took A off to 0.5 m, charged exactly 0.5 m' = 1
+        'takeoff combat: the Wings icon''s hint shows the landing from 0.5 m costing 0.5 m (1.6 ft) of movement, and the click landed A and spent exactly that' = 1
+        'takeoff combat: with less than 0.5 m of movement left the Wings icon''s hint shows the takeoff refused, and the click was refused with nothing charged or changed' = 1
+        'takeoff combat: with less than 0.5 m of movement left the key command''s takeoff was refused atomically' = 1
+        'takeoff combat: after the refusals A is still on the ground with the turn''s movement as it was before them' = 1
+        'takeoff combat: with 0.75 m of movement left (more than the takeoff''s 0.5 m, a quarter of the old 3 m) the key command''s takeoff was accepted' = 1
+        'takeoff: every click was the game''s UGUI event sequence on the slot''s own button' = 1
+    }
     's05-source-stack' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'stack setup: A and B each have active Wings the product recognizes, the developer override off, on the stack the launcher staged' = 1
-        'stack: A took off to 3 m on its Wings through the controls'' command' = 1
+        'stack: A took off to 0.5 m on its Wings through the controls'' command' = 1
         'airborne move: a native move order travelled at the carrier height' = 1
-        'stack: B took off and landed on its own while A stayed at 3 m' = 1
+        'stack: B took off and landed on its own while A stayed at 0.5 m' = 1
         'stack: an unrelated Wings buff does not start flight' = 1
         'stack: B''s own Wings, suppressed by the game, do not start flight' = 1
-        'stack: losing A''s Wings landed A alone, and B stayed at 3 m' = 1
-        'stack: Grease membership holds grounded B and not A at 3 m, and holds A once it lands' = 1
+        'stack: losing A''s Wings landed A alone, and B stayed at 0.5 m' = 1
+        'stack: Grease membership holds grounded B and not A at 0.5 m, and holds A once it lands' = 1
         'stack: the Wings AC bonus against a melee attacker without Wings applies once' = 1
         'stack: after the scenario both characters are grounded, their views on the ground, and nothing is held' = 1
     }
@@ -2015,10 +2134,11 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'product ground-hazard guard ready' = 1; 'movement setup: kobold enemies spawned' = 1
         'movement setup: native turn-based combat started with the flyer grounded' = 1
-        'movement: takeoff to 3 m in combat spends 3 m of movement' = 1; 'movement: climbing 1 m spends 1 m of movement' = 1
+        'movement: a takeoff the remaining movement does not cover (less than 0.5 m left) is refused on the ground' = 1
+        'movement: takeoff to 0.5 m in combat spends 0.5 m of movement' = 1; 'movement: climbing 1 m spends 1 m of movement' = 1
         'movement: descending 1 m spends 1 m of movement' = 1; 'movement: a climb the remaining movement does not cover is refused while airborne' = 1
         'movement: a climb on another unit''s turn is refused while airborne' = 1
-        'movement: an ordinary landing on a fresh own turn spends 3 m of movement' = 1
+        'movement: an ordinary landing on a fresh own turn spends 0.5 m of movement' = 1
         'hazard: the pinned Grease area holds the grounded ally and excludes the airborne flyer' = 1
         'hazard: after the ordinary landing the flyer is inside the hazard' = 1
     }
@@ -2039,7 +2159,8 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1
         'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'controls setup: only the flyer is selected' = 1
         'controls baseline: flyer is grounded' = 1; 'controls: ascend #1' = 1; 'controls: ascend #2' = 1; 'controls: descend #3' = 1
-        'api controls: ascend then descend' = 1; 'readout: the selected flyer' = 1; 'airborne move:' = 1; 'controls: descent stops at the 0.5 m minimum' = 1
+        'api controls: ascend then descend' = 1; 'readout: the selected flyer' = 1
+        'controls: from the 0.5 m takeoff height an explicit altitude brought the flyer to 3.0 m' = 1; 'airborne move:' = 1; 'controls: descent stops at the 0.5 m minimum' = 1
         'controls: land restored the ground' = 1; 'grounded move (after-landing)' = 1
     }
 }
@@ -2212,8 +2333,8 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*') {
-            # S02 encounter and S03 source/hover scenarios: their own required checks, a grounded teardown and no failed
+        elseif ($Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*') {
+            # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }

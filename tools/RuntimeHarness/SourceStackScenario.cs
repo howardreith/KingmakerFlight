@@ -29,15 +29,17 @@ namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
     /// S05-1 acceptance scenario ("s05-source-stack"), run with Flight alone and with the owner's installed Call of the Wild:
-    /// two independently selectable Wings users on the repaired build, out of combat until the AC measurement. A (Red Draconic Wings) takes off
-    /// through the player controls and holds 3 m through an ordinary move order; B (Demon Wings) takes off and lands while A
-    /// stays up; an unrelated Wings-named buff, and B's own Wings suppressed by the game's buff suppression, do not start
-    /// flight; A's Wings turned off land A alone while B stays up. Grease spawned between A airborne and B grounded: its
-    /// spatial membership holds B and not A, and holds A after its landing; occupancy, saves and immunities are recorded
-    /// apart (Call of the Wild's Ground spell immunity keeps a winged unit out of the occupants wherever it stands). A
-    /// kobold's whole melee weapon attack in native turn-based combat shows the Wings bonus once (+3 with Wings on against
-    /// Wings off), the same grounded and airborne: Flight adds none, and the stack's own bonus (vanilla dodge, or Call of the
-    /// Wild's flying bonus) applies once.
+    /// two independently selectable Wings users on the repaired build, out of combat until the AC measurement. Every takeoff
+    /// is the controls' ordinary one, to the minimum airborne height (0.5 m), and no stage needs more height: membership in
+    /// Grease follows Flight's airborne state whatever the altitude, and the AC is read from the attack rule itself. A (Red
+    /// Draconic Wings) takes off through the player controls and holds 0.5 m through an ordinary move order; B (Demon
+    /// Wings) takes off and lands while A stays up; an unrelated Wings-named buff, and B's own Wings suppressed by the
+    /// game's buff suppression, do not start flight; A's Wings turned off land A alone while B stays up. Grease spawned
+    /// between A airborne and B grounded: its spatial membership holds B and not A, and holds A after its landing;
+    /// occupancy, saves and immunities are recorded apart (Call of the Wild's Ground spell immunity keeps a winged unit out
+    /// of the occupants wherever it stands). A kobold's whole melee weapon attack in native turn-based combat shows the
+    /// Wings bonus once (+3 with Wings on against Wings off), the same grounded and airborne: Flight adds none, and the
+    /// stack's own bonus (vanilla dodge, or Call of the Wild's flying bonus) applies once.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
@@ -75,7 +77,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("stack setup: A and B each have active Wings the product recognizes, the developer override off, on the stack the launcher staged (" + (expectedGraph ?? "a stack mismatch") + " graph)", ready, setup);
             if (!ready) yield break;
 
-            // 1. A takes off and holds 3 m through an ordinary move order.
+            // 1. A takes off (to the minimum airborne height) and holds it through an ordinary move order.
             var steps = new JObject();
             stages.Add(new JObject { ["label"] = "stack-steps", ["steps"] = steps });
             Select(a);
@@ -85,27 +87,27 @@ namespace KingmakerFlight.RuntimeHarness
             // The controls' command path (FlightApi.Execute, what the keys and panel call), called directly by the harness:
             // key dispatch and selection routing are covered by the S01-S04 control scenarios, not here.
             steps["aSource"] = product.SourcedFlightOf(a);
-            Check("stack: A took off to 3 m on its Wings through the controls' command (called directly), bound to its Red Wings", takeoffA != null && takeoffA.Accepted && ReachedStep(a, 3f)
+            Check("stack: A took off to 0.5 m on its Wings through the controls' command (called directly), bound to its Red Wings", takeoffA != null && takeoffA.Accepted && ReachedStep(a, PlayerTakeoffAltitude)
                 && ((string)steps["aSource"] ?? "").StartsWith("BuffWingsDraconicRed#", StringComparison.Ordinal), steps);
             long aSerial = product.FlightSerialOf(a);
             steps["aSerial"] = aSerial;
-            yield return AirborneMove(a, 3f, 3f);
+            yield return AirborneMove(a, PlayerTakeoffAltitude, 3f);
 
-            // 2. B takes off and lands while A stays at 3 m.
+            // 2. B takes off and lands while A stays at 0.5 m.
             Select(b);
             CommandOutcome takeoffB = Outcome(b, "ascend", steps, "takeoffB");
             yield return Seconds(2.5f);
             steps["bAirborne"] = product.OwnedAltitude(b);
-            steps["bMeasuredAt3"] = ReachedStep(b, 3f);
-            steps["aMeasuredWhileBUp"] = ReachedStep(a, 3f);
+            steps["bMeasuredAtTakeoffHeight"] = ReachedStep(b, PlayerTakeoffAltitude);
+            steps["aMeasuredWhileBUp"] = ReachedStep(a, PlayerTakeoffAltitude);
             steps["bProbe"] = NativeProbe.Unit(b, product);
             CommandOutcome landB = Outcome(b, "land", steps, "landB");
             yield return Seconds(3f);
             steps["bLanded"] = LandedUnit(b);
             steps["aDuringB"] = product.OwnedAltitude(a);
             steps["aSerialAfterB"] = product.FlightSerialOf(a);
-            Check("stack: B took off and landed on its own while A stayed at 3 m", takeoffB != null && takeoffB.Accepted && (bool)steps["bMeasuredAt3"] && (bool)steps["aMeasuredWhileBUp"]
-                && landB != null && landB.Accepted && (bool)steps["bLanded"] && ReachedStep(a, 3f) && aSerial >= 0 && product.FlightSerialOf(a) == aSerial, steps);
+            Check("stack: B took off and landed on its own while A stayed at 0.5 m", takeoffB != null && takeoffB.Accepted && (bool)steps["bMeasuredAtTakeoffHeight"] && (bool)steps["aMeasuredWhileBUp"]
+                && landB != null && landB.Accepted && (bool)steps["bLanded"] && ReachedStep(a, PlayerTakeoffAltitude) && aSerial >= 0 && product.FlightSerialOf(a) == aSerial, steps);
 
             // 3. Not a source: an unrelated Wings-named buff (B's own Wings off), then B's own Wings suppressed by the game.
             var lookalike = new JObject();
@@ -167,18 +169,18 @@ namespace KingmakerFlight.RuntimeHarness
             CommandOutcome takeoffB2 = Outcome(b, "ascend", loss, "takeoffB");
             yield return Seconds(2.5f);
             loss["aBefore"] = product.OwnedAltitude(a);
-            loss["aMeasuredBefore"] = ReachedStep(a, 3f);
-            loss["bMeasuredBefore"] = ReachedStep(b, 3f);
+            loss["aMeasuredBefore"] = ReachedStep(a, PlayerTakeoffAltitude);
+            loss["bMeasuredBefore"] = ReachedStep(b, PlayerTakeoffAltitude);
             long eventsBeforeLoss = product.EventsRecorded;
             wingsA.IsOn = false;
             yield return Seconds(3f);
             loss["aLanded"] = LandedUnit(a);
-            loss["bMeasuredAfter"] = ReachedStep(b, 3f);
+            loss["bMeasuredAfter"] = ReachedStep(b, PlayerTakeoffAltitude);
             string[] lossEvents = product.RecentEvents().Reverse().Take((int)Math.Min(20, product.EventsRecorded - eventsBeforeLoss)).Reverse().ToArray();
             loss["events"] = new JArray(lossEvents);
             loss["aSourceLostEvent"] = lossEvents.Any(e => e.Contains("released " + a.UniqueId) && e.Contains("(SourceLost)"));
             loss["bReleased"] = lossEvents.Any(e => e.Contains(b.UniqueId) && e.Contains("released"));
-            Check("stack: losing A's Wings landed A alone, and B stayed at 3 m", takeoffB2 != null && takeoffB2.Accepted && (bool)loss["aMeasuredBefore"] && (bool)loss["bMeasuredBefore"]
+            Check("stack: losing A's Wings landed A alone, and B stayed at 0.5 m", takeoffB2 != null && takeoffB2.Accepted && (bool)loss["aMeasuredBefore"] && (bool)loss["bMeasuredBefore"]
                 && (bool)loss["aLanded"] && (bool)loss["aSourceLostEvent"] && !(bool)loss["bReleased"] && (bool)loss["bMeasuredAfter"], loss);
             Outcome(b, "land", loss, "landB");
             yield return Seconds(3f);
@@ -198,7 +200,7 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             hazard["aAltitudeAtSpawn"] = product.OwnedAltitude(a);
-            hazard["aMeasuredAtSpawn"] = ReachedStep(a, 3f);
+            hazard["aMeasuredAtSpawn"] = ReachedStep(a, PlayerTakeoffAltitude);
             hazard["bGroundedAtSpawn"] = LandedUnit(b);
             yield return Hazard(a, b, b, hazard);
             hazard["aImmunities"] = Immunities(a);
@@ -220,7 +222,7 @@ namespace KingmakerFlight.RuntimeHarness
                 m != null && ((bool?)m["inside"] == (bool?)m["shouldBeInside"] || ((bool?)m["inside"] == false && (bool?)m["spellImmune"] == true)));
             hazard["membershipFollowsFlight"] = membership;
             hazard["occupancyDifferencesAreImmunity"] = occupancyExplained;
-            Check("stack: Grease membership holds grounded B and not A at 3 m, and holds A once it lands; occupancy differs only by spell immunity (recorded with saves apart)",
+            Check("stack: Grease membership holds grounded B and not A at 0.5 m, and holds A once it lands; occupancy differs only by spell immunity (recorded with saves apart)",
                 membership && occupancyExplained && (int)hazard["exclusions"] > 0 && (bool)hazard["aMeasuredAtSpawn"] && (bool)hazard["bGroundedAtSpawn"]
                 && (bool)hazard["aGroundedAfterLanding"], hazard);
             if (hazardArea != null && !hazardArea.Destroyed) hazardArea.ForceEnd();
@@ -267,7 +269,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return EndTurn(first);
                 yield return Seconds(1f);
                 ac["airborneAltitude"] = product.OwnedAltitude(a);
-                ac["airborneMeasured"] = ReachedStep(a, 3f);
+                ac["airborneMeasured"] = ReachedStep(a, PlayerTakeoffAltitude);
                 ac["airborneWingsOn"] = AttackAC(kobold, a);
                 product.Land(a); // setup between measurements (not a claim): the landing itself is covered above
                 yield return Seconds(3f);
@@ -284,7 +286,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             int? on = (int?)ac["groundedWingsOn"]?["targetAC"], air = (int?)ac["airborneWingsOn"]?["targetAC"], off = (int?)ac["groundedWingsOff"]?["targetAC"];
             bool aware = new[] { ac["groundedWingsOn"], ac["airborneWingsOn"], ac["groundedWingsOff"] }.All(m => m != null && (bool?)m["flatFooted"] == false);
-            Check("stack: the Wings AC bonus against a melee attacker without Wings applies once (+3 over Wings off), the same grounded and at 3 m",
+            Check("stack: the Wings AC bonus against a melee attacker without Wings applies once (+3 over Wings off), the same grounded and at 0.5 m",
                 kobold != null && (bool?)ac["turnBased"] == true && (bool?)ac["aHadTurn"] == true && aware && on.HasValue && air.HasValue && off.HasValue && on - off == 3 && air == on
                 && (bool?)ac["airborneMeasured"] == true && (bool?)ac["groundedBeforeOn"] == true && (bool?)ac["groundedBeforeOff"] == true, ac);
             JObject finalA = NativeProbe.Unit(a, product), finalB = NativeProbe.Unit(b, product);

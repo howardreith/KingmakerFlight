@@ -71,6 +71,66 @@ namespace KingmakerFlight.Tests
             Assert.Equal(3f, controls.Controller.OwnedAltitude("valerie") ?? -1f, "back at 3 m");
         }
 
+        // The product's configuration (charter 1.2): the takeoff height is the limits' minimum itself.
+        private static FlightControls MinimumTakeoffControls()
+        {
+            var controller = new FlightController(new AltitudeLimits(0.5f, 9f));
+            return new FlightControls(controller, controller.Limits.Minimum, 1f);
+        }
+
+        public static void AMinimumHeightTakeoffIsQuotedAndChargedExactlyItsHalfMetre()
+        {
+            FlightControls controls = MinimumTakeoffControls();
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f }; // 18 m left
+            FlightQuote quote = controls.Quote(body, controls.TakeoffAltitude, TurnBased(budget));
+            Assert.True(quote.Allowed && quote.Charged && quote.Action == "takeoff", "quoted as a paid takeoff: " + quote.Refusal);
+            Assert.Near(0.5f, quote.Metres, "half a metre of height");
+            Assert.Near(0.5f, quote.CostMetres, "half a metre of movement, not three");
+            Assert.Near(0.5f / 3f, quote.CostSeconds, "0.5 m at 3 m/s");
+            Assert.Equal("Costs 1.6 ft of movement; 59.1 ft left this turn.", FlightPanelText.Cost(quote), "the cost line");
+            Assert.Equal(0, budget.Spent.Count, "the quote spent nothing");
+
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget));
+            Assert.True(takeoff.Accepted && takeoff.AltitudeBefore == null && takeoff.Altitude == 0.5f, "takeoff 0 -> 0.5: " + takeoff);
+            Assert.Near(quote.CostSeconds, takeoff.SpentSeconds, "the command reports the quoted charge");
+            Assert.Equal(1, budget.Spent.Count, "charged once");
+            Assert.Near(0.5f / 3f, budget.Spent[0], "exactly half a metre of movement was spent");
+            Assert.Near(6f - 0.5f / 3f, budget.Remaining, "the rest of the turn's movement is left");
+
+            ControlResult climb = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget));
+            Assert.True(climb.Accepted && climb.AltitudeBefore == 0.5f && climb.Altitude == 1.5f, "climb 0.5 -> 1.5: " + climb);
+            Assert.Near(1f / 3f, budget.Spent[1], "the later climb is the ordinary one-metre step");
+            Assert.True(controls.Execute(body, FlightCommand.Descend, TurnBased(budget)).Accepted, "descend 1.5 -> 0.5");
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget));
+            Assert.True(land.Accepted && body.Grounded, "landing: " + land);
+            Assert.Near(0.5f / 3f, land.SpentSeconds, "the landing from the minimum is charged half a metre");
+        }
+
+        public static void AMinimumHeightTakeoffWithLessThanHalfAMetreOfMovementLeftIsRefusedAndChangesNothing()
+        {
+            FlightControls controls = MinimumTakeoffControls();
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Remaining = 0.4f / 3f, Speed = 3f }; // 0.4 m left
+            FlightQuote quote = controls.Quote(body, controls.TakeoffAltitude, TurnBased(budget));
+            Assert.True(!quote.Allowed && quote.Refusal.Contains("not enough movement left"), "quoted as refused: " + quote.Refusal);
+            Assert.Contains("Refused: not enough movement left", FlightPanelText.Cost(quote), "the cost line shows the refusal");
+
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget));
+            Assert.True(!takeoff.Accepted && takeoff.Refusal == quote.Refusal, "refused as quoted: " + takeoff);
+            Assert.True(takeoff.SpentSeconds == 0f && takeoff.AltitudeBefore == null && takeoff.Altitude == null, "nothing charged, still on the ground: " + takeoff);
+            Assert.True(body.Grounded && body.Writes == 0 && body.Placements == 0, "nothing written or placed");
+            Assert.True(!controls.Controller.IsAirborne("valerie") && controls.Controller.OwnedCount == 0, "not airborne, nothing owned");
+            Assert.Equal(0, budget.Spent.Count, "nothing spent");
+            Assert.Near(0.4f / 3f, budget.Remaining, "the movement left is untouched");
+
+            // The same turn with exactly the half metre left: the takeoff is carried out and takes all of it.
+            budget.Remaining = 0.5f / 3f;
+            ControlResult exact = controls.Execute(body, FlightCommand.Ascend, TurnBased(budget));
+            Assert.True(exact.Accepted && exact.Altitude == 0.5f, "exactly enough movement: " + exact);
+            Assert.Near(0f, budget.Remaining, "all of it spent");
+        }
+
         public static void AChangeTheRemainingMovementDoesNotCoverIsRefusedAndSpendsNothing()
         {
             FlightControls controls = NewControls();
@@ -217,12 +277,18 @@ namespace KingmakerFlight.Tests
             var budget = new FakeBudget();
             FakeBody body = Airborne(controls, budget);
             body.FailWrites = 1; // the restore write throws before it stores anything
-            controls.Execute(body, FlightCommand.Land, TurnBased(budget));
+            ControlResult land = controls.Execute(body, FlightCommand.Land, TurnBased(budget));
             Assert.Equal(1, budget.Spent.Count, "nothing charged while the descent has not happened");
+            // The key's message for a landing still finishing says what it will be charged, from the decision's readings.
+            budget.Speed = 1f; // whatever the speed is afterwards
+            Assert.True(land.Accepted && land.Pending && !land.Receipt.Charged && land.Receipt.Due, "pending, nothing charged yet, a charge due: " + land);
+            Assert.Near(3f, land.Receipt.DueMetres, "3 m due, at the speed the landing was decided on");
+            Assert.Equal("landing... (9.8 ft of movement is spent when it completes this turn).", FlightPanelText.KeyMessage(land), "the message");
+            budget.Speed = 3f;
             controls.Controller.Tick();
             Assert.True(body.Grounded && controls.Controller.OwnedCount == 0, "the next tick landed the unit");
             Assert.Equal(2, budget.Spent.Count, "the achieved descent was charged");
-            Assert.Near(1f, budget.Spent[1], "3 m of descent: 1 s");
+            Assert.Near(1f, budget.Spent[1], "3 m of descent: 1 s, as the message said");
             controls.Controller.Tick();
             Assert.Equal(2, budget.Spent.Count, "charged exactly once");
         }
