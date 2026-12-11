@@ -1887,6 +1887,7 @@ $script:RequiredChecks = @{
         'aim second click: after a height change confirmed and made at once, with Ctrl still down, a second click at another point does not reach the game' = 1
         'aim second click: during an order that is travelling, with Ctrl still down, a second click at another point does not reach the game either' = 1
         'aim second click: once Ctrl is up the pointer is the game''s again on the next frame, and a new press of Ctrl starts a new aim' = 1
+        'aim second click: a Ctrl pressed anew over the interface while the click''s route is checked is not kept as Flight''s' = 1
         'aim drift: a flyer that stands 9 cm farther from the destination than where its route was found is shown the route and the cost from where it stands' = 1
         'aim drift: approved with exactly its displayed total, then 9 cm farther from the destination while the click waits' = 1
         'aim drift: with movement to spare, 9 cm farther while the click waits' = 1
