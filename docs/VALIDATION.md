@@ -293,8 +293,9 @@ identity, restoration) into the gate log.
   approves, whose the pointer is while its route is checked again, and where the hints are. Native turn-based combat on
   the flyer's turn at 3.0 m, the gesture injected. The route check's answer is withheld on purpose by a prefix on the
   product's acceptance of a finished search (`FlightAim.Accept`, test instrumentation); the game's ordinary ground click
-  is the game's own player move for the selection (`ClickGroundHandler.MoveSelectedUnitsToPoint`, the step its
-  ground-click handler takes; the handler itself walks to the game's prediction for the desktop's real pointer); a "drifting"
+  is the player move it gives one character, a `UnitMoveTo` created by the player and run on the character's commands
+  (what `ClickGroundHandler.RunCommand` does; the handler itself walks to the game's prediction for the desktop's real
+  pointer, and its formation step can place the character beside the point); a "drifting"
   flyer has its position set, as the game's teleport sets it. Required:
   - with the button and Ctrl up, the pointer's tick is not held on any frame of the wait while the click is still
     waiting; the game's ground click then walks the character to its point (it must reach it and stop) and cancels the

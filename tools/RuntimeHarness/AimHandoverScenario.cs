@@ -317,16 +317,19 @@ namespace KingmakerFlight.RuntimeHarness
             // turn is left 3 m for a point 2.5 m away (test setup), so the walk can reach its point and stays near the spot.
             SetRemainingMetres(a, turn, 3f);
             int requestsAtClick = OtherSearch.Requests, askedAtClick = AskedAgain();
+            Kingmaker.UnitLogic.Commands.UnitMoveTo gameOrder = null;
             try
             {
-                // The game's own player move for the selection to a ground point: the step its ground-click handler
-                // takes (ClickGroundHandler.MoveSelectedUnitsToPoint). The handler itself is not called: in turn-based
-                // combat it walks to the end of the path the game has predicted for the desktop's real pointer, which
-                // is not the test's point (run 20261211T175446Z: the pointer parked over the world, the walk went
-                // 9.4 m elsewhere).
-                MethodInfo move = typeof(ClickGroundHandler).GetMethod("MoveSelectedUnitsToPoint", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(Vector3), typeof(bool) }, null);
-                into["gameClickBy"] = "ClickGroundHandler.MoveSelectedUnitsToPoint";
-                move.Invoke(null, new object[] { gamePoint, false });
+                // The player move the game's ground click gives one character: a UnitMoveTo to the point, created by
+                // the player, run on its command list (what ClickGroundHandler.RunCommand does for each character).
+                // The handler and its formation step are not called: in turn-based combat the handler walks to the end
+                // of the path the game has predicted for the desktop's real pointer (run 20261211T175446Z: 9.4 m
+                // elsewhere), and the formation step places the character on a formation position around the point
+                // (run 20261211T180329Z: 5.3 m from the move it was given).
+                var playerMove = new Kingmaker.UnitLogic.Commands.UnitMoveTo(gamePoint, 0.3f) { CreatedByPlayer = true };
+                into["gameClickBy"] = "UnitMoveTo created by the player, run on the character's commands";
+                a.Commands.Run(playerMove);
+                gameOrder = playerMove;
                 bool handled = MoveOrderCounter.Moves.Count > movesBefore;
 
                 into["gameClickHandled"] = handled;
@@ -354,10 +357,12 @@ namespace KingmakerFlight.RuntimeHarness
             RouteAnswer.Withheld = false;
             for (float w = 0f; w < 8f && (w < 1f || a.View.MovementAgent.IsReallyMoving); w += 0.1f) yield return Seconds(0.1f);
             yield return Seconds(1.6f); // past the route check's own 1.5 s: nothing of the waiting order is left to come
-            KeyValuePair<string, Vector3> gameMove = MoveOrderCounter.Moves.Skip(movesBefore).LastOrDefault(m => m.Key == a.UniqueId);
-            into["gameMoveOrdered"] = gameMove.Key != null;
+            // Measured from the order the test gave (the move counter also sees the game's click prediction, which runs
+            // moves on a temporary command list towards the desktop's pointer).
+            into["gameMoveOrdered"] = gameOrder != null;
             into["movedByTheGamesOrderMetres"] = (a.Position - beforeGameClick).To2D().magnitude;
-            into["fromItsDestinationMetres"] = gameMove.Key == null ? (float?)null : (a.Position - gameMove.Value).To2D().magnitude;
+            into["fromItsDestinationMetres"] = gameOrder == null ? (float?)null : (a.Position - gamePoint).To2D().magnitude;
+            into["gameOrderResult"] = gameOrder?.Result.ToString();
             into["stillMoving"] = a.View.MovementAgent.IsReallyMoving;
             // Every route request the product made after the game's click (its own entry, counted by the test), and how
             // many searches it says it asked again.
