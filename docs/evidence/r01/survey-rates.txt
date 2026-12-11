@@ -1,0 +1,17 @@
+area | part class | cells | structural overhead <=12 m (any method) | of which upward B missed | helper-only overhead | column blocked below 12 m
+CapitalTavern_Indoor | indoor | 308 | 1 (0.3%) | 0 | 0 | 19
+IrovettiPalace | indoor | 1137 | 33 (2.9%) | 1 | 0 | 93
+IrovettiPalaceFW | indoor | 814 | 16 (2.0%) | 14 | 0 | 63
+JamandisMansionThroneroom | indoor | 415 | 27 (6.5%) | 0 | 0 | 115
+OldSycamoreDungeon_FirstLevel | indoor | 1742 | 0 (0.0%) | 0 | 113 | 131
+OldSycamoreDungeon_SecondLevel | indoor | 1403 | 5 (0.4%) | 0 | 25 | 45
+OldSycamoreOutdoor | outdoor | 2287 | 213 (9.3%) | 194 | 0 | 371
+OlegsTradingPost | indoor | 80 | 0 (0.0%) | 0 | 0 | 8
+OlegsTradingPost | outdoor | 833 | 1 (0.1%) | 1 | 53 | 70
+OlegsTradingPostFW | outdoor | 578 | 0 (0.0%) | 0 | 11 | 11
+SpiderCave | indoor | 489 | 0 (0.0%) | 0 | 0 | 1
+SpiderCave | outdoor | 455 | 10 (2.2%) | 1 | 0 | 34
+StagLordFort | indoor | 90 | 0 (0.0%) | 0 | 0 | 4
+StagLordFort | outdoor | 1541 | 9 (0.6%) | 3 | 8 | 62
+VordakaiTombLevel1 | indoor | 1513 | 14 (0.9%) | 2 | 0 | 89
+VordakaiTombLevel2 | indoor | 1813 | 18 (1.0%) | 0 | 14 | 147

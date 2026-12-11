@@ -1,0 +1,38 @@
+id | truth | A (orig, mask 2097409) | B (orig, all layers) | down sweep | render up | column 0.4 m capsule
+TR1 | clear | correct | correct | correct | correct | correct
+TR2 | obstr 7.5 | missed | missed | correct | correct | correct
+TR3 | clear | correct | correct | correct | correct | correct
+PA1 | clear | correct | correct | correct | correct | correct
+PA2 | clear | correct | correct | correct | correct | correct
+PA3 | obstr 4.7 | missed | missed | missed | correct | correct
+PA4 | obstr 3.0 | missed | missed | correct | correct | correct
+PA5 | clear | correct | correct | correct | correct | correct
+OS1 | clear | correct | correct | correct | correct | correct
+OS2 | clear | correct | correct | correct | correct | correct
+OS3 | clear | correct | correct | misleading | correct | misleading
+OS4 | clear | correct | misleading | misleading | correct | misleading
+VT1 | clear | correct | correct | correct | misleading | correct
+VT2 | obstr 5.0 | correct | correct | wrong-height | correct | correct
+VT3 | clear | correct | correct | correct | correct | correct
+VT4 | clear | correct | correct | correct | misleading | correct
+VT5 | clear | correct | correct | correct | correct | correct
+VT6 | obstr 6.0 | missed | missed | correct | correct | correct
+SL1 | clear | correct | correct | correct | correct | correct
+SL2 | clear | correct | correct | correct | correct | correct
+SL3 | obstr 6.0 | correct | correct | wrong-height | correct | correct
+SL4 | clear | correct | correct | correct | correct | correct
+SL5 | obstr 4.0 | correct | correct | wrong-height | correct | correct
+TV1 | clear | correct | correct | correct | correct | correct
+TV2 | clear | correct | correct | correct | correct | correct
+TV3 | obstr 3.0 | missed | missed | missed | missed | correct
+TV4 | obstr 3.2 | missed | missed | missed | correct | correct
+TV5 | clear | correct | correct | correct | correct | correct
+TV6 | clear | correct | correct | correct | correct | correct
+SC1 | clear | correct | correct | correct | correct | correct
+SC2 | clear | correct | correct | correct | correct | correct
+
+A (orig, mask 2097409): n=31 {'correct': 25, 'missed': 6}
+B (orig, all layers): n=31 {'correct': 24, 'missed': 6, 'misleading': 1}
+down sweep: n=31 {'correct': 23, 'missed': 3, 'misleading': 2, 'wrong-height': 3}
+render up: n=31 {'correct': 28, 'misleading': 2, 'missed': 1}
+column 0.4 m capsule: n=31 {'correct': 29, 'misleading': 2}
