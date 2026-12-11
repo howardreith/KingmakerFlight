@@ -293,7 +293,8 @@ identity, restoration) into the gate log.
   approves, whose the pointer is while its route is checked again, and where the hints are. Native turn-based combat on
   the flyer's turn at 3.0 m, the gesture injected. The route check's answer is withheld on purpose by a prefix on the
   product's acceptance of a finished search (`FlightAim.Accept`, test instrumentation); the game's ordinary ground click
-  is the game's own handler (`ClickGroundHandler.OnClick`), called as its pointer controller calls it; a "drifting"
+  is the game's own player move for the selection (`ClickGroundHandler.MoveSelectedUnitsToPoint`, the step its
+  ground-click handler takes; the handler itself walks to the game's prediction for the desktop's real pointer); a "drifting"
   flyer has its position set, as the game's teleport sets it. Required:
   - with the button and Ctrl up, the pointer's tick is not held on any frame of the wait while the click is still
     waiting; the game's ground click then walks the character to its point (it must reach it and stop) and cancels the
@@ -311,8 +312,9 @@ identity, restoration) into the gate log.
     saying the height changed;
   - after a confirmed click with Ctrl still down, a second click at another point (for a height change made at once,
     and during a travelling order): the pointer's tick is held on the click and on every frame until Ctrl comes up, no
-    aim and no order start, the first order is carried out; with Ctrl up the tick runs on each of the first three frames
-    after it, sampled one by one, and a new press of Ctrl aims again. Only the click's own press is kept: a Ctrl pressed
+    aim and no order start, the first order is carried out; with Ctrl up the tick runs again within one frame (on the second
+    and third frames after it, sampled one by one; on the first, the pointer's tick can still read the test's injected
+    input of the frame before, so the run cannot say whether it is free there), and a new press of Ctrl aims again. Only the click's own press is kept: a Ctrl pressed
     anew over the interface while the route is checked is not, when the order is then confirmed, and when the order is
     instead refused (the flyer 9 cm farther, a dearer order) no aim or preview is left under that press, the pointer
     is not held, and a further click approves nothing (fourth owner review). Not run: ability targeting begun with the kept press
