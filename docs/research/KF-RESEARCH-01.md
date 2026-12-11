@@ -489,7 +489,7 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    trusting the run's summary; a summary that disagrees with the pixels fails. P's stills are therefore now refused as
    systematically dark (26 of 33 recomputed, as `still-visibility-first-run.txt` measured), while its numerical evidence
    stays complete; P′'s 2 dark stills are listed. The failed verdicts recorded above are unchanged.
-6. *Self-test.* 51 cases (45 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
+6. *Self-test.* 56 cases (50 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
    removed with its grid intersections kept, a dormant file for another area, a changed cell count, a cell moved between
    objects, a flat class forged in `worldY` only; a recorded floor-source count that disagrees, a row without it, a
    fallback claimed where the floor differs from the navmesh; a missing reload render height, hollow reload offsets and
@@ -513,7 +513,11 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    66 measurements in P and P′); the dormant column must be complete and its counts consistent; a current-format
    darkness record must carry every still's value, its dark list must match those values, and a still the pixels show
    dark must be listed; the navmesh-fallback count must agree across rows, survey file and runtime record; the native
-   PNG check requires non-empty image data. Self-test: 51 cases.
+   PNG check requires non-empty image data. After the third confirmation pass (`codex-review-r3-confirm3.md`): the
+   control point SL1 is again checked as a point (a structural slip in the previous commit had skipped it), every
+   dormant column entry must carry its height and identity, the harness applies the same ray-list checks, identical
+   stills for different points are refused as a frozen capture (none in P or P′), and each part's indoor class must agree
+   between the survey file and the runtime record. Self-test: 56 cases.
 
 **Revisions.**
 - Baseline `8954315856c8cd67a7ffeef1c8cc4872a1e0bf5a`.
@@ -624,6 +628,11 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
   downward ray lists and an empty dormant column passed; a fallback count that disagreed only with the runtime record
   passed; a current-format darkness record without its values, or one omitting OS2 (0.236), passed; the native PNG check
   accepted an empty IDAT. All are closed as listed in revision 3 item 7.
+- A third confirmation pass on `c20103c` ([`codex-review-r3-confirm3.md`](../evidence/r01/codex-review-r3-confirm3.md)),
+  asked to separate material findings from forged-but-consistent inputs, judged corrections 1 and 4 resolved and found
+  four material gaps in 2, 3 and 5: the control point SL1 reduced to its id passed (a loop slip in `c20103c`), a dormant entry
+  without its height passed, a palace part stripped of its indoor class shrank the denominators, and one frame repeated
+  as every level still passed. All are closed as listed in revision 3 item 7.
 
 **Lab state.** After each run the Flight lock and the neutral reservation were released, copy Mods were empty and loader
 settings restored. Other worktrees and sprint branches are untouched.

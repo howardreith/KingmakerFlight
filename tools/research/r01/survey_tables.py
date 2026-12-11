@@ -21,7 +21,7 @@ from collections import Counter, defaultdict
 
 sys.dont_write_bytecode = True  # keep the repository free of __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with -I: the shared module sits beside this script
-from r01common import classify_name, fail_if, grid_floor_sources, load_json, survey_areas  # noqa: E402
+from r01common import classify_name, fail_if, grid_floor_sources, part_classes, load_json, survey_areas  # noqa: E402
 
 BAND = 12.0
 
@@ -52,7 +52,11 @@ def main(run, out_dir):
             problems.append("%s: %s" % (area, e))
             continue
         recorded_source = "floorSource" in d.get("gridColumns", "").split(",")
-        indoor = {l["part"]: l.get("indoor") for l in d.get("localMapAreas", [])}
+        try:
+            indoor = part_classes(a, d)
+        except ValueError as e:
+            problems.append("%s: %s" % (area, e))
+            continue
         lmas = {l["part"]: l for l in d.get("localMapAreas", [])}
 
         def nm(i):

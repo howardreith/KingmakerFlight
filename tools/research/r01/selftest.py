@@ -179,6 +179,14 @@ def main(points_run, survey_run):
                 edit_json(tmp, "r01-survey-%s.json" % a["area"], change)
         return m
 
+    def drop_palace_class(d, tmp):
+        # The palace main part's indoor class removed from its survey file only.
+        def change(v):
+            for l in v["localMapAreas"]:
+                if l["part"] == "IrovettiPalace":
+                    del l["indoor"]
+        edit_json(tmp, "r01-survey-IrovettiPalace.json", change)
+
     def flatten_cubes(d, tmp):
         # The throne room's light cubes made "flat" by editing only their worldY copy, not their box.
         def change(v):
@@ -219,6 +227,11 @@ def main(points_run, survey_run):
         for p in d["r01-points.json"]:
             if p["id"] == "PA1":
                 p["dormantColumn"] = {}
+
+    def inband_without_height(d, _):
+        for p in d["r01-points.json"]:
+            if p["id"] == "PA1":
+                del p["dormantColumn"]["inBand"][0]["worldY"]
 
     def shift_reload_render_down(d, _):
         p = r01(d["runtime-result.json"])["reload"]["points"][0]
@@ -301,6 +314,13 @@ def main(points_run, survey_run):
             if c["name"] == "r01: game-camera stills show the scene":
                 c["data"]["dark"] = [x for x in c["data"]["dark"] if "OS2" not in x]
 
+    def frozen_level_stills(d, tmp):
+        # Every level still replaced by the same frame (PA1's), nothing else changed.
+        data = open(os.path.join(tmp, "r01-PA1-level.png"), "rb").read()
+        for f in os.listdir(tmp):
+            if f.endswith("-level.png") and f != "r01-PA1-level.png":
+                replace_still(tmp, f, data)
+
     def record_incomplete(d, _):
         for c in d["runtime-result.json"]["checks"]:
             if c["name"] == "r01: game-camera stills show the scene":
@@ -337,6 +357,9 @@ def main(points_run, survey_run):
     points("points: reload TR1 dormant column removed", drop_reload_dormant, 1)
     points("points: first TR1 dormant column removed", drop_first_dormant, 1)
     points("points: PA1 dormant column replaced by an empty record", hollow_dormant, 1)
+    points("points: SL1 (the control point) reduced to its id", strip({"SL1"}), 1)
+    points("points: PA1's lowest dormant entry without its height", inband_without_height, 1)
+    points("points: every level still replaced by one frame", frozen_level_stills, 1)
     points("points: TR1 and its reload with emptied downward ray lists", empty_down_lists, 1)
     points("points: TR1 and its reload without downward ray lists", drop_down_lists, 1)
     points("points: reload TR1 render-down moved 10 m", shift_reload_render_down, 1)
@@ -367,6 +390,8 @@ def main(points_run, survey_run):
     survey("dormant tables: dormant cell count changed", "dormant_tables.py", wrong_cells, 1)
     survey("dormant tables: a cell moved between objects (total kept)", "dormant_tables.py", inflate_object, 1)
     survey("dormant tables: light cubes made flat in worldY only", "dormant_tables.py", flatten_cubes, 1)
+    survey("dormant tables: the palace part's indoor class removed from its survey file", "dormant_tables.py", drop_palace_class, 1)
+    survey("survey tables: the palace part's indoor class removed from its survey file", "survey_tables.py", drop_palace_class, 1)
     survey("survey tables (floor source recorded): unmodified", "survey_tables.py", with_floor_source(), 0)
     survey("survey tables (floor source recorded): count disagrees with the rows", "survey_tables.py", with_floor_source("count"), 1)
     survey("survey tables (floor source recorded): one row without it", "survey_tables.py", with_floor_source("row"), 1)

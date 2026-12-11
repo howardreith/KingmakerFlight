@@ -24,6 +24,7 @@ A run whose numbers are complete but whose stills fail is written out with both 
 Runs made before the dormant-geometry correction have no dormant controls: that is reported as NOT MEASURED (not as a
 pass) and does not fail the run, but nothing in such a run may be used for dormant-geometry claims.
 """
+import hashlib
 import os
 import sys
 from collections import Counter
@@ -57,6 +58,7 @@ POINT_KEYS = ("area", "columnBlock", "columnClearTo", "downAll", "downFirstAbove
               "probeAHit", "probeAOverheadY", "probeB", "probeBHit", "probeBOverheadY", "renderDown", "renderUp", "stackedUpFacing",
               "target", "upAll", "xyz")
 DORMANT_COLUMN_KEYS = ("inBandCount", "inBandColliders", "above12to60Count", "inBand")
+INBAND_KEYS = ("name", "path", "kind", "layer", "collider", "inactiveObject", "worldY")
 # Recorded from the third harness revision on (a run whose points carry floorSource must carry all of them).
 POINT_KEYS_V3 = ("floorSource", "columnFirstBlocked", "dormantColumn")
 MAX_DARK_SHARE = 0.25
@@ -116,6 +118,9 @@ def point_problems(p, v3=False):
             out.append("%s: dormant column incomplete" % p["id"])
         elif len(dc["inBand"]) != min(dc["inBandCount"], 40) or not 0 <= dc["inBandColliders"] <= dc["inBandCount"]:
             out.append("%s: dormant column lists %d objects for a count of %s" % (p["id"], len(dc["inBand"]), dc["inBandCount"]))
+        elif any(not isinstance(o, dict) or any(k not in o for k in INBAND_KEYS) or not isinstance(o.get("worldY"), list) or len(o["worldY"]) != 2
+                 for o in dc["inBand"]):
+            out.append("%s: a dormant column entry lacks %s" % (p["id"], ", ".join(INBAND_KEYS)))
         elif isinstance(dc.get("sceneSignature"), list) and len(dc["sceneSignature"]) != dc.get("sceneInBandCount"):
             out.append("%s: scene signature has %d entries for %s scene objects" % (p["id"], len(dc["sceneSignature"]), dc.get("sceneInBandCount")))
     if v3:
@@ -175,18 +180,17 @@ def validate(run):
     if missing:
         problems.append("missing planned measurements: %s" % missing)
     for i in points:
-        if i in by_id and i != control_point:
+        if i in by_id:
+            # The control point (SL1) is a measured point like any other; it also carries the instrument controls.
             problems += point_problems(by_id[i], v3)
             if with_dormant and not isinstance(by_id[i].get("dormantColumn"), dict):
                 problems.append("%s: dormant column absent (the run records it for other points)" % i)
     # Every point of a run records the same fields (true of P and P'): a field missing from one point is missing evidence.
-    measured_points = [by_id[i] for i in points if i in by_id and i != control_point]
+    measured_points = [by_id[i] for i in points if i in by_id]
     fields = set().union(*[set(q) for q in measured_points]) if measured_points else set()
     for q in measured_points:
         if set(q) != fields:
             problems.append("%s: fields %s missing (other points record them)" % (q["id"], sorted(fields - set(q))[:5]))
-        elif i in by_id:
-            problems += point_problems(by_id[i])
     for i in routes:
         if i in by_id:
             problems += route_problems(by_id[i])
@@ -331,6 +335,17 @@ def validate(run):
     bad = ["%s %s" % (n, why) for n, why in bad if why]
     if bad:
         stills_problems.append("stills missing or corrupt: %s" % bad[:6])
+    # A frozen or repeated capture: no two points' stills of one kind are byte-identical in P or P'.
+    for kind in ("up", "level", "game"):
+        seen = {}
+        for i in ids:
+            path = os.path.join(run, "r01-%s-%s.png" % (i, kind))
+            if os.path.exists(path):
+                with open(path, "rb") as f:
+                    seen.setdefault(hashlib.sha256(f.read()).hexdigest(), []).append(i)
+        same = [v for v in seen.values() if len(v) > 1]
+        if same:
+            stills_problems.append("identical %s stills for different points (a frozen or repeated capture): %s" % (kind, same[:3]))
     result = load_json(os.path.join(run, "runtime-result.json"))
     game = [i for i in ids if still_problem(os.path.join(run, "r01-%s-game.png" % i)) is None]
     measured = {i: visible_fraction(os.path.join(run, "r01-%s-game.png" % i)) for i in game}

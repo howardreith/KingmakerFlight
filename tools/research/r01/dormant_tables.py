@@ -27,7 +27,7 @@ from collections import Counter, defaultdict
 
 sys.dont_write_bytecode = True  # keep the repository free of __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with -I: the shared module sits beside this script
-from r01common import check_passed, fail_if, grid_floor_sources, load_json, r01_record, survey_areas  # noqa: E402
+from r01common import check_passed, fail_if, grid_floor_sources, part_classes, load_json, r01_record, survey_areas  # noqa: E402
 
 RADIUS = 0.4
 LOW, BAND = 0.5, 12.0
@@ -195,7 +195,11 @@ def main(run, out_dir):
         cands = list(classes["lighting-setup surface"])
         is_flat = {id(o): o["worldMax"][1] - o["worldMin"][1] < 0.05 for o in cands}   # flat: the box's own thickness
         is_named = {id(o): bool(CEILING_NAMED_RE.search(o["path"])) for o in cands}
-        indoor = {l["part"]: l.get("indoor") for l in g.get("localMapAreas", [])}
+        try:
+            indoor = part_classes(a, g)
+        except ValueError as e:
+            problems.append("%s: %s" % (area, e))
+            continue
         parts = defaultdict(list)
         for row, source in zip(g["grid"], sources):
             x, z, floor, part = row[0], row[1], row[3], row[4]

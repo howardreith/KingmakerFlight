@@ -1,0 +1,18 @@
+<!-- Codex third confirmation pass on c20103c (read-only), 2026-12-11. Kept verbatim except that local file links were
+rewritten as repository-relative paths. Its findings were addressed in the next commit; see docs/research/KF-RESEARCH-01.md §6. -->
+
+At `c20103c`, the self-test passed **51/51**: 45 damaged runs were refused and six baselines passed. I repeated the previous damage cases in system temp and confirmed each reported fix. I reviewed the native harness by inspection. The worktree stayed clean.
+
+### Material findings
+
+- **Medium · 2. Point and reload validation — PARTIAL.** The offline validator now rejects missing or empty TR1 ray lists, either missing dormant column, the shifted reload hit, and PA1’s empty column. Full signatures preserve multiplicity, and legacy comparisons are labelled. Two incomplete measurements still returned `NUMERICAL EVIDENCE: COMPLETE`: SL1 reduced to its ID, and PA1 missing `worldY` on the first candidate object used by the sample table. The point loop skips SL1 and repeatedly checks the last point instead. By inspection, the native comparison also accepts matching empty ray lists. validate_points.py:188 (`tools/research/r01/validate_points.py:188`) · validate_points.py:117 (`tools/research/r01/validate_points.py:117`) · make_samples.py:81 (`tools/research/r01/make_samples.py:81`) · CeilingResearch.cs:413 (`tools/RuntimeHarness/CeilingResearch.cs:413`)
+- **Medium · 3. Denominators and classes — PARTIAL.** The published figures reproduce, including Vordakai L1’s 59 lighting-box cells and zero candidates, and the 15 of 25 indoor named points under lighting boxes, 12 under candidates. Deleting just the palace’s `indoor` field from its survey file made the table exit 0 with **14 parts and 8,875 indoor cells**. The runtime record still supported **15 and 9,804**. Reported flat coverage dropped from 26.6% to 20.0%. dormant_tables.py:198 (`tools/research/r01/dormant_tables.py:198`) · dormant_tables.py:227 (`tools/research/r01/dormant_tables.py:227`)
+- **Medium · 5. Stills — PARTIAL.** Invalid compression, missing current-format measurements and omission of OS2 now fail the stills verdict while preserving numerical completeness. The native check also rejects empty `IDAT` data. A frozen capture still passes: replacing all **33 distinct level views** with the same PA1 frame, leaving every other input untouched, returned `STILLS: USABLE`. validate_points.py:330 (`tools/research/r01/validate_points.py:330`) · validate_points.py:336 (`tools/research/r01/validate_points.py:336`) · CeilingResearch.cs:296 (`tools/RuntimeHarness/CeilingResearch.cs:296`)
+
+### Resolved and non-material findings
+
+- **1. Dormant reconciliation — RESOLVED.** The survey reconciled 35,631 intersections across 15,498 cells. Flattening only the throne-room cubes’ `worldY` was rejected. dormant_tables.py:116 (`tools/research/r01/dormant_tables.py:116`)
+- **4. Floor provenance — RESOLVED.** Both scripts rejected zero Oleg fallbacks in the rows and file against 32 in the runtime record. The report correctly qualifies 38 possible legacy fallbacks and uses six collider-floor cells for Oleg’s upper-floor height. r01common.py:138 (`tools/research/r01/r01common.py:138`) · KF-RESEARCH-01.md:291 (`docs/research/KF-RESEARCH-01.md:291`)
+- **Non-material.** An incomplete visibility record can still print “agrees with the pixels” about its dark list alongside the coverage failure. The validator exits 1. validate_points.py:373 (`tools/research/r01/validate_points.py:373`)
+
+**Two of the five corrections are complete. Corrections 2, 3 and 5 remain partial.**

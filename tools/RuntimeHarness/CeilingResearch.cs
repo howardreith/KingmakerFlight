@@ -376,6 +376,20 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             if (!(m["dormantColumn"]?["sceneSignature"] is JArray)) problems.Add(id + ": dormant scene signature absent");
+            // The raw ray lists must hold what the summary readings came from (true of all 66 measurements of the first two
+            // points runs): the downward list meets the floor and the first surface above it, the upward list both probes' hits.
+            var down = (m["downAll"] as JArray)?.Select(h => (double?)h["y"]).Where(y => y.HasValue).Select(y => y.Value).ToList();
+            var up = (m["upAll"] as JArray)?.Select(h => (double?)h["y"]).Where(y => y.HasValue).Select(y => y.Value).ToList();
+            double? floorY = (double?)m["floorY"], firstAbove = (double?)m["downFirstAboveY"], aY = (double?)m["probeAOverheadY"], bY = (double?)m["probeBOverheadY"];
+            if (down == null || up == null) problems.Add(id + ": raw ray lists absent");
+            else
+            {
+                if (!floorY.HasValue || !down.Any(y => Math.Abs(y - floorY.Value) < 0.06)) problems.Add(id + ": the downward ray list does not meet the floor");
+                if (firstAbove.HasValue && !down.Any(y => Math.Abs(y - firstAbove.Value) < 0.002)) problems.Add(id + ": the downward ray list lacks the first surface above the floor");
+                if (aY.HasValue && !up.Any(y => Math.Abs(y - aY.Value) < 0.002)) problems.Add(id + ": the upward ray list lacks probe A's hit");
+                if (bY.HasValue && !up.Any(y => Math.Abs(y - bY.Value) < 0.002)) problems.Add(id + ": the upward ray list lacks probe B's hit");
+            }
+
             // Every offset and placement reading must be a full record, not merely an entry.
             var offsets = m["offsets"] as JArray;
             if (offsets == null || offsets.Count != 8 || offsets.Any(o => !(o is JObject oo) || new[] { "dx", "dz", "floorY", "probeA", "probeB", "downFirstAboveY" }.Any(k => oo.Property(k) == null))

@@ -129,6 +129,26 @@ def floor_source(row, columns):
     return "possible-nav" if row[3] == row[2] else "mask"
 
 
+def part_classes(area_record, grid_doc):
+    """Each local-map part's indoor class, as the survey file records it, checked against the runtime area record: the two
+    lists must agree, every part a grid row names must be listed, and each class must be true or false. Raises ValueError
+    (a dropped or altered class would silently move cells between the indoor and outdoor denominators)."""
+    def classes(doc):
+        out = {}
+        for l in doc.get("localMapAreas") or []:
+            if not isinstance(l, dict) or "part" not in l or not isinstance(l.get("indoor"), bool):
+                raise ValueError("local-map part without a true/false indoor class: %s" % (l.get("part") if isinstance(l, dict) else l))
+            out[l["part"]] = l["indoor"]
+        return out
+    listed = classes(grid_doc)
+    if "localMapAreas" in area_record and classes(area_record) != listed:
+        raise ValueError("indoor classes differ between the survey file and the runtime record")
+    unlisted = sorted({str(r[4]) for r in grid_doc.get("grid") or [] if r[4] is not None and r[4] not in listed})
+    if unlisted:
+        raise ValueError("grid parts with no listed class: %s" % unlisted)
+    return listed
+
+
 def grid_floor_sources(area_record, grid_doc):
     """Every row's floor source (floor_source), with the navmesh-fallback count checked three ways when the run records it:
     the rows, the survey file's floorFromNavmesh and the runtime area record's must agree. Raises ValueError."""
