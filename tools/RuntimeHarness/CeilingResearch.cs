@@ -146,6 +146,7 @@ namespace KingmakerFlight.RuntimeHarness
                 var census = new JObject();
                 List<Dormant> dormant = DormantGeometry(census);
                 areaRecord["dormantGeometry"] = census;
+                areaRecord["ceilingMarkers"] = CeilingMarkers();
                 areaRecord["measured"] = new JArray();
                 foreach (CeilingPoint point in group)
                 {
@@ -471,7 +472,7 @@ namespace KingmakerFlight.RuntimeHarness
             areaRecord["dormantFile"] = "r01-dormant-" + areaName + ".json";
             evidence.WriteJson("r01-dormant-" + areaName + ".json", new JObject
             {
-                ["area"] = areaName, ["census"] = census, ["cells"] = grid.Count,
+                ["area"] = areaName, ["census"] = census, ["cells"] = grid.Count, ["ceilingMarkers"] = CeilingMarkers(),
                 ["objects"] = new JArray(dormant.Where(d => d.Cells > 0).OrderByDescending(d => d.Cells).Select(d =>
                 {
                     JObject o = DormantInfo(d);
@@ -883,6 +884,57 @@ namespace KingmakerFlight.RuntimeHarness
             foreach (KeyValuePair<string, int> kv in unmeasured.OrderBy(e => e.Key)) byKind[kv.Key] = kv.Value;
             census["unmeasuredByKind"] = byKind;
             return list;
+        }
+
+        /// <summary>
+        /// Every object carrying the game's empty <c>Ceiling</c> marker component (Assembly-CSharp-firstpass), active or not,
+        /// with the world box of the colliders and renderers beneath it (shape-based, so dormant parts are measured too).
+        /// </summary>
+        private static JArray CeilingMarkers()
+        {
+            var list = new JArray();
+            foreach (global::Ceiling m in Resources.FindObjectsOfTypeAll<global::Ceiling>())
+            {
+                if (m == null || !InLoadedScene(m.gameObject)) continue;
+                Bounds? box = null;
+                int colliders = 0, live = 0, renderers = 0, shown = 0;
+                foreach (Collider c in m.GetComponentsInChildren<Collider>(true))
+                {
+                    Bounds? local = LocalShapeBounds(c);
+                    if (!local.HasValue) continue;
+                    colliders++;
+                    if (c.enabled && c.gameObject.activeInHierarchy) live++;
+                    box = Grow(box, ToWorld(c.transform, local.Value));
+                }
+
+                foreach (Renderer r in m.GetComponentsInChildren<Renderer>(true))
+                {
+                    MeshFilter mf = r.GetComponent<MeshFilter>();
+                    Mesh mesh = mf != null ? mf.sharedMesh : (r as SkinnedMeshRenderer)?.sharedMesh;
+                    if (mesh == null) continue;
+                    renderers++;
+                    if (r.enabled && r.gameObject.activeInHierarchy) shown++;
+                    box = Grow(box, ToWorld(r.transform, mesh.bounds));
+                }
+
+                list.Add(new JObject
+                {
+                    ["name"] = m.name, ["path"] = PathOf(m.transform), ["scene"] = m.gameObject.scene.name, ["layer"] = m.gameObject.layer + ":" + LayerMask.LayerToName(m.gameObject.layer),
+                    ["activeInHierarchy"] = m.gameObject.activeInHierarchy, ["activeSelf"] = m.gameObject.activeSelf, ["markerEnabled"] = m.enabled,
+                    ["colliders"] = colliders, ["collidersLive"] = live, ["renderers"] = renderers, ["renderersShown"] = shown,
+                    ["worldMin"] = box.HasValue ? NativeProbe.V(box.Value.min) : null, ["worldMax"] = box.HasValue ? NativeProbe.V(box.Value.max) : null,
+                });
+            }
+
+            return list;
+        }
+
+        private static Bounds Grow(Bounds? box, Bounds add)
+        {
+            if (!box.HasValue) return add;
+            Bounds b = box.Value;
+            b.Encapsulate(add);
+            return b;
         }
 
         private static void Tally(Dictionary<string, int> counts, string key) => counts[key] = counts.TryGetValue(key, out int n) ? n + 1 : 1;
