@@ -327,6 +327,19 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Calls on a command list that was not the character's own, which end no order (FlightApi.AimForeignListCalls).</summary>
         public int AimForeignListCalls => (int)api.GetProperty("AimForeignListCalls").GetValue(null, null);
 
+        /// <summary>Whether a confirmed click's Ctrl press is still held as Flight's (FlightApi.AimHeldAfterConfirm).</summary>
+        public bool AimHeldAfterConfirm => (bool?)api.GetProperty("AimHeldAfterConfirm")?.GetValue(null, null) ?? false; // false on a build without it
+
+        /// <summary>
+        /// The flight keys' own handler for the selection (FlightApi.KeyCommand: the command and the message the key
+        /// shows, without key delivery), or null on a build that has no such entry.
+        /// </summary>
+        public bool? TryKeyCommand(string command)
+        {
+            System.Reflection.MethodInfo entry = api.GetMethod("KeyCommand", new[] { typeof(string) });
+            return entry == null ? (bool?)null : (bool)entry.Invoke(null, new object[] { command });
+        }
+
         /// <summary>How the aim's last route search was answered, and the counts by kind (FlightApi.AimRouteDelivery, AimRouteDeliveries); null on a build without them.</summary>
         public string AimRouteDelivery => (string)api.GetProperty("AimRouteDelivery")?.GetValue(null, null);
 
