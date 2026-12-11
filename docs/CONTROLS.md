@@ -73,6 +73,12 @@ With a flying character selected:
    character is), another character's turn, not enough movement left, or the character's previous flight order still
    being carried out. The label stays on screen even when its endpoint
    is above the view.
+
+   The route is the game's own answer for that character. The game answers one route question at a time for each
+   character, and in turn-based combat it asks one of its own for the acting character whenever the pointer has moved
+   (to predict what a click would do). When that pushes Flight's question aside, Flight asks again, up to four times,
+   instead of reporting "no route" or showing a route that was never smoothed; if the character is busy working out a
+   move of its own for longer than half a second or so, the label says so and you can try again.
 4. **Fly or cancel.** Click while still holding Ctrl to fly there. Release Ctrl first, or press Esc, to cancel. Nothing
    moves and nothing is spent.
 5. **Confirmation.** After the click the marker stays at the point in the air, in a paler green, until the character has
