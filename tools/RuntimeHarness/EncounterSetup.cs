@@ -186,6 +186,36 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
+        /// Switches the game's screen-edge camera scrolling off for the run (see the caller), recording what was found
+        /// and where the desktop's pointer is; the setting goes back to the game's default (on) at cleanup, and the
+        /// preferences are saved, so the test profile never keeps a run's value.
+        /// </summary>
+        private void NoScreenEdgeScrolling()
+        {
+            try
+            {
+                SettingsEntityBool edge = SettingsRoot.Instance.ScreenEdgeScrolling;
+                var record = new JObject
+                {
+                    ["screenEdgeScrollingFound"] = edge.CurrentValue,
+                    ["pointer"] = new JArray(UnityEngine.Input.mousePosition.x, UnityEngine.Input.mousePosition.y),
+                    ["screen"] = UnityEngine.Screen.width + "x" + UnityEngine.Screen.height,
+                };
+                evidence.Event("camera-not-following-pointer", record);
+                if (edge.CurrentValue) edge.CurrentValue = false;
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreScreenEdgeScrolling", () =>
+                {
+                    SettingsRoot.Instance.ScreenEdgeScrolling.CurrentValue = true;
+                    UnityEngine.PlayerPrefs.Save();
+                }));
+            }
+            catch (Exception exception)
+            {
+                evidence.Event("camera-not-following-pointer", new JObject { ["error"] = exception.GetType().Name + ": " + exception.Message });
+            }
+        }
+
+        /// <summary>
         /// Turns on the native turn-based setting and turns tutorials off, both captured first and restored at teardown.
         /// The game's first turn-based combat otherwise opens a full-screen tutorial, which holds the game in its escape-menu
         /// mode, and turn-based combat does not tick there (run 20261205T212512Z).
@@ -405,8 +435,15 @@ namespace KingmakerFlight.RuntimeHarness
 
             if (turnBasedBefore.HasValue)
             {
-                SettingsRoot.Instance.EnableTurnBasedMode.CurrentValue = turnBasedBefore.Value;
-                record["turnBasedRestoredTo"] = turnBasedBefore.Value;
+                // The test profile's baseline is the setting off, whatever this run found. A run whose restore did not
+                // reach the game's stored preferences left it on (after 20261210T175218Z), every later run then found it on
+                // and faithfully put it back on, and with it on a scenario whose enemies may engage before it switches the
+                // tutorials off met the game's turn-based tutorial window (s02-movement, from 20261210T194323Z).
+                SettingsRoot.Instance.EnableTurnBasedMode.CurrentValue = false;
+                record["turnBasedFoundAtStart"] = turnBasedBefore.Value;
+                record["turnBasedRestoredTo"] = false;
+                try { UnityEngine.PlayerPrefs.Save(); record["preferencesSaved"] = true; }
+                catch (Exception exception) { record["preferencesSaved"] = exception.GetType().Name; }
             }
 
             return record;

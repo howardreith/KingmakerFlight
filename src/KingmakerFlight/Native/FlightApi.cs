@@ -515,6 +515,19 @@ namespace KingmakerFlight.Native
         /// <summary>Whether the flight panel is shown (diagnostics for native tests).</summary>
         public static bool PanelVisible => FlightPanel.Visible;
 
+        /// <summary>Whether the panel's objects exist in the scene at all, shown or hidden.</summary>
+        public static bool PanelBuilt => FlightPanel.Built;
+
+        /// <summary>
+        /// The diagnostic flight panel for mouse and keyboard (the mod manager's option; default off). Changing it shows or
+        /// hides the panel on the next frame and changes no flight; it is saved only from the mod manager's window.
+        /// </summary>
+        public static bool DiagnosticPanel
+        {
+            get => Main.Settings.DiagnosticPanel;
+            set => Main.SetDiagnosticPanel(value);
+        }
+
         /// <summary>The flight panel's text and buttons, top to bottom (diagnostics).</summary>
         public static string[] PanelLines => FlightPanel.Lines;
 
@@ -860,10 +873,26 @@ namespace KingmakerFlight.Native
             return Execute(unit, parsed).ToString();
         }
 
+        /// <summary>
+        /// The flight keys' own handler for the current selection ("ascend", "descend" or "land"), without key delivery:
+        /// the command for every selected character and the message the key would show. Test use, reported as its own tier
+        /// (the keys themselves are window messages in the key scenarios). False for an unknown command or outside ordinary play.
+        /// </summary>
+        public static bool KeyCommand(string command)
+        {
+            FlightCommand? parsed = Parse(command);
+            if (!parsed.HasValue || !Active || !FlightInput.InOrdinaryPlay()) return false;
+            FlightInput.Issue(parsed.Value);
+            return true;
+        }
+
         /// <summary>Key commands handled since load, and the readout's latest lines (diagnostics for native tests).</summary>
         public static int HandledKeys => FlightInput.HandledKeys;
 
         public static string[] ReadoutLines() => FlightInput.LastDrawnLines;
+
+        /// <summary>The left edge the readout was last drawn at, in screen pixels (diagnostics for native tests).</summary>
+        public static float ReadoutLeft => FlightInput.LastDrawnLeft;
 
         /// <summary>
         /// The build's combat outcome: in the game's native turn-based combat (the supported combat mode) flyers stay
@@ -1075,9 +1104,9 @@ namespace KingmakerFlight.Native
             private void OnGUI()
             {
                 if (!Active) return;
-                // The keyboard readout names keys; in the game's gamepad mode the panel, with its gamepad hints, replaces
-                // it (run 20261208T050233Z showed both), but Flight's messages (an attack refused for height, whoever is
-                // selected) are still drawn (Pro S04-10-F2).
+                // The keyboard readout names keys; in the game's gamepad mode it shows instead the one line that says how
+                // to open flight mode (while the mode is closed; open, the panel carries the gamepad hints), and Flight's
+                // messages (an attack refused for height, whoever is selected) are still drawn (Pro S04-10-F2).
                 try { FlightInput.Draw(keyHints: !GamepadFlightInput.Available); }
                 catch (Exception exception) { Main.Log("Flight readout failed: " + exception.Message); }
                 try { WingsActionBar.Draw(); }

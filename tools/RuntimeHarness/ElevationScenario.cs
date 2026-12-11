@@ -197,6 +197,11 @@ namespace KingmakerFlight.RuntimeHarness
 
             // The "-open" variants run the same scenario in a qualified open area (OpenAreaScenario).
             string scenario = BaseScenario(request.Scenario);
+            // The camera must not follow the desktop's real pointer. With the game in front, a pointer at a screen edge
+            // scrolls the camera for the whole run (2026-12-10, from 21:30Z: a Remote Desktop session reported the pointer
+            // at 0,0 and would not let it be moved; every scenario that places the camera then failed, on any build). The
+            // game's own setting for it is switched off for the run and put back to the game's default at cleanup.
+            NoScreenEdgeScrolling();
             // The game's console UI and its gamepad layers load with an area, not on a runtime switch (run
             // 20261208T034015Z): the gamepad scenario switches to gamepad mode before the area transition.
             if (scenario == "s04-gamepad") EnterGamepadMode();
@@ -228,6 +233,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s05-aim")
             {
                 yield return Aim(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s06-key-cost")
+            {
+                yield return KeyCost(flyer, ally);
                 yield break;
             }
 
@@ -264,6 +275,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s06-takeoff")
             {
                 yield return MinimumTakeoff(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s06-panel-hidden")
+            {
+                yield return PanelHidden(flyer, ally);
                 yield break;
             }
 

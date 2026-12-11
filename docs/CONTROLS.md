@@ -13,7 +13,7 @@ The quickest way to fly is the character's own **Wings** ability on the action b
 character gains Wings.
 
 - **Take off.** Click the icon while the character is on the ground: it takes off to 0.5 m, the lowest height Flight
-  holds. Climb from there with the keys, the panel or the mouse.
+  holds. Climb from there with the mouse (hold Ctrl) or the keys.
   - If the Wings are switched off, the same click switches them on and takes off. One click is enough, and the
     ability's own requirements still apply.
   - Out of combat the takeoff is free. In turn-based combat it costs its 0.5 m (1.6 ft) of movement, and is refused,
@@ -41,7 +41,7 @@ character gains Wings.
   behaves as before.
 
 Flight never switches on, takes off or lands when a character gains Wings, loads or redraws the bar: only a click does.
-The icon, the panel, the keys and the controller all use the same orders, costs and refusals.
+The icon, the mouse, the keys, the controller and the diagnostic panel all use the same orders, costs and refusals.
 
 ## Choosing a point and a height with the mouse
 
@@ -191,9 +191,30 @@ before. One of them changes while a flyer is in the air and selected: the game's
 ground even when a character is under the pointer, is then Flight's aim. The gesture was on Shift until the Sprint 06
 review; Shift is the game's five-foot step in turn-based combat and its add-to-selection key, so the owner moved it.
 
-## The flight panel
+## Normal play has no panel
 
-Select a party character with active Wings. A **Flight** panel appears at the left of the screen and names the character
+With mouse and keyboard nothing of Flight's is fixed on screen. The controls are:
+- the character's **Wings icon** to take off and land, with the cost or the refusal in its hover hint;
+- **Ctrl and the mouse** to choose where to fly and how high, with the cost or the refusal in the label at the aerial
+  marker;
+- **PageUp, PageDown and End** as keys.
+
+A one-line readout at the upper left shows a selected flyer's height, and Flight's messages (an order carried out, a
+refusal and its reason) appear there for a few seconds.
+
+**Wings without an icon.** A character whose Wings come without a toggle on the action bar (the mutagen's wings) takes
+off with **PageUp** and lands with **End**; in the air, Ctrl and the mouse work as for anyone.
+
+## The diagnostic flight panel (off by default)
+
+The panel of earlier builds is still there for diagnosis. Open the mod manager (Ctrl+F10), find Kingmaker Flight, and
+tick **Show the diagnostic flight panel with mouse and keyboard**. Untick it to hide the panel again. Showing or hiding it
+changes no flight: a hidden panel only drops the height it was planning. The panel is not built unless this option, or
+an open gamepad flight mode, first asks for it; once hidden it is inactive (its objects stay in the scene, switched
+off, until Flight unloads). On a controller the panel does not need this option: it is shown while flight mode is open,
+and only then (see Gamepad).
+
+With the option on, select a party character with active Wings. A **Flight** panel appears at the left of the screen and names the character
 and its Wings by the toggle's name (for Red Draconic Wings the game calls it "Wings": "Wings: can fly."). When several
 characters are selected, it shows the first one that is flying, otherwise the first one with Wings.
 
@@ -220,27 +241,35 @@ to that path.
 
 ## Gamepad
 
-In the game's own gamepad mode (the game's controller setting), the flight panel works from the controller alone.
+In the game's own gamepad mode (the game's controller setting), flight works from the controller alone. The flight
+panel is flight mode's own overlay: it is on screen while flight mode is open, and at no other time.
 
-1. **Select the flyer** with the game's own gamepad controls. The panel appears with the hint "Hold D-pad right: flight
-   controls".
-2. **Open flight mode** by holding D-pad right for half a second. A short tap is still the game's. While flight mode is
-   open, Flight has the D-pad and the face buttons, and the game's own bindings for them stand aside. The game's
-   triggers and its menu button stay the game's.
+1. **Select the flyer** with the game's own gamepad controls. No panel appears. One line near the upper left, beside
+   the party portraits, says who can fly and how to open flight mode: "Valerie: Hold D-pad right for Flight", or, in the air, "Valerie flying at 3.0 m
+   (Hold D-pad right for Flight)". The line is shown only when the gesture would work (ordinary play, no game window
+   open).
+2. **Open flight mode** by holding D-pad right for half a second. A short tap is still the game's. The flight panel
+   appears for that character, with its buttons and a last line that says what each controller button does at that
+   moment. While flight mode is open, Flight has the D-pad and the face buttons, and the game's own bindings for them
+   stand aside. The game's triggers and its menu button stay the game's.
 3. **Choose a height** with D-pad up and down. On the ground, D-pad up plans the takeoff to 0.5 m. The panel shows the
    order and its cost, or why it would be refused.
 4. **Confirm** with A (Cross) or **cancel** with B (Circle). A refused order stays planned: lower it, or cancel it.
 5. **Land** with Y (Triangle).
-6. **Close flight mode** with B when nothing is planned. Every button is the
-   game's again, so you choose a destination and move with the game's own gamepad controls. A flying character keeps
-   its height along the way.
+6. **Close flight mode** with B when nothing is planned. The panel disappears at once and the one line is back. Every
+   button is the game's again, so you choose a destination and move with the game's own gamepad controls. A flying
+   character keeps its height along the way.
 
-The panel's last line always says what each button does at that moment.
-
-Flight mode also closes by itself when the panel goes away, when the panel shows another character, and when Flight is
-disabled or unloaded. If D-pad right is still held then, Flight keeps the game's D-pad bindings aside until you let
-go, so that release is not meant to reach the game. In gamepad mode the key readout is not shown, but Flight's messages are: for
+Flight mode also closes by itself, and its panel and any planned height go with it, when nobody selected can fly any
+more (the Wings end, the selection changes), when another selected character becomes the flyer, when a game window
+or menu takes the controller (whether or not the game leaves ordinary play for it), and when Flight is disabled or
+unloaded. If D-pad right is still held when the mode closes, by you or by
+itself, the panel still disappears at once, and Flight keeps the game's D-pad bindings aside until you let go, so that
+release is not meant to reach the game. In gamepad mode the key readout is not shown, but Flight's messages are: for
 example, why a melee attack on a flyer out of reach was refused.
+
+A character whose Wings have no icon is flown on a controller the same way: the one line names it, and flight mode
+takes it off, changes its height and lands it.
 
 ## Keys
 
@@ -253,7 +282,11 @@ The keys reach the same controls directly, without a plan:
 | **End** | Land. |
 
 While a selected character flies, a readout at the upper left shows its height, and a key that is refused explains why
-there. Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod manager window has the keyboard.
+there. In turn-based combat a key's message also says what the order spent and what is left, for example "flying at
+0.5 m (1.6 ft of movement spent; 38.4 ft left this turn)." Both figures are the order's own: the cost it was charged and
+the movement left as they stood when the order was decided, whatever the landing or the order then does to the
+character's speed (a landing into Grease, for example). In the rare case that a landing is still finishing when the
+message is written, it says what will be spent when it completes. Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod manager window has the keyboard.
 
 ## Support boundary of this build
 

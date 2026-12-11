@@ -36,7 +36,8 @@ namespace KingmakerFlight.Core
 
     /// <summary>
     /// Gamepad flight mode (Sprint 04): the flight panel's actions on a gamepad, without the keyboard or the mouse. In
-    /// ordinary play one button opens flight mode for the character the panel shows; while it is open the D-pad chooses
+    /// ordinary play one button opens flight mode for the selected character that can fly (the panel is not shown until
+    /// the mode is open: Sprint 06); while it is open the panel is shown, the D-pad chooses
     /// a height, Confirm carries the plan out, Decline cancels a plan (or, with nothing planned, closes the mode), and the
     /// Land button lands. Closing the mode returns every button to the game, so destinations are chosen with the game's
     /// own gamepad controls. Pure logic: the native adapter binds these buttons through the game's input layers.
@@ -47,14 +48,15 @@ namespace KingmakerFlight.Core
         public bool IsOpen { get; private set; }
 
         /// <summary>
-        /// The panel action for a press. <paramref name="panelShown"/>: the panel shows a character that can fly;
-        /// <paramref name="planPending"/>: a height is planned; <paramref name="airborne"/>: the character is flying.
+        /// The panel action for a press. <paramref name="flyerSelected"/>: a selected character can fly (the one the
+        /// mode opens for, and the panel then shows); <paramref name="planPending"/>: a height is planned;
+        /// <paramref name="airborne"/>: the character is flying.
         /// </summary>
-        public PanelAction Press(PadButton button, bool panelShown, bool planPending, bool airborne)
+        public PanelAction Press(PadButton button, bool flyerSelected, bool planPending, bool airborne)
         {
-            if (!panelShown)
+            if (!flyerSelected)
             {
-                // The panel went away (selection, mode, Wings): the mode closes and the press is the game's.
+                // Nobody selected can fly any more (selection, mode, Wings): the mode closes and the press is the game's.
                 bool wasOpen = IsOpen;
                 IsOpen = false;
                 return wasOpen ? PanelAction.CloseMode : PanelAction.None;
@@ -133,5 +135,15 @@ namespace KingmakerFlight.Core
             if (airborne) parts.Add(Name(style, PadButton.Land, openName) + ": land");
             return string.Join("   ", parts.ToArray());
         }
+
+        /// <summary>
+        /// The one line shown on a controller while flight mode is closed (in Flight's readout, never the panel): who the
+        /// mode would open for, the height if flying, and the gesture that opens it. <paramref name="openName"/> is the
+        /// gesture as the player's controller labels it ("Hold D-pad right").
+        /// </summary>
+        public static string Closed(string openName, string characterName, float? altitude) =>
+            altitude.HasValue
+                ? characterName + " flying at " + altitude.Value.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " m  (" + openName + " for Flight)"
+                : characterName + ": " + openName + " for Flight";
     }
 }

@@ -46,8 +46,10 @@ namespace KingmakerFlight.Core
     /// <summary>The outcome of one command: null <see cref="Refusal"/> means it was carried out.</summary>
     public struct ControlResult
     {
-        public ControlResult(string action, string refusal, float? altitude, float? altitudeBefore = null, float spentSeconds = 0f, CombatMode mode = CombatMode.OutOfCombat, bool pending = false, DescentCharge charge = null)
+        public ControlResult(string action, string refusal, float? altitude, float? altitudeBefore = null, float spentSeconds = 0f, CombatMode mode = CombatMode.OutOfCombat, bool pending = false, DescentCharge charge = null,
+            MovementReceipt receipt = default(MovementReceipt))
         {
+            Receipt = receipt;
             Action = action;
             Refusal = refusal;
             Altitude = altitude;
@@ -72,6 +74,16 @@ namespace KingmakerFlight.Core
 
         /// <summary>The movement this command charged, in seconds (turn-based combat only).</summary>
         public float SpentSeconds { get; }
+
+        /// <summary>
+        /// The charge with the speed and the movement left it was decided on (see <see cref="MovementReceipt"/>); not
+        /// charged for a refusal, a free change, or a landing whose charge is still pending.
+        /// </summary>
+        public MovementReceipt Receipt { get; }
+
+        /// <summary>The same outcome with part of its charge waived (an approved order's settlement).</summary>
+        public ControlResult WithWaived(float waivedSeconds) =>
+            new ControlResult(Action, Refusal, Altitude, AltitudeBefore, Math.Max(0f, SpentSeconds - waivedSeconds), Mode, Pending, Charge, Receipt.Less(waivedSeconds));
 
         /// <summary>The combat situation the command was decided in.</summary>
         public CombatMode Mode { get; }
@@ -198,16 +210,27 @@ namespace KingmakerFlight.Core
                 // Issued from inside another Flight operation (another writer's hook): refused, never reported as pending.
                 if (Controller.Busy) return Result(FlightController.NestedCommand);
                 DescentCharge charge = null;
+                float landingSpeed = 0f, landingRemaining = 0f;
                 if (mode == CombatMode.TurnBased)
                 {
                     string unaffordable = CombatMovement.TurnRefusal(mode, context.Budget, body.Id);
                     if (unaffordable != null) return Result(unaffordable);
-                    // One reading of the speed decides both affordability and the charge (Codex round 2).
+                    // One reading of the speed and of the movement left decides affordability and the charge (Codex round 2),
+                    // and is what the landing's receipt reports (owner review of Sprint 06).
                     float speed = context.Budget.SpeedMetresPerSecond(body.Id);
-                    unaffordable = CombatMovement.Affordability(current.Value, speed, context.Budget.RemainingSeconds(body.Id));
+                    float remaining = context.Budget.RemainingSeconds(body.Id);
+                    unaffordable = CombatMovement.Affordability(current.Value, speed, remaining);
                     if (unaffordable != null) return Result(unaffordable);
                     charge = new DescentCharge(context.Budget, body.Id, CombatMovement.CostSeconds(current.Value, speed));
+                    landingSpeed = speed;
+                    landingRemaining = remaining;
                 }
+
+                // Charged: what was spent, on the readings above. Still finishing: what it will be charged when it completes.
+                MovementReceipt Receipt(float seconds) =>
+                    seconds > 0f ? new MovementReceipt(landingSpeed, landingRemaining, seconds)
+                    : charge != null && charge.State == DescentChargeState.Pending ? new MovementReceipt(landingSpeed, landingRemaining, 0f, charge.Seconds)
+                    : default(MovementReceipt);
 
                 FlightRecord landing = Controller.Find(body.Id);
                 bool done = Controller.Land(body, charge, out string freeRelease);
@@ -220,19 +243,19 @@ namespace KingmakerFlight.Core
                 }
 
                 float spent = charge?.SpentSeconds ?? 0f;
-                if (done) return new ControlResult(action, null, Controller.OwnedAltitude(body.Id), current, spent, mode, false, charge);
+                if (done) return new ControlResult(action, null, Controller.OwnedAltitude(body.Id), current, spent, mode, false, charge, Receipt(spent));
                 // Not restored by Flight: either the landing is still finishing (the record stays and later frames finish
                 // it; reported as pending, not as done) or another writer had taken the unit's height, which is left as it
                 // is and ends Flight's control.
                 FlightRecord pending = Controller.Find(body.Id);
-                if (pending != null) return new ControlResult(action, null, pending.Altitude, current, spent, mode, true, charge);
+                if (pending != null) return new ControlResult(action, null, pending.Altitude, current, spent, mode, true, charge, Receipt(spent));
                 // The record finished on a release pass queued during this landing (Codex round 8): reported by how that pass
                 // ended (Codex round 9), not by the charge. Restored by Flight: the landing completed (and was paid if the
                 // restore took effect on this turn). Yielded to another writer: another effect, with any movement already
                 // spent reported as spent.
                 spent = charge?.SpentSeconds ?? 0f;
-                if (landing != null && landing.RestoredByFlight == true) return new ControlResult(action, null, null, current, spent, mode, false, charge);
-                return new ControlResult(action, EndedByAnotherEffect, null, current, spent, mode, false, charge);
+                if (landing != null && landing.RestoredByFlight == true) return new ControlResult(action, null, null, current, spent, mode, false, charge, Receipt(spent));
+                return new ControlResult(action, EndedByAnotherEffect, null, current, spent, mode, false, charge, Receipt(spent));
             }
 
             if (!context.PartyControllable) return Result(NotControllable);
@@ -281,17 +304,18 @@ namespace KingmakerFlight.Core
             float? current = Controller.OwnedAltitude(body.Id);
             CombatMode mode = context.Mode;
             string action = current.HasValue ? "altitude" : "takeoff";
-            ControlResult Result(string refusal, float spent = 0f) => new ControlResult(action, refusal, Controller.OwnedAltitude(body.Id), current, spent, mode);
+            ControlResult Result(string refusal, float spent = 0f, MovementReceipt receipt = default(MovementReceipt)) =>
+                new ControlResult(action, refusal, Controller.OwnedAltitude(body.Id), current, spent, mode, false, null, receipt);
             if (!current.HasValue)
             {
                 if (context.SourceRequired && context.Source == null) return Result(NoSource);
-                string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, target, () => Controller.TryTakeOff(body, target, context.Source), out float takeoffSpent);
-                return Result(refusal, takeoffSpent);
+                string refusal = CombatMovement.Apply(mode, context.Budget, body.Id, target, () => Controller.TryTakeOff(body, target, context.Source), out float takeoffSpent, out MovementReceipt takeoffReceipt);
+                return Result(refusal, takeoffSpent, takeoffReceipt);
             }
 
             if (target == current.Value) return Result(AlreadyAt(target));
-            string change = CombatMovement.Apply(mode, context.Budget, body.Id, target - current.Value, () => Controller.TrySetAltitude(body, target), out float stepSpent);
-            return Result(change, stepSpent);
+            string change = CombatMovement.Apply(mode, context.Budget, body.Id, target - current.Value, () => Controller.TrySetAltitude(body, target), out float stepSpent, out MovementReceipt stepReceipt);
+            return Result(change, stepSpent, stepReceipt);
         }
 
         private static string AlreadyAt(float altitude) => "already flying at " + altitude.ToString("0.0") + " m";

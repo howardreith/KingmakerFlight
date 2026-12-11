@@ -1,8 +1,8 @@
 # Kingmaker Flight — repository instructions
 
 Standalone Unity Mod Manager mod adding tactical flight to Pathfinder: Kingmaker
-(Windows, game 2.1.7). Product scope and milestones: the owner's charter 1.1
-(`Kingmaker_Flight_Project_Charter_v1_1.docx`). Native contract: `docs/NATIVE-CONTRACT.md`. Validation policy: `docs/VALIDATION.md`.
+(Windows, game 2.1.7). Product scope and milestones: the owner's charter 1.2
+(`Kingmaker_Flight_Project_Charter_v1_2.docx`). Native contract: `docs/NATIVE-CONTRACT.md`. Validation policy: `docs/VALIDATION.md`.
 
 ## Rules for every change
 

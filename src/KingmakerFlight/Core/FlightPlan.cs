@@ -138,6 +138,30 @@ namespace KingmakerFlight.Core
         private static bool Same(float? a, float? b) => a.HasValue == b.HasValue && (!a.HasValue || a.Value == b.Value);
     }
 
+    /// <summary>
+    /// Where the flight panel is shown (Sprint 06, charter 1.2). Ordinary mouse-and-keyboard play has no panel: the
+    /// character's Wings icon takes off and lands, Ctrl with the mouse chooses a destination and a height, and PageUp,
+    /// PageDown and End remain as keys; their quotes and refusals reach the player through the icon's hint, the aerial
+    /// preview's label and Flight's messages. On a controller the panel is flight mode's own overlay and nothing else
+    /// (owner review of Sprint 06): it is shown only while gamepad flight mode is open (its buttons are then the
+    /// gamepad's flight actions and its hint line names them), and goes away in the call that closes the mode. With the
+    /// mode closed, the controller's game shows one compact line in Flight's readout that says how to open it
+    /// (<see cref="GamepadHints.Closed"/>), never the panel. A diagnostic option, off by default, shows the panel
+    /// whatever the input. Showing or hiding it never changes a flight: it only stops offering its buttons, and a hidden
+    /// panel keeps no plan.
+    /// </summary>
+    public static class PanelDisplay
+    {
+        /// <summary>
+        /// Whether the full panel is shown. <paramref name="flightModeOpen"/> is gamepad flight mode being open, not the
+        /// game merely being in its gamepad mode.
+        /// </summary>
+        public static bool Shown(bool flightModeOpen, bool diagnosticPanel) => flightModeOpen || diagnosticPanel;
+
+        /// <summary>The diagnostic option's label in the mod manager.</summary>
+        public const string DiagnosticLabel = "Show the diagnostic flight panel with mouse and keyboard (off by default: normal play uses the Wings icon, Ctrl + mouse, and PageUp / PageDown / End)";
+    }
+
     /// <summary>The flight panel's wording (no game types), shared by the mouse panel and the gamepad hints.</summary>
     public static class FlightPanelText
     {
@@ -167,6 +191,42 @@ namespace KingmakerFlight.Core
             quote.Action == "land" ? "Land from " + Height(quote.From)
             : quote.Action == "takeoff" ? "Take off to " + Height(quote.To)
             : (quote.To > quote.From ? "Climb" : "Descend") + " to " + Height(quote.To);
+
+        /// <summary>
+        /// A carried-out order's message with what it spent, for the controls that show no quote beforehand (the keys):
+        /// "flying at 0.5 m (1.6 ft of movement spent; 38.4 ft left this turn)." Unchanged when nothing was spent.
+        /// </summary>
+        public static string WithSpent(string message, float spentMetres, float remainingMetres)
+        {
+            if (string.IsNullOrEmpty(message) || !(spentMetres > 0f)) return message;
+            string body = message.EndsWith(".", StringComparison.Ordinal) ? message.Substring(0, message.Length - 1) : message;
+            return body + " (" + Feet(spentMetres) + " of movement spent; " + Feet(Math.Max(0f, remainingMetres)) + " left this turn).";
+        }
+
+        /// <summary>What a command did, as the keys and the aim report it (no cost).</summary>
+        public static string Describe(ControlResult result)
+        {
+            if (!result.Accepted) return "cannot " + (result.Action == "altitude" ? "change altitude" : result.Action) + ": " + result.Refusal + ".";
+            if (result.Action == "land") return result.Pending ? "landing..." : "landed.";
+            return "flying at " + result.Altitude.GetValueOrDefault().ToString("0.0") + " m.";
+        }
+
+        /// <summary>
+        /// The message a flight key shows for its command: what it did and, in turn-based combat, what it cost. The cost is
+        /// the command's own receipt (<see cref="MovementReceipt"/>: the speed and the movement left it was decided on),
+        /// never a reading of the unit after the command. Whatever was charged is said, also for an outcome that is not a
+        /// completed order (a landing another effect took over after its descent was paid); a landing still finishing
+        /// says what it will be charged.
+        /// </summary>
+        public static string KeyMessage(ControlResult result)
+        {
+            string text = Describe(result);
+            MovementReceipt receipt = result.Receipt;
+            if (receipt.Charged) return WithSpent(text, receipt.SpentMetres, receipt.RemainingMetres);
+            if (!receipt.Due) return text;
+            string body = text.EndsWith("...", StringComparison.Ordinal) ? text : text.EndsWith(".", StringComparison.Ordinal) ? text.Substring(0, text.Length - 1) : text;
+            return body + " (" + Feet(receipt.DueMetres) + " of movement is spent when it completes this turn).";
+        }
 
         /// <summary>The cost line: what the order spends, or why it would be refused.</summary>
         public static string Cost(FlightQuote quote)

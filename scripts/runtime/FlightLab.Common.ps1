@@ -1850,6 +1850,15 @@ $script:RequiredChecks = @{
         'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m is observed' = 1
         'hover: the landing clip opens on the hover stance (applied, legs hanging, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance' = 1; 'hover: the review clips were recorded' = 1
     }
+    's06-key-cost-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'key cost setup: native turn-based combat on A''s own turn, A on the ground with its Wings and alone selected' = 1
+        'key cost: the takeoff key''s message reports the 0.5 m spent and the movement left from the readings the order was decided on' = 1
+        'key cost: the height key''s message reports the 1 m spent and the movement left from the readings the order was decided on' = 1
+        'key cost: the landing key''s message reports the decision-time cost of the 1.5 m landing into Grease although the flyer''s speed had changed' = 1
+        'key cost: every command went through the flight keys'' own handler' = 1
+    }
     's06-exact-budget-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -1907,6 +1916,17 @@ $script:RequiredChecks = @{
         'aim marker turn-based: the verified route is still drawn' = 1
         'aim marker: every gesture frame was an injected read of the product''s own input' = 1
     }
+    's06-panel-hidden-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'panel hidden setup: mouse-and-keyboard mode, the diagnostic option off by default' = 1
+        'panel hidden: grounded with Wings and hovering after the Wings icon''s takeoff, no panel is shown' = 1
+        'panel hidden: while aiming (the preview''s label carries the height and the cost) and while the committed order moved A' = 1
+        'panel hidden: a refused order is shown refused in the preview''s label and reported through Flight''s message, with no panel' = 1
+        'panel hidden: the diagnostic option shows the panel for A with its buttons working' = 1
+        'panel hidden: the option is registered with the mod manager (its window and save callbacks) and saving wrote its value' = 1
+        'panel hidden: after a selection change and the Wings icon''s landing A is on the ground with no panel shown' = 1
+    }
     's06-pose-bodies-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -1918,6 +1938,7 @@ $script:RequiredChecks = @{
     's04-ui-panel-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'ui panel: the diagnostic option is off by default and was switched on for this scenario' = 1
         'ui panel: hidden for the selected flyer before it has Wings' = 1
         'ui panel: discovered: with Wings on, the panel shows the selected flyer, says it can fly and offers Take off' = 1
         'ui panel: Take off planned a takeoff to 0.5 m, free out of combat, and changed nothing' = 1; 'ui panel: pressed again on the ground, the button still plans the takeoff to 0.5 m and nothing higher' = 1; 'ui panel: Confirm took off to the planned 0.5 m' = 1
@@ -1937,7 +1958,7 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'gamepad setup: the game is in gamepad mode with its gameplay input layers loaded' = 1
-        'gamepad: in the game''s gamepad mode the panel shows the selected flyer with its Wings and names the open button' = 1
+        'gamepad: in the game''s gamepad mode with flight mode closed there is no flight panel (none built) and the readout''s one line names the selected flyer' = 1
         'gamepad: holding the open button opened flight mode, which took the game''s input' = 1
         'gamepad: D-pad up planned a free takeoff to 0.5 m and Confirm took off to it' = 1
         'gamepad: from the 0.5 m takeoff an explicit altitude brought the flyer to 3.0 m for the later stages' = 1
@@ -1947,6 +1968,10 @@ $script:RequiredChecks = @{
         'gamepad: when the panel goes away while the open button is held' = 1
         'gamepad: a player''s melee order on a flyer out of height reach is refused with its reason drawn on screen' = 1
         'gamepad: disabling Flight while the open button is held' = 1
+        'gamepad: the game leaving ordinary play for a full-screen window while flight mode is open with a height planned closes the mode and leaves no panel and no plan' = 1
+        'gamepad: a window that takes the controller''s input without the game leaving ordinary play' = 1
+        'gamepad: when another selected character becomes the flyer while flight mode is open with a takeoff planned' = 1
+        'gamepad: on every frame of the run the full panel was shown exactly while flight mode was open' = 1
         'gamepad combat setup: native turn-based combat on the flyer''s turn, at 3.0 m' = 1
         'gamepad combat: a planned climb beyond the movement left is shown refused with the reason, and Confirm refuses it, spending nothing' = 1
         'gamepad combat: D-pad down recovered an affordable climb, and Confirm spent exactly the quoted movement' = 1

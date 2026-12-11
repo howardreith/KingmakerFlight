@@ -345,6 +345,40 @@ identity, restoration) into the gate log.
   pointer at the edge, a real Shift click and a real Ctrl are on the physical sheet. Offline: `AimPlanTests`
   (`AHeightKeyWhileTheClickWaits…`, `TheClickApprovesOneSequenceAndItsCostAsAMaximum`,
   `AFlyerThatDriftedNineCentimetres…`, `AHeightCommandDuringTheWalk…`).
+- **`s06-panel-hidden` (Sprint 06, PR D; run as `s06-panel-hidden-open`):** ordinary mouse-and-keyboard play has no
+  flight panel. With the diagnostic option at its default (off), the flyer is taken off by its Wings icon, aimed and
+  moved by the injected gesture, refused once, and landed by the icon. At each stage (grounded, hovering, aiming,
+  moving, landed; a still each) the panel is not shown, none of its objects exists (`FlightApi.PanelBuilt`), and the
+  game's own UI raycast at the middle of where the panel was drawn hits nothing of Flight's. The cost and refusal
+  feedback is read from the icon's hint, the aerial label and Flight's message. Then the option is switched on and off
+  with a plan pending: the panel appears with working buttons and disappears with the plan dropped, and the flight's
+  serial, height and recorded events do not change. Switching the option off hides the panel in that same call (its Confirm cannot be pressed before any frame passes). The option's window and save callbacks must be registered with the mod manager, and saving through that callback must write the value to the mod's settings file in the isolated copy. The Wings hint and the aerial label are required as drawn frames, and a sample without the game's event system does not count as a clear pointer. `s04-ui-panel` now switches the option on for itself (it is the
+  diagnostic panel's scenario) and requires that it was off by default; `s04-gamepad` proves the controller's side (owner review of
+  PR D): (1) in the game's gamepad mode with flight mode closed there is no panel (none built in that session yet) and
+  the readout shows the one line that names the flyer and the open gesture; (2) holding D-pad right opens the mode and
+  the full, actionable panel appears in place of the line; (3) closing it removes the panel and brings the line back;
+  (4) closing it while D-pad right is still held removes the panel while Flight's layer keeps the release; (5) with a
+  height planned, each of these closes the mode and leaves no panel and no plan: the game leaving ordinary play for a
+  full-screen window (the inventory's own event opens nothing in the game's gamepad mode, so the full-screen game mode
+  is started directly, recorded as such), a window that takes the controller without leaving ordinary play (an input
+  layer pushed above Flight's, the harness's own: no particular game window is opened), and a change of the flyer (two
+  selected characters with Wings on the ground, the other one taking off); so do the Wings ending, the disable and the
+  refused unload during a hold. A test component compares the panel with the mode at the end of every frame of the run:
+  no frame may show the panel with the mode closed, the mode open without the panel, or a plan without the panel.
+- **`s06-key-cost` (Sprint 06, owner review of PR D; run as `s06-key-cost-open`):** what a flight key says an order cost
+  in turn-based combat is the order's own receipt. On the flyer's own turn, grounded with its Wings and alone selected:
+  the takeoff key (0.5 m), the height key (1 m) and the landing key from 1.5 m into Grease spawned under the flyer. Each
+  message must end with exactly the cost and the movement left computed from the speed and the movement read before the
+  key, and the turn must have been charged that. For the landing the harness halves the flyer's base speed in the
+  instant the product's command entry returns, before the message is written (a postfix on `FlightApi.Execute`, test
+  instrumentation, recorded with the speeds): Grease's own fall arrives a moment later and only on a failed save, too
+  late and too uncertain to prove anything. A message computed from the unit after the command would report half the
+  cost, and the scenario records that such a message would differ. Keys are window messages while the game holds the
+  foreground; otherwise the keys' own handler is called without key delivery (`FlightApi.KeyCommand`: the same command
+  and message), the tier recorded per key. Offline: `PanelViewTests.AnOrdersReceiptKeepsTheSpeedAndMovementItWasDecidedOn`
+  (on `FlightPanelText.KeyMessage`, the text the key path itself shows), and the two landing outcomes that are not a
+  plain landing: charged and then taken over by another effect (`FlightPlanTests.ALandingFinishedByAQueuedPassIsReportedByHowThatPassEnded`),
+  and still finishing (`CombatMovementTests.ALandingWriteThatThrowsBeforeStoringIsChargedOnceWhenALaterTickSucceeds`).
 - **Checks:** every native check is decided by `tools/RuntimeHarness/ScenarioChecks.cs` on measured preconditions and
   outcomes (an accepted transition measured at its height, ground found under every sampled frame, an idle hold, each
   labelled sweep point, the unit's own release event); a missing measurement fails.

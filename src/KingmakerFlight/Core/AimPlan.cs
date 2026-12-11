@@ -597,11 +597,9 @@ namespace KingmakerFlight.Core
             ControlResult result = controls.ExecuteTo(body, target, context);
 
             // What was spent is what the turn was charged: the part of the walk's charge not charged again is not in it.
-            return settled.ForgivenSeconds > 0f ? Waived(result, settled.ForgivenSeconds) : result;
+            // The receipt likewise (ControlResult.WithWaived): the cost a message reports is what the turn was charged.
+            return settled.ForgivenSeconds > 0f ? result.WithWaived(settled.ForgivenSeconds) : result;
         }
-
-        private static ControlResult Waived(ControlResult result, float waivedSeconds) =>
-            new ControlResult(result.Action, result.Refusal, result.Altitude, result.AltitudeBefore, Math.Max(0f, result.SpentSeconds - waivedSeconds), result.Mode, result.Pending, result.Charge);
     }
 
     /// <summary>The combined order's rules: one quote for the route and the height change, refused before either leg.</summary>

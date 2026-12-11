@@ -166,11 +166,27 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Key commands the product handled since load.</summary>
         public int HandledKeys => (int)api.GetProperty("HandledKeys").GetValue(null, null);
 
+        /// <summary>The flight keys' own handler for the current selection, without key delivery (FlightApi.KeyCommand).</summary>
+        public bool KeyCommand(string command) => (bool)Call("KeyCommand", command);
+
         /// <summary>The lines the product's altitude readout drew most recently.</summary>
         public string[] ReadoutLines() => (string[])Call("ReadoutLines");
 
+        /// <summary>The left edge the readout was last drawn at, in screen pixels (FlightApi.ReadoutLeft).</summary>
+        public float ReadoutLeft => (float)api.GetProperty("ReadoutLeft").GetValue(null, null);
+
         /// <summary>Whether the product's flight panel is shown.</summary>
         public bool PanelVisible => (bool)api.GetProperty("PanelVisible").GetValue(null, null);
+
+        /// <summary>Whether the panel's objects exist in the scene at all, shown or hidden (FlightApi.PanelBuilt).</summary>
+        public bool PanelBuilt => (bool)api.GetProperty("PanelBuilt").GetValue(null, null);
+
+        /// <summary>The diagnostic flight panel for mouse and keyboard (FlightApi.DiagnosticPanel; default off).</summary>
+        public bool DiagnosticPanel
+        {
+            get => (bool)api.GetProperty("DiagnosticPanel").GetValue(null, null);
+            set => api.GetProperty("DiagnosticPanel").SetValue(null, value, null);
+        }
 
         /// <summary>The flight panel's text and buttons, top to bottom.</summary>
         public string[] PanelLines => (string[])api.GetProperty("PanelLines").GetValue(null, null);

@@ -37,6 +37,16 @@ namespace KingmakerFlight.Native
                 : (FlightCommand?)null;
             if (!command.HasValue) return;
             HandledKeys++;
+            Issue(command.Value);
+        }
+
+        /// <summary>
+        /// What a flight key does once it is read: the command for every selected character, and the message. The keys
+        /// reach it from <see cref="Poll"/>; a native test without key delivery calls it directly (FlightApi.KeyCommand),
+        /// reported as its own tier.
+        /// </summary>
+        internal static void Issue(FlightCommand command)
+        {
             List<UnitEntityData> selected = SelectedUnits();
             if (selected.Count == 0)
             {
@@ -47,8 +57,8 @@ namespace KingmakerFlight.Native
             var lines = new List<string>();
             foreach (UnitEntityData unit in selected)
             {
-                ControlResult result = FlightApi.Execute(unit, command.Value);
-                lines.Add(unit.CharacterName + ": " + Describe(result));
+                ControlResult result = FlightApi.Execute(unit, command);
+                lines.Add(unit.CharacterName + ": " + DescribeWithSpent(result));
             }
 
             Show(string.Join("\n", lines.ToArray()));
@@ -82,6 +92,10 @@ namespace KingmakerFlight.Native
                 lines.Add(AimGesture.HintConfirm);
             }
 
+            // On a controller with flight mode closed: one line that says who can fly and how to open flight mode. It
+            // replaces the panel that used to stay on screen in the game's gamepad mode (owner review of Sprint 06).
+            string closedHint = keyHints ? null : GamepadFlightInput.ClosedHint();
+            if (closedHint != null) lines.Add(closedHint);
             if (message != null && Time.realtimeSinceStartup < messageUntil) lines.Add(message);
             if (lines.Count == 0)
             {
@@ -93,12 +107,28 @@ namespace KingmakerFlight.Native
             // Lines of different lengths (a flyer's line, the aim's two hints, a message) read as a list from the left.
             var style = new GUIStyle(GUI.skin.box) { fontSize = 15, wordWrap = false, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(10, 6, 3, 3) };
             Vector2 size = style.CalcSize(new GUIContent(text));
-            var box = new Rect(12f, 120f, size.x + 16f, size.y + 8f);
+            // With mouse and keyboard the readout sits at the left edge. The game's controller interface has the party's
+            // portraits there (a column about a sixth of the screen's height wide), so in its gamepad mode the readout
+            // starts to the right of them, where the flight panel also opens (run 20261210T054846Z drew the line across
+            // the portraits).
+            // Wherever the controller interface is up (also before its input layers have loaded), and never so far right
+            // that the box leaves the screen.
+            bool controllerInterface = !keyHints || (Game.Instance != null && Game.Instance.IsControllerGamepad);
+            float left = controllerInterface ? Mathf.Max(12f, Screen.height * GamepadReadoutLeft) : 12f;
+            left = Mathf.Max(12f, Mathf.Min(left, Screen.width - (size.x + 16f) - 12f));
+            var box = new Rect(left, 120f, size.x + 16f, size.y + 8f);
             GUI.Box(box, text, style);
+            LastDrawnLeft = left;
             LastDrawnRect = new[] { box.x, box.y, box.width, box.height };
             LastDrawnFrame = Time.frameCount;
             LastDrawnLines = lines.ToArray();
         }
+
+        /// <summary>Where the readout starts in the game's gamepad mode, as a fraction of the screen's height from the left edge.</summary>
+        internal const float GamepadReadoutLeft = 0.19f;
+
+        /// <summary>The left edge the readout was last drawn at, in pixels (diagnostics for native tests).</summary>
+        internal static float LastDrawnLeft { get; private set; }
 
         /// <summary>Where the readout was last drawn (x, y, width, height in pixels from the top left) and on which frame.</summary>
         internal static float[] LastDrawnRect { get; private set; }
@@ -152,12 +182,15 @@ namespace KingmakerFlight.Native
             return false;
         }
 
-        internal static string Describe(ControlResult result)
-        {
-            if (!result.Accepted) return "cannot " + (result.Action == "altitude" ? "change altitude" : result.Action) + ": " + result.Refusal + ".";
-            if (result.Action == "land") return result.Pending ? "landing..." : "landed.";
-            return "flying at " + result.Altitude.GetValueOrDefault().ToString("0.0") + " m.";
-        }
+        /// <summary>
+        /// The keys show no quote before the order (the Wings icon's hint and the aerial label do), so their message says
+        /// what a turn-based order spent and what is left: a character without a Wings icon is flown by the keys alone.
+        /// The wording and the figures are Core's (<see cref="FlightPanelText.KeyMessage"/>): the order's own receipt,
+        /// never a reading of the unit afterwards (owner review of Sprint 06).
+        /// </summary>
+        internal static string DescribeWithSpent(ControlResult result) => FlightPanelText.KeyMessage(result);
+
+        internal static string Describe(ControlResult result) => FlightPanelText.Describe(result);
 
         /// <summary>The message the display shows now, or null once it has expired.</summary>
         internal static string CurrentMessage => message != null && Time.realtimeSinceStartup < messageUntil ? message : null;
