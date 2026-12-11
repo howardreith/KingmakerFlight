@@ -71,9 +71,9 @@ namespace KingmakerFlight.RuntimeHarness
                 // rewritten after each area so an interrupted run leaves an accurate partial record.
                 var surveyed = new JArray();
                 record["surveyed"] = surveyed;
-                var manifest = new JObject { ["scenario"] = request.Scenario, ["expected"] = new JArray("fixture:" + Game.Instance.CurrentlyLoadedArea?.name), ["areas"] = surveyed, ["complete"] = false };
+                var manifest = new JObject { ["scenario"] = request.Scenario, ["expected"] = new JArray("fixture:" + Game.Instance.CurrentlyLoadedArea?.name), ["complete"] = false };
                 foreach (JObject target in (JArray)inventory["surveyTargets"]) ((JArray)manifest["expected"]).Add((string)target["group"] + ":" + (string)target["area"]);
-                evidence.WriteJson("r01-survey-manifest.json", manifest);
+                WriteManifest("r01-survey-manifest.json", manifest, ("areas", surveyed));
 
                 // Positive control for the dormant-geometry measurement, in the fixture area beside the party.
                 var dormantControl = new JObject();
@@ -84,17 +84,17 @@ namespace KingmakerFlight.RuntimeHarness
                 Check("r01: dormant-geometry positive controls found", controlsFound, dormantControl);
 
                 yield return SurveyLoadedArea("fixture", surveyed);
-                evidence.WriteJson("r01-survey-manifest.json", manifest);
+                WriteManifest("r01-survey-manifest.json", manifest, ("areas", surveyed));
                 foreach (JObject target in (JArray)inventory["surveyTargets"])
                 {
                     var failed = new JObject { ["group"] = target["group"], ["area"] = target["area"], ["enterPointGuid"] = target["enterPointGuid"] };
                     var enter = ResourcesLibrary.TryGetBlueprint<BlueprintAreaEnterPoint>((string)target["enterPointGuid"]);
-                    if (enter == null) { failed["status"] = "enter point not found"; surveyed.Add(failed); evidence.WriteJson("r01-survey-manifest.json", manifest); continue; }
+                    if (enter == null) { failed["status"] = "enter point not found"; surveyed.Add(failed); WriteManifest("r01-survey-manifest.json", manifest, ("areas", surveyed)); continue; }
                     bool ok = false;
                     yield return LoadForResearch(enter, failed, r => ok = r);
-                    if (!ok) { failed["status"] = "load failed"; surveyed.Add(failed); evidence.WriteJson("r01-survey-manifest.json", manifest); continue; }
+                    if (!ok) { failed["status"] = "load failed"; surveyed.Add(failed); WriteManifest("r01-survey-manifest.json", manifest, ("areas", surveyed)); continue; }
                     yield return SurveyLoadedArea((string)target["group"], surveyed);
-                    evidence.WriteJson("r01-survey-manifest.json", manifest);
+                    WriteManifest("r01-survey-manifest.json", manifest, ("areas", surveyed));
                 }
 
                 yield return null;
@@ -102,11 +102,11 @@ namespace KingmakerFlight.RuntimeHarness
                 var incomplete = new JArray(surveyed.Cast<JObject>().Where(a => (string)a["status"] != "sampled").Select(a => (string)a["area"] + ": " + (string)a["status"]));
                 bool allSampled = surveyed.Count == expected && incomplete.Count == 0;
                 Check("r01: every survey target loaded and sampled", allSampled, new JObject { ["expected"] = expected, ["surveyed"] = surveyed.Count, ["incomplete"] = incomplete });
-                JArray missingFiles = MissingFiles(surveyed.Cast<JObject>().Where(a => a["file"] != null).Select(a => (string)a["file"]));
+                JArray missingFiles = MissingFiles(surveyed.Cast<JObject>().Where(a => a["file"] != null).SelectMany(a => new[] { (string)a["file"], (string)a["dormantFile"] }));
                 Check("r01: every survey file written", missingFiles.Count == 0 && surveyed.Count > 0, new JObject { ["missing"] = missingFiles });
                 yield return StillsCheck();
                 manifest["complete"] = allSampled && missingFiles.Count == 0;
-                evidence.WriteJson("r01-survey-manifest.json", manifest);
+                WriteManifest("r01-survey-manifest.json", manifest, ("areas", surveyed));
                 Check("r01: survey finished", surveyed.Count > 0, new JObject { ["areas"] = surveyed.Count });
                 yield break;
             }
@@ -122,21 +122,22 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 ["scenario"] = request.Scenario, ["plannedPoints"] = new JArray(CeilingPoints.All.Select(p => p.Id)), ["plannedRoutes"] = new JArray(CeilingPoints.Routes.Select(r => r.Id)),
                 ["plannedAreas"] = new JArray(groups.Select(g => g.Key)), ["plannedRepeat"] = new JArray(CeilingPoints.All.Where(p => p.Repeat).Select(p => p.Id + "-reload")),
-                ["areas"] = areas, ["complete"] = false,
+                ["complete"] = false,
             };
-            evidence.WriteJson("r01-points-manifest.json", pointsManifest);
+            var repeat = new JObject();
+            WriteManifest("r01-points-manifest.json", pointsManifest, ("areas", areas), ("reload", repeat));
             JObject controls = null;
             foreach (var group in groups)
             {
                 var enter = ResourcesLibrary.TryGetBlueprint<BlueprintAreaEnterPoint>(group.Key);
                 var areaRecord = new JObject { ["enterPointGuid"] = group.Key, ["enterPoint"] = enter?.name, ["area"] = enter?.Area?.name, ["status"] = "pending" };
                 areas.Add(areaRecord);
-                if (enter == null) { areaRecord["status"] = "enter point not found"; evidence.WriteJson("r01-points-manifest.json", pointsManifest); continue; }
+                if (enter == null) { areaRecord["status"] = "enter point not found"; WriteManifest("r01-points-manifest.json", pointsManifest, ("areas", areas), ("reload", repeat)); continue; }
                 if (Game.Instance.CurrentlyLoadedArea != enter.Area)
                 {
                     bool ok = false;
                     yield return LoadForResearch(enter, areaRecord, r => ok = r);
-                    if (!ok) { areaRecord["status"] = "load failed"; evidence.WriteJson("r01-points-manifest.json", pointsManifest); continue; }
+                    if (!ok) { areaRecord["status"] = "load failed"; WriteManifest("r01-points-manifest.json", pointsManifest, ("areas", areas), ("reload", repeat)); continue; }
                 }
                 else areaRecord["loadedBy"] = "fixture";
 
@@ -170,15 +171,13 @@ namespace KingmakerFlight.RuntimeHarness
 
                 areaRecord["status"] = "measured";
                 evidence.WriteJson("r01-points.json", results);
-                evidence.WriteJson("r01-points-manifest.json", pointsManifest);
+                WriteManifest("r01-points-manifest.json", pointsManifest, ("areas", areas), ("reload", repeat));
             }
 
             // Reload repeat: leave for another area and come back, then measure the repeat points again.
-            var repeat = new JObject();
             record["reload"] = repeat;
             var again = new JArray();
             repeat["points"] = again;
-            pointsManifest["reload"] = repeat;
             if (CeilingPoints.RepeatEnterPoint != null && CeilingPoints.RepeatAwayEnterPoint != null)
             {
                 var away = ResourcesLibrary.TryGetBlueprint<BlueprintAreaEnterPoint>(CeilingPoints.RepeatAwayEnterPoint);
@@ -219,8 +218,18 @@ namespace KingmakerFlight.RuntimeHarness
             Check("r01: no render-probe errors", renderProbeErrors == 0, new JObject { ["errors"] = renderProbeErrors, ["first"] = new JArray(renderProbeErrorList.Take(10)) });
             yield return StillsCheck();
             pointsManifest["complete"] = missingPoints.Count == 0 && missingRoutes.Count == 0 && areasNotMeasured.Count == 0 && (bool)repeatVerdict["passed"];
-            evidence.WriteJson("r01-points-manifest.json", pointsManifest);
+            WriteManifest("r01-points-manifest.json", pointsManifest, ("areas", areas), ("reload", repeat));
             Check("r01: points measured", results.Count > 0, new JObject { ["points"] = results.Count });
+        }
+
+        /// <summary>
+        /// Writes a manifest with fresh copies of the live records: Json.NET copies a token that already has a parent
+        /// (the runtime record), so assigning the live array once would freeze an empty copy.
+        /// </summary>
+        private void WriteManifest(string file, JObject manifest, params (string Key, JToken Live)[] parts)
+        {
+            foreach (var part in parts) manifest[part.Key] = part.Live.DeepClone();
+            evidence.WriteJson(file, manifest);
         }
 
         private JArray MissingFiles(IEnumerable<string> names) =>
@@ -457,6 +466,22 @@ namespace KingmakerFlight.RuntimeHarness
             areaRecord["gridColumns"] = "x,z,navY,floorY,part,probeA,probeB,probeBName,downFirstAboveY,downFirstName,insideCount,columnClearTo,columnBlockName,stackedUpFacing,dormantInBand,dormantLowestName";
             areaRecord["names"] = new JArray(names);
             areaRecord["grid"] = grid;
+            // Every dormant object that overlaps at least one sampled column, with its coverage and underside height above
+            // the floors it covers (a conservative box: an object listed here may still not cover the floor it is over).
+            areaRecord["dormantFile"] = "r01-dormant-" + areaName + ".json";
+            evidence.WriteJson("r01-dormant-" + areaName + ".json", new JObject
+            {
+                ["area"] = areaName, ["census"] = census, ["cells"] = grid.Count,
+                ["objects"] = new JArray(dormant.Where(d => d.Cells > 0).OrderByDescending(d => d.Cells).Select(d =>
+                {
+                    JObject o = DormantInfo(d);
+                    o["cells"] = d.Cells;
+                    o["undersideAboveFloor"] = new JArray(R(d.MinAbove), R(d.MaxAbove));
+                    o["worldMin"] = NativeProbe.V(d.World.min);
+                    o["worldMax"] = NativeProbe.V(d.World.max);
+                    return o;
+                })),
+            });
             string file = "r01-survey-" + areaName + ".json";
             areaRecord["file"] = file;
             areaRecord["gridSamples"] = grid.Count;
@@ -481,6 +506,13 @@ namespace KingmakerFlight.RuntimeHarness
             float? clear = ColumnClearTo(new Vector3(nav.x, floor, nav.z), out Collider block);
             LocalMapArea part = LocalMapArea.GetClosest(nav);
             List<Dormant> inBand = DormantInColumn(dormant, nav.x, nav.z, floor);
+            foreach (Dormant d in inBand)
+            {
+                d.Cells++;
+                d.MinAbove = Mathf.Min(d.MinAbove, d.World.min.y - floor);
+                d.MaxAbove = Mathf.Max(d.MaxAbove, d.World.min.y - floor);
+            }
+
             JToken lowest = null;
             if (inBand.Count > 0)
             {
@@ -797,9 +829,12 @@ namespace KingmakerFlight.RuntimeHarness
         {
             public string Name, Path, Scene, Kind;
             public int Layer;
-            public bool IsCollider, InactiveObject;
+            public bool IsCollider, InactiveObject, ActiveSelf, ComponentEnabled, HasConvexOrTrigger;
             public Bounds World;
             public Vector3 EngineBoundsSize;
+            // Survey statistics: grid columns this object overlaps and its underside height above those floors.
+            public int Cells;
+            public float MinAbove = float.MaxValue, MaxAbove = float.MinValue;
         }
 
         private static List<Dormant> DormantGeometry(JObject census)
@@ -819,6 +854,7 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     Name = c.name, Path = PathOf(c.transform), Scene = c.gameObject.scene.name, Kind = c.GetType().Name, Layer = c.gameObject.layer, IsCollider = true,
                     InactiveObject = !c.gameObject.activeInHierarchy, World = ToWorld(c.transform, local.Value), EngineBoundsSize = engine,
+                    ActiveSelf = c.gameObject.activeSelf, ComponentEnabled = c.enabled, HasConvexOrTrigger = c.isTrigger,
                 });
             }
 
@@ -834,6 +870,7 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     Name = r.name, Path = PathOf(r.transform), Scene = r.gameObject.scene.name, Kind = r.GetType().Name, Layer = r.gameObject.layer, IsCollider = false,
                     InactiveObject = !r.gameObject.activeInHierarchy, World = ToWorld(r.transform, mesh.bounds), EngineBoundsSize = r.bounds.size,
+                    ActiveSelf = r.gameObject.activeSelf, ComponentEnabled = r.enabled,
                 });
             }
 
@@ -890,14 +927,15 @@ namespace KingmakerFlight.RuntimeHarness
             return new JObject
             {
                 ["inBandCount"] = inBand.Count, ["inBandColliders"] = inBand.Count(d => d.IsCollider), ["above12to60Count"] = above,
-                ["inBand"] = new JArray(inBand.Take(15).Select(DormantInfo)),
+                ["inBand"] = new JArray(inBand.Take(40).Select(DormantInfo)),
             };
         }
 
         private static JObject DormantInfo(Dormant d) => new JObject
         {
             ["name"] = d.Name, ["path"] = d.Path, ["scene"] = d.Scene, ["kind"] = d.Kind, ["layer"] = d.Layer + ":" + LayerMask.LayerToName(d.Layer), ["collider"] = d.IsCollider,
-            ["inactiveObject"] = d.InactiveObject, ["worldY"] = new JArray(R(d.World.min.y), R(d.World.max.y)), ["engineBoundsSize"] = NativeProbe.V(d.EngineBoundsSize),
+            ["inactiveObject"] = d.InactiveObject, ["activeSelf"] = d.ActiveSelf, ["componentEnabled"] = d.ComponentEnabled, ["trigger"] = d.HasConvexOrTrigger,
+            ["worldY"] = new JArray(R(d.World.min.y), R(d.World.max.y)), ["engineBoundsSize"] = NativeProbe.V(d.EngineBoundsSize),
         };
 
         /// <summary>

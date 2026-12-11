@@ -23,22 +23,23 @@ BAND = 12.0
 
 
 def expected_areas(run, r01):
-    manifest_path = os.path.join(run, "r01-survey-manifest.json")
+    """The surveyed areas from the runtime result (final record); the manifest supplies the expected list. Manifests written
+    by harness commits before the manifest fix hold an empty copy of the areas (a Json.NET copy-on-reparent bug), so only their "expected"
+    list is used. Runs without a manifest (the first survey) are judged by their recorded sample counts."""
     problems = []
+    areas = r01.get("surveyed") or []
+    manifest_path = os.path.join(run, "r01-survey-manifest.json")
     if os.path.exists(manifest_path):
-        manifest = load_json(manifest_path)
-        areas = manifest["areas"]
-        if len(areas) != len(manifest["expected"]):
-            problems.append("manifest: %d expected, %d recorded" % (len(manifest["expected"]), len(areas)))
-        for a in areas:
-            if a.get("status") != "sampled":
-                problems.append("%s: status %s" % (a.get("area"), a.get("status")))
-    else:
-        # First run (before manifests): the runtime result lists every surveyed area with its sample count.
-        areas = r01["surveyed"]
-        for a in areas:
-            if not a.get("gridSamples"):
-                problems.append("%s: no grid samples recorded" % a.get("area"))
+        expected = load_json(manifest_path)["expected"]
+        if len(areas) != len(expected):
+            problems.append("%d areas expected by the manifest, %d recorded" % (len(expected), len(areas)))
+    if not areas:
+        problems.append("no surveyed areas recorded")
+    for a in areas:
+        if "status" in a and a["status"] != "sampled":
+            problems.append("%s: status %s" % (a.get("area"), a.get("status")))
+        if not a.get("gridSamples"):
+            problems.append("%s: no grid samples recorded" % a.get("area"))
     return areas, problems
 
 
