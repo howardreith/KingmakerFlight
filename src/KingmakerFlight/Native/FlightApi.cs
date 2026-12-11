@@ -328,6 +328,12 @@ namespace KingmakerFlight.Native
         /// </summary>
         public static int AimForeignListCalls => FlightAim.ForeignListCalls;
 
+        /// <summary>How the aim's last route search was answered (diagnostics), and the counts by kind since load.</summary>
+        public static string AimRouteDelivery => FlightAim.LastRouteDelivery;
+
+        public static string AimRouteDeliveries =>
+            "answered=" + FlightAim.RoutesAnswered + " takenAsTheyStood=" + FlightAim.RoutesTakenAsTheyStood + " askedAgain=" + FlightAim.RoutesAskedAgain;
+
         /// <summary>Frames on which the camera's screen-edge scrolling was set aside for an aim being shaped.</summary>
         public static int AimEdgeScrollsHeld => FlightAim.EdgeScrollsHeld;
 

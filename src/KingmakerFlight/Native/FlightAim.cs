@@ -464,6 +464,12 @@ namespace KingmakerFlight.Native
             public Vector3 RouteFrom;
             public Path Pending;
             public int RouteRequest;
+
+            /// <summary>How often this search was asked again after another search on the agent took its place (AimRoute.OnUnanswered).</summary>
+            public int RouteAskedAgain;
+
+            /// <summary>The request whose unanswered path has been passed through the agent's own smoothing (once).</summary>
+            public int SmoothedRequest = -1;
             public bool Waiting;
             public bool CommitRequested;
 
@@ -590,7 +596,7 @@ namespace KingmakerFlight.Native
             if (aim.Waiting && aim.Pending != null && aim.Pending.CompleteState != PathCompleteState.NotCalculated)
             {
                 if (aim.PendingCompleteFrame < 0) aim.PendingCompleteFrame = Time.frameCount;
-                else if (Time.frameCount - aim.PendingCompleteFrame >= 5) Accept(aim, aim.Pending);
+                else if (Time.frameCount - aim.PendingCompleteFrame >= 5 || aim.Pending.error) AcceptUnanswered(aim, aim.Pending);
             }
             if (aim.CommitRequested)
             {
@@ -794,9 +800,87 @@ namespace KingmakerFlight.Native
             {
                 routeCallbacks++;
                 if (!ReferenceEquals(aim, state) || state.RouteRequest != request) { routeCallbacksDiscarded++; return; }
+                if (state.Waiting)
+                {
+                    RoutesAnswered++;
+                    LastRouteDelivery = "answered";
+                }
+
                 Accept(state, path);
             }, null, false, 0);
             if (state.Waiting && state.RouteRequest == request) state.Pending = started;
+        }
+
+        private static readonly FieldInfo agentSeeker = typeof(UnitMovementAgent).GetField("m_Seeker", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        // The pathfinder component that serves the character's movement agent (one search at a time).
+        private static Seeker SeekerOf(UnitEntityData unit)
+        {
+            UnitMovementAgent agent = unit?.View?.AgentASP;
+            if (agent == null) return null;
+            return agentSeeker?.GetValue(agent) as Seeker ?? agent.GetComponent<Seeker>();
+        }
+
+        /// <summary>Route searches answered by the agent's callback, taken as they stood, and asked again, since load; and the last one's story.</summary>
+        public static int RoutesAnswered { get; private set; }
+
+        public static int RoutesTakenAsTheyStood { get; private set; }
+
+        public static int RoutesAskedAgain { get; private set; }
+
+        public static string LastRouteDelivery { get; private set; }
+
+        // A search that finished without the agent's callback (AimRoute.OnUnanswered). If the agent's pathfinder has gone
+        // on to another search (the game's click prediction, or anything else that asks the same agent), this one was
+        // cancelled or handed back unsmoothed, and is asked again. Otherwise, or once it has been asked often enough,
+        // it is taken as it stands: passed once through the agent's own smoothing, which the callback's path has
+        // always had, and judged as any other.
+        private static void AcceptUnanswered(AimState state, Path path)
+        {
+            if (!state.Waiting || path == null) return;
+            Seeker seeker = null;
+            bool superseded = false;
+            try
+            {
+                seeker = SeekerOf(state.Unit);
+                superseded = seeker != null && !ReferenceEquals(seeker.GetCurrentPath(), path);
+            }
+            catch (Exception)
+            {
+                seeker = null;
+            }
+
+            if (ReferenceEquals(aim, state) && AimRoute.OnUnanswered(superseded, state.RouteAskedAgain) == AimRoute.Unanswered.AskAgain)
+            {
+                state.RouteAskedAgain++;
+                RoutesAskedAgain++;
+                LastRouteDelivery = (path.error ? "cancelled" : "left unanswered") + " by another search on the character's agent; asked again (" + state.RouteAskedAgain + ")";
+                RequestRoute();
+                return;
+            }
+
+            if (!path.error && seeker != null && path.path != null && path.vectorPath != null && path.vectorPath.Count >= 2 && state.SmoothedRequest != state.RouteRequest)
+            {
+                state.SmoothedRequest = state.RouteRequest;
+                float before = Length(path.vectorPath);
+                try
+                {
+                    seeker.PostProcess(path);
+                    RoutesTakenAsTheyStood++;
+                    LastRouteDelivery = "unanswered; taken as it stood through the agent's own smoothing (" + before.ToString("0.000") + " m before, "
+                        + (path.vectorPath == null ? "none" : Length(path.vectorPath).ToString("0.000") + " m") + " after)";
+                }
+                catch (Exception exception)
+                {
+                    LastRouteDelivery = "unanswered; the agent's smoothing failed (" + exception.GetType().Name + "); taken as it stood";
+                }
+            }
+            else if (path.error)
+            {
+                LastRouteDelivery = "unanswered and failed" + (superseded ? " (another search on the character's agent, asked again " + state.RouteAskedAgain + " times)" : "");
+            }
+
+            Accept(state, path);
         }
 
         // A finished search for the current request: only a complete path that ends at the pinned point is a route;
@@ -855,6 +939,7 @@ namespace KingmakerFlight.Native
             }
 
             // The route as it is drawn, quoted, compared at the click and submitted.
+            state.RouteAskedAgain = 0;
             state.Route = accepted.Select(point => new Vector3(point.X, point.Y, point.Z)).ToList();
             state.FoundRoute = new List<Vector3>(state.Route);
             state.FoundRoute[0] = path.vectorPath[0];
