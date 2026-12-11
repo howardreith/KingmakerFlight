@@ -229,10 +229,16 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Every still requested by the run exists with content, and no game-camera still is mostly black.</summary>
         private IEnumerator StillsCheck()
         {
-            yield return null;
-            yield return new WaitForEndOfFrame();
-            yield return null;
+            // ScreenCapture writes the file asynchronously after the frame (the first survey rerun checked 90 ms too early),
+            // so wait up to 20 s for every requested still before judging.
+            float start = Time.realtimeSinceStartup;
             JArray missing = MissingFiles(expectedStills.Select(n => n + ".png"));
+            while (missing.Count > 0 && Time.realtimeSinceStartup - start < 20f)
+            {
+                yield return new WaitForSecondsRealtime(0.5f);
+                missing = MissingFiles(expectedStills.Select(n => n + ".png"));
+            }
+
             Check("r01: every still written", missing.Count == 0 && expectedStills.Count > 0, new JObject { ["expected"] = expectedStills.Count, ["missing"] = missing });
             if (request.Scenario == "r01-ceiling-points")
             {
