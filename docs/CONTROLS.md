@@ -54,7 +54,9 @@ With a flying character selected:
 
    If the pointer reaches the top or bottom edge of the screen before the height you want, keep pushing against that
    edge: the height keeps changing, about two metres a second, until you move the pointer back. A point pinned near an
-   edge can therefore still reach every height.
+   edge can therefore still reach every height. While you are setting an aim the pointer at the screen's edge does not
+   scroll the camera (the game's screen-edge scrolling stands aside until the click or until Ctrl is released), so the
+   view stays on the point you are aiming at.
 3. **Read the preview.** The destination is the point in the air. In green it shows:
    - the marker at that point: a level ring with an upright diamond in it, at the height chosen;
    - a thin vertical line down from it;

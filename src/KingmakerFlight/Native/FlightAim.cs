@@ -56,8 +56,17 @@ namespace KingmakerFlight.Native
         private static readonly MethodInfo tickPrefix = typeof(FlightAim).GetMethod(nameof(PointerTickPrefix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo runPrefix = typeof(FlightAim).GetMethod(nameof(CommandRunPrefix), BindingFlags.NonPublic | BindingFlags.Static);
         private static readonly MethodInfo interruptPrefix = typeof(FlightAim).GetMethod(nameof(CommandInterruptPrefix), BindingFlags.NonPublic | BindingFlags.Static);
+        private static readonly MethodInfo edgeScrollPostfix = typeof(FlightAim).GetMethod(nameof(EdgeScrollPostfix), BindingFlags.NonPublic | BindingFlags.Static);
         private static HarmonyInstance harmony;
         private static MethodInfo pointerTick;
+
+        // The camera's reading of the pointer at the screen's edge (CameraRig.GetCameraScrollShiftByMouse). The gesture
+        // sets the height by pushing the pointer against the screen's top or bottom edge, which is also where the game's
+        // screen-edge scrolling (on by default) moves the camera: unchecked, raising a target at the edge scrolled the
+        // view away from the point being aimed at. While an aim is being shaped the pointer is Flight's, so that reading
+        // is zero then (a postfix; the camera's keys are already ignored by the game while Ctrl is held). Optional: if
+        // the method is not there, the aim works as before and the status says so.
+        private static MethodInfo edgeScroll;
 
         // The game's ways of asking something else of a unit: a command run or queued, and an interruption (Stop is
         // SelectionManagerBase.Stop, which interrupts all; Hold interrupts the move).
@@ -103,9 +112,14 @@ namespace KingmakerFlight.Native
             {
                 harmony = harmony ?? HarmonyInstance.Create(harmonyId);
                 foreach (KeyValuePair<MethodInfo, MethodInfo> hook in Hooks()) harmony.Patch(hook.Key, new HarmonyMethod(hook.Value), null, null);
-                bool listed = Hooks().All(h => Owned(h.Key));
+                edgeScroll = typeof(CameraRig).GetMethod("GetCameraScrollShiftByMouse", any, null, Type.EmptyTypes, null);
+                if (edgeScroll != null && edgeScroll.ReturnType != typeof(Vector2)) edgeScroll = null;
+                if (edgeScroll != null) harmony.Patch(edgeScroll, null, new HarmonyMethod(edgeScrollPostfix), null);
+                bool listed = Hooks().All(h => Owned(h.Key)) && (edgeScroll == null || OwnedPostfix(edgeScroll));
                 lifecycle.Installed(listed, "prefixes installed on PointerController.Tick (held while aiming) and on UnitCommands' " + commandRuns.Count + " run and "
-                    + commandInterrupts.Count + " interrupt methods (an order ends when something else is asked of the character)" + (listed ? "" : " (not all listed)"));
+                    + commandInterrupts.Count + " interrupt methods (an order ends when something else is asked of the character); "
+                    + (edgeScroll != null ? "the camera's screen-edge scrolling stands aside while an aim is shaped" : "the camera's screen-edge reading was not found (the camera may scroll while aiming at the screen's edge)")
+                    + (listed ? "" : " (not all listed)"));
             }
             catch (Exception exception)
             {
@@ -116,7 +130,7 @@ namespace KingmakerFlight.Native
         }
 
         // Each removal is attempted on its own; removal is confirmed only when none of Flight's patches remains.
-        internal static bool Remove() => lifecycle.TryRemove(UnpatchEach, () => Hooks().Any(h => Owned(h.Key)));
+        internal static bool Remove() => lifecycle.TryRemove(UnpatchEach, () => Hooks().Any(h => Owned(h.Key)) || (edgeScroll != null && OwnedPostfix(edgeScroll)));
 
         private static void UnpatchEach()
         {
@@ -125,6 +139,35 @@ namespace KingmakerFlight.Native
             {
                 try { harmony.Unpatch(hook.Key, HarmonyPatchType.Prefix, harmony.Id); }
                 catch (Exception exception) { Main.Log("Flight aim: a patch could not be removed: " + exception.Message); }
+            }
+
+            if (edgeScroll == null) return;
+            try { harmony.Unpatch(edgeScroll, HarmonyPatchType.Postfix, harmony.Id); }
+            catch (Exception exception) { Main.Log("Flight aim: the camera patch could not be removed: " + exception.Message); }
+        }
+
+        private static bool OwnedPostfix(MethodInfo method)
+        {
+            if (harmony == null || method == null) return false;
+            Patches info = harmony.GetPatchInfo(method);
+            return info != null && info.Postfixes.Any(p => p.owner == harmony.Id);
+        }
+
+        /// <summary>Frames on which the camera's screen-edge reading was set aside for an aim being shaped (diagnostics).</summary>
+        public static int EdgeScrollsHeld { get; private set; }
+
+        // The camera's reading of the pointer at the screen's edge: none while an aim is being shaped. Never throws.
+        private static void EdgeScrollPostfix(ref Vector2 __result)
+        {
+            try
+            {
+                AimState state = aim;
+                if (state == null || state.CommitRequested || !FlightInput.InOrdinaryPlay()) return;
+                if (__result != Vector2.zero) EdgeScrollsHeld++;
+                __result = Vector2.zero;
+            }
+            catch (Exception)
+            {
             }
         }
 
@@ -335,7 +378,18 @@ namespace KingmakerFlight.Native
         public static int GameFrames { get; private set; }
 
         /// <summary>A native test's input for the next frame (consumed once; labelled as injected input).</summary>
-        internal static void Inject(AimInput input) => injected = input;
+        internal static void Inject(AimInput input)
+        {
+            injected = input;
+            lastInjected = input;
+            lastInjectedFrame = Time.frameCount;
+        }
+
+        // The latest injected input and its frame: while a native test supplies input every frame, the pointer's tick
+        // reads that input too, whether it runs before or after Flight's own poll has consumed the frame's injection
+        // (after it, the tick used to fall back to the real keyboard, and an injected Ctrl was not held for it).
+        private static AimInput lastInjected;
+        private static int lastInjectedFrame = -10;
 
         private static AimInput GameInput() => new AimInput
         {
@@ -358,7 +412,7 @@ namespace KingmakerFlight.Native
         }
 
         // This frame's input without consuming an injection (the pointer's tick may read it before Flight's poll).
-        private static AimInput Peek() => injected ?? GameInput();
+        private static AimInput Peek() => injected ?? (Time.frameCount - lastInjectedFrame <= 1 ? lastInjected : GameInput());
 
         private static AimInput Read()
         {
@@ -1536,6 +1590,7 @@ namespace KingmakerFlight.Native
             // A Ctrl still down after this starts nothing: only a new press does.
             lastModifier = true;
             injected = null;
+            lastInjectedFrame = -10;
             ClearOrderMarker("Flight was reset");
             DestroyPreview();
         }

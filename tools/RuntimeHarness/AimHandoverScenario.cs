@@ -188,7 +188,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return HeightKeysWhileWaiting(a, turn, home, new[] { "ascend" }, pageUp);
             Check("aim handover: Page Up while a level move's click waits for its route (the review's sequence): the click is cancelled, the climb stands, nothing moves, and the turn is charged the climb's metre alone (not the move and a descent back)",
                 (string)pageUp["previewSequence"] == "MoveOnly" && (bool?)pageUp["pendingBeforeKeys"] == true && (bool?)pageUp["keysAccepted"] == true && (bool?)pageUp["pendingAfterKeys"] == false
-                    && ((string)pageUp["lastOrder"] ?? "").Contains("height was changed since the click") && (int?)pageUp["committed"] == 0 && (int?)pageUp["moveOrders"] == 0
+                    && ((string)pageUp["lastOrder"] ?? "").Contains("height was changed since the click") && (int?)pageUp["committed"] == 0 && (int?)pageUp["flightMovesIssued"] == 0
                     && (float?)pageUp["movedMetres"] < 0.05f && (float?)pageUp["heightAfter"] == 4f && Math.Abs((float)pageUp["spentMetres"] - 1f) <= 0.01f && (int?)pageUp["heightSupersessions"] == 1, pageUp);
 
             var upAndDown = new JObject();
@@ -196,7 +196,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return HeightKeysWhileWaiting(a, turn, home, new[] { "descend", "ascend" }, upAndDown);
             Check("aim handover: Page Down and Page Up while the click waits (the height changed away and back): the click is cancelled all the same; nothing moves and the turn is charged the two key presses alone",
                 (bool?)upAndDown["pendingBeforeKeys"] == true && (bool?)upAndDown["keysAccepted"] == true && (bool?)upAndDown["pendingAfterKeys"] == false
-                    && ((string)upAndDown["lastOrder"] ?? "").Contains("height was changed since the click") && (int?)upAndDown["committed"] == 0 && (int?)upAndDown["moveOrders"] == 0
+                    && ((string)upAndDown["lastOrder"] ?? "").Contains("height was changed since the click") && (int?)upAndDown["committed"] == 0 && (int?)upAndDown["flightMovesIssued"] == 0
                     && (float?)upAndDown["movedMetres"] < 0.05f && (float?)upAndDown["heightAfter"] == (float?)upAndDown["heightBefore"] && Math.Abs((float)upAndDown["spentMetres"] - 2f) <= 0.01f
                     && (int?)upAndDown["heightSupersessions"] == 1, upAndDown);
 
@@ -216,7 +216,12 @@ namespace KingmakerFlight.RuntimeHarness
             record["drift"] = drift;
             yield return Drift(a, turn, home, away, drift);
 
-            // --- 6. where the hints are -------------------------------------------------------------------------------
+            // --- 6. the screen's edge with the game's edge scrolling on ----------------------------------------------
+            var edge = new JObject();
+            record["edgeScrolling"] = edge;
+            yield return EdgeScrollWhileAiming(a, turn, home, away, edge);
+
+            // --- 7. where the hints are -------------------------------------------------------------------------------
             var hints = new JObject();
             record["hints"] = hints;
             yield return HintsAtResolutions(a, turn, home, away, hints);
@@ -272,7 +277,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return AimTo(a, point, 0f, into, "preview");
             into["previewSequence"] = (string)into["preview"]["sequence"];
             into["previewCostMetres"] = (float?)into["preview"]["costMetres"];
-            int committed = product.AimOrdersCommitted, moves = MoveOrderCounter.Count, heights = product.AimHeightSupersessions;
+            int committed = product.AimOrdersCommitted, moves = MoveOrderCounter.Count, heights = product.AimHeightSupersessions, segments = product.AimSegmentsIssued;
             Vector3 at = a.Position;
             float speed = a.CurrentSpeedMps, before = turn.GetRemainingTime();
             yield return ClickAndWait(into, keepCtrl: false, frames: 6);
@@ -295,6 +300,9 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(2f);
             into["committed"] = product.AimOrdersCommitted - committed;
             into["moveOrders"] = MoveOrderCounter.Count - moves;
+            // Flight's own moves: none may be issued. (The counter above also counts the game's click prediction, which
+            // runs a move on a temporary command list whenever the pointer is the game's and has moved.)
+            into["flightMovesIssued"] = product.AimSegmentsIssued - segments;
             into["movedMetres"] = (a.Position.To2D() - at.To2D()).magnitude;
             into["heightAfter"] = product.OwnedAltitude(a);
             into["spentMetres"] = (before - turn.GetRemainingTime()) * speed;
@@ -391,9 +399,11 @@ namespace KingmakerFlight.RuntimeHarness
             var exact = new JObject();
             into["exactBudgetThenFarther"] = exact;
             yield return DriftOrder(a, turn, farEnd(), 13f, exactBudget: true, nudgeMetres: 0.09f, awayFromPoint: true, into: exact);
+            Check("aim handover: while a click waits with Ctrl still held, the pointer stays Flight's: its tick was held on every frame of the wait",
+                (bool?)exact["waitedWithTheClickPending"] == true && (int?)exact["framesObserved"] >= 3 && (int?)exact["framesPointerHeld"] == (int?)exact["framesObserved"], exact);
             Check("aim drift: approved with exactly its displayed total, then 9 cm farther from the destination while the click waits (the review's counterexample): the order is refused before anything moves, for the movement it would now need; no walk, no height change, nothing charged",
                 (bool?)exact["previewAllowed"] == true && (bool?)exact["pendingAtNudge"] == true && Math.Abs((float)exact["nudgedMetres"] - 0.09f) < 0.002f && (int?)exact["committed"] == 0 && (int?)exact["refused"] == 1
-                    && ((string)exact["lastOrder"] ?? "").Contains("not enough movement left") && (int?)exact["moveOrders"] == 0 && (float?)exact["movedAfterNudgeMetres"] < 0.02f
+                    && ((string)exact["lastOrder"] ?? "").Contains("not enough movement left") && (int?)exact["flightMovesIssued"] == 0 && (float?)exact["movedAfterNudgeMetres"] < 0.02f
                     && (float?)exact["heightAfter"] == (float?)exact["heightBefore"] && Math.Abs((float)exact["spentMetres"]) <= 0.001f, exact);
             yield return ReleaseAim();
 
@@ -420,7 +430,7 @@ namespace KingmakerFlight.RuntimeHarness
             again["dearerRouteMetres"] = dearerRoute;
             Check("aim drift: with movement to spare, 9 cm farther while the click waits: the order is not carried out at a cost that was never shown; it is refused as dearer than shown, nothing moves, and the preview shows the new cost",
                 (bool?)again["previewAllowed"] == true && (bool?)again["pendingAtNudge"] == true && (int?)again["committed"] == 0 && (int?)again["refused"] == 1
-                    && ((string)again["lastOrder"] ?? "").Contains("would cost more than was shown") && (int?)again["moveOrders"] == 0 && (float?)again["movedAfterNudgeMetres"] < 0.02f
+                    && ((string)again["lastOrder"] ?? "").Contains("would cost more than was shown") && (int?)again["flightMovesIssued"] == 0 && (float?)again["movedAfterNudgeMetres"] < 0.02f
                     && Math.Abs((float)again["spentMetres"]) <= 0.001f && (bool?)again["previewAfterRefusal"]["active"] == true && (bool?)again["previewAfterRefusal"]["allowed"] == true
                     && Math.Abs(dearer - ((float)again["displayedTotalMetres"] + 0.09f)) <= 0.01f, again);
             Check("aim drift: a second click on that preview approves the new cost: the order is carried out from where the flyer stands, arrives at its point and height, is settled against the route as walked from there, and costs no more than the new total",
@@ -466,7 +476,7 @@ namespace KingmakerFlight.RuntimeHarness
             into["displayedTotalMetres"] = total;
             into["previewAllowed"] = product.AimAllowed && product.AimCostMetres.HasValue && Math.Abs(product.AimCostMetres.Value - total) < 0.0001f;
             into["label"] = product.AimLabel;
-            int committed = product.AimOrdersCommitted, refused = product.AimOrdersRefused, moves = MoveOrderCounter.Count;
+            int committed = product.AimOrdersCommitted, refused = product.AimOrdersRefused, moves = MoveOrderCounter.Count, segments = product.AimSegmentsIssued;
             float speed = a.CurrentSpeedMps, before = turn.GetRemainingTime();
             into["remainingSecondsBefore"] = before;
             into["remainingAtClickMetres"] = before * speed;
@@ -485,9 +495,122 @@ namespace KingmakerFlight.RuntimeHarness
             into["lastOrder"] = product.AimLastOrder;
             yield return Seconds(0.4f);
             into["moveOrders"] = MoveOrderCounter.Count - moves;
+            into["flightMovesIssued"] = product.AimSegmentsIssued - segments;
             into["movedAfterNudgeMetres"] = (a.Position - nudged).To2D().magnitude;
             into["heightAfter"] = product.OwnedAltitude(a);
             into["spentMetres"] = (before - turn.GetRemainingTime()) * speed;
+        }
+
+        /// <summary>
+        /// The gesture raises its target by pushing the pointer against the screen's top edge, where the game's
+        /// screen-edge scrolling (on by default; switched on here) moves the camera. The camera's own reading of the
+        /// pointer at the edge (CameraRig.GetCameraScrollShiftByMouse) is replaced for this stage by the test: "pushed
+        /// against the top edge" while it says so, nothing otherwise (no physical pointer is at the edge). Before and
+        /// after the aim that reading must scroll the camera; while the aim is shaped it must not.
+        /// </summary>
+        private IEnumerator EdgeScrollWhileAiming(UnitEntityData a, TurnController turn, Vector3 home, Vector3 away, JObject into)
+        {
+            MethodInfo reading = typeof(Kingmaker.View.CameraRig).GetMethod("GetCameraScrollShiftByMouse", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            into["cameraReadingFound"] = reading != null;
+            Kingmaker.View.CameraRig rig = Game.Instance.UI.GetCameraRig();
+            if (reading == null || rig == null)
+            {
+                Check("aim edge: with the game's screen-edge scrolling on, the camera scrolls from the screen's edge before and after an aim and not while the aim is shaped", false, into);
+                yield break;
+            }
+
+            bool was = Kingmaker.UI.SettingsUI.SettingsRoot.Instance.ScreenEdgeScrolling.CurrentValue;
+            into["screenEdgeScrollingBefore"] = was;
+            Kingmaker.UI.SettingsUI.SettingsRoot.Instance.ScreenEdgeScrolling.CurrentValue = true;
+            EdgePush.Active = true;
+            EdgePush.On = false;
+            harmony.Patch(reading, new Harmony12.HarmonyMethod(typeof(EdgePush).GetMethod("Before", BindingFlags.Static | BindingFlags.NonPublic)), null);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("removeEdgePush", () =>
+            {
+                EdgePush.Active = false;
+                EdgePush.On = false;
+                harmony.Unpatch(reading, Harmony12.HarmonyPatchType.Prefix, harmony.Id);
+                Kingmaker.UI.SettingsUI.SettingsRoot.Instance.ScreenEdgeScrolling.CurrentValue = was;
+            }));
+            yield return ReleaseAim();
+            SetRemainingMetres(a, turn, 9f);
+            Select(a);
+
+            // Before the aim: the edge scrolls the camera (the control).
+            Focus(a);
+            yield return Seconds(0.4f);
+            Vector3 c0 = rig.transform.position;
+            EdgePush.On = true;
+            yield return Seconds(0.5f);
+            EdgePush.On = false;
+            into["scrolledBeforeTheAimMetres"] = (rig.transform.position - c0).magnitude;
+
+            // While the aim is shaped, the pointer pushed against the top edge.
+            Focus(a);
+            yield return Seconds(0.3f);
+            Vector3 point = (a.Position - home).To2D().magnitude > (a.Position - away).To2D().magnitude ? home : away;
+            yield return AimTo(a, point, 13f, into, "aim");
+            Focus(a);
+            yield return Frames(3);
+            int heldBefore = product.AimEdgeScrollsHeld;
+            float? targetBefore = product.AimTarget;
+            float[] groundBefore = product.AimGround;
+            Vector3 c1 = rig.transform.position;
+            AimInjector.PointerY = Screen.height - 1f;
+            EdgePush.On = true;
+            yield return Seconds(0.7f);
+            EdgePush.On = false;
+            float[] groundAfter = product.AimGround;
+            into["aimActive"] = product.AimActive;
+            into["targetBefore"] = targetBefore;
+            into["targetAfter"] = product.AimTarget;
+            into["pinnedPointMovedMetres"] = groundBefore == null || groundAfter == null ? (float?)null
+                : new Vector3(groundAfter[0] - groundBefore[0], groundAfter[1] - groundBefore[1], groundAfter[2] - groundBefore[2]).magnitude;
+            into["cameraMovedWhileAimingMetres"] = (rig.transform.position - c1).magnitude;
+            into["edgeReadingsSetAside"] = product.AimEdgeScrollsHeld - heldBefore;
+            into["label"] = product.AimLabel;
+            yield return Shot("edge-aiming-at-the-top-edge");
+            AimInjector.PointerY = AimPointerY;
+            yield return ReleaseAim();
+
+            // After the aim: the edge scrolls the camera again.
+            yield return Frames(3);
+            Vector3 c2 = rig.transform.position;
+            EdgePush.On = true;
+            yield return Seconds(0.5f);
+            EdgePush.On = false;
+            into["scrolledAfterTheAimMetres"] = (rig.transform.position - c2).magnitude;
+            into["edgeReadingsForced"] = EdgePush.Calls;
+            EdgePush.Active = false;
+            Kingmaker.UI.SettingsUI.SettingsRoot.Instance.ScreenEdgeScrolling.CurrentValue = was;
+            Focus(a);
+            yield return Seconds(0.3f);
+            Check("aim edge: with the game's screen-edge scrolling on, the camera scrolls from the screen's edge before and after an aim and not while the aim is shaped: pushed against the top edge the target height rises, the pinned point stays where it is, and the view stays on it",
+                (float?)into["scrolledBeforeTheAimMetres"] > 0.2f && (float?)into["scrolledAfterTheAimMetres"] > 0.2f && (bool?)into["aimActive"] == true
+                    && (float?)into["targetAfter"] >= (float?)into["targetBefore"] + 1f && (float?)into["pinnedPointMovedMetres"] == 0f
+                    && (float?)into["cameraMovedWhileAimingMetres"] < 0.01f && (int?)into["edgeReadingsSetAside"] > 5, into);
+        }
+
+        /// <summary>Test only: the camera's reading of the pointer at the screen's edge, while a stage owns it.</summary>
+        private static class EdgePush
+        {
+            public static bool Active, On;
+
+            public static int Calls;
+
+            private static bool Before(ref Vector2 __result)
+            {
+                if (!Active) return true;
+                __result = On ? new Vector2(0f, 1f) : Vector2.zero;
+                if (On)
+                {
+                    Calls++;
+                    // As the game's own reading does when the pointer is at the edge: the camera stops following a unit.
+                    Game.Instance?.CameraController?.Follower?.Release();
+                }
+
+                return false;
+            }
         }
 
         /// <summary>
