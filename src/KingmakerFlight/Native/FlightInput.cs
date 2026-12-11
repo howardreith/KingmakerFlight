@@ -198,6 +198,24 @@ namespace KingmakerFlight.Native
         /// <summary>Shows a message to the player on the flight display (for example why an attack was refused).</summary>
         internal static void ShowMessage(string text) => Show(text);
 
+        /// <summary>
+        /// Adds a line under the message on the display, which stays as it is (a command's cost or refusal is not replaced
+        /// by what it ended); with no message showing, the line is the message.
+        /// </summary>
+        internal static void AppendMessage(string text)
+        {
+            if (CurrentMessage == null)
+            {
+                Show(text);
+                return;
+            }
+
+            if (message.EndsWith(text, StringComparison.Ordinal)) return;
+            message = message + "\n" + text;
+            messageUntil = Time.realtimeSinceStartup + MessageSeconds;
+            Main.Log(text);
+        }
+
         private static void Show(string text)
         {
             message = text;

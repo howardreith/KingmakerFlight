@@ -358,7 +358,8 @@ namespace KingmakerFlight.Native
                 if (!input.ModifierHeld) return false;
                 // Ctrl held is Flight's only when it was admitted as it went down (not over the interface, an eligible
                 // flyer, the pointer in its ordinary mode): a Ctrl pressed over the interface, or kept after Escape, never is.
-                if (admitted) return true;
+                // A press whose click was confirmed stays Flight's until it is released.
+                if (admitted || heldAfterConfirm) return true;
                 return !lastModifier && !input.OverUi && PointerModeDefault() && Flyer() != null;
             }
         }
@@ -383,6 +384,15 @@ namespace KingmakerFlight.Native
         // Whether the current Ctrl press was admitted as Flight's gesture when it went down (kept until Ctrl is released;
         // withdrawn by Escape or a cancelled aim).
         private static bool admitted;
+
+        // A click of this Ctrl press was confirmed as a flight order. The press stays Flight's until Ctrl comes up: a
+        // second click made while Ctrl is still down (a double click, a click after moving the mouse on) is not handed
+        // to the game, where it was an ordinary ground order under the pointer that could replace the flight order
+        // just given (third owner review of Sprint 06). It starts no new aim either: that needs a new press of Ctrl.
+        private static bool heldAfterConfirm;
+
+        /// <summary>Whether a confirmed click's Ctrl press is still held as Flight's (diagnostics for native tests).</summary>
+        public static bool HeldAfterConfirm => heldAfterConfirm;
 
         /// <summary>Frames read from injected input (native tests) and from the game's input.</summary>
         public static int InjectedFrames { get; private set; }
@@ -565,7 +575,11 @@ namespace KingmakerFlight.Native
             bool ordinary = FlightInput.InOrdinaryPlay();
             bool modifierDown = input.ModifierHeld && !lastModifier;
             lastModifier = input.ModifierHeld;
-            if (!input.ModifierHeld) admitted = false;
+            if (!input.ModifierHeld)
+            {
+                admitted = false;
+                heldAfterConfirm = false;
+            }
             else if (modifierDown) admitted = ordinary && !input.OverUi && PointerModeDefault() && Flyer() != null && Ready && FlightApi.Active && !GamepadMode();
             if (holdUntilRelease && !input.ConfirmHeld && !input.ConfirmPressed) holdUntilRelease = false;
             if (!Ready || !FlightApi.Active || GamepadMode())
@@ -595,56 +609,26 @@ namespace KingmakerFlight.Native
             if (aim == null) return;
             string gone = Invalidated();
             if (gone != null) { Clear(gone); return; }
-            // The agent's callback (with its path post-processing) takes precedence; a search that has stayed complete for
-            // five frames without it (turn-based combat) is taken as it stands.
-            // An aim that ends in this frame (Escape, Ctrl released before a click, a click whose time is up) asks for
-            // nothing more and accepts nothing more: its last search is left alone, and so is whatever the game has asked
-            // of the agent since.
-            bool ending = input.CancelPressed || (aim.CommitRequested ? Time.realtimeSinceStartup >= aim.CommitDeadline : !input.ModifierHeld);
-            if (!ending && aim.Waiting && aim.Pending == null)
-            {
-                // The agent did not take the request (AimRoute.MaxNotTaken): it is repeated from the next frame on.
-                if (Time.frameCount > aim.RequestedFrame)
-                {
-                    if (AimRoute.RepeatNotTaken(aim.RouteNotTaken))
-                    {
-                        aim.RouteNotTaken++;
-                        RoutesAskedAgain++;
-                        LastRouteDelivery = "not taken by the character's agent (busy with a search of its own); asked again (" + aim.RouteNotTaken + ")";
-                        RequestRoute();
-                    }
-                    else
-                    {
-                        aim.Waiting = false;
-                        aim.RouteProblem = AimRoute.AgentBusy;
-                        LastRouteDelivery = "not taken by the character's agent for " + aim.RouteNotTaken + " frames; given up";
-                    }
-                }
-            }
-            else if (!ending && aim.Waiting)
-            {
-                // Unanswered: another search has taken this one's place on the agent (seen at once, whatever state the
-                // pathfinder has left the path object in), or it failed, or it has stood finished for five frames.
-                Path pending = aim.Pending;
-                bool done = pending.CompleteState != PathCompleteState.NotCalculated;
-                if (done && aim.PendingCompleteFrame < 0) aim.PendingCompleteFrame = Time.frameCount;
-                if (SupersededOnAgent(aim.Unit, pending) || (done && (pending.error || Time.frameCount - aim.PendingCompleteFrame >= 5))) AcceptUnanswered(aim, pending);
-            }
             if (aim.CommitRequested)
             {
                 // The click asked for the route again (asynchronously; a blocking search left later turn-based searches
                 // unanswered in runs 20261209T004041Z-005053Z): the order goes ahead only if it is the route that was shown.
                 // Escape or ability targeting still cancels meanwhile, and a search that does not return within 1.5 s
                 // refuses the order (the pointer is never held by a search alone).
+                // Whether the click is still the player's latest word is settled first, before anything more is asked
+                // of the pathfinder for it: a click that has been cancelled or replaced asks for no route again (its
+                // repeat would take the place of the newer order's own search on the same agent: third owner review).
                 if (input.CancelPressed) { admitted = false; Clear("flight order cancelled"); return; }
                 if (!PointerModeDefault()) { admitted = false; Clear("flight order cancelled: ability targeting started"); return; }
                 if (aim.HeightInstructed)
                 {
                     // A height key, the panel or the Wings icon since the click: that instruction stands, and the order
-                    // approved from the earlier height is not carried out (it would undo it, at a cost: AimApproval).
-                    LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|flight order cancelled: " + AimApproval.HeightChanged + ".";
+                    // approved from the earlier height is not carried out (it would undo it, at a cost: AimApproval). The
+                    // command's own message (what it cost, or why it was refused) stays; a neutral line is added to it.
+                    LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|flight order cancelled: " + AimApproval.HeightInstructed + ".";
                     admitted = false;
-                    Clear("flight order cancelled: " + AimApproval.HeightChanged);
+                    Clear(null);
+                    FlightInput.AppendMessage(AimApproval.PendingCancelled);
                     return;
                 }
 
@@ -658,6 +642,20 @@ namespace KingmakerFlight.Native
                     return;
                 }
 
+                // A click whose time is up asks for nothing more either: its last search is left alone.
+                if (Time.realtimeSinceStartup < aim.CommitDeadline) ServeRouteSearch();
+            }
+            else
+            {
+                // An aim that ends in this frame asks for nothing more and accepts nothing more.
+                if (!input.ModifierHeld) { Clear(null); return; }
+                if (input.CancelPressed) { admitted = false; Clear("flight order cancelled"); return; }
+                if (!PointerModeDefault()) { admitted = false; Clear("flight order cancelled: ability targeting started"); return; }
+                ServeRouteSearch();
+            }
+
+            if (aim.CommitRequested)
+            {
                 if (aim.Waiting && Time.realtimeSinceStartup < aim.CommitDeadline) return;
                 aim.CommitRequested = false;
                 if (aim.Waiting)
@@ -720,10 +718,6 @@ namespace KingmakerFlight.Native
                 return;
             }
 
-            if (!input.ModifierHeld) { Clear(null); return; }
-            if (input.CancelPressed) { admitted = false; Clear("flight order cancelled"); return; }
-            if (!PointerModeDefault()) { admitted = false; Clear("flight order cancelled: ability targeting started"); return; }
-
             float from = FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight;
             // The pointer's motion accumulates (it is not read from where Ctrl went down), and keeps going while the pointer
             // is pushed against the screen's top or bottom edge, so a point pinned near an edge reaches every height.
@@ -763,6 +757,43 @@ namespace KingmakerFlight.Native
                 RememberCommands(aim.Unit);
                 aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
                 RequestNewRoute();
+            }
+        }
+
+        // One frame of an aim's route search that has not been answered: the agent's callback (with its path
+        // post-processing) takes precedence; a request the agent did not take is repeated, and a search whose place was
+        // taken on the agent is asked again (AcceptUnanswered). Called only for an aim that is still the player's
+        // current word (Poll): never for one that was cancelled, replaced or has run out of time in this frame.
+        private static void ServeRouteSearch()
+        {
+            if (aim.Waiting && aim.Pending == null)
+            {
+                // The agent did not take the request (AimRoute.MaxNotTaken): it is repeated from the next frame on.
+                if (Time.frameCount > aim.RequestedFrame)
+                {
+                    if (AimRoute.RepeatNotTaken(aim.RouteNotTaken))
+                    {
+                        aim.RouteNotTaken++;
+                        RoutesAskedAgain++;
+                        LastRouteDelivery = "not taken by the character's agent (busy with a search of its own); asked again (" + aim.RouteNotTaken + ")";
+                        RequestRoute();
+                    }
+                    else
+                    {
+                        aim.Waiting = false;
+                        aim.RouteProblem = AimRoute.AgentBusy;
+                        LastRouteDelivery = "not taken by the character's agent for " + aim.RouteNotTaken + " frames; given up";
+                    }
+                }
+            }
+            else if (aim.Waiting)
+            {
+                // Unanswered: another search has taken this one's place on the agent (seen at once, whatever state the
+                // pathfinder has left the path object in), or it failed, or it has stood finished for five frames.
+                Path pending = aim.Pending;
+                bool done = pending.CompleteState != PathCompleteState.NotCalculated;
+                if (done && aim.PendingCompleteFrame < 0) aim.PendingCompleteFrame = Time.frameCount;
+                if (SupersededOnAgent(aim.Unit, pending) || (done && (pending.error || Time.frameCount - aim.PendingCompleteFrame >= 5))) AcceptUnanswered(aim, pending);
             }
         }
 
@@ -826,6 +857,7 @@ namespace KingmakerFlight.Native
             // Each request carries its own number: the callback may run inside FindPath itself (before it returns), so the
             // path object cannot be the key (runs 20261209T004041Z/004232Z: in turn-based combat the route never arrived).
             int request = ++state.RouteRequest;
+            RouteRequests++;
             state.Waiting = true;
             state.PendingCompleteFrame = -1;
             Path started = agent.FindPath(destination, path =>
@@ -876,6 +908,9 @@ namespace KingmakerFlight.Native
             if (agent == null) return null;
             return agentSeeker?.GetValue(agent) as Seeker ?? agent.GetComponent<Seeker>();
         }
+
+        /// <summary>Route searches asked of the game since load, first or repeated (diagnostics: none may follow a cancelled click).</summary>
+        public static int RouteRequests { get; private set; }
 
         /// <summary>Route searches answered by the agent's callback, taken as they stood, and asked again, since load; and the last one's story.</summary>
         public static int RoutesAnswered { get; private set; }
@@ -1132,7 +1167,8 @@ namespace KingmakerFlight.Native
 
         /// <summary>
         /// A height command was given to the character by a key, the panel, the Wings icon or the API (not by an aimed
-        /// order's own leg), whether it was carried out or refused. It is the newer instruction about height:
+        /// order's own leg), whether it was carried out or refused. It is the newer instruction about height (and its
+        /// own message, what it cost or why it was refused, is never replaced by what it ends here):
         /// a click waiting for its route is cancelled; an aim still being shaped starts again from the new height (its
         /// target was counted from the old one); the height change a running order would make on arrival is not made
         /// (the move goes on), and its confirmation marker, which stands at the old target height, is removed.
@@ -1401,6 +1437,9 @@ namespace KingmakerFlight.Native
             }
 
             OrdersCommitted++;
+            // The click was Flight's and was acted on: this press of Ctrl is Flight's until it is released (Poll clears
+            // it on the first frame without Ctrl; with Ctrl already up it holds nothing).
+            heldAfterConfirm = true;
             LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + outcome;
             FlightInput.ShowMessage(unit.CharacterName + ": " + outcome);
             // The confirmation: the order's destination stays marked at its aerial endpoint (never only on the ground)
@@ -1715,7 +1754,10 @@ namespace KingmakerFlight.Native
             string heightChanged = AimPlan.ArrivalHeightRefusal(at, pending.HeightAtOrder, pending.HeightInstructed);
             if (heightChanged != null)
             {
-                Report(pending.Unit, pending.Sequence, heightChanged + "; " + Rest(pending) + ".");
+                // Said under whatever the newer command itself reported (its cost or its refusal stays on the display).
+                string text = heightChanged + "; " + Rest(pending) + ".";
+                LastOrder = (pending.Unit?.CharacterName ?? "") + "|" + pending.Sequence + "|" + text;
+                FlightInput.AppendMessage((pending.Unit?.CharacterName ?? "Flight") + ": " + text);
                 return false;
             }
 
@@ -1796,6 +1838,7 @@ namespace KingmakerFlight.Native
             legs.Clear();
             holdUntilRelease = false;
             admitted = false;
+            heldAfterConfirm = false;
             // A Ctrl still down after this starts nothing: only a new press does.
             lastModifier = true;
             injected = null;

@@ -326,17 +326,21 @@ namespace KingmakerFlight.Tests
             Assert.True(afterPageUp.Allowed && afterPageUp.Sequence == AimSequence.MoveThenDescend, "what the order would have become");
             Assert.Near(4f, afterPageUp.CostMetres, "at 4 m");
             string refusal = approval.Refusal(afterPageUp, 2.5f, true);
-            Assert.Equal(AimApproval.HeightChanged, refusal, "it is not carried out");
+            Assert.Equal(AimApproval.HeightInstructed, refusal, "it is not carried out");
             Assert.True(AimApproval.Cancels(refusal), "and the click is cancelled, not offered again");
             // The height alone says it too, should the instruction have gone unseen.
             Assert.Equal(AimApproval.HeightChanged, approval.Refusal(afterPageUp, 2.5f, false), "a height that is not the approved one cancels");
             // Up and down again before the route came back: the same height, the same quote, but a newer instruction.
-            Assert.Equal(AimApproval.HeightChanged, approval.Refusal(shown, 1.5f, true), "away and back is still a newer instruction");
+            Assert.Equal(AimApproval.HeightInstructed, approval.Refusal(shown, 1.5f, true), "away and back is still a newer instruction");
             Assert.Null(approval.Refusal(shown, 1.5f, false), "untouched, the approved order goes ahead");
             // A refused key is told to the approval like any other (Page Up at the ceiling against a move that descends):
             // the height and the quote are what they were, and the click is cancelled all the same.
             AimApproval descending = AimApproval.Of(AimPlan.Quote(9f, 8f, 3f, null, CombatMode.TurnBased, true, 9f));
-            Assert.Equal(AimApproval.HeightChanged, descending.Refusal(AimPlan.Quote(9f, 8f, 3f, null, CombatMode.TurnBased, true, 9f), 9f, true), "a refused height key is still the newer instruction");
+            string refusedKey = descending.Refusal(AimPlan.Quote(9f, 8f, 3f, null, CombatMode.TurnBased, true, 9f), 9f, true);
+            Assert.Equal(AimApproval.HeightInstructed, refusedKey, "a refused height key is still the newer instruction");
+            // What is said about it claims nothing the key did not do: the height never changed (third owner review).
+            Assert.True(AimApproval.Cancels(refusedKey) && !refusedKey.Contains("changed") && !AimApproval.PendingCancelled.Contains("height"), "neither wording says the height changed: " + refusedKey + " / " + AimApproval.PendingCancelled);
+            Assert.True(AimApproval.Cancels(AimApproval.HeightChanged) && AimApproval.HeightChanged.Contains("changed"), "a height that really is another one is said as that");
         }
 
         public static void TheClickApprovesOneSequenceAndItsCostAsAMaximum()
@@ -394,11 +398,12 @@ namespace KingmakerFlight.Tests
         public static void AHeightCommandDuringTheWalkCancelsTheHeightChangeOnArrivalEvenWhenUndone()
         {
             Assert.Null(AimPlan.ArrivalHeightRefusal(1.5f, 1.5f, false), "untouched: the approved change is made");
-            Assert.Equal("the character's height was changed since the order", AimPlan.ArrivalHeightRefusal(2.5f, 1.5f, true), "a climb on the way stands");
+            Assert.Equal(AimPlan.ArrivalHeightInstructed, AimPlan.ArrivalHeightRefusal(2.5f, 1.5f, true), "a climb on the way stands");
             // Page Up and Page Down during the walk: the same height on arrival, but the newer instruction was to be there.
-            Assert.Equal("the character's height was changed since the order", AimPlan.ArrivalHeightRefusal(1.5f, 1.5f, true), "away and back is still newer");
-            Assert.Equal("the character's height was changed since the order", AimPlan.ArrivalHeightRefusal(null, 1.5f, false), "no longer airborne");
-            Assert.Equal("the character's height was changed since the order", AimPlan.ArrivalHeightRefusal(2.5f, 1.5f, false), "another height, however it came about");
+            Assert.Equal(AimPlan.ArrivalHeightInstructed, AimPlan.ArrivalHeightRefusal(1.5f, 1.5f, true), "away and back is still newer");
+            Assert.True(!AimPlan.ArrivalHeightInstructed.Contains("changed"), "said without claiming the height changed (the key may have been refused): " + AimPlan.ArrivalHeightInstructed);
+            Assert.Equal(AimPlan.ArrivalHeightChanged, AimPlan.ArrivalHeightRefusal(null, 1.5f, false), "no longer airborne");
+            Assert.Equal(AimPlan.ArrivalHeightChanged, AimPlan.ArrivalHeightRefusal(2.5f, 1.5f, false), "another height, however it came about");
         }
 
         public static void WithoutTheApprovalTheSameArrivalIsRefusedAfterTheMove()

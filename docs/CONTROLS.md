@@ -119,14 +119,17 @@ at that moment too. Nothing of it carries over into the next area or goes on aft
 or Page Down, the panel, the Wings icon), that is the newer instruction about height, also if it was refused (Page Up
 at the ceiling). The climb or descent that was to
 follow on arrival is not made, also if a second key has brought the character back to the height it started from; the
-order's marker, which stood at the old target height, goes at once, and the move itself goes on.
+order's marker, which stood at the old target height, goes at once, and the move itself goes on. The key's own message
+(what it spent, or why it was refused) stays on the display; when the order ends, its line is added underneath
+("a height command was given since the order; the climb was not made").
 
 **What a click approves.** The click approves the order on the label as it stood when the button went down: from the
 height the character has, those legs, at that cost. The game then checks the route once more, which can take a moment (at most a second and a half). In that
 moment:
 - a height command (a key, the panel, the Wings icon), carried out or refused, cancels the click. The order is not
   made from the new height: it would, for example, move and then descend back to the old height, undoing what you just
-  asked and charging for it;
+  asked and charging for it. The command's own message stays on the display as it is (the height and the movement it
+  spent, or the reason it was refused), with one line added under it: "Pending flight order cancelled.";
 - if the character has shifted a little (up to 10 cm; farther and you are asked to aim again), the route's first piece
   is measured again from where it stands. A cost that fell, or stayed, is the approved order. A cost that rose (by more
   than a millimetre) is not carried out unasked: the click is refused, the label shows the new cost, and a second click
@@ -164,8 +167,13 @@ movement actually walked is spent.
 
 **The game's own clicks.** While Ctrl is held with a flying character selected, the game's world clicks stand aside, so
 the click that flies never also issues a ground order; the confirming click is Flight's until its button comes up.
+Once a click has been confirmed, that press of Ctrl stays Flight's until you let go of Ctrl: a second click made while
+Ctrl is still down (a double click, or a click after the mouse has moved on) does nothing. It is not handed to the
+game as a ground order, and it starts no new aim; for another aim, release Ctrl and press it again.
 With the button and Ctrl both up, clicks are the game's again, also while a flight order's route is still being
-checked. Ground level is not a target: land with the Wings icon, the panel or End.
+checked. If such a click orders the character anything, the waiting flight order is cancelled and asks the game for
+nothing more, so the new order's own route is not disturbed. Ground level is not a target: land with the Wings icon,
+the panel or End.
 
 **Hints.** The hints are lines of the altitude readout in the screen's upper left, never over the game's bars. A flying
 character's line there ends "(PgUp/PgDn altitude, End land, Ctrl + mouse to aim)" for the character the gesture would
