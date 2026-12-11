@@ -76,7 +76,16 @@ namespace KingmakerFlight.Native
             foreach (UnitEntityData unit in keyHints ? SelectedUnits() : new List<UnitEntityData>())
             {
                 float? altitude = FlightApi.OwnedAltitude(unit);
-                if (altitude.HasValue) lines.Add(unit.CharacterName + " flying at " + altitude.Value.ToString("0.0") + " m  (PgUp/PgDn altitude, End land)");
+                // The mouse gesture is named in the line of the character it would aim for, and while aiming the readout
+                // says how to finish or cancel. (These hints were drawn above the game's bar and lay across its
+                // turn-based movement and action bar: owner review of Sprint 06.)
+                if (altitude.HasValue) lines.Add(unit.CharacterName + " flying at " + altitude.Value.ToString("0.0") + " m  " + AimGesture.ReadoutKeys(FlightAim.AimsFor(unit)));
+            }
+
+            if (keyHints && FlightAim.Aiming)
+            {
+                lines.Add(AimGesture.Hint);
+                lines.Add(AimGesture.HintConfirm);
             }
 
             // On a controller with flight mode closed: one line that says who can fly and how to open flight mode. It
@@ -102,8 +111,11 @@ namespace KingmakerFlight.Native
             bool controllerInterface = !keyHints || (Game.Instance != null && Game.Instance.IsControllerGamepad);
             float left = controllerInterface ? Mathf.Max(12f, Screen.height * GamepadReadoutLeft) : 12f;
             left = Mathf.Max(12f, Mathf.Min(left, Screen.width - (size.x + 16f) - 12f));
-            GUI.Box(new Rect(left, 120f, size.x + 16f, size.y + 8f), text, style);
+            var box = new Rect(left, 120f, size.x + 16f, size.y + 8f);
+            GUI.Box(box, text, style);
             LastDrawnLeft = left;
+            LastDrawnRect = new[] { box.x, box.y, box.width, box.height };
+            LastDrawnFrame = Time.frameCount;
             LastDrawnLines = lines.ToArray();
         }
 
@@ -112,6 +124,11 @@ namespace KingmakerFlight.Native
 
         /// <summary>The left edge the readout was last drawn at, in pixels (diagnostics for native tests).</summary>
         internal static float LastDrawnLeft { get; private set; }
+
+        /// <summary>Where the readout was last drawn (x, y, width, height in pixels from the top left) and on which frame.</summary>
+        internal static float[] LastDrawnRect { get; private set; }
+
+        internal static int LastDrawnFrame { get; private set; } = -1;
 
         /// <summary>The lines the readout drew most recently (diagnostics for native tests).</summary>
         internal static string[] LastDrawnLines { get; private set; } = new string[0];

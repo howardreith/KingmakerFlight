@@ -1869,6 +1869,26 @@ $script:RequiredChecks = @{
         'exact budget: the game''s own click prediction run on the flyer during an order' = 1
         'exact budget: every gesture frame was an injected read of the product''s own input' = 1
     }
+    's06-aim-handover-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'aim handover setup: native turn-based combat on A''s turn, A at 3.0 m on its Wings, the route check''s answer under the test''s control' = 1
+        'aim handover: while a click waits for its route (the answer withheld), with the button and Ctrl up, Flight does not hold the game''s pointer' = 1
+        'aim handover: the game''s own ground click made during that wait is carried out and replaces the waiting flight order' = 1
+        'aim handover: with nothing else asked of the character, the click that waited without the pointer is carried out' = 1
+        'aim handover: Page Up while a level move''s click waits for its route' = 1
+        'aim handover: Page Down and Page Up while the click waits' = 1
+        'aim handover: an order to move and then climb a metre, with Page Up and Page Down pressed during the walk' = 1
+        'aim drift: a flyer that stands 9 cm farther from the destination than where its route was found is shown the route and the cost from where it stands' = 1
+        'aim drift: approved with exactly its displayed total, then 9 cm farther from the destination while the click waits' = 1
+        'aim drift: with movement to spare, 9 cm farther while the click waits' = 1
+        'aim drift: a second click on that preview approves the new cost' = 1
+        'aim drift: approved with exactly its displayed total, then 9 cm nearer the destination while the click waits' = 1
+        'aim hints: in turn-based combat with the flyer selected and no aim, the gesture is named in the flyer''s own line of the altitude readout' = 1
+        'aim hints: while aiming there, the readout adds how to set the height and how to confirm or cancel' = 1
+        'aim hints: the screen size the run started with was restored' = 1
+        'aim handover: every gesture frame was an injected read of the product''s own input' = 1
+    }
     's06-aim-marker-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

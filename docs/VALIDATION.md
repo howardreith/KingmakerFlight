@@ -289,6 +289,29 @@ identity, restoration) into the gate log.
   same arrival path the product uses (`ApprovedOrder.Arrive`): the numbers of run 20261210T025517Z with and without
   the approval, the bound for one piece and for six (run 20261210T180535Z), beyond the bound with and without movement
   to spare, a height change smaller than the excess, a speed changed on the way, and the route measured from the flyer.
+- **`s06-aim-handover` (Sprint 06, second owner review of PR C; run as `s06-aim-handover-open`):** what a click
+  approves, whose the pointer is while its route is checked again, and where the hints are. Native turn-based combat on
+  the flyer's turn at 3.0 m, the gesture injected. The route check's answer is withheld on purpose by a prefix on the
+  product's acceptance of a finished search (`FlightAim.Accept`, test instrumentation); the game's ordinary ground click
+  is the game's own handler (`ClickGroundHandler.OnClick`), called as its pointer controller calls it; a "drifting"
+  flyer has its position set, as the game's teleport sets it. Required:
+  - with the button and Ctrl up, the pointer's tick is not held on any frame of the wait while the click is still
+    waiting; the game's ground click then walks the character and cancels the waiting order, of which nothing is
+    dispatched afterwards; with nothing else asked, the waiting click is carried out when the answer comes;
+  - Page Up while a level move's click waits cancels the click (the climb stands, nothing moves, one metre charged);
+    Page Down and Page Up cancel it all the same; Page Up and Page Down during the walk of a move-then-climb order
+    leave the order's climb unmade, its marker removed at the first key;
+  - a flyer 9 cm farther from the destination is shown the route and cost from where it stands; with exactly the
+    displayed total, 9 cm farther while the click waits refuses the order before anything moves; with movement to
+    spare the order is refused as dearer than shown and a second click on the new cost carries it out, settled against
+    the route as walked; 9 cm nearer is still the approved order;
+  - at three or more screen sizes, idle and aiming, the hints are lines of the readout in the upper left, wholly on
+    screen, with no visible element of the game's interface under them (the interface's own raycast on a grid of the
+    readout's box), and the starting screen size is restored. A still of each is kept for the eye.
+  No physical mouse button, Ctrl or Shift key is pressed, and qualification runs are made with the game's screen-edge
+  scrolling switched off by the harness, so aiming at the screen's edge with it on is on the physical sheet. Offline: `AimPlanTests`
+  (`AHeightKeyWhileTheClickWaits…`, `TheClickApprovesOneSequenceAndItsCostAsAMaximum`,
+  `AFlyerThatDriftedNineCentimetres…`, `AHeightCommandDuringTheWalk…`).
 - **`s06-panel-hidden` (Sprint 06, PR D; run as `s06-panel-hidden-open`):** ordinary mouse-and-keyboard play has no
   flight panel. With the diagnostic option at its default (off), the flyer is taken off by its Wings icon, aimed and
   moved by the injected gesture, refused once, and landed by the icon. At each stage (grounded, hovering, aiming,

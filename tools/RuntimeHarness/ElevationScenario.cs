@@ -248,6 +248,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s06-aim-handover")
+            {
+                yield return AimHandover(flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s06-aim-marker")
             {
                 yield return AimMarker(flyer, ally);

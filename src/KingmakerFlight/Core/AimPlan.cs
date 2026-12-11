@@ -23,11 +23,20 @@ namespace KingmakerFlight.Core
         /// </summary>
         public const string Modifier = "Ctrl";
 
-        /// <summary>The one-line hint shown while aiming.</summary>
-        public const string Hint = "Hold " + Modifier + " and move the mouse to set height (push against the screen's top or bottom edge to keep going) · Click to fly · Release " + Modifier + " or press Esc to cancel";
+        /// <summary>
+        /// The two lines the altitude readout shows while aiming. The hints are part of the readout in the screen's
+        /// upper left (owner review of Sprint 06, second round): drawn above the game's bar, where they first were, they
+        /// lay across its turn-based movement and action bar.
+        /// </summary>
+        public const string Hint = "Aiming: move the mouse up or down for height (hold it at the screen's top or bottom edge to keep going)";
 
-        /// <summary>The line shown above the bar while a flying character is selected.</summary>
-        public const string SelectedHint = "Flight: hold " + Modifier + " to aim a move and a height";
+        public const string HintConfirm = "Click to fly · Release " + Modifier + " or press Esc to cancel";
+
+        /// <summary>What the readout's line for a flying character adds when the gesture would aim for it.</summary>
+        public const string SelectedHint = Modifier + " + mouse to aim";
+
+        /// <summary>The keys in a flying character's readout line; the aim is named for the character it would aim for.</summary>
+        public static string ReadoutKeys(bool aimable) => "(PgUp/PgDn altitude, End land" + (aimable ? ", " + SelectedHint : "") + ")";
 
         /// <summary>A pointer this close (pixels) to the screen's top or bottom edge is pushed against it.</summary>
         public const float EdgePixels = 3f;
@@ -139,8 +148,32 @@ namespace KingmakerFlight.Core
             if (Math.Sqrt(dx * dx + dz * dz) > EndTolerance) return NoRoute;
             route = new List<RoutePoint>(path);
             route[route.Count - 1] = destination;
-            if (start.HasValue) route[0] = new RoutePoint(start.Value.X, route[0].Y, start.Value.Z);
+            if (start.HasValue) StartAt(route, start.Value);
             return null;
+        }
+
+        /// <summary>
+        /// Makes the route begin at the flyer's ground point as it is now (its height on the navmesh is kept). The route
+        /// is walked from where the flyer is when the order is dispatched, so its first piece is measured from there
+        /// every time the route is shown, approved or dispatched, not from where the flyer was when the route was found.
+        /// </summary>
+        public static void StartAt(IList<RoutePoint> route, RoutePoint start)
+        {
+            if (route == null || route.Count == 0) return;
+            route[0] = new RoutePoint(start.X, route[0].Y, start.Z);
+        }
+
+        /// <summary>The route's horizontal length in metres: what a walk along it is charged.</summary>
+        public static float Length(IList<RoutePoint> route)
+        {
+            double metres = 0d;
+            for (int i = 1; route != null && i < route.Count; i++)
+            {
+                double dx = route[i].X - route[i - 1].X, dz = route[i].Z - route[i - 1].Z;
+                metres += Math.Sqrt(dx * dx + dz * dz);
+            }
+
+            return (float)metres;
         }
     }
 
@@ -194,6 +227,62 @@ namespace KingmakerFlight.Core
         public string Refusal;
 
         public bool Allowed => Refusal == null;
+    }
+
+    /// <summary>
+    /// What the player approved with the click (owner review of Sprint 06, second round). The click is one decision: a
+    /// height to start from, a sequence of legs and a cost. Between the click and the order's dispatch the game checks
+    /// the route again, which can take over a second, and the order is then made from the situation as it is. Without
+    /// this record a height key pressed in that time turned an approved level move into a move followed by a descent
+    /// back to the old height, at a higher cost: the newer instruction undone, with movement spent on undoing it. The
+    /// order is dispatched only as the click approved it (<see cref="Refusal"/>).
+    /// </summary>
+    public struct AimApproval
+    {
+        /// <summary>
+        /// The dispatched order may cost this much more than the approved one and still be the approved order (metres):
+        /// arithmetic only. A millimetre is a thirtieth of the smallest step the label shows (a tenth of a foot).
+        /// </summary>
+        public const float CostRounding = 0.001f;
+
+        public const string HeightChanged = "the character's height was changed since the click";
+
+        public const string OrderChanged = "the order is no longer the one that was shown; check it again";
+
+        public float FromHeight;
+        public float ToHeight;
+        public AimSequence Sequence;
+        public bool Charged;
+        public float CostMetres;
+
+        /// <summary>The approval a click gives: the quote as it was shown, from the height the flyer then had.</summary>
+        public static AimApproval Of(AimQuote shown) => new AimApproval
+        {
+            FromHeight = shown.FromHeight, ToHeight = shown.ToHeight, Sequence = shown.Sequence, Charged = shown.Charged, CostMetres = shown.CostMetres,
+        };
+
+        /// <summary>The result of <see cref="Refusal"/> is a height instruction newer than the click: the order is cancelled, not offered again.</summary>
+        public static bool Cancels(string refusal) => refusal == HeightChanged;
+
+        /// <summary>
+        /// Why the order as it would be dispatched now is not the one this click approved, or null when it is.
+        /// <list type="bullet">
+        /// <item>A height command was given since the click (<paramref name="heightInstructedSince"/>), or the flyer is
+        /// not at the height it was approved from: the newer instruction stands and the click is cancelled.</item>
+        /// <item>The legs are no longer the approved ones, the order would now be charged when it was not, or it would
+        /// cost more than was shown (the flyer drifted from where the route was measured): it needs the player's
+        /// approval again, with the new figure on the label.</item>
+        /// </list>
+        /// A cost that fell is still the approved order.
+        /// </summary>
+        public string Refusal(AimQuote now, float? heightNow, bool heightInstructedSince)
+        {
+            if (heightInstructedSince || !heightNow.HasValue || Math.Abs(heightNow.Value - FromHeight) > 0.001f) return HeightChanged;
+            if (now.Sequence != Sequence || Math.Abs(now.ToHeight - ToHeight) > 0.001f || (now.Charged && !Charged)) return OrderChanged;
+            if (now.Charged && now.CostMetres > CostMetres + CostRounding)
+                return "the order would cost more than was shown (" + FlightPanelText.Feet(now.CostMetres) + ", shown " + FlightPanelText.Feet(CostMetres) + "): the character has moved; check it again";
+            return null;
+        }
     }
 
     /// <summary>What the aim preview draws for one plan.</summary>
@@ -484,6 +573,16 @@ namespace KingmakerFlight.Core
                 quote.Refusal = "not enough movement left: " + FlightPanelText.Feet(quote.CostMetres) + " needed, " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
             return quote;
         }
+
+        /// <summary>
+        /// Why the height change that completes a combined order is not made on arrival, or null when it is. The change
+        /// was approved from the height the order was given at. Any height command since then (a key, the panel, the
+        /// Wings icon) is the newer instruction about height, also when it was followed by another that brought the
+        /// character back to the same height: the order's own change is not made, at any cost.
+        /// </summary>
+        public static string ArrivalHeightRefusal(float? heightNow, float? heightAtOrder, bool heightInstructedSince) =>
+            heightInstructedSince || !heightNow.HasValue || !heightAtOrder.HasValue || Math.Abs(heightNow.Value - heightAtOrder.Value) > 0.001f
+                ? "the character's height was changed since the order" : null;
 
         /// <summary>The refusal of a new order while the character's previous flight order is still being carried out.</summary>
         public const string Busy = "the previous flight order is still being carried out; wait for it, or stop the character first";
