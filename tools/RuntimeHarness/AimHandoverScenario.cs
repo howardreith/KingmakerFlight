@@ -129,7 +129,8 @@ namespace KingmakerFlight.RuntimeHarness
                 && (int?)o["flightOrdersCommitted"] == 0 && (int?)o["superseded"] == 1 && (float?)o["heightAfter"] == 3f && (bool?)o["descentPending"] == false
                 // Nothing more was asked of the pathfinder for the cancelled order, and the game's own order was carried through.
                 && (int?)o["routeRequestsAfterTheGameClick"] == 0 && (int?)o["askedAgainAfterTheGameClick"] == 0
-                && (bool?)o["stillMoving"] == false && (string)o["gameOrderResult"] == "Success" && (float?)o["fromItsDestinationMetres"] <= 0.45f;
+                // (Arrival by position: the game ends an airborne forced-path move that has arrived with "Interrupt".)
+                && (bool?)o["stillMoving"] == false && (float?)o["fromTheTestsPointMetres"] <= 0.45f;
             Check("aim handover: the game's own ground click made during that wait is carried out and replaces the waiting flight order: the character walks to the game's point and reaches it (within its own approach distance), the flight order is cancelled as given another order, Flight asks the pathfinder for nothing more after the click, and nothing of the order is dispatched when the route's answer comes",
                 replaced(handover) && (int?)handover["askedAgainBeforeTheGameClick"] == 0, handover);
 
@@ -328,8 +329,14 @@ namespace KingmakerFlight.RuntimeHarness
                 // of the path the game has predicted for the desktop's real pointer (run 20261211T175446Z: 9.4 m
                 // elsewhere), and the formation step places the character on a formation position around the point
                 // (run 20261211T180329Z: 5.3 m from the move it was given).
-                var playerMove = new Kingmaker.UnitLogic.Commands.UnitMoveTo(gamePoint, 0.3f) { CreatedByPlayer = true };
-                into["gameClickBy"] = "UnitMoveTo created by the player, run on the character's commands";
+                // A straight forced path to the point: in turn-based combat a player move otherwise follows the path the
+                // game has predicted for the desktop's pointer (runs 20261211T185223Z/185441Z: 9 m the other way).
+                var playerMove = new Kingmaker.UnitLogic.Commands.UnitMoveTo(gamePoint, 0.3f)
+                {
+                    CreatedByPlayer = true,
+                    ForcedPath = new Pathfinding.ForcedPath(new List<Vector3> { a.Position, gamePoint }),
+                };
+                into["gameClickBy"] = "UnitMoveTo created by the player on a straight forced path, run on the character's commands";
                 a.Commands.Run(playerMove);
                 gameOrder = playerMove;
                 bool handled = MoveOrderCounter.Moves.Count > movesBefore;
