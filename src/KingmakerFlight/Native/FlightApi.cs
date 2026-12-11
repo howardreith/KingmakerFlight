@@ -328,6 +328,9 @@ namespace KingmakerFlight.Native
         /// </summary>
         public static int AimForeignListCalls => FlightAim.ForeignListCalls;
 
+        /// <summary>Frames on which the camera's screen-edge scrolling was set aside for an aim being shaped.</summary>
+        public static int AimEdgeScrollsHeld => FlightAim.EdgeScrollsHeld;
+
         /// <summary>Aimed orders whose click, or whose height change on arrival, was ended by a newer height command.</summary>
         public static int AimHeightSupersessions => FlightAim.HeightSupersessions;
 
