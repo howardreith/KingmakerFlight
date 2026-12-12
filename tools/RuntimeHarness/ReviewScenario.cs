@@ -594,8 +594,10 @@ namespace KingmakerFlight.RuntimeHarness
                 if (onRun != null) harmony.Patch(onRun, new Harmony12.HarmonyMethod(typeof(HeldMoves).GetMethod(nameof(HeldMoves.Prefix), System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)), null);
                 if (onAction != null) harmony.Patch(onAction, new Harmony12.HarmonyMethod(typeof(HeldMoves).GetMethod(nameof(HeldMoves.ActionPrefix), System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)), null);
                 queued["holdInstalled"] = onRun != null && onAction != null;
+                int qCommitted0 = product.AimOrdersCommitted;
                 AimInjector.ConfirmOnce = true;
                 yield return Frames(2);
+                queued["committed"] = product.AimOrdersCommitted - qCommitted0;
                 // The game's own CantMove condition holds the order's move from starting (test setup, removed below).
                 a.Descriptor.State.AddCondition(Kingmaker.UnitLogic.UnitCondition.CantMove);
                 yield return Frames(1);
@@ -619,7 +621,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ForcedDice.Always = null;
                 yield return Seconds(0.5f);
                 Check("review queued: an order with a turn at its start whose move did not start, the flyer displaced 20 cm meanwhile by something else, records no turn charge and spends nothing (no movement of its own)",
-                    (bool)queued["holdInstalled"] && (int?)queued["commit"]?["committed"] == 1 && qVertices != null && qVertices.Contains(0) && (float)queued["displacedMetres"] >= 0.15f
+                    (bool)queued["holdInstalled"] && (int?)queued["committed"] == 1 && qVertices != null && qVertices.Contains(0) && (float)queued["displacedMetres"] >= 0.15f
                         && (int)queued["bendCharges"] == 0 && Math.Abs((float)queued["bendChargedMetres"]) < 0.001f && Math.Abs((float)queued["spentMetres"]) < 0.01f && (bool)queued["stillHeld"], queued);
             }
 
