@@ -91,7 +91,34 @@ namespace KingmakerFlight.Core
         /// <summary>Adds flown distance (never negative).</summary>
         public void AddFlight(float metres)
         {
-            if (metres > 0f && !float.IsNaN(metres) && !float.IsInfinity(metres)) AirborneMetres += metres;
+            if (!(metres > 0f) || float.IsNaN(metres) || float.IsInfinity(metres)) return;
+            AirborneMetres += metres;
+            MetresSincePrior += metres;
+        }
+
+        /// <summary>The bend the flyer's last order ended in (for the next order this turn), or null.</summary>
+        public PriorBend Prior { get; private set; }
+
+        /// <summary>The airborne distance flown since that bend's last turn.</summary>
+        public float MetresSincePrior { get; private set; }
+
+        /// <summary>An order arrived: the bend its route ended in, and how far before its end that bend's last turn was (or none).</summary>
+        public void SetPrior(PriorBend prior, float metresSince)
+        {
+            Prior = prior;
+            MetresSincePrior = prior == null ? 0f : Math.Max(0f, metresSince);
+        }
+
+        /// <summary>
+        /// The flyer landed or took off again (Codex review of S07-B): it starts afresh, with no incoming heading and no
+        /// bend to continue. Its distance flown this turn stays.
+        /// </summary>
+        public void ClearHeading()
+        {
+            HasHeading = false;
+            HeadingX = HeadingZ = 0f;
+            Prior = null;
+            MetresSincePrior = 0f;
         }
 
         /// <summary>The heading the next voluntary order this turn starts from.</summary>
@@ -110,6 +137,9 @@ namespace KingmakerFlight.Core
         }
 
         public bool HasFailed(string maneuverKey) => maneuverKey != null && failed.Contains(maneuverKey);
+
+        /// <summary>The maneuvers failed this turn (read-only view).</summary>
+        public ICollection<string> FailedManeuvers => new List<string>(failed);
 
         /// <summary>Whether any maneuver failed this turn (a failed order blocks a reroll of the same maneuver by any input path).</summary>
         public bool AnyFailed => failed.Count > 0;

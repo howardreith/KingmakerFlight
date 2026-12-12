@@ -323,6 +323,9 @@ namespace KingmakerFlight.Core
         public bool Charged;
         public float CostMetres;
 
+        /// <summary>The pilot's check DC the label showed (null: none). A dispatched order needing a higher one is not the approved order.</summary>
+        public int? CheckDc;
+
         /// <summary>
         /// The refusal the label showed when the button went down, or null. A click on a label that said "refused"
         /// (still finding the route, the previous order still running) approves nothing, also if the reason has gone
@@ -335,7 +338,7 @@ namespace KingmakerFlight.Core
         public static AimApproval Of(AimQuote shown) => new AimApproval
         {
             FromHeight = shown.FromHeight, ToHeight = shown.ToHeight, Sequence = shown.Sequence, Charged = shown.Charged, CostMetres = shown.CostMetres,
-            ShownRefusal = shown.Refusal,
+            CheckDc = shown.Pilot?.CheckDc, ShownRefusal = shown.Refusal,
         };
 
         /// <summary>The result of <see cref="Refusal"/> is a height instruction newer than the click: the order is cancelled, not offered again.</summary>
@@ -360,6 +363,10 @@ namespace KingmakerFlight.Core
             if (now.Sequence != Sequence || Math.Abs(now.ToHeight - ToHeight) > 0.001f || (now.Charged && !Charged)) return OrderChanged;
             if (now.Charged && now.CostMetres > CostMetres + CostRounding)
                 return "the order would cost more than was shown (" + FlightPanelText.Feet(now.CostMetres) + ", shown " + FlightPanelText.Feet(CostMetres) + "): the character has moved; check it again";
+            // A Fly check the label did not show (or a harder one) is not the approved order either (Codex review of S07-B).
+            int? dcNow = now.Pilot?.CheckDc;
+            if (dcNow.HasValue && (!CheckDc.HasValue || dcNow.Value > CheckDc.Value))
+                return "the order would now need a Fly check of DC " + dcNow.Value + (CheckDc.HasValue ? " (shown DC " + CheckDc.Value + ")" : " that was not shown") + ": the character has moved; check it again";
             return null;
         }
     }

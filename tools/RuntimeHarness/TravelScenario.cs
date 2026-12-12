@@ -169,8 +169,11 @@ namespace KingmakerFlight.RuntimeHarness
             JObject end = Travelled(a, "afterOrders");
             record["afterOrders"] = end;
             record["pathMetres"] = pathMetres;
-            Check("travel record: the airborne horizontal distance this turn is the four routes as walked (the engine's movement time at the flyer's speed, within 15 cm), the climb and the turn charges add nothing to it, and with more than half a normal move flown the turn's end needs no check (routine)",
-                start["metres"] != null && (float)start["metres"] < 0.001f && end["metres"] != null && Math.Abs((float)end["metres"] - pathMetres) <= 0.15f
+            float displaced = orders.OfType<JObject>().Sum(o => Displaced(o));
+            record["displacedMetres"] = displaced;
+            Check("travel record: the airborne horizontal distance this turn is the four straight routes as the harness measured them (each flyer's displacement, within 5 cm an order), the climb and the turn charges add nothing to it, and with more than half a normal move flown the turn's end needs no check (routine)",
+                start["metres"] != null && (float)start["metres"] < 0.001f && end["metres"] != null && Math.Abs((float)end["metres"] - pathMetres) <= 0.001f
+                    && orders.OfType<JObject>().All(o => o["walkedMetres"] != null && Math.Abs(Walked(o) - Displaced(o)) <= 0.05f) && Math.Abs((float)end["metres"] - displaced) <= 0.2f
                     && (float)end["metres"] > (float)end["normalMove"] / 2f && (string)end["sustain"] == "Routine flight" && (float)end["hasHeading"] == 1f, record);
 
             // The next turn: no travel, no incoming heading.
@@ -217,6 +220,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         private static float Walked(JObject order) => (float?)order["walkedMetres"] ?? 0f;
 
+        private static float Displaced(JObject order) => (float?)order["displacedMetres"] ?? 0f;
+
         /// <summary>One aimed order under the pilot: previewed, committed with a comfortable budget, and measured.</summary>
         private IEnumerator PilotOrder(UnitEntityData a, TurnController turn, Vector3 point, float pixels, JObject order)
         {
@@ -237,6 +242,7 @@ namespace KingmakerFlight.RuntimeHarness
             int chargesBefore = product.BendCharges;
             float chargedBefore = product.BendChargedMetres;
             float before = turn.GetRemainingTime();
+            Vector3 startedAt = a.Position;
             yield return CommitAim(a, point, pixels, order);
             order["committed"] = (int?)order["commit"]["committed"];
             for (float w = 0f; w < 20f && (product.AimDescentPending || w < 0.5f); w += 0.02f) yield return Seconds(0.02f);
@@ -246,6 +252,8 @@ namespace KingmakerFlight.RuntimeHarness
             order["bendChargedMetres"] = product.BendChargedMetres - chargedBefore;
             float[] travelAfter = product.TravelOf(a);
             order["walkedMetres"] = travelBefore == null || travelAfter == null ? (float?)null : travelAfter[0] - travelBefore[0];
+            // Measured by the harness itself, not by the product's counter: the straight route's horizontal displacement.
+            order["displacedMetres"] = (a.Position - startedAt).To2D().magnitude;
             order["lastOrder"] = product.AimLastOrder;
             order["legState"] = product.AimLegState;
             JObject arrival = Arrival(a, point, target);

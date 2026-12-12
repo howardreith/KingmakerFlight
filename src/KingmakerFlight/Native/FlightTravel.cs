@@ -11,17 +11,20 @@ namespace KingmakerFlight.Native
     /// <summary>
     /// Each flyer's actual voluntary horizontal flight during its own turn (Sprint 07, the pilot's travel accounting).
     /// <para>
-    /// The distance comes from the engine's own movement accounting: TurnController.TickMovement adds the seconds a unit
-    /// actually moved in each tick to the turn's TimeMoved (a five-foot step included, and only movement the unit made
-    /// itself: a teleport, a knockback, a preview agent, an animation or the camera never pass through it). Each frame, the
-    /// increase of TimeMoved while Flight holds the acting unit airborne is added at the unit's speed in that frame; while
-    /// it is on the ground the baseline follows without adding. Vertical changes and turn charges are spent on the
-    /// movement cooldown directly and never appear in TimeMoved. A turn's record is made when the game starts the turn
-    /// (TurnLifecycle.TurnStarted), with TimeMoved's baseline at zero and one normal move sampled then.
+    /// Which frames count comes from the engine's own movement accounting: TurnController.TickMovement adds the seconds a
+    /// unit actually moved in each tick to the turn's TimeMoved (a five-foot step included, and only movement the unit made
+    /// itself: a teleport, a knockback, a preview agent, an animation or the camera never pass through it). In a frame in
+    /// which TimeMoved grew while Flight held the acting unit airborne at the start of the frame, the unit's actual
+    /// horizontal displacement is added (Codex review of S07-B: the engine moves a tick after counting it and snaps the
+    /// last centimetres to the waypoint, so the time at the speed is not the distance), but never more than that time at
+    /// the speed and 10 cm (anything beyond is not the unit's own movement). Vertical changes and turn charges are spent
+    /// on the movement cooldown directly and never appear in TimeMoved. A turn's record is made when the game starts the
+    /// turn (TurnLifecycle.TurnStarted), with one normal move sampled then. Nothing is tracked while the pilot is off.
     /// </para>
     /// <para>
     /// The heading for a following order is the direction of the last horizontal movement the unit itself made this
-    /// turn, airborne (a Flight route's last piece, or the game's own move).
+    /// turn, airborne, measured over at least 25 cm (whatever the frame rate), and set from a Flight route's last piece
+    /// when the order arrives. A landing or a new takeoff clears it and any bend to continue.
     /// </para>
     /// </summary>
     internal static class FlightTravel
@@ -34,7 +37,16 @@ namespace KingmakerFlight.Native
             public float LastTimeMoved;
             public Vector3 LastPosition;
             public bool LastAirborne;
+
+            // Where the heading's measurement started (the unit's own airborne movement since then).
+            public Vector3 HeadingAnchor;
         }
+
+        /// <summary>The unit's own airborne movement over which a heading is measured (metres).</summary>
+        public const float HeadingSpanMetres = 0.25f;
+
+        /// <summary>More displacement than the movement time at the speed allows, beyond this, is not the unit's own movement.</summary>
+        public const float DisplacementSlackMetres = 0.1f;
 
         private static readonly Dictionary<string, Tracking> tracking = new Dictionary<string, Tracking>(StringComparer.Ordinal);
 
@@ -62,22 +74,23 @@ namespace KingmakerFlight.Native
 
         private static void OnTurnStarted(UnitEntityData unit, TurnController turn)
         {
-            if (unit == null || turn == null) return;
+            if (unit == null || turn == null || !FlightApi.PilotEnabled) return;
+            Begin(unit, turn);
+        }
+
+        private static void Begin(UnitEntityData unit, TurnController turn)
+        {
             book.For(unit.UniqueId, turn, () => FlyReadings.NormalMoveMetres(unit) ?? 0f);
-            tracking[unit.UniqueId] = new Tracking { Turn = turn, LastTimeMoved = turn.TimeMoved, LastPosition = unit.Position, LastAirborne = FlightApi.IsHeldAirborne(unit) };
+            tracking[unit.UniqueId] = new Tracking { Turn = turn, LastTimeMoved = turn.TimeMoved, LastPosition = unit.Position, HeadingAnchor = unit.Position, LastAirborne = FlightApi.IsHeldAirborne(unit) };
         }
 
         /// <summary>The acting unit's record for its current turn, or null (outside its own turn-based turn).</summary>
         internal static TurnTravel Current(UnitEntityData unit)
         {
             TurnController turn = Acting(unit);
-            if (turn == null) return null;
+            if (turn == null || !FlightApi.PilotEnabled) return null;
             // A turn first seen here (Flight enabled mid-turn): its record starts now, from what the engine has counted.
-            if (!tracking.TryGetValue(unit.UniqueId, out Tracking t) || !ReferenceEquals(t.Turn, turn))
-            {
-                book.For(unit.UniqueId, turn, () => FlyReadings.NormalMoveMetres(unit) ?? 0f);
-                tracking[unit.UniqueId] = new Tracking { Turn = turn, LastTimeMoved = turn.TimeMoved, LastPosition = unit.Position, LastAirborne = FlightApi.IsHeldAirborne(unit) };
-            }
+            if (!tracking.TryGetValue(unit.UniqueId, out Tracking t) || !ReferenceEquals(t.Turn, turn)) Begin(unit, turn);
 
             return book.Peek(unit.UniqueId, turn);
         }
@@ -90,20 +103,58 @@ namespace KingmakerFlight.Native
             if (unit == null || !FlightInput.PartyControllable(unit)) return;
             TurnTravel travel = Current(unit);
             if (travel == null || !tracking.TryGetValue(unit.UniqueId, out Tracking t)) return;
+            Advance(unit, turn, travel, t);
+        }
+
+        // The unit's own airborne movement since the last sample, into its record.
+        private static void Advance(UnitEntityData unit, TurnController turn, TurnTravel travel, Tracking t)
+        {
             float moved = turn.TimeMoved;
             bool airborne = FlightApi.IsHeldAirborne(unit);
             float delta = moved - t.LastTimeMoved;
-            if (delta > 0f && airborne && t.LastAirborne)
+            Vector3 position = unit.Position;
+            Vector3 step = position - t.LastPosition;
+            step.y = 0f;
+            // Movement in an interval that began airborne is flight, also when the flyer landed before this sample.
+            if (delta > 0f && t.LastAirborne)
             {
-                travel.AddFlight(delta * unit.CurrentSpeedMps);
-                Vector3 step = unit.Position - t.LastPosition;
-                step.y = 0f;
-                if (step.magnitude > 0.01f) travel.SetHeading(step.x, step.z);
+                float most = delta * unit.CurrentSpeedMps + DisplacementSlackMetres;
+                travel.AddFlight(Math.Min(step.magnitude, most));
+                Vector3 span = position - t.HeadingAnchor;
+                span.y = 0f;
+                if (span.magnitude >= HeadingSpanMetres)
+                {
+                    travel.SetHeading(span.x, span.z);
+                    t.HeadingAnchor = position;
+                }
+            }
+            else
+            {
+                // Displacement that was not the unit's own movement (or ground movement) starts a new heading measurement.
+                t.HeadingAnchor = position;
             }
 
+            // A landing or a takeoff: the flyer starts afresh (no incoming heading, no bend to continue).
+            if (airborne != t.LastAirborne) travel.ClearHeading();
             t.LastTimeMoved = moved;
-            t.LastPosition = unit.Position;
+            t.LastPosition = position;
             t.LastAirborne = airborne;
+        }
+
+        /// <summary>A Flight route arrived: the heading is its last piece, and the bend it ended in may be continued by the next order.</summary>
+        internal static void Arrived(UnitEntityData unit, float headingX, float headingZ, bool hasHeading, PriorBend tail, float tailMetresToEnd)
+        {
+            TurnTravel travel = Current(unit);
+            if (travel == null) return;
+            if (hasHeading) travel.SetHeading(headingX, headingZ);
+            travel.SetPrior(tail, tailMetresToEnd);
+            if (tracking.TryGetValue(unit.UniqueId, out Tracking t)) t.HeadingAnchor = unit.Position;
+        }
+
+        /// <summary>A Flight route ended before its end: no bend is continued from it.</summary>
+        internal static void Interrupted(UnitEntityData unit)
+        {
+            Current(unit)?.SetPrior(null, 0f);
         }
 
         /// <summary>The flyer's flight this turn, for the readout and tests: (airborne metres, normal move, has heading), or null.</summary>

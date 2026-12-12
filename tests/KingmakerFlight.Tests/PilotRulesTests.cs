@@ -123,10 +123,10 @@ namespace KingmakerFlight.Tests
             Assert.Equal(ClimbKind.SteepAscent, PilotRules.Climb(2f, 3f, 0f), "a vertical-only climb is steep");
             Assert.Equal(ClimbKind.Descent, PilotRules.Climb(4f, 2f, 0f), "a descent needs no check");
             Assert.Equal(ClimbKind.Level, PilotRules.Climb(2f, 2f, 5f), "level");
-            ManeuverCost vertical = ManeuverCost.Of(0f, 2f, 3f, null);
+            ManeuverCost vertical = ManeuverCost.Of(0f, 2f, 3f, (IList<RouteBend>)null);
             Assert.True(vertical.CheckDc == 20 && vertical.Reasons[0].What == "vertical climb", "a vertical climb: DC 20");
             Assert.Near(2f, vertical.TotalMetres, "2 x 1 m");
-            ManeuverCost down = ManeuverCost.Of(3f, 4f, 2f, null);
+            ManeuverCost down = ManeuverCost.Of(3f, 4f, 2f, (IList<RouteBend>)null);
             Assert.Near(5f, down.TotalMetres, "descent at normal speed");
         }
 
@@ -207,6 +207,73 @@ namespace KingmakerFlight.Tests
             context.AscentFactor = 0f;
             controls.Execute(body, FlightCommand.Ascend, context);
             Assert.Near(1f / 3f, budget.Spent.Sum(), "pilot off: 1 m up costs 1 m");
+        }
+
+        public static void ABendIsChargedAtTheCornerItIsMadeAtNotAtTheStart()
+        {
+            // Arriving heading north (+Z), 1 m on north, then east: the corner is 1 m in, and the start turn is 0 degrees.
+            List<RoutePoint> route = Route(0, 0, 0, 1, 3, 1);
+            IList<RouteBend> bends = PilotRules.Bends(route, 0f, 1f);
+            Assert.Equal(1, bends.Count, "one bend");
+            Assert.Equal(1, bends[0].Vertex, "charged at the corner (route point 1), not at the start");
+            Assert.True(!bends[0].AtStart && bends[0].Kind == BendKind.Sharp && bends[0].Dc == 15, "a sharp turn at the corner");
+            Assert.Near(1f, bends[0].AlongMetres, "reached after 1 m");
+        }
+
+        public static void SplittingARouteAtACornerNeitherAvoidsTheCheckNorPaysTwice()
+        {
+            // Two 40-degree turns to the right, 1 m apart, in one order: one 80-degree bend, 5 ft and DC 15.
+            float c = (float)Math.Cos(40 * Math.PI / 180), d = (float)Math.Sin(40 * Math.PI / 180);
+            float c2 = (float)Math.Cos(80 * Math.PI / 180), d2 = (float)Math.Sin(80 * Math.PI / 180);
+            var whole = new List<RoutePoint> { P(0, 0), P(0, 3), P(d, 3 + c), P(d + 3 * d2, 3 + c + 3 * c2) };
+            ManeuverCost one = ManeuverCost.Of(AimRoute.Length(whole), 2f, 2f, PilotRules.Plan(whole, null, null, null, 0f));
+            Assert.Near(1.524f, one.TurnFeeMetres, "one bend in one order: 5 ft");
+            Assert.Equal(15, one.CheckDc ?? 0, "an 80-degree bend: DC 15");
+
+            // The same flight as two orders, the first ending at the second corner.
+            var first = new List<RoutePoint> { P(0, 0), P(0, 3), P(d, 3 + c) };
+            BendPlan a = PilotRules.Plan(first, null, null, null, 0f);
+            ManeuverCost costA = ManeuverCost.Of(AimRoute.Length(first), 2f, 2f, a);
+            Assert.True(costA.CheckDc == null && Math.Abs(costA.TurnFeeMetres - 1.524f) < 0.001f, "the first order: a 40-degree bend, 5 ft, no check");
+            Assert.True(a.Tail != null && Math.Abs(a.TailMetresToEnd - 1f) < 0.01f, "it ends 1 m after that bend, which the next order may continue");
+            var second = new List<RoutePoint> { P(d, 3 + c), P(d + 3 * d2, 3 + c + 3 * c2) };
+            PilotRules.FinalHeading(first, out float hx, out float hz);
+            ManeuverCost costB = ManeuverCost.Of(AimRoute.Length(second), 2f, 2f, PilotRules.Plan(second, hx, hz, a.Tail, a.TailMetresToEnd));
+            Assert.Near(0f, costB.TurnFeeMetres, "the second order continues the bend: nothing more to pay");
+            Assert.Equal(15, costB.CheckDc ?? 0, "but the whole bend is now sharp: DC 15");
+            Assert.Near(one.TotalMetres, costA.TotalMetres + costB.TotalMetres, "split or not, the same total");
+
+            // Started more than 5 ft after that bend, the next order's turn is a bend of its own.
+            ManeuverCost far = ManeuverCost.Of(AimRoute.Length(second), 2f, 2f, PilotRules.Plan(second, hx, hz, a.Tail, 2f));
+            Assert.True(far.CheckDc == null && Math.Abs(far.TurnFeeMetres - 1.524f) < 0.001f, "a new 40-degree bend: 5 ft, no check");
+        }
+
+        public static void AJogThatTurnsBackWithinFiveFeetIsStraightTravel()
+        {
+            List<RoutePoint> route = Route(0, 0, 0, 3, 0.8f, 3.8f, 0.8f, 7);
+            Assert.Equal(0, PilotRules.Bends(route).Count, "+45 then -45 within 5 ft adds to nothing");
+        }
+
+        public static void AClickNeedingACheckTheLabelDidNotShowIsRefused()
+        {
+            List<RoutePoint> route = Route(0, 0, 0, 2);
+            AimQuote shown = AimPlan.Quote(2f, 4f, 2f, null, CombatMode.TurnBased, true, 12f, null, ManeuverCost.Of(2f, 2f, 4f, PilotRules.Bends(route)));
+            Assert.True(shown.Pilot.CheckDc == null, "2 m route, 2 m rise: exactly 45 degrees, no check");
+            AimApproval approval = AimApproval.Of(shown);
+            AimQuote now = AimPlan.Quote(2f, 4f, 1.96f, null, CombatMode.TurnBased, true, 12f, null, ManeuverCost.Of(1.96f, 2f, 4f, new List<RouteBend>()));
+            Assert.True(now.Pilot.CheckDc == 20, "4 cm closer the climb is steep");
+            Assert.Contains("Fly check of DC 20", approval.Refusal(now, 2f, false), "a check that was not shown is not approved");
+        }
+
+        public static void UnderThePilotATakeoffInTurnBasedCombatStillCostsHalfAMetre()
+        {
+            var controls = new FlightControls(new FlightController(new AltitudeLimits(0.5f, 9f)), 0.5f, 1f);
+            var body = new FakeBody("valerie");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f };
+            var context = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = budget, AscentFactor = 2f };
+            ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, context);
+            Assert.True(takeoff.Accepted && takeoff.Action == "takeoff", "takeoff: " + takeoff);
+            Assert.Near(0.5f / 3f, budget.Spent.Sum(), "0.5 m, not doubled");
         }
     }
 }
