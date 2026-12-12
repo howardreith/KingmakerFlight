@@ -70,6 +70,8 @@ pointer, and press it again.
     "Slow flight · DC 10", and a Ctrl order afterwards is refused ("after a five-foot step this turn …").
 11. With A airborne and adjacent to an enemy, attack without moving: the attack happens, and the end-of-turn line is
     unchanged by it (no travel).
+12. If an enemy frightens A (a fear effect), A's flight from it is the game's: it is not refused or stopped.
+13. Hold Shift (step mode) and hold Ctrl over a destination: the label says the step mode is on and refuses the order.
 
 ## 3. Climbs by key, panel and controller
 

@@ -101,15 +101,19 @@ new takeoff clears the incoming heading and any bend to continue; the distance f
 four straight routes, the record within 5 cm of the harness's own displacement measurement for each.
 
 **The game's own move order** for the acting airborne flyer under the pilot is refused before it starts
-(`UnitCommands.Run`), because its route would be neither priced nor checked; a per-frame stop remains as a backstop. The
-game's click prediction (a temporary command list) and Flight's own moves are never touched. With the mouse the player is
+(`UnitCommands.Run`), because its route would be neither priced nor checked; a per-frame stop remains as a backstop. It is
+refused only for the player's own orders: a flyer that is not under direct control (frightened, panicked, confused)
+moves as the game makes it, its compulsory flight from fear included (`s07-review-open`). The game's click prediction (a
+temporary command list) and every move Flight issued (also one queued and run later) are never touched; the acting
+flyer's own command list is taken as its turn starts. With the mouse the player is
 told to fly with Ctrl and the mouse; on a controller, that the pilot supports height and landing there and horizontal
 flight is ordered with the mouse (**pilot** limit: no controller-only horizontal flight under the pilot; the safe
 fallback is to land with the controller and move on foot). Nothing is moved or spent by a refused order. Native:
 `s07-review-open` (three game move orders on a fresh stationary turn: no movement, no charge, no travel, no heading, still
 a hover check), `s07-pad-open` (the controller's message, nothing moved). A **five-foot step** (the turn's own step mode)
 goes through: it is the game's legal step, counts as flight (`s07-review-open`: the turn's end then needs slow flight),
-and, as the game allows no other movement after it, a horizontal flight order after it is refused before the click.
+and, as the game allows no other movement after it, a horizontal flight order after it is refused before the click; while
+the step mode is on, a flight order is refused too (the engine would walk it against the step's allowance).
 An attack's approach move is the game's own; it counts as travel for the end-of-turn rule but its bends are not priced
 (**pilot** limit).
 
@@ -127,14 +131,21 @@ Bends are measured on the accepted route's horizontal course (`PilotRules.Plan`)
   the distance since the last real turn on (splitting straight travel cannot refresh an old bend).
 - Turns reached within 5 ft of each other are one bend: their signed angles are added (a rounded corner, an arc, or a
   45° jog that turns back to nothing). Two opposite turns of 60° or more are two genuine corners (around an obstacle),
-  never cancelled: each is its own bend (**pilot**: two right angles 1.2 m apart cost 5 ft each and DC 15). Under 20° is
-  straight travel (**pilot**).
+  never cancelled: each is its own bend (**pilot**: two right angles 1.2 m apart cost 5 ft each and DC 15). Opposite
+  corners are judged on the single turns, the same way within one order and across two. Under 20° is straight travel
+  (**pilot**). The check follows each order's own course: in one order +35°, +35°, −35° is a 35° bend (no check);
+  ordered as +35°, +35° and then −35°, the first order is a 70° sharp turn (DC 15). The fees are the same either way.
 - The **bend history** (the bend the flyer is in, what was paid, the check already required, and the distance actually
   flown since its last turn) changes only as the flyer reaches each turn of its route, and the distance grows with the
   flight itself. Accepting, stopping or cancelling an order does not clear it. The next order continues the bend if it
   starts within 5 ft of that turn: it pays only what the whole bend costs beyond what was paid, and needs a check only if
   the whole bend needs a harder one. Splitting a route at a corner can neither avoid a check nor pay twice; stopping
-  before a turn leaves the earlier bend to be continued.
+  before a turn leaves the earlier bend to be continued. A reached turn also makes its course the incoming heading, so
+  retrying the same course after a stop is not measured against the old heading again.
+- An earlier bend that the next order does not continue with a turn of its own is settled as that order begins: what
+  its turning made and was not paid or checked is charged and required then (a +50°/−50° jog stopped after its first
+  corner pays the 50° corner's 5 ft and needs its DC 15 at the next order). A bend made and left at the very end of a
+  turn, with no further order, is not charged (**pilot** limit).
 - Charges follow the turns reached: at each turn, the increase of its bend's fee for the class its turning has reached so
   far, never beyond the class of the bend's whole turning (5 ft at the first turn that makes it a bend, 5 ft more where
   it becomes a reversal); the bend's check sits at the turn where it first reaches its final class. A bend at the start
@@ -180,7 +191,8 @@ measured at 30 ft), as in 0.1.2.
   block a maneuver the label did not name, the order needs a fresh look and click; the roll uses the revalidated
   decision. The same holds for Page Up (its confirmation is for the modifier and DC its preview showed, for the same
   flight, turn and height) and the panel's or controller's Confirm (for the risk the panel first showed for that plan,
-  flight and turn; a changed risk is shown and the next confirmation rolls it). A plan does not survive the turn.
+  flight and turn, and the risk it showed on its latest frame: a risk worse than either is shown and the next
+  confirmation rolls it). A plan does not survive the acting turn, also with the same flyer selected throughout.
 - **A failure**: the order is not carried out (the flyer stays as it was, nothing is charged), and that maneuver (sharp
   turn, reversal or steep climb, whatever its angle or place) cannot be tried again in the same turn by any input: it is
   refused before the click with that reason, and no roll is made. The failures belong to the turn; disabling and
@@ -212,7 +224,8 @@ measured at 30 ft), as in 0.1.2.
     flyer: "Valerie · Hover · DC 15 · 40% to stay up · failure lands here", "Slow flight · DC 10 · …" or "Routine flight
     · no check at turn end", recomputed from the actual travel (also after a Stop).
   - Before an order: the aim label (cost breakdown, DC, reasons, chance, what a failure blocks) and, on its own line,
-    the projected turn end after the order ("after this order, turn end: …"); long labels wrap within the screen. The
+    the projected turn end after the order ("after this order, turn end: …"); long labels wrap within the screen (the
+    readout wraps only under the pilot with the panel hidden, so it never grows into the panel). The
     key preview. The flight panel's pilot row (shown only when it has something to show; otherwise it takes no room).
   - After: every roll is shown with the command's own result ("Fly check: … Fly d20 12 +2 = 14 vs DC 15: failure …")
     and written to the log; a release's own message (an aim cancelled by a controlled landing) goes under the roll.
