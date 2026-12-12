@@ -1850,6 +1850,17 @@ $script:RequiredChecks = @{
         'hover combat: the stance changes neither the engine''s reach decision' = 1; 'hover combat: the flyer''s attack at 0.5 m is observed' = 1
         'hover: the landing clip opens on the hover stance (applied, legs hanging, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance' = 1; 'hover: the review clips were recorded' = 1
     }
+    's07-rules-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'rules readings: the Dexterity modifier the product reads for the Fly check is the attribute''s own bonus' = 1
+        'rules readings: with standard chain mail put on (no shield), the armor check penalty read is negative and equals the armour''s own penalty' = 1
+        'rules readings: the Fly modifier is Dex + armor check + size + maneuverability' = 1
+        'rules sources: with the mutagen''s Wings stored first and Red Draconic Wings second, pilot off keeps 0.1.2''s choice' = 1
+        'rules sources: when the chosen Red Wings end, the flight ends with them' = 1
+        'rules turns: the turn lifecycle hooks are installed' = 1
+        'rules turns: one normal move is the current effective speed over one move action' = 1
+    }
     's06-key-cost-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -2319,7 +2330,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*') {
+        elseif ($Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*') {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).
