@@ -132,8 +132,8 @@ namespace KingmakerFlight.RuntimeHarness
             off["turnNote"] = product.PilotTurnNote(a);
             Check("pilot off: an order at a right angle to the last costs its route (no turn charge), shows no Fly check, is carried out, and no die is rolled for flight; nothing is tracked and the panel shows no pilot note",
                 (int?)square["committed"] == 1 && (bool?)square["atPoint"] == true && ((string)square["label"] ?? "").IndexOf("Fly check", StringComparison.Ordinal) < 0
-                    && ((string)square["label"] ?? "").IndexOf("sharp", StringComparison.Ordinal) < 0 && (int)off["rolled"] == 0 && off["travel"].Type == JTokenType.Null && off["turnNote"].Type == JTokenType.Null
-                    && (float)square["spentMetres"] <= (float)square["displayedTotalMetres"] + 0.1f && Math.Abs((float)square["displayedTotalMetres"] - (float?)square["probe"]["routeMetres"] ?? 0f) < 0.001f, off);
+                    && ((string)square["label"] ?? "").IndexOf("sharp", StringComparison.Ordinal) < 0 && (int)off["rolled"] == 0 && (off["travel"] == null || off["travel"].Type == JTokenType.Null) && string.IsNullOrEmpty((string)off["turnNote"])
+                    && (float)square["spentMetres"] <= (float)square["displayedTotalMetres"] + 0.1f && Math.Abs((float)square["displayedTotalMetres"] - ((float?)square["probe"]["routeMetres"] ?? 0f)) < 0.001f, off);
 
             int[] e0 = product.PilotCheckCounts;
             yield return EndTurn(turn);
