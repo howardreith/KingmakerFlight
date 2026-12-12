@@ -349,7 +349,7 @@ namespace KingmakerFlight.Core
                 }
 
                 return Controller.TrySetAltitude(body, target);
-            }, out float stepSpent, out MovementReceipt stepReceipt);
+            }, out float stepSpent, out MovementReceipt stepReceipt, target - current.Value);
             return Result(change, stepSpent, stepReceipt);
         }
 
@@ -400,7 +400,8 @@ namespace KingmakerFlight.Core
                     quote.SpeedMetresPerSecond = context.Budget.SpeedMetresPerSecond(body.Id);
                     quote.RemainingSeconds = context.Budget.RemainingSeconds(body.Id);
                     quote.CostSeconds = CombatMovement.CostSeconds(quote.Metres, quote.SpeedMetresPerSecond);
-                    movement = CombatMovement.Affordability(quote.Metres, quote.SpeedMetresPerSecond, quote.RemainingSeconds);
+                    movement = CombatMovement.Affordability(quote.Metres, quote.SpeedMetresPerSecond, quote.RemainingSeconds,
+                        target.HasValue && current.HasValue ? target.Value - current.Value : (float?)null);
                 }
                 else
                 {

@@ -516,6 +516,12 @@ namespace KingmakerFlight.Core
         /// <summary>The bound's own rounding (metres): seconds turned into metres do not land on the bound exactly.</summary>
         public const float BoundRounding = 0.0001f;
 
+        /// <summary>
+        /// The longest movement tick that can be taken as the native walk's own stopping variance (seconds): a tick longer
+        /// than this (a frame hitch) is not allowed for more. Twentieth of a second.
+        /// </summary>
+        public const float MaxVarianceTickSeconds = 0.05f;
+
         public OrderReservation(float routeMetres, float verticalMetres, float speedMetresPerSecond, float remainingSecondsAtApproval, int routePieces = 1)
         {
             RouteMetres = Math.Max(0f, routeMetres);
@@ -537,17 +543,52 @@ namespace KingmakerFlight.Core
         /// <summary>The straight pieces the route is walked in (at least one).</summary>
         public int RoutePieces { get; }
 
+        /// <summary>
+        /// Movement Flight itself charged during the order apart from the walk (the maneuverability pilot's turn charges),
+        /// in metres: it is not part of what the walk was charged (owner review of candidate 2).
+        /// </summary>
+        public float FlightChargedMetres { get; private set; }
+
+        /// <summary>The longest movement tick observed during this order's own walk (seconds; zero: none observed).</summary>
+        public float LongestWalkTickSeconds { get; private set; }
+
+        /// <summary>Flight charged this much movement for the order outside the walk (a turn charge).</summary>
+        public void RecordFlightCharge(float metres)
+        {
+            if (metres > 0f) FlightChargedMetres += metres;
+        }
+
+        /// <summary>
+        /// One tick of the order's own walk, as the engine counted it (TurnController.TimeMoved grew by this much while the
+        /// walk ran). The walk can stop up to one such tick past its point: the bound for each piece allows for the longest.
+        /// </summary>
+        public void ObserveWalkTick(float seconds)
+        {
+            if (seconds > LongestWalkTickSeconds && !float.IsNaN(seconds)) LongestWalkTickSeconds = seconds;
+        }
+
+        /// <summary>
+        /// The variance allowed for each straight piece: 5 cm (Sprint 06's measurement), or one observed walk tick at the
+        /// approval's speed if longer (a tick at 30 ft and 60 frames a second is 5.08 cm), never more than one tick of
+        /// <see cref="MaxVarianceTickSeconds"/>.
+        /// </summary>
+        public float VariancePerPieceMetres => Math.Max(RouteVarianceMetres, Math.Min(LongestWalkTickSeconds, MaxVarianceTickSeconds) * Math.Max(0f, SpeedMetresPerSecond));
+
         /// <summary>The displayed maximum: the whole order's cost in metres.</summary>
-        public float TotalMetres => RouteMetres + VerticalMetres;
+        public float TotalMetres => RouteMetres + VerticalMetres + FlightChargedMetres;
 
         /// <summary>
         /// The most the walk's charge may exceed the route and be settled: the bound for each piece of the route, and
         /// never more than the height change (more could not be made good, and the total would be exceeded).
         /// </summary>
-        public float SettledUpToMetres => Math.Min(RouteVarianceMetres * RoutePieces, VerticalMetres);
+        public float SettledUpToMetres => Math.Min(VariancePerPieceMetres * RoutePieces, VerticalMetres);
 
-        /// <summary>What the walk was charged since the approval, in metres at the approval's speed.</summary>
-        public float WalkedMetres(float remainingSecondsNow) => (RemainingSecondsAtApproval - remainingSecondsNow) * SpeedMetresPerSecond;
+        /// <summary>
+        /// What the walk was charged since the approval, in metres at the approval's speed: the turn's drop in movement less
+        /// what Flight itself charged meanwhile. Anything else spent meanwhile counts against the walk, so it is never
+        /// forgiven beyond the bound (another action's resources are not restored).
+        /// </summary>
+        public float WalkedMetres(float remainingSecondsNow) => (RemainingSecondsAtApproval - remainingSecondsNow) * SpeedMetresPerSecond - FlightChargedMetres;
 
         /// <summary>Settles the arrival from the turn's movement left and the unit's speed as they are now.</summary>
         public OrderSettlement Settle(float remainingSecondsNow, float speedNow)

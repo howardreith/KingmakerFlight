@@ -123,15 +123,21 @@ namespace KingmakerFlight.Tests
             var route = new List<RoutePoint> { P(0, 0), P(0, 3) };
             route.Add(new RoutePoint(route[1].X + Dir(50, 1).X, 0f, route[1].Z + Dir(50, 1).Z));
             route.Add(new RoutePoint(route[2].X, 0f, route[2].Z + 3f));
+            // Owner review of candidate 2: the bend keeps the highest class its turning reaches. The +50 corner is a sharp
+            // turn whatever follows: 5 ft and DC 15 at that corner, shown and checked before the order is committed.
             BendPlan jog = PilotRules.Plan(route, null, null, null, 0f);
-            Assert.True(jog.Bends.Count == 0, "the whole jog: nothing charged");
+            ManeuverCost whole = ManeuverCost.Of(AimRoute.Length(route), 2f, 2f, jog);
+            Assert.True(Math.Abs(whole.TurnFeeMetres - 1.524f) < 0.001f && whole.CheckDc == 15 && jog.Bends.Count == 1 && jog.Bends[0].Vertex == 1,
+                "the whole jog: the sharp first corner, 5 ft and DC 15 there");
             var travel = new TurnTravel("valerie", new object(), 9.144f);
             travel.Reach(jog.Reached[0]);
             travel.AddFlight(0.3f);
-            Assert.True(travel.Prior != null && travel.Prior.FeePaidMetres == 0f && Math.Abs(travel.Prior.SignedDegrees) > 49f, "50 degrees made, nothing paid");
+            Assert.True(travel.Prior != null && Math.Abs(travel.Prior.FeePaidMetres - 1.524f) < 0.001f && travel.Prior.DcCovered == 15, "stopped after the corner: paid and checked");
             ManeuverCost straight = ManeuverCost.Of(3f, 2f, 2f, PilotRules.Plan(new[] { P(0, 0), Dir(50, 3) }, travel.HeadingX, travel.HeadingZ, travel.Prior, travel.MetresSincePrior));
-            Assert.Near(1.524f, straight.TurnFeeMetres, "the 50-degree corner made is charged as the straight order begins");
-            Assert.Equal(15, straight.CheckDc ?? 0, "and its DC 15 is required");
+            Assert.True(straight.TurnFeeMetres == 0f && straight.CheckDc == null, "nothing more at the next order");
+            // An earlier corner made but not paid (a history from before this rule) is still settled at the next order.
+            ManeuverCost settled = ManeuverCost.Of(3f, 2f, 2f, PilotRules.Plan(new[] { P(0, 0), P(0, 3) }, 0f, 1f, new PriorBend(0f, 0f, null, -50f, 50f), 0.3f));
+            Assert.True(Math.Abs(settled.TurnFeeMetres - 1.524f) < 0.001f && settled.CheckDc == 15, "an unpaid sharp corner is settled");
         }
 
         public static void RetryingTheSameCourseAfterAStopDoesNotCountTheTurnTwice()
@@ -161,9 +167,8 @@ namespace KingmakerFlight.Tests
             ManeuverCost b = ManeuverCost.Of(AimRoute.Length(second), 2f, 2f, PilotRules.Plan(second, hx, hz, a.Tail, a.TailMetresToEnd));
             ManeuverCost costA = ManeuverCost.Of(AimRoute.Length(first), 2f, 2f, a);
             Assert.Near(whole.TurnFeeMetres, costA.TurnFeeMetres + b.TurnFeeMetres, "split or not, the same turn charges");
-            // The checks follow each order's own course: in one order the closing -35 makes the whole bend 35 degrees (no
-            // check); ordered on its own, the first part is a 70-degree sharp turn (DC 15), and the second needs nothing more.
-            Assert.True(whole.CheckDc == null && costA.CheckDc == 15 && b.CheckDc == null, "checks per order's own course");
+            // Owner review of candidate 2: the bend keeps the highest class reached (70 degrees: sharp), in one order and split.
+            Assert.True(whole.CheckDc == 15 && costA.CheckDc == 15 && b.CheckDc == null, "DC 15 either way (the second order continues a bend already checked)");
         }
 
         public static void AnUnpaidCornerIsSettledAlsoAfterTheFlyerMovedOnMoreThanFiveFeet()
@@ -174,6 +179,35 @@ namespace KingmakerFlight.Tests
             Assert.Equal(15, next.CheckDc ?? 0, "and its DC 15 required");
             ManeuverCost paid = ManeuverCost.Of(3f, 2f, 2f, PilotRules.Plan(new[] { P(0, 0), P(0, 3) }, 0f, 1f, new PriorBend(50f, 1.524f, 15), 3f));
             Assert.True(paid.TurnFeeMetres == 0f && paid.CheckDc == null, "a corner already paid and checked is not charged again");
+        }
+
+        public static void TheReservationTellsTheWalkFromFlightsOwnChargesAndAllowsOneObservedTick()
+        {
+            float speed = 3.048f; // 30 ft
+            // A 3 m route, 2 m of climb, 1.524 m of turn charge, all approved with 6.524 m left.
+            var reservation = new OrderReservation(3f, 2f, speed, 6.524f / speed);
+            reservation.RecordFlightCharge(1.524f);
+            float afterWalk = (6.524f - 1.524f - 3.0507f) / speed; // the walk overshot 5.07 cm
+            Assert.Near(3.0507f, reservation.WalkedMetres(afterWalk), "the walk alone, Flight's turn charge apart");
+            Assert.Equal(OrderSettlement.BeyondBound, reservation.Settle(afterWalk, speed).Outcome, "no tick observed: Sprint 06's 5 cm");
+            reservation.ObserveWalkTick(1f / 60f);
+            OrderSettlement settled = reservation.Settle(afterWalk, speed);
+            Assert.Equal(OrderSettlement.Settled, settled.Outcome, "one observed tick at 30 ft (5.08 cm) covers 5.07 cm");
+            Assert.Near(0.0507f / speed, settled.ForgivenSeconds, "only the overshoot is forgiven");
+            Assert.Near(6.524f, reservation.TotalMetres, "the displayed total");
+        }
+
+        public static void AnUnrelatedDebitOrAFrameHitchIsNeverForgiven()
+        {
+            float speed = 3.048f;
+            var reservation = new OrderReservation(3f, 2f, speed, 5f / speed);
+            reservation.ObserveWalkTick(1f / 60f);
+            // 3.0507 walked plus 0.2 m spent by something else meanwhile: beyond the bound, the ordinary rule decides.
+            Assert.Equal(OrderSettlement.BeyondBound, reservation.Settle((5f - 3.2507f) / speed, speed).Outcome, "another debit is not restored");
+            var hitch = new OrderReservation(3f, 2f, speed, 5f / speed);
+            hitch.ObserveWalkTick(0.5f); // a half-second frame
+            Assert.Near(0.05f * speed, hitch.VariancePerPieceMetres, "a frame hitch allows at most one twentieth of a second");
+            Assert.Equal(OrderSettlement.SpeedChanged, reservation.Settle((5f - 3.0507f) / speed, speed * 1.1f).Outcome, "a changed speed is still not settled");
         }
     }
 }

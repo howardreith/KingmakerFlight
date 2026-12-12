@@ -1369,6 +1369,9 @@ namespace KingmakerFlight.Native
             /// <summary>How many of <see cref="Pilot"/>'s bends have been charged.</summary>
             public int BendsCharged;
 
+            /// <summary>The order's turn's movement time when last read (its walk's ticks are the increases).</summary>
+            public float? LastTimeMoved;
+
             /// <summary>How many of <see cref="Pilot"/>'s reached turns have been recorded in the bend history.</summary>
             public int TurnsReached;
 
@@ -1384,6 +1387,21 @@ namespace KingmakerFlight.Native
 
         /// <summary>Aimed orders not carried out because their Fly check failed or could not be made, since load.</summary>
         public static int PilotOrdersFailed { get; private set; }
+
+        // One frame of the order's own walk: the increase of the turn's movement time, while it is the order's turn.
+        private static void ObserveWalk(PendingLeg pending)
+        {
+            if (pending.Reservation == null || pending.Unit == null) return;
+            var turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+            if (turn == null || !ReferenceEquals(turn, pending.Turn) || turn.Unit != pending.Unit) return;
+            float moved = turn.TimeMoved;
+            if (pending.LastTimeMoved.HasValue && moved > pending.LastTimeMoved.Value) pending.Reservation.ObserveWalkTick(moved - pending.LastTimeMoved.Value);
+            pending.LastTimeMoved = moved;
+            LongestWalkTickSeconds = Math.Max(LongestWalkTickSeconds, pending.Reservation.LongestWalkTickSeconds);
+        }
+
+        /// <summary>The longest walk tick any order observed since load (diagnostics for native tests).</summary>
+        public static float LongestWalkTickSeconds { get; private set; }
 
         /// <summary>Turn charges made for bends since load, and the metres charged (diagnostics for native tests).</summary>
         public static int BendCharges { get; private set; }
@@ -1409,6 +1427,8 @@ namespace KingmakerFlight.Native
                 if (!(speed > 0f) || left + AimApproval.CostRounding < bend.FeeMetres)
                     return "not enough movement left for the turn (" + FlightPanelText.Feet(bend.FeeMetres) + " needed, " + FlightPanelText.Feet(left) + " left)";
                 budget.Spend(id, bend.FeeMetres / speed);
+                // Flight's own charge, not the walk's: the arrival's settlement does not take it for walk overshoot.
+                pending.Reservation?.RecordFlightCharge(bend.FeeMetres * (speed / (pending.Reservation.SpeedMetresPerSecond > 0f ? pending.Reservation.SpeedMetresPerSecond : speed)));
                 pending.BendsCharged++;
                 BendCharges++;
                 BendChargedMetres += bend.FeeMetres;
@@ -1567,7 +1587,7 @@ namespace KingmakerFlight.Native
                     if (quote.Charged && from.HasValue)
                         then.Reservation = quote.Pilot == null
                             ? new OrderReservation(quote.RouteMetres, quote.VerticalMetres, quotedSpeed, quotedRemainingSeconds, route == null ? 1 : route.Count - 1)
-                            : new OrderReservation(quote.RouteMetres + quote.Pilot.TurnFeeMetres, quote.Pilot.AscentMetres + quote.Pilot.DescentMetres, quotedSpeed, quotedRemainingSeconds, route == null ? 1 : route.Count - 1);
+                            : new OrderReservation(quote.RouteMetres, quote.Pilot.AscentMetres + quote.Pilot.DescentMetres, quotedSpeed, quotedRemainingSeconds, route == null ? 1 : route.Count - 1);
                     then.Pilot = quote.Pilot;
                     // A turn at the start (or an earlier bend settled) is charged once the flyer actually starts moving
                     // (TickLeg), never for a move that does not begin (follow-up review).
@@ -1740,6 +1760,9 @@ namespace KingmakerFlight.Native
         /// <summary>One frame of a later leg: false when the order is over (carried out, ended early or abandoned).</summary>
         private static bool TickLeg(PendingLeg pending)
         {
+            // The walk's own ticks, as the engine counted them, for the order's settlement (owner review of candidate 2).
+            ObserveWalk(pending);
+
             // The order is the player's current instruction only until something else is asked of the character (the game's
             // Stop or Hold, any interruption, any command Flight did not issue): then nothing more of it is dispatched, at
             // any stage (the delayed move, a retry, the next segment, the height change on arrival), and its own move, if
