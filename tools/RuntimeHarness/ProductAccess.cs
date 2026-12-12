@@ -115,6 +115,10 @@ namespace KingmakerFlight.RuntimeHarness
 
         public int PilotNativeMovesStopped => (int)api.GetProperty("PilotNativeMovesStopped").GetValue(null, null);
 
+        public int PanelPlansDroppedAtTurn => (int)api.GetProperty("PanelPlansDroppedAtTurn").GetValue(null, null);
+
+        public string PanelLastPlanDroppedFor => (string)api.GetProperty("PanelLastPlanDroppedFor").GetValue(null, null);
+
         public int[] PilotGuardCounts => (int[])api.GetProperty("PilotGuardCounts").GetValue(null, null);
 
         public float[] TravelPriorOf(UnitEntityData unit) => (float[])Call("TravelPriorOf", unit);

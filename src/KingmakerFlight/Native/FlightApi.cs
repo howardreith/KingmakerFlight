@@ -335,6 +335,11 @@ namespace KingmakerFlight.Native
         /// <summary>The pilot's checks since load (tests): rolled, failed, key confirmations, end-of-turn checks, controlled landings.</summary>
         public static int[] PilotCheckCounts => new[] { FlightPilot.ChecksRolled, FlightPilot.ChecksFailed, FlightPilot.Confirmations, FlightPilot.SustainChecks, FlightPilot.ControlledLandings, FlightAim.PilotOrdersFailed };
 
+        /// <summary>Panel plans dropped because the acting turn changed, and the unit of the last one (tests).</summary>
+        public static int PanelPlansDroppedAtTurn => FlightPanel.PlansDroppedAtTurn;
+
+        public static string PanelLastPlanDroppedFor => FlightPanel.LastPlanDroppedFor;
+
         /// <summary>The game's own move orders stopped under the pilot, since load (tests).</summary>
         public static int PilotNativeMovesStopped => FlightPilot.NativeMovesStopped;
 

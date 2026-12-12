@@ -415,6 +415,7 @@ namespace KingmakerFlight.RuntimeHarness
                 panel["bPressHigher"] = product.PanelPress("higher");
                 yield return Seconds(0.3f);
                 panel["bPlannedBeforeEnd"] = product.PanelPlannedAltitude;
+                int droppedBefore = product.PanelPlansDroppedAtTurn;
                 ForcedDice.Always = null;
                 ForcedDice.Queue(20);
                 yield return EndTurn(bTurn);
@@ -425,10 +426,14 @@ namespace KingmakerFlight.RuntimeHarness
                 panel["nextActor"] = CurrentTurn?.Unit?.CharacterName;
                 panel["bStillSelected"] = Game.Instance.UI.SelectionManager.SelectedUnits.Contains(b);
                 panel["plannedAtNextTurn"] = product.PanelPlannedAltitude;
+                panel["droppedAtTurn"] = product.PanelPlansDroppedAtTurn - droppedBefore;
+                panel["droppedFor"] = product.PanelLastPlanDroppedFor;
                 product.DiagnosticPanel = false;
-                Check("review panel turn: a climb planned on the panel on B's turn and left pending is dropped when the next actor's turn begins, with B still selected throughout",
-                    (bool)panel["bPressHigher"] && panel["bPlannedBeforeEnd"].Type != JTokenType.Null && (bool)panel["bStillSelected"] && panel["plannedAtNextTurn"].Type == JTokenType.Null
-                        && (string)panel["nextActor"] != b.CharacterName, panel);
+                // The game may select the next party actor by itself (which would drop the plan anyway): the product's own
+                // record says the plan was dropped because the acting turn changed while it was still B's.
+                Check("review panel turn: a climb planned on the panel on B's turn and left pending is dropped because the acting turn changed (the product's record: B's plan, dropped at the turn change, not by a change of selection)",
+                    (bool)panel["bPressHigher"] && panel["bPlannedBeforeEnd"].Type != JTokenType.Null && panel["plannedAtNextTurn"].Type == JTokenType.Null
+                        && (int)panel["droppedAtTurn"] >= 1 && (string)panel["droppedFor"] == b.UniqueId, panel);
                 bCase["sustainChecks"] = product.PilotCheckCounts[3] - bc0[3];
                 bCase["lastCheck"] = product.PilotLastCheck;
                 bCase["bAloft"] = product.OwnedAltitude(b).HasValue;
