@@ -206,14 +206,16 @@ namespace KingmakerFlight.Native
         public static string LastCandidateFailure { get; private set; }
 
         /// <summary>
-        /// The unit's active, unsuppressed recognized source buff, checked against the library now, or null. With several,
-        /// the first in the canonical source order (SourceChoice, Sprint 07), never the order the buffs happen to be stored
-        /// in. Read-only and never throws: a candidate whose lookup or components cannot be read is skipped (recorded), and
-        /// the unit's other buffs are still checked.
+        /// The unit's active, unsuppressed recognized source buff, checked against the library now, or null. With several:
+        /// while the maneuverability pilot is on, the first in the canonical source order (SourceChoice, Sprint 07), so the
+        /// profile that applies never depends on the order the buffs happen to be stored in; with the pilot off, the first in
+        /// storage order, exactly as in 0.1.2. Read-only and never throws: a candidate whose lookup or components cannot be
+        /// read is skipped (recorded), and the unit's other buffs are still checked.
         /// </summary>
         public static Buff ActiveSource(UnitEntityData unit)
         {
             List<Buff> valid = ActiveSources(unit);
+            if (!FlightApi.PilotEnabled) return valid.FirstOrDefault();
             int chosen = SourceChoice.Choose(valid.Select(b => b.Blueprint.AssetGuid).ToList());
             return chosen < 0 ? null : valid[chosen];
         }

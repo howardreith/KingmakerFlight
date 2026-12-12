@@ -48,6 +48,12 @@ namespace KingmakerFlight.Native
         /// <summary>A turn is ending: the unit and its TurnController, before TurnController.End runs.</summary>
         public static event Action<UnitEntityData, TurnController> TurnEnding;
 
+        /// <summary>
+        /// A turn was taken away without TurnController.End (the current turn cleared or replaced without its end, as delaying
+        /// initiative does): the unit and its TurnController. Consumers treat it as the turn's close.
+        /// </summary>
+        public static event Action<UnitEntityData, TurnController> TurnCleared;
+
         internal static void Install(string harmonyId)
         {
             if (!lifecycle.CanInstall) return;
@@ -148,7 +154,18 @@ namespace KingmakerFlight.Native
 
         public static int AssignmentsOutsideStartTurn { get; private set; }
 
+        /// <summary>Current-turn assignments made inside StartTurn (the hook is alive), and turns closed without End.</summary>
+        public static int AssignmentsInStartTurn { get; private set; }
+
+        public static int TurnsCleared { get; private set; }
+
+        /// <summary>Assignments of no current turn (the engine does this after every End).</summary>
+        public static int ClearsOfCurrentTurn { get; private set; }
+
         public static int TurnsEnded { get; private set; }
+
+        // The turn last announced as started, and whether it has been closed (ended or cleared).
+        private static TurnController open;
 
         private static void Record(string kind, TurnController turn, bool fromStartTurn)
         {
@@ -167,20 +184,35 @@ namespace KingmakerFlight.Native
             if (entries.Count > Capacity) entries.RemoveAt(0);
         }
 
-        // StartTurn assigns CurrentTurn inside itself: the depth tells an assignment made by StartTurn from any other.
-        private static int startTurnDepth;
+        // StartTurn assigns CurrentTurn inside itself: the flag tells an assignment made by StartTurn from any other. It is
+        // set, not counted, so a StartTurn that throws (its postfix never running) cannot leave it unbalanced past the next
+        // StartTurn; End and the next StartTurn reset it. The turn current before the call tells a real start (a new turn
+        // object for this unit) from an early return (the unit left combat: nothing new, nothing announced).
+        private static bool inStartTurn;
 
-        private static void StartTurnPrefix() => startTurnDepth++;
-
-        private static void StartTurnPostfix(CombatController __instance)
+        private static void StartTurnPrefix(CombatController __instance, ref TurnController __state)
         {
-            if (startTurnDepth > 0) startTurnDepth--;
+            inStartTurn = true;
+            __state = __instance?.CurrentTurn;
+        }
+
+        private static void StartTurnPostfix(CombatController __instance, UnitEntityData unit, TurnController __state)
+        {
+            inStartTurn = false;
             try
             {
                 TurnController turn = __instance?.CurrentTurn;
+                if (turn == null || ReferenceEquals(turn, __state) || !ReferenceEquals(turn.Unit, unit))
+                {
+                    Record("start-skipped", turn, true);
+                    return;
+                }
+
+                CloseOpen(turn);
                 TurnsStarted++;
+                open = turn;
                 Record("started", turn, true);
-                if (turn?.Unit != null) TurnStarted?.Invoke(turn.Unit, turn);
+                if (turn.Unit != null) TurnStarted?.Invoke(turn.Unit, turn);
             }
             catch (Exception exception)
             {
@@ -193,20 +225,45 @@ namespace KingmakerFlight.Native
             try
             {
                 TurnController turn = __instance?.CurrentTurn;
-                if (turn == null) return;
-                bool fromStartTurn = startTurnDepth > 0;
-                if (!fromStartTurn) AssignmentsOutsideStartTurn++;
-                Record("assigned", turn, fromStartTurn);
+                bool fromStartTurn = inStartTurn;
+                // The engine clears the current turn (null) after every End: that is not a replacement. A turn object
+                // assigned outside StartTurn is.
+                if (fromStartTurn) AssignmentsInStartTurn++;
+                else if (turn != null) AssignmentsOutsideStartTurn++;
+                else ClearsOfCurrentTurn++;
+                Record(turn == null ? "cleared" : "assigned", turn, fromStartTurn);
+                // The open turn taken away without its End (cleared, or replaced outside StartTurn): its close.
+                if (!fromStartTurn && open != null && !ReferenceEquals(turn, open)) CloseOpen(turn);
             }
             catch (Exception)
             {
             }
         }
 
-        private static void EndPrefix(TurnController __instance)
+        // Closes the open turn without End (announced as cleared), unless it is the given (new current) turn.
+        private static void CloseOpen(TurnController current)
         {
+            TurnController closing = open;
+            if (closing == null || ReferenceEquals(closing, current)) return;
+            open = null;
+            TurnsCleared++;
+            Record("closed-without-end", closing, false);
             try
             {
+                if (closing.Unit != null) TurnCleared?.Invoke(closing.Unit, closing);
+            }
+            catch (Exception exception)
+            {
+                Main.Log("Turn lifecycle (clear) failed: " + exception.Message);
+            }
+        }
+
+        private static void EndPrefix(TurnController __instance)
+        {
+            inStartTurn = false;
+            try
+            {
+                if (ReferenceEquals(open, __instance)) open = null;
                 TurnsEnded++;
                 Record("ending", __instance, false);
                 if (__instance?.Unit != null) TurnEnding?.Invoke(__instance.Unit, __instance);
@@ -221,6 +278,8 @@ namespace KingmakerFlight.Native
         internal static void ResetRecord()
         {
             entries.Clear();
+            open = null;
+            inStartTurn = false;
         }
     }
 }

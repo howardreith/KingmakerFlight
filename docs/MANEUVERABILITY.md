@@ -14,7 +14,7 @@ ascent and descent at one metre of movement per metre of height.
 |---|---|---|
 | Fly = ranks + Dex + armor check penalty + size + maneuverability + bonuses | **Untrained Fly** (charter §4, until a real Fly skill exists): d20 + Dexterity modifier + signed armor check penalty + size modifier + the profile's maneuverability modifier + verified source bonuses, each counted once. No ranks, no Mobility, no Athletics, no AC bonuses | `FlyModifier.Compose`; `ManeuverabilityTests`; native `s07-rules-open` |
 | Dexterity modifier | The attribute's own bonus (`ModifiableValueAttributeStat.Bonus`) | `s07-rules-open`: flyer Dex 15 → +2, ally Dex 12 → +1 |
-| Armor check penalty (armor, shield, load) | Read from the game as it applies it: the armour item's and the shield's penalty modifiers on `SkillMobility` (a shield's arrive through its armour component), plus the encumbrance part's load modifier. Never positive | `s07-rules-open`: scale mail −4 and light shield −1 (−5 as worn); standard chain mail alone −5 (its own penalty); with a standard heavy shield −7 (−5 −2). Load penalty: read, but no loaded character was measured (0 in every run) |
+| Armor check penalty (armor, shield, load) | Read from the game as it applies it: only the penalty modifiers the body armour and the shield's armour component added themselves (their own modifier lists) and the encumbrance part's load modifier, each on `SkillMobility`, combined by the game's own stacking rules (`ApplyModifiersFiltered`). An enchantment's bonus on the armour is not among them | `s07-rules-open`: scale mail −4 and light shield −1 (−5 as worn); standard chain mail alone −5 (its own penalty); with a standard heavy shield −7 (−5 −2). The game's load penalty is −3 (medium) or −6 (heavy) as its own modifier; no loaded character was measured (0 in every run) |
 | Size: Fine +8 … Medium +0 … Colossal −8 | `FlyRules.SizeModifier`, from `UnitState.Size` | Unit test for all nine; native: Medium only |
 | Maneuverability: Clumsy −8, Poor −4, Average +0, Good +4, Perfect +8 | `FlyRules.Modifier` | Unit test |
 | A tie succeeds | Total ≥ DC succeeds | Unit test |
@@ -41,12 +41,14 @@ maneuverability, hover ability or Fly bonus, so these values are adaptations:
 | Loss | The flight's free source-lost landing (Sprint 03) | Not traced; Flight releases a flight whose source ends |
 | Unsupported | Winged damage (DC 10 or lose 10 ft), collision (DC 25), wind, falling | — |
 
-**Several active sources.** A takeoff chooses the first active recognized source in the canonical order
-(`FlightSources.Supported`, `SourceChoice`), never the order buffs are stored in. The flight stays bound to that exact
+**Several active sources.** With the pilot on, a takeoff chooses the first active recognized source in the canonical
+order (`FlightSources.Supported`, `SourceChoice`), never the order buffs are stored in. With the pilot off, the first in
+storage order, exactly as in 0.1.2. The flight stays bound to that exact
 buff instance. If it ends, the flight ends with it (the free landing) even while another recognized source is still
 active; the profile does not transfer and profiles never stack. A new takeoff chooses again. Native: `s07-rules-open`
-gives the flyer Red Wings and the mutagen's Wings; the takeoff binds Red (Qualified); toggling Red off lands the flyer
-although the mutagen's Wings remain, and the grounded profile is then the mutagen's (Unqualified). The Wings toggles
+gives the flyer the mutagen's Wings first and Red Wings second; with the pilot off the mutagen's are chosen (0.1.2), with
+it on Red (Qualified); the takeoff binds Red; ending Red lands the flyer although the mutagen's Wings remain, and the
+grounded profile is then the mutagen's (Unqualified), which gives no Fly modifier. The Wings toggles
 share an activatable group, so two toggled Wings cannot be on together; the mutagen's buff can coexist with one.
 
 ## Turns and movement, as the engine has them
@@ -56,9 +58,13 @@ share an activatable group, so two toggled Wings cannot be on together; the muta
   nothing left, and forced ends all arrive there). Native (`s07-rules-open`, both stacks): every turn of five or four was
   a new turn object, each ended through `End`, and every current-turn assignment came from `StartTurn`; no turn object
   was replaced otherwise in those rounds. The game's click prediction builds no turn object.
-- **One normal move** is the Speed stat in metres (one move action). Native: Speed 20 ft (in scale mail) = 6.096 m, the
-  game's own move-action range at the start of the turn; a fresh turn holds 6 s of movement, 12.19 m (a move action and
-  the standard action used as a move).
+- **One normal move** is the current effective speed (`CurrentSpeedMps`, which reflects conditions such as
+  entanglement) over one move action, which the engine counts as 3 s (`TurnController.TickMovement`). Native: 2.032 m/s
+  × 3 s = 6.096 m = Speed 20 ft (in scale mail), the game's own move-action range at the start of the turn; a fresh turn
+  holds 6 s of movement, 12.19 m (a move action and the standard action used as a move). The threshold is sampled once,
+  when the turn is first seen (PR B).
+- **A turn taken away without `End`** (the current turn cleared or replaced outside `StartTurn`, as delaying initiative
+  does) is recorded as closed without end and announced to consumers as the turn's close.
 
 ## The pilot rules (Sprint 07, off by default)
 
