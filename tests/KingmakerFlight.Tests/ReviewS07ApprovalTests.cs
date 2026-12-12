@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using KingmakerFlight.Core;
 
 namespace KingmakerFlight.Tests
@@ -40,7 +41,10 @@ namespace KingmakerFlight.Tests
             AimQuote shown = ReversalAndRise(3f);
             AimQuote now = ReversalAndRise(2.96f);
             Assert.True(shown.Allowed && now.Allowed && shown.Pilot.CheckDc == 20 && now.Pilot.CheckDc == 20, "DC 20");
-            Assert.True(shown.Pilot.Reasons.Count == 1 && now.Pilot.Reasons.Count == 2, "extra failure consequence");
+            // Adapted (candidate 2 review): a reversal now also names the sharp turn it passes through, so the counts are
+            // one higher; the extra consequence is still the steep climb the shown order did not have.
+            Assert.True(!shown.Pilot.Reasons.Any(r => r.Key == "steep climb") && now.Pilot.Reasons.Any(r => r.Key == "steep climb")
+                && now.Pilot.Reasons.Count == shown.Pilot.Reasons.Count + 1, "extra failure consequence");
             Assert.True(AimApproval.Of(shown).Refusal(now, 1.5f, false) != null,
                 "failure can now lock out steep climbs too");
         }

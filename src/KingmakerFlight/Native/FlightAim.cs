@@ -1951,6 +1951,15 @@ namespace KingmakerFlight.Native
 
                 // The flyer has reached this route point: a bend there is charged now, and the order ends where the flyer
                 // stands if the movement left does not cover it.
+                // A route point reached without the order's own movement (a held move within reach of its first point) charges
+                // nothing: the order ends there (follow-up review).
+                if (pending.Pilot != null && !pending.StartCharged && !OwnMovementSinceStart(pending))
+                {
+                    Report(pending.Unit, pending.Sequence, "the move did not start; the order ended with nothing charged.");
+                    return false;
+                }
+
+                if (pending.Pilot != null) pending.StartCharged = true;
                 string bendRefusal = ChargeBends(pending, pending.SegmentIndex);
                 if (bendRefusal != null)
                 {

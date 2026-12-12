@@ -634,8 +634,16 @@ namespace KingmakerFlight.Core
             foreach (RouteBend bend in bends ?? new List<RouteBend>())
             {
                 if (bend.Dc.HasValue)
-                    reasons.Add(bend.Kind == BendKind.Reversal ? new ManeuverReason("reversal", bend.Dc.Value, "reversal")
-                        : new ManeuverReason("sharp turn " + ((int)Math.Round(bend.Degrees)) + "°", bend.Dc.Value, "sharp turn"));
+                {
+                    if (bend.Kind == BendKind.Reversal)
+                    {
+                        // A reversal turns through a sharp turn on its way: a failure blocks both, and a failed sharp turn
+                        // refuses it (the order's one check is still the highest, DC 20).
+                        reasons.Add(new ManeuverReason("reversal", bend.Dc.Value, "reversal"));
+                        reasons.Add(new ManeuverReason("sharp turn on the way", FlyRules.SharpTurnDc, "sharp turn"));
+                    }
+                    else reasons.Add(new ManeuverReason("sharp turn " + ((int)Math.Round(bend.Degrees)) + "°", bend.Dc.Value, "sharp turn"));
+                }
             }
 
             if (climb == ClimbKind.SteepAscent) reasons.Add(new ManeuverReason(routeMetres > PilotRules.ZeroLengthMetres ? "steep climb" : "vertical climb", FlyRules.SteepAscentDc, "steep climb"));
