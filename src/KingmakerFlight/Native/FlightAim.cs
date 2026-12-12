@@ -201,10 +201,14 @@ namespace KingmakerFlight.Native
         public static string LastSuperseded { get; private set; }
 
         // A command run or queued for a unit. Never throws; the game's call always goes ahead.
-        private static void CommandRunPrefix(UnitCommands __instance, UnitCommand cmd)
+        private static bool CommandRunPrefix(UnitCommands __instance, UnitCommand cmd)
         {
+            // Under the pilot the game's own move order for the acting airborne flyer is refused before it starts (its
+            // route would be neither priced nor checked); nothing else is ever held back (owner review of S07).
+            if (FlightPilot.RefuseNativeMove(__instance, cmd, issuing > 0)) return false;
             try { NoteForeign(__instance, cmd, "replaced by a newer order"); }
             catch (Exception) { }
+            return true;
         }
 
         // An interruption of a unit's commands (the game's Stop and Hold among them).
@@ -544,7 +548,17 @@ namespace KingmakerFlight.Native
 
         internal static AimState Current => aim;
 
-        public static string PreviewLabel => aim == null ? null : AimPlan.Label(aim.Quote);
+        public static string PreviewLabel => aim == null ? null : LabelText(aim);
+
+        // The label: the order's quote and, under the pilot, what the end of the turn would need after it.
+        private static string LabelText(AimState state)
+        {
+            string projection = FlightPilot.AimProjection(state.Unit, state.Quote);
+            return AimPlan.Label(state.Quote) + (projection == null ? "" : "\n" + projection);
+        }
+
+        /// <summary>The widest the endpoint label is drawn (pixels); longer text wraps within it and the screen.</summary>
+        internal const float LabelMaxWidth = 560f;
 
         public static float? PreviewTarget => aim?.Target;
 
@@ -1267,6 +1281,9 @@ namespace KingmakerFlight.Native
                 : !state.VerticalOnly && state.Route != null && (state.Unit.Position - state.RouteFrom).To2D().magnitude > 0.1f ? "the character has moved since the route was found; aim again"
                 : null;
             ManeuverCost pilot = PilotCost(state, from, mode, ownTurn);
+            // After a five-foot step the game allows no other movement this turn: under the pilot a horizontal order is
+            // refused before the click, so no turn charge is spent on a walk the game will not make (owner review of S07).
+            if (other == null && pilot != null && !state.VerticalOnly) other = FlightPilot.StepRefusal(state.Unit);
             return AimPlan.Quote(from, state.Target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other, pilot,
                 pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null);
         }
@@ -1351,6 +1368,9 @@ namespace KingmakerFlight.Native
 
             /// <summary>How many of <see cref="Pilot"/>'s bends have been charged.</summary>
             public int BendsCharged;
+
+            /// <summary>How many of <see cref="Pilot"/>'s reached turns have been recorded in the bend history.</summary>
+            public int TurnsReached;
         }
 
         /// <summary>Whether the command is the move of one of Flight's own orders.</summary>
@@ -1387,6 +1407,13 @@ namespace KingmakerFlight.Native
                 BendCharges++;
                 BendChargedMetres += bend.FeeMetres;
                 Main.Log("Pilot: " + pending.Unit.CharacterName + " turned " + bend.Degrees.ToString("0") + " degrees (" + bend.Kind + ") and spent " + FlightPanelText.Feet(bend.FeeMetres) + ".");
+            }
+
+            // The turns now made: the bend history follows them (the next order continues the bend within 5 ft of here).
+            while (pending.TurnsReached < pending.Pilot.Reached.Count && pending.Pilot.Reached[pending.TurnsReached].Vertex <= reachedVertex)
+            {
+                FlightTravel.TurnReached(pending.Unit, pending.Pilot.Reached[pending.TurnsReached].State);
+                pending.TurnsReached++;
             }
 
             return null;
@@ -1476,7 +1503,8 @@ namespace KingmakerFlight.Native
             // (the flyer stays as it was, nothing is charged) and its maneuvers cannot be tried again this turn.
             if (quote.Pilot?.CheckDc != null)
             {
-                FlyCheckResult? check = FlightPilot.RollOrder(unit, quote.Pilot, "flight order", out string cannot);
+                // Rolled with the revalidated quote's own modifier: the decision the click approved (owner review of S07).
+                FlyCheckResult? check = FlightPilot.RollOrder(unit, quote.Pilot, quote.PilotModifier, "flight order", out string cannot);
                 if (check == null || !check.Value.Success)
                 {
                     Clear(null);
@@ -1485,15 +1513,17 @@ namespace KingmakerFlight.Native
                     string failed = unit.CharacterName + ": " + (check == null ? "cannot fly there: " + cannot + "." : FlightPilot.LastCheck.Substring(unit.CharacterName.Length + 2));
                     LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + failed;
                     if (check == null) FlightInput.ShowMessage(failed);
+                    // A rolled failure is a decision consumed: the press of Ctrl it was made under stays Flight's until it
+                    // is released, so a second click under it neither reaches the game nor starts a new aim.
+                    if (check != null) heldAfterConfirm = lastModifier && !state.CtrlReleasedSinceClick && PointerModeDefault();
                     return;
                 }
             }
 
             Clear(null);
-            // The bend the last order ended in is continued by an order with a route (its quote took it in) or not at all:
-            // consumed here; that order sets the next one when it arrives (FlightTravel.Arrived). A height change alone
-            // flies no horizontal course and leaves it as it is (Codex review of S07-D).
-            if (quote.Sequence != AimSequence.VerticalOnly) FlightTravel.Interrupted(unit);
+            // The bend history is not touched by accepting an order (owner review of S07): it changes as the flyer reaches
+            // each turn of the route (ChargeBends), and the distance since the last turn grows with the flight itself, so an
+            // order stopped before its first turn leaves the earlier bend to be continued.
             string outcome;
             switch (quote.Sequence)
             {
@@ -1888,12 +1918,12 @@ namespace KingmakerFlight.Native
                 return false;
             }
 
-            // Arrived at the route's end: the next order this turn starts from the route's last heading, and continues the
-            // bend this route ended in, if it ended in one (Codex review of S07-B).
+            // Arrived at the route's end: the next order this turn starts from the route's last heading (of the simplified
+            // course the bends were measured on). The bend history was kept up to date turn by turn on the way.
             if (pending.Route != null && pending.Route.Count >= 2)
             {
                 bool hasHeading = PilotRules.FinalHeading(Points(pending.Route), out float hx, out float hz);
-                FlightTravel.Arrived(pending.Unit, hx, hz, hasHeading, pending.Pilot?.Tail, pending.Pilot?.TailMetresToEnd ?? 0f);
+                FlightTravel.Arrived(pending.Unit, hx, hz, hasHeading);
             }
 
             // Just after a turn-based move ends the game can read as out of its turn-based mode for a moment (run
@@ -2338,7 +2368,7 @@ namespace KingmakerFlight.Native
         /// <summary>The endpoint label (IMGUI).</summary>
         internal static void DrawGui()
         {
-            if (labelStyle == null) labelStyle = new GUIStyle(GUI.skin.box) { fontSize = 15, alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            if (labelStyle == null) labelStyle = new GUIStyle(GUI.skin.box) { fontSize = 15, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             if (!FlightInput.InOrdinaryPlay()) return;
             AimState state = aim;
             if (state == null) return;
@@ -2346,9 +2376,13 @@ namespace KingmakerFlight.Native
             if (camera == null) return;
             Vector3 screen = camera.WorldToScreenPoint(state.Ground + Vector3.up * (state.Target + 0.4f));
             labelStyle.normal.textColor = state.Quote.Allowed ? Legal : Refused;
-            var label = new GUIContent(AimPlan.Label(state.Quote));
-            Vector2 labelSize = labelStyle.CalcSize(label);
-            float width = labelSize.x + 12f, height = labelSize.y + 6f;
+            var label = new GUIContent(LabelText(state));
+            // Wrapped within a fixed width and the screen (the pilot's breakdown and projection are long).
+            labelStyle.wordWrap = false;
+            Vector2 natural = labelStyle.CalcSize(label);
+            float width = Mathf.Min(natural.x + 12f, Mathf.Min(LabelMaxWidth, Screen.width - 8f));
+            labelStyle.wordWrap = true;
+            float height = labelStyle.CalcHeight(label, width - 12f) + 6f;
             // At the elevated endpoint; kept wholly on screen when the endpoint projects beyond the view (a high target
             // near the top, a point near a side), and under the top edge's middle when it is behind the camera.
             float x = screen.z > 0f ? screen.x - width / 2f : (Screen.width - width) / 2f;

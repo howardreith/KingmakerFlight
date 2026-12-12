@@ -49,7 +49,29 @@ namespace KingmakerFlight.Native
             public float From;
             public float Rise;
             public float Until;
+
+            // The risk the preview showed: a confirmation is only for that risk (owner review of S07).
+            public int Modifier;
+            public int Dc;
         }
+
+        // The risk the flight panel (and the controller through it) showed for a planned climb, from the frame it was
+        // first shown: its confirmation is only for that risk, flight and turn (owner review of S07).
+        private sealed class ShownPanelRisk
+        {
+            public string UnitId;
+            public long Flight;
+            public object Turn;
+            public float From;
+            public float Target;
+            public int? Modifier;
+            public int? Dc;
+        }
+
+        private static ShownPanelRisk panelShown;
+
+        /// <summary>Above zero while the flight panel's Confirm (or the controller's, through it) is carried out.</summary>
+        internal static int PanelDepth;
 
         private static PendingConfirmation confirmation;
 
@@ -59,7 +81,7 @@ namespace KingmakerFlight.Native
             public UnitEntityData Unit;
             public long Flight;
             public float Airborne;
-            public float NormalMove;
+            public float? NormalMove;
             public bool AutomaticHover;
         }
 
@@ -94,6 +116,15 @@ namespace KingmakerFlight.Native
 
         public static int NativeMovesStopped { get; private set; }
 
+        /// <summary>The game's own move orders refused before they started (the backstop counts in NativeMovesStopped).</summary>
+        public static int NativeMovesRefused { get; private set; }
+
+        /// <summary>Five-foot steps let through under the pilot (the game's own step, counted as flight).</summary>
+        public static int FiveFootStepsAllowed { get; private set; }
+
+        /// <summary>Confirmations refused because the risk shown had changed (keys and panel), since load.</summary>
+        public static int StaleConfirmations { get; private set; }
+
         /// <summary>The latest check, as the player was told it ("Valerie: hover: Fly d20 12 +2 = 14 vs DC 15: failure").</summary>
         public static string LastCheck { get; private set; }
 
@@ -119,6 +150,7 @@ namespace KingmakerFlight.Native
         internal static void Reset()
         {
             confirmation = null;
+            panelShown = null;
             landings.Clear();
             ended.Clear();
             freshUnit = freshText = null;
@@ -136,9 +168,10 @@ namespace KingmakerFlight.Native
         /// Returns the result, or null with <paramref name="refusal"/> when it cannot be rolled (an input missing, a
         /// maneuver failed this turn). A failure marks every maneuver of the order failed for the turn.
         /// </summary>
-        internal static FlyCheckResult? RollOrder(UnitEntityData unit, ManeuverCost cost, string what, out string refusal)
+        internal static FlyCheckResult? RollOrder(UnitEntityData unit, ManeuverCost cost, FlyModifier modifier, string what, out string refusal)
         {
-            PilotCheckContext context = CheckContext(unit);
+            // The decision the click approved: the revalidated quote's own modifier, with this turn's failures as they are now.
+            PilotCheckContext context = new PilotCheckContext { Modifier = modifier, FailedThisTurn = FlightTravel.Current(unit)?.FailedManeuvers };
             refusal = AimPlan.PilotCheckRefusal(cost, context);
             if (refusal != null || cost?.CheckDc == null) return null;
             FlyCheckResult result = Roll(unit, context.Modifier.Total, cost.CheckDc.Value);
@@ -165,25 +198,50 @@ namespace KingmakerFlight.Native
             PilotCheckContext context = CheckContext(unit);
             string refusal = AimPlan.PilotCheckRefusal(cost, context);
             if (refusal != null) return refusal;
+            object turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+            long flight = FlightApi.FlightSerialOf(unit);
             if (KeyDepth > 0)
             {
-                object turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
-                long flight = FlightApi.FlightSerialOf(unit);
                 PendingConfirmation pending = confirmation;
-                bool confirms = pending != null && pending.UnitId == unit.UniqueId && pending.Flight == flight && ReferenceEquals(pending.Turn, turn)
+                bool same = pending != null && pending.UnitId == unit.UniqueId && pending.Flight == flight && ReferenceEquals(pending.Turn, turn)
                     && Mathf.Abs(pending.From - from) < 0.001f && Mathf.Abs(pending.Rise - rise) < 0.001f && Time.realtimeSinceStartup <= pending.Until;
-                if (!confirms)
+                // A confirmation is for the risk its preview showed: a lower modifier or a higher DC needs a new preview.
+                bool worse = same && (context.Modifier.Total < pending.Modifier || cost.CheckDc.Value > pending.Dc);
+                if (!same || worse)
                 {
-                    confirmation = new PendingConfirmation { UnitId = unit.UniqueId, Flight = flight, Turn = turn, From = from, Rise = rise, Until = Time.realtimeSinceStartup + ConfirmSeconds };
+                    if (worse) StaleConfirmations++;
+                    confirmation = new PendingConfirmation
+                    {
+                        UnitId = unit.UniqueId, Flight = flight, Turn = turn, From = from, Rise = rise, Until = Time.realtimeSinceStartup + ConfirmSeconds,
+                        Modifier = context.Modifier.Total, Dc = cost.CheckDc.Value,
+                    };
                     LastWasPreview = true;
                     float chance = FlyRules.Chance(context.Modifier.Total, cost.CheckDc.Value);
-                    return "climbing " + rise.ToString("0.0") + " m straight up needs a Fly check, DC " + cost.CheckDc.Value + " (vertical climb): Fly "
-                        + FlyCheckText.Signed(context.Modifier.Total) + ", " + FlyCheckText.Percent(chance) + " to succeed; on a failure the climb is not made and cannot be tried again this turn. Press again within "
-                        + ((int)ConfirmSeconds) + " s to try";
+                    return (worse ? "the Fly check changed since the last press (Fly " + FlyCheckText.Signed(pending.Modifier) + " is now " + FlyCheckText.Signed(context.Modifier.Total) + "): " : "")
+                        + "climbing " + rise.ToString("0.0") + " m straight up costs " + FlightPanelText.Feet(rise * 2f) + " of movement (twice the rise) and needs a Fly check, DC "
+                        + cost.CheckDc.Value + " (vertical climb): Fly " + FlyCheckText.Signed(context.Modifier.Total) + ", " + FlyCheckText.Percent(chance)
+                        + " to succeed; on a failure the climb is not made and steep climbs are blocked for the rest of this turn. Press again within " + ((int)ConfirmSeconds) + " s to try";
                 }
 
                 confirmation = null;
                 Confirmations++;
+            }
+            else if (PanelDepth > 0)
+            {
+                // The panel's (and the controller's) confirmation is for the risk the panel showed, for this flight and
+                // turn: otherwise it is refused once, with the new risk now shown, and the next confirmation rolls it.
+                ShownPanelRisk shown = panelShown;
+                bool same = shown != null && shown.UnitId == unit.UniqueId && shown.Flight == flight && ReferenceEquals(shown.Turn, turn)
+                    && Mathf.Abs(shown.From - from) < 0.001f && Mathf.Abs(shown.Target - (from + rise)) < 0.001f;
+                bool worse = !same || !shown.Modifier.HasValue || context.Modifier.Total < shown.Modifier.Value || !shown.Dc.HasValue || cost.CheckDc.Value > shown.Dc.Value;
+                if (worse)
+                {
+                    StaleConfirmations++;
+                    panelShown = new ShownPanelRisk { UnitId = unit.UniqueId, Flight = flight, Turn = turn, From = from, Target = from + rise, Modifier = context.Modifier.Total, Dc = cost.CheckDc.Value };
+                    LastWasPreview = true;
+                    return "the Fly check for this climb is not the one shown (now DC " + cost.CheckDc.Value + ", Fly " + FlyCheckText.Signed(context.Modifier.Total) + ", "
+                        + FlyCheckText.Percent(FlyRules.Chance(context.Modifier.Total, cost.CheckDc.Value)) + "); check it and confirm again";
+                }
             }
 
             FlyCheckResult result = Roll(unit, context.Modifier.Total, cost.CheckDc.Value);
@@ -262,14 +320,16 @@ namespace KingmakerFlight.Native
         private static void Settle(EndedTurn turn)
         {
             UnitEntityData unit = turn.Unit;
-            if (unit == null || FlightApi.FlightSerialOf(unit) != turn.Flight || FlightInput.CurrentCombatMode() != CombatMode.TurnBased) return;
+            // Still this flight, still held (not releasing: a lost source's restoration may be pending), still in
+            // turn-based combat: otherwise nothing is rolled and nothing is said (owner review of S07).
+            if (unit == null || FlightApi.FlightSerialOf(unit) != turn.Flight || !FlightApi.IsHeldAirborne(unit) || FlightInput.CurrentCombatMode() != CombatMode.TurnBased) return;
             SustainKind kind = SustainRules.Classify(true, turn.Airborne, turn.NormalMove, turn.AutomaticHover);
             int? dc = SustainRules.Dc(kind);
             if (!dc.HasValue) return;
             SustainChecks++;
             FlyModifier modifier = FlightApi.FlyModifierOf(unit);
             string name = SustainRules.Name(kind).ToLowerInvariant();
-            string flown = "flew " + FlightPanelText.Feet(turn.Airborne) + " of " + FlightPanelText.Feet(turn.NormalMove);
+            string flown = "flew " + FlightPanelText.Feet(turn.Airborne) + " of " + (turn.NormalMove.HasValue ? FlightPanelText.Feet(turn.NormalMove.Value) : "an unknown move");
             if (!modifier.Available)
             {
                 // No modifier is made up: without one the check cannot be made, and staying aloft is not risked.
@@ -308,9 +368,16 @@ namespace KingmakerFlight.Native
                 var waiting = new List<KeyValuePair<string, long>>();
                 foreach (KeyValuePair<string, long> landing in landings)
                 {
+                    string before = FlightInput.CurrentMessage;
                     int outcome = FlightApi.LandAfterFailedCheck(landing.Key, landing.Value);
                     if (outcome < 0) waiting.Add(landing); // inside one of Flight's own operations: next frame
-                    else if (outcome > 0) ControlledLandings++;
+                    else if (outcome > 0)
+                    {
+                        ControlledLandings++;
+                        // The release may end a previewed order with its own message: the roll stays on screen above it.
+                        string after = FlightInput.CurrentMessage;
+                        if (LastCheck != null && after != before && after != null && !after.Contains(LastCheck)) FlightInput.ShowMessage(LastCheck + "\n" + after);
+                    }
                 }
 
                 landings.Clear();
@@ -320,21 +387,133 @@ namespace KingmakerFlight.Native
             StopNativeMoves();
         }
 
+        // The acting flyer's own command list as Flight's frame last saw it (the game's click prediction swaps in a
+        // temporary list; its calls are never the player's orders).
+        private static UnitEntityData realListUnit;
+        private static Kingmaker.UnitLogic.Commands.UnitCommands realList;
+
+        /// <summary>
+        /// Whether the game's own move order about to run for the acting airborne flyer under the pilot is refused before
+        /// it starts (its route would be neither priced nor checked). A five-foot step (the turn's own step mode) goes
+        /// through: it is the game's legal step and counts as flight. The game's click prediction (a temporary list) and
+        /// Flight's own moves are never refused. Never throws.
+        /// </summary>
+        internal static bool RefuseNativeMove(Kingmaker.UnitLogic.Commands.UnitCommands commands, UnitCommand command, bool flightIssuing)
+        {
+            try
+            {
+                if (flightIssuing || !(command is UnitMoveTo) || !FlightApi.PilotEnabled) return false;
+                TurnController turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+                UnitEntityData unit = turn?.Unit;
+                if (unit == null || !ReferenceEquals(unit, realListUnit) || !ReferenceEquals(commands, realList)) return false;
+                if (!FlightApi.IsHeldAirborne(unit) || !FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode())) return false;
+                if (turn.EnabledFiveFootStep)
+                {
+                    FiveFootStepsAllowed++;
+                    return false;
+                }
+
+                NativeMovesRefused++;
+                string why = NativeMoveRefusal();
+                Main.Log("Pilot: " + unit.CharacterName + ": " + why + ".");
+                FlightInput.ShowMessage(unit.CharacterName + ": " + why + ".");
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Why a horizontal flight order cannot be made after this turn's five-foot step, or null.</summary>
+        internal static string StepRefusal(UnitEntityData unit)
+        {
+            TurnController turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+            if (unit == null || turn?.Unit != unit) return null;
+            return turn.MetersMovedByFiveFootStep > 0.001f || turn.TimeMovedByFiveFootStep > 0.001f
+                ? "after a five-foot step this turn the character cannot move further (height can still change)" : null;
+        }
+
+        /// <summary>Why the game's own move is not made: with the mouse, fly with Ctrl; on a controller, the pilot supports height and landing only.</summary>
+        internal static string NativeMoveRefusal() => Game.Instance != null && Game.Instance.IsControllerGamepad
+            ? "with the maneuverability pilot on, a controller can change height and land; horizontal flight is ordered with the mouse (Ctrl and click), where each order is priced and checked. Nothing was moved or spent"
+            : "with the maneuverability pilot on, fly with Ctrl and the mouse (each flight order is priced and checked). Nothing was moved or spent";
+
         // The game's own move order for the acting airborne flyer under the pilot is stopped (its route is neither priced
-        // nor checked); Flight's own orders are not touched.
+        // nor checked); Flight's own orders are not touched. A backstop: such orders are refused before they start.
         private static void StopNativeMoves()
         {
             TurnController turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
             UnitEntityData unit = turn?.Unit;
+            realListUnit = unit;
+            realList = unit?.Commands;
             if (unit == null || !FlightApi.PilotEnabled || !FlightApi.IsHeldAirborne(unit) || !FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode())) return;
+            if (turn.EnabledFiveFootStep) return; // the game's own five-foot step
             foreach (UnitCommand command in unit.Commands.Raw.ToList())
             {
                 if (command == null || command.IsFinished || !(command is UnitMoveTo) || FlightAim.IsOwnMove(command)) continue;
                 command.Interrupt();
                 NativeMovesStopped++;
-                Main.Log("Pilot: " + unit.CharacterName + ": " + NativeMoveStopped + ".");
-                FlightInput.ShowMessage(unit.CharacterName + ": " + NativeMoveStopped + ".");
+                Main.Log("Pilot: " + unit.CharacterName + ": " + NativeMoveRefusal() + " (stopped).");
+                FlightInput.ShowMessage(unit.CharacterName + ": " + NativeMoveRefusal() + ".");
             }
+        }
+
+        /// <summary>
+        /// The flight panel shows the check of a planned climb: the risk it shows is recorded from the first frame it is
+        /// shown for this plan, flight and turn (a later change of risk is shown as it happens but needs a new confirmation).
+        /// </summary>
+        internal static void NotePanelShown(UnitEntityData unit, float from, float target)
+        {
+            if (unit == null) return;
+            object turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+            long flight = FlightApi.FlightSerialOf(unit);
+            ShownPanelRisk shown = panelShown;
+            if (shown != null && shown.UnitId == unit.UniqueId && shown.Flight == flight && ReferenceEquals(shown.Turn, turn) && Mathf.Abs(shown.From - from) < 0.001f
+                && Mathf.Abs(shown.Target - target) < 0.001f) return;
+            ManeuverCost cost = ManeuverCost.Of(0f, from, target, new List<RouteBend>());
+            FlyModifier modifier = FlightApi.FlyModifierOf(unit);
+            panelShown = new ShownPanelRisk
+            {
+                UnitId = unit.UniqueId, Flight = flight, Turn = turn, From = from, Target = target, Modifier = modifier.Available ? modifier.Total : (int?)null, Dc = cost.CheckDc,
+            };
+        }
+
+        /// <summary>
+        /// The normal readout's line for the acting flyer under the pilot (shown with the panel hidden and with the
+        /// controller's overlay closed or open): what the end of its turn needs now, the chance, and what a failure does.
+        /// Null when the pilot does not apply.
+        /// </summary>
+        internal static string ReadoutLine(UnitEntityData unit)
+        {
+            if (!FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode()) || !FlightApi.IsHeldAirborne(unit)) return null;
+            TurnTravel travel = FlightTravel.Current(unit);
+            if (travel == null) return null;
+            ManeuverProfile profile = FlightApi.ProfileOf(unit);
+            return unit.CharacterName + " · " + Projection(travel.AirborneMetres, travel.NormalMoveMetres, profile != null && profile.AutomaticHover, FlightApi.FlyModifierOf(unit));
+        }
+
+        /// <summary>
+        /// What the end of the turn would need after <paramref name="airborne"/> metres of flight: "Hover · DC 15 · 40% to
+        /// stay up · failure lands here", "Slow flight · DC 10 · …" or "Routine flight · no check".
+        /// </summary>
+        internal static string Projection(float airborne, float? normalMove, bool automaticHover, FlyModifier modifier)
+        {
+            SustainKind kind = SustainRules.Classify(true, airborne, normalMove, automaticHover);
+            int? dc = SustainRules.Dc(kind);
+            if (!dc.HasValue) return SustainRules.Name(kind) + " · no check at turn end";
+            return SustainRules.Name(kind) + " · DC " + dc.Value + " · "
+                + (modifier != null && modifier.Available ? FlyCheckText.Percent(FlyRules.Chance(modifier.Total, dc.Value)) + " to stay up · failure lands here" : "the check cannot be made: lands at turn end");
+        }
+
+        /// <summary>The aim label's projection: what the end of this turn would need if the previewed order is flown, or null.</summary>
+        internal static string AimProjection(UnitEntityData unit, AimQuote quote)
+        {
+            if (quote.Pilot == null || !FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode())) return null;
+            TurnTravel travel = FlightTravel.Current(unit);
+            if (travel == null) return null;
+            ManeuverProfile profile = FlightApi.ProfileOf(unit);
+            return "after this order, turn end: " + Projection(travel.AirborneMetres + quote.Pilot.RouteMetres, travel.NormalMoveMetres, profile != null && profile.AutomaticHover, FlightApi.FlyModifierOf(unit));
         }
 
         /// <summary>The flight panel's note for a planned climb from the air under the pilot (the check it needs), or null.</summary>
@@ -366,7 +545,7 @@ namespace KingmakerFlight.Native
             string need = !dc.HasValue ? "no check needed at turn end"
                 : SustainRules.Name(kind).ToLowerInvariant() + " check DC " + dc.Value + " at turn end"
                     + (modifier.Available ? " (" + FlyCheckText.Signed(modifier.Total) + ", " + FlyCheckText.Percent(FlyRules.Chance(modifier.Total, dc.Value)) + ")" : " (cannot be made: it would land)");
-            return "Pilot: flown " + FlightPanelText.Feet(travel.AirborneMetres) + " of " + FlightPanelText.Feet(travel.HalfSpeedMetres) + " (half a move); " + need + ".";
+            return "Pilot: flown " + FlightPanelText.Feet(travel.AirborneMetres) + " of " + (travel.HalfSpeedMetres.HasValue ? FlightPanelText.Feet(travel.HalfSpeedMetres.Value) : "an unknown") + " (half a move); " + need + ".";
         }
     }
 }

@@ -1904,6 +1904,34 @@ $script:RequiredChecks = @{
         'pilot off: the flyer''s turn ends with no check' = 1
         'pilot: every gesture frame was an injected read' = 1
     }
+    's07-review-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'review setup: the pilot on' = 1
+        'review readout:' = 1
+        'review native:' = 1
+        'review step:' = 1
+        'review obstacle: an order on a natural obstacle route stopped before its first interior turn' = 1
+        'review obstacle: the natural obstacle route flown in full' = 1
+        'review budget:' = 1
+        'review Ctrl:' = 1
+        'review key:' = 1
+        'review unforced:' = 1
+        'review two flyers:' = 1
+        'review panel:' = 1
+        'review panel turn:' = 1
+        'review auto end:' = 1
+        'review end with preview:' = 1
+        'review source loss:' = 1
+    }
+    's07-pad-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'pad setup:' = 1
+        'pad readout:' = 1
+        'pad panel:' = 1
+        'pad native:' = 1
+    }
     's06-key-cost-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

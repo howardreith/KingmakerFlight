@@ -69,5 +69,38 @@ namespace KingmakerFlight.Tests
             Assert.Contains("cannot be made", refused.Refusal, "refused before the click");
             Assert.True(sharp.Reasons.All(r => r.Key == "sharp turn"), "the maneuver's key has no angle in it");
         }
+
+        private static PilotCheckContext Fly(int dex, int acp, params string[] failed) => new PilotCheckContext
+        {
+            Modifier = FlyModifier.Compose(new FlyCheckInputs { DexterityModifier = dex, ArmorCheckPenalty = acp, Size = CreatureSize.Medium }, ManeuverProfiles.ForBuffName("BuffWingsDraconicRed")),
+            FailedThisTurn = failed,
+        };
+
+        private static AimQuote Sharp(PilotCheckContext check)
+        {
+            var route = new List<RoutePoint> { new RoutePoint(0, 0, 0), new RoutePoint(0, 0, 3) };
+            return AimPlan.Quote(2f, 2f, 3f, null, CombatMode.TurnBased, true, 12f, null, ManeuverCost.Of(3f, 2f, 2f, PilotRules.Bends(route, 1f, 0f)), check);
+        }
+
+        public static void TheApprovalHoldsForTheSameRiskAndABetterOneButNotAWorseOne()
+        {
+            AimApproval approval = AimApproval.Of(Sharp(Fly(2, 0)));
+            Assert.True(approval.Refusal(Sharp(Fly(2, 0)), 2f, false) == null, "unchanged: approved");
+            Assert.True(approval.Refusal(Sharp(Fly(4, 0)), 2f, false) == null, "a better chance is still the approved order");
+            Assert.Contains("chance is not the one shown", approval.Refusal(Sharp(Fly(2, -1)), 2f, false), "a worse chance needs a new click");
+        }
+
+        public static void AClickOnARefusedCheckStaysRefusedWhenTheCheckBecomesRollable()
+        {
+            AimQuote refused = Sharp(Fly(2, 0, "sharp turn"));
+            Assert.Contains("failed sharp turn", refused.Refusal, "shown refused");
+            AimApproval approval = AimApproval.Of(refused);
+            Assert.Contains("failed sharp turn", approval.Refusal(Sharp(Fly(2, 0)), 2f, false), "the click approved nothing: refused with the reason shown");
+        }
+
+        public static void TheLabelNamesWhatAFailureBlocks()
+        {
+            Assert.Contains("sharp turns are blocked for the rest of this turn", AimPlan.Label(Sharp(Fly(2, 0))), "what a failure blocks");
+        }
     }
 }

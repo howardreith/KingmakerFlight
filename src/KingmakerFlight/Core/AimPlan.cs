@@ -344,6 +344,12 @@ namespace KingmakerFlight.Core
         /// <summary>The pilot's check DC the label showed (null: none). A dispatched order needing a higher one is not the approved order.</summary>
         public int? CheckDc;
 
+        /// <summary>The Fly modifier the label's chance was shown with (null: none shown). A lower one is a worse risk.</summary>
+        public int? CheckModifier;
+
+        /// <summary>The maneuvers a failure would block, as shown. A dispatched order that would block another is not the approved order.</summary>
+        public string[] CheckKeys;
+
         /// <summary>
         /// The refusal the label showed when the button went down, or null. A click on a label that said "refused"
         /// (still finding the route, the previous order still running) approves nothing, also if the reason has gone
@@ -357,6 +363,8 @@ namespace KingmakerFlight.Core
         {
             FromHeight = shown.FromHeight, ToHeight = shown.ToHeight, Sequence = shown.Sequence, Charged = shown.Charged, CostMetres = shown.CostMetres,
             CheckDc = shown.Pilot?.CheckDc, ShownRefusal = shown.Refusal,
+            CheckModifier = shown.PilotModifier != null && shown.PilotModifier.Available ? shown.PilotModifier.Total : (int?)null,
+            CheckKeys = shown.Pilot?.Reasons.Select(r => r.Key).Distinct().ToArray(),
         };
 
         /// <summary>The result of <see cref="Refusal"/> is a height instruction newer than the click: the order is cancelled, not offered again.</summary>
@@ -385,6 +393,17 @@ namespace KingmakerFlight.Core
             int? dcNow = now.Pilot?.CheckDc;
             if (dcNow.HasValue && (!CheckDc.HasValue || dcNow.Value > CheckDc.Value))
                 return "the order would now need a Fly check of DC " + dcNow.Value + (CheckDc.HasValue ? " (shown DC " + CheckDc.Value + ")" : " that was not shown") + ": the character has moved; check it again";
+            // The shown risk is part of the approval (owner review of S07): a lower Fly modifier (a worse chance), or a
+            // failure that would now block a maneuver the label did not name, needs a fresh look and click.
+            if (dcNow.HasValue && now.PilotModifier != null && now.PilotModifier.Available && (!CheckModifier.HasValue || now.PilotModifier.Total < CheckModifier.Value))
+                return "the Fly check's chance is not the one shown (Fly " + FlyCheckText.Signed(now.PilotModifier.Total) + (CheckModifier.HasValue ? ", shown " + FlyCheckText.Signed(CheckModifier.Value) : "") + "): check it again";
+            if (dcNow.HasValue)
+            {
+                string[] shownKeys = CheckKeys;
+                string added = now.Pilot.Reasons.Select(r => r.Key).FirstOrDefault(k => shownKeys == null || !shownKeys.Contains(k));
+                if (added != null) return "a failure would now also block " + added + "s for the rest of this turn, which was not shown: check it again";
+            }
+
             return null;
         }
     }
@@ -739,6 +758,8 @@ namespace KingmakerFlight.Core
             return null;
         }
 
+        private static string PluralKey(string key) => key == "sharp turn" ? "sharp turns" : key == "reversal" ? "reversals" : key == "steep climb" ? "steep climbs" : key;
+
         public static string Label(AimQuote quote)
         {
             string height = quote.ToHeight.ToString("0.0") + " m" + (quote.Sequence == AimSequence.MoveThenClimb ? " (climbs on arrival)" : "");
@@ -750,7 +771,8 @@ namespace KingmakerFlight.Core
             // The pilot's breakdown, and its check (the order's one roll) when it needs one.
             return cost + " (" + quote.Pilot.Breakdown() + ")" + (quote.Pilot.CheckDc.HasValue
                 ? " · Fly check DC " + quote.Pilot.CheckDc.Value + " (" + string.Join(", ", quote.Pilot.Reasons.Select(r => r.What).ToArray()) + ")"
-                    + (quote.PilotChance.HasValue ? ": Fly " + FlyCheckText.Signed(quote.PilotModifier.Total) + ", " + FlyCheckText.Percent(quote.PilotChance.Value) + " to succeed; on a failure the order is not carried out" : "")
+                    + (quote.PilotChance.HasValue ? ": Fly " + FlyCheckText.Signed(quote.PilotModifier.Total) + ", " + FlyCheckText.Percent(quote.PilotChance.Value) + " to succeed; on a failure the order is not carried out"
+                        + " and " + string.Join(" and ", quote.Pilot.Reasons.Select(r => PluralKey(r.Key)).Distinct().ToArray()) + " are blocked for the rest of this turn" : "")
                 : "");
         }
     }

@@ -161,17 +161,18 @@ namespace KingmakerFlight.RuntimeHarness
             // --- the game's own move order ---
             var native = new JObject();
             record["nativeMove"] = native;
-            int stoppedBefore = product.PilotNativeMovesStopped;
+            int stoppedBefore = product.PilotNativeMovesStopped + product.PilotGuardCounts[0];
             Vector3 nativeFrom = a.Position;
             float nativeRemaining = turn.GetRemainingTime() * speed;
             a.Commands.Run(new Kingmaker.UnitLogic.Commands.UnitMoveTo(Node(GroundOf(a) + right * 3f), 0.3f));
             yield return Seconds(0.8f);
-            native["stopped"] = product.PilotNativeMovesStopped - stoppedBefore;
+            native["stopped"] = product.PilotNativeMovesStopped + product.PilotGuardCounts[0] - stoppedBefore;
+            native["refusedBeforeStart"] = product.PilotGuardCounts[0];
             native["movedMetres"] = (a.Position - nativeFrom).To2D().magnitude;
             native["spentMetres"] = nativeRemaining - turn.GetRemainingTime() * speed;
             native["message"] = product.PlayerMessage;
             Check("checks native move: the game's own move order for the airborne flyer under the pilot is stopped at once (moved under 20 cm), and the player is told to fly with Ctrl and the mouse",
-                (int)native["stopped"] >= 1 && (float)native["movedMetres"] < 0.2f && ((string)native["message"] ?? "").Contains("fly with Ctrl and the mouse"), native);
+                (int)native["stopped"] >= 1 && (float)native["movedMetres"] < 0.01f && Math.Abs((float)native["spentMetres"]) < 0.001f && ((string)native["message"] ?? "").Contains("fly with Ctrl and the mouse"), native);
 
             // --- the ends of turns ---
             var ends = new JObject();

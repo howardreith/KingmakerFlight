@@ -39,6 +39,9 @@ namespace KingmakerFlight.Native
 
         private static Text pilot;
 
+        // Where the pilot row starts, and the panel's height with it shown.
+        private static float pilotTop, fullHeight;
+
         private static string climbNote;
         private const float Margin = 10f;
         private static readonly Color Background = new Color(0.08f, 0.07f, 0.06f, 0.88f);
@@ -137,7 +140,7 @@ namespace KingmakerFlight.Native
         /// <summary>The text lines the panel shows now, top to bottom (diagnostics for native tests).</summary>
         internal static string[] Lines =>
             !Visible ? new string[0]
-            : new[] { title, state, order, cost, landCost, pad }.Where(t => t != null && t.gameObject.activeSelf && !string.IsNullOrEmpty(t.text)).Select(t => t.text)
+            : new[] { title, state, order, cost, landCost, pilot, pad }.Where(t => t != null && t.gameObject.activeSelf && !string.IsNullOrEmpty(t.text)).Select(t => t.text)
                 .Concat(Buttons.Where(b => b.Value.gameObject.activeSelf).Select(b => "[" + b.Key + (b.Value.interactable ? "" : ", disabled") + "] " + b.Value.GetComponentInChildren<Text>().text)).ToArray();
 
         /// <summary>Panel actions taken (diagnostics): button, outcome.</summary>
@@ -225,6 +228,7 @@ namespace KingmakerFlight.Native
                 cost.text = FlightPanelText.Cost(quote);
                 // Under the pilot, the check a climb from the air needs, before the confirmation that rolls it (its own row).
                 climbNote = quote.Allowed && plan.Target.HasValue ? FlightPilot.ClimbNote(unit, owned, plan.Target.Value) : null;
+                if (climbNote != null && owned.HasValue) FlightPilot.NotePanelShown(unit, owned.Value, plan.Target.Value);
                 cost.color = quote.Allowed ? TextColour : RefusalColour;
             }
             else
@@ -236,6 +240,13 @@ namespace KingmakerFlight.Native
             // Under the pilot: what this turn's flight needs at its end, and the check a planned climb needs (own row).
             string turnNote = owned.HasValue ? FlightPilot.TurnNote(unit) : null;
             pilot.text = turnNote == null && climbNote == null ? "" : (turnNote ?? "") + (turnNote != null && climbNote != null ? "\n" : "") + (climbNote ?? "");
+            // With nothing to show, the pilot row takes no room: the rows below move up and the background (which blocks
+            // the pointer) shrinks by the row (owner review of S07).
+            bool pilotShown = pilot.text.Length > 0;
+            pilot.gameObject.SetActive(pilotShown);
+            var padRect = (RectTransform)pad.transform;
+            padRect.anchoredPosition = new Vector2(padRect.anchoredPosition.x, pilotTop - (pilotShown ? PilotRowHeight : 0f));
+            background.sizeDelta = new Vector2(background.sizeDelta.x, fullHeight - (pilotShown ? 0f : PilotRowHeight));
             confirm.gameObject.SetActive(plan.Pending);
             cancel.gameObject.SetActive(plan.Pending);
             land.gameObject.SetActive(owned.HasValue);
@@ -291,7 +302,11 @@ namespace KingmakerFlight.Native
         internal static void Confirm() => Act("confirm", () =>
         {
             if (!plan.Pending) return null;
-            ControlResult result = FlightApi.ExecuteTo(unit, plan.Target, plan.Basis);
+            // The panel's (and the controller's) confirmation: under the pilot it is for the risk the panel showed.
+            ControlResult result;
+            FlightPilot.PanelDepth++;
+            try { result = FlightApi.ExecuteTo(unit, plan.Target, plan.Basis); }
+            finally { FlightPilot.PanelDepth--; }
             if (result.Accepted) plan.Cancel();
             return unit.CharacterName + ": " + FlightPilot.WithCheck(unit, FlightInput.Describe(result));
         });
@@ -447,6 +462,7 @@ namespace KingmakerFlight.Native
             root.AddComponent<GraphicRaycaster>();
 
             float height = Margin * 2f + 6f * RowHeight + 4f * TallRowHeight + PilotRowHeight + 22f;
+            fullHeight = height;
             GameObject panel = Child(root, "Background", MousePosition, new Vector2(Width, height));
             background = panel.GetComponent<RectTransform>();
             var image = panel.AddComponent<Image>();
@@ -480,6 +496,7 @@ namespace KingmakerFlight.Native
             land = MakeButton(panel, "land", font, new Vector2(Margin, y), new Vector2(half, RowHeight), "Land", Land);
             y -= RowHeight + 2f;
             landCost = Line("LandCost", FontStyle.Normal, TallRowHeight);
+            pilotTop = y;
             pilot = Line("Pilot", FontStyle.Normal, PilotRowHeight);
             pad = Line("Gamepad", FontStyle.Bold, TallRowHeight);
             root.SetActive(false);

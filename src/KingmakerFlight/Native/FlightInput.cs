@@ -92,6 +92,11 @@ namespace KingmakerFlight.Native
                 lines.Add(AimGesture.HintConfirm);
             }
 
+            // Under the maneuverability pilot: the acting flyer's end-of-turn risk, in every mode (panel hidden, controller
+            // overlay closed or open), so the decision is visible during normal play (owner review of S07).
+            string pilotLine = FlightPilot.ReadoutLine(Game.Instance?.TurnBasedCombatController?.CurrentTurn?.Unit);
+            if (pilotLine != null) lines.Add(pilotLine);
+
             // On a controller with flight mode closed: one line that says who can fly and how to open flight mode. It
             // replaces the panel that used to stay on screen in the game's gamepad mode (owner review of Sprint 06).
             string closedHint = keyHints ? null : GamepadFlightInput.ClosedHint();
@@ -107,6 +112,13 @@ namespace KingmakerFlight.Native
             // Lines of different lengths (a flyer's line, the aim's two hints, a message) read as a list from the left.
             var style = new GUIStyle(GUI.skin.box) { fontSize = 15, wordWrap = false, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(10, 6, 3, 3) };
             Vector2 size = style.CalcSize(new GUIContent(text));
+            // Long lines (a roll and its result) wrap within half the screen rather than run off it.
+            float widest = Mathf.Max(240f, Screen.width * 0.5f);
+            if (size.x > widest)
+            {
+                style.wordWrap = true;
+                size = new Vector2(widest, style.CalcHeight(new GUIContent(text), widest));
+            }
             // With mouse and keyboard the readout sits at the left edge. The game's controller interface has the party's
             // portraits there (a column about a sixth of the screen's height wide), so in its gamepad mode the readout
             // starts to the right of them, where the flight panel also opens (run 20261210T054846Z drew the line across

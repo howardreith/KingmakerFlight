@@ -55,6 +55,14 @@ namespace KingmakerFlight.RuntimeHarness
 
         public static int Pending => queue.Count;
 
+        /// <summary>Drops values queued for a roll that was not made (the case ended without it).</summary>
+        public static int DropQueued()
+        {
+            int dropped = queue.Count;
+            queue.Clear();
+            return dropped;
+        }
+
         private static readonly FieldInfo resultField = typeof(RuleRollDice).GetField("m_Result", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo overrideField = typeof(RuleRollDice).GetField("m_ResultOverride", BindingFlags.Instance | BindingFlags.NonPublic);
 

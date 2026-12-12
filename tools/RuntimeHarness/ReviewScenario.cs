@@ -1,0 +1,630 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Kingmaker;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.Items;
+using Kingmaker.UnitLogic.ActivatableAbilities;
+using Kingmaker.UnitLogic.Commands;
+using Kingmaker.Utility;
+using Newtonsoft.Json.Linq;
+using TurnBased.Controllers;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// S07 owner review ("s07-review", run as "s07-review-open"): the correction round's native evidence, with the
+    /// maneuverability pilot on, A (Red Wings, unarmoured: Fly +2) and B (Red Wings) both flying in native turn-based
+    /// combat. Dice are the game's own unless a case fixes one (ForcedDice, harness only, every forced value recorded).
+    /// <list type="bullet">
+    /// <item>The normal readout (diagnostic panel off) shows the acting flyer's end-of-turn risk.</item>
+    /// <item>Repeated game move orders on a fresh stationary turn are refused before they start: no movement, no charge,
+    /// no heading, no travel, still a hover check. A five-foot step (the turn's step mode) goes through and counts.</item>
+    /// <item>A natural obstacle route (searched for around the flyer): Stop before its first interior turn charges no bend
+    /// and leaves the bend history; flown in full it charges its bends within its displayed total.</item>
+    /// <item>Exact and insufficient budgets under the pilot's cost.</item>
+    /// <item>A failed roll, then a second click under the same Ctrl press: one roll, no game command, no new aim.</item>
+    /// <item>Page Up confirmed after the Fly modifier fell: shown again, not rolled.</item>
+    /// <item>One unforced roll, with its own result.</item>
+    /// <item>B's turn: its own readout line and end-of-turn check; A untouched.</item>
+    /// <item>A panel climb planned in one turn and confirmed in the next at the same height: refused once, then rolled.</item>
+    /// <item>An automatic end after the last action: the check is settled, the next actor's budget is its own.</item>
+    /// <item>A turn ending while a Ctrl aim is shown, with a failed hover check: the roll stays readable over the release.</item>
+    /// <item>B's Wings lost inside the end of its turn: no roll, no pilot message, the source-lost landing.</item>
+    /// </list>
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private IEnumerator Review(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject();
+            stages.Add(new JObject { ["label"] = "review", ["review"] = record });
+            EnsureMoveOrderCounter();
+            record["diceInstalled"] = ForcedDice.Install(harmony);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("forcedDice", () => ForcedDice.Uninstall(harmony)));
+            ActivatableAbility wingsA = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
+            if (wingsA != null && !wingsA.IsOn) wingsA.IsOn = true;
+            ActivatableAbility wingsB = GrantWingsAbility(b, DiagnoseWings[0][2], "B");
+            if (wingsB != null && !wingsB.IsOn) wingsB.IsOn = true;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("landReviewParticipants", () => LandIfHeld(a, b)));
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("pilotOff", () => { LandIfHeld(a, b); product.SetPilot(false); product.DiagnosticPanel = false; }));
+            yield return Seconds(1f);
+            Unarmour(a, record);
+            var bArmour = new JObject();
+            Unarmour(b, bArmour);
+            record["bArmour"] = bArmour;
+            product.DiagnosticPanel = false;
+            // The switch first, with everyone on the ground (it is refused with anyone airborne).
+            string pilotOn = product.SetPilot(true) ?? "ok";
+            record["pilotOn"] = pilotOn;
+            Select(b);
+            yield return Seconds(0.3f);
+            CommandOutcome bTakeoff = Outcome(b, "ascend", record, "bTakeoff");
+            Select(a);
+            Focus(a);
+            yield return Seconds(0.5f);
+            CommandOutcome takeoff = Outcome(a, "ascend", record, "takeoff");
+            StartInjector();
+            yield return Seconds(2f);
+            var setup = new JObject { ["aimReady"] = product.AimReady };
+            yield return ClimbToStageAltitude(a, setup);
+            record["setup"] = setup;
+            Vector3 forward = AwayFromCamera(a);
+            Vector3 right = new Vector3(forward.z, 0f, -forward.x);
+            EnableTurnBased();
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, a.Position - forward * 8f);
+            const string setupName = "review setup: the pilot on, A at 3.0 m and B at 0.5 m on Red Wings, native turn-based combat on A's turn";
+            if (enemy == null || takeoff == null || !takeoff.Accepted || bTakeoff == null || !bTakeoff.Accepted || !ClimbedToStageAltitude(setup) || pilotOn != "ok")
+            {
+                Check(setupName, false, record);
+                yield break;
+            }
+
+            enemy.IsBrainActive = false;
+            RaiseHitPoints(enemy);
+            RaiseHitPoints(a);
+            RaiseHitPoints(b);
+            // While waiting for turns, everyone's end-of-turn checks succeed (the cases fix their own dice).
+            ForcedDice.Always = 20;
+            StartCombat(enemy, a);
+            var wait = new JArray();
+            setup["turnBasedWait"] = wait;
+            yield return WaitForTurnBased(45f, wait);
+            TurnController turn = null;
+            for (int round = 0; round < 4 && turn?.Unit != a; round++)
+            {
+                TurnController seen = null;
+                yield return FlyerTurn(a, turn, t => seen = t);
+                if (seen != null) turn = seen;
+            }
+
+            ForcedDice.Always = null;
+            Check(setupName, TurnBasedReady() && turn?.Unit == a && ReachedStep(a, 3f) && product.OwnedAltitude(b).HasValue && (int?)record["flyModifierTotal"] == 2, record);
+            if (turn?.Unit != a) yield break;
+            Select(a);
+            yield return Seconds(1f);
+            float speed = a.CurrentSpeedMps;
+
+            // 1. The normal readout, the panel hidden.
+            var readout = new JObject { ["lines"] = new JArray(product.ReadoutLines().Cast<object>().ToArray()), ["panelVisible"] = product.PanelVisible };
+            record["readout"] = readout;
+            Check("review readout: with the diagnostic panel off the normal readout names the acting flyer's end-of-turn risk (Hover · DC 15 · 40% to stay up · failure lands here)",
+                !(bool)readout["panelVisible"] && ((JArray)readout["lines"]).Any(l => ((string)l).Contains("Hover · DC 15 · 40% to stay up · failure lands here")), readout);
+
+            // 2. Repeated game move orders on a fresh stationary turn.
+            var invalid = new JObject();
+            record["nativeClicks"] = invalid;
+            int[] g0 = product.PilotGuardCounts;
+            int stopped0 = product.PilotNativeMovesStopped;
+            Vector3 from0 = a.Position;
+            float rem0 = turn.GetRemainingTime() * speed;
+            for (int i = 0; i < 3; i++)
+            {
+                a.Commands.Run(new UnitMoveTo(Node(GroundOf(a) + (i % 2 == 0 ? right : -right) * 3f), 0.3f));
+                yield return Seconds(0.4f);
+            }
+
+            float[] travelAfterClicks = product.TravelOf(a);
+            invalid["refused"] = product.PilotGuardCounts[0] - g0[0];
+            invalid["stopped"] = product.PilotNativeMovesStopped - stopped0;
+            invalid["movedMetres"] = (a.Position - from0).To2D().magnitude;
+            invalid["spentMetres"] = rem0 - turn.GetRemainingTime() * speed;
+            invalid["travel"] = travelAfterClicks == null ? null : new JArray(travelAfterClicks.Cast<object>().ToArray());
+            invalid["sustain"] = product.SustainOf(a);
+            invalid["message"] = product.PlayerMessage;
+            Check("review native: three game move orders on a fresh stationary turn are each refused before they start: no movement, no movement charge, no travel credit, no heading, still a hover check",
+                (int)invalid["refused"] == 3 && (int)invalid["stopped"] == 0 && (float)invalid["movedMetres"] < 0.01f && Math.Abs((float)invalid["spentMetres"]) < 0.001f
+                    && travelAfterClicks != null && travelAfterClicks[0] < 0.001f && travelAfterClicks[2] == 0f && (string)invalid["sustain"] == "Hover"
+                    && ((string)invalid["message"] ?? "").Contains("Nothing was moved or spent"), invalid);
+
+            // A natural obstacle route: searched for around the flyer, flown in full; then another, stopped before its turn.
+            var obstacle = new JObject();
+            record["obstacle"] = obstacle;
+            var search1 = new JObject();
+            obstacle["search1"] = search1;
+            Vector3? found = null;
+            yield return FindObstacleRoute(a, turn, forward, right, search1, p => found = p);
+            if (found.HasValue)
+            {
+                ForcedDice.Always = 20;
+                var full = new JObject { ["name"] = "obstacleFull" };
+                int charges1 = product.BendCharges;
+                yield return PilotOrder(a, turn, found.Value, 0f, full);
+                full["bendChargesMade"] = product.BendCharges - charges1;
+                full["vertices"] = search1["vertices"];
+                obstacle["full"] = full;
+                ForcedDice.Always = null;
+                Check("review obstacle: the natural obstacle route flown in full charges its turns as they are reached, within its displayed total",
+                    (int?)full["committed"] == 1 && (bool?)full["atPoint"] == true && (int)full["bendChargesMade"] >= 1 && full["pilot"] is JArray fp && (float)fp[3] > 0f
+                        && (float)full["spentMetres"] <= (float)full["displayedTotalMetres"] + 0.1f && (float)full["spentMetres"] >= (float)full["displayedTotalMetres"] - 0.3f, obstacle);
+            }
+            else
+            {
+                Check("review obstacle: the natural obstacle route flown in full charges its turns as they are reached", false, obstacle);
+            }
+
+            var search2 = new JObject();
+            obstacle["search2"] = search2;
+            Vector3? stopAt = null;
+            yield return FindObstacleRoute(a, turn, forward, right, search2, p => stopAt = p);
+            if (stopAt.HasValue)
+            {
+                ForcedDice.Always = 20;
+                int firstInterior = (int)search2["firstInterior"];
+                int charges0 = product.BendCharges;
+                float chargedMetres0 = product.BendChargedMetres;
+                float[] prior0 = product.TravelPriorOf(a);
+                SetRemainingMetres(a, turn, 12f);
+                yield return Seconds(0.2f);
+                var stopOrder = new JObject();
+                yield return AimTo(a, stopAt.Value, 0f, stopOrder, "probe");
+                stopOrder["label"] = product.AimLabel;
+                int[] vertices = product.AimPilotBendVertices;
+                stopOrder["vertices"] = vertices == null ? null : new JArray(vertices.Cast<object>().ToArray());
+                int startCharges = vertices == null ? 0 : vertices.Count(v => v == 0);
+                float remStop = turn.GetRemainingTime() * speed;
+                Vector3 stopFrom = a.Position;
+                yield return CommitAim(a, stopAt.Value, 0f, stopOrder);
+                for (float w = 0f; w < 3f && (a.Position - stopFrom).To2D().magnitude < 0.3f; w += 0.02f) yield return null;
+                a.Commands.InterruptAll();
+                yield return Seconds(0.8f);
+                stopOrder["movedMetres"] = (a.Position - stopFrom).To2D().magnitude;
+                stopOrder["spentMetres"] = remStop - turn.GetRemainingTime() * speed;
+                stopOrder["bendCharges"] = product.BendCharges - charges0;
+                stopOrder["bendChargedMetres"] = product.BendChargedMetres - chargedMetres0;
+                stopOrder["startCharges"] = startCharges;
+                stopOrder["firstInterior"] = firstInterior;
+                stopOrder["priorBefore"] = prior0 == null ? null : new JArray(prior0.Cast<object>().ToArray());
+                float[] prior1 = product.TravelPriorOf(a);
+                stopOrder["priorAfter"] = prior1 == null ? null : new JArray(prior1.Cast<object>().ToArray());
+                obstacle["stopBeforeBend"] = stopOrder;
+                ForcedDice.Always = null;
+                Check("review obstacle: an order on a natural obstacle route stopped before its first interior turn charges no turn there (only the movement walked, and the bend at its start if it had one), and the bend history is the turn reached with the distance actually flown since",
+                    (int)stopOrder["bendCharges"] == startCharges && (float)stopOrder["movedMetres"] >= 0.2f && (float)stopOrder["movedMetres"] < 2.5f
+                        && Math.Abs((float)stopOrder["spentMetres"] - (float)stopOrder["movedMetres"] - (float)stopOrder["bendChargedMetres"]) < 0.1f
+                        && prior1 != null && Math.Abs(prior1[3] - (float)stopOrder["movedMetres"]) < 0.1f, obstacle);
+            }
+            else
+            {
+                Check("review obstacle: an order on a natural obstacle route stopped before its first interior turn charges no turn there", false, obstacle);
+            }
+
+            // 5. Exact and insufficient budgets.
+            var budget = new JObject();
+            record["budget"] = budget;
+            ForcedDice.Always = 20;
+            Vector3 budgetPoint = Node(GroundOf(a) - forward * 3f);
+            SetRemainingMetres(a, turn, 12f);
+            yield return Seconds(0.2f);
+            yield return AimTo(a, budgetPoint, 13f, budget, "probe");
+            float total = product.AimCostMetres ?? 0f;
+            SetRemainingMetres(a, turn, total - 0.1f);
+            yield return Frames(6);
+            budget["shortLabel"] = product.AimLabel;
+            budget["shortAllowed"] = product.AimAllowed;
+            float remShort = turn.GetRemainingTime() * speed;
+            int committed0 = product.AimOrdersCommitted;
+            yield return CommitAim(a, budgetPoint, 13f, budget, "shortCommit");
+            yield return Seconds(0.3f);
+            budget["shortSpent"] = remShort - turn.GetRemainingTime() * speed;
+            budget["shortCommitted"] = product.AimOrdersCommitted - committed0;
+            var exact = new JObject { ["name"] = "exact" };
+            SetRemainingMetres(a, turn, 12f);
+            yield return Seconds(0.2f);
+            yield return AimTo(a, budgetPoint, 13f, exact, "probe");
+            float exactTotal = product.AimCostMetres ?? 0f;
+            SetRemainingMetres(a, turn, exactTotal + 0.0002f);
+            yield return Frames(6);
+            exact["label"] = product.AimLabel;
+            exact["allowed"] = product.AimAllowed;
+            float remExact = turn.GetRemainingTime() * speed;
+            float h0 = product.OwnedAltitude(a) ?? 0f;
+            yield return CommitAim(a, budgetPoint, 13f, exact);
+            for (float w = 0f; w < 20f && (product.AimDescentPending || w < 0.5f); w += 0.02f) yield return Seconds(0.02f);
+            yield return Seconds(0.7f);
+            exact["spentMetres"] = remExact - turn.GetRemainingTime() * speed;
+            exact["displayedTotalMetres"] = exactTotal;
+            exact["rise"] = (product.OwnedAltitude(a) ?? 0f) - h0;
+            budget["exact"] = exact;
+            ForcedDice.Always = null;
+            Check("review budget: under the pilot's cost an order 10 cm short of movement is refused before the click with the reason and costs nothing; with exactly its displayed total it completes (climb included) within that total",
+                (bool?)budget["shortAllowed"] == false && ((string)budget["shortLabel"] ?? "").Contains("not enough movement") && Math.Abs((float)budget["shortSpent"]) < 0.001f && (int)budget["shortCommitted"] == 0
+                    && (bool?)exact["allowed"] == true && (float)exact["rise"] > 0.9f && (float)exact["spentMetres"] <= exactTotal + 0.001f && (float)exact["spentMetres"] >= exactTotal - 0.15f, budget);
+
+            // One unforced roll: a heading order first (its check made to succeed), then a turn left to the game's own d20.
+            var natural = new JObject { ["name"] = "unforced" };
+            record["unforced"] = natural;
+            int forcedBefore = ForcedDice.Forced, naturalBefore = ForcedDice.Natural;
+            JObject straightFirst = new JObject { ["name"] = "headingForUnforced" };
+            ForcedDice.Always = 20;
+            SetRemainingMetres(a, turn, 12f);
+            yield return PilotOrder(a, turn, Node(GroundOf(a) + forward * 2f), 0f, straightFirst);
+            natural["heading"] = straightFirst;
+            ForcedDice.Always = null;
+            forcedBefore = ForcedDice.Forced;
+            naturalBefore = ForcedDice.Natural;
+            // A slight turn either way the heading does not matter: any check this order needs is left to the dice.
+            yield return PilotOrder(a, turn, Node(GroundOf(a) + right * 2.5f), 0f, natural);
+            natural["forced"] = ForcedDice.Forced - forcedBefore;
+            natural["naturalRolls"] = ForcedDice.Natural - naturalBefore;
+            string lastCheck = product.PilotLastCheck ?? "";
+            natural["lastCheck"] = lastCheck;
+            int die = -1;
+            System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(lastCheck, @"d20 (\d+) ([+-]\d+) = (-?\d+) vs DC (\d+): (success|failure)");
+            int mod = 0, dcSeen = 0;
+            if (m.Success)
+            {
+                die = int.Parse(m.Groups[1].Value);
+                mod = int.Parse(m.Groups[2].Value);
+                dcSeen = int.Parse(m.Groups[4].Value);
+            }
+
+            natural["die"] = die;
+            bool success = m.Success && m.Groups[5].Value == "success";
+            Check("review unforced: one Fly roll left to the game's own d20 (no die fixed) is reported with its own result, and the order follows it (carried out on a success, not on a failure)",
+                (int)natural["forced"] == 0 && (int)natural["naturalRolls"] == 1 && m.Success && die >= 1 && die <= 20 && mod == 2 && (die + mod >= dcSeen) == success
+                    && (success ? (int?)natural["committed"] == 1 && (bool?)natural["atPoint"] == true : (float?)natural["walkedMetres"] < 0.05f), natural);
+
+            // A failed roll, then a second click under the same press of Ctrl.
+            var twice = new JObject();
+            record["failedDoubleClick"] = twice;
+            SetRemainingMetres(a, turn, 12f);
+            yield return Seconds(0.2f);
+            // A destination whose order needs a check that has not failed this turn (the unforced roll may have failed one).
+            Vector3 sharpPoint = Vector3.zero;
+            var candidates = new JArray();
+            twice["candidates"] = candidates;
+            foreach (Vector3 dir in new[] { right, -right, -forward, forward })
+            {
+                Vector3 point = Node(GroundOf(a) + dir * 3f);
+                yield return AimTo(a, point, 0f, twice, "probe");
+                string probeLabel = product.AimLabel ?? "";
+                candidates.Add(probeLabel);
+                if (product.AimAllowed && probeLabel.Contains("Fly check DC"))
+                {
+                    sharpPoint = point;
+                    break;
+                }
+
+                yield return ReleaseAim();
+                yield return Frames(4);
+            }
+
+            twice["label"] = product.AimLabel;
+            int[] c0 = product.PilotCheckCounts;
+            int[] gd0 = product.PilotGuardCounts;
+            int moves0 = MoveOrderCounter.Count;
+            Vector3 twiceFrom = a.Position;
+            ForcedDice.Queue(1);
+            AimInjector.ConfirmOnce = true;
+            yield return Frames(4);
+            twice["afterFirst"] = new JObject { ["rolled"] = product.PilotCheckCounts[0] - c0[0], ["message"] = product.PlayerMessage, ["aimActive"] = product.AimActive };
+            // The mouse button is up again; Ctrl is still down: a second click.
+            AimInjector.ConfirmOnce = true;
+            yield return Frames(6);
+            twice["afterSecond"] = new JObject { ["rolled"] = product.PilotCheckCounts[0] - c0[0], ["message"] = product.PlayerMessage, ["aimActive"] = product.AimActive };
+            yield return ReleaseAim();
+            yield return Seconds(0.5f);
+            twice["droppedDice"] = ForcedDice.DropQueued();
+            twice["movedMetres"] = (a.Position - twiceFrom).To2D().magnitude;
+            twice["moveOrders"] = MoveOrderCounter.Count - moves0;
+            twice["nativeRefused"] = product.PilotGuardCounts[0] - gd0[0];
+            Check("review Ctrl: after a failed roll (a 1) a second click under the same press of Ctrl makes no second roll, no game command and no new aim, and the failure stays on screen",
+                ((string)twice["label"] ?? "").Contains("Fly check DC") && (int)twice["afterFirst"]["rolled"] == 1 && (int)twice["afterSecond"]["rolled"] == 1 && (bool)twice["afterSecond"]["aimActive"] == false
+                    && (float)twice["movedMetres"] < 0.01f && (int)twice["moveOrders"] == 0 && (int)twice["nativeRefused"] == 0
+                    && ((string)twice["afterSecond"]["message"] ?? "").Contains("d20 1 "), twice);
+
+            // Page Up confirmed after the Fly modifier fell.
+            var stale = new JObject();
+            record["staleKey"] = stale;
+            SetRemainingMetres(a, turn, 12f);
+            yield return Seconds(0.2f);
+            int[] k0 = product.PilotCheckCounts;
+            int[] kg0 = product.PilotGuardCounts;
+            CommandOutcome preview = Outcome(a, "ascend", stale, "preview");
+            // The modifier falls (test setup: a -2 Dexterity modifier; armour cannot be changed in combat), and is restored.
+            Kingmaker.EntitySystem.Stats.ModifiableValue.Modifier dexPenalty = a.Stats.Dexterity.AddModifier(-2, null, Kingmaker.Enums.ModifierDescriptor.UntypedStackable);
+            yield return Seconds(0.3f);
+            stale["modifierNow"] = product.FlyModifierTotal(a);
+            CommandOutcome confirmAfter = Outcome(a, "ascend", stale, "confirmAfterChange");
+            stale["rolled"] = product.PilotCheckCounts[0] - k0[0];
+            stale["droppedDice"] = ForcedDice.DropQueued();
+            stale["staleRefused"] = product.PilotGuardCounts[2] - kg0[2];
+            a.Stats.Dexterity.RemoveModifier(dexPenalty);
+            yield return Seconds(0.3f);
+            Check("review key: a climb previewed at Fly +2 and confirmed after the modifier fell (a Dexterity penalty) is shown again with the new chance, not rolled",
+                preview != null && !preview.Accepted && (preview.Refusal ?? "").Contains("twice the rise") && (preview.Refusal ?? "").Contains("steep climbs are blocked")
+                    && confirmAfter != null && !confirmAfter.Accepted && (confirmAfter.Refusal ?? "").Contains("changed since the last press") && (int)stale["rolled"] == 0 && (int)stale["staleRefused"] == 1
+                    && (int?)stale["modifierNow"] < 2, stale);
+
+            // The panel: a planned climb confirmed after its risk changed is refused once, then rolled; a plan does not
+            // survive the turn.
+            product.DiagnosticPanel = true;
+            Select(a);
+            yield return Seconds(0.7f);
+            var panel = new JObject();
+            record["panel"] = panel;
+            SetRemainingMetres(a, turn, 12f);
+            float panelFrom = product.OwnedAltitude(a) ?? 0f;
+            panel["pressHigher"] = product.PanelPress("higher");
+            yield return Seconds(0.5f);
+            panel["linesPlanned"] = new JArray(product.PanelLines.Cast<object>().ToArray());
+            Kingmaker.EntitySystem.Stats.ModifiableValue.Modifier panelPenalty = a.Stats.Dexterity.AddModifier(-2, null, Kingmaker.Enums.ModifierDescriptor.UntypedStackable);
+            yield return Seconds(0.2f);
+            int[] p0 = product.PilotCheckCounts;
+            float panelRem = turn.GetRemainingTime() * speed;
+            panel["confirm1"] = product.PanelPress("confirm");
+            yield return Seconds(0.5f);
+            panel["afterConfirm1"] = new JObject { ["height"] = product.OwnedAltitude(a), ["rolled"] = product.PilotCheckCounts[0] - p0[0], ["message"] = product.PlayerMessage };
+            ForcedDice.Queue(20);
+            panel["confirm2"] = product.PanelPress("confirm");
+            yield return Seconds(0.7f);
+            panel["afterConfirm2"] = new JObject { ["height"] = product.OwnedAltitude(a), ["rolled"] = product.PilotCheckCounts[0] - p0[0], ["spentMetres"] = panelRem - turn.GetRemainingTime() * speed, ["message"] = product.PlayerMessage };
+            a.Stats.Dexterity.RemoveModifier(panelPenalty);
+            Check("review panel: a climb planned on the panel and confirmed after its Fly modifier fell is refused once with the new risk shown, then the next confirmation rolls it (a 20) and climbs 1 m for 2 m",
+                (bool)panel["pressHigher"] && (int)panel["afterConfirm1"]["rolled"] == 0 && Math.Abs(((float?)panel["afterConfirm1"]["height"] ?? -1f) - panelFrom) < 0.001f
+                    && ((string)panel["afterConfirm1"]["message"] ?? "").Contains("not the one shown")
+                    && (int)panel["afterConfirm2"]["rolled"] == 1 && ((float?)panel["afterConfirm2"]["height"] ?? 0f) - panelFrom > 0.9f && Math.Abs((float)panel["afterConfirm2"]["spentMetres"] - 2f) < 0.02f, panel);
+            // A plan left pending at the turn's end does not carry into the flyer's next turn.
+            panel["pressHigherAgain"] = product.PanelPress("higher");
+            yield return Seconds(0.3f);
+            panel["plannedBeforeEnd"] = product.PanelPlannedAltitude;
+            ForcedDice.Always = 20;
+            yield return EndTurn(turn);
+
+            // 10. B's turn: its own readout line and check.
+            TurnController bTurn = null;
+            yield return FlyerTurn(b, turn, t => bTurn = t);
+            var bCase = new JObject { ["found"] = bTurn != null && bTurn.Unit == b };
+            record["b"] = bCase;
+            if (bTurn != null && bTurn.Unit == b)
+            {
+                yield return Seconds(0.7f);
+                bCase["readout"] = new JArray(product.ReadoutLines().Cast<object>().ToArray());
+                int[] bc0 = product.PilotCheckCounts;
+                bool aAloft = product.OwnedAltitude(a).HasValue;
+                ForcedDice.Always = null;
+                ForcedDice.Queue(20);
+                yield return EndTurn(bTurn);
+                yield return Seconds(0.7f);
+                bCase["sustainChecks"] = product.PilotCheckCounts[3] - bc0[3];
+                bCase["lastCheck"] = product.PilotLastCheck;
+                bCase["bAloft"] = product.OwnedAltitude(b).HasValue;
+                bCase["aStillAloft"] = aAloft && product.OwnedAltitude(a).HasValue;
+            }
+
+            Check("review two flyers: on B's turn the readout names B's own risk; B's stationary turn ends with B's own hover check (a 20: aloft) and A is untouched",
+                (bool)bCase["found"] && bCase["readout"] is JArray br && br.Any(l => ((string)l).StartsWith(b.CharacterName + " · Hover · DC 15"))
+                    && (int?)bCase["sustainChecks"] == 1 && ((string)bCase["lastCheck"] ?? "").StartsWith(b.CharacterName + ":") && (bool?)bCase["bAloft"] == true && (bool?)bCase["aStillAloft"] == true, bCase);
+
+            ForcedDice.Always = 20;
+            TurnController a2 = null;
+            yield return FlyerTurn(a, bTurn ?? turn, t => a2 = t);
+            ForcedDice.Always = null;
+            if (a2 == null || a2.Unit != a)
+            {
+                Check("review panel turn: a climb planned on the panel and left pending at the turn's end does not carry into the flyer's next turn", false, panel);
+                yield break;
+            }
+
+            Select(a);
+            yield return Seconds(1f);
+            panel["plannedInNextTurn"] = product.PanelPlannedAltitude;
+            product.DiagnosticPanel = false;
+            Check("review panel turn: a climb planned on the panel and left pending at the turn's end does not carry into the flyer's next turn (nothing to confirm there at the same height)",
+                (bool)panel["pressHigherAgain"] && panel["plannedBeforeEnd"].Type != JTokenType.Null && panel["plannedInNextTurn"].Type == JTokenType.Null, panel);
+
+            // A five-foot step in the turn's own step mode, first in a fresh turn (the game allows a step only before other
+            // movement, and no other movement after it).
+            var step = new JObject();
+            record["fiveFootStep"] = step;
+            FieldInfo limit = typeof(TurnController).GetField("m_MovementLimit", BindingFlags.Instance | BindingFlags.NonPublic);
+            object limitBefore = limit?.GetValue(a2);
+            step["limitFieldFound"] = limit != null;
+            if (limit != null) limit.SetValue(a2, Enum.ToObject(limit.FieldType, 1));
+            step["enabledFiveFootStep"] = a2.EnabledFiveFootStep;
+            int[] s0 = product.PilotGuardCounts;
+            Vector3 stepFrom = a.Position;
+            float[] travelBeforeStep = product.TravelOf(a);
+            a.Commands.Run(new UnitMoveTo(Node(GroundOf(a) + forward * 1.2f), 0.3f));
+            for (float w = 0f; w < 3f && (w < 0.3f || (a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving)); w += 0.1f) yield return Seconds(0.1f);
+            yield return Seconds(0.3f);
+            if (limit != null && limitBefore != null) limit.SetValue(a2, limitBefore);
+            float[] travelAfterStep = product.TravelOf(a);
+            step["travelBefore"] = travelBeforeStep?[0];
+            // After the step: a flight order is refused before the click (the game would not walk it).
+            var afterStep = new JObject();
+            SetRemainingMetres(a, a2, 12f);
+            yield return Seconds(0.2f);
+            yield return AimTo(a, Node(GroundOf(a) + forward * 3f), 0f, afterStep, "probe");
+            step["orderAfterStepLabel"] = product.AimLabel;
+            step["orderAfterStepAllowed"] = product.AimAllowed;
+            yield return ReleaseAim();
+            yield return Frames(4);
+            step["allowed"] = product.PilotGuardCounts[1] - s0[1];
+            step["refused"] = product.PilotGuardCounts[0] - s0[0];
+            step["movedMetres"] = (a.Position - stepFrom).To2D().magnitude;
+            step["travelMetres"] = travelAfterStep?[0];
+            step["sustain"] = product.SustainOf(a);
+            Check("review step: a move in the turn's five-foot step mode goes through under the pilot and counts as flight (the turn's end then needs slow flight, not hover), and a flight order after it is refused before the click",
+                (bool)step["enabledFiveFootStep"] && (int)step["allowed"] >= 1 && (int)step["refused"] == 0 && (float)step["movedMetres"] > 0.5f
+                    && travelAfterStep != null && travelBeforeStep != null && travelBeforeStep[0] < 0.001f && Math.Abs(travelAfterStep[0] - travelBeforeStep[0] - (float)step["movedMetres"]) < 0.05f && (string)step["sustain"] == "Slow flight"
+                    && (bool?)step["orderAfterStepAllowed"] == false && ((string)step["orderAfterStepLabel"] ?? "").Contains("after a five-foot step"), step);
+
+            // 11. An automatic end after the last action.
+            var auto = new JObject();
+            record["autoEnd"] = auto;
+            int[] ae0 = product.PilotCheckCounts;
+            ForcedDice.Queue(20);
+            var cooldown = a.CombatState.Cooldown;
+            cooldown.StandardAction = 6f;
+            cooldown.SwiftAction = 6f;
+            cooldown.MoveAction = 6f;
+            a2.ActionsStates.UpdateMoveDistance();
+            float waited = 0f;
+            for (; waited < 8f && ReferenceEquals(CurrentTurn, a2) && a2.Status != TurnController.TurnStatus.Ended; waited += 0.1f) yield return Seconds(0.1f);
+            yield return Seconds(0.7f);
+            auto["endedBySelf"] = a2.Status == TurnController.TurnStatus.Ended;
+            auto["waitedSeconds"] = waited;
+            auto["sustainChecks"] = product.PilotCheckCounts[3] - ae0[3];
+            auto["lastCheck"] = product.PilotLastCheck;
+            auto["message"] = product.PlayerMessage;
+            TurnController afterAuto = CurrentTurn;
+            for (float w = 0f; w < 5f && (afterAuto == null || ReferenceEquals(afterAuto, a2)); w += 0.1f)
+            {
+                yield return Seconds(0.1f);
+                afterAuto = CurrentTurn;
+            }
+
+            auto["nextActor"] = afterAuto?.Unit?.CharacterName;
+            auto["nextActorRemainingSeconds"] = afterAuto?.GetRemainingTime();
+            Check("review auto end: after A spent its last action the game ended its turn by itself; the end-of-turn check was settled (a 20: still aloft, shown), and the next actor's turn has its own full budget",
+                (bool)auto["endedBySelf"] && (int)auto["sustainChecks"] == 1 && ((string)auto["lastCheck"] ?? "").Contains("still aloft") && product.OwnedAltitude(a).HasValue
+                    && afterAuto != null && !ReferenceEquals(afterAuto, a2) && (afterAuto.GetRemainingTime() >= 5.9f || afterAuto.Unit != a), auto);
+
+            // 12. A turn ending while a Ctrl aim is shown, with a failed hover check.
+            ForcedDice.Always = 20;
+            TurnController a3 = null;
+            yield return FlyerTurn(a, afterAuto, t => a3 = t);
+            ForcedDice.Always = null;
+            var preview2 = new JObject();
+            record["endWithPreview"] = preview2;
+            if (a3 != null && a3.Unit == a)
+            {
+                Select(a);
+                yield return Seconds(1f);
+                yield return AimTo(a, Node(GroundOf(a) + forward * 3f), 0f, preview2, "probe");
+                preview2["aimActive"] = product.AimActive;
+                preview2["labelProjection"] = product.AimLabel;
+                int[] l0 = product.PilotCheckCounts;
+                ForcedDice.Queue(1);
+                yield return EndTurn(a3);
+                for (float w = 0f; w < 8f && (product.OwnedAltitude(a).HasValue || product.PendingReleaseCount > 0); w += 0.1f) yield return Seconds(0.1f);
+                yield return ReleaseAim();
+                yield return Seconds(0.3f);
+                preview2["landings"] = product.PilotCheckCounts[4] - l0[4];
+                preview2["message"] = product.PlayerMessage;
+                preview2["readout"] = new JArray(product.ReadoutLines().Cast<object>().ToArray());
+            }
+
+            Check("review end with preview: a turn ended while a Ctrl aim was shown (its label projecting the turn's end) and a failed hover check (a 1) lands the flyer, and the roll stays readable over the release's own message",
+                a3 != null && (bool?)preview2["aimActive"] == true && ((string)preview2["labelProjection"] ?? "").Contains("after this order, turn end:") && (int?)preview2["landings"] == 1
+                    && !product.OwnedAltitude(a).HasValue && ((string)preview2["message"] ?? "").Contains("d20 1 ") && ((string)preview2["message"] ?? "").Contains("lands"), preview2);
+
+            // 13. B's Wings lost inside the end of its turn.
+            var loss = new JObject();
+            record["sourceLossAtEnd"] = loss;
+            ForcedDice.Always = 20;
+            TurnController b2 = null;
+            yield return FlyerTurn(b, a3, t => b2 = t);
+            ForcedDice.Always = null;
+            loss["found"] = b2 != null && b2.Unit == b;
+            if (b2 != null && b2.Unit == b)
+            {
+                yield return Seconds(0.5f);
+                SourceLossAtEnd.Target = b;
+                MethodInfo end = typeof(TurnController).GetMethod("End", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
+                harmony.Patch(end, null, new Harmony12.HarmonyMethod(typeof(SourceLossAtEnd).GetMethod(nameof(SourceLossAtEnd.Postfix), BindingFlags.Static | BindingFlags.NonPublic)));
+                int[] sl0 = product.PilotCheckCounts;
+                string messageBefore = product.PilotLastCheck;
+                yield return EndTurn(b2);
+                for (float w = 0f; w < 8f && (product.OwnedAltitude(b).HasValue || product.PendingReleaseCount > 0); w += 0.1f) yield return Seconds(0.1f);
+                yield return Seconds(0.5f);
+                harmony.Unpatch(end, Harmony12.HarmonyPatchType.Postfix, harmony.Id);
+                loss["wingsRemovedInEnd"] = SourceLossAtEnd.Removed;
+                loss["sustainChecks"] = product.PilotCheckCounts[3] - sl0[3];
+                loss["rolled"] = product.PilotCheckCounts[0] - sl0[0];
+                loss["landings"] = product.PilotCheckCounts[4] - sl0[4];
+                loss["lastCheckUnchanged"] = product.PilotLastCheck == messageBefore;
+                loss["bAloft"] = product.OwnedAltitude(b).HasValue;
+            }
+
+            Check("review source loss: B's Wings ended inside the end of its turn (stationary, so a hover check was due): no roll, no controlled landing, no pilot message; B came down by the source-lost release",
+                (bool)loss["found"] && (bool?)loss["wingsRemovedInEnd"] == true && (int?)loss["sustainChecks"] == 0 && (int?)loss["rolled"] == 0 && (int?)loss["landings"] == 0
+                    && (bool?)loss["lastCheckUnchanged"] == true && (bool?)loss["bAloft"] == false, loss);
+
+            record["forcedDice"] = new JArray(ForcedDice.Record.Cast<object>().ToArray());
+            record["naturalRolls"] = ForcedDice.Natural;
+        }
+
+        /// <summary>
+        /// Searches the area around the flyer for a destination whose previewed route has a turn inside it (a natural
+        /// obstacle on the navmesh), recording every probe; calls back with the first one found.
+        /// </summary>
+        private IEnumerator FindObstacleRoute(UnitEntityData a, TurnController turn, Vector3 forward, Vector3 right, JObject into, Action<Vector3> found)
+        {
+            SetRemainingMetres(a, turn, 12f);
+            var tried = new JArray();
+            into["tried"] = tried;
+            into["found"] = false;
+            for (int i = 0; i < 16; i++)
+            {
+                float angle = i * 22.5f * Mathf.Deg2Rad;
+                Vector3 dir = forward * Mathf.Cos(angle) + right * Mathf.Sin(angle);
+                foreach (float radius in new[] { 7f, 5f })
+                {
+                    Vector3 point = Node(GroundOf(a) + dir * radius);
+                    var probe = new JObject();
+                    yield return AimTo(a, point, 0f, probe, "probe");
+                    int[] vertices = product.AimPilotBendVertices;
+                    float? route = product.AimRouteMetres;
+                    bool allowed = product.AimAllowed;
+                    tried.Add(new JObject { ["angle"] = i * 22.5f, ["radius"] = radius, ["routeMetres"] = route, ["vertices"] = vertices == null ? null : new JArray(vertices.Cast<object>().ToArray()), ["allowed"] = allowed });
+                    yield return ReleaseAim();
+                    yield return Frames(4);
+                    if (allowed && vertices != null && vertices.Any(v => v > 0) && route.HasValue && route.Value > 2.5f)
+                    {
+                        into["found"] = true;
+                        into["point"] = new JArray(point.x, point.y, point.z);
+                        into["vertices"] = new JArray(vertices.Cast<object>().ToArray());
+                        into["firstInterior"] = vertices.First(v => v > 0);
+                        found(point);
+                        yield break;
+                    }
+                }
+            }
+        }
+
+        /// <summary>Test instrumentation: removes the target's Wings buffs inside TurnController.End (its postfix), once.</summary>
+        private static class SourceLossAtEnd
+        {
+            public static UnitEntityData Target;
+            public static bool Removed;
+
+            internal static void Postfix(TurnController __instance)
+            {
+                if (Removed || Target == null || __instance?.Unit != Target) return;
+                foreach (Kingmaker.UnitLogic.Buffs.Buff buff in Target.Descriptor.Buffs.Enumerable.ToList())
+                {
+                    if (buff.Blueprint.name.StartsWith("BuffWings", StringComparison.Ordinal)) buff.Remove();
+                }
+
+                foreach (ActivatableAbility ability in Target.ActivatableAbilities.Enumerable.Where(x => x.IsOn && x.Blueprint.name.Contains("Wings")).ToList()) ability.IsOn = false;
+                Removed = true;
+            }
+        }
+    }
+}

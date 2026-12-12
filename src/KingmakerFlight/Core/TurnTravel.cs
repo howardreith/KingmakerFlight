@@ -31,11 +31,17 @@ namespace KingmakerFlight.Core
         /// <summary>The comparison's own rounding (metres) at exactly half speed.</summary>
         public const float BoundaryRounding = 0.0001f;
 
-        public static SustainKind Classify(bool aloft, float airborneMetres, float normalMoveMetres, bool automaticHover)
+        /// <summary>
+        /// The outcome for a turn's actual flight. With the normal move unknown (<paramref name="normalMoveMetres"/> null:
+        /// the game's speed could not be read) any flight short of none is slow flight, DC 10: the threshold is never taken
+        /// as zero, which would make every flight routine (owner review of S07).
+        /// </summary>
+        public static SustainKind Classify(bool aloft, float airborneMetres, float? normalMoveMetres, bool automaticHover)
         {
             if (!aloft) return SustainKind.None;
             if (airborneMetres <= ZeroMetres) return automaticHover ? SustainKind.HoverExempt : SustainKind.Hover;
-            return airborneMetres <= normalMoveMetres / 2f + BoundaryRounding ? SustainKind.SlowFlight : SustainKind.Routine;
+            if (!normalMoveMetres.HasValue) return SustainKind.SlowFlight;
+            return airborneMetres <= normalMoveMetres.Value / 2f + BoundaryRounding ? SustainKind.SlowFlight : SustainKind.Routine;
         }
 
         public static int? Dc(SustainKind kind) => kind == SustainKind.Hover ? FlyRules.HoverDc : kind == SustainKind.SlowFlight ? FlyRules.SlowFlightDc : (int?)null;
@@ -63,21 +69,25 @@ namespace KingmakerFlight.Core
     {
         private readonly HashSet<string> failed = new HashSet<string>(StringComparer.Ordinal);
 
-        public TurnTravel(string unitId, object turnIdentity, float normalMoveMetres)
+        public TurnTravel(string unitId, object turnIdentity, float? normalMoveMetres)
         {
             UnitId = unitId;
             Turn = turnIdentity;
-            NormalMoveMetres = Math.Max(0f, normalMoveMetres);
+            NormalMoveMetres = normalMoveMetres.HasValue && normalMoveMetres.Value > 0f ? normalMoveMetres : null;
         }
 
         public string UnitId { get; }
 
-        public object Turn { get; }
+        /// <summary>The turn this record belongs to (rebound when the game replaces the same turn's object: <see cref="TravelBook.Rebind"/>).</summary>
+        public object Turn { get; internal set; }
 
-        /// <summary>One normal move, sampled once when the turn was first seen: a speed change later in the turn does not move the threshold.</summary>
-        public float NormalMoveMetres { get; }
+        /// <summary>
+        /// One normal move, sampled once when the turn was first seen (a speed change later in the turn does not move the
+        /// threshold), or null when it could not be read: unknown, never zero.
+        /// </summary>
+        public float? NormalMoveMetres { get; }
 
-        public float HalfSpeedMetres => NormalMoveMetres / 2f;
+        public float? HalfSpeedMetres => NormalMoveMetres / 2f;
 
         /// <summary>The voluntary horizontal distance flown this turn while airborne, in metres.</summary>
         public float AirborneMetres { get; private set; }
@@ -153,13 +163,24 @@ namespace KingmakerFlight.Core
         private readonly Dictionary<string, TurnTravel> records = new Dictionary<string, TurnTravel>(StringComparer.Ordinal);
 
         /// <summary>The record for this unit and turn, made (with the threshold sampled now) when the turn is new.</summary>
-        public TurnTravel For(string unitId, object turnIdentity, Func<float> normalMoveMetres)
+        public TurnTravel For(string unitId, object turnIdentity, Func<float?> normalMoveMetres)
         {
             if (unitId == null || turnIdentity == null) return null;
             if (records.TryGetValue(unitId, out TurnTravel existing) && ReferenceEquals(existing.Turn, turnIdentity)) return existing;
-            var made = new TurnTravel(unitId, turnIdentity, normalMoveMetres == null ? 0f : normalMoveMetres());
+            var made = new TurnTravel(unitId, turnIdentity, normalMoveMetres?.Invoke());
             records[unitId] = made;
             return made;
+        }
+
+        /// <summary>
+        /// The game replaced the object of the same turn (not a new turn): the unit's record moves to the new object, with its
+        /// travel, heading, bend and failed maneuvers (owner review of S07). Returns the record, or null when there is none.
+        /// </summary>
+        public TurnTravel Rebind(string unitId, object newTurnIdentity)
+        {
+            if (unitId == null || newTurnIdentity == null || !records.TryGetValue(unitId, out TurnTravel existing)) return null;
+            existing.Turn = newTurnIdentity;
+            return existing;
         }
 
         /// <summary>The record for this unit's current turn if it exists (never made here).</summary>
