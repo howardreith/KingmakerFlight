@@ -15,7 +15,9 @@ check and reproduce the findings. §6 lists every change.
 Evidence status: **sufficient to choose the design direction (interiors need a per-part limit that Flight owns; live
 collision is a local-obstacle layer); partial for the dormant lighting-setup surfaces as seeds (box-based coverage, exact
 surfaces untested), the capsule detector's accuracy, the re-basing guard and the size of the authoring job. The
-revision-2 and revision-3 harness checks have run natively and passed (S″, P″)** (§5–6).
+revision-2 and revision-3 harness checks have run natively and passed (S″, P″)** (§5–6). The independent review's
+last pass still rates corrections 2, 3 and 5 partial, on validator hardening against export faults and edited
+evidence; none of its open findings occurs in the original runs or changes a published number from them (§6, Review).
 
 Game: Pathfinder: Kingmaker 2.1.7b in the lab's isolated copy, `Assembly-CSharp.dll` `3b6450ff…5afb` (MVID
 `07fa1e4d…`), matching `references/game-identity.json`; loader UMM 0.33.0.0 runtime / 0.31.1 compile pin, Harmony12
@@ -754,6 +756,21 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
   timeline. It classed every finding that changes a number as needing damage to two or more records, except the 1 mm
   near-duplicate row, which no rule on the stored, rounded coordinates can tell from a real neighbouring sample (left
   open; see §6 Untested). The others are closed as listed in revision 3 item 7.
+- A sixth re-confirmation on `c68cfd8` ([`codex-review-r3-final6.md`](../evidence/r01/codex-review-r3-final6.md))
+  found all six runs reproduced, both self-tests at 100/100, all 28 files identical, and every fifth-pass input
+  refused, and still judged corrections 2, 3 and 5 partial. **Open, not fixed in this revision:**
+  - (2) a probe-B height kept while its hit and overhead height are null (edited in both point copies and the
+    timeline), and a placement jump that contradicts its surface minus floor (both point copies);
+  - (3) the 1 mm near-duplicate grid row, which Codex shows could be detected from the recorded bin size (both samples
+    over 52 mm from any bin face); a dropped collider-name index with its hit kept; a bin count changed in the survey
+    file only;
+  - (5) a duplicated or swapped still check, or a deleted survey still check, refusing valid numbers (suppression,
+    no changed value);
+  - (low) a null element in the runtime points array or a truncated timeline line crashing the validator; a deleted
+    null key in a timeline event passing.
+
+  Codex notes that each would take an export fault or edits of the evidence; none appears in the original runs, which
+  reproduce every published number.
 
 **Lab state.** After each run the Flight lock and the neutral reservation were released, copy Mods were empty and loader
 settings restored. Other worktrees and sprint branches are untouched.
