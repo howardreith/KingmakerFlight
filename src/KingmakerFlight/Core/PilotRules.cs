@@ -299,6 +299,9 @@ namespace KingmakerFlight.Core
             if (route == null || route.Count < 2) return new BendPlan(bends, priorLive ? prior : null, metresSincePrior, reached);
             List<int> kept = Simplify(route);
             if (kept.Count < 2) return new BendPlan(bends, priorLive ? prior : null, metresSincePrior, reached);
+            // An earlier bend beyond 5 ft (the flyer moved on by other means since, an attack's approach for one) is
+            // complete: what its turning made and was not paid or checked is settled as this order begins.
+            if (heading && prior != null && !priorLive) Settle(prior, route, kept, bends, reached);
             var turns = new List<Turn>();
             if (priorLive) turns.Add(new Turn { Along = -Math.Max(0f, metresSincePrior), Signed = prior.SignedDegrees, Raw = prior.LastTurnDegrees, Vertex = -1, Prior = true });
             if (heading)

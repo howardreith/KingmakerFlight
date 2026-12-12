@@ -165,5 +165,15 @@ namespace KingmakerFlight.Tests
             // check); ordered on its own, the first part is a 70-degree sharp turn (DC 15), and the second needs nothing more.
             Assert.True(whole.CheckDc == null && costA.CheckDc == 15 && b.CheckDc == null, "checks per order's own course");
         }
+
+        public static void AnUnpaidCornerIsSettledAlsoAfterTheFlyerMovedOnMoreThanFiveFeet()
+        {
+            var unpaid = new PriorBend(50f, 0f, null);
+            ManeuverCost next = ManeuverCost.Of(3f, 2f, 2f, PilotRules.Plan(new[] { P(0, 0), P(0, 3) }, 0f, 1f, unpaid, 3f));
+            Assert.Near(1.524f, next.TurnFeeMetres, "the 50-degree corner made is charged, though the flyer is 3 m past it");
+            Assert.Equal(15, next.CheckDc ?? 0, "and its DC 15 required");
+            ManeuverCost paid = ManeuverCost.Of(3f, 2f, 2f, PilotRules.Plan(new[] { P(0, 0), P(0, 3) }, 0f, 1f, new PriorBend(50f, 1.524f, 15), 3f));
+            Assert.True(paid.TurnFeeMetres == 0f && paid.CheckDc == null, "a corner already paid and checked is not charged again");
+        }
     }
 }
