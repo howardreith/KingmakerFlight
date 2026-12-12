@@ -140,82 +140,69 @@ namespace KingmakerFlight.RuntimeHarness
                     && travelAfterClicks != null && travelAfterClicks[0] < 0.001f && travelAfterClicks[2] == 0f && (string)invalid["sustain"] == "Hover"
                     && ((string)invalid["message"] ?? "").Contains("Nothing was moved or spent"), invalid);
 
-            // 4. A natural obstacle route: searched for around the flyer.
+            // A natural obstacle route: searched for around the flyer, flown in full; then another, stopped before its turn.
             var obstacle = new JObject();
             record["obstacle"] = obstacle;
-            SetRemainingMetres(a, turn, 12f);
-            Vector3 found = Vector3.zero;
-            int interior = -1;
-            var tried = new JArray();
-            obstacle["tried"] = tried;
-            for (int i = 0; i < 16 && interior < 0; i++)
+            var search1 = new JObject();
+            obstacle["search1"] = search1;
+            Vector3? found = null;
+            yield return FindObstacleRoute(a, turn, forward, right, search1, p => found = p);
+            if (found.HasValue)
             {
-                float angle = i * 22.5f * Mathf.Deg2Rad;
-                Vector3 dir = forward * Mathf.Cos(angle) + right * Mathf.Sin(angle);
-                foreach (float radius in new[] { 7f, 5f })
-                {
-                    Vector3 point = Node(GroundOf(a) + dir * radius);
-                    var probe = new JObject();
-                    yield return AimTo(a, point, 0f, probe, "probe");
-                    int[] vertices = product.AimPilotBendVertices;
-                    var entry = new JObject { ["angle"] = i * 22.5f, ["radius"] = radius, ["routeMetres"] = product.AimRouteMetres, ["vertices"] = vertices == null ? null : new JArray(vertices.Cast<object>().ToArray()), ["allowed"] = product.AimAllowed };
-                    tried.Add(entry);
-                    yield return ReleaseAim();
-                    yield return Frames(4);
-                    float? routeSeen = (float?)entry["routeMetres"];
-                    if (vertices != null && vertices.Any(v => v > 0) && routeSeen.HasValue && routeSeen.Value > 2.5f)
-                    {
-                        found = point;
-                        interior = vertices.First(v => v > 0);
-                        break;
-                    }
-                }
+                ForcedDice.Always = 20;
+                var full = new JObject { ["name"] = "obstacleFull" };
+                int charges1 = product.BendCharges;
+                yield return PilotOrder(a, turn, found.Value, 0f, full);
+                full["bendChargesMade"] = product.BendCharges - charges1;
+                full["vertices"] = search1["vertices"];
+                obstacle["full"] = full;
+                ForcedDice.Always = null;
+                Check("review obstacle: the natural obstacle route flown in full charges its turns as they are reached, within its displayed total",
+                    (int?)full["committed"] == 1 && (bool?)full["atPoint"] == true && (int)full["bendChargesMade"] >= 1 && full["pilot"] is JArray fp && (float)fp[3] > 0f
+                        && (float)full["spentMetres"] <= (float)full["displayedTotalMetres"] + 0.1f && (float)full["spentMetres"] >= (float)full["displayedTotalMetres"] - 0.3f, obstacle);
+            }
+            else
+            {
+                Check("review obstacle: the natural obstacle route flown in full charges its turns as they are reached", false, obstacle);
             }
 
-            obstacle["found"] = interior > 0;
-            if (interior > 0)
+            var search2 = new JObject();
+            obstacle["search2"] = search2;
+            Vector3? stopAt = null;
+            yield return FindObstacleRoute(a, turn, forward, right, search2, p => stopAt = p);
+            if (stopAt.HasValue)
             {
-                // Stop before the first interior turn.
                 ForcedDice.Always = 20;
+                int firstInterior = (int)search2["firstInterior"];
                 int charges0 = product.BendCharges;
                 float[] prior0 = product.TravelPriorOf(a);
                 SetRemainingMetres(a, turn, 12f);
                 yield return Seconds(0.2f);
                 var stopOrder = new JObject();
-                yield return AimTo(a, found, 0f, stopOrder, "probe");
+                yield return AimTo(a, stopAt.Value, 0f, stopOrder, "probe");
                 stopOrder["label"] = product.AimLabel;
+                int[] vertices = product.AimPilotBendVertices;
+                stopOrder["vertices"] = vertices == null ? null : new JArray(vertices.Cast<object>().ToArray());
+                int startCharges = vertices == null ? 0 : vertices.Count(v => v == 0);
                 float remStop = turn.GetRemainingTime() * speed;
-                float[] travelStop0 = product.TravelOf(a);
                 Vector3 stopFrom = a.Position;
-                yield return CommitAim(a, found, 0f, stopOrder);
+                yield return CommitAim(a, stopAt.Value, 0f, stopOrder);
                 for (float w = 0f; w < 3f && (a.Position - stopFrom).To2D().magnitude < 0.3f; w += 0.02f) yield return null;
                 a.Commands.InterruptAll();
                 yield return Seconds(0.8f);
-                float[] travelStop1 = product.TravelOf(a);
                 stopOrder["movedMetres"] = (a.Position - stopFrom).To2D().magnitude;
                 stopOrder["spentMetres"] = remStop - turn.GetRemainingTime() * speed;
                 stopOrder["bendCharges"] = product.BendCharges - charges0;
+                stopOrder["startCharges"] = startCharges;
+                stopOrder["firstInterior"] = firstInterior;
                 stopOrder["priorBefore"] = prior0 == null ? null : new JArray(prior0.Cast<object>().ToArray());
                 float[] prior1 = product.TravelPriorOf(a);
                 stopOrder["priorAfter"] = prior1 == null ? null : new JArray(prior1.Cast<object>().ToArray());
-                stopOrder["travelAdded"] = travelStop1 != null && travelStop0 != null ? travelStop1[0] - travelStop0[0] : (float?)null;
                 obstacle["stopBeforeBend"] = stopOrder;
-                bool startBendCharged = (int)stopOrder["bendCharges"] > 0 && product.AimPilotBendVertices == null;
-                Check("review obstacle: an order on a natural obstacle route stopped before its first interior turn charges no turn there (only the movement walked, and a bend at its start if it had one), and the bend history is not cleared by the order",
-                    (float)stopOrder["movedMetres"] < 2f && (float)stopOrder["spentMetres"] <= (float)stopOrder["movedMetres"] + 1.524f * (int)stopOrder["bendCharges"] + 0.1f
-                        && ((int)stopOrder["bendCharges"] == 0 || ((string)stopOrder["label"] ?? "").Contains("°"))
-                        && (prior0 == null || prior1 != null), obstacle);
-
-                // The full route.
-                var full = new JObject { ["name"] = "obstacleFull" };
-                int charges1 = product.BendCharges;
-                yield return PilotOrder(a, turn, found, 0f, full);
-                full["bendChargesMade"] = product.BendCharges - charges1;
-                obstacle["full"] = full;
-                Check("review obstacle: the natural obstacle route flown in full charges its turns as they are reached, within its displayed total",
-                    (int?)full["committed"] == 1 && (bool?)full["atPoint"] == true && (int)full["bendChargesMade"] >= 1
-                        && (float)full["spentMetres"] <= (float)full["displayedTotalMetres"] + 0.1f && (float)full["spentMetres"] >= (float)full["displayedTotalMetres"] - 0.3f, obstacle);
                 ForcedDice.Always = null;
+                Check("review obstacle: an order on a natural obstacle route stopped before its first interior turn charges no turn there (only the movement walked, and a bend at its start if it had one), and the bend history is not cleared by the order",
+                    (int)stopOrder["bendCharges"] == startCharges && (float)stopOrder["movedMetres"] >= 0.2f && (float)stopOrder["movedMetres"] < 2.5f
+                        && (float)stopOrder["spentMetres"] <= (float)stopOrder["movedMetres"] + 1.524f * startCharges + 0.1f && (prior0 == null || prior1 != null), obstacle);
             }
             else
             {
@@ -303,8 +290,26 @@ namespace KingmakerFlight.RuntimeHarness
             record["failedDoubleClick"] = twice;
             SetRemainingMetres(a, turn, 12f);
             yield return Seconds(0.2f);
-            Vector3 sharpPoint = Node(GroundOf(a) + right * 3f);
-            yield return AimTo(a, sharpPoint, 0f, twice, "probe");
+            // A destination whose order needs a check that has not failed this turn (the unforced roll may have failed one).
+            Vector3 sharpPoint = Vector3.zero;
+            var candidates = new JArray();
+            twice["candidates"] = candidates;
+            foreach (Vector3 dir in new[] { right, -right, -forward, forward })
+            {
+                Vector3 point = Node(GroundOf(a) + dir * 3f);
+                yield return AimTo(a, point, 0f, twice, "probe");
+                string probeLabel = product.AimLabel ?? "";
+                candidates.Add(probeLabel);
+                if (product.AimAllowed && probeLabel.Contains("Fly check DC"))
+                {
+                    sharpPoint = point;
+                    break;
+                }
+
+                yield return ReleaseAim();
+                yield return Frames(4);
+            }
+
             twice["label"] = product.AimLabel;
             int[] c0 = product.PilotCheckCounts;
             int[] gd0 = product.PilotGuardCounts;
@@ -320,6 +325,7 @@ namespace KingmakerFlight.RuntimeHarness
             twice["afterSecond"] = new JObject { ["rolled"] = product.PilotCheckCounts[0] - c0[0], ["message"] = product.PlayerMessage, ["aimActive"] = product.AimActive };
             yield return ReleaseAim();
             yield return Seconds(0.5f);
+            twice["droppedDice"] = ForcedDice.DropQueued();
             twice["movedMetres"] = (a.Position - twiceFrom).To2D().magnitude;
             twice["moveOrders"] = MoveOrderCounter.Count - moves0;
             twice["nativeRefused"] = product.PilotGuardCounts[0] - gd0[0];
@@ -342,6 +348,7 @@ namespace KingmakerFlight.RuntimeHarness
             stale["modifierNow"] = product.FlyModifierTotal(a);
             CommandOutcome confirmAfter = Outcome(a, "ascend", stale, "confirmAfterChange");
             stale["rolled"] = product.PilotCheckCounts[0] - k0[0];
+            stale["droppedDice"] = ForcedDice.DropQueued();
             stale["staleRefused"] = product.PilotGuardCounts[2] - kg0[2];
             a.Stats.Dexterity.RemoveModifier(dexPenalty);
             yield return Seconds(0.3f);
@@ -349,40 +356,6 @@ namespace KingmakerFlight.RuntimeHarness
                 preview != null && !preview.Accepted && (preview.Refusal ?? "").Contains("twice the rise") && (preview.Refusal ?? "").Contains("steep climbs are blocked")
                     && confirmAfter != null && !confirmAfter.Accepted && (confirmAfter.Refusal ?? "").Contains("changed since the last press") && (int)stale["rolled"] == 0 && (int)stale["staleRefused"] == 1
                     && (int?)stale["modifierNow"] < 2, stale);
-
-            // A five-foot step in the turn's own step mode (last: the game allows no other movement this turn after it).
-            var step = new JObject();
-            record["fiveFootStep"] = step;
-            FieldInfo limit = typeof(TurnController).GetField("m_MovementLimit", BindingFlags.Instance | BindingFlags.NonPublic);
-            object limitBefore = limit?.GetValue(turn);
-            step["limitFieldFound"] = limit != null;
-            if (limit != null) limit.SetValue(turn, Enum.ToObject(limit.FieldType, 1));
-            step["enabledFiveFootStep"] = turn.EnabledFiveFootStep;
-            int[] s0 = product.PilotGuardCounts;
-            Vector3 stepFrom = a.Position;
-            a.Commands.Run(new UnitMoveTo(Node(GroundOf(a) + forward * 1.2f), 0.3f));
-            for (float w = 0f; w < 3f && (w < 0.3f || (a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving)); w += 0.1f) yield return Seconds(0.1f);
-            yield return Seconds(0.3f);
-            if (limit != null && limitBefore != null) limit.SetValue(turn, limitBefore);
-            float[] travelAfterStep = product.TravelOf(a);
-            // After the step: a flight order is refused before the click (the game would not walk it).
-            var afterStep = new JObject();
-            SetRemainingMetres(a, turn, 12f);
-            yield return Seconds(0.2f);
-            yield return AimTo(a, Node(GroundOf(a) + forward * 3f), 0f, afterStep, "probe");
-            step["orderAfterStepLabel"] = product.AimLabel;
-            step["orderAfterStepAllowed"] = product.AimAllowed;
-            yield return ReleaseAim();
-            yield return Frames(4);
-            step["allowed"] = product.PilotGuardCounts[1] - s0[1];
-            step["refused"] = product.PilotGuardCounts[0] - s0[0];
-            step["movedMetres"] = (a.Position - stepFrom).To2D().magnitude;
-            step["travelMetres"] = travelAfterStep?[0];
-            step["sustain"] = product.SustainOf(a);
-            Check("review step: a move in the turn's five-foot step mode goes through under the pilot and counts as flight (the turn's end then needs slow flight, not hover), and a flight order after it is refused before the click",
-                (bool)step["enabledFiveFootStep"] && (int)step["allowed"] >= 1 && (int)step["refused"] == 0 && (float)step["movedMetres"] > 0.5f
-                    && travelAfterStep != null && Math.Abs(travelAfterStep[0] - (float)step["movedMetres"]) < 0.05f && (string)step["sustain"] == "Slow flight"
-                    && (bool?)step["orderAfterStepAllowed"] == false && ((string)step["orderAfterStepLabel"] ?? "").Contains("after a five-foot step"), step);
 
             // The panel: a planned climb confirmed after its risk changed is refused once, then rolled; a plan does not
             // survive the turn.
@@ -460,6 +433,43 @@ namespace KingmakerFlight.RuntimeHarness
             product.DiagnosticPanel = false;
             Check("review panel turn: a climb planned on the panel and left pending at the turn's end does not carry into the flyer's next turn (nothing to confirm there at the same height)",
                 (bool)panel["pressHigherAgain"] && panel["plannedBeforeEnd"].Type != JTokenType.Null && panel["plannedInNextTurn"].Type == JTokenType.Null, panel);
+
+            // A five-foot step in the turn's own step mode, first in a fresh turn (the game allows a step only before other
+            // movement, and no other movement after it).
+            var step = new JObject();
+            record["fiveFootStep"] = step;
+            FieldInfo limit = typeof(TurnController).GetField("m_MovementLimit", BindingFlags.Instance | BindingFlags.NonPublic);
+            object limitBefore = limit?.GetValue(a2);
+            step["limitFieldFound"] = limit != null;
+            if (limit != null) limit.SetValue(a2, Enum.ToObject(limit.FieldType, 1));
+            step["enabledFiveFootStep"] = a2.EnabledFiveFootStep;
+            int[] s0 = product.PilotGuardCounts;
+            Vector3 stepFrom = a.Position;
+            float[] travelBeforeStep = product.TravelOf(a);
+            a.Commands.Run(new UnitMoveTo(Node(GroundOf(a) + forward * 1.2f), 0.3f));
+            for (float w = 0f; w < 3f && (w < 0.3f || (a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving)); w += 0.1f) yield return Seconds(0.1f);
+            yield return Seconds(0.3f);
+            if (limit != null && limitBefore != null) limit.SetValue(a2, limitBefore);
+            float[] travelAfterStep = product.TravelOf(a);
+            step["travelBefore"] = travelBeforeStep?[0];
+            // After the step: a flight order is refused before the click (the game would not walk it).
+            var afterStep = new JObject();
+            SetRemainingMetres(a, a2, 12f);
+            yield return Seconds(0.2f);
+            yield return AimTo(a, Node(GroundOf(a) + forward * 3f), 0f, afterStep, "probe");
+            step["orderAfterStepLabel"] = product.AimLabel;
+            step["orderAfterStepAllowed"] = product.AimAllowed;
+            yield return ReleaseAim();
+            yield return Frames(4);
+            step["allowed"] = product.PilotGuardCounts[1] - s0[1];
+            step["refused"] = product.PilotGuardCounts[0] - s0[0];
+            step["movedMetres"] = (a.Position - stepFrom).To2D().magnitude;
+            step["travelMetres"] = travelAfterStep?[0];
+            step["sustain"] = product.SustainOf(a);
+            Check("review step: a move in the turn's five-foot step mode goes through under the pilot and counts as flight (the turn's end then needs slow flight, not hover), and a flight order after it is refused before the click",
+                (bool)step["enabledFiveFootStep"] && (int)step["allowed"] >= 1 && (int)step["refused"] == 0 && (float)step["movedMetres"] > 0.5f
+                    && travelAfterStep != null && travelBeforeStep != null && travelBeforeStep[0] < 0.001f && Math.Abs(travelAfterStep[0] - travelBeforeStep[0] - (float)step["movedMetres"]) < 0.05f && (string)step["sustain"] == "Slow flight"
+                    && (bool?)step["orderAfterStepAllowed"] == false && ((string)step["orderAfterStepLabel"] ?? "").Contains("after a five-foot step"), step);
 
             // 11. An automatic end after the last action.
             var auto = new JObject();
@@ -555,6 +565,44 @@ namespace KingmakerFlight.RuntimeHarness
 
             record["forcedDice"] = new JArray(ForcedDice.Record.Cast<object>().ToArray());
             record["naturalRolls"] = ForcedDice.Natural;
+        }
+
+        /// <summary>
+        /// Searches the area around the flyer for a destination whose previewed route has a turn inside it (a natural
+        /// obstacle on the navmesh), recording every probe; calls back with the first one found.
+        /// </summary>
+        private IEnumerator FindObstacleRoute(UnitEntityData a, TurnController turn, Vector3 forward, Vector3 right, JObject into, Action<Vector3> found)
+        {
+            SetRemainingMetres(a, turn, 12f);
+            var tried = new JArray();
+            into["tried"] = tried;
+            into["found"] = false;
+            for (int i = 0; i < 16; i++)
+            {
+                float angle = i * 22.5f * Mathf.Deg2Rad;
+                Vector3 dir = forward * Mathf.Cos(angle) + right * Mathf.Sin(angle);
+                foreach (float radius in new[] { 7f, 5f })
+                {
+                    Vector3 point = Node(GroundOf(a) + dir * radius);
+                    var probe = new JObject();
+                    yield return AimTo(a, point, 0f, probe, "probe");
+                    int[] vertices = product.AimPilotBendVertices;
+                    float? route = product.AimRouteMetres;
+                    bool allowed = product.AimAllowed;
+                    tried.Add(new JObject { ["angle"] = i * 22.5f, ["radius"] = radius, ["routeMetres"] = route, ["vertices"] = vertices == null ? null : new JArray(vertices.Cast<object>().ToArray()), ["allowed"] = allowed });
+                    yield return ReleaseAim();
+                    yield return Frames(4);
+                    if (allowed && vertices != null && vertices.Any(v => v > 0) && route.HasValue && route.Value > 2.5f)
+                    {
+                        into["found"] = true;
+                        into["point"] = new JArray(point.x, point.y, point.z);
+                        into["vertices"] = new JArray(vertices.Cast<object>().ToArray());
+                        into["firstInterior"] = vertices.First(v => v > 0);
+                        found(point);
+                        yield break;
+                    }
+                }
+            }
         }
 
         /// <summary>Test instrumentation: removes the target's Wings buffs inside TurnController.End (its postfix), once.</summary>
