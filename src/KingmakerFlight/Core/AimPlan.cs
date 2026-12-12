@@ -285,6 +285,18 @@ namespace KingmakerFlight.Core
         /// <summary>The flyer's Fly modifier the check would be rolled with (null: none needed or none readable).</summary>
         public FlyModifier PilotModifier;
 
+        /// <summary>
+        /// What the end of the turn would need if the order is flown in full (the turn's flight so far plus this route), or
+        /// null when not projected (no pilot, or the order is refused: a refused order shows no hypothetical outcome).
+        /// </summary>
+        public SustainKind? ProjectedSustain;
+
+        /// <summary>The chance of staying aloft at the turn's end after the order (null: no check, or it cannot be made).</summary>
+        public float? ProjectedChance;
+
+        /// <summary>The projected turn end is within the stopping variance of half a move: the actual flight decides.</summary>
+        public bool ProjectionNearThreshold;
+
         /// <summary>The chance the order's one Fly check succeeds, or null when it needs none or it cannot be made.</summary>
         public float? PilotChance => Pilot?.CheckDc != null && PilotModifier != null && PilotModifier.Available
             ? FlyRules.Chance(PilotModifier.Total, Pilot.CheckDc.Value) : (float?)null;
@@ -350,6 +362,11 @@ namespace KingmakerFlight.Core
         /// <summary>The maneuvers a failure would block, as shown. A dispatched order that would block another is not the approved order.</summary>
         public string[] CheckKeys;
 
+        /// <summary>The projected turn end the label showed, and its chance (owner review of candidate 2).</summary>
+        public SustainKind? ShownSustain;
+
+        public float? ShownSustainChance;
+
         /// <summary>
         /// The refusal the label showed when the button went down, or null. A click on a label that said "refused"
         /// (still finding the route, the previous order still running) approves nothing, also if the reason has gone
@@ -365,6 +382,7 @@ namespace KingmakerFlight.Core
             CheckDc = shown.Pilot?.CheckDc, ShownRefusal = shown.Refusal,
             CheckModifier = shown.PilotModifier != null && shown.PilotModifier.Available ? shown.PilotModifier.Total : (int?)null,
             CheckKeys = shown.Pilot?.Reasons.Select(r => r.Key).Distinct().ToArray(),
+            ShownSustain = shown.ProjectedSustain, ShownSustainChance = shown.ProjectedChance,
         };
 
         /// <summary>The result of <see cref="Refusal"/> is a height instruction newer than the click: the order is cancelled, not offered again.</summary>
@@ -397,6 +415,13 @@ namespace KingmakerFlight.Core
             // failure that would now block a maneuver the label did not name, needs a fresh look and click.
             if (dcNow.HasValue && now.PilotModifier != null && now.PilotModifier.Available && (!CheckModifier.HasValue || now.PilotModifier.Total < CheckModifier.Value))
                 return "the Fly check's chance is not the one shown (Fly " + FlyCheckText.Signed(now.PilotModifier.Total) + (CheckModifier.HasValue ? ", shown " + FlyCheckText.Signed(CheckModifier.Value) : "") + "): check it again";
+            // The turn's end the order leads to is part of the decision (owner review of candidate 2): a worse forecast (a
+            // check where none was shown, a harder one, a lower chance) needs a fresh click; a cheaper order with the same
+            // forecast is still the approved one.
+            if (now.ProjectedSustain.HasValue && (!ShownSustain.HasValue || SustainRules.Severity(now.ProjectedSustain.Value) > SustainRules.Severity(ShownSustain.Value)
+                || (SustainRules.Severity(now.ProjectedSustain.Value) == SustainRules.Severity(ShownSustain.Value) && now.ProjectedChance.HasValue
+                    && ShownSustainChance.HasValue && now.ProjectedChance.Value < ShownSustainChance.Value - 0.0001f)))
+                return "the turn's end after this order is not the one shown (now " + SustainRules.Name(now.ProjectedSustain.Value).ToLowerInvariant() + "): check it again";
             if (dcNow.HasValue)
             {
                 string[] shownKeys = CheckKeys;
@@ -797,6 +822,39 @@ namespace KingmakerFlight.Core
             if (check?.Modifier == null) return "the Fly check cannot be made: the Fly modifier could not be read";
             if (!check.Modifier.Available) return "the Fly check cannot be made: " + check.Modifier.Missing + " unavailable";
             return null;
+        }
+
+        /// <summary>
+        /// Adds to <paramref name="quote"/> what the end of the turn would need if the order is flown in full: the turn's
+        /// flight so far (<paramref name="airborneBefore"/>) plus the route. Only for an allowed order under the pilot.
+        /// </summary>
+        public static void Project(ref AimQuote quote, float airborneBefore, float? normalMoveMetres, bool automaticHover, FlyModifier modifier)
+        {
+            quote.ProjectedSustain = null;
+            quote.ProjectedChance = null;
+            quote.ProjectionNearThreshold = false;
+            if (quote.Pilot == null || !quote.Allowed) return;
+            float after = airborneBefore + quote.Pilot.RouteMetres;
+            SustainKind kind = SustainRules.Classify(true, after, normalMoveMetres, automaticHover);
+            quote.ProjectedSustain = kind;
+            int? dc = SustainRules.Dc(kind);
+            quote.ProjectedChance = dc.HasValue && modifier != null && modifier.Available ? FlyRules.Chance(modifier.Total, dc.Value) : (float?)null;
+            quote.ProjectionNearThreshold = normalMoveMetres.HasValue && Math.Abs(after - normalMoveMetres.Value / 2f) <= ProjectionVarianceMetres;
+        }
+
+        /// <summary>Within this of half a move the projection may go either way with the walk's normal stopping variance.</summary>
+        public const float ProjectionVarianceMetres = 0.15f;
+
+        /// <summary>The label's projection line, or null.</summary>
+        public static string ProjectionText(AimQuote quote)
+        {
+            if (!quote.ProjectedSustain.HasValue || !quote.Allowed) return null;
+            SustainKind kind = quote.ProjectedSustain.Value;
+            int? dc = SustainRules.Dc(kind);
+            string text = "after this order, turn end: " + SustainRules.Name(kind) + (dc.HasValue
+                ? " · DC " + dc.Value + " · " + (quote.ProjectedChance.HasValue ? FlyCheckText.Percent(quote.ProjectedChance.Value) + " to stay up · failure lands here" : "the check cannot be made: lands at turn end")
+                : " · no check at turn end");
+            return text + (quote.ProjectionNearThreshold ? " (close to half a move: the actual flight decides)" : "");
         }
 
         private static string PluralKey(string key) => key == "sharp turn" ? "sharp turns" : key == "reversal" ? "reversals" : key == "steep climb" ? "steep climbs" : key;

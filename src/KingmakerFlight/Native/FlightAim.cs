@@ -553,7 +553,7 @@ namespace KingmakerFlight.Native
         // The label: the order's quote and, under the pilot, what the end of the turn would need after it.
         private static string LabelText(AimState state)
         {
-            string projection = FlightPilot.AimProjection(state.Unit, state.Quote);
+            string projection = AimPlan.ProjectionText(state.Quote);
             return AimPlan.Label(state.Quote) + (projection == null ? "" : "\n" + projection);
         }
 
@@ -778,6 +778,14 @@ namespace KingmakerFlight.Native
                 // painted only after the click; if it differs (the flyer or the pointer moved in this very frame), the
                 // order is the new one and is not carried out on a click that never saw it (Commit).
                 aim.Approval = AimApproval.Of(wasShown ? onScreen : aim.Quote);
+                // A risk the player has not seen yet (the route came back within this very frame) approves nothing: the
+                // click needs to be made again on the label that shows it (owner review of candidate 2).
+                if (!wasShown && aim.Quote.Pilot?.CheckDc != null && aim.Approval.HasValue && aim.Approval.Value.ShownRefusal == null)
+                {
+                    AimApproval unseen = aim.Approval.Value;
+                    unseen.ShownRefusal = "the order's Fly check was not shown before the click: check it and click again";
+                    aim.Approval = unseen;
+                }
                 aim.HeightInstructed = false;
                 aim.CtrlReleasedSinceClick = false;
                 if (aim.VerticalOnly || !aim.Quote.Allowed || aim.Route == null)
@@ -1281,11 +1289,14 @@ namespace KingmakerFlight.Native
                 : !state.VerticalOnly && state.Route != null && (state.Unit.Position - state.RouteFrom).To2D().magnitude > 0.1f ? "the character has moved since the route was found; aim again"
                 : null;
             ManeuverCost pilot = PilotCost(state, from, mode, ownTurn);
-            // After a five-foot step the game allows no other movement this turn: under the pilot a horizontal order is
-            // refused before the click, so no turn charge is spent on a walk the game will not make (owner review of S07).
-            if (other == null && pilot != null && !state.VerticalOnly) other = FlightPilot.StepRefusal(state.Unit);
-            return AimPlan.Quote(from, state.Target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other, pilot,
+            // After a five-foot step (or in its mode) the game allows no other movement this turn: under the pilot every
+            // order is refused before the click, vertical ones included (owner review of candidate 2).
+            if (other == null && pilot != null) other = FlightPilot.StepRefusal(state.Unit);
+            AimQuote quote = AimPlan.Quote(from, state.Target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other, pilot,
                 pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null);
+            // The turn's end the order leads to, part of what the click approves (owner review of candidate 2).
+            if (pilot != null) FlightPilot.ProjectInto(state.Unit, ref quote);
+            return quote;
         }
 
         /// <summary>
@@ -1380,6 +1391,19 @@ namespace KingmakerFlight.Native
 
             /// <summary>The charges at the route's start were made (the flyer started moving).</summary>
             public bool StartCharged;
+
+            /// <summary>The order's turn's movement time when the order was given (its own movement is the growth since).</summary>
+            public float StartTimeMoved;
+        }
+
+        // Evidence that the order's own move began (owner review of candidate 2): still this flight, still the turn the order
+        // was given in, and the engine's own movement time for that turn has grown since (a displacement alone, a knockback
+        // or another turn's movement, is not the order starting).
+        private static bool OwnMovementSinceStart(PendingLeg pending)
+        {
+            var turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+            return turn != null && ReferenceEquals(turn, pending.Turn) && turn.Unit == pending.Unit && FlightApi.FlightSerialOf(pending.Unit) == pending.FlightSerial
+                && turn.TimeMoved > pending.StartTimeMoved + 0.01f;
         }
 
         /// <summary>Whether the command is the move of one of Flight's own orders, or any move Flight issued and has not seen finish.</summary>
@@ -1646,6 +1670,7 @@ namespace KingmakerFlight.Native
                 Unit = unit, IsMove = isMove, Route = route, Destination = destination, Target = target,
                 FlightSerial = FlightApi.FlightSerialOf(unit), Turn = CurrentTurn(), Mode = FlightInput.CurrentCombatMode(),
                 HeightAtOrder = FlightApi.OwnedAltitude(unit), StartFrom = unit.Position,
+                StartTimeMoved = (Game.Instance?.TurnBasedCombatController?.CurrentTurn)?.TimeMoved ?? 0f,
             };
         }
 
@@ -1839,7 +1864,7 @@ namespace KingmakerFlight.Native
             // The charges at the route's start (a turn against the incoming heading, an earlier bend settled) are made once
             // the flyer has actually started moving: a move that stays queued, is rejected or is cancelled before it begins
             // costs nothing (follow-up review). Not enough movement left for them ends the order where the flyer stands.
-            if (!pending.IsMove && pending.Pilot != null && !pending.StartCharged && pending.Unit != null
+            if (!pending.IsMove && pending.Pilot != null && !pending.StartCharged && pending.Unit != null && OwnMovementSinceStart(pending)
                 && ((pending.Unit.Position - pending.StartFrom).To2D().magnitude >= 0.05f || pending.SegmentIndex > 1))
             {
                 pending.StartCharged = true;

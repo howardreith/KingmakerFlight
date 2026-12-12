@@ -57,6 +57,12 @@ namespace KingmakerFlight.Core
         /// </summary>
         public Func<float, string> PilotClimbGate;
 
+        /// <summary>
+        /// Why no movement at all is possible now under the maneuverability pilot (a five-foot step taken or its mode on), or
+        /// null: a takeoff, climb or descent is refused with it; a landing never is.
+        /// </summary>
+        public string PilotMovementRefusal;
+
         /// <summary>The combat situation these fields describe.</summary>
         public CombatMode Mode => !InCombat ? CombatMode.OutOfCombat : TurnBased ? CombatMode.TurnBased : CombatMode.RealTime;
     }
@@ -324,6 +330,7 @@ namespace KingmakerFlight.Core
             string action = current.HasValue ? "altitude" : "takeoff";
             ControlResult Result(string refusal, float spent = 0f, MovementReceipt receipt = default(MovementReceipt)) =>
                 new ControlResult(action, refusal, Controller.OwnedAltitude(body.Id), current, spent, mode, false, null, receipt);
+            if (context.PilotMovementRefusal != null) return Result(context.PilotMovementRefusal);
             if (!current.HasValue)
             {
                 if (context.SourceRequired && context.Source == null) return Result(NoSource);
