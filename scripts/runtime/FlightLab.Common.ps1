@@ -1871,7 +1871,7 @@ $script:RequiredChecks = @{
         'travel reversal: a route back the way it came previews a reversal at the start' = 1
         'travel bend: a route about 30 degrees off the last movement previews a bend' = 1
         'travel key: a height key from the air under the pilot costs twice the rise' = 1
-        'travel record: the airborne horizontal distance this turn is the four routes as walked' = 1
+        'travel record: the airborne horizontal distance this turn is the four straight routes as the harness measured them' = 1
         'travel next turn: the flyer''s next turn starts with no travel and no heading' = 1
         'travel: every gesture frame was an injected read of the product''s own input' = 1
     }

@@ -22,15 +22,38 @@ namespace KingmakerFlight.Core
     public struct RouteBend
     {
         public RouteBend(int vertex, float alongMetres, float degrees, BendKind kind, bool atStart)
+            : this(vertex, alongMetres, degrees, kind, atStart, PilotRules.FullFeeMetres(kind), PilotRules.FullDc(kind), false)
+        {
+        }
+
+        /// <summary>
+        /// A charging point with its own charge: <paramref name="feeMetres"/> and <paramref name="dc"/> are what this
+        /// order pays and needs for it (a bend that continues one charged by an earlier order this turn pays only the
+        /// difference, and needs a check only when it becomes harder than the one already required).
+        /// </summary>
+        public RouteBend(int vertex, float alongMetres, float degrees, BendKind kind, bool atStart, float feeMetres, int? dc, bool continuesEarlier)
         {
             Vertex = vertex;
             AlongMetres = alongMetres;
             Degrees = degrees;
             Kind = kind;
             AtStart = atStart;
+            fee = feeMetres;
+            check = dc;
+            ContinuesEarlier = continuesEarlier;
         }
 
-        /// <summary>The route point the bend is at (0: the start, against the incoming heading of an earlier order this turn).</summary>
+        private readonly float fee;
+        private readonly int? check;
+
+        /// <summary>The bend continues one an earlier order this turn ended in (within 5 ft of it): its angle includes that one's.</summary>
+        public bool ContinuesEarlier { get; }
+
+        /// <summary>
+        /// The route point at which the bend is charged: where its turning first reaches its class (for several close
+        /// turns counted as one, the turn that makes it a bend, a sharp turn or a reversal), never before the flyer has
+        /// reached it. 0: the start, against the incoming heading of an earlier order this turn.
+        /// </summary>
         public int Vertex { get; }
 
         /// <summary>The horizontal distance along the route at which the bend is reached.</summary>
@@ -44,11 +67,56 @@ namespace KingmakerFlight.Core
         /// <summary>The bend is between the incoming heading (an earlier order this turn) and the route's first piece.</summary>
         public bool AtStart { get; }
 
-        public float FeeMetres => Kind == BendKind.Reversal ? PilotRules.ReversalFeeMetres : PilotRules.BendFeeMetres;
+        /// <summary>What this order pays for the bend (5 ft, 10 ft for a reversal, less what an earlier order paid for it).</summary>
+        public float FeeMetres => fee;
 
-        public int? Dc => Kind == BendKind.Reversal ? FlyRules.ReversalDc : Kind == BendKind.Sharp ? FlyRules.SharpTurnDc : (int?)null;
+        /// <summary>The check this order needs for the bend, or null.</summary>
+        public int? Dc => check;
 
-        public override string ToString() => ((int)Math.Round(Degrees)) + "° " + Kind.ToString().ToLowerInvariant();
+        public override string ToString() => ((int)Math.Round(Degrees)) + "° " + (Kind == BendKind.Sharp ? "sharp" : Kind.ToString().ToLowerInvariant()) + (ContinuesEarlier ? " (continued)" : "");
+    }
+
+    /// <summary>
+    /// The bend (or the start of one) an order ended in, carried to the next order of the same turn (Codex review of
+    /// S07-B): turns within 5 ft of each other are one bend whether they are made in one order or in two, so splitting a
+    /// route can neither avoid a check nor be charged twice for one bend.
+    /// </summary>
+    public sealed class PriorBend
+    {
+        public PriorBend(float signedDegrees, float feePaidMetres, int? dcCovered)
+        {
+            SignedDegrees = signedDegrees;
+            FeePaidMetres = feePaidMetres;
+            DcCovered = dcCovered;
+        }
+
+        /// <summary>The bend's signed turning so far (positive: to the left).</summary>
+        public float SignedDegrees { get; }
+
+        /// <summary>What the turn has been charged for it so far.</summary>
+        public float FeePaidMetres { get; }
+
+        /// <summary>The highest check already required for it (by the order that made it), or null.</summary>
+        public int? DcCovered { get; }
+    }
+
+    /// <summary>The bends of one route and the bend it ends in (for the next order this turn).</summary>
+    public sealed class BendPlan
+    {
+        public BendPlan(IList<RouteBend> bends, PriorBend tail, float tailMetresToEnd)
+        {
+            Bends = new ReadOnlyCollection<RouteBend>(bends ?? new List<RouteBend>());
+            Tail = tail;
+            TailMetresToEnd = tailMetresToEnd;
+        }
+
+        public ReadOnlyCollection<RouteBend> Bends { get; }
+
+        /// <summary>The turning the route ends in, if its last turn is within 5 ft of the route's end; otherwise null.</summary>
+        public PriorBend Tail { get; }
+
+        /// <summary>The distance from the route's last turn to its end (where the next order would start from it, if this one arrives).</summary>
+        public float TailMetresToEnd { get; }
     }
 
     /// <summary>How an order's height change is classified (rise against the accepted horizontal route).</summary>
@@ -122,68 +190,127 @@ namespace KingmakerFlight.Core
         /// <summary>Pieces shorter than this are ignored when measuring headings (zero-length or duplicate points).</summary>
         public const float ZeroLengthMetres = 0.01f;
 
+        /// <summary>The full charge of a bend of this class: 5 ft, or 10 ft for a reversal.</summary>
+        public static float FullFeeMetres(BendKind kind) => kind == BendKind.Reversal ? ReversalFeeMetres : BendFeeMetres;
+
+        /// <summary>The check a bend of this class needs: none, DC 15 (sharp) or DC 20 (reversal).</summary>
+        public static int? FullDc(BendKind kind) => kind == BendKind.Reversal ? FlyRules.ReversalDc : kind == BendKind.Sharp ? FlyRules.SharpTurnDc : (int?)null;
+
+        /// <summary>The class of a turning of this many degrees, or null under <see cref="MinimumBendDegrees"/> (straight travel).</summary>
+        public static BendKind? Classify(float degrees)
+        {
+            degrees = Math.Min(180f, Math.Abs(degrees));
+            if (degrees < MinimumBendDegrees) return null;
+            return degrees >= ReversalFromDegrees ? BendKind.Reversal : degrees > SharpOverDegrees ? BendKind.Sharp : BendKind.Bend;
+        }
+
         /// <summary>
         /// The bends of an accepted route (its horizontal course; Y ignored), in the order they are reached.
         /// <paramref name="incomingHeadingX"/>/<paramref name="incomingHeadingZ"/>: the heading the flyer arrived with from an
         /// earlier voluntary order in the same turn, or null for a first order (its initial heading is free).
         /// </summary>
-        public static IList<RouteBend> Bends(IList<RoutePoint> route, float? incomingHeadingX = null, float? incomingHeadingZ = null)
+        public static IList<RouteBend> Bends(IList<RoutePoint> route, float? incomingHeadingX = null, float? incomingHeadingZ = null) =>
+            Plan(route, incomingHeadingX, incomingHeadingZ, null, 0f).Bends;
+
+        /// <summary>
+        /// The bends of an accepted route and the bend it ends in.
+        /// <list type="bullet">
+        /// <item>Zero-length pieces are dropped and points within <see cref="NoiseToleranceMetres"/> of the line through
+        /// their neighbours are smoothing, not corners.</item>
+        /// <item>With an incoming heading (an earlier order this turn) the first piece is measured against it.</item>
+        /// <item>Turns reached within 5 ft of the one before are one bend: their signed angles are added. A bend the
+        /// previous order ended in (<paramref name="prior"/>, if the flyer started this order within 5 ft of its last turn,
+        /// <paramref name="metresSincePrior"/>) is continued the same way: this order pays only what the whole bend costs
+        /// beyond what was already paid, and needs a check only when the whole bend needs a harder one than was already
+        /// required.</item>
+        /// <item>Each bend is charged at the turn where its turning first reaches its class, never earlier.</item>
+        /// </list>
+        /// </summary>
+        public static BendPlan Plan(IList<RoutePoint> route, float? incomingHeadingX, float? incomingHeadingZ, PriorBend prior, float metresSincePrior)
         {
             var bends = new List<RouteBend>();
-            if (route == null || route.Count < 2) return bends;
+            if (route == null || route.Count < 2) return new BendPlan(bends, null, 0f);
             List<int> kept = Simplify(route);
-            if (kept.Count < 2) return bends;
-            // Signed turn at each kept interior point, with the distance along the route at which it is reached.
-            var turns = new List<KeyValuePair<float, float>>(); // (along, signed degrees)
-            var vertices = new List<int>();
-            var atStart = new List<bool>();
-            float along = 0f;
-            if (incomingHeadingX.HasValue && incomingHeadingZ.HasValue)
+            if (kept.Count < 2) return new BendPlan(bends, null, 0f);
+            var turns = new List<Turn>();
+            bool heading = incomingHeadingX.HasValue && incomingHeadingZ.HasValue
+                && Math.Sqrt(incomingHeadingX.Value * incomingHeadingX.Value + incomingHeadingZ.Value * incomingHeadingZ.Value) > 1e-6;
+            if (heading)
             {
-                float hx = incomingHeadingX.Value, hz = incomingHeadingZ.Value;
-                double hl = Math.Sqrt(hx * hx + hz * hz);
-                if (hl > 1e-6)
-                {
-                    float signed = SignedDegrees(hx, hz, route[kept[1]].X - route[kept[0]].X, route[kept[1]].Z - route[kept[0]].Z);
-                    turns.Add(new KeyValuePair<float, float>(0f, signed));
-                    vertices.Add(kept[0]);
-                    atStart.Add(true);
-                }
+                if (prior != null && metresSincePrior <= MergeDistanceMetres)
+                    turns.Add(new Turn { Along = -Math.Max(0f, metresSincePrior), Signed = prior.SignedDegrees, Vertex = -1, Prior = true });
+                float signed = SignedDegrees(incomingHeadingX.Value, incomingHeadingZ.Value, route[kept[1]].X - route[kept[0]].X, route[kept[1]].Z - route[kept[0]].Z);
+                turns.Add(new Turn { Along = 0f, Signed = signed, Vertex = kept[0], AtStart = true });
             }
 
+            float along = 0f;
             for (int i = 1; i + 1 < kept.Count; i++)
             {
                 RoutePoint a = route[kept[i - 1]], b = route[kept[i]], c = route[kept[i + 1]];
                 along += Horizontal(a, b);
-                turns.Add(new KeyValuePair<float, float>(along, SignedDegrees(b.X - a.X, b.Z - a.Z, c.X - b.X, c.Z - b.Z)));
-                vertices.Add(kept[i]);
-                atStart.Add(false);
+                turns.Add(new Turn { Along = along, Signed = SignedDegrees(b.X - a.X, b.Z - a.Z, c.X - b.X, c.Z - b.Z), Vertex = kept[i] });
             }
 
-            // Turns reached within the merge distance of the one before are one bend (a corner rounded by several close
-            // points, or a continuous arc): their signed angles are added until a straight stretch of 5 ft or more.
+            float total = along + Horizontal(route[kept[kept.Count - 2]], route[kept[kept.Count - 1]]);
+            PriorBend tail = null;
+            float tailToEnd = 0f;
             int g = 0;
             while (g < turns.Count)
             {
-                float start = turns[g].Key, sum = turns[g].Value;
                 int last = g;
-                while (last + 1 < turns.Count && turns[last + 1].Key - turns[last].Key <= MergeDistanceMetres)
+                while (last + 1 < turns.Count && turns[last + 1].Along - turns[last].Along <= MergeDistanceMetres) last++;
+                float sum = 0f;
+                for (int k = g; k <= last; k++) sum += turns[k].Signed;
+                bool continues = turns[g].Prior;
+                float paid = continues ? prior.FeePaidMetres : 0f;
+                int? covered = continues ? prior.DcCovered : null;
+                BendKind? kind = Classify(sum);
+                float fee = kind.HasValue ? Math.Max(0f, FullFeeMetres(kind.Value) - paid) : 0f;
+                int? fullDc = kind.HasValue ? FullDc(kind.Value) : null;
+                int? dc = fullDc.HasValue && (!covered.HasValue || fullDc.Value > covered.Value) ? fullDc : null;
+                if (kind.HasValue && (fee > 0.0001f || dc.HasValue))
                 {
-                    last++;
-                    sum += turns[last].Value;
+                    // Charged at the turn where the turning (counted from the bend's start, the earlier order's part
+                    // included) first reaches this class: a flyer stopped before that point has not made this bend.
+                    int at = -1;
+                    float running = 0f;
+                    for (int k = g; k <= last; k++)
+                    {
+                        running += turns[k].Signed;
+                        if (turns[k].Prior) continue;
+                        BendKind? reached = Classify(running);
+                        if (reached.HasValue && reached.Value >= kind.Value)
+                        {
+                            at = k;
+                            break;
+                        }
+                    }
+
+                    if (at < 0) at = last;
+                    bends.Add(new RouteBend(turns[at].Vertex, Math.Max(0f, turns[at].Along), Math.Min(180f, Math.Abs(sum)), kind.Value, turns[at].AtStart, fee, dc, continues));
                 }
 
-                float degrees = Math.Min(180f, Math.Abs(sum));
-                if (degrees >= MinimumBendDegrees)
+                if (last == turns.Count - 1 && total - Math.Max(0f, turns[last].Along) <= MergeDistanceMetres)
                 {
-                    BendKind kind = degrees >= ReversalFromDegrees ? BendKind.Reversal : degrees > SharpOverDegrees ? BendKind.Sharp : BendKind.Bend;
-                    bends.Add(new RouteBend(vertices[g], start, degrees, kind, atStart[g]));
+                    float paidAfter = kind.HasValue ? Math.Max(paid, FullFeeMetres(kind.Value)) : paid;
+                    int? coveredAfter = fullDc.HasValue && (!covered.HasValue || fullDc.Value > covered.Value) ? fullDc : covered;
+                    tail = new PriorBend(sum, paidAfter, coveredAfter);
+                    tailToEnd = Math.Max(0f, total - Math.Max(0f, turns[last].Along));
                 }
 
                 g = last + 1;
             }
 
-            return bends;
+            return new BendPlan(bends, tail, tailToEnd);
+        }
+
+        private struct Turn
+        {
+            public float Along;
+            public float Signed;
+            public int Vertex;
+            public bool AtStart;
+            public bool Prior;
         }
 
         /// <summary>The heading of the route's last piece of real length (for the next order this turn), or null.</summary>
@@ -285,8 +412,10 @@ namespace KingmakerFlight.Core
     /// </summary>
     public sealed class ManeuverCost
     {
-        private ManeuverCost(float route, float ascent, float descent, IList<RouteBend> bends, ClimbKind climb, IList<ManeuverReason> reasons)
+        private ManeuverCost(float route, float ascent, float descent, IList<RouteBend> bends, ClimbKind climb, IList<ManeuverReason> reasons, PriorBend tail = null, float tailMetresToEnd = 0f)
         {
+            Tail = tail;
+            TailMetresToEnd = tailMetresToEnd;
             RouteMetres = route;
             AscentMetres = ascent;
             DescentMetres = descent;
@@ -308,6 +437,11 @@ namespace KingmakerFlight.Core
 
         public float TurnFeeMetres { get; }
 
+        /// <summary>The bend the route ends in, for the next order this turn if this one arrives (<see cref="BendPlan.Tail"/>).</summary>
+        public PriorBend Tail { get; }
+
+        public float TailMetresToEnd { get; }
+
         public ClimbKind Climb { get; }
 
         /// <summary>Every reason the order needs a Fly check (the order makes one roll against the highest).</summary>
@@ -319,6 +453,12 @@ namespace KingmakerFlight.Core
         public int? CheckDc => Reasons.Count == 0 ? (int?)null : Reasons.Max(r => r.Dc);
 
         /// <summary>The pilot's cost of an order: horizontal route once, ascent twice, descent once, plus turn charges.</summary>
+        public static ManeuverCost Of(float routeMetres, float fromHeight, float toHeight, BendPlan plan)
+        {
+            ManeuverCost cost = Of(routeMetres, fromHeight, toHeight, plan?.Bends);
+            return new ManeuverCost(cost.RouteMetres, cost.AscentMetres, cost.DescentMetres, cost.Bends, cost.Climb, cost.Reasons, plan?.Tail, plan?.TailMetresToEnd ?? 0f);
+        }
+
         public static ManeuverCost Of(float routeMetres, float fromHeight, float toHeight, IList<RouteBend> bends)
         {
             float rise = toHeight - fromHeight;

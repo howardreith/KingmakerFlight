@@ -1274,10 +1274,11 @@ namespace KingmakerFlight.Native
             ManeuverProfile profile = FlightApi.ProfileOf(state.Unit);
             if (profile == null || !profile.PilotApplies) return null;
             TurnTravel travel = FlightTravel.Current(state.Unit);
-            IList<RouteBend> bends = state.VerticalOnly || state.Route == null || state.RouteProblem != null
-                ? new List<RouteBend>()
-                : PilotRules.Bends(Points(state.Route), travel != null && travel.HasHeading ? travel.HeadingX : (float?)null, travel != null && travel.HasHeading ? travel.HeadingZ : (float?)null);
-            return ManeuverCost.Of(state.VerticalOnly ? 0f : state.RouteMetres, from, state.Target, bends);
+            bool heading = travel != null && travel.HasHeading;
+            BendPlan plan = state.VerticalOnly || state.Route == null || state.RouteProblem != null
+                ? new BendPlan(null, null, 0f)
+                : PilotRules.Plan(Points(state.Route), heading ? travel.HeadingX : (float?)null, heading ? travel.HeadingZ : (float?)null, travel?.Prior, travel?.MetresSincePrior ?? 0f);
+            return ManeuverCost.Of(state.VerticalOnly ? 0f : state.RouteMetres, from, state.Target, plan);
         }
 
         /// <summary>Why the aim no longer applies (the preview is cleared), or null.</summary>
@@ -1458,6 +1459,9 @@ namespace KingmakerFlight.Native
             Vector3 destination = state.Ground;
             float target = state.Target;
             Clear(null);
+            // The bend the last order ended in is continued by this one (its quote took it in) or not at all: consumed here.
+            // The order sets the next one when it arrives (FlightTravel.Arrived).
+            FlightTravel.Interrupted(unit);
             string outcome;
             switch (quote.Sequence)
             {
@@ -1850,6 +1854,14 @@ namespace KingmakerFlight.Native
                 if (pending.Move != null && !pending.Move.IsFinished) pending.Move.Interrupt(false); // no stale move stays queued
                 Report(pending.Unit, pending.Sequence, "the move was interrupted; " + Rest(pending) + " (move " + moveResult + ", " + off.ToString("0.00") + " m from the point).");
                 return false;
+            }
+
+            // Arrived at the route's end: the next order this turn starts from the route's last heading, and continues the
+            // bend this route ended in, if it ended in one (Codex review of S07-B).
+            if (pending.Route != null && pending.Route.Count >= 2)
+            {
+                bool hasHeading = PilotRules.FinalHeading(Points(pending.Route), out float hx, out float hz);
+                FlightTravel.Arrived(pending.Unit, hx, hz, hasHeading, pending.Pilot?.Tail, pending.Pilot?.TailMetresToEnd ?? 0f);
             }
 
             // Just after a turn-based move ends the game can read as out of its turn-based mode for a moment (run
