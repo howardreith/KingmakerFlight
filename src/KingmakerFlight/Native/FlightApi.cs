@@ -963,7 +963,7 @@ namespace KingmakerFlight.Native
         {
             if (FlightInput.InCombat()) return "the maneuverability pilot can be changed only out of combat";
             if ((Controller?.OwnedCount ?? 0) > 0 || (Controller?.PendingReleaseCount ?? 0) > 0) return "land everyone first: the maneuverability pilot can be changed only with everyone on the ground";
-            if (FlightAim.LegCount > 0 || FlightAim.CommitPending) return "wait for the flight order to finish: the maneuverability pilot cannot be changed during one";
+            if (FlightAim.LegCount > 0 || FlightAim.CommitPending || WingsActionBar.AnyTakeoffPending) return "wait for the flight order to finish: the maneuverability pilot cannot be changed during one";
             return null;
         }
 

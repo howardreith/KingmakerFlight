@@ -97,8 +97,10 @@ namespace KingmakerFlight.Native
         /// <summary>The latest check, as the player was told it ("Valerie: hover: Fly d20 12 +2 = 14 vs DC 15: failure").</summary>
         public static string LastCheck { get; private set; }
 
-        // The latest check not yet shown with its command's own result (see WithCheck).
+        // The latest check not yet shown with its command's own result (see WithCheck), and the frame it was rolled in:
+        // a command shows its result in the frame it was made, so an older roll is never put in front of a later command.
         private static string freshUnit, freshText;
+        private static int freshFrame = -1;
 
         internal static void Start()
         {
@@ -202,7 +204,12 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static string WithCheck(UnitEntityData unit, string text)
         {
-            if (unit == null || freshText == null || freshUnit != unit.UniqueId) return text;
+            if (unit == null || freshText == null || freshUnit != unit.UniqueId || freshFrame != Time.frameCount)
+            {
+                if (freshFrame != Time.frameCount) freshUnit = freshText = null;
+                return text;
+            }
+
             string check = freshText;
             freshUnit = freshText = null;
             return check + " " + text;
@@ -222,6 +229,7 @@ namespace KingmakerFlight.Native
             LastCheck = unit.CharacterName + ": " + text;
             freshUnit = unit.UniqueId;
             freshText = "Fly check: " + text;
+            freshFrame = Time.frameCount;
             Main.Log("Pilot: " + LastCheck);
             FlightInput.ShowMessage(LastCheck);
         }

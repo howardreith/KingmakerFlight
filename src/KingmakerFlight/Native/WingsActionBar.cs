@@ -396,6 +396,9 @@ namespace KingmakerFlight.Native
         /// <summary>Whether a takeoff for the unit waits for Wings the action turned on.</summary>
         internal static bool TakeoffPending(UnitEntityData unit) => unit != null && pending.ContainsKey(unit.UniqueId);
 
+        /// <summary>Whether any Wings-icon takeoff is waiting for its buff.</summary>
+        internal static bool AnyTakeoffPending => pending.Count > 0;
+
         // The transition an accepted order started, with its verb ("taking off" or "landing"), while it lasts; else null.
         private static string Transition(UnitEntityData unit) =>
             unit != null && busyUntil.TryGetValue(unit.UniqueId, out KeyValuePair<float, string> entry) && Time.realtimeSinceStartup < entry.Key ? entry.Value : null;
