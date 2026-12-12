@@ -72,6 +72,9 @@ namespace KingmakerFlight.Native
             tracking.Clear();
         }
 
+        /// <summary>Only the per-frame tracking starts again (Flight disabled): each turn's record stays.</summary>
+        internal static void ResetTracking() => tracking.Clear();
+
         private static void OnTurnStarted(UnitEntityData unit, TurnController turn)
         {
             if (unit == null || turn == null || !FlightApi.PilotEnabled) return;

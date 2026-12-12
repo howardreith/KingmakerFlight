@@ -108,12 +108,13 @@ namespace KingmakerFlight.RuntimeHarness
                 (int?)straight["committed"] == 1 && Count(straight, 0) == 0 && (bool?)straight["atPoint"] == true && ((string)straight["label"] ?? "").IndexOf("Fly check", StringComparison.Ordinal) < 0, straight);
             Check("checks order: a right angle shows Fly check DC 15 and its chance before the click; with a 1 rolled it fails, the order is not carried out (the flyer where it was, nothing charged) and the player is told the roll",
                 ((string)sharpFail["label"] ?? "").Contains("Fly check DC 15") && ((string)sharpFail["label"] ?? "").Contains("% to succeed") && Count(sharpFail, 0) == 1 && Count(sharpFail, 1) == 1 && Count(sharpFail, 5) == 1
-                    && (float)sharpFail["movedMetres"] < 0.05f && Math.Abs((float)sharpFail["spentMetres"]) < 0.001f && ((string)sharpFail["lastCheck"] ?? "").Contains("d20 1 ") && ((string)sharpFail["lastCheck"] ?? "").Contains("failure"), sharpFail);
+                    && (float)sharpFail["movedMetres"] < 0.05f && Math.Abs((float)sharpFail["spentMetres"]) < 0.001f && ((string)sharpFail["messageAfterClick"] ?? "").Contains("d20 1 ") && ((string)sharpFail["messageAfterClick"] ?? "").Contains("failure"), sharpFail);
             Check("checks order: the same maneuver again this turn is refused before the click (\"a failed sharp turn cannot be tried again this turn\") with no roll and nothing charged",
                 ((string)sharpAgain["label"] ?? "").Contains("a failed sharp turn cannot be tried again this turn") && Count(sharpAgain, 0) == 0 && (int?)sharpAgain["committed"] == 0
                     && (float)sharpAgain["movedMetres"] < 0.05f && Math.Abs((float)sharpAgain["spentMetres"]) < 0.001f, sharpAgain);
             Check("checks order: a reversal (a different maneuver) shows DC 20; with a 20 rolled it succeeds and the order is carried out, charged its total within the walk's variance",
                 ((string)reversal["label"] ?? "").Contains("Fly check DC 20") && Count(reversal, 0) == 1 && Count(reversal, 1) == 0 && (int?)reversal["committed"] == 1 && (bool?)reversal["atPoint"] == true
+                    && ((string)reversal["messageAfterClick"] ?? "").Contains("Fly check:") && ((string)reversal["messageAfterClick"] ?? "").Contains("d20 20 ")
                     && (float)reversal["spentMetres"] <= (float)reversal["displayedTotalMetres"] + 0.1f && (float)reversal["spentMetres"] >= (float)reversal["displayedTotalMetres"] - 0.15f, reversal);
 
             // --- a climb by key ---
@@ -128,16 +129,18 @@ namespace KingmakerFlight.RuntimeHarness
             CommandOutcome first = Outcome(a, "ascend", keys, "firstPress");
             yield return Seconds(0.3f);
             keys["afterFirst"] = new JObject { ["height"] = product.OwnedAltitude(a), ["remainingMetres"] = turn.GetRemainingTime() * speed, ["rolled"] = product.PilotCheckCounts[0] - c0[0], ["message"] = first?.Refusal };
-            CommandOutcome second = Outcome(a, "ascend", keys, "secondPress");
+            // The second press through the flight keys' own handler (the message the player sees: the roll and the result).
+            bool second = product.KeyCommand("ascend");
             yield return Seconds(0.7f);
             float h1 = product.OwnedAltitude(a) ?? 0f, r1 = turn.GetRemainingTime() * speed;
             int[] c1 = product.PilotCheckCounts;
-            keys["afterSecond"] = new JObject { ["height"] = h1, ["spentMetres"] = r0 - r1, ["rolled"] = c1[0] - c0[0], ["confirmations"] = c1[2] - c0[2], ["lastCheck"] = product.PilotLastCheck };
+            keys["afterSecond"] = new JObject { ["height"] = h1, ["spentMetres"] = r0 - r1, ["rolled"] = c1[0] - c0[0], ["confirmations"] = c1[2] - c0[2], ["lastCheck"] = product.PilotLastCheck, ["keyHandled"] = second, ["message"] = product.PlayerMessage };
             Check("checks key: the first climb key press previews the Fly check (DC 20, vertical climb, its chance, press again) and changes nothing: no roll, the same height, nothing charged",
                 first != null && !first.Accepted && (first.Refusal ?? "").Contains("DC 20") && (first.Refusal ?? "").Contains("Press again") && (first.Refusal ?? "").Contains("% to succeed")
                     && (int)keys["afterFirst"]["rolled"] == 0 && Math.Abs((float)keys["afterFirst"]["height"] - h0) < 0.001f && Math.Abs((float)keys["afterFirst"]["remainingMetres"] - r0) < 0.001f, keys);
             Check("checks key: the second press rolls it (a 20: success), the climb is made and charged twice the rise",
-                second != null && second.Accepted && c1[0] - c0[0] == 1 && c1[2] - c0[2] == 1 && h1 - h0 > 0.9f && Math.Abs((r0 - r1) - 2f * (h1 - h0)) < 0.01f && (product.PilotLastCheck ?? "").Contains("d20 20 "), keys);
+                c1[0] - c0[0] == 1 && c1[2] - c0[2] == 1 && h1 - h0 > 0.9f && Math.Abs((r0 - r1) - 2f * (h1 - h0)) < 0.01f && (product.PilotLastCheck ?? "").Contains("d20 20 ")
+                    && (product.PlayerMessage ?? "").Contains("Fly check:") && (product.PlayerMessage ?? "").Contains("d20 20 "), keys);
 
             ForcedDice.Queue(1);
             SetRemainingMetres(a, turn, 9f);
@@ -154,6 +157,21 @@ namespace KingmakerFlight.RuntimeHarness
             Check("checks key: with a 1 rolled the climb is not made and not charged, and a further climb key this turn is refused (\"a failed steep climb cannot be tried again this turn\") without a roll",
                 failed != null && !failed.Accepted && c2[0] - c1[0] == 1 && c2[1] - c1[1] == 1 && Math.Abs((product.OwnedAltitude(a) ?? 0f) - h1) < 0.001f && Math.Abs(r2 - turn.GetRemainingTime() * speed) < 0.001f
                     && again != null && !again.Accepted && (again.Refusal ?? "").Contains("a failed steep climb cannot be tried again this turn") && c3[0] == c2[0], keys);
+
+            // --- the game's own move order ---
+            var native = new JObject();
+            record["nativeMove"] = native;
+            int stoppedBefore = product.PilotNativeMovesStopped;
+            Vector3 nativeFrom = a.Position;
+            float nativeRemaining = turn.GetRemainingTime() * speed;
+            a.Commands.Run(new Kingmaker.UnitLogic.Commands.UnitMoveTo(Node(GroundOf(a) + right * 3f), 0.3f));
+            yield return Seconds(0.8f);
+            native["stopped"] = product.PilotNativeMovesStopped - stoppedBefore;
+            native["movedMetres"] = (a.Position - nativeFrom).To2D().magnitude;
+            native["spentMetres"] = nativeRemaining - turn.GetRemainingTime() * speed;
+            native["message"] = product.PlayerMessage;
+            Check("checks native move: the game's own move order for the airborne flyer under the pilot is stopped at once (moved under 20 cm), and the player is told to fly with Ctrl and the mouse",
+                (int)native["stopped"] >= 1 && (float)native["movedMetres"] < 0.2f && ((string)native["message"] ?? "").Contains("fly with Ctrl and the mouse"), native);
 
             // --- the ends of turns ---
             var ends = new JObject();
@@ -205,14 +223,15 @@ namespace KingmakerFlight.RuntimeHarness
             ForcedDice.Queue(1);
             int[] s0 = product.PilotCheckCounts;
             yield return EndTurn(slowTurn);
-            for (float w = 0f; w < 6f && product.OwnedAltitude(a).HasValue; w += 0.1f) yield return Seconds(0.1f);
+            // Until the landing has completed (not only begun): grounded, no release pending.
+            for (float w = 0f; w < 8f && (product.OwnedAltitude(a).HasValue || product.PendingReleaseCount > 0 || !IsGrounded(a)); w += 0.1f) yield return Seconds(0.1f);
             yield return Seconds(0.5f);
             int[] s1 = product.PilotCheckCounts;
             ends["slow"] = new JObject { ["sustainChecks"] = s1[3] - s0[3], ["failed"] = s1[1] - s0[1], ["landings"] = s1[4] - s0[4], ["airborne"] = product.OwnedAltitude(a).HasValue, ["lastCheck"] = product.PilotLastCheck,
                 ["grounded"] = IsGrounded(a) };
             Check("checks turn end: after a short flight (more than nothing, up to half a normal move) the panel shows a slow-flight check DC 10; with a 1 rolled at the turn's end the flyer makes a controlled landing through the ordinary release and is told so",
                 (int?)shortHop["committed"] == 1 && ((string)ends["slowNote"] ?? "").Contains("slow flight check DC 10") && s1[3] - s0[3] == 1 && s1[1] - s0[1] == 1 && s1[4] - s0[4] == 1
-                    && !product.OwnedAltitude(a).HasValue && (product.PilotLastCheck ?? "").Contains("lands"), ends);
+                    && !product.OwnedAltitude(a).HasValue && product.PendingReleaseCount == 0 && (bool)ends["slow"]["grounded"] && (product.PilotLastCheck ?? "").Contains("lands"), ends);
 
             record["forcedDice"] = new JArray(ForcedDice.Record.Cast<object>().ToArray());
             record["naturalRolls"] = ForcedDice.Natural;
@@ -285,6 +304,8 @@ namespace KingmakerFlight.RuntimeHarness
             if (die.HasValue) ForcedDice.Queue(die.Value);
             yield return CommitAim(a, point, 0f, order);
             order["committed"] = (int?)order["commit"]["committed"];
+            // What the player sees on screen right after the click (the roll, with the order's own result).
+            order["messageAfterClick"] = product.PlayerMessage;
             for (float w = 0f; w < 20f && (product.AimDescentPending || w < 0.5f); w += 0.02f) yield return Seconds(0.02f);
             yield return Seconds(0.7f);
             order["countsAfter"] = new JArray(product.PilotCheckCounts.Cast<object>().ToArray());

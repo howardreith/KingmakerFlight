@@ -82,7 +82,9 @@ namespace KingmakerFlight.Native
             try { FlightAim.Reset(); }
             catch (Exception exception) { Main.Log("Flight aim could not reset: " + exception.Message); }
             TurnLifecycle.ResetRecord();
-            FlightTravel.Reset();
+            // The turn's travel and failed maneuvers stay (a re-enable in the same turn does not give a failed maneuver a
+            // new roll); only the per-frame tracking starts again.
+            FlightTravel.ResetTracking();
             FlightPilot.Reset();
             return ReleaseAll(reason);
         }
@@ -332,6 +334,9 @@ namespace KingmakerFlight.Native
 
         /// <summary>The pilot's checks since load (tests): rolled, failed, key confirmations, end-of-turn checks, controlled landings.</summary>
         public static int[] PilotCheckCounts => new[] { FlightPilot.ChecksRolled, FlightPilot.ChecksFailed, FlightPilot.Confirmations, FlightPilot.SustainChecks, FlightPilot.ControlledLandings, FlightAim.PilotOrdersFailed };
+
+        /// <summary>The game's own move orders stopped under the pilot, since load (tests).</summary>
+        public static int PilotNativeMovesStopped => FlightPilot.NativeMovesStopped;
 
         /// <summary>The latest check as the player was told it, or null.</summary>
         public static string PilotLastCheck => FlightPilot.LastCheck;
@@ -684,7 +689,10 @@ namespace KingmakerFlight.Native
         public static int CarrierStoresWithheld => Controller?.CarrierStoresWithheld ?? 0;
 
         public static string TrySetAltitude(UnitEntityData unit, float altitude) =>
-            Guarded(() =>
+            // Under the pilot an altitude change follows its rules (a climb costs twice the rise and needs its check).
+            unit != null && altitude > (OwnedAltitude(unit) ?? float.MaxValue) && PilotAppliesTo(unit, FlightInput.CurrentCombatMode())
+                ? ExecuteTo(unit, altitude, OwnedAltitude(unit)).Refusal
+                : Guarded(() =>
             {
                 string refusal = CheckSourcesThen() ?? (!Active ? "flight is disabled" : unit == null ? "no unit"
                     : CombatMovement.Apply(FlightInput.CurrentCombatMode(), new TurnBudget(), unit.UniqueId, altitude - (Controller.OwnedAltitude(unit.UniqueId) ?? altitude),
@@ -840,8 +848,13 @@ namespace KingmakerFlight.Native
                     FlightControls controls = Controls;
                     ControlContext context = Context(unit);
                     if (!Active || !ReferenceEquals(controls, Controls)) return new ControlResult(action, "flight was disabled while the command was prepared", null);
+                    FlightPilot.LastWasPreview = false;
                     ControlResult result = run(controls, unit == null ? null : (Find(unit) ?? new UnitFlightBody(unit)), context);
                     if (!result.Accepted) LogNoSource(unit, result.Refusal);
+                    // A key's preview of the pilot's check asked for nothing yet: an approved order's height change stands.
+                    bool preview = FlightPilot.LastWasPreview;
+                    FlightPilot.LastWasPreview = false;
+                    if (preview) return result;
                     // A height command is the newest instruction about the character's height, carried out or refused
                     // (Page Up at the ceiling is still "not lower"): an aimed order approved before it does not go on to
                     // change the height (FlightAim ignores its own orders' legs).
