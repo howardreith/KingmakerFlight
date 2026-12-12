@@ -504,7 +504,7 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    trusting the run's summary; a summary that disagrees with the pixels fails. P's stills are therefore now refused as
    systematically dark (26 of 33 recomputed, as `still-visibility-first-run.txt` measured), while its numerical evidence
    stays complete; P′'s 2 dark stills are listed. The failed verdicts recorded above are unchanged.
-6. *Self-test.* 93 cases (87 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
+6. *Self-test.* 100 cases (94 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
    removed with its grid intersections kept, a dormant file for another area, a changed cell count, a cell moved between
    objects, a flat class forged in `worldY` only; a recorded floor-source count that disagrees, a row without it, a
    fallback claimed where the floor differs from the navmesh; a missing reload render height, hollow reload offsets and
@@ -516,7 +516,7 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    and aimed at Oleg's (no fallbacks in S″), and the darkness cases edited only the legacy record name. The fixtures now
    damage whichever format the run carries, aimed at the area with fallbacks, and keep a native capture's own signature
    and reload verdict; that change touched no analysis script. With the cases added after the final confirmation passes
-   (item 7), all 93 pass on P′ and S′ (`analysis-selftest.txt`) and on P″ and S″ (`final/analysis-selftest.txt`).
+   (item 7), all 100 pass on P′ and S′ (`analysis-selftest.txt`) and on P″ and S″ (`final/analysis-selftest.txt`).
 7. *Reload and dormant hardening after the Codex review of revision 3* (`codex-review-r3.md`): offsets and placements
    must be full records and must repeat exactly; a reload that lacks what its first measurement has is incomplete, never
    a reason to compare less; flatness is taken from the box itself and a `worldY` that contradicts the box is refused;
@@ -568,7 +568,14 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    the reload measurements must equal the points manifest's copy; the runtime record's checks must equal the
    timeline's log of them (so a removed or edited check record is refused); stills must be RGB, as Unity writes them;
    the survey manifest's part bounds join its classes as a witness; no two grid rows of an area may share a position;
-   and a missing inventory is a refusal, not a crash. Each holds in every original run. Self-test: 93 cases. None of these changes the harness, so S″ and P″ stand; every committed table and validation
+   and a missing inventory is a refusal, not a crash. Each holds in every original run. After the fifth
+   re-confirmation (`codex-review-r3-final5.md`, on `d58b9d2`): two of my previous rules refused valid evidence and are
+   corrected (grid positions are unique by x, z and navmesh height, so stacked samples pass; a check difference that
+   concerns only the stills no longer marks the numbers incomplete); each point's headline readings must equal the
+   timeline's log of them (all 33 measurements in each run); the timeline's checks are compared with their data; a run
+   whose harness writes the points or survey manifest, or the still records, must carry them; stills may hold only the
+   image chunks Unity writes (a transparency chunk is refused); and a null runtime copy of the points is a refusal, not a
+   crash. Self-test: 100 cases. None of these changes the harness, so S″ and P″ stand; every committed table and validation
    file regenerates byte for byte, except that P's validation now notes its one unhashed still (its last shot).
 
 **Revisions.**
@@ -643,6 +650,9 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
   changed only `Info.json`, and later commits change only documents, evidence and the offline self-test.
 
 **Untested.**
+- Survey evidence fabricated consistently across every record the run keeps (survey file, runtime record, manifest,
+  inventory, timeline), or a duplicated grid row offset by about a millimetre: the offline scripts cannot detect these;
+  they rest on the runs being the harness's own output.
 - The dormant planes as exact surfaces (next experiment).
 - A flyer actually re-based.
 - Story-state variants of dormant objects.
@@ -735,6 +745,15 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
   manifest, and a replayed grid row (3); stills swapped after removing their hashes and the still check, which the
   timeline still logs, and an RGBA re-encoding (5); and, low, a crash on a missing inventory. All are closed as listed
   in revision 3 item 7.
+- A fifth re-confirmation on `d58b9d2` ([`codex-review-r3-final5.md`](../evidence/r01/codex-review-r3-final5.md))
+  found every damaged input of the fourth pass refused, all six runs reproduced, both self-tests at 93/93 and all 28
+  files identical. It found two of the previous round's rules too strict (stacked samples refused as repeated
+  positions; a missing still check marking the numbers incomplete), and further edits each contradicted by a surviving
+  record: a capsule reading changed in both point copies against the timeline, manifests omitted before coordinated
+  edits, a near-duplicate grid row 1 mm from another, a transparency chunk, and a check count changed only in the
+  timeline. It classed every finding that changes a number as needing damage to two or more records, except the 1 mm
+  near-duplicate row, which no rule on the stored, rounded coordinates can tell from a real neighbouring sample (left
+  open; see §6 Untested). The others are closed as listed in revision 3 item 7.
 
 **Lab state.** After each run the Flight lock and the neutral reservation were released, copy Mods were empty and loader
 settings restored. Other worktrees and sprint branches are untouched.

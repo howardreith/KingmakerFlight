@@ -1,0 +1,25 @@
+<!-- Codex fifth re-confirmation on d58b9d2 (read-only), 2026-12-11. Kept verbatim except that local file links were
+rewritten as repository-relative paths. Its findings were addressed in the next commit; see
+docs/research/KF-RESEARCH-01.md §6. -->
+
+Reviewed `d58b9d2` read-only. **Every exact fourth-pass case was rejected**, including the missing inventory, which both table scripts now diagnose cleanly. All six original runs reproduced their expected verdicts, including P’s numerical pass and rejection of 26/33 dark stills. Both self-tests passed **93/93**. All **28/28** regenerated files matched the checkout byte for byte. Against Git blobs, 24 matched exactly and four stdout transcripts differed only by CRLF/LF. The worktree stayed clean.
+
+| Correction | Verdict | Independent retest |
+|---|---|---|
+| 2. Points and reload | **PARTIAL** | Rejected a missing runtime array at another point, PA3’s stale capsule reading, a PA2 box moved with its listed height but without its signature, and TR1-reload’s moved unit box with the manifest intact. [validate_points.py:250](../../../tools/research/r01/validate_points.py:250) · [validate_points.py:425](../../../tools/research/r01/validate_points.py:425) |
+| 3. Denominators and classes | **PARTIAL** | Both scripts rejected Oleg’s bounds edited in either record alone, both records edited against the intact manifest, and an exact Spider Cave row replay. [r01common.py:170](../../../tools/research/r01/r01common.py:170) · [r01common.py:243](../../../tools/research/r01/r01common.py:243) |
+| 5. Stills | **PARTIAL** | Rejected P′’s final swapped pair with hashes and wait-check removed, a hash-matched opaque RGBA re-encoding, and deletion of a different required P″ record. [validate_points.py:413](../../../tools/research/r01/validate_points.py:413) · [validate_points.py:495](../../../tools/research/r01/validate_points.py:495) · [r01common.py:301](../../../tools/research/r01/r01common.py:301) |
+
+**Material findings**
+
+- **Medium · 2.** TV3 passed as clear through 12 m when its first-block and blocker fields also indicated clear. Its timeline still recorded 3 m. The published capsule score fell **29 → 28**. One stale shared measurement after timeline logging could feed both exports. After capture, this requires editing both point copies. [CeilingResearch.cs:849](../../../tools/RuntimeHarness/CeilingResearch.cs:849) · [validate_points.py:495](../../../tools/research/r01/validate_points.py:495)
+- **Medium · 2 and 3.** Omitting a modern manifest bypasses its comparison. Omission alone changes no number. With the points manifest missing, moving TR1-reload’s box in the runtime record changed its published range from **0.408–2.408 to −0.092–1.908 m**. With the survey manifest missing, coordinated bounds edits in the survey and runtime records plus reassignment of Oleg’s upper floor changed **5/15 and 7/15 to 4/14 and 6/14**. Both numerical effects required damage to multiple exported records. [validate_points.py:426](../../../tools/research/r01/validate_points.py:426) · [r01common.py:146](../../../tools/research/r01/r01common.py:146)
+- **Medium · 3.** A single misassigned Spider Cave row passed both scripts when its X coordinate differed by 1 mm from another sample in the same native bin. Indoor cells fell **9,804 → 9,803**. The reverse case also failed: two samples aligned vertically in distinct native bins were rejected despite **944 distinct bins for 944 rows**. That analysis fault can suppress a valid table. [r01common.py:243](../../../tools/research/r01/r01common.py:243) · [CeilingResearch.cs:618](../../../tools/RuntimeHarness/CeilingResearch.cs:618)
+- **Medium · 5.** A hash-matched RGB PNG with a `tRNS` transparency key passed as usable. All **1,440,000 pixels** of SC1-up matched the transparent colour. The Windows decoder confirmed zero alpha. One encoder fault before hashing can erase the illustration. The mechanical scores are unaffected. [r01common.py:286](../../../tools/research/r01/r01common.py:286)
+- **Medium · 5.** Deleting only P″’s still-written check made the validator declare the **numerical evidence incomplete**. Both `score.py` and `make_samples.py` then refused to write. One metadata omission suppresses valid numbers. [validate_points.py:499](../../../tools/research/r01/validate_points.py:499) · [score.py:30](../../../tools/research/r01/score.py:30)
+
+**Low · diagnostics.** A runtime `points: null` crashes with `TypeError`. Changing only the timeline’s still-check count from 99 to 98 passes because the comparison reads only the check name and verdict. Each takes one export fault. Neither produced an altered number. [validate_points.py:318](../../../tools/research/r01/validate_points.py:318) · [validate_points.py:495](../../../tools/research/r01/validate_points.py:495)
+
+Fully self-consistent replacement of every independent trace is outside these findings. Each reported case has a surviving contradiction, an identifiable omission, or a directly observable defect.
+
+**The seven corrections are incomplete. Hold owner approval on corrections 2, 3 and 5.**

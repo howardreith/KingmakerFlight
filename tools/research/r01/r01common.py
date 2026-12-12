@@ -70,6 +70,38 @@ def check_passed(result, name):
     return any(c.get("name") == name and c.get("passed") for c in result.get("checks", []))
 
 
+def timeline_checks(run):
+    """The checks as the timeline logged them when they were made ((name, passed, data) in order), or None without a
+    timeline. In all six runs these equal the runtime record's checks, data included."""
+    path = os.path.join(run, "timeline.jsonl")
+    if not os.path.exists(path):
+        return None
+    out = []
+    with open(path, encoding="utf-8-sig") as f:
+        for line in f:
+            if line.strip():
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    return []
+                if e.get("kind") == "check":
+                    out.append((e.get("name"), e.get("passed"), e.get("data")))
+    return out
+
+
+def checks_differ(logged, recorded):
+    """The names of the checks that differ between two (name, passed, data) lists."""
+    return sorted({str(a[0]) for a in logged if a not in recorded} | {str(b[0]) for b in recorded if b not in logged}) or ["order"]
+
+
+def timeline_events(run, kind):
+    path = os.path.join(run, "timeline.jsonl")
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8-sig") as f:
+        return [e for e in (json.loads(x) for x in f if x.strip()) if e.get("kind") == kind]
+
+
 def survey_areas(run):
     """The surveyed areas of a survey run, judged against an independent expectation: the fixture's area
     (r01-environment.json) plus every inventory survey target (r01-inventory.json). Returns (areas, problems); every
@@ -83,6 +115,15 @@ def survey_areas(run):
         return [], problems + ["environment or inventory file missing"]
     expected = [load_json(env_path).get("area")] + [t["area"] for t in load_json(inv_path).get("surveyTargets", [])]
     manifest_path = os.path.join(run, "r01-survey-manifest.json")
+    # The harness writes a manifest from its second revision on (the one that also writes dormant files): such a run
+    # without one has lost a record the checks below compare with.
+    if not os.path.exists(manifest_path) and any("dormantFile" in a for a in r01.get("surveyed") or []):
+        problems.append("survey manifest missing from a run whose harness writes one")
+    logged, recorded = timeline_checks(run), [(c.get("name"), c.get("passed"), c.get("data")) for c in result.get("checks", [])]
+    if logged is None:
+        problems.append("timeline.jsonl absent: the run's checks cannot be confirmed")
+    elif logged != recorded:
+        problems.append("the runtime record's checks differ from the timeline's: %s" % checks_differ(logged, recorded))
     if os.path.exists(manifest_path):
         # A second, independent expectation written at the start of the run: "<group>:<area>" (the fixture as "fixture:<area>").
         listed = [e.split(":", 1)[1] for e in load_json(manifest_path).get("expected", [])]
@@ -239,8 +280,9 @@ def grid_layout(area_record, grid_doc):
         raise ValueError("grid column header differs between the survey file and the runtime record")
     if any(not isinstance(r, list) or len(r) != len(cols.split(",")) for r in grid_doc.get("grid") or []):
         raise ValueError("grid rows that do not match the %d-column header" % len(cols.split(",")))
-    # One row per sampled bin: no two rows of an area share a position (true of every area of S, S' and S'').
-    seen = [(r[0], r[1]) for r in grid_doc.get("grid") or []]
+    # One row per sampled bin: no two rows of an area share a node position (x, z and navmesh height; stacked samples
+    # differ in height). True of every area of S, S' and S''.
+    seen = [(r[0], r[1], r[2]) for r in grid_doc.get("grid") or []]
     if len(set(seen)) != len(seen):
         raise ValueError("%d grid rows repeat another row's position" % (len(seen) - len(set(seen))))
 
@@ -283,6 +325,10 @@ def _png_parts(path):
             raise ValueError("CRC mismatch in %s" % kind)
         if ihdr is None and kind != b"IHDR":
             raise ValueError("first chunk is not IHDR")
+        if kind not in (b"IHDR", b"IDAT", b"IEND"):
+            # Unity's stills hold nothing else (every still of the six runs); an ancillary chunk such as tRNS could
+            # change how the image displays without changing its pixels.
+            raise ValueError("unexpected %s chunk" % kind)
         if kind == b"IHDR":
             if n != 13 or ihdr is not None:
                 raise ValueError("bad or repeated IHDR")

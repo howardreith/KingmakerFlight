@@ -31,7 +31,7 @@ from collections import Counter
 
 sys.dont_write_bytecode = True  # keep the repository free of __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with -I: the shared module sits beside this script
-from r01common import decoded, fail_if, load_json, planned_points, r01_record, still_problem  # noqa: E402
+from r01common import checks_differ, decoded, fail_if, load_json, planned_points, r01_record, still_problem, timeline_checks, timeline_events  # noqa: E402
 
 
 UNIT_HINTS = ("[cross-area objects]", "[dynamic objects]", "ClothCollider", "Ragdoll", "UMA_")
@@ -313,7 +313,7 @@ def validate(run):
     with_dormant = any("dormantColumn" in p for p in data if not p.get("route"))
 
     # The runtime record carries its own copy of every point (true of P, P' and P''): the file must be that copy.
-    if "points" not in r01:
+    if not isinstance(r01.get("points"), list):
         problems.append("the runtime record's copy of the points is absent")
     elif r01["points"] != data:
         differ = sorted({q.get("id") for q in data} ^ {q.get("id") for q in r01["points"]}
@@ -421,10 +421,24 @@ def validate(run):
     if (reload.get("away") or {}).get("loaded") is not True or (reload.get("back") or {}).get("loaded") is not True:
         problems.append("reload transitions not both loaded")
     again = {p["id"]: p for p in reload.get("points") or []}
-    # A run with a points manifest wrote the reload measurements there too (P' and P''): the two must be the same.
+    # The harness writes a points manifest from its second revision on (P' and P'', the runs with dormant columns), with
+    # the reload measurements: they must equal the runtime record's.
     manifest_path = os.path.join(run, "r01-points-manifest.json")
-    if os.path.exists(manifest_path) and (load_json(manifest_path).get("reload") or {}).get("points") != reload.get("points"):
+    if not os.path.exists(manifest_path):
+        if with_dormant or v3:
+            problems.append("points manifest missing from a run whose harness writes one")
+    elif (load_json(manifest_path).get("reload") or {}).get("points") != reload.get("points"):
         problems.append("the reload measurements differ between the runtime record and the points manifest")
+    # The timeline logged each point's headline readings as it was measured (true of all 33 measurements in each run).
+    logged_points = {}
+    for e in timeline_events(run, "r01-point"):
+        logged_points.setdefault(e.get("id"), []).append((e.get("probeA"), e.get("probeB"), e.get("down"), e.get("column")))
+    for pid, q in list(by_id.items()) + list(again.items()):
+        if q.get("route") or pid.startswith("CTRL") or (pid not in points and not pid.endswith("-reload")):
+            continue
+        mine = (q.get("probeA"), q.get("probeB"), q.get("downFirstAboveY"), q.get("columnClearTo"))
+        if logged_points.get(pid) != [mine]:
+            problems.append("%s: readings differ from the timeline's log of them (%s vs %s)" % (pid, mine, logged_points.get(pid)))
     capabilities, repeat_differences = set(), []
     for pid in repeat:
         a, b = by_id.get(pid), again.get(pid + "-reload")
@@ -486,18 +500,20 @@ def validate(run):
         notes.append("reload comparison: REDUCED, %s; harness verdict at capture: %s (made with an earlier comparison, reported, not required to agree)"
                      % (" / ".join(sorted(capabilities)), ("passed" if native[0].get("passed") else "failed") if native else "absent"))
 
-    # The timeline logs every check as it is made (true of all six runs): the runtime record's checks must be those.
-    timeline = os.path.join(run, "timeline.jsonl")
-    logged = None
-    if os.path.exists(timeline):
-        import json
-        with open(timeline, encoding="utf-8-sig") as f:
-            logged = [(e.get("name"), e.get("passed")) for e in (json.loads(x) for x in f if x.strip()) if e.get("kind") == "check"]
-    recorded = [(c.get("name"), c.get("passed")) for c in load_json(os.path.join(run, "runtime-result.json")).get("checks", [])]
+    # The timeline logs every check as it is made, data included (true of all six runs): the runtime record's checks
+    # must be those. A difference in a still check concerns the stills only; any other is missing numerical evidence.
+    logged = timeline_checks(run)
+    recorded = [(c.get("name"), c.get("passed"), c.get("data")) for c in load_json(os.path.join(run, "runtime-result.json")).get("checks", [])]
+    timeline_stills_problem = None
     if logged is None:
         problems.append("timeline.jsonl absent: the run's checks cannot be confirmed")
     elif logged != recorded:
-        problems.append("the runtime record's checks differ from the timeline's: %s" % sorted(set(logged) ^ set(recorded))[:4])
+        differ = checks_differ(logged, recorded)
+        message = "the runtime record's checks differ from the timeline's: %s" % differ
+        if set(differ) <= set(STILL_RECORDS) | set(STILL_CHECKS):
+            timeline_stills_problem = message
+        else:
+            problems.append(message)
 
     # Render-probe errors anywhere in the run.
     errors = []
@@ -517,7 +533,7 @@ def validate(run):
         problems.append("render-probe errors: %s" % errors[:5])
 
     # Stills: judged apart from the numbers. Every expected still must be a complete PNG.
-    stills_problems, stills_notes = [], []
+    stills_problems, stills_notes = ([timeline_stills_problem] if timeline_stills_problem else []), []
     ids = [i for i in points if i in by_id] + [i + "-reload" for i in repeat if i + "-reload" in again]
     bad = [(n, still_problem(os.path.join(run, n))) for i in ids for n in ("r01-%s-up.png" % i, "r01-%s-level.png" % i, "r01-%s-game.png" % i)]
     bad = ["%s %s" % (n, why) for n, why in bad if why]
@@ -536,11 +552,13 @@ def validate(run):
     if same:
         stills_problems.append("identical stills (a frozen or repeated capture, same pixels): %s" % [v[:4] for v in same[:3]])
     result = load_json(os.path.join(run, "runtime-result.json"))
-    if v3:
-        names = {c.get("name") for c in result.get("checks", [])}
-        absent = [n for n in STILL_RECORDS if n not in names]
-        if absent:
-            stills_problems.append("required harness records absent (third-revision run): %s" % absent)
+    # The third revision writes both still records; the second (the runs with dormant columns, P') already wrote the
+    # waiting "every still written" check and its game-still record under the older name.
+    required_stills = STILL_RECORDS if v3 else ("r01: every still written", "r01: game-camera stills show the scene") if with_dormant else ()
+    names = {c.get("name") for c in result.get("checks", [])}
+    absent = [n for n in required_stills if n not in names]
+    if absent:
+        stills_problems.append("required harness records absent (%s run): %s" % ("third-revision" if v3 else "second-revision", absent))
     # The harness hashed every still it found when the run ended (runtime-result "stills"): each file must still be the
     # one it hashed (a swapped or replaced still is refused), and a third-revision run must have hashed every expected
     # still. P's record lacks one still written after the hashing (TR3-reload-game); that is noted, not failed.

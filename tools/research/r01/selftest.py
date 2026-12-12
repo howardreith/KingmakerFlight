@@ -43,20 +43,39 @@ def staged(src, mutate, files):
     data = {f: json.load(open(os.path.join(tmp, f), encoding="utf-8-sig")) for f in files}
     mutate(data, tmp)
     for f, v in data.items():
-        if v is not None:
+        if v is not None and not (f.endswith("manifest.json") and not os.path.exists(os.path.join(tmp, f))):
             with open(os.path.join(tmp, f), "w", encoding="utf-8") as h:
                 json.dump(v, h)
     return tmp
 
 
-def run(script, args):
-    """0 for success; 1 only for a deliberate refusal (the scripts' 'FAILED:' report); 2 for anything else, such as a crash,
-    which a negative case must not count as a refusal."""
+def run(script, args, must=None):
+    """0 for success; 1 only for a deliberate refusal (the scripts' 'FAILED:' report, whose header must contain `must`
+    when given); 2 for anything else, such as a crash, which a negative case must not count as a refusal."""
     r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, script)] + args, capture_output=True, text=True)
     if r.returncode == 0:
         return 0, ""
-    reason = " / ".join(line.strip() for line in r.stderr.splitlines()[1:3])
-    return (1, reason) if r.returncode == 1 and r.stderr.startswith("FAILED:") else (2, r.stderr.strip().splitlines()[-1:])
+    lines = r.stderr.splitlines()
+    reason = " / ".join(line.strip() for line in lines[1:3])
+    if r.returncode == 1 and r.stderr.startswith("FAILED:") and (must is None or must in lines[0]):
+        return 1, reason
+    return 2, (lines[:1] if must else r.stderr.strip().splitlines()[-1:])
+
+
+def sync_timeline(tmp, result, measurements=None):
+    """Rewrite the timeline's check log (and, given measurements, its per-point readings) from the edited records."""
+    path = os.path.join(tmp, "timeline.jsonl")
+    if not os.path.exists(path):
+        return
+    drop = {"check"} | ({"r01-point"} if measurements is not None else set())
+    with open(path, encoding="utf-8-sig") as f:
+        lines = [x for x in f if x.strip() and json.loads(x).get("kind") not in drop]
+    lines += [json.dumps({"name": c["name"], "passed": c["passed"], "data": c.get("data"), "kind": "check"}) + "\n" for c in result["checks"]]
+    for q in measurements or []:
+        lines.append(json.dumps({"id": q.get("id"), "probeA": q.get("probeA"), "probeB": q.get("probeB"), "down": q.get("downFirstAboveY"),
+                                 "column": q.get("columnClearTo"), "kind": "r01-point"}) + "\n")
+    with open(path, "w", encoding="utf-8") as f:
+        f.writelines(lines)
 
 
 def main(points_run, survey_run):
@@ -66,38 +85,44 @@ def main(points_run, survey_run):
     os.environ["R01_PIXEL_CACHE"] = pixel_cache
     results = []
 
-    def points(name, mutate, expect, sync=True):
+    ALL_COPIES = ("points", "manifest", "checks", "readings")
+
+    def points(name, mutate, expect, sync=ALL_COPIES, must=None):
         """A damaged copy of the points run. The run keeps second copies: the runtime record's points, the manifest's
-        reload measurements and the timeline's checks. Unless the case is about those copies (sync=False), they are kept
-        equal to the edited records, so the case is refused for its own reason."""
+        reload measurements, and the timeline's checks and per-point readings. Each copy not named in `sync` is left as
+        the run wrote it (the case is about it); the others are kept equal to the edited records, so the case is refused
+        for its own reason."""
+        sync = ALL_COPIES if sync is True else () if sync is False else sync
         files = ["r01-points.json", "runtime-result.json"] + (["r01-points-manifest.json"] if os.path.exists(os.path.join(points_run, "r01-points-manifest.json")) else [])
 
         def m(d, tmp):
             mutate(d, tmp)
-            if not sync:
-                return
             rec = r01(d["runtime-result.json"])
-            if "points" in rec:
+            if "points" in sync and isinstance(rec.get("points"), list):
                 rec["points"] = d["r01-points.json"]
-            if "r01-points-manifest.json" in d:
+            if "manifest" in sync and d.get("r01-points-manifest.json") is not None and os.path.exists(os.path.join(tmp, "r01-points-manifest.json")):
                 d["r01-points-manifest.json"]["reload"]["points"] = rec["reload"]["points"]
-            path = os.path.join(tmp, "timeline.jsonl")
-            if os.path.exists(path):
-                with open(path, encoding="utf-8-sig") as f:
-                    lines = [x for x in f if x.strip() and json.loads(x).get("kind") != "check"]
-                lines += [json.dumps({"name": c["name"], "passed": c["passed"], "data": c.get("data"), "kind": "check"}) + "\n"
-                          for c in d["runtime-result.json"]["checks"]]
-                with open(path, "w", encoding="utf-8") as f:
-                    f.writelines(lines)
+            if "checks" in sync:
+                measured = None
+                if "readings" in sync:
+                    measured = [q for q in d["r01-points.json"] if isinstance(q, dict) and not q.get("route") and not str(q.get("id")).startswith("CTRL")]
+                    measured += rec.get("reload", {}).get("points") or []
+                sync_timeline(tmp, d["runtime-result.json"], measured)
         tmp = staged(points_run, m, files)
         try:
-            code = run("validate_points.py", [tmp])
+            code = run("validate_points.py", [tmp], must)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         results.append((name, expect) + code)
 
-    def survey(name, script, mutate, expect, files=("runtime-result.json",)):
-        tmp = staged(survey_run, mutate, list(files))
+    def survey(name, script, mutate, expect, files=("runtime-result.json",), sync=True):
+        """A damaged copy of the survey run; the timeline's check log is kept equal to the edited checks unless the case
+        is about it (the survey manifest is a witness and is never synced)."""
+        def m(d, tmp):
+            mutate(d, tmp)
+            if sync:
+                sync_timeline(tmp, d["runtime-result.json"])
+        tmp = staged(survey_run, m, list(files))
         try:
             code = run(script, [tmp, out_tmp])
         finally:
@@ -518,6 +543,51 @@ def main(points_run, survey_run):
     def drop_inventory(d, tmp):
         os.remove(os.path.join(tmp, "r01-inventory.json"))
 
+    def tv3_clear_everywhere(d, _):
+        # TV3 made clear through 12 m in both point copies, its first block and blocker cleared too (the timeline keeps 3 m).
+        p = next(q for q in d["r01-points.json"] if q["id"] == "TV3")
+        p["columnClearTo"], p["columnBlock"] = 12.0, None
+        if "columnFirstBlocked" in p:
+            p["columnFirstBlocked"] = None
+
+    def no_points_manifest(d, tmp):
+        os.remove(os.path.join(tmp, "r01-points-manifest.json"))
+        d["r01-points-manifest.json"] = None
+        reload_unit_box_down(d, tmp)
+
+    def no_survey_manifest_bounds(d, tmp):
+        os.remove(os.path.join(tmp, "r01-survey-manifest.json"))
+        otp_outdoor_bounds_expanded(d, tmp)
+
+    def still_with_trns(d, tmp):
+        # A tRNS chunk keyed to SC1-up's colour inserted after IHDR; the harness's hash record updated to match.
+        import hashlib
+        name = "r01-SC1-up.png"
+        b = open(os.path.join(tmp, name), "rb").read()
+        trns = b"tRNS" + b"\x00\xff\x00\x00\x00\xff"
+        chunk = struct.pack(">I", 6) + trns + struct.pack(">I", zlib.crc32(trns) & 0xFFFFFFFF)
+        data = b[:33] + chunk + b[33:]
+        replace_still(tmp, name, data)
+        for s in d["runtime-result.json"]["stills"]:
+            if s["name"] == name:
+                s["sha256"], s["bytes"] = hashlib.sha256(data).hexdigest(), len(data)
+
+    def written_check_deleted(d, _):
+        d["runtime-result.json"]["checks"] = [c for c in d["runtime-result.json"]["checks"] if c["name"] != "r01: every still written"]
+
+    def runtime_points_null(d, _):
+        r01(d["runtime-result.json"])["points"] = None
+
+    def timeline_still_count(d, tmp):
+        path = os.path.join(tmp, "timeline.jsonl")
+        with open(path, encoding="utf-8-sig") as f:
+            events = [json.loads(x) for x in f if x.strip()]
+        for e in events:
+            if e.get("kind") == "check" and e.get("name") == "r01: every still written":
+                e["data"]["expected"] = 98
+        with open(path, "w", encoding="utf-8") as f:
+            f.writelines(json.dumps(e) + "\n" for e in events)
+
     def drop_usable_record(d, _):
         d["runtime-result.json"]["checks"] = [c for c in d["runtime-result.json"]["checks"] if c["name"] != "r01: game-camera stills usable"]
 
@@ -694,6 +764,14 @@ def main(points_run, survey_run):
     points("points: a reload unit box moved 0.5 m down in the runtime record only", reload_unit_box_down, 1, sync=False)
     points("points: the last shots' hashes and the still check removed, the final pair swapped", late_stills_forged, 1, sync=False)
     points("points: a game still re-encoded as RGBA", game_stills_rgba, 1)
+    points("points: TV3 made clear to 12 m in both point copies with its block cleared (timeline keeps 3 m)", tv3_clear_everywhere, 1,
+           sync=("points", "manifest", "checks"))
+    points("points: the points manifest removed, a reload unit box moved", no_points_manifest, 1, sync=("points", "checks", "readings"))
+    points("points: an up still given a tRNS transparency chunk, its hash record updated", still_with_trns, 1)
+    points("points: only the still-written check deleted (numbers stay complete, stills refused)", written_check_deleted, 1,
+           must="numerical evidence complete")
+    points("points: the runtime copy of the points set to null (a refusal, not a crash)", runtime_points_null, 1, sync=("manifest", "checks", "readings"))
+    points("points: the timeline's still-check count changed from 99 to 98", timeline_still_count, 1, sync=("points", "manifest"))
     survey("survey tables: unmodified", "survey_tables.py", lambda d, t: None, 0)
     survey("survey tables: one area dropped from record and files", "survey_tables.py", drop_area, 1)
     survey("dormant tables: unmodified", "dormant_tables.py", lambda d, t: None, 0)
@@ -722,6 +800,7 @@ def main(points_run, survey_run):
     survey("survey tables: Oleg's outdoor bounds expanded in both records, upper floor reassigned", "survey_tables.py", otp_outdoor_bounds_expanded, 1)
     survey("dormant tables: Oleg's outdoor bounds expanded in both records, upper floor reassigned", "dormant_tables.py", otp_outdoor_bounds_expanded, 1)
     survey("survey tables: a SpiderCave outdoor row replayed over an indoor row", "survey_tables.py", spider_row_replayed, 1)
+    survey("survey tables: the survey manifest removed, Oleg's outdoor bounds expanded in both records", "survey_tables.py", no_survey_manifest_bounds, 1)
     survey("dormant tables: the inventory removed (a refusal, not a crash)", "dormant_tables.py", drop_inventory, 1)
     survey("dormant tables: x and navY swapped in Oleg's header, both floors relabelled outdoor", "dormant_tables.py", header_swapped_otp_relabelled, 1)
     survey("survey tables (floor source recorded): unmodified", "survey_tables.py", with_floor_source(), 0)
