@@ -88,7 +88,7 @@ namespace KingmakerFlight.Native
         {
             // A turn object the game did not start (it replaced the same turn's object outside StartTurn) continues the
             // record of the turn it replaced: its travel and failures are not reset (owner review of S07).
-            if (!TurnLifecycle.WasStarted(turn) && tracking.TryGetValue(unit.UniqueId, out Tracking before) && before.Turn != null && !ReferenceEquals(before.Turn, turn))
+            if (!TurnLifecycle.WasStarted(turn) && !TurnLifecycle.InsideStartTurn && tracking.TryGetValue(unit.UniqueId, out Tracking before) && before.Turn != null && !ReferenceEquals(before.Turn, turn))
             {
                 if (book.Rebind(unit.UniqueId, turn) != null)
                 {
@@ -173,9 +173,13 @@ namespace KingmakerFlight.Native
         /// The flyer has made a turn of its route: the bend history is that turn's (its turning so far, what was paid, the
         /// check required), and the distance since it starts at zero and grows with the flight.
         /// </summary>
-        internal static void TurnReached(UnitEntityData unit, PriorBend state)
+        internal static void TurnReached(UnitEntityData unit, ReachedTurn turn)
         {
-            Current(unit)?.SetPrior(state, 0f);
+            TurnTravel travel = Current(unit);
+            if (travel == null) return;
+            travel.Reach(turn);
+            // The heading measurement starts again from here (the turn's own course is now the heading).
+            if (tracking.TryGetValue(unit.UniqueId, out Tracking t)) t.HeadingAnchor = unit.Position;
         }
 
         /// <summary>
@@ -187,6 +191,15 @@ namespace KingmakerFlight.Native
         {
             if (unit == null || turn == null) return null;
             TurnTravel travel = book.Peek(unit.UniqueId, turn);
+            // A replacement object that ends before Flight's next frame saw it continues the turn it replaced.
+            if (travel == null && !TurnLifecycle.WasStarted(turn) && !TurnLifecycle.InsideStartTurn && tracking.TryGetValue(unit.UniqueId, out Tracking replaced) && replaced.Turn != null
+                && !ReferenceEquals(replaced.Turn, turn) && book.Rebind(unit.UniqueId, turn) != null)
+            {
+                TurnsRebound++;
+                replaced.Turn = turn;
+                travel = book.Peek(unit.UniqueId, turn);
+            }
+
             if (travel != null && tracking.TryGetValue(unit.UniqueId, out Tracking t) && ReferenceEquals(t.Turn, turn))
             {
                 Advance(unit, turn, travel, t);

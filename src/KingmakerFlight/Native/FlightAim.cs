@@ -1373,8 +1373,8 @@ namespace KingmakerFlight.Native
             public int TurnsReached;
         }
 
-        /// <summary>Whether the command is the move of one of Flight's own orders.</summary>
-        internal static bool IsOwnMove(UnitCommand command) => command != null && legs.Values.Any(l => ReferenceEquals(l.Move, command));
+        /// <summary>Whether the command is the move of one of Flight's own orders, or any move Flight issued and has not seen finish.</summary>
+        internal static bool IsOwnMove(UnitCommand command) => command != null && (legs.Values.Any(l => ReferenceEquals(l.Move, command)) || (command is UnitMoveTo move && issued.Contains(move)));
 
         /// <summary>Aimed orders not carried out because their Fly check failed or could not be made, since load.</summary>
         public static int PilotOrdersFailed { get; private set; }
@@ -1412,7 +1412,7 @@ namespace KingmakerFlight.Native
             // The turns now made: the bend history follows them (the next order continues the bend within 5 ft of here).
             while (pending.TurnsReached < pending.Pilot.Reached.Count && pending.Pilot.Reached[pending.TurnsReached].Vertex <= reachedVertex)
             {
-                FlightTravel.TurnReached(pending.Unit, pending.Pilot.Reached[pending.TurnsReached].State);
+                FlightTravel.TurnReached(pending.Unit, pending.Pilot.Reached[pending.TurnsReached]);
                 pending.TurnsReached++;
             }
 

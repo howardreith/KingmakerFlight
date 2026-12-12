@@ -112,9 +112,10 @@ namespace KingmakerFlight.Native
             // Lines of different lengths (a flyer's line, the aim's two hints, a message) read as a list from the left.
             var style = new GUIStyle(GUI.skin.box) { fontSize = 15, wordWrap = false, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(10, 6, 3, 3) };
             Vector2 size = style.CalcSize(new GUIContent(text));
-            // Long lines (a roll and its result) wrap within half the screen rather than run off it.
+            // Under the pilot, long lines (a roll and its result) wrap within half the screen rather than run off it, while
+            // the panel is hidden (so they never grow down into it); otherwise the readout is as in 0.1.2.
             float widest = Mathf.Max(240f, Screen.width * 0.5f);
-            if (size.x > widest)
+            if (FlightApi.PilotEnabled && !FlightPanel.Visible && size.x > widest)
             {
                 style.wordWrap = true;
                 size = new Vector2(widest, style.CalcHeight(new GUIContent(text), widest));

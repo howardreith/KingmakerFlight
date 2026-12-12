@@ -322,9 +322,12 @@ namespace KingmakerFlight.RuntimeHarness
             AimInjector.ConfirmOnce = true;
             yield return Frames(4);
             twice["afterFirst"] = new JObject { ["rolled"] = product.PilotCheckCounts[0] - c0[0], ["message"] = product.PlayerMessage, ["aimActive"] = product.AimActive };
-            // The mouse button is up again; Ctrl is still down: a second click.
+            // The mouse button is up again; Ctrl is still down: a second click. The game's pointer must be held on its frame.
             AimInjector.ConfirmOnce = true;
             yield return Frames(6);
+            int secondFrame = AimInjector.ConfirmFrame;
+            twice["secondClickFrame"] = secondFrame;
+            twice["pointerHeldOnSecondClick"] = secondFrame > 0 && product.AimPointerHeldOnFrame(secondFrame);
             twice["afterSecond"] = new JObject { ["rolled"] = product.PilotCheckCounts[0] - c0[0], ["message"] = product.PlayerMessage, ["aimActive"] = product.AimActive };
             yield return ReleaseAim();
             yield return Seconds(0.5f);
@@ -332,8 +335,8 @@ namespace KingmakerFlight.RuntimeHarness
             twice["movedMetres"] = (a.Position - twiceFrom).To2D().magnitude;
             twice["moveOrders"] = MoveOrderCounter.Count - moves0;
             twice["nativeRefused"] = product.PilotGuardCounts[0] - gd0[0];
-            Check("review Ctrl: after a failed roll (a 1) a second click under the same press of Ctrl makes no second roll, no game command and no new aim, and the failure stays on screen",
-                ((string)twice["label"] ?? "").Contains("Fly check DC") && (int)twice["afterFirst"]["rolled"] == 1 && (int)twice["afterSecond"]["rolled"] == 1 && (bool)twice["afterSecond"]["aimActive"] == false
+            Check("review Ctrl: after a failed roll (a 1) a second click under the same press of Ctrl makes no second roll, no game command (the game's pointer held on that click's frame) and no new aim, and the failure stays on screen",
+                ((string)twice["label"] ?? "").Contains("Fly check DC") && (bool)twice["pointerHeldOnSecondClick"] && (int)twice["afterFirst"]["rolled"] == 1 && (int)twice["afterSecond"]["rolled"] == 1 && (bool)twice["afterSecond"]["aimActive"] == false
                     && (float)twice["movedMetres"] < 0.01f && (int)twice["moveOrders"] == 0 && (int)twice["nativeRefused"] == 0
                     && ((string)twice["afterSecond"]["message"] ?? "").Contains("d20 1 "), twice);
 
@@ -388,7 +391,8 @@ namespace KingmakerFlight.RuntimeHarness
                 (bool)panel["pressHigher"] && (int)panel["afterConfirm1"]["rolled"] == 0 && Math.Abs(((float?)panel["afterConfirm1"]["height"] ?? -1f) - panelFrom) < 0.001f
                     && ((string)panel["afterConfirm1"]["message"] ?? "").Contains("not the one shown")
                     && (int)panel["afterConfirm2"]["rolled"] == 1 && ((float?)panel["afterConfirm2"]["height"] ?? 0f) - panelFrom > 0.9f && Math.Abs((float)panel["afterConfirm2"]["spentMetres"] - 2f) < 0.02f, panel);
-            // A plan left pending at the turn's end does not carry into the flyer's next turn.
+            // A plan left pending at the turn's end does not carry into the flyer's next turn, even with the same flyer
+            // selected throughout (B's turn is ended without selecting B).
             panel["pressHigherAgain"] = product.PanelPress("higher");
             yield return Seconds(0.3f);
             panel["plannedBeforeEnd"] = product.PanelPlannedAltitude;
@@ -446,6 +450,13 @@ namespace KingmakerFlight.RuntimeHarness
             step["limitFieldFound"] = limit != null;
             if (limit != null) limit.SetValue(a2, Enum.ToObject(limit.FieldType, 1));
             step["enabledFiveFootStep"] = a2.EnabledFiveFootStep;
+            // With the step mode on, a Ctrl order is refused (the engine would walk it against the step's allowance).
+            var inMode = new JObject();
+            yield return AimTo(a, Node(GroundOf(a) + forward * 1f), 0f, inMode, "probe");
+            step["orderInModeLabel"] = product.AimLabel;
+            step["orderInModeAllowed"] = product.AimAllowed;
+            yield return ReleaseAim();
+            yield return Frames(4);
             int[] s0 = product.PilotGuardCounts;
             Vector3 stepFrom = a.Position;
             float[] travelBeforeStep = product.TravelOf(a);
@@ -472,7 +483,8 @@ namespace KingmakerFlight.RuntimeHarness
             Check("review step: a move in the turn's five-foot step mode goes through under the pilot and counts as flight (the turn's end then needs slow flight, not hover), and a flight order after it is refused before the click",
                 (bool)step["enabledFiveFootStep"] && (int)step["allowed"] >= 1 && (int)step["refused"] == 0 && (float)step["movedMetres"] > 0.5f
                     && travelAfterStep != null && travelBeforeStep != null && travelBeforeStep[0] < 0.001f && Math.Abs(travelAfterStep[0] - travelBeforeStep[0] - (float)step["movedMetres"]) < 0.05f && (string)step["sustain"] == "Slow flight"
-                    && (bool?)step["orderAfterStepAllowed"] == false && ((string)step["orderAfterStepLabel"] ?? "").Contains("after a five-foot step"), step);
+                    && (bool?)step["orderAfterStepAllowed"] == false && ((string)step["orderAfterStepLabel"] ?? "").Contains("after a five-foot step")
+                    && (bool?)step["orderInModeAllowed"] == false && ((string)step["orderInModeLabel"] ?? "").Contains("step mode is on"), step);
 
             // 11. An automatic end after the last action.
             var auto = new JObject();
@@ -503,7 +515,7 @@ namespace KingmakerFlight.RuntimeHarness
             auto["nextActorRemainingSeconds"] = afterAuto?.GetRemainingTime();
             Check("review auto end: after A spent its last action the game ended its turn by itself; the end-of-turn check was settled (a 20: still aloft, shown), and the next actor's turn has its own full budget",
                 (bool)auto["endedBySelf"] && (int)auto["sustainChecks"] == 1 && ((string)auto["lastCheck"] ?? "").Contains("still aloft") && product.OwnedAltitude(a).HasValue
-                    && afterAuto != null && !ReferenceEquals(afterAuto, a2) && (afterAuto.GetRemainingTime() >= 5.9f || afterAuto.Unit != a), auto);
+                    && afterAuto != null && !ReferenceEquals(afterAuto, a2) && afterAuto.GetRemainingTime() >= 5.9f, auto);
 
             // 12. A turn ending while a Ctrl aim is shown, with a failed hover check.
             ForcedDice.Always = 20;
@@ -512,10 +524,30 @@ namespace KingmakerFlight.RuntimeHarness
             ForcedDice.Always = null;
             var preview2 = new JObject();
             record["endWithPreview"] = preview2;
+            var fear = new JObject();
+            record["panickedMove"] = fear;
             if (a3 != null && a3.Unit == a)
             {
                 Select(a);
                 yield return Seconds(1f);
+                // A frightened flyer (not under direct control) moves as the game makes it (its compulsory flight): not refused.
+                int[] f0 = product.PilotGuardCounts;
+                int fs0 = product.PilotNativeMovesStopped;
+                Vector3 fearFrom = a.Position;
+                a.Descriptor.State.AddCondition(Kingmaker.UnitLogic.UnitCondition.Frightened);
+                fear["panicked"] = a.Descriptor.State.IsPanicked;
+                fear["directlyControllable"] = a.IsDirectlyControllable;
+                SetRemainingMetres(a, a3, 12f);
+                a.Commands.Run(new UnitMoveTo(Node(GroundOf(a) - forward * 2f), 0.3f));
+                for (float w = 0f; w < 3f && (w < 0.3f || (a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving)); w += 0.1f) yield return Seconds(0.1f);
+                a.Commands.InterruptAll();
+                a.Descriptor.State.RemoveCondition(Kingmaker.UnitLogic.UnitCondition.Frightened);
+                yield return Seconds(0.5f);
+                fear["refused"] = product.PilotGuardCounts[0] - f0[0];
+                fear["stopped"] = product.PilotNativeMovesStopped - fs0;
+                fear["movedMetres"] = (a.Position - fearFrom).To2D().magnitude;
+                Check("review panicked: a frightened flyer's move (not under direct control; the game's own, as its fear makes it flee) is neither refused nor stopped under the pilot",
+                    !(bool)fear["directlyControllable"] && (int)fear["refused"] == 0 && (int)fear["stopped"] == 0 && (float)fear["movedMetres"] > 0.5f, fear);
                 yield return AimTo(a, Node(GroundOf(a) + forward * 3f), 0f, preview2, "probe");
                 preview2["aimActive"] = product.AimActive;
                 preview2["labelProjection"] = product.AimLabel;
@@ -527,12 +559,14 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(0.3f);
                 preview2["landings"] = product.PilotCheckCounts[4] - l0[4];
                 preview2["message"] = product.PlayerMessage;
+                preview2["lastCheck"] = product.PilotLastCheck;
                 preview2["readout"] = new JArray(product.ReadoutLines().Cast<object>().ToArray());
             }
 
             Check("review end with preview: a turn ended while a Ctrl aim was shown (its label projecting the turn's end) and a failed hover check (a 1) lands the flyer, and the roll stays readable over the release's own message",
                 a3 != null && (bool?)preview2["aimActive"] == true && ((string)preview2["labelProjection"] ?? "").Contains("after this order, turn end:") && (int?)preview2["landings"] == 1
-                    && !product.OwnedAltitude(a).HasValue && ((string)preview2["message"] ?? "").Contains("d20 1 ") && ((string)preview2["message"] ?? "").Contains("lands"), preview2);
+                    && !product.OwnedAltitude(a).HasValue && preview2["lastCheck"] != null && ((string)preview2["message"] ?? "").StartsWith((string)preview2["lastCheck"])
+                    && ((string)preview2["lastCheck"]).Contains("d20 1 ") && ((string)preview2["lastCheck"]).Contains("lands"), preview2);
 
             // 13. B's Wings lost inside the end of its turn.
             var loss = new JObject();

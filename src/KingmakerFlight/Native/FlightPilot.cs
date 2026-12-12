@@ -66,6 +66,11 @@ namespace KingmakerFlight.Native
             public float Target;
             public int? Modifier;
             public int? Dc;
+
+            // The risk the panel displayed on its latest frame: a confirmation is refused if the risk is now worse than
+            // what was first shown or what was last on screen (correction-round review).
+            public int? DisplayedModifier;
+            public int? DisplayedDc;
         }
 
         private static ShownPanelRisk panelShown;
@@ -137,12 +142,18 @@ namespace KingmakerFlight.Native
         {
             if (subscribed) return;
             TurnLifecycle.TurnEnding += OnTurnEnding;
+            TurnLifecycle.TurnStarted += OnTurnStartedForList;
             subscribed = true;
         }
 
         internal static void Stop()
         {
-            if (subscribed) TurnLifecycle.TurnEnding -= OnTurnEnding;
+            if (subscribed)
+            {
+                TurnLifecycle.TurnEnding -= OnTurnEnding;
+                TurnLifecycle.TurnStarted -= OnTurnStartedForList;
+            }
+
             subscribed = false;
             Reset();
         }
@@ -233,11 +244,17 @@ namespace KingmakerFlight.Native
                 ShownPanelRisk shown = panelShown;
                 bool same = shown != null && shown.UnitId == unit.UniqueId && shown.Flight == flight && ReferenceEquals(shown.Turn, turn)
                     && Mathf.Abs(shown.From - from) < 0.001f && Mathf.Abs(shown.Target - (from + rise)) < 0.001f;
-                bool worse = !same || !shown.Modifier.HasValue || context.Modifier.Total < shown.Modifier.Value || !shown.Dc.HasValue || cost.CheckDc.Value > shown.Dc.Value;
+                bool worse = !same || !shown.Modifier.HasValue || !shown.Dc.HasValue
+                    || context.Modifier.Total < Math.Max(shown.Modifier.Value, shown.DisplayedModifier ?? shown.Modifier.Value)
+                    || cost.CheckDc.Value > Math.Min(shown.Dc.Value, shown.DisplayedDc ?? shown.Dc.Value);
                 if (worse)
                 {
                     StaleConfirmations++;
-                    panelShown = new ShownPanelRisk { UnitId = unit.UniqueId, Flight = flight, Turn = turn, From = from, Target = from + rise, Modifier = context.Modifier.Total, Dc = cost.CheckDc.Value };
+                    panelShown = new ShownPanelRisk
+                    {
+                        UnitId = unit.UniqueId, Flight = flight, Turn = turn, From = from, Target = from + rise, Modifier = context.Modifier.Total, Dc = cost.CheckDc.Value,
+                        DisplayedModifier = context.Modifier.Total, DisplayedDc = cost.CheckDc.Value,
+                    };
                     LastWasPreview = true;
                     return "the Fly check for this climb is not the one shown (now DC " + cost.CheckDc.Value + ", Fly " + FlyCheckText.Signed(context.Modifier.Total) + ", "
                         + FlyCheckText.Percent(FlyRules.Chance(context.Modifier.Total, cost.CheckDc.Value)) + "); check it and confirm again";
@@ -402,11 +419,14 @@ namespace KingmakerFlight.Native
         {
             try
             {
-                if (flightIssuing || !(command is UnitMoveTo) || !FlightApi.PilotEnabled) return false;
+                if (flightIssuing || !(command is UnitMoveTo) || !FlightApi.PilotEnabled || FlightAim.IsOwnMove(command)) return false;
                 TurnController turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
                 UnitEntityData unit = turn?.Unit;
                 if (unit == null || !ReferenceEquals(unit, realListUnit) || !ReferenceEquals(commands, realList)) return false;
                 if (!FlightApi.IsHeldAirborne(unit) || !FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode())) return false;
+                // Only the player's own orders: a flyer that is not under direct control (frightened, panicked, confused)
+                // moves as the game makes it, its compulsory flight included (correction-round review).
+                if (!PlayerDirected(unit)) return false;
                 if (turn.EnabledFiveFootStep)
                 {
                     FiveFootStepsAllowed++;
@@ -430,8 +450,30 @@ namespace KingmakerFlight.Native
         {
             TurnController turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
             if (unit == null || turn?.Unit != unit) return null;
+            if (turn.EnabledFiveFootStep) return "the five-foot step mode is on: release it to give a flight order (an order would be walked against the step's allowance)";
             return turn.MetersMovedByFiveFootStep > 0.001f || turn.TimeMovedByFiveFootStep > 0.001f
                 ? "after a five-foot step this turn the character cannot move further (height can still change)" : null;
+        }
+
+        /// <summary>Whether the unit's orders are the player's: under direct control and not panicked.</summary>
+        internal static bool PlayerDirected(UnitEntityData unit)
+        {
+            try
+            {
+                return unit != null && unit.IsDirectlyControllable && !unit.Descriptor.State.IsPanicked;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        // The acting flyer's own command list, taken as its turn starts (before any click prediction can swap in a
+        // temporary list), so the first order of a new actor is judged at once (correction-round review).
+        private static void OnTurnStartedForList(UnitEntityData unit, TurnController turn)
+        {
+            realListUnit = unit;
+            realList = unit?.Commands;
         }
 
         /// <summary>Why the game's own move is not made: with the mouse, fly with Ctrl; on a controller, the pilot supports height and landing only.</summary>
@@ -447,7 +489,7 @@ namespace KingmakerFlight.Native
             UnitEntityData unit = turn?.Unit;
             realListUnit = unit;
             realList = unit?.Commands;
-            if (unit == null || !FlightApi.PilotEnabled || !FlightApi.IsHeldAirborne(unit) || !FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode())) return;
+            if (unit == null || !FlightApi.PilotEnabled || !FlightApi.IsHeldAirborne(unit) || !FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode()) || !PlayerDirected(unit)) return;
             if (turn.EnabledFiveFootStep) return; // the game's own five-foot step
             foreach (UnitCommand command in unit.Commands.Raw.ToList())
             {
@@ -469,13 +511,21 @@ namespace KingmakerFlight.Native
             object turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
             long flight = FlightApi.FlightSerialOf(unit);
             ShownPanelRisk shown = panelShown;
-            if (shown != null && shown.UnitId == unit.UniqueId && shown.Flight == flight && ReferenceEquals(shown.Turn, turn) && Mathf.Abs(shown.From - from) < 0.001f
-                && Mathf.Abs(shown.Target - target) < 0.001f) return;
             ManeuverCost cost = ManeuverCost.Of(0f, from, target, new List<RouteBend>());
             FlyModifier modifier = FlightApi.FlyModifierOf(unit);
+            int? shownModifier = modifier.Available ? modifier.Total : (int?)null;
+            if (shown != null && shown.UnitId == unit.UniqueId && shown.Flight == flight && ReferenceEquals(shown.Turn, turn) && Mathf.Abs(shown.From - from) < 0.001f
+                && Mathf.Abs(shown.Target - target) < 0.001f)
+            {
+                shown.DisplayedModifier = shownModifier;
+                shown.DisplayedDc = cost.CheckDc;
+                return;
+            }
+
             panelShown = new ShownPanelRisk
             {
-                UnitId = unit.UniqueId, Flight = flight, Turn = turn, From = from, Target = target, Modifier = modifier.Available ? modifier.Total : (int?)null, Dc = cost.CheckDc,
+                UnitId = unit.UniqueId, Flight = flight, Turn = turn, From = from, Target = target, Modifier = shownModifier, Dc = cost.CheckDc,
+                DisplayedModifier = shownModifier, DisplayedDc = cost.CheckDc,
             };
         }
 
