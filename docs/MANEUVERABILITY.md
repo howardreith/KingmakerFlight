@@ -180,7 +180,11 @@ start reversal only (the 20° interior turn not reached was not charged), and th
 completes, climb included.
 
 A move-only order's walk is the game's own and can be charged a few centimetres more or less than shown (5.07 cm
-measured at 30 ft), as in 0.1.2.
+measured at 30 ft), as in 0.1.2. **Known gap (pilot on and off):** an order to move and then climb, approved with exactly
+its displayed total, settles its arrival climb against Sprint 06's bound of 5 cm of walk overshoot per route piece. At
+30 ft the walk once overshot a 3 m piece by 5.07 cm (`20261212T082332Z`), and the climb was then refused for lack of
+movement (the walk itself was charged as walked). The bound is unchanged in this round; a speed-scaled bound is a
+decision for the owner.
 
 ### Checks
 
