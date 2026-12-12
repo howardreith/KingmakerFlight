@@ -1381,7 +1381,7 @@ namespace KingmakerFlight.Native
             // The turns now made: the bend history follows them (the next order continues the bend within 5 ft of here).
             while (pending.TurnsReached < pending.Pilot.Reached.Count && pending.Pilot.Reached[pending.TurnsReached].Vertex <= reachedVertex)
             {
-                FlightTravel.TurnReached(pending.Unit, pending.Pilot.Reached[pending.TurnsReached].State);
+                FlightTravel.TurnReached(pending.Unit, pending.Pilot.Reached[pending.TurnsReached]);
                 pending.TurnsReached++;
             }
 

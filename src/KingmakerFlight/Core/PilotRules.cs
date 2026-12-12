@@ -83,12 +83,19 @@ namespace KingmakerFlight.Core
     /// </summary>
     public sealed class PriorBend
     {
-        public PriorBend(float signedDegrees, float feePaidMetres, int? dcCovered)
+        public PriorBend(float signedDegrees, float feePaidMetres, int? dcCovered, float? lastTurnDegrees = null)
         {
             SignedDegrees = signedDegrees;
             FeePaidMetres = feePaidMetres;
             DcCovered = dcCovered;
+            LastTurnDegrees = lastTurnDegrees ?? signedDegrees;
         }
+
+        /// <summary>
+        /// The bend's last single turn (not the sum): whether the next turn is an opposite genuine corner is judged against
+        /// it, the same way within one order and across two.
+        /// </summary>
+        public float LastTurnDegrees { get; }
 
         /// <summary>The bend's signed turning so far (positive: to the left).</summary>
         public float SignedDegrees { get; }
@@ -103,10 +110,13 @@ namespace KingmakerFlight.Core
     /// <summary>The bend history once the flyer has reached one turn of a route (owner review of S07: history follows reached turns).</summary>
     public struct ReachedTurn
     {
-        public ReachedTurn(int vertex, PriorBend state)
+        public ReachedTurn(int vertex, PriorBend state, float outX = 0f, float outZ = 0f, bool keepsDistance = false)
         {
             Vertex = vertex;
             State = state;
+            OutX = outX;
+            OutZ = outZ;
+            KeepsDistance = keepsDistance;
         }
 
         /// <summary>The route point of the turn (0: the start, against the incoming heading).</summary>
@@ -114,6 +124,20 @@ namespace KingmakerFlight.Core
 
         /// <summary>The bend as it stands once this turn is made: the next order continues it within 5 ft of here.</summary>
         public PriorBend State { get; }
+
+        /// <summary>
+        /// The heading after this turn (the next piece of the course): once a turn is made it is the incoming heading, so a
+        /// retry of the same course right after a stop is not measured against the old heading again (zero: none).
+        /// </summary>
+        public float OutX { get; }
+
+        public float OutZ { get; }
+
+        /// <summary>
+        /// This entry settles an earlier bend without a new turn: the distance since that bend's last turn goes on growing
+        /// (it is not reset to zero).
+        /// </summary>
+        public bool KeepsDistance { get; }
     }
 
     /// <summary>The bends of one route and the bend it ends in (for the next order this turn).</summary>
@@ -276,11 +300,11 @@ namespace KingmakerFlight.Core
             List<int> kept = Simplify(route);
             if (kept.Count < 2) return new BendPlan(bends, priorLive ? prior : null, metresSincePrior, reached);
             var turns = new List<Turn>();
-            if (priorLive) turns.Add(new Turn { Along = -Math.Max(0f, metresSincePrior), Signed = prior.SignedDegrees, Vertex = -1, Prior = true });
+            if (priorLive) turns.Add(new Turn { Along = -Math.Max(0f, metresSincePrior), Signed = prior.SignedDegrees, Raw = prior.LastTurnDegrees, Vertex = -1, Prior = true });
             if (heading)
             {
                 float signed = SignedDegrees(incomingHeadingX.Value, incomingHeadingZ.Value, route[kept[1]].X - route[kept[0]].X, route[kept[1]].Z - route[kept[0]].Z);
-                if (Math.Abs(signed) >= NegligibleDegrees) turns.Add(new Turn { Along = 0f, Signed = signed, Vertex = kept[0], AtStart = true });
+                if (Math.Abs(signed) >= NegligibleDegrees) turns.Add(new Turn { Along = 0f, Signed = signed, Raw = signed, Vertex = kept[0], AtStart = true, KeptIndex = 0 });
             }
 
             float along = 0f;
@@ -289,15 +313,17 @@ namespace KingmakerFlight.Core
                 RoutePoint a = route[kept[i - 1]], b = route[kept[i]], c = route[kept[i + 1]];
                 along += Horizontal(a, b);
                 float signed = SignedDegrees(b.X - a.X, b.Z - a.Z, c.X - b.X, c.Z - b.Z);
-                if (Math.Abs(signed) >= NegligibleDegrees) turns.Add(new Turn { Along = along, Signed = signed, Vertex = kept[i] });
+                if (Math.Abs(signed) >= NegligibleDegrees) turns.Add(new Turn { Along = along, Signed = signed, Raw = signed, Vertex = kept[i], KeptIndex = i });
             }
 
             float total = along + Horizontal(route[kept[kept.Count - 2]], route[kept[kept.Count - 1]]);
-            // No real turn of its own: the earlier bend (if still within 5 ft) carries on, its distance growing.
+            // No real turn of its own: the earlier bend (if still within 5 ft) carries on, its distance growing; whatever its
+            // turning already made is due and unpaid (a jog stopped after its first corner) is settled as this order begins.
             if (turns.All(t => t.Prior))
             {
                 float carried = metresSincePrior + total;
-                return new BendPlan(bends, priorLive && carried <= MergeDistanceMetres ? prior : null, carried, reached);
+                PriorBend carriedBend = priorLive ? Settle(prior, route, kept, bends, reached) : null;
+                return new BendPlan(bends, carriedBend != null && carried <= MergeDistanceMetres ? carriedBend : null, carried, reached);
             }
 
             PriorBend tail = null;
@@ -307,6 +333,15 @@ namespace KingmakerFlight.Core
             {
                 int last = g;
                 while (last + 1 < turns.Count && turns[last + 1].Along - turns[last].Along <= MergeDistanceMetres && !OppositeCorners(turns[last], turns[last + 1])) last++;
+                // The earlier bend alone (this order's next turn is beyond 5 ft or a genuine opposite corner): it is complete,
+                // and what its turning made is due and unpaid is settled as this order begins.
+                if (g == last && turns[g].Prior)
+                {
+                    Settle(prior, route, kept, bends, reached);
+                    g = last + 1;
+                    continue;
+                }
+
                 float sum = 0f;
                 for (int k = g; k <= last; k++) sum += turns[k].Signed;
                 bool continues = turns[g].Prior;
@@ -343,7 +378,8 @@ namespace KingmakerFlight.Core
 
                     int? dcSoFar = soFar.HasValue ? FullDc(soFar.Value) : null;
                     if (dcSoFar.HasValue && (!coveredSoFar.HasValue || dcSoFar.Value > coveredSoFar.Value)) coveredSoFar = dcSoFar;
-                    reached.Add(new ReachedTurn(turns[k].Vertex, new PriorBend(runningSum, paidSoFar, coveredSoFar)));
+                    RoutePoint from = route[kept[turns[k].KeptIndex]], to = route[kept[turns[k].KeptIndex + 1]];
+                    reached.Add(new ReachedTurn(turns[k].Vertex, new PriorBend(runningSum, paidSoFar, coveredSoFar, turns[k].Raw), to.X - from.X, to.Z - from.Z));
                 }
 
                 // A check the turning never reached on the way (its sum only at the end): at the bend's last turn.
@@ -353,7 +389,7 @@ namespace KingmakerFlight.Core
                 if (last == turns.Count - 1 && total - Math.Max(0f, turns[last].Along) <= MergeDistanceMetres)
                 {
                     int? coveredAfter = fullDc.HasValue && (!coveredSoFar.HasValue || fullDc.Value > coveredSoFar.Value) ? fullDc : coveredSoFar;
-                    tail = new PriorBend(sum, paidSoFar, coveredAfter);
+                    tail = new PriorBend(sum, paidSoFar, coveredAfter, turns[last].Raw);
                     tailToEnd = Math.Max(0f, total - Math.Max(0f, turns[last].Along));
                 }
 
@@ -369,15 +405,37 @@ namespace KingmakerFlight.Core
         /// within 5 ft (smoothing, a 45-degree jog) still add up.
         /// </summary>
         private static bool OppositeCorners(Turn a, Turn b) =>
-            Math.Sign(a.Signed) != Math.Sign(b.Signed) && (Math.Abs(a.Signed) >= OppositeCornerDegrees || Math.Abs(b.Signed) >= OppositeCornerDegrees);
+            Math.Sign(a.Raw) != Math.Sign(b.Raw) && (Math.Abs(a.Raw) >= OppositeCornerDegrees || Math.Abs(b.Raw) >= OppositeCornerDegrees);
+
+        // An earlier bend that this order does not continue with a turn of its own: what its turning made and what was paid
+        // and required for it differ (a jog stopped after its first corner, whose planned whole cancelled out), so the rest is
+        // charged, and its check required, as this order begins. Returns the bend as it then stands.
+        private static PriorBend Settle(PriorBend prior, IList<RoutePoint> route, List<int> kept, List<RouteBend> bends, List<ReachedTurn> reached)
+        {
+            BendKind? made = Classify(prior.SignedDegrees);
+            if (!made.HasValue) return prior;
+            float due = Math.Max(0f, FullFeeMetres(made.Value) - prior.FeePaidMetres);
+            int? dc = FullDc(made.Value);
+            int? dcDue = dc.HasValue && (!prior.DcCovered.HasValue || dc.Value > prior.DcCovered.Value) ? dc : null;
+            if (due <= 0.0001f && !dcDue.HasValue) return prior;
+            bends.Add(new RouteBend(kept[0], 0f, Math.Min(180f, Math.Abs(prior.SignedDegrees)), made.Value, true, due, dcDue, true));
+            int? covered = dcDue ?? prior.DcCovered;
+            var settled = new PriorBend(prior.SignedDegrees, prior.FeePaidMetres + due, covered, prior.LastTurnDegrees);
+            reached.Add(new ReachedTurn(kept[0], settled, 0f, 0f, true));
+            return settled;
+        }
 
         private struct Turn
         {
             public float Along;
             public float Signed;
+
+            // The single turn's own angle (the earlier bend's last turn for the carried one): opposite corners are judged on it.
+            public float Raw;
             public int Vertex;
             public bool AtStart;
             public bool Prior;
+            public int KeptIndex;
         }
 
         /// <summary>The heading of the route's last piece of real length (for the next order this turn), or null.</summary>
