@@ -1371,6 +1371,12 @@ namespace KingmakerFlight.Native
 
             /// <summary>How many of <see cref="Pilot"/>'s reached turns have been recorded in the bend history.</summary>
             public int TurnsReached;
+
+            /// <summary>Where the order's move began (its start charges wait until the flyer has left it).</summary>
+            public Vector3 StartFrom;
+
+            /// <summary>The charges at the route's start were made (the flyer started moving).</summary>
+            public bool StartCharged;
         }
 
         /// <summary>Whether the command is the move of one of Flight's own orders, or any move Flight issued and has not seen finish.</summary>
@@ -1563,15 +1569,8 @@ namespace KingmakerFlight.Native
                             ? new OrderReservation(quote.RouteMetres, quote.VerticalMetres, quotedSpeed, quotedRemainingSeconds, route == null ? 1 : route.Count - 1)
                             : new OrderReservation(quote.RouteMetres + quote.Pilot.TurnFeeMetres, quote.Pilot.AscentMetres + quote.Pilot.DescentMetres, quotedSpeed, quotedRemainingSeconds, route == null ? 1 : route.Count - 1);
                     then.Pilot = quote.Pilot;
-                    string startTurn = ChargeBends(then, 0);
-                    if (startTurn != null)
-                    {
-                        OrdersRefused++;
-                        string refusedTurn = unit.CharacterName + ": cannot fly there: " + startTurn + ".";
-                        LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + refusedTurn;
-                        FlightInput.ShowMessage(refusedTurn);
-                        return;
-                    }
+                    // A turn at the start (or an earlier bend settled) is charged once the flyer actually starts moving
+                    // (TickLeg), never for a move that does not begin (follow-up review).
 
                     then.WatchFrom = unit.Position;
                     then.WatchUntil = Time.realtimeSinceStartup + 0.3f;
@@ -1591,15 +1590,8 @@ namespace KingmakerFlight.Native
                     // height: nothing to do).
                     PendingLeg only = NewLeg(unit, false, route, destination, target);
                     only.Pilot = quote.Pilot;
-                    string startTurn = ChargeBends(only, 0);
-                    if (startTurn != null)
-                    {
-                        OrdersRefused++;
-                        string refusedTurn = unit.CharacterName + ": cannot fly there: " + startTurn + ".";
-                        LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + refusedTurn;
-                        FlightInput.ShowMessage(refusedTurn);
-                        return;
-                    }
+                    // A turn at the start (or an earlier bend settled) is charged once the flyer actually starts moving
+                    // (TickLeg), never for a move that does not begin (follow-up review).
 
                     only.WatchFrom = unit.Position;
                     only.WatchUntil = Time.realtimeSinceStartup + 0.3f;
@@ -1633,7 +1625,7 @@ namespace KingmakerFlight.Native
             {
                 Unit = unit, IsMove = isMove, Route = route, Destination = destination, Target = target,
                 FlightSerial = FlightApi.FlightSerialOf(unit), Turn = CurrentTurn(), Mode = FlightInput.CurrentCombatMode(),
-                HeightAtOrder = FlightApi.OwnedAltitude(unit),
+                HeightAtOrder = FlightApi.OwnedAltitude(unit), StartFrom = unit.Position,
             };
         }
 
@@ -1819,6 +1811,22 @@ namespace KingmakerFlight.Native
                 pending.Move = IssueMove(pending);
                 LastOrder = pending.Unit.CharacterName + "|ClimbThenMove|moving.";
                 return true;
+            }
+
+            // The charges at the route's start (a turn against the incoming heading, an earlier bend settled) are made once
+            // the flyer has actually started moving: a move that stays queued, is rejected or is cancelled before it begins
+            // costs nothing (follow-up review). Not enough movement left for them ends the order where the flyer stands.
+            if (!pending.IsMove && pending.Pilot != null && !pending.StartCharged && pending.Unit != null
+                && ((pending.Unit.Position - pending.StartFrom).To2D().magnitude >= 0.05f || pending.SegmentIndex > 1))
+            {
+                pending.StartCharged = true;
+                string startRefusal = ChargeBends(pending, 0);
+                if (startRefusal != null)
+                {
+                    if (pending.Move != null && !pending.Move.IsFinished) pending.Move.Interrupt(false);
+                    Report(pending.Unit, pending.Sequence, startRefusal + "; the order ended after the movement already made.");
+                    return false;
+                }
             }
 
             // In turn-based combat a move Flight ordered can stay queued without starting (runs 20261209T013856Z-021400Z),
