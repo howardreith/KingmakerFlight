@@ -457,14 +457,19 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             yield return Seconds(1f);
 
-            // A queued order whose move cannot start (no movement left once clicked) while the flyer is displaced 20 cm by
-            // the harness: no voluntary movement, so no start charge (candidate 2 review).
+            // A queued order whose move does not start (held by the harness: a prefix on UnitMoveTo.OnRun for A, test
+            // instrumentation standing in for a move the game keeps queued) while the flyer is displaced 20 cm by
+            // something else: no voluntary movement, so no start charge (candidate 2 review). A heading order first, so
+            // the order has a turn at its start; movement stays available, so the game does not end the turn.
             var queued = new JObject();
             record["queuedDisplaced"] = queued;
             {
                 ForcedDice.Always = 20;
                 SetRemainingMetres(a, a2, 12f);
                 yield return Seconds(0.2f);
+                yield return PilotOrder(a, a2, Node(GroundOf(a) + forward * 1.5f), 0f, new JObject());
+                SetRemainingMetres(a, a2, 12f);
+                yield return Seconds(0.3f);
                 float[] hd = product.TravelHeadingOf(a);
                 Vector3 perp = hd != null ? new Vector3(hd[1], 0f, -hd[0]).normalized : right;
                 Vector3 qPoint = Node(GroundOf(a) + perp * 3f);
@@ -474,26 +479,33 @@ namespace KingmakerFlight.RuntimeHarness
                 queued["vertices"] = qVertices == null ? null : new JArray(qVertices.Cast<object>().ToArray());
                 int qc0 = product.BendCharges;
                 float qm0 = product.BendChargedMetres;
-                float qFrom = product.OwnedAltitude(a) ?? 0f;
+                float qRem0 = a2.GetRemainingTime() * a.CurrentSpeedMps;
+                System.Reflection.MethodInfo onRun = typeof(Kingmaker.UnitLogic.Commands.UnitMoveTo).GetMethod("OnRun", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                HeldMoves.Unit = a;
+                if (onRun != null) harmony.Patch(onRun, new Harmony12.HarmonyMethod(typeof(HeldMoves).GetMethod(nameof(HeldMoves.Prefix), System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)), null);
+                queued["holdInstalled"] = onRun != null;
                 AimInjector.ConfirmOnce = true;
-                yield return Frames(2);
-                SetRemainingMetres(a, a2, 0f);
+                yield return Frames(3);
                 Vector3 qStart = a.Position;
                 a.Position = new Vector3(qStart.x + perp.x * 0.2f, qStart.y, qStart.z + perp.z * 0.2f);
-                yield return Seconds(1.2f);
+                yield return Seconds(1.5f);
                 yield return ReleaseAim();
+                queued["held"] = HeldMoves.Held;
                 queued["displacedMetres"] = (a.Position - qStart).To2D().magnitude;
                 queued["bendCharges"] = product.BendCharges - qc0;
                 queued["bendChargedMetres"] = product.BendChargedMetres - qm0;
+                queued["spentMetres"] = qRem0 - a2.GetRemainingTime() * a.CurrentSpeedMps;
                 queued["stillHeld"] = product.OwnedAltitude(a).HasValue;
                 queued["lastOrder"] = product.AimLastOrder;
+                if (onRun != null) harmony.Unpatch(onRun, Harmony12.HarmonyPatchType.Prefix, harmony.Id);
+                HeldMoves.Unit = null;
                 a.Commands.InterruptAll();
                 SetRemainingMetres(a, a2, 12f);
                 ForcedDice.Always = null;
                 yield return Seconds(0.5f);
-                Check("review queued: an order with a turn at its start whose move could not start, the flyer displaced 20 cm meanwhile by something else, records no turn charge (no movement of its own)",
-                    qVertices != null && qVertices.Contains(0) && (float)queued["displacedMetres"] >= 0.15f && (int)queued["bendCharges"] == 0 && Math.Abs((float)queued["bendChargedMetres"]) < 0.001f
-                        && (bool)queued["stillHeld"], queued);
+                Check("review queued: an order with a turn at its start whose move did not start, the flyer displaced 20 cm meanwhile by something else, records no turn charge and spends nothing (no movement of its own)",
+                    (bool)queued["holdInstalled"] && (int)queued["held"] >= 1 && qVertices != null && qVertices.Contains(0) && (float)queued["displacedMetres"] >= 0.15f
+                        && (int)queued["bendCharges"] == 0 && Math.Abs((float)queued["bendChargedMetres"]) < 0.001f && Math.Abs((float)queued["spentMetres"]) < 0.01f && (bool)queued["stillHeld"], queued);
             }
 
             // A five-foot step in the turn's own step mode, first in a fresh turn (the game allows a step only before other
@@ -757,6 +769,20 @@ namespace KingmakerFlight.RuntimeHarness
                         yield break;
                     }
                 }
+            }
+        }
+
+        /// <summary>Test instrumentation: holds the target's move commands from starting (a prefix on UnitMoveTo.OnRun).</summary>
+        private static class HeldMoves
+        {
+            public static UnitEntityData Unit;
+            public static int Held;
+
+            internal static bool Prefix(Kingmaker.UnitLogic.Commands.UnitMoveTo __instance)
+            {
+                if (Unit == null || __instance?.Executor != Unit) return true;
+                Held++;
+                return false;
             }
         }
 

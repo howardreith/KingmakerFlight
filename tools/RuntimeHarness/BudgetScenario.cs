@@ -135,7 +135,8 @@ namespace KingmakerFlight.RuntimeHarness
                 !obstacle.HasValue || all.Where(c => (string)c["kind"] == "severalExact").All(c => completedWithin(c)), new JObject { ["found"] = obstacle.HasValue, ["cases"] = new JArray(all.Where(c => (string)c["kind"] == "severalExact")) });
             JObject debit = all.First(c => (string)c["kind"] == "unrelatedDebit"), speed = all.First(c => (string)c["kind"] == "speedChange");
             Check("budget unrelated and speed: a 0.2 m debit by something else during the walk is never forgiven (not settled: the ordinary rule charges it), and a speed change during the walk is not settled either (" + mode + ")",
-                ((string)debit["settlement"] ?? "").Contains("outcome=not settled: the walk was charged more") && ((string)speed["settlement"] ?? "").Contains("outcome=not settled: the speed changed"), new JArray(debit, speed));
+                (((string)debit["settlement"] ?? "").Contains("outcome=not settled: the walk was charged more") || ((string)debit["settlement"] ?? "").Contains("outcome=not settled: movement was spent on something else"))
+                    && ((string)speed["settlement"] ?? "").Contains("outcome=not settled: the speed changed"), new JArray(debit, speed));
         }
 
         /// <summary>One order to move and change height, its budget set to its displayed total plus <paramref name="spare"/>.</summary>

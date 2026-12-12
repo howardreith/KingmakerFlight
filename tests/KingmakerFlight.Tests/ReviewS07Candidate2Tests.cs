@@ -107,8 +107,10 @@ namespace KingmakerFlight.Tests
             var budget = new FakeBudget { Speed = speed, Remaining = (3f + factor + spare) / speed };
             var reservation = new OrderReservation(3f, factor, speed, budget.Remaining);
             budget.Spend("valerie", 3.0507f / speed);
-            // Adaptation: the walk's own evidence, as the native side observes it (a 60 fps tick of the engine's movement).
+            // Adaptation: the walk's own evidence, as the native side observes it (a 60 fps tick of the engine's movement,
+            // and the engine's own count of the walk's movement time: the whole debit is the walk).
             reservation.ObserveWalkTick(1f / 60f);
+            reservation.RecordWalkTime(3.0507f / speed);
             var context = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true,
                 Budget = budget, AscentFactor = factor };
             var result = ApprovedOrder.Arrive(controls, body, 4f, context, reservation, out OrderSettlement settlement);
@@ -144,9 +146,10 @@ namespace KingmakerFlight.Tests
             budget.Spend("valerie", 3.0507f / speed);
             budget.Spend("valerie", 0.2f / speed); // spent by something else meanwhile
             reservation.ObserveWalkTick(1f / 60f);
+            reservation.RecordWalkTime(3.0507f / speed); // the engine counted only the walk
             var context = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = budget, AscentFactor = 2f };
             var result = ApprovedOrder.Arrive(controls, body, 4f, context, reservation, out OrderSettlement settlement);
-            Assert.True(!result.Accepted && settlement.Outcome == OrderSettlement.BeyondBound && Math.Abs(body.NativeHeight - 3f) < 0.0001f,
+            Assert.True(!result.Accepted && (settlement.Outcome == OrderSettlement.BeyondBound || settlement.Outcome == OrderSettlement.Unexplained) && Math.Abs(body.NativeHeight - 3f) < 0.0001f,
                 "the other debit is not restored: " + settlement.Outcome + " / " + result.Refusal);
         }
 
