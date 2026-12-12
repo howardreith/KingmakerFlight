@@ -120,6 +120,17 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>
+        /// A turn of the flyer's route was reached: the bend history is that turn's, the distance since starts at zero (or
+        /// goes on, for an earlier bend settled without a turn), and the heading is the course after it.
+        /// </summary>
+        public void Reach(ReachedTurn turn)
+        {
+            Prior = turn.State;
+            if (!turn.KeepsDistance) MetresSincePrior = 0f;
+            if (Math.Abs(turn.OutX) + Math.Abs(turn.OutZ) > 1e-6f) SetHeading(turn.OutX, turn.OutZ);
+        }
+
+        /// <summary>
         /// The flyer landed or took off again (Codex review of S07-B): it starts afresh, with no incoming heading and no
         /// bend to continue. Its distance flown this turn stays.
         /// </summary>

@@ -21,7 +21,7 @@ namespace KingmakerFlight.Tests
         // Records the history as the native side does: each reached turn in order, then the distance flown.
         private static void Fly(TurnTravel travel, BendPlan plan, float flownAfterLastTurn)
         {
-            foreach (ReachedTurn turn in plan.Reached) travel.SetPrior(turn.State, 0f);
+            foreach (ReachedTurn turn in plan.Reached) travel.Reach(turn);
             travel.AddFlight(flownAfterLastTurn);
         }
 
@@ -115,6 +115,55 @@ namespace KingmakerFlight.Tests
             Assert.True(ReferenceEquals(again, travel) && Math.Abs(again.AirborneMetres - 2f) < 0.0001f && again.HasFailed("steep climb"), "travel and the failure kept");
             TurnTravel fresh = book.For("valerie", next, () => 9.144f);
             Assert.True(!ReferenceEquals(fresh, travel) && fresh.AirborneMetres == 0f && !fresh.HasFailed("steep climb"), "a real next turn starts clean");
+        }
+
+        public static void AJogStoppedAfterItsFirstCornerSettlesThatCornerAtTheNextOrder()
+        {
+            // Planned: +50 then -50 within 5 ft (a jog: nothing charged). Stopped after the first corner, then straight on.
+            var route = new List<RoutePoint> { P(0, 0), P(0, 3) };
+            route.Add(new RoutePoint(route[1].X + Dir(50, 1).X, 0f, route[1].Z + Dir(50, 1).Z));
+            route.Add(new RoutePoint(route[2].X, 0f, route[2].Z + 3f));
+            BendPlan jog = PilotRules.Plan(route, null, null, null, 0f);
+            Assert.True(jog.Bends.Count == 0, "the whole jog: nothing charged");
+            var travel = new TurnTravel("valerie", new object(), 9.144f);
+            travel.Reach(jog.Reached[0]);
+            travel.AddFlight(0.3f);
+            Assert.True(travel.Prior != null && travel.Prior.FeePaidMetres == 0f && Math.Abs(travel.Prior.SignedDegrees) > 49f, "50 degrees made, nothing paid");
+            ManeuverCost straight = ManeuverCost.Of(3f, 2f, 2f, PilotRules.Plan(new[] { P(0, 0), Dir(50, 3) }, travel.HeadingX, travel.HeadingZ, travel.Prior, travel.MetresSincePrior));
+            Assert.Near(1.524f, straight.TurnFeeMetres, "the 50-degree corner made is charged as the straight order begins");
+            Assert.Equal(15, straight.CheckDc ?? 0, "and its DC 15 is required");
+        }
+
+        public static void RetryingTheSameCourseAfterAStopDoesNotCountTheTurnTwice()
+        {
+            var travel = new TurnTravel("valerie", new object(), 9.144f);
+            travel.SetHeading(0f, 1f); // arrived heading north
+            BendPlan east = PilotRules.Plan(new[] { P(0, 0), P(3, 0) }, 0f, 1f, null, 0f);
+            Assert.Equal(15, ManeuverCost.Of(3f, 2f, 2f, east).CheckDc ?? 0, "a right angle");
+            travel.Reach(east.Reached[0]); // the turn at the start is made; stopped before 25 cm
+            Assert.True(travel.HasHeading && Math.Abs(travel.HeadingX - 3f) < 0.01f && Math.Abs(travel.HeadingZ) < 0.01f, "the heading is the new course");
+            ManeuverCost retry = ManeuverCost.Of(3f, 2f, 2f, PilotRules.Plan(new[] { P(0, 0), P(3, 0) }, travel.HeadingX, travel.HeadingZ, travel.Prior, travel.MetresSincePrior));
+            Assert.True(retry.CheckDc == null && retry.TurnFeeMetres == 0f, "the same course again: no second turn, no reversal");
+        }
+
+        public static void ATurnSplitIntoTwoOrdersIsJudgedOnItsSingleTurnsLikeOneOrder()
+        {
+            // +35, +35, -35 within 5 ft: one order and the same split before -35 cost the same.
+            var route = new List<RoutePoint> { P(0, 0), P(0, 3) };
+            route.Add(new RoutePoint(route[1].X + Dir(35, 1).X, 0f, route[1].Z + Dir(35, 1).Z));
+            route.Add(new RoutePoint(route[2].X + Dir(70, 1).X, 0f, route[2].Z + Dir(70, 1).Z));
+            route.Add(new RoutePoint(route[3].X + Dir(35, 3).X, 0f, route[3].Z + Dir(35, 3).Z));
+            ManeuverCost whole = ManeuverCost.Of(AimRoute.Length(route), 2f, 2f, PilotRules.Plan(route, null, null, null, 0f));
+            var first = route.Take(4).ToList();
+            BendPlan a = PilotRules.Plan(first, null, null, null, 0f);
+            PilotRules.FinalHeading(first, out float hx, out float hz);
+            var second = route.Skip(3).ToList();
+            ManeuverCost b = ManeuverCost.Of(AimRoute.Length(second), 2f, 2f, PilotRules.Plan(second, hx, hz, a.Tail, a.TailMetresToEnd));
+            ManeuverCost costA = ManeuverCost.Of(AimRoute.Length(first), 2f, 2f, a);
+            Assert.Near(whole.TurnFeeMetres, costA.TurnFeeMetres + b.TurnFeeMetres, "split or not, the same turn charges");
+            // The checks follow each order's own course: in one order the closing -35 makes the whole bend 35 degrees (no
+            // check); ordered on its own, the first part is a 70-degree sharp turn (DC 15), and the second needs nothing more.
+            Assert.True(whole.CheckDc == null && costA.CheckDc == 15 && b.CheckDc == null, "checks per order's own course");
         }
     }
 }

@@ -177,6 +177,12 @@ namespace KingmakerFlight.Native
         /// </summary>
         public static bool WasStarted(TurnController turn) => turn != null && startedTurns.TryGetValue(turn, out object _);
 
+        /// <summary>
+        /// Whether the game is inside CombatController.StartTurn now: a turn object seen then is a new turn being started
+        /// (not yet marked), never a replacement of the turn before it.
+        /// </summary>
+        public static bool InsideStartTurn => inStartTurn;
+
         private static void Record(string kind, TurnController turn, bool fromStartTurn)
         {
             UnitEntityData unit = turn?.Unit;
