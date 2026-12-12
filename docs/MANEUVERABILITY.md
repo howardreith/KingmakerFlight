@@ -103,7 +103,7 @@ four straight routes, the record within 5 cm of the harness's own displacement m
 **The game's own move order** for the acting airborne flyer under the pilot is refused before it starts
 (`UnitCommands.Run`), because its route would be neither priced nor checked; a per-frame stop remains as a backstop. It is
 refused only for the player's own orders: a flyer that is not under direct control (frightened, panicked, confused)
-moves as the game makes it, its compulsory flight from fear included (`s07-review-open`). The game's click prediction (a
+moves as the game makes it, its compulsory flight from fear included (`s07-review-open`), and its flight is not counted as its own travel and does not set its heading. The game's click prediction (a
 temporary command list) and every move Flight issued (also one queued and run later) are never touched; the acting
 flyer's own command list is taken as its turn starts. With the mouse the player is
 told to fly with Ctrl and the mouse; on a controller, that the pilot supports height and landing there and horizontal
@@ -142,14 +142,16 @@ Bends are measured on the accepted route's horizontal course (`PilotRules.Plan`)
   the whole bend needs a harder one. Splitting a route at a corner can neither avoid a check nor pay twice; stopping
   before a turn leaves the earlier bend to be continued. A reached turn also makes its course the incoming heading, so
   retrying the same course after a stop is not measured against the old heading again.
-- An earlier bend that the next order does not continue with a turn of its own is settled as that order begins: what
-  its turning made and was not paid or checked is charged and required then (a +50°/−50° jog stopped after its first
+- An earlier bend that the next order does not continue with a turn of its own (or that lies more than 5 ft back, the
+  flyer having moved on by other means) is settled as that order begins: what its turning made and was not paid or
+  checked is charged and required then (a +50°/−50° jog stopped after its first
   corner pays the 50° corner's 5 ft and needs its DC 15 at the next order). A bend made and left at the very end of a
   turn, with no further order, is not charged (**pilot** limit).
 - Charges follow the turns reached: at each turn, the increase of its bend's fee for the class its turning has reached so
   far, never beyond the class of the bend's whole turning (5 ft at the first turn that makes it a bend, 5 ft more where
   it becomes a reversal); the bend's check sits at the turn where it first reaches its final class. A bend at the start
-  is charged as the order begins. A flyer stopped before a turn is not charged for it.
+  (and an earlier bend settled) is charged once the flyer actually starts moving: a move that stays queued, is rejected
+  or is cancelled before it begins costs nothing. A flyer stopped before a turn is not charged for it.
 
 | Situation | Movement | Fly check |
 |---|---|---|
@@ -192,7 +194,8 @@ measured at 30 ft), as in 0.1.2.
   decision. The same holds for Page Up (its confirmation is for the modifier and DC its preview showed, for the same
   flight, turn and height) and the panel's or controller's Confirm (for the risk the panel first showed for that plan,
   flight and turn, and the risk it showed on its latest frame: a risk worse than either is shown and the next
-  confirmation rolls it). A plan does not survive the acting turn, also with the same flyer selected throughout.
+  confirmation rolls it). Under the pilot a plan does not survive the acting turn it was made in, also with the same
+  flyer selected throughout; a new plan's risk is recorded afresh.
 - **A failure**: the order is not carried out (the flyer stays as it was, nothing is charged), and that maneuver (sharp
   turn, reversal or steep climb, whatever its angle or place) cannot be tried again in the same turn by any input: it is
   refused before the click with that reason, and no roll is made. The failures belong to the turn; disabling and
