@@ -191,6 +191,15 @@ namespace KingmakerFlight.Native
         {
             if (unit == null || turn == null) return null;
             TurnTravel travel = book.Peek(unit.UniqueId, turn);
+            // A replacement object that ends before Flight's next frame saw it continues the turn it replaced.
+            if (travel == null && !TurnLifecycle.WasStarted(turn) && !TurnLifecycle.InsideStartTurn && tracking.TryGetValue(unit.UniqueId, out Tracking replaced) && replaced.Turn != null
+                && !ReferenceEquals(replaced.Turn, turn) && book.Rebind(unit.UniqueId, turn) != null)
+            {
+                TurnsRebound++;
+                replaced.Turn = turn;
+                travel = book.Peek(unit.UniqueId, turn);
+            }
+
             if (travel != null && tracking.TryGetValue(unit.UniqueId, out Tracking t) && ReferenceEquals(t.Turn, turn))
             {
                 Advance(unit, turn, travel, t);

@@ -39,6 +39,9 @@ namespace KingmakerFlight.Native
 
         private static Text pilot;
 
+        // The acting turn the pending plan was made in.
+        private static object planTurn;
+
         // Where the pilot row starts, and the panel's height with it shown.
         private static float pilotTop, fullHeight;
 
@@ -187,6 +190,11 @@ namespace KingmakerFlight.Native
             }
 
             plan.Follow(shown.UniqueId, owned);
+            // A plan belongs to the acting turn it was made in: at another turn (also with the same character selected
+            // through an enemy's turn) it is dropped (correction-round review).
+            object actingTurn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+            if (plan.Pending && !ReferenceEquals(planTurn, actingTurn)) plan.Cancel();
+            if (!plan.Pending) planTurn = actingTurn;
             Build();
             Vector2 position = GamepadFlightInput.Available ? GamepadPosition : MousePosition;
             if (background != null && background.anchoredPosition != position) background.anchoredPosition = position;
