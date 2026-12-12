@@ -64,6 +64,7 @@ namespace KingmakerFlight.Native
                 gameObject.AddComponent<HoverPoseHost>();
             }
 
+            FlightTravel.Start();
             Active = true;
         }
 
@@ -80,6 +81,7 @@ namespace KingmakerFlight.Native
             try { FlightAim.Reset(); }
             catch (Exception exception) { Main.Log("Flight aim could not reset: " + exception.Message); }
             TurnLifecycle.ResetRecord();
+            FlightTravel.Reset();
             return ReleaseAll(reason);
         }
 
@@ -307,6 +309,48 @@ namespace KingmakerFlight.Native
         public static string AimSequenceName => FlightAim.PreviewSequence;
 
         public static float? AimCostMetres => FlightAim.PreviewCostMetres;
+
+        /// <summary>
+        /// The pilot's cost of the previewed order for tests: [route, ascent, descent, turn charges, total, check DC or -1,
+        /// bends, first bend's degrees or -1], or null when the pilot does not apply to it.
+        /// </summary>
+        public static float[] AimPilotParts
+        {
+            get
+            {
+                ManeuverCost cost = FlightAim.PreviewPilot;
+                if (cost == null) return null;
+                return new[]
+                {
+                    cost.RouteMetres, cost.AscentMetres, cost.DescentMetres, cost.TurnFeeMetres, cost.TotalMetres, cost.CheckDc ?? -1, cost.Bends.Count,
+                    cost.Bends.Count > 0 ? cost.Bends[0].Degrees : -1f,
+                };
+            }
+        }
+
+        /// <summary>Turn charges for bends since load, and their metres (tests).</summary>
+        public static int BendCharges => FlightAim.BendCharges;
+
+        public static float BendChargedMetres => FlightAim.BendChargedMetres;
+
+        /// <summary>
+        /// The acting flyer's flight this turn for tests and the readout: [airborne horizontal metres, one normal move, has
+        /// heading (1/0)], or null outside its own turn-based turn.
+        /// </summary>
+        public static float[] TravelOf(UnitEntityData unit)
+        {
+            TurnTravel travel = FlightTravel.Current(unit);
+            return travel == null ? null : new[] { travel.AirborneMetres, travel.NormalMoveMetres ?? -1f, travel.HasHeading ? 1f : 0f };
+        }
+
+        /// <summary>What the flyer's turn would need to stay aloft if it ended now (hover, slow flight, routine), or null.</summary>
+        public static string SustainOf(UnitEntityData unit)
+        {
+            TurnTravel travel = FlightTravel.Current(unit);
+            if (travel == null) return null;
+            ManeuverProfile profile = ProfileOf(unit);
+            return SustainRules.Name(travel.Sustain(IsHeldAirborne(unit), profile != null && profile.AutomaticHover));
+        }
 
         public static bool AimAllowed => FlightAim.PreviewAllowed;
 
@@ -791,7 +835,20 @@ namespace KingmakerFlight.Native
                 Budget = mode == CombatMode.TurnBased ? new TurnBudget() : null,
                 Source = preview ? (FlightSourceRegistry.ActiveSource(unit) != null ? FlightController.PreviewSource : null) : FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit)),
                 SourceRequired = !AllowUnsourcedFlight,
+                AscentFactor = PilotAppliesTo(unit, mode) ? 2f : 1f,
             };
+        }
+
+        /// <summary>
+        /// Whether the maneuverability pilot's rules apply to the unit now: the pilot is on, it is the unit's own
+        /// turn-based turn, and its flight source has a qualified or profiled profile. Outside that, 0.1.2's rules.
+        /// </summary>
+        internal static bool PilotAppliesTo(UnitEntityData unit, CombatMode mode)
+        {
+            if (!PilotEnabled || mode != CombatMode.TurnBased || unit == null) return false;
+            if (!new TurnBudget().IsActing(unit.UniqueId)) return false;
+            ManeuverProfile profile = ProfileOf(unit);
+            return profile != null && profile.PilotApplies;
         }
 
         /// <summary>
@@ -1087,6 +1144,7 @@ namespace KingmakerFlight.Native
         internal static int OnAreaBeginUnloading()
         {
             TurnLifecycle.ResetRecord();
+            FlightTravel.Reset();
             string before;
             try { before = "aimBefore=" + (FlightAim.Current != null) + " legsBefore=" + FlightAim.LegCount + " unfinishedMovesBefore=" + FlightAim.UnfinishedMoves + " "; }
             catch (Exception) { before = ""; }
@@ -1182,6 +1240,9 @@ namespace KingmakerFlight.Native
                     return;
                 }
 
+                // Before any order or key reads it: the acting flyer's airborne travel up to this frame.
+                try { FlightTravel.Tick(); }
+                catch (Exception exception) { Main.Log("Flight travel accounting failed: " + exception.Message); }
                 try { FlightInput.Poll(); }
                 catch (Exception exception) { Main.Log("Flight controls failed: " + exception); }
                 try { FlightPanel.Refresh(); }

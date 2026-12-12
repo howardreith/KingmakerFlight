@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace KingmakerFlight.Core
 {
@@ -274,6 +275,12 @@ namespace KingmakerFlight.Core
         public string Refusal;
 
         public bool Allowed => Refusal == null;
+
+        /// <summary>
+        /// The maneuverability pilot's cost and checks for this order (Sprint 07), or null when the pilot does not apply
+        /// (off, out of combat, not the flyer's turn, or an unqualified source). When set, <see cref="CostMetres"/> is its total.
+        /// </summary>
+        public ManeuverCost Pilot;
     }
 
     /// <summary>
@@ -316,6 +323,9 @@ namespace KingmakerFlight.Core
         public bool Charged;
         public float CostMetres;
 
+        /// <summary>The pilot's check DC the label showed (null: none). A dispatched order needing a higher one is not the approved order.</summary>
+        public int? CheckDc;
+
         /// <summary>
         /// The refusal the label showed when the button went down, or null. A click on a label that said "refused"
         /// (still finding the route, the previous order still running) approves nothing, also if the reason has gone
@@ -328,7 +338,7 @@ namespace KingmakerFlight.Core
         public static AimApproval Of(AimQuote shown) => new AimApproval
         {
             FromHeight = shown.FromHeight, ToHeight = shown.ToHeight, Sequence = shown.Sequence, Charged = shown.Charged, CostMetres = shown.CostMetres,
-            ShownRefusal = shown.Refusal,
+            CheckDc = shown.Pilot?.CheckDc, ShownRefusal = shown.Refusal,
         };
 
         /// <summary>The result of <see cref="Refusal"/> is a height instruction newer than the click: the order is cancelled, not offered again.</summary>
@@ -353,6 +363,10 @@ namespace KingmakerFlight.Core
             if (now.Sequence != Sequence || Math.Abs(now.ToHeight - ToHeight) > 0.001f || (now.Charged && !Charged)) return OrderChanged;
             if (now.Charged && now.CostMetres > CostMetres + CostRounding)
                 return "the order would cost more than was shown (" + FlightPanelText.Feet(now.CostMetres) + ", shown " + FlightPanelText.Feet(CostMetres) + "): the character has moved; check it again";
+            // A Fly check the label did not show (or a harder one) is not the approved order either (Codex review of S07-B).
+            int? dcNow = now.Pilot?.CheckDc;
+            if (dcNow.HasValue && (!CheckDc.HasValue || dcNow.Value > CheckDc.Value))
+                return "the order would now need a Fly check of DC " + dcNow.Value + (CheckDc.HasValue ? " (shown DC " + CheckDc.Value + ")" : " that was not shown") + ": the character has moved; check it again";
             return null;
         }
     }
@@ -624,7 +638,15 @@ namespace KingmakerFlight.Core
         /// own turn only, and refused unless the movement left covers the route and the height change together.
         /// </summary>
         public static AimQuote Quote(float fromHeight, float toHeight, float routeMetres, string routeProblem, CombatMode mode, bool ownTurn,
-            float remainingMetres, string otherRefusal = null)
+            float remainingMetres, string otherRefusal = null) => Quote(fromHeight, toHeight, routeMetres, routeProblem, mode, ownTurn, remainingMetres, otherRefusal, null);
+
+        /// <summary>
+        /// <see cref="Quote(float, float, float, string, CombatMode, bool, float, string)"/> with the maneuverability pilot's
+        /// cost (<paramref name="pilot"/>, null when it does not apply): a charged order then costs the pilot's total (the
+        /// route once, twice the rise, the descent, the turn charges) and carries its checks.
+        /// </summary>
+        public static AimQuote Quote(float fromHeight, float toHeight, float routeMetres, string routeProblem, CombatMode mode, bool ownTurn,
+            float remainingMetres, string otherRefusal, ManeuverCost pilot)
         {
             var quote = new AimQuote
             {
@@ -635,7 +657,8 @@ namespace KingmakerFlight.Core
             };
             quote.Sequence = SequenceFor(quote.RouteMetres, fromHeight, toHeight, mode == CombatMode.TurnBased);
             quote.Charged = mode == CombatMode.TurnBased && ownTurn;
-            quote.CostMetres = quote.Charged ? quote.RouteMetres + quote.VerticalMetres : 0f;
+            quote.Pilot = quote.Charged ? pilot : null;
+            quote.CostMetres = !quote.Charged ? 0f : quote.Pilot != null ? quote.Pilot.TotalMetres : quote.RouteMetres + quote.VerticalMetres;
             quote.RemainingMetres = quote.Charged ? Math.Max(0f, remainingMetres) : 0f;
             if (otherRefusal != null) quote.Refusal = otherRefusal;
             else if (routeProblem != null) quote.Refusal = routeProblem;
@@ -672,7 +695,11 @@ namespace KingmakerFlight.Core
             if (!quote.Allowed) return height + " · refused: " + quote.Refusal;
             if (quote.Mode == CombatMode.OutOfCombat) return height + " · free out of combat";
             if (!quote.Charged) return height + " · no movement cost";
-            return height + " · costs " + FlightPanelText.Feet(quote.CostMetres) + " of " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
+            string cost = height + " · costs " + FlightPanelText.Feet(quote.CostMetres) + " of " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
+            if (quote.Pilot == null) return cost;
+            // The pilot's breakdown, and its check (the order's one roll) when it needs one.
+            return cost + " (" + quote.Pilot.Breakdown() + ")" + (quote.Pilot.CheckDc.HasValue
+                ? " · Fly check DC " + quote.Pilot.CheckDc.Value + " (" + string.Join(", ", quote.Pilot.Reasons.Select(r => r.What).ToArray()) + ")" : "");
         }
     }
 }
