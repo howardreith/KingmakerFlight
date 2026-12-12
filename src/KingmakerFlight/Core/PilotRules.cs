@@ -83,20 +83,31 @@ namespace KingmakerFlight.Core
     /// </summary>
     public sealed class PriorBend
     {
-        public PriorBend(float signedDegrees, float feePaidMetres, int? dcCovered, float? lastTurnDegrees = null, float? maxDegrees = null)
+        public PriorBend(float signedDegrees, float feePaidMetres, int? dcCovered, float? lastTurnDegrees = null, float? maxDegrees = null,
+            float? leftmostDegrees = null, float? rightmostDegrees = null)
         {
             SignedDegrees = signedDegrees;
             FeePaidMetres = feePaidMetres;
             DcCovered = dcCovered;
             LastTurnDegrees = lastTurnDegrees ?? signedDegrees;
-            MaxDegrees = Math.Max(Math.Abs(signedDegrees), maxDegrees ?? 0f);
+            LeftmostDegrees = Math.Max(Math.Max(0f, signedDegrees), leftmostDegrees ?? 0f);
+            RightmostDegrees = Math.Min(Math.Min(0f, signedDegrees), rightmostDegrees ?? 0f);
+            MaxDegrees = Math.Max(Math.Max(Math.Abs(signedDegrees), maxDegrees ?? 0f), LeftmostDegrees - RightmostDegrees);
         }
 
         /// <summary>
-        /// The largest turning the bend reached along its course (absolute): a later return never erases a sharp turn or a
-        /// reversal already made (owner review of candidate 2).
+        /// The largest heading change the bend made between any two of its headings (its course's start included): an
+        /// individual corner and the turning from the start both count, so a later return never erases a sharp turn or a
+        /// reversal already made (owner review of candidate 2), and a corner back across the course is measured whole
+        /// (+25 then -50 degrees is a 50-degree turn: owner review of candidate 3).
         /// </summary>
         public float MaxDegrees { get; }
+
+        /// <summary>The farthest left the bend's heading went, from its start (0 or more).</summary>
+        public float LeftmostDegrees { get; }
+
+        /// <summary>The farthest right the bend's heading went, from its start (0 or less).</summary>
+        public float RightmostDegrees { get; }
 
         /// <summary>
         /// The bend's last single turn (not the sum): whether the next turn is an opposite genuine corner is judged against
@@ -368,11 +379,16 @@ namespace KingmakerFlight.Core
                 // The bend's class is the highest its turning reaches along its course (an earlier part's included): a later
                 // return never erases a sharp turn or a reversal. Only a shallow jog (no more than a bend, back to the
                 // course) is exempt (owner review of candidate 2).
+                // Measured as the largest heading change between any two of the bend's headings (owner review of candidate 3):
+                // the farthest left less the farthest right its heading went, its start and an earlier part included.
                 float runningPeak = continues ? prior.MaxDegrees : 0f, peakRunning = 0f;
+                float peakLeft = continues ? prior.LeftmostDegrees : 0f, peakRight = continues ? prior.RightmostDegrees : 0f;
                 for (int k = g; k <= last; k++)
                 {
                     peakRunning += turns[k].Signed;
-                    runningPeak = Math.Max(runningPeak, Math.Abs(peakRunning));
+                    peakLeft = Math.Max(peakLeft, peakRunning);
+                    peakRight = Math.Min(peakRight, peakRunning);
+                    runningPeak = Math.Max(runningPeak, peakLeft - peakRight);
                 }
 
                 BendKind? kind = Classify(runningPeak);
@@ -385,21 +401,26 @@ namespace KingmakerFlight.Core
                 // its turning first reaches its final class.
                 // The history after each turn is what was turned, paid and required by then.
                 float runningSum = 0f, paidSoFar = paid, reachedPeak = continues ? prior.MaxDegrees : 0f;
+                float left = continues ? prior.LeftmostDegrees : 0f, right = continues ? prior.RightmostDegrees : 0f;
                 int? coveredSoFar = covered;
                 bool dcPlaced = !dc.HasValue;
                 for (int k = g; k <= last; k++)
                 {
                     runningSum += turns[k].Signed;
+                    left = Math.Max(left, runningSum);
+                    right = Math.Min(right, runningSum);
                     if (turns[k].Prior) continue;
+                    // The bend's turning so far, measured the same way as its whole (owner review of candidate 3).
+                    reachedPeak = Math.Max(reachedPeak, left - right);
                     // Capped at the bend's class: a shallow jog that turns back to nothing pays nothing on the way.
-                    BendKind? soFar = Classify(runningSum);
+                    BendKind? soFar = Classify(reachedPeak);
                     if (soFar.HasValue && (!kind.HasValue || soFar.Value > kind.Value)) soFar = kind;
                     float increase = soFar.HasValue ? Math.Max(0f, FullFeeMetres(soFar.Value) - paidSoFar) : 0f;
                     bool dcHere = !dcPlaced && soFar.HasValue && kind.HasValue && soFar.Value >= kind.Value;
                     if (increase > 0.0001f || dcHere)
                     {
                         BendKind shown = dcHere ? kind.Value : soFar.Value;
-                        bends.Add(new RouteBend(turns[k].Vertex, Math.Max(0f, turns[k].Along), Math.Min(180f, Math.Abs(dcHere ? sum : runningSum)), shown, turns[k].AtStart,
+                        bends.Add(new RouteBend(turns[k].Vertex, Math.Max(0f, turns[k].Along), Math.Min(180f, dcHere ? runningPeak : reachedPeak), shown, turns[k].AtStart,
                             increase, dcHere ? dc : null, continues));
                         paidSoFar += increase;
                         if (dcHere) dcPlaced = true;
@@ -408,18 +429,17 @@ namespace KingmakerFlight.Core
                     int? dcSoFar = soFar.HasValue ? FullDc(soFar.Value) : null;
                     if (dcSoFar.HasValue && (!coveredSoFar.HasValue || dcSoFar.Value > coveredSoFar.Value)) coveredSoFar = dcSoFar;
                     RoutePoint from = route[kept[turns[k].KeptIndex]], to = route[kept[turns[k].KeptIndex + 1]];
-                    reachedPeak = Math.Max(reachedPeak, Math.Abs(runningSum));
-                    reached.Add(new ReachedTurn(turns[k].Vertex, new PriorBend(runningSum, paidSoFar, coveredSoFar, turns[k].Raw, reachedPeak), to.X - from.X, to.Z - from.Z));
+                    reached.Add(new ReachedTurn(turns[k].Vertex, new PriorBend(runningSum, paidSoFar, coveredSoFar, turns[k].Raw, reachedPeak, left, right), to.X - from.X, to.Z - from.Z));
                 }
 
                 // A check the turning never reached on the way (its sum only at the end): at the bend's last turn.
                 if (!dcPlaced)
-                    bends.Add(new RouteBend(turns[last].Vertex, Math.Max(0f, turns[last].Along), Math.Min(180f, Math.Abs(sum)), kind.Value, turns[last].AtStart, 0f, dc, continues));
+                    bends.Add(new RouteBend(turns[last].Vertex, Math.Max(0f, turns[last].Along), Math.Min(180f, runningPeak), kind.Value, turns[last].AtStart, 0f, dc, continues));
 
                 if (last == turns.Count - 1 && total - Math.Max(0f, turns[last].Along) <= MergeDistanceMetres)
                 {
                     int? coveredAfter = fullDc.HasValue && (!coveredSoFar.HasValue || fullDc.Value > coveredSoFar.Value) ? fullDc : coveredSoFar;
-                    tail = new PriorBend(sum, paidSoFar, coveredAfter, turns[last].Raw, runningPeak);
+                    tail = new PriorBend(sum, paidSoFar, coveredAfter, turns[last].Raw, runningPeak, peakLeft, peakRight);
                     tailToEnd = Math.Max(0f, total - Math.Max(0f, turns[last].Along));
                 }
 
@@ -450,9 +470,9 @@ namespace KingmakerFlight.Core
             int? dc = FullDc(made.Value);
             int? dcDue = dc.HasValue && (!prior.DcCovered.HasValue || dc.Value > prior.DcCovered.Value) ? dc : null;
             if (due <= 0.0001f && !dcDue.HasValue) return prior;
-            bends.Add(new RouteBend(kept[0], 0f, Math.Min(180f, Math.Abs(prior.SignedDegrees)), made.Value, true, due, dcDue, true));
+            bends.Add(new RouteBend(kept[0], 0f, Math.Min(180f, prior.MaxDegrees), made.Value, true, due, dcDue, true));
             int? covered = dcDue ?? prior.DcCovered;
-            var settled = new PriorBend(prior.SignedDegrees, prior.FeePaidMetres + due, covered, prior.LastTurnDegrees, prior.MaxDegrees);
+            var settled = new PriorBend(prior.SignedDegrees, prior.FeePaidMetres + due, covered, prior.LastTurnDegrees, prior.MaxDegrees, prior.LeftmostDegrees, prior.RightmostDegrees);
             reached.Add(new ReachedTurn(kept[0], settled, 0f, 0f, true));
             return settled;
         }
