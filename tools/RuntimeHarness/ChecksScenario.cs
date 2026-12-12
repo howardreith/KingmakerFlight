@@ -44,6 +44,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             Select(a);
             Focus(a);
+            Unarmour(a, record);
             yield return Seconds(0.5f);
             string pilotOn = product.SetPilot(true) ?? "ok";
             CommandOutcome takeoff = Outcome(a, "ascend", record, "takeoff");
@@ -58,7 +59,8 @@ namespace KingmakerFlight.RuntimeHarness
             EnableTurnBased();
             UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, a.Position - forward * 6f);
             const string setupName = "checks setup: the pilot on, native turn-based combat on A's turn, A at 3.0 m on its Red Wings, the harness's die control installed";
-            if (enemy == null || takeoff == null || !takeoff.Accepted || !ClimbedToStageAltitude(setup) || pilotOn != "ok" || !(bool)record["diceInstalled"])
+            int? modifier = (int?)record["flyModifierTotal"];
+            if (enemy == null || takeoff == null || !takeoff.Accepted || !ClimbedToStageAltitude(setup) || pilotOn != "ok" || !(bool)record["diceInstalled"] || !modifier.HasValue || modifier.Value < 0 || modifier.Value > 8)
             {
                 Check(setupName, false, record);
                 yield break;
@@ -79,7 +81,8 @@ namespace KingmakerFlight.RuntimeHarness
                 if (seen != null) turn = seen;
             }
 
-            Check(setupName, TurnBasedReady() && turn?.Unit == a && ReachedStep(a, 3f) && product.AimReady, record);
+            // With a modifier from 0 to +8, a fixed 20 passes DC 20 and a fixed 1 fails DC 10.
+            Check(setupName + ", its Fly modifier 0 to +8 unarmoured", TurnBasedReady() && turn?.Unit == a && ReachedStep(a, 3f) && product.AimReady, record);
             if (turn?.Unit != a) yield break;
             Select(a);
             yield return Seconds(1f);
@@ -215,6 +218,43 @@ namespace KingmakerFlight.RuntimeHarness
             record["naturalRolls"] = ForcedDice.Natural;
             Check("checks: every die the cases depended on was fixed by the harness and used (1, 20, 20, 1, 20, 1), none left queued",
                 ForcedDice.Record.SequenceEqual(new[] { 1, 20, 20, 1, 20, 1 }) && ForcedDice.Pending == 0, record);
+        }
+
+        /// <summary>
+        /// Test setup: the flyer's body armour and off-hand item are taken off (restored at cleanup), so its Fly modifier
+        /// is its Dexterity alone (the pregenerated character's scale mail and shield give -5, and a fixed 20 against DC 20
+        /// would then rightly fail). Records the modifier the product reads afterwards.
+        /// </summary>
+        private void Unarmour(UnitEntityData a, JObject into)
+        {
+            var armourBefore = a.Body.Armor.MaybeItem;
+            var secondaryBefore = a.Body.CurrentHandsEquipmentSet.SecondaryHand.MaybeItem;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("restorePilotEquipment", () =>
+            {
+                try
+                {
+                    if (armourBefore != null && !a.Body.Armor.HasItem) a.Body.Armor.InsertItem(armourBefore);
+                    var set = a.Body.CurrentHandsEquipmentSet;
+                    if (secondaryBefore != null && !set.SecondaryHand.HasItem) set.SecondaryHand.InsertItem(secondaryBefore);
+                }
+                catch (Exception)
+                {
+                }
+            }));
+            try
+            {
+                if (a.Body.Armor.HasItem) a.Body.Armor.RemoveItem();
+                if (a.Body.CurrentHandsEquipmentSet.SecondaryHand.HasItem) a.Body.CurrentHandsEquipmentSet.SecondaryHand.RemoveItem();
+            }
+            catch (Exception exception)
+            {
+                into["unarmourError"] = exception.GetType().Name + ": " + exception.Message;
+            }
+
+            into["armourRemoved"] = armourBefore?.Blueprint?.name;
+            into["offHandRemoved"] = secondaryBefore?.Blueprint?.name;
+            into["flyModifier"] = product.FlyModifierText(a);
+            into["flyModifierTotal"] = product.FlyModifierTotal(a);
         }
 
         private bool IsGrounded(UnitEntityData unit)

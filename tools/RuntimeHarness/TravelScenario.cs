@@ -43,6 +43,7 @@ namespace KingmakerFlight.RuntimeHarness
             // The orders here are about cost and travel, not the checks (s07-checks): every check is made to succeed.
             record["diceInstalled"] = ForcedDice.Install(harmony);
             ForcedDice.Always = 20;
+            Unarmour(a, record); // a fixed 20 then passes every check (its Fly modifier is its Dexterity)
             scenarioCleanups.Add(new KeyValuePair<string, Action>("forcedDice", () => ForcedDice.Uninstall(harmony)));
             yield return Seconds(1f);
             Select(a);
