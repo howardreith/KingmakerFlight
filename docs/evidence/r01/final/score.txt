@@ -1,0 +1,41 @@
+run 20261211T224301Z-r01-ceiling-points; labels interpretations.json
+points 31: 9 in-range obstructions (label <= 12 m: TR2, PA3, PA4, VT2, VT6, SL3, SL5, TV3, TV4), 22 clear within the band
+
+id | label | A (original, placement mask) | B (original, all layers) | downward sweep | render up (4 deg cone) | capsule column (first blocked)
+TR1 | clear (16.4 above band) | correct | correct | correct | correct | correct
+TR2 | obstruction 7.55 | missed | missed | correct 7.65 | correct 7.55 | correct 8.00
+TR3 | clear | correct | correct | correct | correct | correct
+PA1 | clear | correct | correct | correct | correct | correct
+PA2 | clear | correct | correct | correct | correct | correct
+PA3 | obstruction 4.70 | missed | missed | missed | correct 4.71 | correct 5.00
+PA4 | obstruction 3.00 | missed | missed | correct 3.48 | correct 3.03 | correct 2.00
+PA5 | clear | correct | correct | correct | correct | correct
+OS1 | clear | correct | correct | correct | correct | correct
+OS2 | clear | correct | correct | correct | correct | correct
+OS3 | clear | correct | correct | misleading | correct | misleading
+OS4 | clear | correct | misleading | misleading | correct | misleading
+VT1 | clear | correct | correct | correct | misleading | correct
+VT2 | obstruction 5.00 | correct 5.01 | correct 5.01 | wrong-height | correct 5.02 | correct 6.00
+VT3 | clear | correct | correct | correct | correct | correct
+VT4 | clear | correct | correct | correct | misleading | correct
+VT5 | clear | correct | correct | correct | correct | correct
+VT6 | obstruction 6.00 | missed | missed | correct 6.04 | correct 6.18 | correct 7.00
+SL1 | clear | correct | correct | correct | correct | correct
+SL2 | clear (16.2 above band) | correct | correct | correct | correct | correct
+SL3 | obstruction 6.00 | correct 6.20 | correct 6.20 | wrong-height | correct 5.79 | correct 6.00
+SL4 | clear | correct | correct | correct | correct | correct
+SL5 | obstruction 4.00 | correct 4.00 | correct 4.00 | wrong-height | correct 4.01 | correct 5.00
+TV1 | clear | correct | correct | correct | correct | correct
+TV2 | clear | correct | correct | correct | correct | correct
+TV3 | obstruction 3.00 | missed | missed | missed | missed | correct 4.00
+TV4 | obstruction 3.20 | missed | missed | missed | correct 3.17 | correct 4.00
+TV5 | clear | correct | correct | correct | correct | correct
+TV6 | clear | correct | correct | correct | correct | correct
+SC1 | clear | correct | correct | correct | correct | correct
+SC2 | clear | correct | correct | correct | correct | correct
+
+A (original, placement mask): correct 25, missed 6/9 in-range ['TR2', 'PA3', 'PA4', 'VT6', 'TV3', 'TV4'], misleading 0/22 clear, wrong height 0
+B (original, all layers): correct 24, missed 6/9 in-range ['TR2', 'PA3', 'PA4', 'VT6', 'TV3', 'TV4'], misleading 1/22 clear, wrong height 0
+downward sweep: correct 23, missed 3/9 in-range ['PA3', 'TV3', 'TV4'], misleading 2/22 clear, wrong height 3
+render up (4 deg cone): correct 28, missed 1/9 in-range ['TV3'], misleading 2/22 clear, wrong height 0
+capsule column (first blocked): correct 29, missed 0/9 in-range [], misleading 2/22 clear, wrong height 0

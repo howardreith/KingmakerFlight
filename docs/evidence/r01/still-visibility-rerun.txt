@@ -1,0 +1,40 @@
+
+Still                   VisibleFraction  Dark
+-----                   ---------------  ----
+r01-OS1-game.png                      1 False
+r01-OS2-game.png                  0.236  True
+r01-OS3-game.png                  0.689 False
+r01-OS4-game.png                  0.795 False
+r01-PA1-game.png                      1 False
+r01-PA2-game.png                  0.804 False
+r01-PA3-game.png                  0.543 False
+r01-PA4-game.png                  0.835 False
+r01-PA5-game.png                  0.774 False
+r01-SC1-game.png                  0.925 False
+r01-SC2-game.png                  0.641 False
+r01-SL1-game.png                  0.997 False
+r01-SL2-game.png                  0.951 False
+r01-SL3-game.png                  0.946 False
+r01-SL4-game.png                  0.955 False
+r01-SL5-game.png                  0.979 False
+r01-TR1-game.png                  0.998 False
+r01-TR1-reload-game.png           0.995 False
+r01-TR2-game.png                  0.866 False
+r01-TR3-game.png                   0.91 False
+r01-TR3-reload-game.png           0.906 False
+r01-TV1-game.png                  0.951 False
+r01-TV2-game.png                  0.877 False
+r01-TV3-game.png                  0.894 False
+r01-TV4-game.png                  0.804 False
+r01-TV5-game.png                  0.906 False
+r01-TV6-game.png                  0.887 False
+r01-VT1-game.png                  0.885 False
+r01-VT2-game.png                   0.51 False
+r01-VT3-game.png                  0.703 False
+r01-VT4-game.png                  0.618 False
+r01-VT5-game.png                      1 False
+r01-VT6-game.png                  0.003  True
+
+
+
+2 of 33 game-camera stills below 0.25 visible
