@@ -112,8 +112,9 @@ fallback is to land with the controller and move on foot). Nothing is moved or s
 `s07-review-open` (three game move orders on a fresh stationary turn: no movement, no charge, no travel, no heading, still
 a hover check), `s07-pad-open` (the controller's message, nothing moved). A **five-foot step** (the turn's own step mode)
 goes through: it is the game's legal step, counts as flight (`s07-review-open`: the turn's end then needs slow flight),
-and, as the game allows no other movement after it, a horizontal flight order after it is refused before the click; while
-the step mode is on, a flight order is refused too (the engine would walk it against the step's allowance).
+and, as the game allows no other movement after it, every flight order after it is refused before the click, and no
+takeoff, climb or descent is made (keys, panel, vertical aim); a landing is still possible (**pilot** decision, recorded
+here). While the step mode is on, flight orders are refused too.
 An attack's approach move is the game's own; it counts as travel for the end-of-turn rule but its bends are not priced
 (**pilot** limit).
 
@@ -129,12 +130,17 @@ Bends are measured on the accepted route's horizontal course (`PilotRules.Plan`)
   a heading). A first order's heading is free.
 - A change of heading under 2° is no turn at all: it neither joins nor restarts a bend, so straight continuations carry
   the distance since the last real turn on (splitting straight travel cannot refresh an old bend).
-- Turns reached within 5 ft of each other are one bend: their signed angles are added (a rounded corner, an arc, or a
-  45° jog that turns back to nothing). Two opposite turns of 60° or more are two genuine corners (around an obstacle),
+- Turns reached within 5 ft of each other are one bend: their signed angles are added (a rounded corner, an arc).
+  The spacing is measured along the actual approved pieces (every route point), as the flyer flies them and as the
+  travel record counts them; the headings come from the simplified course. A bend keeps the **highest class its turning
+  reaches** along its course: a later return never erases a sharp turn or a reversal (a +50°/−50° jog is a sharp turn:
+  5 ft and DC 15 at its first corner, shown and checked before the order is committed, and refused after a failed sharp
+  turn). Only a shallow jog (no more than a bend, back to the course: a 45° jog) is exempt. Exactly 45° is a bend. Two opposite turns of 60° or more are two genuine corners (around an obstacle),
   never cancelled: each is its own bend (**pilot**: two right angles 1.2 m apart cost 5 ft each and DC 15). Opposite
   corners are judged on the single turns, the same way within one order and across two. Under 20° is straight travel
   (**pilot**). The check follows each order's own course: in one order +35°, +35°, −35° is a 35° bend (no check);
-  ordered as +35°, +35° and then −35°, the first order is a 70° sharp turn (DC 15). The fees are the same either way.
+  ordered as +35°, +35° and then −35°, the first order is a 70° sharp turn (DC 15). Under the highest-class rule both
+  are now DC 15 with one fee (owner review of candidate 2).
 - The **bend history** (the bend the flyer is in, what was paid, the check already required, and the distance actually
   flown since its last turn) changes only as the flyer reaches each turn of its route, and the distance grows with the
   flight itself. Accepting, stopping or cancelling an order does not clear it. The next order continues the bend if it
@@ -150,8 +156,10 @@ Bends are measured on the accepted route's horizontal course (`PilotRules.Plan`)
 - Charges follow the turns reached: at each turn, the increase of its bend's fee for the class its turning has reached so
   far, never beyond the class of the bend's whole turning (5 ft at the first turn that makes it a bend, 5 ft more where
   it becomes a reversal); the bend's check sits at the turn where it first reaches its final class. A bend at the start
-  (and an earlier bend settled) is charged once the flyer actually starts moving: a move that stays queued, is rejected
-  or is cancelled before it begins costs nothing. A flyer stopped before a turn is not charged for it.
+  (and an earlier bend settled) is charged once the order's own move has started: still the same flight, still the turn
+  the order was given in, and the engine's own movement time for that turn has grown since the order. A displacement
+  alone (a knockback while the move stays queued), a move that is rejected or cancelled before it begins, costs nothing
+  (`s07-review-open`: a move held by the game's CantMove condition while the flyer is displaced 20 cm: no charge). A flyer stopped before a turn is not charged for it.
 
 | Situation | Movement | Fly check |
 |---|---|---|
@@ -180,11 +188,29 @@ start reversal only (the 20° interior turn not reached was not charged), and th
 completes, climb included.
 
 A move-only order's walk is the game's own and can be charged a few centimetres more or less than shown (5.07 cm
-measured at 30 ft), as in 0.1.2. **Known gap (pilot on and off):** an order to move and then climb, approved with exactly
-its displayed total, settles its arrival climb against Sprint 06's bound of 5 cm of walk overshoot per route piece. At
-30 ft the walk once overshot a 3 m piece by 5.07 cm (`20261212T082332Z`), and the climb was then refused for lack of
-movement (the walk itself was charged as walked). The bound is unchanged in this round; a speed-scaled bound is a
-decision for the owner.
+measured at 30 ft), as in 0.1.2.
+
+**An approved order completes within its quote (pilot on and off).** An order to move and then change height settles its
+arrival against what was approved (`OrderReservation`):
+
+- What the walk was charged is the turn's drop in movement less Flight's own turn charges during the order.
+- The walk's own movement time, as the engine counts it (`TurnController.TimeMoved` since the approval), is recorded at
+  the arrival. Only the excess that time explains is the walk's. Movement spent on anything else meanwhile is never
+  forgiven: the ordinary rule decides.
+- The allowance for the walk's stopping variance, for each straight piece, is Sprint 06's 5 cm or one observed tick of the
+  walk at the approval's speed if longer (the walk can stop up to one tick past its point; a tick at 30 ft and 60 frames a
+  second is 5.08 cm), never more than one twentieth of a second.
+- The allowance is capped at the unspent vertical cost, a changed speed is still not settled, and nothing is borrowed
+  from the next turn.
+
+Candidate 2's failure (`20261212T082332Z`: at 30 ft the walk overshot a 3 m piece by 5.07 cm, beyond the 5 cm bound, and
+the arrival climb was refused) is covered by this. Native (`s07-budget-open` and `s07-budget-off-open`, both stacks):
+- at 20, 30 and 40 ft, on one piece and on several, exact and spare budgets complete within the displayed total;
+- 10 cm short is refused before the click;
+- an unrelated 0.2 m debit during the walk is not forgiven;
+- a speed change during the walk is not settled.
+
+The lab copy's walk ticks measured 0.013–0.040 s.
 
 ### Checks
 
@@ -192,13 +218,17 @@ decision for the owner.
   Rulebook): an aimed order at the click; a climb by key at the confirming press; a climb from the flight panel or the
   gamepad at the panel's confirmation. The order's own legs, its arrival climb included, are never rolled again. A roll is
   never spent on an order refused for another reason (out of range, not affordable, outdated).
-- **The click approves the risk it was shown**: the eligibility, the Fly modifier, the DC and the maneuvers a failure
-  would block. If revalidation at the click finds a lower modifier (a worse chance), a higher DC, or a failure that would
+- **The click approves the risk it was shown**: the eligibility, the Fly modifier, the DC, the maneuvers a failure would
+  block and the projected turn end after the order (its kind and chance; a worse forecast needs a fresh click, a cheaper
+  order with the same forecast stands; a refused order shows no forecast; a forecast within 15 cm of half a move says the
+  actual flight decides). A risky quote not on screen before its click approves nothing (Ctrl and the click together). If revalidation at the click finds a lower modifier (a worse chance), a higher DC, or a failure that would
   block a maneuver the label did not name, the order needs a fresh look and click; the roll uses the revalidated
   decision. The same holds for Page Up (its confirmation is for the modifier and DC its preview showed, for the same
   flight, turn and height) and the panel's or controller's Confirm (for the risk the panel first showed for that plan,
   flight and turn, and the risk it showed on its latest frame: a risk worse than either is shown and the next
-  confirmation rolls it). Under the pilot a plan does not survive the acting turn it was made in, also with the same
+  confirmation rolls it). The offer must have been on screen, allowed, on an earlier frame: an edit and a confirmation in
+  one poll (D-pad up and A together), or a refusal that becomes affordable on the confirming frame, only show it
+  (`s07-pad-open`). A held panel Confirm compares the climb's risk line from the press as well. Under the pilot a plan does not survive the acting turn it was made in, also with the same
   flyer selected throughout; a new plan's risk is recorded afresh.
 - **A failure**: the order is not carried out (the flyer stays as it was, nothing is charged), and that maneuver (sharp
   turn, reversal or steep climb, whatever its angle or place) cannot be tried again in the same turn by any input: it is
@@ -235,7 +265,8 @@ decision for the owner.
     readout wraps only under the pilot with the panel hidden, so it never grows into the panel). The
     key preview. The flight panel's pilot row (shown only when it has something to show; otherwise it takes no room).
   - After: every roll is shown with the command's own result ("Fly check: … Fly d20 12 +2 = 14 vs DC 15: failure …")
-    and written to the log; a release's own message (an aim cancelled by a controlled landing) goes under the roll.
+    and written to the log; for its time the roll stays first, and any later message (an aim cancelled as the actor
+    changes, a release) goes under it.
   - The Wings icon only takes off and lands, and is never rolled for.
 
 Native (`s07-checks-open`, both stacks; the harness fixes the die where a case needs an outcome, with a postfix in the

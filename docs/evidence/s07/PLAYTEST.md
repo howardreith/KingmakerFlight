@@ -72,6 +72,12 @@ pointer, and press it again.
     unchanged by it (no travel).
 12. If an enemy frightens A (a fear effect), A's flight from it is the game's: it is not refused or stopped.
 13. Hold Shift (step mode) and hold Ctrl over a destination: the label says the step mode is on and refuses the order.
+14. After a five-foot step: Page Up, Page Down and a straight-up Ctrl aim are refused ("after a five-foot step …"); the
+    Wings icon still lands. Also try releasing Shift while the step is still moving.
+15. A +50° then −50° route (around a small obstacle): the label shows a sharp turn (DC 15) for the first corner.
+16. Press and hold the panel's Confirm while a Fly bonus changes (a buff ending), then release: refused, "check the panel
+    again".
+17. On a controller, press D-pad up and A together: the climb is only shown; press A again to roll it.
 
 ## 3. Climbs by key, panel and controller
 
