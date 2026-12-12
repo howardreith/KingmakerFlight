@@ -138,7 +138,8 @@ moment:
   attack, a five-foot step) is the game's, and if it orders the character anything, that order replaces the waiting
   flight order.
 
-**Cost.** In turn-based combat the order costs the route's movement plus a metre for each metre of height. It is refused
+**Cost.** In turn-based combat (with the maneuverability pilot off; with it on, see its section below) the order costs
+the route's movement plus a metre for each metre of height. It is refused
 before anything happens unless the movement left covers all of it. For example, a 4 m route and a climb from 3 m to 5 m
 cost 6 m: with 5 m left it is refused, with 6 m it is made. The check runs again at the click, against the movement
 left at that moment.
@@ -163,7 +164,7 @@ the character is idle for a moment (its prediction of what a click would do) doe
 a new order does.
 
 **Interruption.** If the move is interrupted on the way, the climb or descent on arrival is skipped and only the
-movement actually walked is spent.
+movement actually walked is spent (with the pilot on, plus the turn charges of the bends already reached).
 
 **The game's own clicks.** While Ctrl is held with a flying character selected, the game's world clicks stand aside, so
 the click that flies never also issues a ground order; the confirming click is Flight's until its button comes up.
@@ -224,7 +225,8 @@ characters are selected, it shows the first one that is flying, otherwise the fi
    so on). Choosing changes nothing in the game yet.
 2. **Inspect the cost.** Under the plan, the panel says what confirming will do ("Climb to 5.0 m?") and what it costs.
    Out of combat it is free. In turn-based combat it shows the movement spent, a metre of movement for each metre of
-   height, and the movement left this turn. If the order cannot be carried out, the panel shows why in red, for
+   height (with the pilot on, two for each metre climbed, and the Fly check a climb needs), and the movement left this
+   turn. If the order cannot be carried out, the panel shows why in red, for
    example "not enough movement left" or "only on this character's own turn".
 3. **Confirm or cancel.** **Confirm** carries the order out. **Cancel** discards it and nothing changes. A refused order
    stays planned, so you can lower it or cancel it.
@@ -312,7 +314,8 @@ The rules, their sources and the evidence are in `docs/MANEUVERABILITY.md`. With
   when turn-based combat starts stays airborne. When real-time combat starts, every flying character lands, and so does
   every flyer if combat switches from turn-based to real time. In real-time combat the flight orders are refused.
 - **Altitude costs movement in turn-based combat.** On the character's own turn, the panel's orders and the keys (take
-  off, climb, descend, land) each spend movement, a metre of movement for each metre of height, from the same budget the
+  off, climb, descend, land) each spend movement, a metre of movement for each metre of height (with the maneuverability
+  pilot on, two for each metre climbed from the air), from the same budget the
   character walks with. If the remaining movement does not cover the change, or it is another character's turn, the
   order is refused and nothing changes. Out of combat altitude changes are free. Automatic landings (when combat switches
   to real time, when Flight is disabled or unloaded) are never charged.

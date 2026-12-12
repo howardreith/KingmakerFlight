@@ -48,12 +48,15 @@ namespace KingmakerFlight.RuntimeHarness
             option["on"] = product.PilotOption(true) ?? "ok";
             option["onEnabled"] = product.PilotEnabled;
             option["onSaved"] = product.PilotOptionSaved;
+            option["onInFile"] = product.PilotOptionInFile;
             option["off"] = product.PilotOption(false) ?? "ok";
             option["offEnabled"] = product.PilotEnabled;
             option["offSaved"] = product.PilotOptionSaved;
-            Check("pilot option: a fresh profile loads with the pilot off; out of combat with everyone on the ground the mod manager's option turns it on and off and saves the choice",
+            option["offInFile"] = product.PilotOptionInFile;
+            Check("pilot option: a fresh profile loads with the pilot off; out of combat with everyone on the ground the mod manager's option turns it on and off and saves the choice (written to the settings file each time)",
                 !(bool)option["atLoad"] && !(bool)option["savedAtLoad"] && (string)option["on"] == "ok" && (bool)option["onEnabled"] && (bool)option["onSaved"]
-                    && (string)option["off"] == "ok" && !(bool)option["offEnabled"] && !(bool)option["offSaved"], option);
+                    && (string)option["off"] == "ok" && !(bool)option["offEnabled"] && !(bool)option["offSaved"]
+                    && (bool?)option["onInFile"] == true && (bool?)option["offInFile"] == false, option);
 
             CommandOutcome takeoff = Outcome(a, "ascend", record, "takeoff");
             StartInjector();
@@ -69,7 +72,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             Vector3 forward = AwayFromCamera(a);
             Vector3 right = new Vector3(forward.z, 0f, -forward.x);
-            int injectedBefore = product.AimInjectedFrames;
+            int injectedBefore = product.AimInjectedFrames, gameFramesBefore = product.AimGameFrames;
             EnableTurnBased();
             UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, a.Position - forward * 6f);
             const string setupName = "pilot setup: native turn-based combat on A's turn, A at 3.0 m on its Red Wings, the pilot off";
@@ -122,6 +125,7 @@ namespace KingmakerFlight.RuntimeHarness
             JObject first = new JObject { ["name"] = "forward" };
             off["forward"] = first;
             yield return CheckedOrder(a, turn, Node(GroundOf(a) + forward * 3f), first, null);
+            off["forwardArrived"] = (bool?)first["atPoint"] == true && (int?)first["committed"] == 1;
             JObject square = new JObject { ["name"] = "rightAngle" };
             off["rightAngle"] = square;
             yield return CheckedOrder(a, turn, Node(GroundOf(a) + right * 3f), square, null);
@@ -131,18 +135,33 @@ namespace KingmakerFlight.RuntimeHarness
             off["travel"] = product.TravelOf(a) == null ? null : new JArray(product.TravelOf(a).Cast<object>().ToArray());
             off["turnNote"] = product.PilotTurnNote(a);
             Check("pilot off: an order at a right angle to the last costs its route (no turn charge), shows no Fly check, is carried out, and no die is rolled for flight; nothing is tracked and the panel shows no pilot note",
-                (int?)square["committed"] == 1 && (bool?)square["atPoint"] == true && ((string)square["label"] ?? "").IndexOf("Fly check", StringComparison.Ordinal) < 0
+                (bool)off["forwardArrived"] && (int?)square["committed"] == 1 && (bool?)square["atPoint"] == true && (float)square["spentMetres"] >= 0.9f * ((float?)square["probe"]["routeMetres"] ?? 99f) && ((string)square["label"] ?? "").IndexOf("Fly check", StringComparison.Ordinal) < 0
                     && ((string)square["label"] ?? "").IndexOf("sharp", StringComparison.Ordinal) < 0 && (int)off["rolled"] == 0 && (off["travel"] == null || off["travel"].Type == JTokenType.Null) && string.IsNullOrEmpty((string)off["turnNote"])
                     && (float)square["spentMetres"] <= (float)square["displayedTotalMetres"] + 0.1f && Math.Abs((float)square["displayedTotalMetres"] - ((float?)square["probe"]["routeMetres"] ?? 0f)) < 0.001f, off);
 
-            int[] e0 = product.PilotCheckCounts;
+            // A turn with no flight at all (which under the pilot would need a hover check): ended, no check, still aloft.
             yield return EndTurn(turn);
-            yield return Seconds(0.7f);
+            TurnController still = null;
+            yield return FlyerTurn(a, turn, t => still = t);
+            off["stationaryTurnFound"] = still != null && still.Unit == a;
+            int[] e0 = product.PilotCheckCounts;
+            Vector3 stillFrom = a.Position;
+            if (still != null && still.Unit == a)
+            {
+                yield return Seconds(0.5f);
+                yield return EndTurn(still);
+                yield return Seconds(0.7f);
+            }
+
+            off["stationaryTurnEnded"] = still != null && still.Status == TurnController.TurnStatus.Ended;
+            off["stationaryMovedMetres"] = (a.Position - stillFrom).To2D().magnitude;
             off["endOfTurnChecks"] = product.PilotCheckCounts[3] - e0[3];
-            Check("pilot off: the flyer's turn ends with no check and it stays aloft",
-                (int)off["endOfTurnChecks"] == 0 && product.OwnedAltitude(a).HasValue, off);
+            off["rolledAtEnd"] = product.PilotCheckCounts[0] - e0[0];
+            Check("pilot off: the flyer's turn ends with no check and it stays aloft, also a turn with no flight at all (a hover check under the pilot)",
+                (bool)off["stationaryTurnFound"] && (bool)off["stationaryTurnEnded"] && (float)off["stationaryMovedMetres"] < 0.05f
+                    && (int)off["endOfTurnChecks"] == 0 && (int)off["rolledAtEnd"] == 0 && product.OwnedAltitude(a).HasValue, off);
             Check("pilot: every gesture frame was an injected read of the product's own input",
-                product.AimInjectedFrames - injectedBefore > 10, record);
+                product.AimInjectedFrames - injectedBefore > 10 && product.AimGameFrames - gameFramesBefore == 0, record);
         }
     }
 }

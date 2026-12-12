@@ -958,6 +958,9 @@ namespace KingmakerFlight.Native
         /// <summary>The saved pilot option (tests).</summary>
         public static bool PilotOptionSaved => Main.Settings.ManeuverabilityPilot;
 
+        /// <summary>The pilot option as written in the settings file (tests).</summary>
+        public static bool? PilotOptionInFile => Main.PilotOptionInFile();
+
         /// <summary>The reason the pilot cannot be switched now, or null.</summary>
         public static string PilotSwitchRefusal()
         {

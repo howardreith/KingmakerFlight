@@ -71,11 +71,15 @@ share an activatable group, so two toggled Wings cannot be on together; the muta
 The pilot is an option in the mod manager's window for Flight: **Maneuverability pilot (experimental)**. It is off by
 default and saved with the other options. It can be changed only out of combat, with nobody airborne and no flight order
 under way; otherwise the toggle does not move and the reason is shown under it. A saved "on" is applied when the game
-loads (out of combat). Native: `s07-pilot-open` (fresh profile loads off; on and off out of combat and saved; refused
-airborne and in combat).
+loads (out of combat). The option is written to the settings file when it is changed. Native: `s07-pilot-open` (fresh
+profile loads off; on and off out of combat, each written to the settings file; refused airborne and in combat). A saved
+"on" read at a fresh game start is not exercised natively (the playtest's step 1.1 reopens the window, step 1.4
+restarts).
 
-The pilot's rules apply only in the game's turn-based combat, on the flyer's own turn, to a flight on a qualified or
-profiled source. Everywhere else, and always with the pilot off, flight follows 0.1.2.
+The pilot's checks, costs and travel rules apply only in the game's turn-based combat, on the flyer's own turn, to a
+flight on a qualified or profiled source. A flight on the mutagen's Wings (unqualified) follows 0.1.2 entirely: no check,
+and a climb at one metre per metre. With the pilot on, the canonical choice among several active sources applies to every
+takeoff, in combat or not. With the pilot off, flight follows 0.1.2.
 
 ## The pilot rules (Sprint 07, off by default)
 
@@ -85,7 +89,9 @@ The pilot counts each flyer's **actual voluntary horizontal airborne distance in
 Frames count when the engine's own movement time for the turn (`TurnController.TimeMoved`) grew while Flight held the
 flyer airborne at the start of the interval. In such a frame the flyer's actual horizontal displacement is added, but
 never more than that time at the flyer's speed plus 10 cm. A teleport, a knockback, the game's click prediction, the
-camera, a climb and a turn charge never count. A five-foot step does count: it is the flyer's own movement. The record
+camera, a climb and a turn charge never count, except that displacement from a knockback in the same frame as the
+flyer's own movement can be added up to that cap (and can set the next heading; **pilot** limit). A five-foot step does
+count: it is the flyer's own movement. The record
 belongs to the turn object and is made when the game starts the turn, with one normal move sampled then. A landing or a
 new takeoff clears the incoming heading and any bend to continue; the distance flown stays. Native: `s07-travel-open`,
 four straight routes, the record within 5 cm of the harness's own displacement measurement for each.
@@ -145,8 +151,8 @@ measured at 30 ft), as in 0.1.2.
   turn, reversal or steep climb, whatever its angle or place) cannot be tried again in the same turn by any input: it is
   refused before the click with that reason, and no roll is made. The failures belong to the turn; disabling and
   enabling Flight does not clear them.
-- **A check that cannot be made** (an input missing, or an unqualified profile) refuses a risky order; no modifier is made
-  up.
+- **A check that cannot be made** (an input missing) refuses a risky order; no modifier is made up. (An unqualified
+  profile's flight is outside the pilot: 0.1.2 rules.)
 - **A risky key command** (a climb from the air by key) is previewed first: the DC, the modifier, the chance and what a
   failure does, and nothing changes (it is not a height instruction). A second press within 5 s, for the same flight,
   turn and height, rolls it.

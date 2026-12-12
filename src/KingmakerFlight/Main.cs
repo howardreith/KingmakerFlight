@@ -56,6 +56,7 @@ namespace KingmakerFlight
                 if (refusal != null)
                 {
                     Settings.ManeuverabilityPilot = false;
+                    SaveSettings();
                     Log("The maneuverability pilot option could not be applied at load (" + refusal + "); it is off.");
                 }
             }
@@ -73,9 +74,37 @@ namespace KingmakerFlight
         internal static string SetPilotOption(bool on)
         {
             string refusal = FlightApi.SetPilot(on);
-            if (refusal == null) Settings.ManeuverabilityPilot = on;
+            if (refusal == null)
+            {
+                Settings.ManeuverabilityPilot = on;
+                SaveSettings(); // saved at once, not only when the mod manager's window closes
+            }
+
             pilotOptionRefusal = refusal;
             return refusal;
+        }
+
+        private static void SaveSettings()
+        {
+            if (entry == null) return;
+            try { Settings.Save(entry); }
+            catch (System.Exception exception) { Log("The options could not be saved: " + exception.Message); }
+        }
+
+        /// <summary>The pilot option as written in the settings file (tests): true, false, or null when absent or unreadable.</summary>
+        internal static bool? PilotOptionInFile()
+        {
+            try
+            {
+                string path = System.IO.Path.Combine(entry.Path, "Settings.xml");
+                if (!System.IO.File.Exists(path)) return null;
+                var match = System.Text.RegularExpressions.Regex.Match(System.IO.File.ReadAllText(path), "<ManeuverabilityPilot>(true|false)</ManeuverabilityPilot>");
+                return match.Success ? match.Groups[1].Value == "true" : (bool?)null;
+            }
+            catch (System.Exception)
+            {
+                return null;
+            }
         }
 
         internal static void Log(string message) => entry?.Logger.Log(message);
@@ -110,6 +139,8 @@ namespace KingmakerFlight
 
         private static void OnSaveGUI(UnityModManager.ModEntry modEntry)
         {
+            // The saved option is the pilot's state (also when it was switched through the API).
+            Settings.ManeuverabilityPilot = FlightApi.PilotEnabled;
             try { Settings.Save(modEntry); }
             catch (System.Exception exception) { Log("The options could not be saved: " + exception.Message); }
         }

@@ -1,7 +1,9 @@
 # S07 owner check: the maneuverability pilot (physical mouse, keyboard and controller)
 
-Native runs covered these flows with injected input: the gesture's own per-frame reads, the controls' own key handler
-and the product's option entry, with the game's own d20 fixed by the harness where a case needed an outcome. No physical
+Native runs covered most of these flows with injected input: the gesture's own per-frame reads, the controls' own key
+handler and the product's option entry, with the game's own d20 fixed by the harness where a case needed an outcome.
+Not exercised natively: a climb confirmed from the panel or the controller (the native runs read the panel's notes and
+confirm by key), killing the last enemy while hovering, and a saved "on" read at a fresh game start. No physical
 mouse, keyboard or controller was used. Whether the pilot makes staying airborne a tactical decision, and reads clearly
 while doing so, is the owner's judgment.
 
@@ -11,7 +13,9 @@ save** (never the campaign; saving and loading in the air is still unsupported: 
 
 **Setup.**
 - A disposable save in a level outdoor area, with room to fly a few squares in each direction.
-- Two party characters with Wings toggles (A and B), ideally one in light or no armour and one in medium or heavy armour.
+- Two party characters with Wings toggles (A and B): A in light or no armour, B in medium or heavy armour. Use A for the
+  DC 20 steps: with a Fly modifier of -1 or less even a 20 cannot reach DC 20 (a natural 20 is not an automatic success
+  on a skill check), and the label shows 0%.
 - A turn-based encounter that can be started nearby (a few weak enemies).
 - Note the stack (Flight alone, or with Call of the Wild and which version) and the area.
 
@@ -30,16 +34,19 @@ later turn or with the other character.
 
 On A's turn, airborne (take off with the Wings icon, then Page Up as needed):
 
-1. Hold Ctrl and point straight ahead a few squares away: the label shows the cost with no Fly check. Click: A flies there.
-2. Hold Ctrl and point to A's side, at a right angle to the last flight. The label shows "+ 90° sharp 5 ft" and
+Point first, then press Ctrl: Ctrl pins the point under the pointer. To compare another point, release Ctrl, move the
+pointer, and press it again.
+
+1. Point straight ahead a few squares away and hold Ctrl: the label shows the cost with no Fly check. Click: A flies there.
+2. Point to A's side, at a right angle to the last flight, and hold Ctrl. The label shows "+ 90° sharp 5 ft" and
    "Fly check DC 15 (sharp turn 90°): Fly …, N% to succeed". Note the modifier: in heavy armour it should be well
    below A's Dexterity modifier.
 3. Click. The message shows the roll ("Fly check: … Fly d20 … vs DC 15: success/failure").
    - On a success A flies there, the turn is charged the shown total, and the order's message follows the roll.
-   - On a failure A does not move and nothing is charged. Hold Ctrl at another right angle: the label says "refused: a
-     failed sharp turn cannot be tried again this turn".
-4. Point back the way A came: "180° reversal 10 ft … DC 20". Point about 30° off the last flight: "30° bend 5 ft" with
-   no check.
+   - On a failure A does not move and nothing is charged. Point at another right angle and hold Ctrl: the label says
+     "refused: a failed sharp turn cannot be tried again this turn".
+4. Point back the way A came and hold Ctrl: "180° reversal 10 ft … DC 20". Release, point about 30° off the last flight
+   and hold Ctrl again: "30° bend 5 ft" with no check.
 5. Point a few squares ahead and push the pointer up to climb as well. A rise up to 45° shows "climb … (half speed)"
    with no check. A steeper rise (a short route and a big climb) shows DC 20.
 6. Click the ground normally (no Ctrl) while A is airborne: A stops at once, and the message says to fly with Ctrl and
@@ -47,14 +54,17 @@ On A's turn, airborne (take off with the Wings icon, then Page Up as needed):
 
 ## 3. Climbs by key, panel and controller
 
+Do this at 1.5 m or higher, so that Page Down can still descend afterwards (at 0.5 m, the lowest height, it cannot; land
+with the Wings icon instead).
+
 1. On A's turn, airborne, press Page Up once. Nothing changes, and the message previews the check: "climbing 1.0 m
    straight up needs a Fly check, DC 20 … Press again within 5 s to try".
 2. Press Page Up again within 5 s. The roll is shown with the result. On a success A climbs 1 m and 2 m of movement is
    spent; on a failure A stays and nothing is spent.
 3. After a failed climb, press Page Up again: refused, "a failed steep climb cannot be tried again this turn", with no
-   preview and no roll.
+   preview and no roll. A climb planned on the panel is refused the same way for the rest of the turn.
 4. Page Down at any time: A descends 1 m for 1 m, with no check.
-5. With the diagnostic panel on (or the controller's flight mode), plan Higher. The pilot row shows "Climb: Fly DC 20
+5. On a later turn (or with B), with the diagnostic panel on or the controller's flight mode, plan Higher. The pilot row shows "Climb: Fly DC 20
    (vertical), …%". Confirming rolls it, and the message shows the roll.
 6. The pilot row also shows how far A has flown this turn against half a move, and what the end of the turn needs with
    its chance.
