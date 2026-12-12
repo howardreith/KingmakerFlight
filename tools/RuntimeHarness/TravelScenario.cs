@@ -133,8 +133,10 @@ namespace KingmakerFlight.RuntimeHarness
 
             Func<JObject, bool> previewed = o => (bool?)o["previewAllowed"] == true && o["pilot"] is JArray;
             Func<JObject, int, float> P = (o, i) => (float)((JArray)o["pilot"])[i];
-            // A charge within the walk's variance of the displayed total (the walk stops up to a few centimetres short).
-            Func<JObject, bool> chargedTotal = o => (int?)o["committed"] == 1 && (float)o["spentMetres"] <= (float)o["displayedTotalMetres"] + 0.001f
+            // A charge within the native walk's variance of the displayed total: the game's own walk is charged up to a few
+            // centimetres more or less than the previewed route (OrderReservation.RouteVarianceMetres, 5 cm a piece,
+            // measured in Sprint 06; a move with no height change after it has nothing to settle against).
+            Func<JObject, bool> chargedTotal = o => (int?)o["committed"] == 1 && (float)o["spentMetres"] <= (float)o["displayedTotalMetres"] + 0.05f
                 && (float)o["spentMetres"] >= (float)o["displayedTotalMetres"] - 0.15f && (bool?)o["atPoint"] == true;
             Check("travel climb: a straight route with a climb previews the route once plus twice the rise (no bend, no check), and the committed order was charged that total, climb included",
                 previewed(climb) && Math.Abs(P(climb, 1) - 2f * (float)climb["riseMetres"]) < 0.001f && (float)climb["riseMetres"] >= 0.9f && P(climb, 3) == 0f && P(climb, 5) < 0f
