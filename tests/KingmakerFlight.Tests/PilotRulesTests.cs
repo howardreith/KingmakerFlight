@@ -170,5 +170,43 @@ namespace KingmakerFlight.Tests
             Assert.True(next.AirborneMetres == 0f && !next.HasFailed("steep climb") && !next.HasHeading, "a new turn starts clean");
             Assert.Null(book.Peek("a", turn1), "the old turn's record is gone");
         }
+
+        public static void TheAimQuoteUnderThePilotCostsThePilotsTotalAndShowsItsCheck()
+        {
+            List<RoutePoint> route = Route(0, 0, 0, 3, 3, 3);
+            ManeuverCost pilot = ManeuverCost.Of(AimRoute.Length(route), 2f, 3f, PilotRules.Bends(route));
+            AimQuote quote = AimPlan.Quote(2f, 3f, 6f, null, CombatMode.TurnBased, true, 12f, null, pilot);
+            Assert.Near(6f + 2f + 1.524f, quote.CostMetres, "route + 2 x rise + one bend");
+            Assert.True(quote.Allowed && ReferenceEquals(quote.Pilot, pilot), "allowed, with the pilot's cost");
+            Assert.Contains("Fly check DC 15", AimPlan.Label(quote), "the label names the check");
+            Assert.Contains("sharp turn", AimPlan.Label(quote), "and why");
+            AimQuote tight = AimPlan.Quote(2f, 3f, 6f, null, CombatMode.TurnBased, true, 9f, null, pilot);
+            Assert.Contains("not enough movement left", tight.Refusal, "9 m does not cover 9.524 m");
+            AimQuote off = AimPlan.Quote(2f, 3f, 6f, null, CombatMode.TurnBased, true, 9f, null, null);
+            Assert.True(off.Allowed && off.Pilot == null, "pilot off: 0.1.2's 7 m fits");
+            Assert.Near(7f, off.CostMetres, "pilot off: route + rise");
+            AimQuote free = AimPlan.Quote(2f, 3f, 6f, null, CombatMode.OutOfCombat, false, 0f, null, pilot);
+            Assert.True(free.Pilot == null && free.CostMetres == 0f, "out of combat nothing is charged and the pilot does not apply");
+        }
+
+        public static void UnderThePilotAClimbKeyCostsTwiceTheRiseAndATakeoffAndADescentDoNot()
+        {
+            var controls = new FlightControls(new FlightController(new AltitudeLimits(0.5f, 9f)), 3f, 1f);
+            var body = new FakeBody("valerie");
+            Assert.True(controls.Execute(body, FlightCommand.Ascend, new ControlContext { PartyControllable = true }).Accepted, "takeoff out of combat");
+            var budget = new FakeBudget { Remaining = 6f, Speed = 3f };
+            var context = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = budget, AscentFactor = 2f };
+            ControlResult up = controls.Execute(body, FlightCommand.Ascend, context);
+            Assert.True(up.Accepted, "climb: " + up);
+            Assert.Near(2f / 3f, budget.Spent.Sum(), "1 m up costs 2 m (2/3 s at 3 m/s)");
+            budget.Spent.Clear();
+            ControlResult down = controls.Execute(body, FlightCommand.Descend, context);
+            Assert.True(down.Accepted, "descent: " + down);
+            Assert.Near(1f / 3f, budget.Spent.Sum(), "1 m down costs 1 m");
+            budget.Spent.Clear();
+            context.AscentFactor = 0f;
+            controls.Execute(body, FlightCommand.Ascend, context);
+            Assert.Near(1f / 3f, budget.Spent.Sum(), "pilot off: 1 m up costs 1 m");
+        }
     }
 }

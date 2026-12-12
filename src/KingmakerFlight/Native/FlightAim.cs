@@ -558,6 +558,9 @@ namespace KingmakerFlight.Native
 
         public static float? PreviewCostMetres => aim?.Quote.CostMetres;
 
+        /// <summary>The maneuverability pilot's cost of the previewed order, or null (no aim, or the pilot does not apply).</summary>
+        public static ManeuverCost PreviewPilot => aim?.Quote.Pilot;
+
         public static bool PreviewAllowed => aim != null && aim.Quote.Allowed;
 
         /// <summary>The flyer the gesture would aim for: the first selected party character Flight holds airborne.</summary>
@@ -1257,7 +1260,24 @@ namespace KingmakerFlight.Native
                 : state.VerticalOnly && (state.Unit.Position - state.Ground).To2D().magnitude > AimPlan.VerticalOnlyRadius ? "the character has moved off that point; aim again"
                 : !state.VerticalOnly && state.Route != null && (state.Unit.Position - state.RouteFrom).To2D().magnitude > 0.1f ? "the character has moved since the route was found; aim again"
                 : null;
-            return AimPlan.Quote(from, state.Target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other);
+            return AimPlan.Quote(from, state.Target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other, PilotCost(state, from, mode, ownTurn));
+        }
+
+        /// <summary>
+        /// The maneuverability pilot's cost of the aimed order (Sprint 07), or null when it does not apply: the pilot off,
+        /// not the flyer's own turn-based turn, or a source without a qualified or profiled maneuverability profile. Bends
+        /// are measured on the accepted route, from the heading the flyer arrived with this turn.
+        /// </summary>
+        private static ManeuverCost PilotCost(AimState state, float from, CombatMode mode, bool ownTurn)
+        {
+            if (!FlightApi.PilotEnabled || mode != CombatMode.TurnBased || !ownTurn) return null;
+            ManeuverProfile profile = FlightApi.ProfileOf(state.Unit);
+            if (profile == null || !profile.PilotApplies) return null;
+            TurnTravel travel = FlightTravel.Current(state.Unit);
+            IList<RouteBend> bends = state.VerticalOnly || state.Route == null || state.RouteProblem != null
+                ? new List<RouteBend>()
+                : PilotRules.Bends(Points(state.Route), travel != null && travel.HasHeading ? travel.HeadingX : (float?)null, travel != null && travel.HasHeading ? travel.HeadingZ : (float?)null);
+            return ManeuverCost.Of(state.VerticalOnly ? 0f : state.RouteMetres, from, state.Target, bends);
         }
 
         /// <summary>Why the aim no longer applies (the preview is cleared), or null.</summary>
@@ -1313,6 +1333,48 @@ namespace KingmakerFlight.Native
             /// height change on arrival is settled against it (OrderReservation).
             /// </summary>
             public OrderReservation Reservation;
+
+            /// <summary>
+            /// The maneuverability pilot's cost the order was approved at (Sprint 07), or null: its bends are charged as
+            /// each is reached (<see cref="ChargeBends"/>), each once.
+            /// </summary>
+            public ManeuverCost Pilot;
+
+            /// <summary>How many of <see cref="Pilot"/>'s bends have been charged.</summary>
+            public int BendsCharged;
+        }
+
+        /// <summary>Turn charges made for bends since load, and the metres charged (diagnostics for native tests).</summary>
+        public static int BendCharges { get; private set; }
+
+        public static float BendChargedMetres { get; private set; }
+
+        /// <summary>
+        /// Charges the pilot's bends at route points up to <paramref name="reachedVertex"/> not charged yet (5 ft, or 10 ft
+        /// for a reversal), from the turn's movement. Returns why the order cannot go on (not enough movement left for a
+        /// bend: the order ends where the flyer stands), or null.
+        /// </summary>
+        private static string ChargeBends(PendingLeg pending, int reachedVertex)
+        {
+            if (pending.Pilot == null) return null;
+            var budget = new TurnBudget();
+            string id = pending.Unit.UniqueId;
+            while (pending.BendsCharged < pending.Pilot.Bends.Count && pending.Pilot.Bends[pending.BendsCharged].Vertex <= reachedVertex)
+            {
+                RouteBend bend = pending.Pilot.Bends[pending.BendsCharged];
+                if (!budget.IsActing(id)) return "the turn ended before the turn at " + FlightPanelText.Feet(bend.AlongMetres);
+                float speed = budget.SpeedMetresPerSecond(id);
+                float left = Math.Max(0f, budget.RemainingSeconds(id)) * speed;
+                if (!(speed > 0f) || left + AimApproval.CostRounding < bend.FeeMetres)
+                    return "not enough movement left for the turn (" + FlightPanelText.Feet(bend.FeeMetres) + " needed, " + FlightPanelText.Feet(left) + " left)";
+                budget.Spend(id, bend.FeeMetres / speed);
+                pending.BendsCharged++;
+                BendCharges++;
+                BendChargedMetres += bend.FeeMetres;
+                Main.Log("Pilot: " + pending.Unit.CharacterName + " turned " + bend.Degrees.ToString("0") + " degrees (" + bend.Kind + ") and spent " + FlightPanelText.Feet(bend.FeeMetres) + ".");
+            }
+
+            return null;
         }
 
         /// <summary>The route search's state (diagnostics): request number, waiting, the pending path's pipeline state and error.</summary>
@@ -1428,8 +1490,22 @@ namespace KingmakerFlight.Native
                     // 014432Z), then the height change on arrival.
                     PendingLeg then = NewLeg(unit, false, route, destination, target);
                     // Approved once, here, before either leg, on the reading the quote itself was made from (this call's).
+                    // Under the pilot the walk's charge includes the turn charges (spent as each bend is reached), and the
+                    // height change on arrival costs the pilot's climb (twice the rise) or descent.
                     if (quote.Charged && from.HasValue)
-                        then.Reservation = new OrderReservation(quote.RouteMetres, quote.VerticalMetres, quotedSpeed, quotedRemainingSeconds, route == null ? 1 : route.Count - 1);
+                        then.Reservation = quote.Pilot == null
+                            ? new OrderReservation(quote.RouteMetres, quote.VerticalMetres, quotedSpeed, quotedRemainingSeconds, route == null ? 1 : route.Count - 1)
+                            : new OrderReservation(quote.RouteMetres + quote.Pilot.TurnFeeMetres, quote.Pilot.AscentMetres + quote.Pilot.DescentMetres, quotedSpeed, quotedRemainingSeconds, route == null ? 1 : route.Count - 1);
+                    then.Pilot = quote.Pilot;
+                    string startTurn = ChargeBends(then, 0);
+                    if (startTurn != null)
+                    {
+                        OrdersRefused++;
+                        string refusedTurn = unit.CharacterName + ": cannot fly there: " + startTurn + ".";
+                        LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + refusedTurn;
+                        FlightInput.ShowMessage(refusedTurn);
+                        return;
+                    }
 
                     then.WatchFrom = unit.Position;
                     then.WatchUntil = Time.realtimeSinceStartup + 0.3f;
@@ -1448,6 +1524,17 @@ namespace KingmakerFlight.Native
                     // The move alone, tracked like a move before a height change (the height "change" on arrival is the same
                     // height: nothing to do).
                     PendingLeg only = NewLeg(unit, false, route, destination, target);
+                    only.Pilot = quote.Pilot;
+                    string startTurn = ChargeBends(only, 0);
+                    if (startTurn != null)
+                    {
+                        OrdersRefused++;
+                        string refusedTurn = unit.CharacterName + ": cannot fly there: " + startTurn + ".";
+                        LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + refusedTurn;
+                        FlightInput.ShowMessage(refusedTurn);
+                        return;
+                    }
+
                     only.WatchFrom = unit.Position;
                     only.WatchUntil = Time.realtimeSinceStartup + 0.3f;
                     only.Sequence = "MoveOnly";
@@ -1729,6 +1816,15 @@ namespace KingmakerFlight.Native
                 if (!ConnectorOnRoute(pending.Unit.Position, pending.Route[pending.SegmentIndex + 1], pending.Route))
                 {
                     Report(pending.Unit, pending.Sequence, "the next leg would leave the approved route; the order ended after the movement already made.");
+                    return false;
+                }
+
+                // The flyer has reached this route point: a bend there is charged now, and the order ends where the flyer
+                // stands if the movement left does not cover it.
+                string bendRefusal = ChargeBends(pending, pending.SegmentIndex);
+                if (bendRefusal != null)
+                {
+                    Report(pending.Unit, pending.Sequence, bendRefusal + "; the order ended after the movement already made.");
                     return false;
                 }
 

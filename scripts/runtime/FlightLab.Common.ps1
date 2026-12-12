@@ -1861,6 +1861,20 @@ $script:RequiredChecks = @{
         'rules turns: the turn lifecycle hooks are installed' = 1
         'rules turns: one normal move is the current effective speed over one move action' = 1
     }
+    's07-travel-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'travel setup: the pilot switched on out of combat with everyone grounded' = 1
+        'travel pilot: in combat the switch is refused' = 1
+        'travel climb: a straight route with a 2 m climb previews the route once plus twice the rise' = 1
+        'travel sharp bend: a route at a right angle to the last movement this turn previews a bend at the start' = 1
+        'travel reversal: a route back the way it came previews a reversal at the start' = 1
+        'travel bend: a route about 30 degrees off the last movement previews a bend' = 1
+        'travel key: a height key from the air under the pilot costs twice the rise' = 1
+        'travel record: the airborne horizontal distance this turn is the four routes as walked' = 1
+        'travel next turn: the flyer''s next turn starts with no travel and no heading' = 1
+        'travel: every gesture frame was an injected read of the product''s own input' = 1
+    }
     's06-key-cost-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

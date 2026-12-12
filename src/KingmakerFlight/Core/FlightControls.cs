@@ -39,6 +39,15 @@ namespace KingmakerFlight.Core
         /// </summary>
         public bool SourceRequired;
 
+        /// <summary>
+        /// How many metres of movement one metre of climb costs (Sprint 07): 2 under the maneuverability pilot (half-speed
+        /// ascent), otherwise 1 (0.1.2). Zero (the default) means 1. A takeoff to the minimum height is never multiplied.
+        /// </summary>
+        public float AscentFactor;
+
+        /// <summary>The climb cost factor in effect (at least 1).</summary>
+        public float ClimbFactor => AscentFactor > 1f ? AscentFactor : 1f;
+
         /// <summary>The combat situation these fields describe.</summary>
         public CombatMode Mode => !InCombat ? CombatMode.OutOfCombat : TurnBased ? CombatMode.TurnBased : CombatMode.RealTime;
     }
@@ -314,7 +323,9 @@ namespace KingmakerFlight.Core
             }
 
             if (target == current.Value) return Result(AlreadyAt(target));
-            string change = CombatMovement.Apply(mode, context.Budget, body.Id, target - current.Value, () => Controller.TrySetAltitude(body, target), out float stepSpent, out MovementReceipt stepReceipt);
+            // A climb costs ClimbFactor metres per metre (2 under the maneuverability pilot); a descent one per metre.
+            float charged = target > current.Value ? (target - current.Value) * context.ClimbFactor : target - current.Value;
+            string change = CombatMovement.Apply(mode, context.Budget, body.Id, charged, () => Controller.TrySetAltitude(body, target), out float stepSpent, out MovementReceipt stepReceipt);
             return Result(change, stepSpent, stepReceipt);
         }
 
@@ -344,6 +355,8 @@ namespace KingmakerFlight.Core
             }
 
             quote.Metres = !target.HasValue ? current.GetValueOrDefault() : Math.Abs(target.Value - current.GetValueOrDefault());
+            // A climb from the air costs ClimbFactor per metre (the pilot's half-speed ascent); a takeoff never.
+            if (target.HasValue && current.HasValue && target.Value > current.Value) quote.Metres *= context.ClimbFactor;
             // The command's earlier refusals come first, before any budget is read.
             string early = !target.HasValue ? LandRefusal(body, current) : ChangeRefusal(current, target.Value, context);
             if (early != null)
