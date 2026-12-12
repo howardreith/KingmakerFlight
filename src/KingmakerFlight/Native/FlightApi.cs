@@ -65,6 +65,7 @@ namespace KingmakerFlight.Native
             }
 
             FlightTravel.Start();
+            FlightPilot.Start();
             Active = true;
         }
 
@@ -82,6 +83,7 @@ namespace KingmakerFlight.Native
             catch (Exception exception) { Main.Log("Flight aim could not reset: " + exception.Message); }
             TurnLifecycle.ResetRecord();
             FlightTravel.Reset();
+            FlightPilot.Reset();
             return ReleaseAll(reason);
         }
 
@@ -327,6 +329,18 @@ namespace KingmakerFlight.Native
                 };
             }
         }
+
+        /// <summary>The pilot's checks since load (tests): rolled, failed, key confirmations, end-of-turn checks, controlled landings.</summary>
+        public static int[] PilotCheckCounts => new[] { FlightPilot.ChecksRolled, FlightPilot.ChecksFailed, FlightPilot.Confirmations, FlightPilot.SustainChecks, FlightPilot.ControlledLandings, FlightAim.PilotOrdersFailed };
+
+        /// <summary>The latest check as the player was told it, or null.</summary>
+        public static string PilotLastCheck => FlightPilot.LastCheck;
+
+        /// <summary>The flight panel's pilot note for the flyer's turn, or null.</summary>
+        public static string PilotTurnNote(UnitEntityData unit) => FlightPilot.TurnNote(unit);
+
+        /// <summary>The flight panel's note for a planned climb to <paramref name="target"/>, or null.</summary>
+        public static string PilotClimbNote(UnitEntityData unit, float target) => FlightPilot.ClimbNote(unit, OwnedAltitude(unit), target);
 
         /// <summary>Turn charges for bends since load, and their metres (tests).</summary>
         public static int BendCharges => FlightAim.BendCharges;
@@ -692,8 +706,33 @@ namespace KingmakerFlight.Native
         /// the same path without key delivery). Refused while the mod is disabled, and (except landing, which only
         /// restores) while flight is unavailable, as <see cref="TryTakeOff"/> is.
         /// </summary>
-        internal static ControlResult Execute(UnitEntityData unit, FlightCommand command) =>
-            Prepared(unit, command.ToString().ToLowerInvariant(), command == FlightCommand.Land, (controls, body, context) => controls.Execute(body, command, context));
+        internal static ControlResult Execute(UnitEntityData unit, FlightCommand command)
+        {
+            // A key command: under the pilot a climb from the air asks for a confirming press before its check.
+            FlightPilot.KeyDepth++;
+            try
+            {
+                return Prepared(unit, command.ToString().ToLowerInvariant(), command == FlightCommand.Land, (controls, body, context) => controls.Execute(body, command, context));
+            }
+            finally
+            {
+                FlightPilot.KeyDepth--;
+            }
+        }
+
+        /// <summary>
+        /// A failed end-of-turn check's controlled landing (FlightPilot): the flight with this serial is released as
+        /// FlyCheckFailed through the ordinary release. 1: started or done; 0: nothing to release; -1: not now (inside one
+        /// of Flight's own operations), try again.
+        /// </summary>
+        internal static int LandAfterFailedCheck(string unitId, long serial)
+        {
+            if (Controller == null || !Active) return 0;
+            if (Controller.FlightSerial(unitId) != serial) return 0;
+            bool pending = Controller.OnFlyCheckFailed(unitId, serial);
+            if (Controller.FlightSerial(unitId) == serial && !pending) return -1;
+            return 1;
+        }
 
         /// <summary>
         /// A planned order from the flight panel: take off to, or move to, <paramref name="target"/> metres; null lands. The
@@ -836,6 +875,8 @@ namespace KingmakerFlight.Native
                 Source = preview ? (FlightSourceRegistry.ActiveSource(unit) != null ? FlightController.PreviewSource : null) : FlightSourceRegistry.TokenFor(FlightSourceRegistry.ActiveSource(unit)),
                 SourceRequired = !AllowUnsourcedFlight,
                 AscentFactor = PilotAppliesTo(unit, mode) ? 2f : 1f,
+                // A climb not already covered by an order's roll needs the pilot's check (the order's own legs are settled).
+                PilotClimbGate = !preview && FlightPilot.SettledDepth == 0 && PilotAppliesTo(unit, mode) ? GateFor(unit) : null,
             };
         }
 
@@ -843,6 +884,8 @@ namespace KingmakerFlight.Native
         /// Whether the maneuverability pilot's rules apply to the unit now: the pilot is on, it is the unit's own
         /// turn-based turn, and its flight source has a qualified or profiled profile. Outside that, 0.1.2's rules.
         /// </summary>
+        private static Func<float, string> GateFor(UnitEntityData unit) => rise => FlightPilot.ClimbGate(unit, OwnedAltitude(unit) ?? 0f, rise);
+
         internal static bool PilotAppliesTo(UnitEntityData unit, CombatMode mode)
         {
             if (!PilotEnabled || mode != CombatMode.TurnBased || unit == null) return false;
@@ -1141,6 +1184,7 @@ namespace KingmakerFlight.Native
         {
             TurnLifecycle.ResetRecord();
             FlightTravel.Reset();
+            FlightPilot.Reset();
             string before;
             try { before = "aimBefore=" + (FlightAim.Current != null) + " legsBefore=" + FlightAim.LegCount + " unfinishedMovesBefore=" + FlightAim.UnfinishedMoves + " "; }
             catch (Exception) { before = ""; }
@@ -1239,6 +1283,8 @@ namespace KingmakerFlight.Native
                 // Before any order or key reads it: the acting flyer's airborne travel up to this frame.
                 try { FlightTravel.Tick(); }
                 catch (Exception exception) { Main.Log("Flight travel accounting failed: " + exception.Message); }
+                try { FlightPilot.Tick(); }
+                catch (Exception exception) { Main.Log("Pilot landing failed: " + exception.Message); }
                 try { FlightInput.Poll(); }
                 catch (Exception exception) { Main.Log("Flight controls failed: " + exception); }
                 try { FlightPanel.Refresh(); }

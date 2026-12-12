@@ -281,6 +281,24 @@ namespace KingmakerFlight.Core
         /// (off, out of combat, not the flyer's turn, or an unqualified source). When set, <see cref="CostMetres"/> is its total.
         /// </summary>
         public ManeuverCost Pilot;
+
+        /// <summary>The flyer's Fly modifier the check would be rolled with (null: none needed or none readable).</summary>
+        public FlyModifier PilotModifier;
+
+        /// <summary>The chance the order's one Fly check succeeds, or null when it needs none or it cannot be made.</summary>
+        public float? PilotChance => Pilot?.CheckDc != null && PilotModifier != null && PilotModifier.Available
+            ? FlyRules.Chance(PilotModifier.Total, Pilot.CheckDc.Value) : (float?)null;
+    }
+
+    /// <summary>
+    /// What the pilot's check for an order depends on besides the order itself (Sprint 07): the flyer's Fly modifier, and
+    /// the maneuvers it failed earlier in this turn (a failed maneuver cannot be tried again in the same turn).
+    /// </summary>
+    public sealed class PilotCheckContext
+    {
+        public FlyModifier Modifier;
+
+        public ICollection<string> FailedThisTurn;
     }
 
     /// <summary>
@@ -646,7 +664,15 @@ namespace KingmakerFlight.Core
         /// route once, twice the rise, the descent, the turn charges) and carries its checks.
         /// </summary>
         public static AimQuote Quote(float fromHeight, float toHeight, float routeMetres, string routeProblem, CombatMode mode, bool ownTurn,
-            float remainingMetres, string otherRefusal, ManeuverCost pilot)
+            float remainingMetres, string otherRefusal, ManeuverCost pilot) => Quote(fromHeight, toHeight, routeMetres, routeProblem, mode, ownTurn, remainingMetres, otherRefusal, pilot, null);
+
+        /// <summary>
+        /// The quote with the pilot's check context: an order that needs a Fly check is refused before the click when the
+        /// check cannot be made (an input missing: no modifier is made up) or when it is a maneuver the flyer failed earlier
+        /// in this turn.
+        /// </summary>
+        public static AimQuote Quote(float fromHeight, float toHeight, float routeMetres, string routeProblem, CombatMode mode, bool ownTurn,
+            float remainingMetres, string otherRefusal, ManeuverCost pilot, PilotCheckContext check)
         {
             var quote = new AimQuote
             {
@@ -666,6 +692,13 @@ namespace KingmakerFlight.Core
             else if (mode == CombatMode.TurnBased && !ownTurn) quote.Refusal = "it is not this character's turn";
             else if (quote.Charged && quote.CostMetres > quote.RemainingMetres)
                 quote.Refusal = "not enough movement left: " + FlightPanelText.Feet(quote.CostMetres) + " needed, " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
+            // With the check's context (the flyer's modifier and failures this turn), an order that cannot be tried is refused.
+            if (quote.Pilot?.CheckDc != null && check != null)
+            {
+                quote.PilotModifier = check.Modifier;
+                if (quote.Refusal == null) quote.Refusal = PilotCheckRefusal(quote.Pilot, check);
+            }
+
             return quote;
         }
 
@@ -689,6 +722,23 @@ namespace KingmakerFlight.Core
         public const string Busy = "the previous flight order is still being carried out; wait for it, or stop the character first";
 
         /// <summary>The label at the elevated endpoint: the target height, then the cost line or the refusal.</summary>
+        /// <summary>Why an order needing a Fly check cannot be tried now (a failed maneuver this turn, a check that cannot be made), or null.</summary>
+        public static string PilotCheckRefusal(ManeuverCost pilot, PilotCheckContext check)
+        {
+            if (pilot?.CheckDc == null) return null;
+            if (check?.FailedThisTurn != null)
+            {
+                foreach (ManeuverReason reason in pilot.Reasons)
+                {
+                    if (check.FailedThisTurn.Contains(reason.Key)) return "a failed " + reason.Key + " cannot be tried again this turn";
+                }
+            }
+
+            if (check?.Modifier == null) return "the Fly check cannot be made: the Fly modifier could not be read";
+            if (!check.Modifier.Available) return "the Fly check cannot be made: " + check.Modifier.Missing + " unavailable";
+            return null;
+        }
+
         public static string Label(AimQuote quote)
         {
             string height = quote.ToHeight.ToString("0.0") + " m" + (quote.Sequence == AimSequence.MoveThenClimb ? " (climbs on arrival)" : "");
@@ -699,7 +749,9 @@ namespace KingmakerFlight.Core
             if (quote.Pilot == null) return cost;
             // The pilot's breakdown, and its check (the order's one roll) when it needs one.
             return cost + " (" + quote.Pilot.Breakdown() + ")" + (quote.Pilot.CheckDc.HasValue
-                ? " · Fly check DC " + quote.Pilot.CheckDc.Value + " (" + string.Join(", ", quote.Pilot.Reasons.Select(r => r.What).ToArray()) + ")" : "");
+                ? " · Fly check DC " + quote.Pilot.CheckDc.Value + " (" + string.Join(", ", quote.Pilot.Reasons.Select(r => r.What).ToArray()) + ")"
+                    + (quote.PilotChance.HasValue ? ": Fly " + FlyCheckText.Signed(quote.PilotModifier.Total) + ", " + FlyCheckText.Percent(quote.PilotChance.Value) + " to succeed; on a failure the order is not carried out" : "")
+                : "");
         }
     }
 }

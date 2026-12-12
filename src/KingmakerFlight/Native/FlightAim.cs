@@ -1185,8 +1185,14 @@ namespace KingmakerFlight.Native
         private static ControlResult OwnExecuteTo(UnitEntityData unit, float? target, float? plannedFrom, OrderReservation reservation = null)
         {
             ownHeightCommands++;
+            // The order's own legs: its one Fly check was rolled at the click (or it needed none), never again here.
+            FlightPilot.SettledDepth++;
             try { return FlightApi.ExecuteTo(unit, target, plannedFrom, reservation); }
-            finally { ownHeightCommands--; }
+            finally
+            {
+                FlightPilot.SettledDepth--;
+                ownHeightCommands--;
+            }
         }
 
         /// <summary>Orders whose click or whose height change on arrival was ended by a newer height command, since load.</summary>
@@ -1260,7 +1266,9 @@ namespace KingmakerFlight.Native
                 : state.VerticalOnly && (state.Unit.Position - state.Ground).To2D().magnitude > AimPlan.VerticalOnlyRadius ? "the character has moved off that point; aim again"
                 : !state.VerticalOnly && state.Route != null && (state.Unit.Position - state.RouteFrom).To2D().magnitude > 0.1f ? "the character has moved since the route was found; aim again"
                 : null;
-            return AimPlan.Quote(from, state.Target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other, PilotCost(state, from, mode, ownTurn));
+            ManeuverCost pilot = PilotCost(state, from, mode, ownTurn);
+            return AimPlan.Quote(from, state.Target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other, pilot,
+                pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null);
         }
 
         /// <summary>
@@ -1344,6 +1352,9 @@ namespace KingmakerFlight.Native
             /// <summary>How many of <see cref="Pilot"/>'s bends have been charged.</summary>
             public int BendsCharged;
         }
+
+        /// <summary>Aimed orders not carried out because their Fly check failed or could not be made, since load.</summary>
+        public static int PilotOrdersFailed { get; private set; }
 
         /// <summary>Turn charges made for bends since load, and the metres charged (diagnostics for native tests).</summary>
         public static int BendCharges { get; private set; }
@@ -1458,6 +1469,23 @@ namespace KingmakerFlight.Native
             List<Vector3> route = state.Route == null ? null : new List<Vector3>(state.Route);
             Vector3 destination = state.Ground;
             float target = state.Target;
+            // The order's one Fly check, at its commitment, against its highest DC: on a failure the order is not carried out
+            // (the flyer stays as it was, nothing is charged) and its maneuvers cannot be tried again this turn.
+            if (quote.Pilot?.CheckDc != null)
+            {
+                FlyCheckResult? check = FlightPilot.RollOrder(unit, quote.Pilot, "flight order", out string cannot);
+                if (check == null || !check.Value.Success)
+                {
+                    Clear(null);
+                    OrdersRefused++;
+                    PilotOrdersFailed++;
+                    string failed = unit.CharacterName + ": " + (check == null ? "cannot fly there: " + cannot + "." : FlightPilot.LastCheck.Substring(unit.CharacterName.Length + 2));
+                    LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + failed;
+                    if (check == null) FlightInput.ShowMessage(failed);
+                    return;
+                }
+            }
+
             Clear(null);
             // The bend the last order ended in is continued by this one (its quote took it in) or not at all: consumed here.
             // The order sets the next one when it arrives (FlightTravel.Arrived).

@@ -205,6 +205,9 @@ namespace KingmakerFlight.Native
             state.text = owned.HasValue
                 ? "Flying at " + FlightPanelText.Height(owned) + " (" + FlightPanelText.Feet(owned.Value) + ")." + movement
                 : SourceName() + ": can fly." + movement;
+            // Under the pilot: what this turn's flight would need at its end, and the last check.
+            string pilotNote = owned.HasValue ? FlightPilot.TurnNote(unit) : null;
+            if (pilotNote != null) state.text += "\n" + pilotNote;
 
             // On the ground the button is the takeoff and stays so with the takeoff planned: a takeoff is never planned
             // above the takeoff height (FlightPlan.Raise), so there is nothing "higher" to offer until the character flies.
@@ -215,6 +218,9 @@ namespace KingmakerFlight.Native
                 FlightQuote quote = FlightApi.Quote(unit, plan.Target);
                 order.text = FlightPanelText.Order(quote) + "?";
                 cost.text = FlightPanelText.Cost(quote);
+                // Under the pilot, the check a climb from the air needs, before the confirmation that rolls it.
+                string check = quote.Allowed && plan.Target.HasValue ? FlightPilot.ClimbNote(unit, owned, plan.Target.Value) : null;
+                if (check != null) cost.text += "\n" + check;
                 cost.color = quote.Allowed ? TextColour : RefusalColour;
             }
             else

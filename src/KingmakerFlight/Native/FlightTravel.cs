@@ -157,6 +157,23 @@ namespace KingmakerFlight.Native
             Current(unit)?.SetPrior(null, 0f);
         }
 
+        /// <summary>
+        /// The record of the unit's turn as that turn ends (TurnLifecycle.TurnEnding or TurnCleared): its movement up to
+        /// this instant added first. A turn with no record (Flight was not tracking it) has flown nothing: a record is made
+        /// with no travel.
+        /// </summary>
+        internal static TurnTravel Finish(UnitEntityData unit, TurnController turn)
+        {
+            if (unit == null || turn == null) return null;
+            TurnTravel travel = book.Peek(unit.UniqueId, turn);
+            if (travel != null && tracking.TryGetValue(unit.UniqueId, out Tracking t) && ReferenceEquals(t.Turn, turn))
+            {
+                Advance(unit, turn, travel, t);
+            }
+
+            return travel ?? book.For(unit.UniqueId, turn, () => FlyReadings.NormalMoveMetres(unit) ?? 0f);
+        }
+
         /// <summary>The flyer's flight this turn, for the readout and tests: (airborne metres, normal move, has heading), or null.</summary>
         internal static TurnTravel Peek(UnitEntityData unit)
         {

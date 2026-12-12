@@ -135,13 +135,20 @@ namespace KingmakerFlight.Core
     /// <summary>One reason an order needs a Fly check, with its DC.</summary>
     public struct ManeuverReason
     {
-        public ManeuverReason(string what, int dc)
+        public ManeuverReason(string what, int dc, string key = null)
         {
             What = what;
             Dc = dc;
+            Key = key ?? what;
         }
 
         public string What { get; }
+
+        /// <summary>
+        /// The maneuver this is, for the rule that a failed maneuver cannot be tried again in the same turn: "sharp turn",
+        /// "reversal" or "steep climb" (a vertical climb is a steep climb), whatever its angle or place.
+        /// </summary>
+        public string Key { get; }
 
         public int Dc { get; }
 
@@ -466,10 +473,12 @@ namespace KingmakerFlight.Core
             var reasons = new List<ManeuverReason>();
             foreach (RouteBend bend in bends ?? new List<RouteBend>())
             {
-                if (bend.Dc.HasValue) reasons.Add(new ManeuverReason(bend.Kind == BendKind.Reversal ? "reversal" : "sharp turn " + ((int)Math.Round(bend.Degrees)) + "°", bend.Dc.Value));
+                if (bend.Dc.HasValue)
+                    reasons.Add(bend.Kind == BendKind.Reversal ? new ManeuverReason("reversal", bend.Dc.Value, "reversal")
+                        : new ManeuverReason("sharp turn " + ((int)Math.Round(bend.Degrees)) + "°", bend.Dc.Value, "sharp turn"));
             }
 
-            if (climb == ClimbKind.SteepAscent) reasons.Add(new ManeuverReason(routeMetres > PilotRules.ZeroLengthMetres ? "steep climb" : "vertical climb", FlyRules.SteepAscentDc));
+            if (climb == ClimbKind.SteepAscent) reasons.Add(new ManeuverReason(routeMetres > PilotRules.ZeroLengthMetres ? "steep climb" : "vertical climb", FlyRules.SteepAscentDc, "steep climb"));
             return new ManeuverCost(Math.Max(0f, routeMetres), rise > 0f ? 2f * rise : 0f, rise < 0f ? -rise : 0f, bends, climb, reasons);
         }
 
