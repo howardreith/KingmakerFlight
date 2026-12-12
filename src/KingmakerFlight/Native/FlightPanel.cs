@@ -192,8 +192,14 @@ namespace KingmakerFlight.Native
             plan.Follow(shown.UniqueId, owned);
             // A plan belongs to the acting turn it was made in: at another turn (also with the same character selected
             // through an enemy's turn) it is dropped (correction-round review).
+            // Only under the pilot (with it off, plans behave as in 0.1.2).
             object actingTurn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
-            if (plan.Pending && !ReferenceEquals(planTurn, actingTurn)) plan.Cancel();
+            if (FlightApi.PilotEnabled && plan.Pending && !ReferenceEquals(planTurn, actingTurn))
+            {
+                plan.Cancel();
+                FlightPilot.ForgetPanelShown();
+            }
+
             if (!plan.Pending) planTurn = actingTurn;
             Build();
             Vector2 position = GamepadFlightInput.Available ? GamepadPosition : MousePosition;
@@ -295,10 +301,17 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>Plans one step higher (from the ground, the takeoff).</summary>
-        internal static void Raise() => Act("higher", () => { plan.Raise(); return null; });
+        internal static void Raise() => Act("higher", () => { plan.Raise(); PlanChanged(); return null; });
+
+        // A plan is made or changed now: it belongs to the acting turn of this moment, and the risk it shows is new.
+        private static void PlanChanged()
+        {
+            planTurn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+            FlightPilot.ForgetPanelShown();
+        }
 
         /// <summary>Plans one step lower.</summary>
-        internal static void Lower() => Act("lower", () => { plan.Lower(); return null; });
+        internal static void Lower() => Act("lower", () => { plan.Lower(); PlanChanged(); return null; });
 
         /// <summary>Discards the plan; nothing in the game changes.</summary>
         internal static void Cancel() => Act("cancel", () => plan.Cancel() ? unit.CharacterName + ": order cancelled; nothing changed." : null);

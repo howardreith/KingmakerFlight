@@ -215,6 +215,7 @@ namespace KingmakerFlight.Native
             {
                 TurnsRebound++;
                 replaced.Turn = turn;
+                replaced.LastTimeMoved = 0f; // the replacement's own counter starts from nothing
                 travel = book.Peek(unit.UniqueId, turn);
             }
 

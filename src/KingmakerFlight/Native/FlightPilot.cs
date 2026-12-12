@@ -505,6 +505,9 @@ namespace KingmakerFlight.Native
         /// The flight panel shows the check of a planned climb: the risk it shows is recorded from the first frame it is
         /// shown for this plan, flight and turn (a later change of risk is shown as it happens but needs a new confirmation).
         /// </summary>
+        /// <summary>A panel plan was made, changed or dropped: the risk it shows is recorded afresh from its next frame.</summary>
+        internal static void ForgetPanelShown() => panelShown = null;
+
         internal static void NotePanelShown(UnitEntityData unit, float from, float target)
         {
             if (unit == null) return;
