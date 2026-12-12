@@ -79,6 +79,7 @@ namespace KingmakerFlight.Native
             catch (Exception exception) { Main.Log("Wings action could not cancel: " + exception.Message); }
             try { FlightAim.Reset(); }
             catch (Exception exception) { Main.Log("Flight aim could not reset: " + exception.Message); }
+            TurnLifecycle.ResetRecord();
             return ReleaseAll(reason);
         }
 
@@ -833,6 +834,32 @@ namespace KingmakerFlight.Native
         // --- maneuverability (Sprint 07) -----------------------------------------------------------------------------------
 
         /// <summary>
+        /// Whether the maneuverability pilot is on (Sprint 07; off by default). While it is off, flight behaves as in 0.1.2.
+        /// It can be changed only out of combat, with nobody held airborne and no flight order pending (<see cref="SetPilot"/>).
+        /// </summary>
+        public static bool PilotEnabled { get; private set; }
+
+        /// <summary>The reason the pilot cannot be switched now, or null.</summary>
+        public static string PilotSwitchRefusal()
+        {
+            if (FlightInput.InCombat()) return "the maneuverability pilot can be changed only out of combat";
+            if ((Controller?.OwnedCount ?? 0) > 0 || (Controller?.PendingReleaseCount ?? 0) > 0) return "land everyone first: the maneuverability pilot can be changed only with everyone on the ground";
+            if (FlightAim.LegCount > 0 || FlightAim.CommitPending) return "wait for the flight order to finish: the maneuverability pilot cannot be changed during one";
+            return null;
+        }
+
+        /// <summary>Turns the pilot on or off; returns null when done, or the refusal (nothing changed).</summary>
+        public static string SetPilot(bool on)
+        {
+            if (on == PilotEnabled) return null;
+            string refusal = PilotSwitchRefusal();
+            if (refusal != null) return refusal;
+            PilotEnabled = on;
+            Main.Log("Maneuverability pilot " + (on ? "on" : "off") + ".");
+            return null;
+        }
+
+        /// <summary>
         /// The maneuverability profile that applies to the unit: its flight's own source while Flight holds it airborne
         /// (the exact buff instance it took off on), otherwise the source a takeoff would choose now (the canonical order).
         /// Null when it has no recognized source.
@@ -874,6 +901,13 @@ namespace KingmakerFlight.Native
 
         public static string FlyReadingsNote(UnitEntityData unit) => FlyReadings.Read(unit).Provenance;
 
+        /// <summary>The product's own readings for tests: [Dexterity modifier, armor check penalty, size modifier], null where unreadable.</summary>
+        public static int?[] FlyReadingParts(UnitEntityData unit)
+        {
+            FlyCheckInputs inputs = FlyReadings.Read(unit);
+            return new[] { inputs.DexterityModifier, inputs.ArmorCheckPenalty, inputs.Size.HasValue ? FlyRules.SizeModifier(inputs.Size.Value) : (int?)null };
+        }
+
         public static int? FlyArmorCheckPenalty(UnitEntityData unit) => FlyReadings.ArmorCheckPenalty(unit, null);
 
         /// <summary>One normal move (the Speed stat) in metres, or null.</summary>
@@ -886,7 +920,7 @@ namespace KingmakerFlight.Native
 
         public static string[] TurnLifecycleEntries() => TurnLifecycle.Entries.Select(e => e.ToString()).ToArray();
 
-        public static int[] TurnLifecycleCounts() => new[] { TurnLifecycle.TurnsStarted, TurnLifecycle.AssignmentsOutsideStartTurn, TurnLifecycle.TurnsEnded };
+        public static int[] TurnLifecycleCounts() => new[] { TurnLifecycle.TurnsStarted, TurnLifecycle.AssignmentsOutsideStartTurn, TurnLifecycle.TurnsEnded, TurnLifecycle.AssignmentsInStartTurn, TurnLifecycle.TurnsCleared };
 
         public static long TurnSerialOf(object turn) => TurnLifecycle.SerialOf(turn as TurnBased.Controllers.TurnController);
 
@@ -1048,6 +1082,7 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static int OnAreaBeginUnloading()
         {
+            TurnLifecycle.ResetRecord();
             string before;
             try { before = "aimBefore=" + (FlightAim.Current != null) + " legsBefore=" + FlightAim.LegCount + " unfinishedMovesBefore=" + FlightAim.UnfinishedMoves + " "; }
             catch (Exception) { before = ""; }

@@ -17,13 +17,12 @@ namespace KingmakerFlight.Native
     /// holds them, never estimated:
     /// <list type="bullet">
     /// <item>Dexterity modifier: the attribute's own bonus (ModifiableValueAttributeStat.Bonus).</item>
-    /// <item>Armor check penalty, signed: the game applies it as modifiers on the armor-check skills (ItemEntityArmor and
-    /// ItemEntityShield add their RuleCalculateArmorCheckPenalty result to SkillMobility, SkillAthletics and SkillStealth;
-    /// UnitPartEncumbrance adds the load penalty the same way). It is read from SkillMobility's modifiers whose source is
-    /// an equipped armor or shield item, plus the encumbrance part's own modifiers on SkillMobility. Mobility's other
-    /// modifiers (ranks, class skill, feats) are not part of Fly and are not read.</item>
+    /// <item>Armor check penalty, signed: the game applies it as modifiers on the armor-check skills (ItemEntityArmor adds
+    /// its RuleCalculateArmorCheckPenalty result to SkillMobility, SkillAthletics and SkillStealth, a shield through its
+    /// armour component; UnitPartEncumbrance adds the load penalty the same way). See <see cref="ArmorCheckPenalty"/>.
+    /// Mobility's other modifiers (ranks, class skill, feats, enchantments) are not part of Fly and are not read.</item>
     /// <item>Size: UnitState.Size.</item>
-    /// <item>One normal move: the Speed stat in feet (the distance of one move action), in metres.</item>
+    /// <item>One normal move: the current effective speed over one move action (3 s).</item>
     /// </list>
     /// A reading that cannot be made is left null, and the Fly modifier is then unavailable (FlyModifier.Compose).
     /// </summary>
@@ -62,23 +61,34 @@ namespace KingmakerFlight.Native
             return inputs;
         }
 
-        /// <summary>The signed armor check penalty (armor, shield, load), or null when it cannot be read.</summary>
+        private static readonly FieldInfo armourModifiers = typeof(ItemEntityArmor).GetField("m_Modifiers", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        // The game's own aggregation of a subset of a value's modifiers, with its stacking rules (protected in the game).
+        private static readonly MethodInfo applyFiltered = typeof(ModifiableValue).GetMethod("ApplyModifiersFiltered", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public,
+            null, new[] { typeof(int), typeof(Func<ModifiableValue.Modifier, bool>) }, null);
+
+        private static int Apply(ModifiableValue value, Func<ModifiableValue.Modifier, bool> filter)
+        {
+            if (applyFiltered == null) throw new MissingMethodException("ModifiableValue.ApplyModifiersFiltered(int, Func)");
+            return (int)applyFiltered.Invoke(value, new object[] { 0, filter });
+        }
+
+        /// <summary>
+        /// The signed armor check penalty (armor, shield, load), or null when it cannot be read. Only the penalty modifiers
+        /// the game itself added for them are counted: the ones the body armour and the shield's armour component list as
+        /// their own (ItemEntityArmor.m_Modifiers, added in RecalculateStats), and the encumbrance part's, each applied to
+        /// SkillMobility. An enchantment's bonus on the same item is not among them. They are combined by the game's own
+        /// stacking rules (ModifiableValue.ApplyModifiersFiltered), so a load penalty and an armour penalty combine as the
+        /// game makes them combine.
+        /// </summary>
         public static int? ArmorCheckPenalty(UnitEntityData unit, List<string> notes)
         {
             try
             {
                 ModifiableValue mobility = unit.Stats.SkillMobility;
-                int armor = 0, shield = 0, load = 0;
-                // A shield's penalty arrives through its own armour component (an ItemEntityArmor), so the parts are
-                // told apart by item, not by type: the shield in the current hands set, everything else from armour.
-                ItemEntity shieldArmour = unit.Body?.CurrentHandsEquipmentSet?.SecondaryHand?.MaybeShield?.ArmorComponent;
-                foreach (ModifiableValue.Modifier modifier in mobility.Modifiers)
-                {
-                    if (modifier?.ItemSource == null) continue;
-                    if (ReferenceEquals(modifier.ItemSource, shieldArmour) || modifier.ItemSource is ItemEntityShield) shield += modifier.ModValue;
-                    else if (modifier.ItemSource is ItemEntityArmor) armor += modifier.ModValue;
-                }
-
+                var armourSet = new HashSet<ModifiableValue.Modifier>(Own(unit.Body?.Armor?.MaybeArmor, mobility));
+                var shieldSet = new HashSet<ModifiableValue.Modifier>(Own(unit.Body?.CurrentHandsEquipmentSet?.SecondaryHand?.MaybeShield?.ArmorComponent, mobility));
+                var loadSet = new HashSet<ModifiableValue.Modifier>();
                 UnitPartEncumbrance part = unit.Descriptor.Get<UnitPartEncumbrance>();
                 if (part != null)
                 {
@@ -87,14 +97,21 @@ namespace KingmakerFlight.Native
                     {
                         foreach (object entry in list)
                         {
-                            if (entry is ModifiableValue.Modifier modifier && ReferenceEquals(modifier.AppliedTo, mobility)) load += modifier.ModValue;
+                            if (entry is ModifiableValue.Modifier modifier && ReferenceEquals(modifier.AppliedTo, mobility)) loadSet.Add(modifier);
                         }
                     }
                 }
 
-                notes?.Add("armor check: armor " + FlyCheckText.Signed(armor) + ", shield " + FlyCheckText.Signed(shield) + ", load " + FlyCheckText.Signed(load)
-                    + " (from SkillMobility's item and encumbrance modifiers)");
-                return armor + shield + load;
+                // Only modifiers the skill currently holds (a stale entry in a list is not applied).
+                var held = new HashSet<ModifiableValue.Modifier>(mobility.Modifiers);
+                Func<ModifiableValue.Modifier, bool> all = m => held.Contains(m) && (armourSet.Contains(m) || shieldSet.Contains(m) || loadSet.Contains(m));
+                int total = Apply(mobility, m => all(m));
+                int armour = Apply(mobility, m => held.Contains(m) && armourSet.Contains(m));
+                int shield = Apply(mobility, m => held.Contains(m) && shieldSet.Contains(m));
+                int load = Apply(mobility, m => held.Contains(m) && loadSet.Contains(m));
+                notes?.Add("armor check " + FlyCheckText.Signed(total) + ": armor " + FlyCheckText.Signed(armour) + ", shield " + FlyCheckText.Signed(shield) + ", load "
+                    + FlyCheckText.Signed(load) + " (the game's own penalty modifiers on SkillMobility, combined by its stacking rules)");
+                return total;
             }
             catch (Exception exception)
             {
@@ -103,13 +120,31 @@ namespace KingmakerFlight.Native
             }
         }
 
-        /// <summary>One normal move (the Speed stat, one move action) in metres, or null.</summary>
+        // The modifiers an armour item added itself (its own list), applied to the given stat.
+        private static IEnumerable<ModifiableValue.Modifier> Own(ItemEntityArmor armour, ModifiableValue stat)
+        {
+            if (armour == null) yield break;
+            if (armourModifiers == null) throw new MissingFieldException("ItemEntityArmor.m_Modifiers");
+            if (!(armourModifiers.GetValue(armour) is IEnumerable list)) yield break;
+            foreach (object entry in list)
+            {
+                if (entry is ModifiableValue.Modifier modifier && ReferenceEquals(modifier.AppliedTo, stat)) yield return modifier;
+            }
+        }
+
+        /// <summary>The seconds of one move action in the engine's turn-based movement (TurnController.TickMovement: 3 s).</summary>
+        public const float MoveActionSeconds = 3f;
+
+        /// <summary>
+        /// One normal move, in metres: the unit's current effective speed (UnitEntityData.CurrentSpeedMps, which reflects
+        /// conditions such as entanglement) over one move action. For an unhindered unit it equals the Speed stat.
+        /// </summary>
         public static float? NormalMoveMetres(UnitEntityData unit)
         {
             try
             {
-                int feet = unit.Stats.Speed.ModifiedValue;
-                return feet > 0 ? feet * FlightPanelText.MetresPerFoot : (float?)null;
+                float metres = unit.CurrentSpeedMps * MoveActionSeconds;
+                return metres > 0f ? metres : (float?)null;
             }
             catch (Exception)
             {

@@ -105,6 +105,12 @@ namespace KingmakerFlight.RuntimeHarness
         // --- Sprint 07: maneuverability readings, profiles and the turn lifecycle ---
         public string[] ActiveSourceNames(UnitEntityData unit) => (string[])Call("ActiveSourceNames", unit);
 
+        public bool PilotEnabled => (bool)api.GetProperty("PilotEnabled").GetValue(null, null);
+
+        public string SetPilot(bool on) => (string)Call("SetPilot", on);
+
+        public int?[] FlyReadingParts(UnitEntityData unit) => (int?[])Call("FlyReadingParts", unit);
+
         public string ChosenSourceName(UnitEntityData unit) => (string)Call("ChosenSourceName", unit);
 
         public string ManeuverProfileName(UnitEntityData unit) => (string)Call("ManeuverProfileName", unit);

@@ -7,6 +7,7 @@ using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Items.Armors;
 using Kingmaker.Blueprints.Items.Shields;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.EntitySystem.Stats;
 using Kingmaker.Items;
 using Kingmaker.UnitLogic.ActivatableAbilities;
 using Kingmaker.UnitLogic.Buffs;
@@ -101,19 +102,27 @@ namespace KingmakerFlight.RuntimeHarness
 
             yield return Seconds(1.5f);
             readings["aInArmourAndShield"] = Readings(a);
+            // A Mobility bonus (test setup, removed at once): Mobility moves, the Fly modifier must not.
+            ModifiableValue.Modifier mobilityBonus = a.Stats.SkillMobility.AddModifier(5, null, Kingmaker.Enums.ModifierDescriptor.UntypedStackable);
+            readings["aWithMobilityBonus"] = Readings(a);
+            a.Stats.SkillMobility.RemoveModifier(mobilityBonus);
             JObject asIs = (JObject)readings["aAsIs"], armoured = (JObject)readings["aInArmour"], shielded = (JObject)readings["aInArmourAndShield"];
             int dex = (int?)asIs["dexterityModifier"] ?? 99;
             int dexScore = (int?)asIs["dexterityScore"] ?? -99;
-            Check("rules readings: the Dexterity modifier read for the Fly check is the attribute's own bonus ((score - 10) / 2, rounded down), on the flyer and on a second party character",
-                (int?)asIs["dexterityModifier"] == (int)Math.Floor((dexScore - 10) / 2.0) && (int?)((JObject)readings["bAsIs"])["dexterityModifier"] == (int)Math.Floor((((int?)((JObject)readings["bAsIs"])["dexterityScore"] ?? -99) - 10) / 2.0), readings);
+            JObject bAsIs = (JObject)readings["bAsIs"];
+            Check("rules readings: the Dexterity modifier the product reads for the Fly check is the attribute's own bonus ((score - 10) / 2, rounded down), on the flyer and on a second party character",
+                (int?)asIs["productDexterity"] == (int)Math.Floor((dexScore - 10) / 2.0)
+                    && (int?)bAsIs["productDexterity"] == (int)Math.Floor((((int?)bAsIs["dexterityScore"] ?? -99) - 10) / 2.0), readings);
             Check("rules readings: with standard chain mail put on (no shield), the armor check penalty read is negative and equals the armour's own penalty; with a standard heavy shield as well, it is the sum of the two; nothing positive is ever read",
                 chain != null && shield != null && (int?)armoured["armorCheckPenalty"] == chain.ArmorChecksPenalty
                     && (int?)shielded["armorCheckPenalty"] == chain.ArmorChecksPenalty + shield.ArmorComponent.ArmorChecksPenalty
                     && (int?)shielded["armorCheckPenalty"] < (int?)armoured["armorCheckPenalty"] && (int?)armoured["armorCheckPenalty"] < 0, readings);
             // (Mobility's own total is recorded beside it; for a character without Mobility ranks or bonuses it can equal the
             // Fly modifier by coincidence, so it is not compared. That Mobility is never read is the unit tests' and the source's.)
-            Check("rules readings: the Fly modifier is Dex + armor check + size + maneuverability (Average +0), each once: its total and parts match the readings in each outfit",
-                new[] { asIs, armoured, shielded }.All(r => (bool?)r["available"] == true && (int?)r["flyModifier"] == (int?)r["dexterityModifier"] + (int?)r["armorCheckPenalty"] + (int?)r["sizeModifier"]), readings);
+            JObject bonus = (JObject)readings["aWithMobilityBonus"];
+            Check("rules readings: the Fly modifier is Dex + armor check + size + maneuverability (Average +0), each once: its total and parts match the readings in each outfit, and a +5 Mobility bonus moves Mobility but not the Fly modifier",
+                new[] { asIs, armoured, shielded, bonus }.All(r => (bool?)r["available"] == true && (int?)r["flyModifier"] == (int?)r["productDexterity"] + (int?)r["armorCheckPenalty"] + (int?)r["sizeModifier"])
+                    && (int?)bonus["mobilityTotal"] == (int?)shielded["mobilityTotal"] + 5 && (int?)bonus["flyModifier"] == (int?)shielded["flyModifier"], readings);
 
             // --- 2. two active sources, the choice and its loss ------------------------------------------------------------
             var choice = new JObject();
@@ -121,14 +130,26 @@ namespace KingmakerFlight.RuntimeHarness
             BlueprintBuff mutagen = ResourcesLibrary.TryGetBlueprint<BlueprintBuff>(MutagenBuffGuid);
             choice["mutagenFound"] = mutagen != null && mutagen.name == "BuffWingsMutagen";
             Buff mutagenBuff = null;
+            // The mutagen's Wings first, then Red: the storage order puts the mutagen first, the canonical order Red.
+            if (wingsA != null) wingsA.IsOn = false;
+            yield return Seconds(0.5f);
             if (mutagen != null)
             {
                 mutagenBuff = a.Descriptor.Buffs.AddBuff(mutagen, a, TimeSpan.FromMinutes(10), null);
                 scenarioCleanups.Add(new KeyValuePair<string, Action>("removeMutagenWings", () => { if (mutagenBuff != null && a.Descriptor.Buffs.Enumerable.Contains(mutagenBuff)) mutagenBuff.Remove(); }));
             }
 
+            yield return Seconds(0.3f);
+            // Red's toggle refuses while the mutagen's buff is on (RestrictionHasFact), so its buff is applied as the toggle
+            // would apply it (test setup), after the mutagen's.
+            BlueprintBuff redBuff = ResourcesLibrary.TryGetBlueprint<BlueprintBuff>(DiagnoseWings[0][3] == "BuffWingsDraconicRed" ? "08ae1c01155a2184db869e9ebedc758d" : null);
+            Buff red = redBuff == null ? null : a.Descriptor.Buffs.AddBuff(redBuff, a, TimeSpan.FromMinutes(10), null);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("removeRedWingsBuff", () => { if (red != null && a.Descriptor.Buffs.Enumerable.Contains(red)) red.Remove(); }));
             yield return Seconds(0.5f);
             choice["activeSources"] = new JArray(product.ActiveSourceNames(a));
+            choice["pilotOffChosen"] = product.ChosenSourceName(a);
+            choice["pilotOn"] = product.SetPilot(true) ?? "ok";
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("pilotOff", () => product.SetPilot(false)));
             choice["chosen"] = product.ChosenSourceName(a);
             choice["profileGrounded"] = product.ManeuverProfileName(a);
             CommandOutcome takeoff = Outcome(a, "ascend", choice, "takeoff");
@@ -136,19 +157,21 @@ namespace KingmakerFlight.RuntimeHarness
             choice["airborne"] = product.OwnedAltitude(a);
             choice["flightSource"] = product.SourcedFlightOf(a);
             choice["profileAirborne"] = product.ManeuverProfileName(a);
-            if (wingsA != null) wingsA.IsOn = false; // the chosen source ends; the mutagen's Wings stay
+            if (red != null) red.Remove(); // the chosen source ends; the mutagen's Wings stay
             yield return Seconds(1.5f);
             choice["altitudeAfterChosenEnded"] = product.OwnedAltitude(a);
             choice["activeSourcesAfter"] = new JArray(product.ActiveSourceNames(a));
             choice["profileAfter"] = product.ManeuverProfileName(a);
-            Check("rules sources: with Red Draconic Wings and the mutagen's Wings both active, the takeoff chooses Red (the canonical order, whatever order the buffs are stored in) and its profile, Qualified, applies",
-                (bool?)choice["mutagenFound"] == true && ((JArray)choice["activeSources"]).Count == 2 && (string)choice["chosen"] == "BuffWingsDraconicRed"
+            Check("rules sources: with the mutagen's Wings stored first and Red Draconic Wings second, pilot off keeps 0.1.2's choice (the first stored, the mutagen's); pilot on chooses Red (the canonical order), the takeoff binds it and its profile, Qualified, applies",
+                (bool?)choice["mutagenFound"] == true && ((JArray)choice["activeSources"]).Select(x => (string)x).SequenceEqual(new[] { "BuffWingsMutagen", "BuffWingsDraconicRed" })
+                    && (string)choice["pilotOffChosen"] == "BuffWingsMutagen" && (string)choice["pilotOn"] == "ok" && (string)choice["chosen"] == "BuffWingsDraconicRed"
                     && takeoff != null && takeoff.Accepted && ((string)choice["flightSource"] ?? "").StartsWith("BuffWingsDraconicRed", StringComparison.Ordinal)
                     && (string)choice["profileAirborne"] == "BuffWingsDraconicRed Qualified", choice);
             Check("rules sources: when the chosen Red Wings end, the flight ends with them (the free source-lost landing) although the mutagen's Wings are still active; the profile does not transfer, and the grounded character's profile is now the mutagen's, Unqualified",
                 choice["altitudeAfterChosenEnded"].Type == JTokenType.Null && ((JArray)choice["activeSourcesAfter"]).Select(x => (string)x).SequenceEqual(new[] { "BuffWingsMutagen" })
                     && (string)choice["profileAfter"] == "BuffWingsMutagen Unqualified", choice);
             if (mutagenBuff != null && a.Descriptor.Buffs.Enumerable.Contains(mutagenBuff)) mutagenBuff.Remove();
+            choice["pilotOffAgain"] = product.SetPilot(false) ?? "ok";
             if (wingsA != null) wingsA.IsOn = true;
             yield return Seconds(0.5f);
 
@@ -205,13 +228,15 @@ namespace KingmakerFlight.RuntimeHarness
             string[] entries = product.TurnLifecycleEntries();
             turns["entries"] = new JArray(entries.Skip(Math.Max(0, entries.Length - 40)));
             List<JObject> fts = flyerTurns.OfType<JObject>().ToList();
-            Check("rules turns: the turn lifecycle hooks are installed, every turn the game started was recorded with a new turn object, and the flyer's two turns were two different turn objects, each ended through TurnController.End, and every current-turn assignment came from StartTurn",
+            List<string> starts = entries.Where(e => e.Contains(" started ")).ToList();
+            Check("rules turns: the turn lifecycle hooks are installed, every turn the game started was recorded once with a new turn object, the flyer's two turns were two different turn objects, each ended through TurnController.End, and every current-turn assignment came from StartTurn (the assignment hook saw them)",
                 (bool?)turns["ready"] == true && fts.Count == 2 && (long?)fts[0]["serial"] != (long?)fts[1]["serial"] && countsAfter[0] - countsBefore[0] >= 2 && countsAfter[2] - countsBefore[2] >= 2
-                    && fts.All(t => entries.Any(e => e.Contains(" ending ") && e.Contains("turn#" + (long)t["serial"] + " ")))
-                    // Every current-turn assignment in these rounds came from StartTurn: no turn object was replaced otherwise.
-                    && countsAfter[1] - countsBefore[1] == 0, turns);
-            Check("rules turns: one normal move is the Speed stat in metres, and at the start of the flyer's turn it equals the game's own move-action range (its remaining movement for a move action), within 5 cm",
-                fts.Count >= 1 && fts.All(t => Math.Abs((float)t["normalMoveMetres"] - (int)t["speedFeet"] * 0.3048f) < 0.001f && Math.Abs((float)t["normalMoveMetres"] - (float)t["moveActionFeet"] * 0.3048f) <= 0.05f), turns);
+                    && fts.All(t => starts.Count(e => e.Contains("turn#" + (long)t["serial"] + " ")) == 1 && entries.Any(e => e.Contains(" ending ") && e.Contains("turn#" + (long)t["serial"] + " ")))
+                    && starts.Select(e => e.Split(new[] { "turn#" }, StringSplitOptions.None)[1].Split(' ')[0]).Distinct().Count() == starts.Count
+                    && countsAfter[1] - countsBefore[1] == 0 && countsAfter[3] - countsBefore[3] == countsAfter[0] - countsBefore[0], turns);
+            Check("rules turns: one normal move is the current effective speed over one move action (3 s); unhindered it is the Speed stat in metres, and at the start of the flyer's turn it equals the game's own move-action range, within 5 cm",
+                fts.Count >= 1 && fts.All(t => Math.Abs((float)t["normalMoveMetres"] - (float)t["speedMps"] * 3f) < 0.001f && Math.Abs((float)t["normalMoveMetres"] - (int)t["speedFeet"] * 0.3048f) < 0.01f
+                    && Math.Abs((float)t["normalMoveMetres"] - (float)t["moveActionFeet"] * 0.3048f) <= 0.05f), turns);
         }
 
         /// <summary>The readings the product makes for the Fly check, beside the game's own values they come from.</summary>
@@ -220,9 +245,10 @@ namespace KingmakerFlight.RuntimeHarness
             ["unit"] = unit.CharacterName,
             ["dexterityScore"] = unit.Stats.Dexterity.ModifiedValue,
             ["dexterityModifier"] = unit.Stats.Dexterity.Bonus,
+            ["productDexterity"] = product.FlyReadingParts(unit)[0],
             ["armorCheckPenalty"] = product.FlyArmorCheckPenalty(unit),
             ["size"] = unit.Descriptor.State.Size.ToString(),
-            ["sizeModifier"] = unit.Descriptor.State.Size == Kingmaker.Enums.Size.Medium ? 0 : unit.Descriptor.State.Size == Kingmaker.Enums.Size.Small ? 2 : (int?)null,
+            ["sizeModifier"] = product.FlyReadingParts(unit)[2],
             ["mobilityTotal"] = unit.Stats.SkillMobility.ModifiedValue,
             ["armour"] = unit.Body?.Armor?.MaybeItem?.Blueprint?.name,
             ["shield"] = unit.Body?.CurrentHandsEquipmentSet?.SecondaryHand?.MaybeItem?.Blueprint?.name,

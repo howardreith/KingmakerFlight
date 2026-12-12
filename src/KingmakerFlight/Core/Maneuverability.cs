@@ -344,6 +344,7 @@ namespace KingmakerFlight.Core
         {
             var missing = new List<string>();
             if (profile == null) missing.Add("maneuverability profile");
+            else if (profile.Status == ProfileStatus.Unqualified) missing.Add("maneuverability profile (" + profile.BuffName + " is unqualified)");
             if (!inputs.DexterityModifier.HasValue) missing.Add("Dexterity modifier");
             if (!inputs.ArmorCheckPenalty.HasValue) missing.Add("armor check penalty");
             if (!inputs.Size.HasValue) missing.Add("size");
@@ -351,7 +352,7 @@ namespace KingmakerFlight.Core
             if (inputs.DexterityModifier.HasValue) parts.Add(new FlyModifierPart("Dex", inputs.DexterityModifier.Value));
             if (inputs.ArmorCheckPenalty.HasValue) parts.Add(new FlyModifierPart("armor check", Math.Min(0, inputs.ArmorCheckPenalty.Value)));
             if (inputs.Size.HasValue) parts.Add(new FlyModifierPart("size", FlyRules.SizeModifier(inputs.Size.Value)));
-            if (profile != null)
+            if (profile != null && profile.Status != ProfileStatus.Unqualified)
             {
                 parts.Add(new FlyModifierPart(profile.Maneuverability.ToString().ToLowerInvariant(), FlyRules.Modifier(profile.Maneuverability)));
                 if (profile.SourceBonus != 0) parts.Add(new FlyModifierPart("source", profile.SourceBonus));

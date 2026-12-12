@@ -96,6 +96,9 @@ namespace KingmakerFlight.Tests
             Assert.True(!positive.Available, "a positive armor check penalty is a misreading, not a bonus");
             FlyModifier noProfile = FlyModifier.Compose(new FlyCheckInputs { DexterityModifier = 3, ArmorCheckPenalty = 0, Size = CreatureSize.Medium }, null);
             Assert.True(!noProfile.Available && noProfile.Missing.Contains("profile"), "no profile, no modifier");
+            FlyModifier mutagen = FlyModifier.Compose(new FlyCheckInputs { DexterityModifier = 3, ArmorCheckPenalty = 0, Size = CreatureSize.Medium }, ManeuverProfiles.ForBuffName("BuffWingsMutagen"));
+            Assert.True(!mutagen.Available && mutagen.Missing.Contains("unqualified") && mutagen.Parts.All(p => p.Label != "average"),
+                "an unqualified profile gives no maneuverability modifier and no check: " + mutagen.Describe());
         }
 
         public static void SeveralActiveSourcesResolveByTheCanonicalOrderNotStorageOrder()
