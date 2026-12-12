@@ -457,6 +457,45 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             yield return Seconds(1f);
 
+            // A queued order whose move cannot start (no movement left once clicked) while the flyer is displaced 20 cm by
+            // the harness: no voluntary movement, so no start charge (candidate 2 review).
+            var queued = new JObject();
+            record["queuedDisplaced"] = queued;
+            {
+                ForcedDice.Always = 20;
+                SetRemainingMetres(a, a2, 12f);
+                yield return Seconds(0.2f);
+                float[] hd = product.TravelHeadingOf(a);
+                Vector3 perp = hd != null ? new Vector3(hd[1], 0f, -hd[0]).normalized : right;
+                Vector3 qPoint = Node(GroundOf(a) + perp * 3f);
+                yield return AimTo(a, qPoint, 0f, queued, "probe");
+                queued["label"] = product.AimLabel;
+                int[] qVertices = product.AimPilotBendVertices;
+                queued["vertices"] = qVertices == null ? null : new JArray(qVertices.Cast<object>().ToArray());
+                int qc0 = product.BendCharges;
+                float qm0 = product.BendChargedMetres;
+                float qFrom = product.OwnedAltitude(a) ?? 0f;
+                AimInjector.ConfirmOnce = true;
+                yield return Frames(2);
+                SetRemainingMetres(a, a2, 0f);
+                Vector3 qStart = a.Position;
+                a.Position = new Vector3(qStart.x + perp.x * 0.2f, qStart.y, qStart.z + perp.z * 0.2f);
+                yield return Seconds(1.2f);
+                yield return ReleaseAim();
+                queued["displacedMetres"] = (a.Position - qStart).To2D().magnitude;
+                queued["bendCharges"] = product.BendCharges - qc0;
+                queued["bendChargedMetres"] = product.BendChargedMetres - qm0;
+                queued["stillHeld"] = product.OwnedAltitude(a).HasValue;
+                queued["lastOrder"] = product.AimLastOrder;
+                a.Commands.InterruptAll();
+                SetRemainingMetres(a, a2, 12f);
+                ForcedDice.Always = null;
+                yield return Seconds(0.5f);
+                Check("review queued: an order with a turn at its start whose move could not start, the flyer displaced 20 cm meanwhile by something else, records no turn charge (no movement of its own)",
+                    qVertices != null && qVertices.Contains(0) && (float)queued["displacedMetres"] >= 0.15f && (int)queued["bendCharges"] == 0 && Math.Abs((float)queued["bendChargedMetres"]) < 0.001f
+                        && (bool)queued["stillHeld"], queued);
+            }
+
             // A five-foot step in the turn's own step mode, first in a fresh turn (the game allows a step only before other
             // movement, and no other movement after it).
             var step = new JObject();
@@ -482,6 +521,16 @@ namespace KingmakerFlight.RuntimeHarness
             if (limit != null && limitBefore != null) limit.SetValue(a2, limitBefore);
             float[] travelAfterStep = product.TravelOf(a);
             step["travelBefore"] = travelBeforeStep?[0];
+            // After the step: no height change either (keys, vertical aim); a landing would still be possible.
+            CommandOutcome upAfterStep = Outcome(a, "ascend", step, "pageUpAfterStep");
+            CommandOutcome downAfterStep = Outcome(a, "descend", step, "pageDownAfterStep");
+            var vertical = new JObject();
+            yield return AimTo(a, Node(GroundOf(a)), 13f, vertical, "probe");
+            step["verticalAimLabel"] = product.AimLabel;
+            step["verticalAimAllowed"] = product.AimAllowed;
+            yield return ReleaseAim();
+            yield return Frames(4);
+            step["heightAfterStepKeys"] = product.OwnedAltitude(a);
             // After the step: a flight order is refused before the click (the game would not walk it).
             var afterStep = new JObject();
             SetRemainingMetres(a, a2, 12f);
@@ -500,12 +549,19 @@ namespace KingmakerFlight.RuntimeHarness
                 (bool)step["enabledFiveFootStep"] && (int)step["allowed"] >= 1 && (int)step["refused"] == 0 && (float)step["movedMetres"] > 0.5f
                     && travelAfterStep != null && travelBeforeStep != null && travelBeforeStep[0] < 0.001f && Math.Abs(travelAfterStep[0] - travelBeforeStep[0] - (float)step["movedMetres"]) < 0.05f && (string)step["sustain"] == "Slow flight"
                     && (bool?)step["orderAfterStepAllowed"] == false && ((string)step["orderAfterStepLabel"] ?? "").Contains("after a five-foot step")
-                    && (bool?)step["orderInModeAllowed"] == false && ((string)step["orderInModeLabel"] ?? "").Contains("step mode is on"), step);
+                    && (bool?)step["orderInModeAllowed"] == false && ((string)step["orderInModeLabel"] ?? "").Contains("step mode is on")
+                    && upAfterStep != null && !upAfterStep.Accepted && (upAfterStep.Refusal ?? "").Contains("five-foot step")
+                    && downAfterStep != null && !downAfterStep.Accepted && (downAfterStep.Refusal ?? "").Contains("five-foot step")
+                    && (bool?)step["verticalAimAllowed"] == false, step);
 
             // 11. An automatic end after the last action.
             var auto = new JObject();
             record["autoEnd"] = auto;
             int[] ae0 = product.PilotCheckCounts;
+            // Ctrl held over a destination as the turn ends by itself: the successful roll must stay readable.
+            var autoAim = new JObject();
+            yield return AimTo(a, Node(GroundOf(a) + forward * 2f), 0f, autoAim, "probe");
+            auto["aimActiveBefore"] = product.AimActive;
             ForcedDice.Queue(20);
             var cooldown = a.CombatState.Cooldown;
             cooldown.StandardAction = 6f;
@@ -520,6 +576,7 @@ namespace KingmakerFlight.RuntimeHarness
             auto["sustainChecks"] = product.PilotCheckCounts[3] - ae0[3];
             auto["lastCheck"] = product.PilotLastCheck;
             auto["message"] = product.PlayerMessage;
+            yield return ReleaseAim();
             TurnController afterAuto = CurrentTurn;
             for (float w = 0f; w < 5f && (afterAuto == null || ReferenceEquals(afterAuto, a2)); w += 0.1f)
             {
@@ -529,8 +586,9 @@ namespace KingmakerFlight.RuntimeHarness
 
             auto["nextActor"] = afterAuto?.Unit?.CharacterName;
             auto["nextActorRemainingSeconds"] = afterAuto?.GetRemainingTime();
-            Check("review auto end: after A spent its last action the game ended its turn by itself; the end-of-turn check was settled (a 20: still aloft, shown), and the next actor's turn has its own full budget",
+            Check("review auto end: after A spent its last action the game ended its turn by itself, with a Ctrl aim held; the end-of-turn check was settled (a 20: still aloft) and its roll stays first on screen, and the next actor's turn has its own full budget",
                 (bool)auto["endedBySelf"] && (int)auto["sustainChecks"] == 1 && ((string)auto["lastCheck"] ?? "").Contains("still aloft") && product.OwnedAltitude(a).HasValue
+                    && (bool?)auto["aimActiveBefore"] == true && ((string)auto["message"] ?? "").StartsWith((string)auto["lastCheck"] ?? "\u0000")
                     && afterAuto != null && !ReferenceEquals(afterAuto, a2) && afterAuto.GetRemainingTime() >= 5.9f, auto);
 
             // 12. A turn ending while a Ctrl aim is shown, with a failed hover check.
@@ -546,6 +604,39 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 Select(a);
                 yield return Seconds(1f);
+                // Ctrl and the click in the same frame toward a turn needing a check: the risk was never shown, so no roll.
+                var together = new JObject();
+                record["ctrlClickTogether"] = together;
+                ForcedDice.Always = 20;
+                SetRemainingMetres(a, a3, 12f);
+                yield return PilotOrder(a, a3, Node(GroundOf(a) + forward * 2f), 0f, new JObject());
+                ForcedDice.Always = null;
+                SetRemainingMetres(a, a3, 12f);
+                yield return Seconds(0.3f);
+                float[] hd3 = product.TravelHeadingOf(a);
+                Vector3 perp3 = hd3 != null ? new Vector3(hd3[1], 0f, -hd3[0]).normalized : right;
+                Vector3 tPoint = Node(GroundOf(a) + perp3 * 3f);
+                tPoint.y = a.Position.y - (product.OwnedAltitude(a) ?? 0f);
+                int[] t0 = product.PilotCheckCounts;
+                Vector3 tFrom = a.Position;
+                AimInjector.Modifier = false;
+                AimInjector.PointerY = AimPointerY;
+                AimInjector.Ground = tPoint;
+                yield return Frames(3);
+                AimInjector.Modifier = true;
+                AimInjector.ConfirmOnce = true;
+                yield return Frames(8);
+                together["label"] = product.AimLabel;
+                yield return ReleaseAim();
+                yield return Seconds(0.5f);
+                together["rolled"] = product.PilotCheckCounts[0] - t0[0];
+                together["movedMetres"] = (a.Position - tFrom).To2D().magnitude;
+                together["lastOrder"] = product.AimLastOrder;
+                together["message"] = product.PlayerMessage;
+                Check("review Ctrl+click: Ctrl and the click in the same frame toward a turn needing a check (its risk never shown) make no roll and no move; the click must be made again on the label that shows it",
+                    (int)together["rolled"] == 0 && (float)together["movedMetres"] < 0.05f
+                        && (((string)together["lastOrder"] ?? "") + ((string)together["message"] ?? "")).Contains("not shown before the click"), together);
+
                 // A frightened flyer (not under direct control) moves as the game makes it (its compulsory flight): not refused.
                 int[] f0 = product.PilotGuardCounts;
                 int fs0 = product.PilotNativeMovesStopped;

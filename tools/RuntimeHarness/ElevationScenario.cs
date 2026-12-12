@@ -272,6 +272,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s07-budget" || scenario == "s07-budget-off")
+            {
+                yield return Budget(flyer, ally, scenario == "s07-budget");
+                yield break;
+            }
+
             if (scenario == "s06-key-cost")
             {
                 yield return KeyCost(flyer, ally);

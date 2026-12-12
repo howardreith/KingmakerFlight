@@ -24,6 +24,9 @@ namespace KingmakerFlight.RuntimeHarness
         private static int pressedAction = -1;
         private static int pressedFrame = -1;
 
+        // A second button pressed in the same frame (two buttons in one poll), or -1.
+        private static int pressedAlso = -1;
+
         /// <summary>A held action: reported held (GetButton) until <see cref="heldUntil"/>, down (GetButtonDown) on its first frame.</summary>
         private static int heldAction = -1;
         private static int heldFirstFrame = -1;
@@ -58,6 +61,18 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>
         /// Presses <paramref name="actionId"/> in the next frame only, then waits two more frames for the reader to act.
         /// </summary>
+        /// <summary>Presses two buttons in the same next frame (one poll sees both), then waits two more frames.</summary>
+        public static IEnumerator PressTogether(int first, int second)
+        {
+            pressedAction = first;
+            pressedAlso = second;
+            pressedFrame = Time.frameCount + 1;
+            for (int frame = 0; frame < 3; frame++) yield return null;
+            pressedAction = -1;
+            pressedAlso = -1;
+            pressedFrame = -1;
+        }
+
         public static IEnumerator Press(int actionId)
         {
             pressedAction = actionId;
@@ -127,7 +142,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         private static bool ButtonPrefix(int actionId, ref bool __result)
         {
-            if (actionId != pressedAction || Time.frameCount != pressedFrame) return true;
+            if ((actionId != pressedAction && actionId != pressedAlso) || Time.frameCount != pressedFrame) return true;
             ReadsAnswered[actionId] = ReadsAnswered.TryGetValue(actionId, out int count) ? count + 1 : 1;
             __result = true;
             return false;

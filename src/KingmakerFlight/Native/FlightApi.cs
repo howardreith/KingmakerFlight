@@ -381,6 +381,13 @@ namespace KingmakerFlight.Native
             return travel == null ? null : new[] { travel.AirborneMetres, travel.NormalMoveMetres ?? -1f, travel.HasHeading ? 1f : 0f };
         }
 
+        /// <summary>The acting flyer's incoming heading this turn (tests): [x, z], or null.</summary>
+        public static float[] TravelHeadingOf(UnitEntityData unit)
+        {
+            TurnTravel travel = FlightTravel.Current(unit);
+            return travel == null || !travel.HasHeading ? null : new[] { travel.HeadingX, travel.HeadingZ };
+        }
+
         /// <summary>What the flyer's turn would need to stay aloft if it ended now (hover, slow flight, routine), or null.</summary>
         public static string SustainOf(UnitEntityData unit)
         {
