@@ -57,14 +57,15 @@ namespace KingmakerFlight.RuntimeHarness
             Unarmour(b, bArmour);
             record["bArmour"] = bArmour;
             product.DiagnosticPanel = false;
+            // The switch first, with everyone on the ground (it is refused with anyone airborne).
+            string pilotOn = product.SetPilot(true) ?? "ok";
+            record["pilotOn"] = pilotOn;
             Select(b);
             yield return Seconds(0.3f);
             CommandOutcome bTakeoff = Outcome(b, "ascend", record, "bTakeoff");
             Select(a);
             Focus(a);
             yield return Seconds(0.5f);
-            string pilotOn = product.SetPilot(true) ?? "ok";
-            record["pilotOn"] = pilotOn;
             CommandOutcome takeoff = Outcome(a, "ascend", record, "takeoff");
             StartInjector();
             yield return Seconds(2f);
