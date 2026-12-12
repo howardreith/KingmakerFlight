@@ -93,19 +93,17 @@ namespace KingmakerFlight.RuntimeHarness
             JObject straight = new JObject { ["name"] = "straight" };
             orders.Add(straight);
             yield return CheckedOrder(a, turn, Node(GroundOf(a) + forward * 3f), straight, null);
+            // A reversal (DC 20) before the failed sharp turn: a reversal turns through a sharp turn on its way, so after a
+            // failed sharp turn it is refused (candidate 2 review). A success blocks nothing.
+            JObject reversal = new JObject { ["name"] = "reversal" };
+            orders.Add(reversal);
+            yield return CheckedOrder(a, turn, Node(GroundOf(a) - forward * 3f), reversal, 20);
             JObject sharpFail = new JObject { ["name"] = "sharpFail" };
             orders.Add(sharpFail);
             yield return CheckedOrder(a, turn, Node(GroundOf(a) + right * 3f), sharpFail, 1);
             JObject sharpAgain = new JObject { ["name"] = "sharpAgain" };
             orders.Add(sharpAgain);
             yield return CheckedOrder(a, turn, Node(GroundOf(a) - right * 3f + forward * 0.2f), sharpAgain, null);
-            // A different maneuver: straight on, a short route with a 3 m rise (steeper than 45 degrees: a steep climb,
-            // DC 20). A reversal would be refused now: it turns through a sharp turn on its way (candidate 2 review).
-            JObject reversal = new JObject { ["name"] = "steepClimb" };
-            orders.Add(reversal);
-            float steepFrom = product.OwnedAltitude(a) ?? 0f;
-            yield return CheckedOrder(a, turn, Node(GroundOf(a) + forward * 2f), reversal, 20, 39f);
-            reversal["rise"] = (product.OwnedAltitude(a) ?? 0f) - steepFrom;
 
             Func<JObject, int, int> Count = (o, i) => (int)((JArray)o["countsAfter"])[i] - (int)((JArray)o["countsBefore"])[i];
             Check("checks order: a straight order needs no check: no roll, carried out",
@@ -116,8 +114,8 @@ namespace KingmakerFlight.RuntimeHarness
             Check("checks order: the same maneuver again this turn is refused before the click (\"a failed sharp turn cannot be tried again this turn\") with no roll and nothing charged",
                 ((string)sharpAgain["label"] ?? "").Contains("a failed sharp turn cannot be tried again this turn") && Count(sharpAgain, 0) == 0 && (int?)sharpAgain["committed"] == 0
                     && (float)sharpAgain["movedMetres"] < 0.05f && Math.Abs((float)sharpAgain["spentMetres"]) < 0.001f, sharpAgain);
-            Check("checks order: a reversal (a different maneuver; now a straight-on steep climb, since a reversal turns through the failed sharp turn) shows DC 20; with a 20 rolled it succeeds and the order is carried out, charged its total within the walk's variance",
-                ((string)reversal["label"] ?? "").Contains("Fly check DC 20") && ((string)reversal["label"] ?? "").Contains("steep climb") && (float?)reversal["rise"] > 2.5f && Count(reversal, 0) == 1 && Count(reversal, 1) == 0 && (int?)reversal["committed"] == 1 && (bool?)reversal["atPoint"] == true
+            Check("checks order: a reversal (a different maneuver, flown before the failed sharp turn, which it would turn through) shows DC 20; with a 20 rolled it succeeds and the order is carried out, charged its total within the walk's variance",
+                ((string)reversal["label"] ?? "").Contains("Fly check DC 20") && Count(reversal, 0) == 1 && Count(reversal, 1) == 0 && (int?)reversal["committed"] == 1 && (bool?)reversal["atPoint"] == true
                     && ((string)reversal["messageAfterClick"] ?? "").Contains("Fly check:") && ((string)reversal["messageAfterClick"] ?? "").Contains("d20 20 ")
                     && (float)reversal["spentMetres"] <= (float)reversal["displayedTotalMetres"] + 0.1f && (float)reversal["spentMetres"] >= (float)reversal["displayedTotalMetres"] - 0.15f, reversal);
 
@@ -240,8 +238,8 @@ namespace KingmakerFlight.RuntimeHarness
 
             record["forcedDice"] = new JArray(ForcedDice.Record.Cast<object>().ToArray());
             record["naturalRolls"] = ForcedDice.Natural;
-            Check("checks: every die the cases depended on was fixed by the harness and used (1, 20, 20, 1, 20, 1), none left queued",
-                ForcedDice.Record.SequenceEqual(new[] { 1, 20, 20, 1, 20, 1 }) && ForcedDice.Pending == 0, record);
+            Check("checks: every die the cases depended on was fixed by the harness and used (20, 1, 20, 1, 20, 1), none left queued",
+                ForcedDice.Record.SequenceEqual(new[] { 20, 1, 20, 1, 20, 1 }) && ForcedDice.Pending == 0, record);
         }
 
         /// <summary>
