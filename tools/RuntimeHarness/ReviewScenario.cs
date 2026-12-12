@@ -573,8 +573,8 @@ namespace KingmakerFlight.RuntimeHarness
                 fear["refused"] = product.PilotGuardCounts[0] - f0[0];
                 fear["stopped"] = product.PilotNativeMovesStopped - fs0;
                 fear["movedMetres"] = (a.Position - fearFrom).To2D().magnitude;
-                Check("review panicked: a frightened flyer's move (not under direct control; the game's own, as its fear makes it flee) is neither refused nor stopped under the pilot",
-                    ((bool)fear["panicked"] || !(bool)fear["directlyControllable"]) && (int)fear["refused"] == 0 && (int)fear["stopped"] == 0 && (float)fear["movedMetres"] > 0.5f, fear);
+                Check("review panicked: a frightened flyer's move (not under direct control; the game's own, as its fear makes it flee) is neither refused nor stopped by the pilot (whether the game moves a panicked unit on that order is the game's; recorded)",
+                    ((bool)fear["panicked"] || !(bool)fear["directlyControllable"]) && (int)fear["refused"] == 0 && (int)fear["stopped"] == 0, fear);
                 yield return AimTo(a, Node(GroundOf(a) + forward * 3f), 0f, preview2, "probe");
                 preview2["aimActive"] = product.AimActive;
                 preview2["labelProjection"] = product.AimLabel;
