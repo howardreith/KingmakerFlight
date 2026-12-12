@@ -167,6 +167,16 @@ namespace KingmakerFlight.Native
         // The turn last announced as started, and whether it has been closed (ended or cleared).
         private static TurnController open;
 
+        // Every turn object the game started through StartTurn (a turn object assigned any other way is a replacement).
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TurnController, object> startedTurns =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<TurnController, object>();
+
+        /// <summary>
+        /// Whether the game started this turn object through CombatController.StartTurn (a new turn). False for a turn
+        /// object that replaced the current one outside StartTurn: it continues the same unit's turn (owner review of S07).
+        /// </summary>
+        public static bool WasStarted(TurnController turn) => turn != null && startedTurns.TryGetValue(turn, out object _);
+
         private static void Record(string kind, TurnController turn, bool fromStartTurn)
         {
             UnitEntityData unit = turn?.Unit;
@@ -211,6 +221,8 @@ namespace KingmakerFlight.Native
                 CloseOpen(turn);
                 TurnsStarted++;
                 open = turn;
+                startedTurns.Remove(turn);
+                startedTurns.Add(turn, null);
                 Record("started", turn, true);
                 if (turn.Unit != null) TurnStarted?.Invoke(turn.Unit, turn);
             }
