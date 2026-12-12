@@ -140,7 +140,7 @@ namespace KingmakerFlight.Native
         /// <summary>The text lines the panel shows now, top to bottom (diagnostics for native tests).</summary>
         internal static string[] Lines =>
             !Visible ? new string[0]
-            : new[] { title, state, order, cost, landCost, pad }.Where(t => t != null && t.gameObject.activeSelf && !string.IsNullOrEmpty(t.text)).Select(t => t.text)
+            : new[] { title, state, order, cost, landCost, pilot, pad }.Where(t => t != null && t.gameObject.activeSelf && !string.IsNullOrEmpty(t.text)).Select(t => t.text)
                 .Concat(Buttons.Where(b => b.Value.gameObject.activeSelf).Select(b => "[" + b.Key + (b.Value.interactable ? "" : ", disabled") + "] " + b.Value.GetComponentInChildren<Text>().text)).ToArray();
 
         /// <summary>Panel actions taken (diagnostics): button, outcome.</summary>
