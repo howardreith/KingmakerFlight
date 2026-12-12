@@ -159,6 +159,9 @@ namespace KingmakerFlight.Native
 
         public static int TurnsCleared { get; private set; }
 
+        /// <summary>Assignments of no current turn (the engine does this after every End).</summary>
+        public static int ClearsOfCurrentTurn { get; private set; }
+
         public static int TurnsEnded { get; private set; }
 
         // The turn last announced as started, and whether it has been closed (ended or cleared).
@@ -223,8 +226,11 @@ namespace KingmakerFlight.Native
             {
                 TurnController turn = __instance?.CurrentTurn;
                 bool fromStartTurn = inStartTurn;
+                // The engine clears the current turn (null) after every End: that is not a replacement. A turn object
+                // assigned outside StartTurn is.
                 if (fromStartTurn) AssignmentsInStartTurn++;
-                else AssignmentsOutsideStartTurn++;
+                else if (turn != null) AssignmentsOutsideStartTurn++;
+                else ClearsOfCurrentTurn++;
                 Record(turn == null ? "cleared" : "assigned", turn, fromStartTurn);
                 // The open turn taken away without its End (cleared, or replaced outside StartTurn): its close.
                 if (!fromStartTurn && open != null && !ReferenceEquals(turn, open)) CloseOpen(turn);
