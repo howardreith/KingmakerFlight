@@ -94,7 +94,8 @@ namespace KingmakerFlight.Native
                 {
                     TurnsRebound++;
                     before.Turn = turn;
-                    before.LastTimeMoved = turn.TimeMoved;
+                    // The replacement's own movement counter starts from nothing: whatever it has counted is this turn's.
+                    before.LastTimeMoved = 0f;
                     return;
                 }
             }
@@ -119,10 +120,27 @@ namespace KingmakerFlight.Native
         {
             TurnController turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
             UnitEntityData unit = turn?.Unit;
-            if (unit == null || !FlightInput.PartyControllable(unit)) return;
+            if (unit == null || !FlightApi.IsHeldAirborne(unit) && !tracking.ContainsKey(unit.UniqueId)) return;
             TurnTravel travel = Current(unit);
             if (travel == null || !tracking.TryGetValue(unit.UniqueId, out Tracking t)) return;
             Advance(unit, turn, travel, t);
+        }
+
+        /// <summary>
+        /// Whether the unit's movement now is its own voluntary movement: under the player's direct control and not panicked.
+        /// A frightened flyer's flight is the game's: its baseline follows without adding travel or setting a heading
+        /// (correction-round review).
+        /// </summary>
+        private static bool Voluntary(UnitEntityData unit)
+        {
+            try
+            {
+                return unit.IsDirectlyControllable && !unit.Descriptor.State.IsPanicked;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         // The unit's own airborne movement since the last sample, into its record.
@@ -135,7 +153,7 @@ namespace KingmakerFlight.Native
             Vector3 step = position - t.LastPosition;
             step.y = 0f;
             // Movement in an interval that began airborne is flight, also when the flyer landed before this sample.
-            if (delta > 0f && t.LastAirborne)
+            if (delta > 0f && t.LastAirborne && Voluntary(unit))
             {
                 float most = delta * unit.CurrentSpeedMps + DisplacementSlackMetres;
                 travel.AddFlight(Math.Min(step.magnitude, most));
