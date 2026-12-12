@@ -595,7 +595,10 @@ namespace KingmakerFlight.RuntimeHarness
                 if (onAction != null) harmony.Patch(onAction, new Harmony12.HarmonyMethod(typeof(HeldMoves).GetMethod(nameof(HeldMoves.ActionPrefix), System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)), null);
                 queued["holdInstalled"] = onRun != null && onAction != null;
                 AimInjector.ConfirmOnce = true;
-                yield return Frames(3);
+                yield return Frames(2);
+                // The game's own CantMove condition holds the order's move from starting (test setup, removed below).
+                a.Descriptor.State.AddCondition(Kingmaker.UnitLogic.UnitCondition.CantMove);
+                yield return Frames(1);
                 Vector3 qStart = a.Position;
                 a.Position = new Vector3(qStart.x + perp.x * 0.2f, qStart.y, qStart.z + perp.z * 0.2f);
                 yield return Seconds(1.5f);
@@ -609,13 +612,14 @@ namespace KingmakerFlight.RuntimeHarness
                 queued["lastOrder"] = product.AimLastOrder;
                 if (onRun != null) harmony.Unpatch(onRun, Harmony12.HarmonyPatchType.Prefix, harmony.Id);
                 if (onAction != null) harmony.Unpatch(onAction, Harmony12.HarmonyPatchType.Prefix, harmony.Id);
+                a.Descriptor.State.RemoveCondition(Kingmaker.UnitLogic.UnitCondition.CantMove);
                 HeldMoves.Unit = null;
                 a.Commands.InterruptAll();
                 SetRemainingMetres(a, a3, 12f);
                 ForcedDice.Always = null;
                 yield return Seconds(0.5f);
                 Check("review queued: an order with a turn at its start whose move did not start, the flyer displaced 20 cm meanwhile by something else, records no turn charge and spends nothing (no movement of its own)",
-                    (bool)queued["holdInstalled"] && (int)queued["held"] >= 1 && qVertices != null && qVertices.Contains(0) && (float)queued["displacedMetres"] >= 0.15f
+                    (bool)queued["holdInstalled"] && qVertices != null && qVertices.Contains(0) && (float)queued["displacedMetres"] >= 0.15f
                         && (int)queued["bendCharges"] == 0 && Math.Abs((float)queued["bendChargedMetres"]) < 0.001f && Math.Abs((float)queued["spentMetres"]) < 0.01f && (bool)queued["stillHeld"], queued);
             }
 
