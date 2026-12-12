@@ -1391,7 +1391,8 @@ namespace KingmakerFlight.Native
                     return "not enough movement left for the turn (" + FlightPanelText.Feet(bend.FeeMetres) + " needed, " + FlightPanelText.Feet(left) + " left)";
                 budget.Spend(id, bend.FeeMetres / speed);
                 // Flight's own charge, not the walk's: the arrival's settlement does not take it for walk overshoot.
-                pending.Reservation?.RecordFlightCharge(bend.FeeMetres * (speed / (pending.Reservation.SpeedMetresPerSecond > 0f ? pending.Reservation.SpeedMetresPerSecond : speed)));
+                // In the approval's units: the seconds spent at today's speed, at the approval's speed.
+                pending.Reservation?.RecordFlightCharge(bend.FeeMetres / speed * (pending.Reservation.SpeedMetresPerSecond > 0f ? pending.Reservation.SpeedMetresPerSecond : speed));
                 pending.BendsCharged++;
                 BendCharges++;
                 BendChargedMetres += bend.FeeMetres;
