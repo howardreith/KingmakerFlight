@@ -939,6 +939,12 @@ namespace KingmakerFlight.Native
         /// </summary>
         public static bool PilotEnabled { get; private set; }
 
+        /// <summary>The mod manager's pilot option, as its toggle sets it (tests): null when done, or the refusal.</summary>
+        public static string PilotOption(bool on) => Main.SetPilotOption(on);
+
+        /// <summary>The saved pilot option (tests).</summary>
+        public static bool PilotOptionSaved => Main.Settings.ManeuverabilityPilot;
+
         /// <summary>The reason the pilot cannot be switched now, or null.</summary>
         public static string PilotSwitchRefusal()
         {

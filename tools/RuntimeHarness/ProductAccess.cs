@@ -107,6 +107,10 @@ namespace KingmakerFlight.RuntimeHarness
 
         public bool PilotEnabled => (bool)api.GetProperty("PilotEnabled").GetValue(null, null);
 
+        public string PilotOption(bool on) => (string)Call("PilotOption", on);
+
+        public bool PilotOptionSaved => (bool)api.GetProperty("PilotOptionSaved").GetValue(null, null);
+
         public float[] AimPilotParts => (float[])api.GetProperty("AimPilotParts").GetValue(null, null);
 
         public int[] PilotCheckCounts => (int[])api.GetProperty("PilotCheckCounts").GetValue(null, null);

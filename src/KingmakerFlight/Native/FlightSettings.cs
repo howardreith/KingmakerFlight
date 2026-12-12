@@ -10,6 +10,12 @@ namespace KingmakerFlight.Native
     {
         public bool DiagnosticPanel;
 
+        /// <summary>
+        /// The maneuverability pilot (Sprint 07, experimental): Fly checks, half-speed climbs and turn costs for Wings in
+        /// turn-based combat. Off by default; switched only out of combat with everyone on the ground (FlightApi.SetPilot).
+        /// </summary>
+        public bool ManeuverabilityPilot;
+
         public override void Save(UnityModManager.ModEntry modEntry) => Save(this, modEntry);
     }
 }
