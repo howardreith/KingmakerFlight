@@ -457,6 +457,51 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             yield return Seconds(1f);
 
+            // A five-foot step in the turn's own step mode, first in a fresh turn (the game allows a step only before other
+            // movement, and no other movement after it).
+            var step = new JObject();
+            record["fiveFootStep"] = step;
+            FieldInfo limit = typeof(TurnController).GetField("m_MovementLimit", BindingFlags.Instance | BindingFlags.NonPublic);
+            object limitBefore = limit?.GetValue(a2);
+            step["limitFieldFound"] = limit != null;
+            if (limit != null) limit.SetValue(a2, Enum.ToObject(limit.FieldType, 1));
+            step["enabledFiveFootStep"] = a2.EnabledFiveFootStep;
+            // With the step mode on, a Ctrl order is refused (the engine would walk it against the step's allowance).
+            var inMode = new JObject();
+            yield return AimTo(a, Node(GroundOf(a) + forward * 1f), 0f, inMode, "probe");
+            step["orderInModeLabel"] = product.AimLabel;
+            step["orderInModeAllowed"] = product.AimAllowed;
+            yield return ReleaseAim();
+            yield return Frames(4);
+            int[] s0 = product.PilotGuardCounts;
+            Vector3 stepFrom = a.Position;
+            float[] travelBeforeStep = product.TravelOf(a);
+            a.Commands.Run(new UnitMoveTo(Node(GroundOf(a) + forward * 1.2f), 0.3f));
+            for (float w = 0f; w < 3f && (w < 0.3f || (a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving)); w += 0.1f) yield return Seconds(0.1f);
+            yield return Seconds(0.3f);
+            if (limit != null && limitBefore != null) limit.SetValue(a2, limitBefore);
+            float[] travelAfterStep = product.TravelOf(a);
+            step["travelBefore"] = travelBeforeStep?[0];
+            // After the step: a flight order is refused before the click (the game would not walk it).
+            var afterStep = new JObject();
+            SetRemainingMetres(a, a2, 12f);
+            yield return Seconds(0.2f);
+            yield return AimTo(a, Node(GroundOf(a) + forward * 3f), 0f, afterStep, "probe");
+            step["orderAfterStepLabel"] = product.AimLabel;
+            step["orderAfterStepAllowed"] = product.AimAllowed;
+            yield return ReleaseAim();
+            yield return Frames(4);
+            step["allowed"] = product.PilotGuardCounts[1] - s0[1];
+            step["refused"] = product.PilotGuardCounts[0] - s0[0];
+            step["movedMetres"] = (a.Position - stepFrom).To2D().magnitude;
+            step["travelMetres"] = travelAfterStep?[0];
+            step["sustain"] = product.SustainOf(a);
+            Check("review step: a move in the turn's five-foot step mode goes through under the pilot and counts as flight (the turn's end then needs slow flight, not hover), and a flight order after it is refused before the click",
+                (bool)step["enabledFiveFootStep"] && (int)step["allowed"] >= 1 && (int)step["refused"] == 0 && (float)step["movedMetres"] > 0.5f
+                    && travelAfterStep != null && travelBeforeStep != null && travelBeforeStep[0] < 0.001f && Math.Abs(travelAfterStep[0] - travelBeforeStep[0] - (float)step["movedMetres"]) < 0.05f && (string)step["sustain"] == "Slow flight"
+                    && (bool?)step["orderAfterStepAllowed"] == false && ((string)step["orderAfterStepLabel"] ?? "").Contains("after a five-foot step")
+                    && (bool?)step["orderInModeAllowed"] == false && ((string)step["orderInModeLabel"] ?? "").Contains("step mode is on"), step);
+
             // 11. An automatic end after the last action.
             var auto = new JObject();
             record["autoEnd"] = auto;
