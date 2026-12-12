@@ -530,24 +530,24 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 Select(a);
                 yield return Seconds(1f);
-                // A panicked flyer moves as the game makes it (its compulsory flight): not refused.
+                // A frightened flyer (not under direct control) moves as the game makes it (its compulsory flight): not refused.
                 int[] f0 = product.PilotGuardCounts;
                 int fs0 = product.PilotNativeMovesStopped;
                 Vector3 fearFrom = a.Position;
-                a.Descriptor.State.AddCondition(Kingmaker.UnitLogic.UnitCondition.Panicked);
+                a.Descriptor.State.AddCondition(Kingmaker.UnitLogic.UnitCondition.Frightened);
                 fear["panicked"] = a.Descriptor.State.IsPanicked;
                 fear["directlyControllable"] = a.IsDirectlyControllable;
                 SetRemainingMetres(a, a3, 12f);
                 a.Commands.Run(new UnitMoveTo(Node(GroundOf(a) - forward * 2f), 0.3f));
                 for (float w = 0f; w < 3f && (w < 0.3f || (a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving)); w += 0.1f) yield return Seconds(0.1f);
                 a.Commands.InterruptAll();
-                a.Descriptor.State.RemoveCondition(Kingmaker.UnitLogic.UnitCondition.Panicked);
+                a.Descriptor.State.RemoveCondition(Kingmaker.UnitLogic.UnitCondition.Frightened);
                 yield return Seconds(0.5f);
                 fear["refused"] = product.PilotGuardCounts[0] - f0[0];
                 fear["stopped"] = product.PilotNativeMovesStopped - fs0;
                 fear["movedMetres"] = (a.Position - fearFrom).To2D().magnitude;
-                Check("review panicked: a panicked flyer's move (the game's own, as its fear makes it flee) is neither refused nor stopped under the pilot",
-                    (bool)fear["panicked"] && (int)fear["refused"] == 0 && (int)fear["stopped"] == 0 && (float)fear["movedMetres"] > 0.5f, fear);
+                Check("review panicked: a frightened flyer's move (not under direct control; the game's own, as its fear makes it flee) is neither refused nor stopped under the pilot",
+                    !(bool)fear["directlyControllable"] && (int)fear["refused"] == 0 && (int)fear["stopped"] == 0 && (float)fear["movedMetres"] > 0.5f, fear);
                 yield return AimTo(a, Node(GroundOf(a) + forward * 3f), 0f, preview2, "probe");
                 preview2["aimActive"] = product.AimActive;
                 preview2["labelProjection"] = product.AimLabel;
