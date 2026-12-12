@@ -58,7 +58,7 @@ namespace KingmakerFlight.Native
             foreach (UnitEntityData unit in selected)
             {
                 ControlResult result = FlightApi.Execute(unit, command);
-                lines.Add(unit.CharacterName + ": " + DescribeWithSpent(result));
+                lines.Add(unit.CharacterName + ": " + FlightPilot.WithCheck(unit, DescribeWithSpent(result)));
             }
 
             Show(string.Join("\n", lines.ToArray()));

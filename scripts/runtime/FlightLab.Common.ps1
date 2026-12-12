@@ -1886,6 +1886,7 @@ $script:RequiredChecks = @{
         'checks key: the first climb key press previews the Fly check' = 1
         'checks key: the second press rolls it' = 1
         'checks key: with a 1 rolled the climb is not made and not charged' = 1
+        'checks native move: the game''s own move order for the airborne flyer under the pilot is stopped' = 1
         'checks turn end: after more than half a normal move flown' = 1
         'checks turn end: a turn with no travel shows a hover check DC 15 in the panel' = 1
         'checks turn end: after a short flight (more than nothing, up to half a normal move) the panel shows a slow-flight check DC 10' = 1

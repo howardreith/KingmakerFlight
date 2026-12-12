@@ -33,6 +33,13 @@ namespace KingmakerFlight.Native
         private const float Width = 360f;
         private const float RowHeight = 24f;
         private const float TallRowHeight = 42f;
+
+        /// <summary>The maneuverability pilot's row: four lines (the turn's need and a planned climb's check).</summary>
+        private const float PilotRowHeight = 76f;
+
+        private static Text pilot;
+
+        private static string climbNote;
         private const float Margin = 10f;
         private static readonly Color Background = new Color(0.08f, 0.07f, 0.06f, 0.88f);
         private static readonly Color ButtonColour = new Color(0.30f, 0.25f, 0.18f, 1f);
@@ -205,9 +212,7 @@ namespace KingmakerFlight.Native
             state.text = owned.HasValue
                 ? "Flying at " + FlightPanelText.Height(owned) + " (" + FlightPanelText.Feet(owned.Value) + ")." + movement
                 : SourceName() + ": can fly." + movement;
-            // Under the pilot: what this turn's flight would need at its end, and the last check.
-            string pilotNote = owned.HasValue ? FlightPilot.TurnNote(unit) : null;
-            if (pilotNote != null) state.text += "\n" + pilotNote;
+            climbNote = null;
 
             // On the ground the button is the takeoff and stays so with the takeoff planned: a takeoff is never planned
             // above the takeoff height (FlightPlan.Raise), so there is nothing "higher" to offer until the character flies.
@@ -218,9 +223,8 @@ namespace KingmakerFlight.Native
                 FlightQuote quote = FlightApi.Quote(unit, plan.Target);
                 order.text = FlightPanelText.Order(quote) + "?";
                 cost.text = FlightPanelText.Cost(quote);
-                // Under the pilot, the check a climb from the air needs, before the confirmation that rolls it.
-                string check = quote.Allowed && plan.Target.HasValue ? FlightPilot.ClimbNote(unit, owned, plan.Target.Value) : null;
-                if (check != null) cost.text += "\n" + check;
+                // Under the pilot, the check a climb from the air needs, before the confirmation that rolls it (its own row).
+                climbNote = quote.Allowed && plan.Target.HasValue ? FlightPilot.ClimbNote(unit, owned, plan.Target.Value) : null;
                 cost.color = quote.Allowed ? TextColour : RefusalColour;
             }
             else
@@ -229,6 +233,9 @@ namespace KingmakerFlight.Native
                 cost.text = "";
             }
 
+            // Under the pilot: what this turn's flight needs at its end, and the check a planned climb needs (own row).
+            string turnNote = owned.HasValue ? FlightPilot.TurnNote(unit) : null;
+            pilot.text = turnNote == null && climbNote == null ? "" : (turnNote ?? "") + (turnNote != null && climbNote != null ? "\n" : "") + (climbNote ?? "");
             confirm.gameObject.SetActive(plan.Pending);
             cancel.gameObject.SetActive(plan.Pending);
             land.gameObject.SetActive(owned.HasValue);
@@ -286,7 +293,7 @@ namespace KingmakerFlight.Native
             if (!plan.Pending) return null;
             ControlResult result = FlightApi.ExecuteTo(unit, plan.Target, plan.Basis);
             if (result.Accepted) plan.Cancel();
-            return unit.CharacterName + ": " + FlightInput.Describe(result);
+            return unit.CharacterName + ": " + FlightPilot.WithCheck(unit, FlightInput.Describe(result));
         });
 
         /// <summary>Lands the character (its cost shown beside the button), from the altitude the panel showed.</summary>
@@ -439,7 +446,7 @@ namespace KingmakerFlight.Native
             scaler.matchWidthOrHeight = 1f;
             root.AddComponent<GraphicRaycaster>();
 
-            float height = Margin * 2f + 6f * RowHeight + 4f * TallRowHeight + 22f;
+            float height = Margin * 2f + 6f * RowHeight + 4f * TallRowHeight + PilotRowHeight + 22f;
             GameObject panel = Child(root, "Background", MousePosition, new Vector2(Width, height));
             background = panel.GetComponent<RectTransform>();
             var image = panel.AddComponent<Image>();
@@ -473,6 +480,7 @@ namespace KingmakerFlight.Native
             land = MakeButton(panel, "land", font, new Vector2(Margin, y), new Vector2(half, RowHeight), "Land", Land);
             y -= RowHeight + 2f;
             landCost = Line("LandCost", FontStyle.Normal, TallRowHeight);
+            pilot = Line("Pilot", FontStyle.Normal, PilotRowHeight);
             pad = Line("Gamepad", FontStyle.Bold, TallRowHeight);
             root.SetActive(false);
         }

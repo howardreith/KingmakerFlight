@@ -1353,6 +1353,9 @@ namespace KingmakerFlight.Native
             public int BendsCharged;
         }
 
+        /// <summary>Whether the command is the move of one of Flight's own orders.</summary>
+        internal static bool IsOwnMove(UnitCommand command) => command != null && legs.Values.Any(l => ReferenceEquals(l.Move, command));
+
         /// <summary>Aimed orders not carried out because their Fly check failed or could not be made, since load.</summary>
         public static int PilotOrdersFailed { get; private set; }
 
@@ -1585,7 +1588,7 @@ namespace KingmakerFlight.Native
             // Ctrl pressed anew while the route was checked (that press was never admitted as a gesture).
             heldAfterConfirm = lastModifier && !state.CtrlReleasedSinceClick && PointerModeDefault();
             LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + outcome;
-            FlightInput.ShowMessage(unit.CharacterName + ": " + outcome);
+            FlightInput.ShowMessage(unit.CharacterName + ": " + FlightPilot.WithCheck(unit, outcome));
             // The confirmation: the order's destination stays marked at its aerial endpoint (never only on the ground)
             // while the order is carried out. An order that went no further than a refused first leg confirms nothing.
             if (legs.ContainsKey(unit.UniqueId) || (quote.Sequence == AimSequence.VerticalOnly && FlightApi.OwnedAltitude(unit) == target))
