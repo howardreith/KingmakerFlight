@@ -52,6 +52,12 @@ namespace KingmakerFlight.Core
 
         /// <summary>The unit's flight source (its Wings buff) ended or was suppressed while it flew.</summary>
         SourceLost,
+
+        /// <summary>
+        /// The flyer failed the Fly check its turn's end needed under the maneuverability pilot (Sprint 07): a controlled
+        /// landing through the ordinary release, free of movement.
+        /// </summary>
+        FlyCheckFailed,
     }
 
     public sealed class AltitudeLimits
@@ -821,6 +827,26 @@ namespace KingmakerFlight.Core
         /// controller's ordinary restore and foreign-writer rules apply. Returns true while the release is pending.
         /// </summary>
         public bool OnSourceLost(string unitId) => OnSourceLost(unitId, null);
+
+        /// <summary>
+        /// The flyer failed the Fly check its turn's end needed (Sprint 07): its flight, only the one with this serial, is
+        /// released as <see cref="ReleaseReason.FlyCheckFailed"/> through the ordinary release (the restore and
+        /// foreign-writer rules apply, and it is never charged). A release already under way continues as it is. Not made
+        /// from inside one of Flight's own operations (false: the caller tries again later). Returns true while the
+        /// release is pending or already under way, false when there was nothing to release or it completed now.
+        /// </summary>
+        public bool OnFlyCheckFailed(string unitId, long? flight)
+        {
+            if (unitId == null || !owned.TryGetValue(unitId, out FlightRecord record)) return false;
+            if (flight.HasValue && record.Serial != flight.Value) return false;
+            if (record.Releasing.HasValue) return true;
+            if (operationDepth > 0) return false;
+            Command(() => TryRelease(record, ReleaseReason.FlyCheckFailed) == ReleaseOutcome.Pending, false);
+            return owned.TryGetValue(unitId, out FlightRecord still) && ReferenceEquals(still, record);
+        }
+
+        /// <summary>The serial of the unit's current flight, or null when it is not owned.</summary>
+        public long? FlightSerial(string unitId) => unitId != null && owned.TryGetValue(unitId, out FlightRecord record) ? record.Serial : (long?)null;
 
         /// <summary>
         /// As <see cref="OnSourceLost(string)"/>, applied only to the flight with this serial (a check that examined one

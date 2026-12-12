@@ -75,6 +75,9 @@ namespace KingmakerFlight.Native
             tracking.Clear();
         }
 
+        /// <summary>Only the per-frame tracking starts again (Flight disabled): each turn's record stays.</summary>
+        internal static void ResetTracking() => tracking.Clear();
+
         private static void OnTurnStarted(UnitEntityData unit, TurnController turn)
         {
             if (unit == null || turn == null || !FlightApi.PilotEnabled) return;
@@ -188,6 +191,13 @@ namespace KingmakerFlight.Native
         /// The flyer has made a turn of its route: the bend history is that turn's (its turning so far, what was paid, the
         /// check required), and the distance since it starts at zero and grows with the flight.
         /// </summary>
+        /// <summary>The turn just recorded was made this far back along the flight (recorded late): the distance since it starts there.</summary>
+        internal static void SinceTurnAlready(UnitEntityData unit, float metres)
+        {
+            TurnTravel travel = Current(unit);
+            if (travel?.Prior != null && metres > 0f) travel.SetPrior(travel.Prior, metres);
+        }
+
         internal static void TurnReached(UnitEntityData unit, ReachedTurn turn)
         {
             TurnTravel travel = Current(unit);
@@ -195,6 +205,33 @@ namespace KingmakerFlight.Native
             travel.Reach(turn);
             // The heading measurement starts again from here (the turn's own course is now the heading).
             if (tracking.TryGetValue(unit.UniqueId, out Tracking t)) t.HeadingAnchor = unit.Position;
+        }
+
+        /// <summary>
+        /// The record of the unit's turn as that turn ends (TurnLifecycle.TurnEnding or TurnCleared): its movement up to
+        /// this instant added first. A turn with no record (Flight was not tracking it) has flown nothing: a record is made
+        /// with no travel.
+        /// </summary>
+        internal static TurnTravel Finish(UnitEntityData unit, TurnController turn)
+        {
+            if (unit == null || turn == null) return null;
+            TurnTravel travel = book.Peek(unit.UniqueId, turn);
+            // A replacement object that ends before Flight's next frame saw it continues the turn it replaced.
+            if (travel == null && !TurnLifecycle.WasStarted(turn) && !TurnLifecycle.InsideStartTurn && tracking.TryGetValue(unit.UniqueId, out Tracking replaced) && replaced.Turn != null
+                && !ReferenceEquals(replaced.Turn, turn) && book.Rebind(unit.UniqueId, turn) != null)
+            {
+                TurnsRebound++;
+                replaced.Turn = turn;
+                replaced.LastTimeMoved = 0f; // the replacement's own counter starts from nothing
+                travel = book.Peek(unit.UniqueId, turn);
+            }
+
+            if (travel != null && tracking.TryGetValue(unit.UniqueId, out Tracking t) && ReferenceEquals(t.Turn, turn))
+            {
+                Advance(unit, turn, travel, t);
+            }
+
+            return travel ?? book.For(unit.UniqueId, turn, () => FlyReadings.NormalMoveMetres(unit));
         }
 
         /// <summary>The flyer's flight this turn, for the readout and tests: (airborne metres, normal move, has heading), or null.</summary>
