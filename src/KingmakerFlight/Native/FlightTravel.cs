@@ -191,6 +191,13 @@ namespace KingmakerFlight.Native
         /// The flyer has made a turn of its route: the bend history is that turn's (its turning so far, what was paid, the
         /// check required), and the distance since it starts at zero and grows with the flight.
         /// </summary>
+        /// <summary>The turn just recorded was made this far back along the flight (recorded late): the distance since it starts there.</summary>
+        internal static void SinceTurnAlready(UnitEntityData unit, float metres)
+        {
+            TurnTravel travel = Current(unit);
+            if (travel?.Prior != null && metres > 0f) travel.SetPrior(travel.Prior, metres);
+        }
+
         internal static void TurnReached(UnitEntityData unit, ReachedTurn turn)
         {
             TurnTravel travel = Current(unit);

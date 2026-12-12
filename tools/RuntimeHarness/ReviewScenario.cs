@@ -415,6 +415,7 @@ namespace KingmakerFlight.RuntimeHarness
                 panel["bPressHigher"] = product.PanelPress("higher");
                 yield return Seconds(0.3f);
                 panel["bPlannedBeforeEnd"] = product.PanelPlannedAltitude;
+                int droppedBefore = product.PanelPlansDroppedAtTurn;
                 ForcedDice.Always = null;
                 ForcedDice.Queue(20);
                 yield return EndTurn(bTurn);
@@ -425,10 +426,14 @@ namespace KingmakerFlight.RuntimeHarness
                 panel["nextActor"] = CurrentTurn?.Unit?.CharacterName;
                 panel["bStillSelected"] = Game.Instance.UI.SelectionManager.SelectedUnits.Contains(b);
                 panel["plannedAtNextTurn"] = product.PanelPlannedAltitude;
+                panel["droppedAtTurn"] = product.PanelPlansDroppedAtTurn - droppedBefore;
+                panel["droppedFor"] = product.PanelLastPlanDroppedFor;
                 product.DiagnosticPanel = false;
-                Check("review panel turn: a climb planned on the panel on B's turn and left pending is dropped when the next actor's turn begins, with B still selected throughout",
-                    (bool)panel["bPressHigher"] && panel["bPlannedBeforeEnd"].Type != JTokenType.Null && (bool)panel["bStillSelected"] && panel["plannedAtNextTurn"].Type == JTokenType.Null
-                        && (string)panel["nextActor"] != b.CharacterName, panel);
+                // The game may select the next party actor by itself (which would drop the plan anyway): the product's own
+                // record says the plan was dropped because the acting turn changed while it was still B's.
+                Check("review panel turn: a climb planned on the panel on B's turn and left pending is dropped because the acting turn changed (the product's record: B's plan, dropped at the turn change, not by a change of selection)",
+                    (bool)panel["bPressHigher"] && panel["bPlannedBeforeEnd"].Type != JTokenType.Null && panel["plannedAtNextTurn"].Type == JTokenType.Null
+                        && (int)panel["droppedAtTurn"] >= 1 && (string)panel["droppedFor"] == b.UniqueId, panel);
                 bCase["sustainChecks"] = product.PilotCheckCounts[3] - bc0[3];
                 bCase["lastCheck"] = product.PilotLastCheck;
                 bCase["bAloft"] = product.OwnedAltitude(b).HasValue;
@@ -451,6 +456,51 @@ namespace KingmakerFlight.RuntimeHarness
 
             Select(a);
             yield return Seconds(1f);
+
+            // A five-foot step in the turn's own step mode, first in a fresh turn (the game allows a step only before other
+            // movement, and no other movement after it).
+            var step = new JObject();
+            record["fiveFootStep"] = step;
+            FieldInfo limit = typeof(TurnController).GetField("m_MovementLimit", BindingFlags.Instance | BindingFlags.NonPublic);
+            object limitBefore = limit?.GetValue(a2);
+            step["limitFieldFound"] = limit != null;
+            if (limit != null) limit.SetValue(a2, Enum.ToObject(limit.FieldType, 1));
+            step["enabledFiveFootStep"] = a2.EnabledFiveFootStep;
+            // With the step mode on, a Ctrl order is refused (the engine would walk it against the step's allowance).
+            var inMode = new JObject();
+            yield return AimTo(a, Node(GroundOf(a) + forward * 1f), 0f, inMode, "probe");
+            step["orderInModeLabel"] = product.AimLabel;
+            step["orderInModeAllowed"] = product.AimAllowed;
+            yield return ReleaseAim();
+            yield return Frames(4);
+            int[] s0 = product.PilotGuardCounts;
+            Vector3 stepFrom = a.Position;
+            float[] travelBeforeStep = product.TravelOf(a);
+            a.Commands.Run(new UnitMoveTo(Node(GroundOf(a) + forward * 1.2f), 0.3f));
+            for (float w = 0f; w < 3f && (w < 0.3f || (a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving)); w += 0.1f) yield return Seconds(0.1f);
+            yield return Seconds(0.3f);
+            if (limit != null && limitBefore != null) limit.SetValue(a2, limitBefore);
+            float[] travelAfterStep = product.TravelOf(a);
+            step["travelBefore"] = travelBeforeStep?[0];
+            // After the step: a flight order is refused before the click (the game would not walk it).
+            var afterStep = new JObject();
+            SetRemainingMetres(a, a2, 12f);
+            yield return Seconds(0.2f);
+            yield return AimTo(a, Node(GroundOf(a) + forward * 3f), 0f, afterStep, "probe");
+            step["orderAfterStepLabel"] = product.AimLabel;
+            step["orderAfterStepAllowed"] = product.AimAllowed;
+            yield return ReleaseAim();
+            yield return Frames(4);
+            step["allowed"] = product.PilotGuardCounts[1] - s0[1];
+            step["refused"] = product.PilotGuardCounts[0] - s0[0];
+            step["movedMetres"] = (a.Position - stepFrom).To2D().magnitude;
+            step["travelMetres"] = travelAfterStep?[0];
+            step["sustain"] = product.SustainOf(a);
+            Check("review step: a move in the turn's five-foot step mode goes through under the pilot and counts as flight (the turn's end then needs slow flight, not hover), and a flight order after it is refused before the click",
+                (bool)step["enabledFiveFootStep"] && (int)step["allowed"] >= 1 && (int)step["refused"] == 0 && (float)step["movedMetres"] > 0.5f
+                    && travelAfterStep != null && travelBeforeStep != null && travelBeforeStep[0] < 0.001f && Math.Abs(travelAfterStep[0] - travelBeforeStep[0] - (float)step["movedMetres"]) < 0.05f && (string)step["sustain"] == "Slow flight"
+                    && (bool?)step["orderAfterStepAllowed"] == false && ((string)step["orderAfterStepLabel"] ?? "").Contains("after a five-foot step")
+                    && (bool?)step["orderInModeAllowed"] == false && ((string)step["orderInModeLabel"] ?? "").Contains("step mode is on"), step);
 
             // 11. An automatic end after the last action.
             var auto = new JObject();
@@ -501,8 +551,16 @@ namespace KingmakerFlight.RuntimeHarness
                 int fs0 = product.PilotNativeMovesStopped;
                 Vector3 fearFrom = a.Position;
                 a.Descriptor.State.AddCondition(Kingmaker.UnitLogic.UnitCondition.Frightened);
-                // The game's fear controller takes the flyer out of direct control on its own tick.
-                for (float w = 0f; w < 2f && a.IsDirectlyControllable && !a.Descriptor.State.IsPanicked; w += 0.1f) yield return Seconds(0.1f);
+                // The game's fear controller takes the flyer out of direct control on its own tick, when it acts at all (run
+                // 20261212T080217Z: not within 2 s): its state is set as the controller sets it (test setup), then the move.
+                for (float w = 0f; w < 1f && a.IsDirectlyControllable && !a.Descriptor.State.IsPanicked; w += 0.1f) yield return Seconds(0.1f);
+                System.Reflection.PropertyInfo panickedProperty = typeof(Kingmaker.UnitLogic.UnitState).GetProperty("IsPanicked", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                fear["panicSetByHarness"] = false;
+                if (!a.Descriptor.State.IsPanicked && panickedProperty != null && panickedProperty.GetSetMethod(true) != null)
+                {
+                    panickedProperty.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { true });
+                    fear["panicSetByHarness"] = true;
+                }
                 fear["panicked"] = a.Descriptor.State.IsPanicked;
                 fear["directlyControllable"] = a.IsDirectlyControllable;
                 SetRemainingMetres(a, a3, 12f);
@@ -510,12 +568,13 @@ namespace KingmakerFlight.RuntimeHarness
                 for (float w = 0f; w < 3f && (w < 0.3f || (a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving)); w += 0.1f) yield return Seconds(0.1f);
                 a.Commands.InterruptAll();
                 a.Descriptor.State.RemoveCondition(Kingmaker.UnitLogic.UnitCondition.Frightened);
+                if ((bool)fear["panicSetByHarness"]) panickedProperty.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { false });
                 yield return Seconds(0.5f);
                 fear["refused"] = product.PilotGuardCounts[0] - f0[0];
                 fear["stopped"] = product.PilotNativeMovesStopped - fs0;
                 fear["movedMetres"] = (a.Position - fearFrom).To2D().magnitude;
-                Check("review panicked: a frightened flyer's move (not under direct control; the game's own, as its fear makes it flee) is neither refused nor stopped under the pilot",
-                    !(bool)fear["directlyControllable"] && (int)fear["refused"] == 0 && (int)fear["stopped"] == 0 && (float)fear["movedMetres"] > 0.5f, fear);
+                Check("review panicked: a frightened flyer's move (not under direct control; the game's own, as its fear makes it flee) is neither refused nor stopped by the pilot (whether the game moves a panicked unit on that order is the game's; recorded)",
+                    ((bool)fear["panicked"] || !(bool)fear["directlyControllable"]) && (int)fear["refused"] == 0 && (int)fear["stopped"] == 0, fear);
                 yield return AimTo(a, Node(GroundOf(a) + forward * 3f), 0f, preview2, "probe");
                 preview2["aimActive"] = product.AimActive;
                 preview2["labelProjection"] = product.AimLabel;

@@ -42,6 +42,11 @@ namespace KingmakerFlight.Native
         // The acting turn the pending plan was made in.
         private static object planTurn;
 
+        /// <summary>Plans dropped because the acting turn changed (not the selection), and whose (diagnostics for tests).</summary>
+        internal static int PlansDroppedAtTurn { get; private set; }
+
+        internal static string LastPlanDroppedFor { get; private set; }
+
         // Where the pilot row starts, and the panel's height with it shown.
         private static float pilotTop, fullHeight;
 
@@ -198,6 +203,8 @@ namespace KingmakerFlight.Native
             {
                 plan.Cancel();
                 FlightPilot.ForgetPanelShown();
+                PlansDroppedAtTurn++;
+                LastPlanDroppedFor = shown.UniqueId;
             }
 
             if (!plan.Pending) planTurn = actingTurn;
