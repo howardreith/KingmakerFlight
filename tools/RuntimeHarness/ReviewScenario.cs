@@ -313,6 +313,32 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Frames(4);
             }
 
+            // The unforced roll is the game's own: when it failed its sharp turn, every turn needing a check here is refused
+            // (a reversal turns through a sharp turn). Only then the harness forgets that turn's failures (test setup,
+            // recorded) and probes again.
+            if (sharpPoint == Vector3.zero)
+            {
+                object travel = product.ApiType.Assembly.GetType("KingmakerFlight.Native.FlightTravel")?.GetMethod("Current", BindingFlags.Static | BindingFlags.NonPublic)?.Invoke(null, new object[] { a });
+                object failed = travel?.GetType().GetField("failed", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(travel);
+                twice["failuresForgotten"] = failed is HashSet<string> set ? string.Join(",", set.ToArray()) : "unavailable";
+                (failed as HashSet<string>)?.Clear();
+                foreach (Vector3 dir in new[] { right, -right })
+                {
+                    Vector3 point = Node(GroundOf(a) + dir * 3f);
+                    yield return AimTo(a, point, 0f, twice, "probe");
+                    string probeLabel = product.AimLabel ?? "";
+                    candidates.Add(probeLabel);
+                    if (product.AimAllowed && probeLabel.Contains("Fly check DC"))
+                    {
+                        sharpPoint = point;
+                        break;
+                    }
+
+                    yield return ReleaseAim();
+                    yield return Frames(4);
+                }
+            }
+
             twice["label"] = product.AimLabel;
             int[] c0 = product.PilotCheckCounts;
             int[] gd0 = product.PilotGuardCounts;
@@ -597,13 +623,14 @@ namespace KingmakerFlight.RuntimeHarness
                 int qCommitted0 = product.AimOrdersCommitted;
                 AimInjector.ConfirmOnce = true;
                 yield return Frames(2);
-                queued["committed"] = product.AimOrdersCommitted - qCommitted0;
                 // The game's own CantMove condition holds the order's move from starting (test setup, removed below).
                 a.Descriptor.State.AddCondition(Kingmaker.UnitLogic.UnitCondition.CantMove);
                 yield return Frames(1);
                 Vector3 qStart = a.Position;
                 a.Position = new Vector3(qStart.x + perp.x * 0.2f, qStart.y, qStart.z + perp.z * 0.2f);
                 yield return Seconds(1.5f);
+                // The click's order commits once its fresh route search answers (a frame or two later).
+                queued["committed"] = product.AimOrdersCommitted - qCommitted0;
                 yield return ReleaseAim();
                 queued["held"] = HeldMoves.Held;
                 queued["displacedMetres"] = (a.Position - qStart).To2D().magnitude;
