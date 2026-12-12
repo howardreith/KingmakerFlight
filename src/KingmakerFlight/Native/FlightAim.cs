@@ -1530,6 +1530,8 @@ namespace KingmakerFlight.Native
                         then.Reservation = quote.Pilot == null
                             ? new OrderReservation(quote.RouteMetres, quote.VerticalMetres, quotedSpeed, quotedRemainingSeconds, route == null ? 1 : route.Count - 1)
                             : new OrderReservation(quote.RouteMetres, quote.Pilot.AscentMetres + quote.Pilot.DescentMetres, quotedSpeed, quotedRemainingSeconds, route == null ? 1 : route.Count - 1);
+                    // The engine's movement time now: the walk's own time is its growth until the arrival.
+                    if (then.Reservation != null) then.Reservation.TimeMovedAtApproval = (Game.Instance?.TurnBasedCombatController?.CurrentTurn)?.TimeMoved;
                     then.Pilot = quote.Pilot;
                     string startTurn = ChargeBends(then, 0);
                     if (startTurn != null)
