@@ -329,6 +329,11 @@ namespace KingmakerFlight.RuntimeHarness
                 if (RemainingSecondsBefore * unit.CurrentSpeedMps <= remainingMetres) return;
                 SetRemainingMetres(unit, turn, remainingMetres);
                 RemainingSecondsSet = turn.GetRemainingTime();
+                // As the engine records a walk that cost more: its movement time grows by the same amount (candidate 2:
+                // the settlement now forgives only what the walk's own movement time explains).
+                System.Reflection.PropertyInfo timeMoved = typeof(TurnController).GetProperty("TimeMoved", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                System.Reflection.MethodInfo setter = timeMoved?.GetSetMethod(true);
+                if (setter != null) setter.Invoke(turn, new object[] { turn.TimeMoved + (RemainingSecondsBefore - RemainingSecondsSet) });
                 Sets++;
             }
         }

@@ -128,6 +128,58 @@ namespace KingmakerFlight.RuntimeHarness
                     && (int)open["rolled"] == 1 && (float)open["rise"] > 0.9f && Math.Abs((float)open["spentMetres"] - 2f * (float)open["rise"]) < 0.02f
                     && ((string)open["message"] ?? "").Contains("d20 20 "), open);
 
+            // Up and A in one poll: the edit is only shown; a fresh A after it is on screen rolls once (candidate 2 review).
+            var poll = new JObject();
+            record["samePoll"] = poll;
+            int up = (int)PadActions["DPadUp"], confirmButton = (int)PadActions["Confirm"];
+            for (int round = 0; round < 2; round++)
+            {
+                var r = new JObject { ["case"] = round == 0 ? "blank plan raised and confirmed in one poll" : "a shown 1 m plan raised to 2 m and confirmed in one poll" };
+                poll[round == 0 ? "blank" : "raised"] = r;
+                SetRemainingMetres(a, turn, 12f);
+                yield return Seconds(0.3f);
+                if (round == 1)
+                {
+                    yield return PadPress(a, "DPadUp", r, "firstPlan");
+                    yield return Seconds(0.5f);
+                }
+
+                int[] q0 = product.PilotCheckCounts;
+                float qh0 = product.OwnedAltitude(a) ?? 0f;
+                ForcedDice.Queue(20);
+                yield return VirtualPad.PressTogether(up, confirmButton);
+                yield return Seconds(0.5f);
+                r["rolledInPoll"] = product.PilotCheckCounts[0] - q0[0];
+                r["heightAfterPoll"] = product.OwnedAltitude(a);
+                r["plannedAfterPoll"] = product.PanelPlannedAltitude;
+                r["messageAfterPoll"] = product.PlayerMessage;
+                yield return PadPress(a, "Confirm", r, "freshConfirm");
+                yield return Seconds(0.8f);
+                r["rolledAfterFresh"] = product.PilotCheckCounts[0] - q0[0];
+                r["rise"] = (product.OwnedAltitude(a) ?? 0f) - qh0;
+                r["dropped"] = ForcedDice.DropQueued();
+            }
+
+            // A plan shown refused that becomes affordable on the confirming frame: only shown, not rolled.
+            var turnedAffordable = new JObject();
+            poll["refusedThenAffordable"] = turnedAffordable;
+            yield return PadPress(a, "DPadUp", turnedAffordable, "plan");
+            SetRemainingMetres(a, turn, 0.5f);
+            yield return Seconds(0.5f);
+            turnedAffordable["linesRefused"] = new JArray(product.PanelLines.Cast<object>().ToArray());
+            int[] ra0 = product.PilotCheckCounts;
+            float rah0 = product.OwnedAltitude(a) ?? 0f;
+            SetRemainingMetres(a, turn, 12f);
+            yield return PadPress(a, "Confirm", turnedAffordable, "confirmOnTheTurningFrame");
+            yield return Seconds(0.5f);
+            turnedAffordable["rolled"] = product.PilotCheckCounts[0] - ra0[0];
+            turnedAffordable["rise"] = (product.OwnedAltitude(a) ?? 0f) - rah0;
+            yield return PadPress(a, "Decline", turnedAffordable, "cancelPlan");
+            Check("pad same poll: Up and A in one poll (on a blank plan, and on a shown 1 m plan raised to 2 m) only show the new climb, with no roll; a fresh A once it is on screen rolls once and climbs; a plan shown refused that becomes affordable on the confirming frame is not rolled",
+                (int)poll["blank"]["rolledInPoll"] == 0 && (int)poll["blank"]["rolledAfterFresh"] == 1 && (float)poll["blank"]["rise"] > 0.9f
+                    && (int)poll["raised"]["rolledInPoll"] == 0 && (int)poll["raised"]["rolledAfterFresh"] == 1 && (float)poll["raised"]["rise"] > 1.9f
+                    && (int)turnedAffordable["rolled"] == 0 && Math.Abs((float)turnedAffordable["rise"]) < 0.001f, poll);
+
             var native = new JObject();
             record["native"] = native;
             int[] g0 = product.PilotGuardCounts;

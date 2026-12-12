@@ -71,6 +71,10 @@ namespace KingmakerFlight.Native
             // what was first shown or what was last on screen (correction-round review).
             public int? DisplayedModifier;
             public int? DisplayedDc;
+
+            // The frame from which the offer has been on screen as an allowed one (a confirmation in that frame or before
+            // it was made on something not yet seen: owner review of candidate 2).
+            public int AllowedSinceFrame = int.MaxValue;
         }
 
         private static ShownPanelRisk panelShown;
@@ -244,7 +248,10 @@ namespace KingmakerFlight.Native
                 ShownPanelRisk shown = panelShown;
                 bool same = shown != null && shown.UnitId == unit.UniqueId && shown.Flight == flight && ReferenceEquals(shown.Turn, turn)
                     && Mathf.Abs(shown.From - from) < 0.001f && Mathf.Abs(shown.Target - (from + rise)) < 0.001f;
-                bool worse = !same || !shown.Modifier.HasValue || !shown.Dc.HasValue
+                // Seen first: the offer must have been on screen, allowed, on an earlier frame (an edit and a confirmation in one
+                // frame, or a refusal that became affordable on the confirming frame, only show the offer).
+                bool unseen = shown == null || shown.AllowedSinceFrame >= Time.frameCount;
+                bool worse = unseen || !same || !shown.Modifier.HasValue || !shown.Dc.HasValue
                     || context.Modifier.Total < Math.Max(shown.Modifier.Value, shown.DisplayedModifier ?? shown.Modifier.Value)
                     || cost.CheckDc.Value > Math.Min(shown.Dc.Value, shown.DisplayedDc ?? shown.Dc.Value);
                 if (worse)
@@ -256,6 +263,7 @@ namespace KingmakerFlight.Native
                         DisplayedModifier = context.Modifier.Total, DisplayedDc = cost.CheckDc.Value,
                     };
                     LastWasPreview = true;
+                    if (unseen && same) panelShown.AllowedSinceFrame = int.MaxValue;
                     return "the Fly check for this climb is not the one shown (now DC " + cost.CheckDc.Value + ", Fly " + FlyCheckText.Signed(context.Modifier.Total) + ", "
                         + FlyCheckText.Percent(FlyRules.Chance(context.Modifier.Total, cost.CheckDc.Value)) + "); check it and confirm again";
                 }
@@ -302,6 +310,8 @@ namespace KingmakerFlight.Native
         private static void Tell(UnitEntityData unit, string text)
         {
             LastCheck = unit.CharacterName + ": " + text;
+            // Pinned: a message that follows within its time (an aim cancelled as the actor changes) goes under the roll.
+            FlightInput.Pin(LastCheck);
             freshUnit = unit.UniqueId;
             freshText = "Fly check: " + text;
             freshFrame = Time.frameCount;
@@ -452,7 +462,7 @@ namespace KingmakerFlight.Native
             if (unit == null || turn?.Unit != unit) return null;
             if (turn.EnabledFiveFootStep) return "the five-foot step mode is on: release it to give a flight order (an order would be walked against the step's allowance)";
             return turn.MetersMovedByFiveFootStep > 0.001f || turn.TimeMovedByFiveFootStep > 0.001f
-                ? "after a five-foot step this turn the character cannot move further (height can still change)" : null;
+                ? "after a five-foot step this turn the character cannot move further, also up or down (landing is still possible)" : null;
         }
 
         /// <summary>Whether the unit's orders are the player's: under direct control and not panicked.</summary>
@@ -508,7 +518,10 @@ namespace KingmakerFlight.Native
         /// <summary>A panel plan was made, changed or dropped: the risk it shows is recorded afresh from its next frame.</summary>
         internal static void ForgetPanelShown() => panelShown = null;
 
-        internal static void NotePanelShown(UnitEntityData unit, float from, float target)
+        internal static void NotePanelShown(UnitEntityData unit, float from, float target) => NotePanelShown(unit, from, target, true);
+
+        /// <summary>The panel shows a planned climb from the air under the pilot, allowed or refused, this frame.</summary>
+        internal static void NotePanelShown(UnitEntityData unit, float from, float target, bool allowed)
         {
             if (unit == null) return;
             object turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
@@ -522,13 +535,15 @@ namespace KingmakerFlight.Native
             {
                 shown.DisplayedModifier = shownModifier;
                 shown.DisplayedDc = cost.CheckDc;
+                if (!allowed) shown.AllowedSinceFrame = int.MaxValue;
+                else if (shown.AllowedSinceFrame == int.MaxValue) shown.AllowedSinceFrame = Time.frameCount;
                 return;
             }
 
             panelShown = new ShownPanelRisk
             {
                 UnitId = unit.UniqueId, Flight = flight, Turn = turn, From = from, Target = target, Modifier = shownModifier, Dc = cost.CheckDc,
-                DisplayedModifier = shownModifier, DisplayedDc = cost.CheckDc,
+                DisplayedModifier = shownModifier, DisplayedDc = cost.CheckDc, AllowedSinceFrame = allowed ? Time.frameCount : int.MaxValue,
             };
         }
 
@@ -557,6 +572,16 @@ namespace KingmakerFlight.Native
             if (!dc.HasValue) return SustainRules.Name(kind) + " · no check at turn end";
             return SustainRules.Name(kind) + " · DC " + dc.Value + " · "
                 + (modifier != null && modifier.Available ? FlyCheckText.Percent(FlyRules.Chance(modifier.Total, dc.Value)) + " to stay up · failure lands here" : "the check cannot be made: lands at turn end");
+        }
+
+        /// <summary>Adds the projected turn end to an aimed order's quote (the turn's flight so far plus its route).</summary>
+        internal static void ProjectInto(UnitEntityData unit, ref AimQuote quote)
+        {
+            if (quote.Pilot == null || !FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode())) return;
+            TurnTravel travel = FlightTravel.Current(unit);
+            if (travel == null) return;
+            ManeuverProfile profile = FlightApi.ProfileOf(unit);
+            AimPlan.Project(ref quote, travel.AirborneMetres, travel.NormalMoveMetres, profile != null && profile.AutomaticHover, FlightApi.FlyModifierOf(unit));
         }
 
         /// <summary>The aim label's projection: what the end of this turn would need if the previewed order is flown, or null.</summary>

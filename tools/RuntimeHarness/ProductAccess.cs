@@ -129,6 +129,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public float[] TravelPriorOf(UnitEntityData unit) => (float[])Call("TravelPriorOf", unit);
 
+        public float[] TravelHeadingOf(UnitEntityData unit) => (float[])Call("TravelHeadingOf", unit);
+
         public int[] AimPilotBendVertices => (int[])api.GetProperty("AimPilotBendVertices").GetValue(null, null);
 
         public string PilotTurnNote(UnitEntityData unit) => (string)Call("PilotTurnNote", unit);

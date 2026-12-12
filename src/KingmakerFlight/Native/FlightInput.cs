@@ -245,8 +245,19 @@ namespace KingmakerFlight.Native
         // The frame the message on the display was shown in.
         private static int messageFrame = -10;
 
+        // A pilot roll kept on screen for its time: later messages go under it (owner review of candidate 2).
+        private static string pinned;
+        private static float pinnedUntil;
+
+        internal static void Pin(string text)
+        {
+            pinned = text;
+            pinnedUntil = Time.realtimeSinceStartup + MessageSeconds;
+        }
+
         private static void Show(string text)
         {
+            if (pinned != null && Time.realtimeSinceStartup < pinnedUntil && text != null && !text.Contains(pinned)) text = pinned + "\n" + text;
             message = text;
             messageFrame = Time.frameCount;
             messageUntil = Time.realtimeSinceStartup + MessageSeconds;

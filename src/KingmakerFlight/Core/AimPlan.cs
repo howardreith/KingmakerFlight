@@ -285,6 +285,18 @@ namespace KingmakerFlight.Core
         /// <summary>The flyer's Fly modifier the check would be rolled with (null: none needed or none readable).</summary>
         public FlyModifier PilotModifier;
 
+        /// <summary>
+        /// What the end of the turn would need if the order is flown in full (the turn's flight so far plus this route), or
+        /// null when not projected (no pilot, or the order is refused: a refused order shows no hypothetical outcome).
+        /// </summary>
+        public SustainKind? ProjectedSustain;
+
+        /// <summary>The chance of staying aloft at the turn's end after the order (null: no check, or it cannot be made).</summary>
+        public float? ProjectedChance;
+
+        /// <summary>The projected turn end is within the stopping variance of half a move: the actual flight decides.</summary>
+        public bool ProjectionNearThreshold;
+
         /// <summary>The chance the order's one Fly check succeeds, or null when it needs none or it cannot be made.</summary>
         public float? PilotChance => Pilot?.CheckDc != null && PilotModifier != null && PilotModifier.Available
             ? FlyRules.Chance(PilotModifier.Total, Pilot.CheckDc.Value) : (float?)null;
@@ -350,6 +362,11 @@ namespace KingmakerFlight.Core
         /// <summary>The maneuvers a failure would block, as shown. A dispatched order that would block another is not the approved order.</summary>
         public string[] CheckKeys;
 
+        /// <summary>The projected turn end the label showed, and its chance (owner review of candidate 2).</summary>
+        public SustainKind? ShownSustain;
+
+        public float? ShownSustainChance;
+
         /// <summary>
         /// The refusal the label showed when the button went down, or null. A click on a label that said "refused"
         /// (still finding the route, the previous order still running) approves nothing, also if the reason has gone
@@ -365,6 +382,7 @@ namespace KingmakerFlight.Core
             CheckDc = shown.Pilot?.CheckDc, ShownRefusal = shown.Refusal,
             CheckModifier = shown.PilotModifier != null && shown.PilotModifier.Available ? shown.PilotModifier.Total : (int?)null,
             CheckKeys = shown.Pilot?.Reasons.Select(r => r.Key).Distinct().ToArray(),
+            ShownSustain = shown.ProjectedSustain, ShownSustainChance = shown.ProjectedChance,
         };
 
         /// <summary>The result of <see cref="Refusal"/> is a height instruction newer than the click: the order is cancelled, not offered again.</summary>
@@ -397,6 +415,13 @@ namespace KingmakerFlight.Core
             // failure that would now block a maneuver the label did not name, needs a fresh look and click.
             if (dcNow.HasValue && now.PilotModifier != null && now.PilotModifier.Available && (!CheckModifier.HasValue || now.PilotModifier.Total < CheckModifier.Value))
                 return "the Fly check's chance is not the one shown (Fly " + FlyCheckText.Signed(now.PilotModifier.Total) + (CheckModifier.HasValue ? ", shown " + FlyCheckText.Signed(CheckModifier.Value) : "") + "): check it again";
+            // The turn's end the order leads to is part of the decision (owner review of candidate 2): a worse forecast (a
+            // check where none was shown, a harder one, a lower chance) needs a fresh click; a cheaper order with the same
+            // forecast is still the approved one.
+            if (now.ProjectedSustain.HasValue && (!ShownSustain.HasValue || SustainRules.Severity(now.ProjectedSustain.Value) > SustainRules.Severity(ShownSustain.Value)
+                || (SustainRules.Severity(now.ProjectedSustain.Value) == SustainRules.Severity(ShownSustain.Value) && now.ProjectedChance.HasValue
+                    && ShownSustainChance.HasValue && now.ProjectedChance.Value < ShownSustainChance.Value - 0.0001f)))
+                return "the turn's end after this order is not the one shown (now " + SustainRules.Name(now.ProjectedSustain.Value).ToLowerInvariant() + "): check it again";
             if (dcNow.HasValue)
             {
                 string[] shownKeys = CheckKeys;
@@ -516,6 +541,12 @@ namespace KingmakerFlight.Core
         /// <summary>The bound's own rounding (metres): seconds turned into metres do not land on the bound exactly.</summary>
         public const float BoundRounding = 0.0001f;
 
+        /// <summary>
+        /// The longest movement tick that can be taken as the native walk's own stopping variance (seconds): a tick longer
+        /// than this (a frame hitch) is not allowed for more. Twentieth of a second.
+        /// </summary>
+        public const float MaxVarianceTickSeconds = 0.05f;
+
         public OrderReservation(float routeMetres, float verticalMetres, float speedMetresPerSecond, float remainingSecondsAtApproval, int routePieces = 1)
         {
             RouteMetres = Math.Max(0f, routeMetres);
@@ -537,17 +568,70 @@ namespace KingmakerFlight.Core
         /// <summary>The straight pieces the route is walked in (at least one).</summary>
         public int RoutePieces { get; }
 
+        /// <summary>
+        /// Movement Flight itself charged during the order apart from the walk (the maneuverability pilot's turn charges),
+        /// in metres: it is not part of what the walk was charged (owner review of candidate 2).
+        /// </summary>
+        public float FlightChargedMetres { get; private set; }
+
+        /// <summary>The longest movement tick observed during this order's own walk (seconds; zero: none observed).</summary>
+        public float LongestWalkTickSeconds { get; private set; }
+
+        /// <summary>The engine's movement time for the turn when the order was approved (native evidence; null: not recorded).</summary>
+        public float? TimeMovedAtApproval { get; set; }
+
+        /// <summary>
+        /// The walk's own movement time as the engine counted it (TurnController.TimeMoved's growth since the approval),
+        /// recorded as the order arrives; null when not known. Movement spent on anything else never shows here.
+        /// </summary>
+        public float? WalkSeconds { get; private set; }
+
+        /// <summary>The engine's own count of the walk's movement time (seconds), recorded as the order arrives.</summary>
+        public void RecordWalkTime(float seconds)
+        {
+            if (!float.IsNaN(seconds)) WalkSeconds = Math.Max(0f, seconds);
+        }
+
+        /// <summary>How much of an excess the walk's own movement time must explain, at most, to be forgiven (5 mm of arithmetic).</summary>
+        public const float ExplainToleranceMetres = 0.005f;
+
+        /// <summary>Flight charged this much movement for the order outside the walk (a turn charge).</summary>
+        public void RecordFlightCharge(float metres)
+        {
+            if (metres > 0f) FlightChargedMetres += metres;
+        }
+
+        /// <summary>
+        /// One tick of the order's own walk, as the engine counted it (TurnController.TimeMoved grew by this much while the
+        /// walk ran). The walk can stop up to one such tick past its point: the bound for each piece allows for the longest.
+        /// </summary>
+        public void ObserveWalkTick(float seconds)
+        {
+            if (seconds > LongestWalkTickSeconds && !float.IsNaN(seconds)) LongestWalkTickSeconds = seconds;
+        }
+
+        /// <summary>
+        /// The variance allowed for each straight piece: 5 cm (Sprint 06's measurement), or one observed walk tick at the
+        /// approval's speed if longer (a tick at 30 ft and 60 frames a second is 5.08 cm), never more than one tick of
+        /// <see cref="MaxVarianceTickSeconds"/>.
+        /// </summary>
+        public float VariancePerPieceMetres => Math.Max(RouteVarianceMetres, Math.Min(LongestWalkTickSeconds, MaxVarianceTickSeconds) * Math.Max(0f, SpeedMetresPerSecond));
+
         /// <summary>The displayed maximum: the whole order's cost in metres.</summary>
-        public float TotalMetres => RouteMetres + VerticalMetres;
+        public float TotalMetres => RouteMetres + VerticalMetres + FlightChargedMetres;
 
         /// <summary>
         /// The most the walk's charge may exceed the route and be settled: the bound for each piece of the route, and
         /// never more than the height change (more could not be made good, and the total would be exceeded).
         /// </summary>
-        public float SettledUpToMetres => Math.Min(RouteVarianceMetres * RoutePieces, VerticalMetres);
+        public float SettledUpToMetres => Math.Min(VariancePerPieceMetres * RoutePieces, VerticalMetres);
 
-        /// <summary>What the walk was charged since the approval, in metres at the approval's speed.</summary>
-        public float WalkedMetres(float remainingSecondsNow) => (RemainingSecondsAtApproval - remainingSecondsNow) * SpeedMetresPerSecond;
+        /// <summary>
+        /// What the walk was charged since the approval, in metres at the approval's speed: the turn's drop in movement less
+        /// what Flight itself charged meanwhile. Anything else spent meanwhile counts against the walk, so it is never
+        /// forgiven beyond the bound (another action's resources are not restored).
+        /// </summary>
+        public float WalkedMetres(float remainingSecondsNow) => (RemainingSecondsAtApproval - remainingSecondsNow) * SpeedMetresPerSecond - FlightChargedMetres;
 
         /// <summary>Settles the arrival from the turn's movement left and the unit's speed as they are now.</summary>
         public OrderSettlement Settle(float remainingSecondsNow, float speedNow)
@@ -559,6 +643,14 @@ namespace KingmakerFlight.Core
             if (over <= 0f) return new OrderSettlement(OrderSettlement.AsWalked, 0f, walked);
             // A tenth of a millimetre for the arithmetic: an excess exactly at the bound is within it.
             if (over > SettledUpToMetres + BoundRounding) return new OrderSettlement(OrderSettlement.BeyondBound, 0f, walked);
+            // With the engine's own count of the walk, only the excess that count explains is the walk's: movement spent on
+            // anything else meanwhile is never forgiven (owner review of candidate 2).
+            if (WalkSeconds.HasValue)
+            {
+                float explained = Math.Max(0f, WalkSeconds.Value * SpeedMetresPerSecond - RouteMetres);
+                if (over > explained + ExplainToleranceMetres) return new OrderSettlement(OrderSettlement.Unexplained, 0f, walked);
+            }
+
             return new OrderSettlement(OrderSettlement.Settled, over / SpeedMetresPerSecond, walked);
         }
     }
@@ -570,6 +662,8 @@ namespace KingmakerFlight.Core
         public const string Settled = "settled";
         public const string BeyondBound = "not settled: the walk was charged more than the approved route allows for";
         public const string SpeedChanged = "not settled: the speed changed since the approval";
+
+        public const string Unexplained = "not settled: movement was spent on something else during the walk";
 
         public OrderSettlement(string outcome, float forgivenSeconds, float walkedMetres)
         {
@@ -756,6 +850,39 @@ namespace KingmakerFlight.Core
             if (check?.Modifier == null) return "the Fly check cannot be made: the Fly modifier could not be read";
             if (!check.Modifier.Available) return "the Fly check cannot be made: " + check.Modifier.Missing + " unavailable";
             return null;
+        }
+
+        /// <summary>
+        /// Adds to <paramref name="quote"/> what the end of the turn would need if the order is flown in full: the turn's
+        /// flight so far (<paramref name="airborneBefore"/>) plus the route. Only for an allowed order under the pilot.
+        /// </summary>
+        public static void Project(ref AimQuote quote, float airborneBefore, float? normalMoveMetres, bool automaticHover, FlyModifier modifier)
+        {
+            quote.ProjectedSustain = null;
+            quote.ProjectedChance = null;
+            quote.ProjectionNearThreshold = false;
+            if (quote.Pilot == null || !quote.Allowed) return;
+            float after = airborneBefore + quote.Pilot.RouteMetres;
+            SustainKind kind = SustainRules.Classify(true, after, normalMoveMetres, automaticHover);
+            quote.ProjectedSustain = kind;
+            int? dc = SustainRules.Dc(kind);
+            quote.ProjectedChance = dc.HasValue && modifier != null && modifier.Available ? FlyRules.Chance(modifier.Total, dc.Value) : (float?)null;
+            quote.ProjectionNearThreshold = normalMoveMetres.HasValue && Math.Abs(after - normalMoveMetres.Value / 2f) <= ProjectionVarianceMetres;
+        }
+
+        /// <summary>Within this of half a move the projection may go either way with the walk's normal stopping variance.</summary>
+        public const float ProjectionVarianceMetres = 0.15f;
+
+        /// <summary>The label's projection line, or null.</summary>
+        public static string ProjectionText(AimQuote quote)
+        {
+            if (!quote.ProjectedSustain.HasValue || !quote.Allowed) return null;
+            SustainKind kind = quote.ProjectedSustain.Value;
+            int? dc = SustainRules.Dc(kind);
+            string text = "after this order, turn end: " + SustainRules.Name(kind) + (dc.HasValue
+                ? " · DC " + dc.Value + " · " + (quote.ProjectedChance.HasValue ? FlyCheckText.Percent(quote.ProjectedChance.Value) + " to stay up · failure lands here" : "the check cannot be made: lands at turn end")
+                : " · no check at turn end");
+            return text + (quote.ProjectionNearThreshold ? " (close to half a move: the actual flight decides)" : "");
         }
 
         private static string PluralKey(string key) => key == "sharp turn" ? "sharp turns" : key == "reversal" ? "reversals" : key == "steep climb" ? "steep climbs" : key;

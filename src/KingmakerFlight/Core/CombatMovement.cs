@@ -195,11 +195,14 @@ namespace KingmakerFlight.Core
         /// Null when a change of <paramref name="metres"/> fits the movement left at this speed; otherwise the refusal. The
         /// turn and mode checks of <see cref="Refusal(CombatMode, IMovementBudget, string, float)"/> come first.
         /// </summary>
-        public static string Affordability(float metres, float speedMetresPerSecond, float remainingSeconds)
+        public static string Affordability(float metres, float speedMetresPerSecond, float remainingSeconds, float? altitudeMetres = null)
         {
             float cost = CostSeconds(metres, speedMetresPerSecond);
             if (cost <= remainingSeconds + 1e-4f) return null;
-            return "not enough movement left: " + Feet(Math.Abs(metres)) + " ft of altitude needs " + Feet(Math.Abs(metres)) + " ft of movement, "
+            // The altitude is the height change itself; the movement is what it costs (twice the rise for a climb under the
+            // maneuverability pilot). They are the same number otherwise, as in 0.1.2.
+            float altitude = Math.Abs(altitudeMetres ?? metres);
+            return "not enough movement left: " + Feet(altitude) + " ft of altitude needs " + Feet(Math.Abs(metres)) + " ft of movement, "
                 + Feet(Math.Max(0f, remainingSeconds) * speedMetresPerSecond) + " ft left";
         }
 
@@ -216,7 +219,11 @@ namespace KingmakerFlight.Core
         /// the player about the cost comes from this receipt, never from a later reading of the unit (owner review of
         /// Sprint 06: the change itself, or what follows it, may alter the speed).
         /// </summary>
-        public static string Apply(CombatMode mode, IMovementBudget budget, string unitId, float metres, Func<string> change, out float spent, out MovementReceipt receipt)
+        public static string Apply(CombatMode mode, IMovementBudget budget, string unitId, float metres, Func<string> change, out float spent, out MovementReceipt receipt) =>
+            Apply(mode, budget, unitId, metres, change, out spent, out receipt, null);
+
+        /// <summary><see cref="Apply(CombatMode, IMovementBudget, string, float, Func{string}, out float, out MovementReceipt)"/> with the height change named apart from its cost in a refusal.</summary>
+        public static string Apply(CombatMode mode, IMovementBudget budget, string unitId, float metres, Func<string> change, out float spent, out MovementReceipt receipt, float? altitudeMetres)
         {
             spent = 0f;
             receipt = default(MovementReceipt);
@@ -230,7 +237,7 @@ namespace KingmakerFlight.Core
             {
                 float speed = budget.SpeedMetresPerSecond(unitId);
                 float remaining = budget.RemainingSeconds(unitId);
-                refusal = Affordability(metres, speed, remaining);
+                refusal = Affordability(metres, speed, remaining, altitudeMetres);
                 if (refusal != null) return refusal;
                 cost = CostSeconds(metres, speed);
                 decidedSpeed = speed;
