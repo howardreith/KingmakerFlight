@@ -175,6 +175,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ForcedDice.Always = 20;
                 int firstInterior = (int)search2["firstInterior"];
                 int charges0 = product.BendCharges;
+                float chargedMetres0 = product.BendChargedMetres;
                 float[] prior0 = product.TravelPriorOf(a);
                 SetRemainingMetres(a, turn, 12f);
                 yield return Seconds(0.2f);
@@ -193,6 +194,7 @@ namespace KingmakerFlight.RuntimeHarness
                 stopOrder["movedMetres"] = (a.Position - stopFrom).To2D().magnitude;
                 stopOrder["spentMetres"] = remStop - turn.GetRemainingTime() * speed;
                 stopOrder["bendCharges"] = product.BendCharges - charges0;
+                stopOrder["bendChargedMetres"] = product.BendChargedMetres - chargedMetres0;
                 stopOrder["startCharges"] = startCharges;
                 stopOrder["firstInterior"] = firstInterior;
                 stopOrder["priorBefore"] = prior0 == null ? null : new JArray(prior0.Cast<object>().ToArray());
@@ -200,9 +202,10 @@ namespace KingmakerFlight.RuntimeHarness
                 stopOrder["priorAfter"] = prior1 == null ? null : new JArray(prior1.Cast<object>().ToArray());
                 obstacle["stopBeforeBend"] = stopOrder;
                 ForcedDice.Always = null;
-                Check("review obstacle: an order on a natural obstacle route stopped before its first interior turn charges no turn there (only the movement walked, and a bend at its start if it had one), and the bend history is not cleared by the order",
+                Check("review obstacle: an order on a natural obstacle route stopped before its first interior turn charges no turn there (only the movement walked, and the bend at its start if it had one), and the bend history is the turn reached with the distance actually flown since",
                     (int)stopOrder["bendCharges"] == startCharges && (float)stopOrder["movedMetres"] >= 0.2f && (float)stopOrder["movedMetres"] < 2.5f
-                        && (float)stopOrder["spentMetres"] <= (float)stopOrder["movedMetres"] + 1.524f * startCharges + 0.1f && (prior0 == null || prior1 != null), obstacle);
+                        && Math.Abs((float)stopOrder["spentMetres"] - (float)stopOrder["movedMetres"] - (float)stopOrder["bendChargedMetres"]) < 0.1f
+                        && prior1 != null && Math.Abs(prior1[3] - (float)stopOrder["movedMetres"]) < 0.1f, obstacle);
             }
             else
             {
