@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Kingmaker;
 using Kingmaker.Assets.Console.GamepadInput;
+using Kingmaker.Blueprints.Console;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic.ActivatableAbilities;
 using Kingmaker.UnitLogic.Commands;
@@ -69,7 +70,19 @@ namespace KingmakerFlight.RuntimeHarness
             StartCombat(enemy, a);
             var wait = new JArray();
             record["turnBasedWait"] = wait;
-            yield return WaitForTurnBased(45f, wait);
+            // The console UI's "Get Ready for Battle" window holds the wait until it is confirmed: its own Confirm binding
+            // is invoked (GameBinds, as the gamepad scenario does), at most three windows.
+            var confirms = new JArray();
+            record["gameWindowConfirms"] = confirms;
+            for (int step = 0; step < 15 && !TurnBasedReady(); step++)
+            {
+                yield return WaitForTurnBased(3f, wait);
+                if (TurnBasedReady() || !GamePad.HasInstance) break;
+                InputLayer top = GamePad.Instance.CurrentInputLayer;
+                if (top == null || top.ContextName != "CombatStartScreen" || confirms.Count >= 3) continue;
+                confirms.Add(GameBinds.Invoke(top, (int)RewiredActionType.Confirm, "ButtonJustPressed"));
+            }
+
             TurnController turn = null;
             for (int round = 0; round < 4 && turn?.Unit != a; round++)
             {
