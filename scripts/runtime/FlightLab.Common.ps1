@@ -1907,6 +1907,7 @@ $script:RequiredChecks = @{
         'review unforced:' = 1
         'review two flyers:' = 1
         'review panel:' = 1
+        'review panel turn:' = 1
         'review auto end:' = 1
         'review end with preview:' = 1
         'review source loss:' = 1

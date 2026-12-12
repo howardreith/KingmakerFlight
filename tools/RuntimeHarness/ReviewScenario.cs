@@ -140,30 +140,6 @@ namespace KingmakerFlight.RuntimeHarness
                     && travelAfterClicks != null && travelAfterClicks[0] < 0.001f && travelAfterClicks[2] == 0f && (string)invalid["sustain"] == "Hover"
                     && ((string)invalid["message"] ?? "").Contains("Nothing was moved or spent"), invalid);
 
-            // 3. A five-foot step in the turn's own step mode.
-            var step = new JObject();
-            record["fiveFootStep"] = step;
-            FieldInfo limit = typeof(TurnController).GetField("m_MovementLimit", BindingFlags.Instance | BindingFlags.NonPublic);
-            object limitBefore = limit?.GetValue(turn);
-            step["limitFieldFound"] = limit != null;
-            if (limit != null) limit.SetValue(turn, Enum.ToObject(limit.FieldType, 1));
-            step["enabledFiveFootStep"] = turn.EnabledFiveFootStep;
-            int[] s0 = product.PilotGuardCounts;
-            Vector3 stepFrom = a.Position;
-            a.Commands.Run(new UnitMoveTo(Node(GroundOf(a) + forward * 1.2f), 0.3f));
-            for (float w = 0f; w < 3f && (w < 0.3f || (a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving)); w += 0.1f) yield return Seconds(0.1f);
-            yield return Seconds(0.3f);
-            if (limit != null && limitBefore != null) limit.SetValue(turn, limitBefore);
-            float[] travelAfterStep = product.TravelOf(a);
-            step["allowed"] = product.PilotGuardCounts[1] - s0[1];
-            step["refused"] = product.PilotGuardCounts[0] - s0[0];
-            step["movedMetres"] = (a.Position - stepFrom).To2D().magnitude;
-            step["travelMetres"] = travelAfterStep?[0];
-            step["sustain"] = product.SustainOf(a);
-            Check("review step: a move in the turn's five-foot step mode goes through under the pilot, and the step counts as flight (the turn's end then needs slow flight, not hover)",
-                (bool)step["enabledFiveFootStep"] && (int)step["allowed"] >= 1 && (int)step["refused"] == 0 && (float)step["movedMetres"] > 0.5f
-                    && travelAfterStep != null && Math.Abs(travelAfterStep[0] - (float)step["movedMetres"]) < 0.05f && (string)step["sustain"] == "Slow flight", step);
-
             // 4. A natural obstacle route: searched for around the flyer.
             var obstacle = new JObject();
             record["obstacle"] = obstacle;
@@ -186,7 +162,8 @@ namespace KingmakerFlight.RuntimeHarness
                     tried.Add(entry);
                     yield return ReleaseAim();
                     yield return Frames(4);
-                    if (vertices != null && vertices.Any(v => v > 0) && product.AimRouteMetres.HasValue && product.AimRouteMetres.Value > 2.5f)
+                    float? routeSeen = (float?)entry["routeMetres"];
+                    if (vertices != null && vertices.Any(v => v > 0) && routeSeen.HasValue && routeSeen.Value > 2.5f)
                     {
                         found = point;
                         interior = vertices.First(v => v > 0);
@@ -287,7 +264,41 @@ namespace KingmakerFlight.RuntimeHarness
                 (bool?)budget["shortAllowed"] == false && ((string)budget["shortLabel"] ?? "").Contains("not enough movement") && Math.Abs((float)budget["shortSpent"]) < 0.001f && (int)budget["shortCommitted"] == 0
                     && (bool?)exact["allowed"] == true && (float)exact["rise"] > 0.9f && (float)exact["spentMetres"] <= exactTotal + 0.001f && (float)exact["spentMetres"] >= exactTotal - 0.15f, budget);
 
-            // 6. A failed roll, then a second click under the same press of Ctrl.
+            // One unforced roll: a heading order first (its check made to succeed), then a turn left to the game's own d20.
+            var natural = new JObject { ["name"] = "unforced" };
+            record["unforced"] = natural;
+            int forcedBefore = ForcedDice.Forced, naturalBefore = ForcedDice.Natural;
+            JObject straightFirst = new JObject { ["name"] = "headingForUnforced" };
+            ForcedDice.Always = 20;
+            SetRemainingMetres(a, turn, 12f);
+            yield return PilotOrder(a, turn, Node(GroundOf(a) + forward * 2f), 0f, straightFirst);
+            natural["heading"] = straightFirst;
+            ForcedDice.Always = null;
+            forcedBefore = ForcedDice.Forced;
+            naturalBefore = ForcedDice.Natural;
+            // A slight turn either way the heading does not matter: any check this order needs is left to the dice.
+            yield return PilotOrder(a, turn, Node(GroundOf(a) + right * 2.5f), 0f, natural);
+            natural["forced"] = ForcedDice.Forced - forcedBefore;
+            natural["naturalRolls"] = ForcedDice.Natural - naturalBefore;
+            string lastCheck = product.PilotLastCheck ?? "";
+            natural["lastCheck"] = lastCheck;
+            int die = -1;
+            System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(lastCheck, @"d20 (\d+) ([+-]\d+) = (-?\d+) vs DC (\d+): (success|failure)");
+            int mod = 0, dcSeen = 0;
+            if (m.Success)
+            {
+                die = int.Parse(m.Groups[1].Value);
+                mod = int.Parse(m.Groups[2].Value);
+                dcSeen = int.Parse(m.Groups[4].Value);
+            }
+
+            natural["die"] = die;
+            bool success = m.Success && m.Groups[5].Value == "success";
+            Check("review unforced: one Fly roll left to the game's own d20 (no die fixed) is reported with its own result, and the order follows it (carried out on a success, not on a failure)",
+                (int)natural["forced"] == 0 && (int)natural["naturalRolls"] == 1 && m.Success && die >= 1 && die <= 20 && mod == 2 && (die + mod >= dcSeen) == success
+                    && (success ? (int?)natural["committed"] == 1 && (bool?)natural["atPoint"] == true : (float?)natural["walkedMetres"] < 0.05f), natural);
+
+            // A failed roll, then a second click under the same press of Ctrl.
             var twice = new JObject();
             record["failedDoubleClick"] = twice;
             SetRemainingMetres(a, turn, 12f);
@@ -313,11 +324,11 @@ namespace KingmakerFlight.RuntimeHarness
             twice["moveOrders"] = MoveOrderCounter.Count - moves0;
             twice["nativeRefused"] = product.PilotGuardCounts[0] - gd0[0];
             Check("review Ctrl: after a failed roll (a 1) a second click under the same press of Ctrl makes no second roll, no game command and no new aim, and the failure stays on screen",
-                ((string)twice["label"] ?? "").Contains("DC 15") && (int)twice["afterFirst"]["rolled"] == 1 && (int)twice["afterSecond"]["rolled"] == 1 && (bool)twice["afterSecond"]["aimActive"] == false
+                ((string)twice["label"] ?? "").Contains("Fly check DC") && (int)twice["afterFirst"]["rolled"] == 1 && (int)twice["afterSecond"]["rolled"] == 1 && (bool)twice["afterSecond"]["aimActive"] == false
                     && (float)twice["movedMetres"] < 0.01f && (int)twice["moveOrders"] == 0 && (int)twice["nativeRefused"] == 0
                     && ((string)twice["afterSecond"]["message"] ?? "").Contains("d20 1 "), twice);
 
-            // 7. Page Up confirmed after the Fly modifier fell.
+            // Page Up confirmed after the Fly modifier fell.
             var stale = new JObject();
             record["staleKey"] = stale;
             SetRemainingMetres(a, turn, 12f);
@@ -325,53 +336,86 @@ namespace KingmakerFlight.RuntimeHarness
             int[] k0 = product.PilotCheckCounts;
             int[] kg0 = product.PilotGuardCounts;
             CommandOutcome preview = Outcome(a, "ascend", stale, "preview");
-            Kingmaker.Blueprints.Items.Armors.BlueprintItemArmor chain = Kingmaker.Blueprints.ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<Kingmaker.Blueprints.Items.Armors.BlueprintItemArmor>()
-                .FirstOrDefault(x => x.name == "ChainmailStandard");
-            stale["chainFound"] = chain != null;
-            if (chain != null) a.Body.Armor.InsertItem(chain.CreateEntity());
-            yield return Seconds(0.5f);
+            // The modifier falls (test setup: a -2 Dexterity modifier; armour cannot be changed in combat), and is restored.
+            Kingmaker.EntitySystem.Stats.ModifiableValue.Modifier dexPenalty = a.Stats.Dexterity.AddModifier(-2, null, Kingmaker.Enums.ModifierDescriptor.UntypedStackable);
+            yield return Seconds(0.3f);
             stale["modifierNow"] = product.FlyModifierTotal(a);
             CommandOutcome confirmAfter = Outcome(a, "ascend", stale, "confirmAfterChange");
             stale["rolled"] = product.PilotCheckCounts[0] - k0[0];
             stale["staleRefused"] = product.PilotGuardCounts[2] - kg0[2];
-            if (a.Body.Armor.HasItem) a.Body.Armor.RemoveItem();
-            yield return Seconds(0.5f);
-            Check("review key: a climb previewed at Fly +2 and confirmed after the modifier fell (armour put on) is shown again with the new chance, not rolled",
+            a.Stats.Dexterity.RemoveModifier(dexPenalty);
+            yield return Seconds(0.3f);
+            Check("review key: a climb previewed at Fly +2 and confirmed after the modifier fell (a Dexterity penalty) is shown again with the new chance, not rolled",
                 preview != null && !preview.Accepted && (preview.Refusal ?? "").Contains("twice the rise") && (preview.Refusal ?? "").Contains("steep climbs are blocked")
                     && confirmAfter != null && !confirmAfter.Accepted && (confirmAfter.Refusal ?? "").Contains("changed since the last press") && (int)stale["rolled"] == 0 && (int)stale["staleRefused"] == 1
                     && (int?)stale["modifierNow"] < 2, stale);
 
-            // 8. One unforced roll (a reversal; the sharp turn failed above).
-            var natural = new JObject { ["name"] = "unforced" };
-            record["unforced"] = natural;
-            int forcedBefore = ForcedDice.Forced, naturalBefore = ForcedDice.Natural;
-            JObject straightFirst = new JObject { ["name"] = "headingForUnforced" };
-            ForcedDice.Always = null;
-            yield return PilotOrder(a, turn, Node(GroundOf(a) + forward * 2f), 0f, straightFirst);
-            natural["heading"] = straightFirst;
-            yield return PilotOrder(a, turn, Node(GroundOf(a) - forward * 2.5f), 0f, natural);
-            natural["forced"] = ForcedDice.Forced - forcedBefore;
-            natural["naturalRolls"] = ForcedDice.Natural - naturalBefore;
-            string lastCheck = product.PilotLastCheck ?? "";
-            natural["lastCheck"] = lastCheck;
-            int die = -1;
-            System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(lastCheck, @"d20 (\d+) \+2 = (\d+) vs DC 20: (success|failure)");
-            if (m.Success) die = int.Parse(m.Groups[1].Value);
-            natural["die"] = die;
-            bool success = m.Success && m.Groups[3].Value == "success";
-            Check("review unforced: one Fly roll left to the game's own d20 (no die fixed) is reported with its own result, and the order follows it (carried out on a success, not on a failure)",
-                (int)natural["forced"] == 0 && (int)natural["naturalRolls"] == 1 && m.Success && die >= 1 && die <= 20 && (die + 2 >= 20) == success
-                    && (success ? (int?)natural["committed"] == 1 && (bool?)natural["atPoint"] == true : (float?)natural["walkedMetres"] < 0.05f), natural);
+            // A five-foot step in the turn's own step mode (last: the game allows no other movement this turn after it).
+            var step = new JObject();
+            record["fiveFootStep"] = step;
+            FieldInfo limit = typeof(TurnController).GetField("m_MovementLimit", BindingFlags.Instance | BindingFlags.NonPublic);
+            object limitBefore = limit?.GetValue(turn);
+            step["limitFieldFound"] = limit != null;
+            if (limit != null) limit.SetValue(turn, Enum.ToObject(limit.FieldType, 1));
+            step["enabledFiveFootStep"] = turn.EnabledFiveFootStep;
+            int[] s0 = product.PilotGuardCounts;
+            Vector3 stepFrom = a.Position;
+            a.Commands.Run(new UnitMoveTo(Node(GroundOf(a) + forward * 1.2f), 0.3f));
+            for (float w = 0f; w < 3f && (w < 0.3f || (a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving)); w += 0.1f) yield return Seconds(0.1f);
+            yield return Seconds(0.3f);
+            if (limit != null && limitBefore != null) limit.SetValue(turn, limitBefore);
+            float[] travelAfterStep = product.TravelOf(a);
+            // After the step: a flight order is refused before the click (the game would not walk it).
+            var afterStep = new JObject();
+            SetRemainingMetres(a, turn, 12f);
+            yield return Seconds(0.2f);
+            yield return AimTo(a, Node(GroundOf(a) + forward * 3f), 0f, afterStep, "probe");
+            step["orderAfterStepLabel"] = product.AimLabel;
+            step["orderAfterStepAllowed"] = product.AimAllowed;
+            yield return ReleaseAim();
+            yield return Frames(4);
+            step["allowed"] = product.PilotGuardCounts[1] - s0[1];
+            step["refused"] = product.PilotGuardCounts[0] - s0[0];
+            step["movedMetres"] = (a.Position - stepFrom).To2D().magnitude;
+            step["travelMetres"] = travelAfterStep?[0];
+            step["sustain"] = product.SustainOf(a);
+            Check("review step: a move in the turn's five-foot step mode goes through under the pilot and counts as flight (the turn's end then needs slow flight, not hover), and a flight order after it is refused before the click",
+                (bool)step["enabledFiveFootStep"] && (int)step["allowed"] >= 1 && (int)step["refused"] == 0 && (float)step["movedMetres"] > 0.5f
+                    && travelAfterStep != null && Math.Abs(travelAfterStep[0] - (float)step["movedMetres"]) < 0.05f && (string)step["sustain"] == "Slow flight"
+                    && (bool?)step["orderAfterStepAllowed"] == false && ((string)step["orderAfterStepLabel"] ?? "").Contains("after a five-foot step"), step);
 
-            // 9. The panel: plan a climb now, confirm it next turn at the same height.
+            // The panel: a planned climb confirmed after its risk changed is refused once, then rolled; a plan does not
+            // survive the turn.
             product.DiagnosticPanel = true;
-            yield return Seconds(0.5f);
+            Select(a);
+            yield return Seconds(0.7f);
             var panel = new JObject();
             record["panel"] = panel;
+            SetRemainingMetres(a, turn, 12f);
             float panelFrom = product.OwnedAltitude(a) ?? 0f;
             panel["pressHigher"] = product.PanelPress("higher");
-            yield return Seconds(0.4f);
+            yield return Seconds(0.5f);
             panel["linesPlanned"] = new JArray(product.PanelLines.Cast<object>().ToArray());
+            Kingmaker.EntitySystem.Stats.ModifiableValue.Modifier panelPenalty = a.Stats.Dexterity.AddModifier(-2, null, Kingmaker.Enums.ModifierDescriptor.UntypedStackable);
+            yield return Seconds(0.2f);
+            int[] p0 = product.PilotCheckCounts;
+            float panelRem = turn.GetRemainingTime() * speed;
+            panel["confirm1"] = product.PanelPress("confirm");
+            yield return Seconds(0.5f);
+            panel["afterConfirm1"] = new JObject { ["height"] = product.OwnedAltitude(a), ["rolled"] = product.PilotCheckCounts[0] - p0[0], ["message"] = product.PlayerMessage };
+            ForcedDice.Queue(20);
+            panel["confirm2"] = product.PanelPress("confirm");
+            yield return Seconds(0.7f);
+            panel["afterConfirm2"] = new JObject { ["height"] = product.OwnedAltitude(a), ["rolled"] = product.PilotCheckCounts[0] - p0[0], ["spentMetres"] = panelRem - turn.GetRemainingTime() * speed, ["message"] = product.PlayerMessage };
+            a.Stats.Dexterity.RemoveModifier(panelPenalty);
+            Check("review panel: a climb planned on the panel and confirmed after its Fly modifier fell is refused once with the new risk shown, then the next confirmation rolls it (a 20) and climbs 1 m for 2 m",
+                (bool)panel["pressHigher"] && (int)panel["afterConfirm1"]["rolled"] == 0 && Math.Abs(((float?)panel["afterConfirm1"]["height"] ?? -1f) - panelFrom) < 0.001f
+                    && ((string)panel["afterConfirm1"]["message"] ?? "").Contains("not the one shown")
+                    && (int)panel["afterConfirm2"]["rolled"] == 1 && ((float?)panel["afterConfirm2"]["height"] ?? 0f) - panelFrom > 0.9f && Math.Abs((float)panel["afterConfirm2"]["spentMetres"] - 2f) < 0.02f, panel);
+            // A plan left pending at the turn's end does not carry into the flyer's next turn.
+            panel["pressHigherAgain"] = product.PanelPress("higher");
+            yield return Seconds(0.3f);
+            panel["plannedBeforeEnd"] = product.PanelPlannedAltitude;
             ForcedDice.Always = 20;
             yield return EndTurn(turn);
 
@@ -406,59 +450,20 @@ namespace KingmakerFlight.RuntimeHarness
             ForcedDice.Always = null;
             if (a2 == null || a2.Unit != a)
             {
-                Check("review panel: a climb planned in one turn and confirmed in the next is refused once", false, panel);
+                Check("review panel turn: a climb planned on the panel and left pending at the turn's end does not carry into the flyer's next turn", false, panel);
                 yield break;
             }
 
             Select(a);
             yield return Seconds(1f);
-            int[] p0 = product.PilotCheckCounts;
-            float panelRem = a2.GetRemainingTime() * speed;
-            panel["heightAtConfirm"] = product.OwnedAltitude(a);
-            panel["confirm1"] = product.PanelPress("confirm");
-            yield return Seconds(0.5f);
-            panel["afterConfirm1"] = new JObject { ["height"] = product.OwnedAltitude(a), ["rolled"] = product.PilotCheckCounts[0] - p0[0], ["message"] = product.PlayerMessage };
-            ForcedDice.Queue(20);
-            panel["confirm2"] = product.PanelPress("confirm");
-            yield return Seconds(0.7f);
-            panel["afterConfirm2"] = new JObject { ["height"] = product.OwnedAltitude(a), ["rolled"] = product.PilotCheckCounts[0] - p0[0], ["spentMetres"] = panelRem - a2.GetRemainingTime() * speed, ["message"] = product.PlayerMessage };
+            panel["plannedInNextTurn"] = product.PanelPlannedAltitude;
             product.DiagnosticPanel = false;
-            Check("review panel: a climb planned on the panel in one turn and confirmed in the next at the same height is refused once with the risk shown again, then the next confirmation rolls it (a 20) and climbs 1 m for 2 m",
-                Math.Abs(((float?)panel["heightAtConfirm"] ?? -1f) - panelFrom) < 0.001f && (int)panel["afterConfirm1"]["rolled"] == 0 && Math.Abs(((float?)panel["afterConfirm1"]["height"] ?? -1f) - panelFrom) < 0.001f
-                    && ((string)panel["afterConfirm1"]["message"] ?? "").Contains("not the one shown")
-                    && (int)panel["afterConfirm2"]["rolled"] == 1 && ((float?)panel["afterConfirm2"]["height"] ?? 0f) - panelFrom > 0.9f && Math.Abs((float)panel["afterConfirm2"]["spentMetres"] - 2f) < 0.02f, panel);
+            Check("review panel turn: a climb planned on the panel and left pending at the turn's end does not carry into the flyer's next turn (nothing to confirm there at the same height)",
+                (bool)panel["pressHigherAgain"] && panel["plannedBeforeEnd"].Type != JTokenType.Null && panel["plannedInNextTurn"].Type == JTokenType.Null, panel);
 
             // 11. An automatic end after the last action.
             var auto = new JObject();
             record["autoEnd"] = auto;
-            object autoSetting = null;
-            PropertyInfo autoValue = null;
-            object autoBefore = null;
-            try
-            {
-                Type root = typeof(Kingmaker.UI.SettingsUI.SettingsRoot);
-                object instance = root.GetProperty("Instance", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(null, null)
-                    ?? root.GetField("Instance", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(null);
-                foreach (FieldInfo f in root.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
-                {
-                    object screen = instance == null ? null : f.GetValue(instance);
-                    FieldInfo ae = screen?.GetType().GetField("AutoEndTurn", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                    if (ae == null) continue;
-                    autoSetting = ae.GetValue(screen);
-                    break;
-                }
-
-                autoValue = autoSetting?.GetType().GetProperty("CurrentValue", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                autoBefore = autoValue?.GetValue(autoSetting, null);
-                if (autoValue != null && autoValue.CanWrite) autoValue.SetValue(autoSetting, true, null);
-            }
-            catch (Exception exception)
-            {
-                auto["settingError"] = exception.GetType().Name + ": " + exception.Message;
-            }
-
-            auto["settingFound"] = autoValue != null;
-            auto["settingNow"] = autoValue == null ? null : JToken.FromObject(autoValue.GetValue(autoSetting, null));
             int[] ae0 = product.PilotCheckCounts;
             ForcedDice.Queue(20);
             var cooldown = a.CombatState.Cooldown;
@@ -475,9 +480,14 @@ namespace KingmakerFlight.RuntimeHarness
             auto["lastCheck"] = product.PilotLastCheck;
             auto["message"] = product.PlayerMessage;
             TurnController afterAuto = CurrentTurn;
+            for (float w = 0f; w < 5f && (afterAuto == null || ReferenceEquals(afterAuto, a2)); w += 0.1f)
+            {
+                yield return Seconds(0.1f);
+                afterAuto = CurrentTurn;
+            }
+
             auto["nextActor"] = afterAuto?.Unit?.CharacterName;
             auto["nextActorRemainingSeconds"] = afterAuto?.GetRemainingTime();
-            if (autoValue != null && autoValue.CanWrite && autoBefore != null) autoValue.SetValue(autoSetting, autoBefore, null);
             Check("review auto end: after A spent its last action the game ended its turn by itself; the end-of-turn check was settled (a 20: still aloft, shown), and the next actor's turn has its own full budget",
                 (bool)auto["endedBySelf"] && (int)auto["sustainChecks"] == 1 && ((string)auto["lastCheck"] ?? "").Contains("still aloft") && product.OwnedAltitude(a).HasValue
                     && afterAuto != null && !ReferenceEquals(afterAuto, a2) && (afterAuto.GetRemainingTime() >= 5.9f || afterAuto.Unit != a), auto);

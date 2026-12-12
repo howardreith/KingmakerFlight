@@ -1281,6 +1281,9 @@ namespace KingmakerFlight.Native
                 : !state.VerticalOnly && state.Route != null && (state.Unit.Position - state.RouteFrom).To2D().magnitude > 0.1f ? "the character has moved since the route was found; aim again"
                 : null;
             ManeuverCost pilot = PilotCost(state, from, mode, ownTurn);
+            // After a five-foot step the game allows no other movement this turn: under the pilot a horizontal order is
+            // refused before the click, so no turn charge is spent on a walk the game will not make (owner review of S07).
+            if (other == null && pilot != null && !state.VerticalOnly) other = FlightPilot.StepRefusal(state.Unit);
             return AimPlan.Quote(from, state.Target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other, pilot,
                 pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null);
         }

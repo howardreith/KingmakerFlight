@@ -425,6 +425,15 @@ namespace KingmakerFlight.Native
             }
         }
 
+        /// <summary>Why a horizontal flight order cannot be made after this turn's five-foot step, or null.</summary>
+        internal static string StepRefusal(UnitEntityData unit)
+        {
+            TurnController turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+            if (unit == null || turn?.Unit != unit) return null;
+            return turn.MetersMovedByFiveFootStep > 0.001f || turn.TimeMovedByFiveFootStep > 0.001f
+                ? "after a five-foot step this turn the character cannot move further (height can still change)" : null;
+        }
+
         /// <summary>Why the game's own move is not made: with the mouse, fly with Ctrl; on a controller, the pilot supports height and landing only.</summary>
         internal static string NativeMoveRefusal() => Game.Instance != null && Game.Instance.IsControllerGamepad
             ? "with the maneuverability pilot on, a controller can change height and land; horizontal flight is ordered with the mouse (Ctrl and click), where each order is priced and checked. Nothing was moved or spent"
