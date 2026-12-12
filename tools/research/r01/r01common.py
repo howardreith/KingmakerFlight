@@ -131,7 +131,23 @@ def floor_source(row, columns):
     return "possible-nav" if row[3] == row[2] else "mask"
 
 
-def part_classes(area_record, grid_doc):
+def class_witnesses(run):
+    """Two further records of each part's indoor class, written independently of the survey files: the inventory's
+    blueprint parts (isIndoor by part name) and, in runs that write one, the survey manifest's per-area parts. In S, S'
+    and S'' all 21 part entries agree with the survey files and runtime records."""
+    inventory = {}
+    for a in load_json(os.path.join(run, "r01-inventory.json")).get("areas") or []:
+        for prt in a.get("parts") or []:
+            inventory.setdefault(prt.get("name"), set()).add(prt.get("isIndoor"))
+    path = os.path.join(run, "r01-survey-manifest.json")
+    manifest = None
+    if os.path.exists(path):
+        manifest = {x.get("area"): {l.get("part"): l.get("indoor") for l in x.get("localMapAreas") or []}
+                    for x in load_json(path).get("areas") or []}
+    return inventory, manifest
+
+
+def part_classes(area_record, grid_doc, witnesses=None):
     """Each local-map part's indoor class, as the survey file records it, checked against the runtime area record: the two
     lists must agree, every part a grid row names must be listed, and each class must be true or false. Raises ValueError
     (a dropped or altered class would silently move cells between the indoor and outdoor denominators)."""
@@ -151,6 +167,13 @@ def part_classes(area_record, grid_doc):
         raise ValueError("indoor classes differ between the survey file and the runtime record")
     if _bounds(area_record) != _bounds(grid_doc):
         raise ValueError("local-map part bounds differ between the survey file and the runtime record")
+    if witnesses is not None:
+        inventory, manifest = witnesses
+        wrong = [part for part, indoor in listed.items() if inventory.get(part) != {indoor}]
+        if manifest is not None and manifest.get(grid_doc.get("area")) != listed:
+            wrong.append("manifest")
+        if wrong:
+            raise ValueError("indoor classes disagree with the inventory or survey manifest: %s" % wrong)
     unlisted = sorted({str(r[4]) for r in grid_doc.get("grid") or [] if r[4] is not None and r[4] not in listed})
     if unlisted:
         raise ValueError("grid parts with no listed class: %s" % unlisted)

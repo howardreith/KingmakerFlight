@@ -21,13 +21,14 @@ from collections import Counter, defaultdict
 
 sys.dont_write_bytecode = True  # keep the repository free of __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with -I: the shared module sits beside this script
-from r01common import classify_name, fail_if, grid_floor_sources, part_classes, load_json, survey_areas  # noqa: E402
+from r01common import classify_name, fail_if, grid_floor_sources, class_witnesses, part_classes, load_json, survey_areas  # noqa: E402
 
 BAND = 12.0
 
 
 def main(run, out_dir):
     areas, problems = survey_areas(run)
+    witnesses = class_witnesses(run)
     names_seen = set()
     summary, rates, classes = {}, [], []
     tot_rates, tot_classes = Counter(), Counter()
@@ -53,7 +54,7 @@ def main(run, out_dir):
             continue
         recorded_source = "floorSource" in d.get("gridColumns", "").split(",")
         try:
-            indoor = part_classes(a, d)
+            indoor = part_classes(a, d, witnesses)
         except ValueError as e:
             problems.append("%s: %s" % (area, e))
             continue

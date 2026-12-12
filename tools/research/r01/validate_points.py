@@ -112,6 +112,18 @@ def render_problems(label, key, r, floor):
     return []
 
 
+def in_band(p, lo, hi):
+    """The harness lists an object over a point only when its box overlaps the body column there: within 0.4 m of the
+    point horizontally, reaching above floor + 0.3 m and starting below floor + 12 m (CeilingResearch.DormantInColumn;
+    true of all 181 boxed entries in P'')."""
+    xyz, floor = p.get("xyz"), p.get("floorY")
+    if not (isinstance(xyz, list) and len(xyz) == 3 and all(num(v) for v in xyz)) or not num(floor):
+        return False
+    x, z, tol = xyz[0], xyz[2], 0.001
+    return (x + 0.4 + tol >= lo[0] and x - 0.4 - tol <= hi[0] and z + 0.4 + tol >= lo[2] and z - 0.4 - tol <= hi[2]
+            and hi[1] >= floor + 0.3 - tol and lo[1] <= floor + 12 + tol)
+
+
 def signature_entry(s):
     """A scene-signature entry 'path|kind|[min x,y,z]|[max x,y,z]' as (path, kind, min, max); None if malformed."""
     import json
@@ -233,6 +245,8 @@ def point_problems(p, v3=False):
                     out.append("%s: dormant entry %s lacks its box" % (p["id"], o["path"]))
                 elif abs(o["worldY"][0] - lo[1]) > 0.002 or abs(o["worldY"][1] - hi[1]) > 0.002:
                     out.append("%s: dormant entry %s has worldY %s against its box %s..%s" % (p["id"], o["path"], o["worldY"], lo[1], hi[1]))
+                elif not in_band(p, lo, hi):
+                    out.append("%s: dormant entry %s lies outside the column it is listed for (box %s..%s)" % (p["id"], o["path"], lo, hi))
             if isinstance(dc.get("sceneSignature"), list):
                 out += column_signature_problems(p["id"], dc)
     if v3:
@@ -288,6 +302,12 @@ def validate(run):
     # A run that recorded the dormant column for any point must have it for every point (P has none; P' has all).
     with_dormant = any("dormantColumn" in p for p in data if not p.get("route"))
 
+    # The runtime record carries its own copy of every point (true of P, P' and P''): the file must be that copy.
+    if "points" in r01 and r01["points"] != data:
+        differ = sorted({q.get("id") for q in data} ^ {q.get("id") for q in r01["points"]}
+                        | {q["id"] for q in data if isinstance(q, dict) and q.get("id") in {x.get("id") for x in r01["points"]}
+                           and q != next(x for x in r01["points"] if x.get("id") == q["id"])})
+        problems.append("r01-points.json differs from the runtime record's points: %s" % differ[:6])
     missing = [i for i in points + routes if i not in by_id]
     if missing:
         problems.append("missing planned measurements: %s" % missing)
@@ -355,7 +375,9 @@ def validate(run):
             if not ok:
                 problems.append("control: " + name)
         dormant = ctrl.get("dormant")
-        if dormant is None:
+        if dormant is None and (v3 or with_dormant):
+            problems.append("dormant-geometry controls absent from a run that measures dormant geometry")
+        elif dormant is None:
             notes.append("dormant-geometry controls: NOT MEASURED in this run (made before the correction)")
         else:
             # Checked in detail, not by the run's own passed flag.
@@ -505,11 +527,25 @@ def validate(run):
     if changed:
         stills_problems.append("stills differ from the files the harness hashed: %s" % changed[:6])
     unhashed = [n for n in expected if n not in hashed]
-    if unhashed and (v3 or not hashed):
+    written = [c for c in result.get("checks", []) if c.get("name") == "r01: every still written"]
+    # Only a run without the waiting still check (P) can have stills written after the hashing, and then only its last
+    # shots: the unhashed stills must be the end of the timeline's screenshot order.
+    shots = []
+    if os.path.exists(os.path.join(run, "timeline.jsonl")):
+        import json
+        with open(os.path.join(run, "timeline.jsonl"), encoding="utf-8-sig") as f:
+            for line in f:
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if e.get("kind") == "screenshot":
+                    shots.append(e.get("name"))
+    late = not written and not v3 and bool(hashed) and bool(unhashed) and set(shots[-len(unhashed):]) == set(unhashed)
+    if unhashed and not late:
         stills_problems.append("stills the harness did not hash: %s" % unhashed[:6])
     elif unhashed:
-        stills_notes.append("stills written after the harness hashed the folder (not checkable against its record): %s" % unhashed)
-    written = [c for c in result.get("checks", []) if c.get("name") == "r01: every still written"]
+        stills_notes.append("stills written after the harness hashed the folder (its last shots; not checkable against its record): %s" % unhashed)
     if written:
         wd = written[0].get("data") or {}
         lost = wd.get("missingOrCorrupt", wd.get("missing"))
@@ -526,6 +562,8 @@ def validate(run):
     vis = [c for c in result.get("checks", []) if c.get("name") in STILL_CHECKS]
     if v3:
         vis = [c for c in vis if c["name"] == "r01: game-camera stills usable"]   # the legacy record does not stand in
+        if vis and vis[0].get("passed") is not (len(dark) <= MAX_DARK_SHARE * len(ids)):
+            stills_problems.append("the harness's own stills verdict (passed %s) disagrees with the pixels" % vis[0].get("passed"))
     if vis:
         # The harness measured the frame it rendered; the file must show the same darkness.
         data_v = vis[0].get("data") or {}

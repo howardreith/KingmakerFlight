@@ -27,7 +27,7 @@ from collections import Counter, defaultdict
 
 sys.dont_write_bytecode = True  # keep the repository free of __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with -I: the shared module sits beside this script
-from r01common import check_passed, fail_if, grid_floor_sources, part_classes, load_json, r01_record, survey_areas  # noqa: E402
+from r01common import check_passed, fail_if, grid_floor_sources, class_witnesses, part_classes, load_json, r01_record, survey_areas  # noqa: E402
 
 RADIUS = 0.4
 LOW, BAND = 0.5, 12.0
@@ -152,6 +152,7 @@ def reconcile(area, a, d, g):
 def main(run, out_dir):
     result, r01 = r01_record(run)
     areas, problems = survey_areas(run)
+    witnesses = class_witnesses(run)
     problems += control_problems(result, r01)
     objects_lines, coverage_lines = [], []
     coverage_lines.append("area | part | indoor | cells | under a lighting-setup box (sample within 0.4 m / centre inside) | under a flat plane | under a flat or ceiling-named candidate"
@@ -196,7 +197,7 @@ def main(run, out_dir):
         is_flat = {id(o): o["worldMax"][1] - o["worldMin"][1] < 0.05 for o in cands}   # flat: the box's own thickness
         is_named = {id(o): bool(CEILING_NAMED_RE.search(o["path"])) for o in cands}
         try:
-            indoor = part_classes(a, g)
+            indoor = part_classes(a, g, witnesses)
         except ValueError as e:
             problems.append("%s: %s" % (area, e))
             continue

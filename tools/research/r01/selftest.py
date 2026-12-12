@@ -66,8 +66,15 @@ def main(points_run, survey_run):
     os.environ["R01_PIXEL_CACHE"] = pixel_cache
     results = []
 
-    def points(name, mutate, expect):
-        tmp = staged(points_run, mutate, ["r01-points.json", "runtime-result.json"])
+    def points(name, mutate, expect, sync=True):
+        """A damaged copy of the points run. The runtime record carries its own copy of the points; unless the case is
+        about that copy (sync=False), it is kept equal to the edited file so the case is refused for its own reason."""
+        def m(d, tmp):
+            mutate(d, tmp)
+            rec = r01(d["runtime-result.json"])
+            if sync and "points" in rec:
+                rec["points"] = d["r01-points.json"]
+        tmp = staged(points_run, m, ["r01-points.json", "runtime-result.json"])
         try:
             code = run("validate_points.py", [tmp])
         finally:
@@ -284,13 +291,14 @@ def main(points_run, survey_run):
 
     def signature(p):
         """Annotate a legacy column as the harness would (unitAttached by the path hints; P' records no box, so a
-        degenerate one is built from worldY) and return its scene signature."""
+        degenerate one is built from worldY on the column) and return its scene signature."""
         hints = ("[cross-area objects]", "[dynamic objects]", "ClothCollider", "Ragdoll", "UMA_")
         out = []
         for o in (p.get("dormantColumn") or {}).get("inBand") or []:
             o["unitAttached"] = any(h in o["path"] for h in hints) or o["kind"] == "SkinnedMeshRenderer" or o["layer"].split(":")[0] in ("9", "16", "17")
             if "worldMin" not in o:
-                o["worldMin"], o["worldMax"] = [0.0, o["worldY"][0], 0.0], [0.0, o["worldY"][1], 0.0]
+                x, z = p["xyz"][0], p["xyz"][2]   # a vertical segment in the column, inside the harness's inclusion bounds
+                o["worldMin"], o["worldMax"] = [x, o["worldY"][0], z], [x, o["worldY"][1], z]
             if o["unitAttached"]:
                 continue
             out.append("%s|%s|%s|%s" % (o["path"], o["kind"], json.dumps(o["worldMin"]), json.dumps(o["worldMax"])))
@@ -380,6 +388,46 @@ def main(points_run, survey_run):
             for row in v["grid"]:
                 if row[4] in ("OTP_FirstFloor", "OTP_SecondFloor"):
                     row[4] = "OlegsTradingPost"
+        edit_json(tmp, "r01-survey-OlegsTradingPost.json", change)
+
+    def copy_tv4_render_to_tv3(d, _):
+        # TV4's genuine render readings given to TV3 (same floor) in the points file only.
+        pts = {q["id"]: q for q in d["r01-points.json"]}
+        for k in ("renderUp", "renderDown"):
+            pts["TV3"][k] = json.loads(json.dumps(pts["TV4"][k]))
+
+    def move_unit_box_with_height(d, _):
+        p = next(q for q in r01(d["runtime-result.json"])["reload"]["points"] if q["id"] == "TR1-reload")
+        o = next(o for o in p["dormantColumn"]["inBand"] if o.get("unitAttached"))
+        o["worldY"] = [y + 1000 for y in o["worldY"]]
+        o["worldMin"][1] += 1000
+        o["worldMax"][1] += 1000
+
+    def swap_tv1_unhashed(d, tmp):
+        names = ("r01-TV1-up.png", "r01-TV1-level.png")
+        d["runtime-result.json"]["stills"] = [s for s in d["runtime-result.json"]["stills"] if s["name"] not in names]
+        up, level = (open(os.path.join(tmp, n), "rb").read() for n in names)
+        replace_still(tmp, names[0], level)
+        replace_still(tmp, names[1], up)
+
+    def drop_dormant_controls(d, _):
+        del next(q for q in d["r01-points.json"] if q["id"] == "CTRL-synthetic")["dormant"]
+
+    def stills_verdict_failed(d, _):
+        for c in d["runtime-result.json"]["checks"]:
+            if c["name"] == "r01: game-camera stills usable":
+                c["passed"] = False
+
+    def otp_class_flipped_both(d, tmp):
+        rec = next(a for a in r01(d["runtime-result.json"])["surveyed"] if a["area"] == "OlegsTradingPost")
+        for l in rec["localMapAreas"]:
+            if l["part"] == "OTP_SecondFloor":
+                l["indoor"] = False
+
+        def change(v):
+            for l in v["localMapAreas"]:
+                if l["part"] == "OTP_SecondFloor":
+                    l["indoor"] = False
         edit_json(tmp, "r01-survey-OlegsTradingPost.json", change)
 
     def drop_usable_record(d, _):
@@ -548,6 +596,11 @@ def main(points_run, survey_run):
     points("points: the control box's render-up distance removed, its height kept", control_render_distance_dropped, 1)
     points("points: every up and level still swapped", swap_up_level, 1)
     points("points: the every-still-written record kept by name only", written_record_name_only, 1)
+    points("points: TV4's render readings copied into TV3 in the points file", copy_tv4_render_to_tv3, 1, sync=False)
+    points("points (full capture): a unit-attached reload entry moved 1,000 m with its box", full(move_unit_box_with_height), 1)
+    points("points: TV1's up and level stills swapped, their hash entries removed", swap_tv1_unhashed, 1)
+    points("points: the dormant-control record removed", drop_dormant_controls, 1)
+    points("points (full capture): the harness's own stills verdict set to failed", full(stills_verdict_failed), 1)
     survey("survey tables: unmodified", "survey_tables.py", lambda d, t: None, 0)
     survey("survey tables: one area dropped from record and files", "survey_tables.py", drop_area, 1)
     survey("dormant tables: unmodified", "dormant_tables.py", lambda d, t: None, 0)
@@ -571,6 +624,8 @@ def main(points_run, survey_run):
     survey("survey tables: Oleg's runtime parts removed, upper floor made outdoor in the file", "survey_tables.py", otp_parts_dropped_class_flipped, 1)
     survey("dormant tables: Oleg's runtime parts removed, upper floor made outdoor in the file", "dormant_tables.py", otp_parts_dropped_class_flipped, 1)
     survey("survey tables: x and navY swapped in Oleg's header, both floors relabelled outdoor", "survey_tables.py", header_swapped_otp_relabelled, 1)
+    survey("survey tables: Oleg's upper floor made outdoor in the survey file and runtime record", "survey_tables.py", otp_class_flipped_both, 1)
+    survey("dormant tables: Oleg's upper floor made outdoor in the survey file and runtime record", "dormant_tables.py", otp_class_flipped_both, 1)
     survey("dormant tables: x and navY swapped in Oleg's header, both floors relabelled outdoor", "dormant_tables.py", header_swapped_otp_relabelled, 1)
     survey("survey tables (floor source recorded): unmodified", "survey_tables.py", with_floor_source(), 0)
     survey("survey tables (floor source recorded): count disagrees with the rows", "survey_tables.py", with_floor_source("count"), 1)

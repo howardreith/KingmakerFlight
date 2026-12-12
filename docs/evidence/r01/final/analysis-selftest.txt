@@ -86,6 +86,16 @@ PASS points: every up and level still swapped (result 1, expected 1)
       refused: - stills differ from the files the harness hashed: ['r01-TR1-up.png', 'r01-TR1-level.png', 'r01-TR2-up.png', 'r01-TR2-level.png', 'r01-TR3-up.png', 'r01-TR3-level.png']
 PASS points: the every-still-written record kept by name only (result 1, expected 1)
       refused: - harness still record incomplete or failed: passed True, expected None of 99, missing None
+PASS points: TV4's render readings copied into TV3 in the points file (result 1, expected 1)
+      refused: - r01-points.json differs from the runtime record's points: ['TV3']
+PASS points (full capture): a unit-attached reload entry moved 1,000 m with its box (result 1, expected 1)
+      refused: - repeat TR1-reload: dormant entry [dynamic objects]/CapitalCommoner_Mercenary_Male(Clone)/NpcMark(Clone)/Attack lies outside the column it is listed for (box [18.7544, 1000.4084, 0.9052]..[20.5859, 1002.4084, 2.7367]) / - reload: this comparison says not reproduced, the harness's own reload verdict says reproduced
+PASS points: TV1's up and level stills swapped, their hash entries removed (result 1, expected 1)
+      refused: - stills the harness did not hash: ['r01-TV1-up.png', 'r01-TV1-level.png']
+PASS points: the dormant-control record removed (result 1, expected 1)
+      refused: - dormant-geometry controls absent from a run that measures dormant geometry
+PASS points (full capture): the harness's own stills verdict set to failed (result 1, expected 1)
+      refused: - the harness's own stills verdict (passed False) disagrees with the pixels
 PASS survey tables: unmodified (result 0, expected 0)
 PASS survey tables: one area dropped from record and files (result 1, expected 1)
       refused: - VordakaiTombLevel2: expected once, recorded 0 times
@@ -128,6 +138,10 @@ PASS dormant tables: Oleg's runtime parts removed, upper floor made outdoor in t
       refused: - OlegsTradingPost: runtime area record without its local-map parts
 PASS survey tables: x and navY swapped in Oleg's header, both floors relabelled outdoor (result 1, expected 1)
       refused: - OlegsTradingPost: unknown grid column layout: navY,z,x,floorY,part,probeA,probeB,probeBName,downFirstAboveY,downFirstName,insideCount,columnClearTo,columnBlockName,stackedUpFacing,dormantInBand,dormantLowestName,floorSource / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
+PASS survey tables: Oleg's upper floor made outdoor in the survey file and runtime record (result 1, expected 1)
+      refused: - OlegsTradingPost: indoor classes disagree with the inventory or survey manifest: ['OTP_SecondFloor', 'manifest'] / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
+PASS dormant tables: Oleg's upper floor made outdoor in the survey file and runtime record (result 1, expected 1)
+      refused: - OlegsTradingPost: indoor classes disagree with the inventory or survey manifest: ['OTP_SecondFloor', 'manifest']
 PASS dormant tables: x and navY swapped in Oleg's header, both floors relabelled outdoor (result 1, expected 1)
       refused: - OlegsTradingPost: unknown grid column layout: navY,z,x,floorY,part,probeA,probeB,probeBName,downFirstAboveY,downFirstName,insideCount,columnClearTo,columnBlockName,stackedUpFacing,dormantInBand,dormantLowestName,floorSource
 PASS survey tables (floor source recorded): unmodified (result 0, expected 0)
@@ -146,4 +160,4 @@ PASS survey tables (floor source recorded): file and rows say none, runtime reco
       refused: - OldSycamoreDungeon_FirstLevel: navmesh-fallback rows 0, survey file says 0, runtime record says 6 / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 13756, 'rates cells': 13756, 'classes cells': 13756}
 PASS dormant tables (floor source recorded): file and rows say none, runtime record keeps its count (result 1, expected 1)
       refused: - OldSycamoreDungeon_FirstLevel: navmesh-fallback rows 0, survey file says 0, runtime record says 6
-RESULT total=77 passed=77 failed=0 (71 damaged runs refused, 6 unmodified baselines)
+RESULT total=84 passed=84 failed=0 (78 damaged runs refused, 6 unmodified baselines)
