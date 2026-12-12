@@ -301,7 +301,12 @@ the game's turn-based combat, on the flyer's own turn:
   carried out, nothing is spent, and that maneuver cannot be tried again this turn.
 - Page Up from the air is a vertical climb, which needs a Fly check: the first press shows the check and changes nothing;
   press again within 5 s to roll it. Page Down needs no check.
-- A normal click-to-move while airborne is stopped: fly with Ctrl and the mouse, where each order is priced and checked.
+- A normal click-to-move while airborne is refused before the character moves (nothing is spent): fly with Ctrl and the
+  mouse, where each order is priced and checked. A five-foot step (Shift) still works, and after it no other movement is
+  possible this turn, as in the game. On a controller the pilot supports height and landing; horizontal flight under the
+  pilot needs the mouse (land with the controller to move on foot).
+- The readout shows the acting flyer's end-of-turn risk at all times, for example "Valerie · Hover · DC 15 · 40% to stay
+  up · failure lands here", and the Ctrl label shows what the turn's end would need after the order.
 - At the end of the flyer's turn, a flyer that did not move must make a hover check (DC 15), and one that flew half a move
   or less a slow-flight check (DC 10). On a failure it lands safely.
 
