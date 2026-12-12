@@ -264,6 +264,9 @@ namespace KingmakerFlight.Core
         /// </summary>
         public const float OppositeCornerDegrees = 60f;
 
+        /// <summary>A shallow jog (a bend at most) is exempt only when it returns to within this of its course.</summary>
+        public const float JogReturnDegrees = 5f;
+
         /// <summary>Pieces shorter than this are ignored when measuring headings (zero-length or duplicate points).</summary>
         public const float ZeroLengthMetres = 0.01f;
 
@@ -279,7 +282,7 @@ namespace KingmakerFlight.Core
             degrees = Math.Min(180f, Math.Abs(degrees));
             if (degrees < MinimumBendDegrees) return null;
             // Exactly 45 degrees is a bend; a hundredth of a degree of measuring noise does not make it sharp.
-            return degrees >= ReversalFromDegrees ? BendKind.Reversal : degrees > SharpOverDegrees + 0.01f ? BendKind.Sharp : BendKind.Bend;
+            return degrees >= ReversalFromDegrees ? BendKind.Reversal : degrees > SharpOverDegrees + 0.0005f ? BendKind.Sharp : BendKind.Bend;
         }
 
         /// <summary>
@@ -380,7 +383,7 @@ namespace KingmakerFlight.Core
                 }
 
                 BendKind? kind = Classify(runningPeak);
-                if (kind == BendKind.Bend && !Classify(sum).HasValue) kind = null;
+                if (kind == BendKind.Bend && Math.Abs(sum) <= JogReturnDegrees) kind = null;
                 int? fullDc = kind.HasValue ? FullDc(kind.Value) : null;
                 int? dc = fullDc.HasValue && (!covered.HasValue || fullDc.Value > covered.Value) ? fullDc : null;
                 // Charged as the turns are reached (owner review of S07): at each turn, the increase of the bend's fee for
@@ -448,7 +451,7 @@ namespace KingmakerFlight.Core
         {
             // The highest class its turning reached (a shallow jog back to the course excepted).
             BendKind? made = Classify(prior.MaxDegrees);
-            if (made == BendKind.Bend && !Classify(prior.SignedDegrees).HasValue) made = null;
+            if (made == BendKind.Bend && Math.Abs(prior.SignedDegrees) <= JogReturnDegrees) made = null;
             if (!made.HasValue) return prior;
             float due = Math.Max(0f, FullFeeMetres(made.Value) - prior.FeePaidMetres);
             int? dc = FullDc(made.Value);

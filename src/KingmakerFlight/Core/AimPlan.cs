@@ -593,7 +593,7 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>How much of an excess the walk's own movement time must explain, at most, to be forgiven (5 mm of arithmetic).</summary>
-        public const float ExplainToleranceMetres = 0.005f;
+        public const float ExplainToleranceMetres = 0.002f;
 
         /// <summary>Flight charged this much movement for the order outside the walk (a turn charge).</summary>
         public void RecordFlightCharge(float metres)

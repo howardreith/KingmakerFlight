@@ -222,5 +222,14 @@ namespace KingmakerFlight.Tests
             debit.RecordWalkTime(2.98f / speed); // the walk itself came 2 cm short
             Assert.Equal(OrderSettlement.Unexplained, debit.Settle((5f - 2.98f - 0.08f) / speed, speed).Outcome, "8 cm spent on something else is not forgiven");
         }
+
+        public static void AnIncompleteShallowJogIsABend()
+        {
+            var route = new List<RoutePoint> { P(0, 0), P(0, 3) };
+            route.Add(new RoutePoint(route[1].X + Dir(45, 1.3f).X, 0f, route[1].Z + Dir(45, 1.3f).Z));
+            route.Add(new RoutePoint(route[2].X + Dir(15, 3).X, 0f, route[2].Z + Dir(15, 3).Z));
+            ManeuverCost cost = ManeuverCost.Of(AimRoute.Length(route), 2f, 2f, PilotRules.Plan(route, null, null, null, 0f));
+            Assert.Near(1.524f, cost.TurnFeeMetres, "+45 then -30 ends 15 degrees off: a bend, 5 ft");
+        }
     }
 }
