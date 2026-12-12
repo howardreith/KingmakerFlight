@@ -100,22 +100,48 @@ namespace KingmakerFlight.Core
         public int? DcCovered { get; }
     }
 
+    /// <summary>The bend history once the flyer has reached one turn of a route (owner review of S07: history follows reached turns).</summary>
+    public struct ReachedTurn
+    {
+        public ReachedTurn(int vertex, PriorBend state)
+        {
+            Vertex = vertex;
+            State = state;
+        }
+
+        /// <summary>The route point of the turn (0: the start, against the incoming heading).</summary>
+        public int Vertex { get; }
+
+        /// <summary>The bend as it stands once this turn is made: the next order continues it within 5 ft of here.</summary>
+        public PriorBend State { get; }
+    }
+
     /// <summary>The bends of one route and the bend it ends in (for the next order this turn).</summary>
     public sealed class BendPlan
     {
-        public BendPlan(IList<RouteBend> bends, PriorBend tail, float tailMetresToEnd)
+        public BendPlan(IList<RouteBend> bends, PriorBend tail, float tailMetresToEnd, IList<ReachedTurn> reached = null)
         {
             Bends = new ReadOnlyCollection<RouteBend>(bends ?? new List<RouteBend>());
             Tail = tail;
             TailMetresToEnd = tailMetresToEnd;
+            Reached = new ReadOnlyCollection<ReachedTurn>(reached ?? new List<ReachedTurn>());
         }
+
+        /// <summary>
+        /// Each meaningful turn of the route with the bend history once it is reached, in route order. The native side
+        /// records these as the flyer reaches each turn; an order stopped before a turn leaves the history as it was.
+        /// </summary>
+        public ReadOnlyCollection<ReachedTurn> Reached { get; }
 
         public ReadOnlyCollection<RouteBend> Bends { get; }
 
         /// <summary>The turning the route ends in, if its last turn is within 5 ft of the route's end; otherwise null.</summary>
         public PriorBend Tail { get; }
 
-        /// <summary>The distance from the route's last turn to its end (where the next order would start from it, if this one arrives).</summary>
+        /// <summary>
+        /// The distance from the bend's last turn to the route's end (where the next order would start from it, if this one
+        /// arrives). For a route with no meaningful turn of its own, the earlier distance plus this route's length.
+        /// </summary>
         public float TailMetresToEnd { get; }
     }
 
@@ -187,6 +213,19 @@ namespace KingmakerFlight.Core
         /// <summary>From this a bend is a reversal (180 degrees within the measurement tolerance; DC 20).</summary>
         public const float ReversalFromDegrees = 170f;
 
+        /// <summary>
+        /// A change of heading under this is no turn at all (owner review of S07): it neither joins nor restarts a bend, so a
+        /// straight continuation carries the distance since the last real turn on. Headings come from the simplified course
+        /// on both sides (<see cref="FinalHeading"/>), so smoothing never reappears as a turn.
+        /// </summary>
+        public const float NegligibleDegrees = 2f;
+
+        /// <summary>
+        /// A turn at least this sharp is a genuine corner: an opposite turn within 5 ft does not cancel it (**pilot**: two
+        /// such corners are two bends, each charged and checked).
+        /// </summary>
+        public const float OppositeCornerDegrees = 60f;
+
         /// <summary>Pieces shorter than this are ignored when measuring headings (zero-length or duplicate points).</summary>
         public const float ZeroLengthMetres = 0.01f;
 
@@ -229,18 +268,19 @@ namespace KingmakerFlight.Core
         public static BendPlan Plan(IList<RoutePoint> route, float? incomingHeadingX, float? incomingHeadingZ, PriorBend prior, float metresSincePrior)
         {
             var bends = new List<RouteBend>();
-            if (route == null || route.Count < 2) return new BendPlan(bends, null, 0f);
-            List<int> kept = Simplify(route);
-            if (kept.Count < 2) return new BendPlan(bends, null, 0f);
-            var turns = new List<Turn>();
+            var reached = new List<ReachedTurn>();
             bool heading = incomingHeadingX.HasValue && incomingHeadingZ.HasValue
                 && Math.Sqrt(incomingHeadingX.Value * incomingHeadingX.Value + incomingHeadingZ.Value * incomingHeadingZ.Value) > 1e-6;
+            bool priorLive = heading && prior != null && metresSincePrior <= MergeDistanceMetres;
+            if (route == null || route.Count < 2) return new BendPlan(bends, priorLive ? prior : null, metresSincePrior, reached);
+            List<int> kept = Simplify(route);
+            if (kept.Count < 2) return new BendPlan(bends, priorLive ? prior : null, metresSincePrior, reached);
+            var turns = new List<Turn>();
+            if (priorLive) turns.Add(new Turn { Along = -Math.Max(0f, metresSincePrior), Signed = prior.SignedDegrees, Vertex = -1, Prior = true });
             if (heading)
             {
-                if (prior != null && metresSincePrior <= MergeDistanceMetres)
-                    turns.Add(new Turn { Along = -Math.Max(0f, metresSincePrior), Signed = prior.SignedDegrees, Vertex = -1, Prior = true });
                 float signed = SignedDegrees(incomingHeadingX.Value, incomingHeadingZ.Value, route[kept[1]].X - route[kept[0]].X, route[kept[1]].Z - route[kept[0]].Z);
-                turns.Add(new Turn { Along = 0f, Signed = signed, Vertex = kept[0], AtStart = true });
+                if (Math.Abs(signed) >= NegligibleDegrees) turns.Add(new Turn { Along = 0f, Signed = signed, Vertex = kept[0], AtStart = true });
             }
 
             float along = 0f;
@@ -248,61 +288,88 @@ namespace KingmakerFlight.Core
             {
                 RoutePoint a = route[kept[i - 1]], b = route[kept[i]], c = route[kept[i + 1]];
                 along += Horizontal(a, b);
-                turns.Add(new Turn { Along = along, Signed = SignedDegrees(b.X - a.X, b.Z - a.Z, c.X - b.X, c.Z - b.Z), Vertex = kept[i] });
+                float signed = SignedDegrees(b.X - a.X, b.Z - a.Z, c.X - b.X, c.Z - b.Z);
+                if (Math.Abs(signed) >= NegligibleDegrees) turns.Add(new Turn { Along = along, Signed = signed, Vertex = kept[i] });
             }
 
             float total = along + Horizontal(route[kept[kept.Count - 2]], route[kept[kept.Count - 1]]);
+            // No real turn of its own: the earlier bend (if still within 5 ft) carries on, its distance growing.
+            if (turns.All(t => t.Prior))
+            {
+                float carried = metresSincePrior + total;
+                return new BendPlan(bends, priorLive && carried <= MergeDistanceMetres ? prior : null, carried, reached);
+            }
+
             PriorBend tail = null;
             float tailToEnd = 0f;
             int g = 0;
             while (g < turns.Count)
             {
                 int last = g;
-                while (last + 1 < turns.Count && turns[last + 1].Along - turns[last].Along <= MergeDistanceMetres) last++;
+                while (last + 1 < turns.Count && turns[last + 1].Along - turns[last].Along <= MergeDistanceMetres && !OppositeCorners(turns[last], turns[last + 1])) last++;
                 float sum = 0f;
                 for (int k = g; k <= last; k++) sum += turns[k].Signed;
                 bool continues = turns[g].Prior;
                 float paid = continues ? prior.FeePaidMetres : 0f;
                 int? covered = continues ? prior.DcCovered : null;
                 BendKind? kind = Classify(sum);
-                float fee = kind.HasValue ? Math.Max(0f, FullFeeMetres(kind.Value) - paid) : 0f;
                 int? fullDc = kind.HasValue ? FullDc(kind.Value) : null;
                 int? dc = fullDc.HasValue && (!covered.HasValue || fullDc.Value > covered.Value) ? fullDc : null;
-                if (kind.HasValue && (fee > 0.0001f || dc.HasValue))
+                // Charged as the turns are reached (owner review of S07): at each turn, the increase of the bend's fee for
+                // the class its turning has reached so far, never beyond the class of its whole turning (5 ft at the first
+                // turn that makes it a bend, 5 ft more where it becomes a reversal); the bend's check sits at the turn where
+                // its turning first reaches its final class.
+                // The history after each turn is what was turned, paid and required by then.
+                float runningSum = 0f, paidSoFar = paid;
+                int? coveredSoFar = covered;
+                bool dcPlaced = !dc.HasValue;
+                for (int k = g; k <= last; k++)
                 {
-                    // Charged at the turn where the turning (counted from the bend's start, the earlier order's part
-                    // included) first reaches this class: a flyer stopped before that point has not made this bend.
-                    int at = -1;
-                    float running = 0f;
-                    for (int k = g; k <= last; k++)
+                    runningSum += turns[k].Signed;
+                    if (turns[k].Prior) continue;
+                    // Capped at the bend's final class: a jog that turns back to nothing pays nothing on the way.
+                    BendKind? soFar = Classify(runningSum);
+                    if (soFar.HasValue && (!kind.HasValue || soFar.Value > kind.Value)) soFar = kind;
+                    float increase = soFar.HasValue ? Math.Max(0f, FullFeeMetres(soFar.Value) - paidSoFar) : 0f;
+                    bool dcHere = !dcPlaced && soFar.HasValue && kind.HasValue && soFar.Value >= kind.Value;
+                    if (increase > 0.0001f || dcHere)
                     {
-                        running += turns[k].Signed;
-                        if (turns[k].Prior) continue;
-                        BendKind? reached = Classify(running);
-                        if (reached.HasValue && reached.Value >= kind.Value)
-                        {
-                            at = k;
-                            break;
-                        }
+                        BendKind shown = dcHere ? kind.Value : soFar.Value;
+                        bends.Add(new RouteBend(turns[k].Vertex, Math.Max(0f, turns[k].Along), Math.Min(180f, Math.Abs(dcHere ? sum : runningSum)), shown, turns[k].AtStart,
+                            increase, dcHere ? dc : null, continues));
+                        paidSoFar += increase;
+                        if (dcHere) dcPlaced = true;
                     }
 
-                    if (at < 0) at = last;
-                    bends.Add(new RouteBend(turns[at].Vertex, Math.Max(0f, turns[at].Along), Math.Min(180f, Math.Abs(sum)), kind.Value, turns[at].AtStart, fee, dc, continues));
+                    int? dcSoFar = soFar.HasValue ? FullDc(soFar.Value) : null;
+                    if (dcSoFar.HasValue && (!coveredSoFar.HasValue || dcSoFar.Value > coveredSoFar.Value)) coveredSoFar = dcSoFar;
+                    reached.Add(new ReachedTurn(turns[k].Vertex, new PriorBend(runningSum, paidSoFar, coveredSoFar)));
                 }
+
+                // A check the turning never reached on the way (its sum only at the end): at the bend's last turn.
+                if (!dcPlaced)
+                    bends.Add(new RouteBend(turns[last].Vertex, Math.Max(0f, turns[last].Along), Math.Min(180f, Math.Abs(sum)), kind.Value, turns[last].AtStart, 0f, dc, continues));
 
                 if (last == turns.Count - 1 && total - Math.Max(0f, turns[last].Along) <= MergeDistanceMetres)
                 {
-                    float paidAfter = kind.HasValue ? Math.Max(paid, FullFeeMetres(kind.Value)) : paid;
-                    int? coveredAfter = fullDc.HasValue && (!covered.HasValue || fullDc.Value > covered.Value) ? fullDc : covered;
-                    tail = new PriorBend(sum, paidAfter, coveredAfter);
+                    int? coveredAfter = fullDc.HasValue && (!coveredSoFar.HasValue || fullDc.Value > coveredSoFar.Value) ? fullDc : coveredSoFar;
+                    tail = new PriorBend(sum, paidSoFar, coveredAfter);
                     tailToEnd = Math.Max(0f, total - Math.Max(0f, turns[last].Along));
                 }
 
                 g = last + 1;
             }
 
-            return new BendPlan(bends, tail, tailToEnd);
+            return new BendPlan(bends, tail, tailToEnd, reached);
         }
+
+        /// <summary>
+        /// Two turns of opposite direction either of which is at least <see cref="OppositeCornerDegrees"/> are two genuine
+        /// corners (around an obstacle), never one bend that cancels out (owner review of S07). Smaller opposite turns
+        /// within 5 ft (smoothing, a 45-degree jog) still add up.
+        /// </summary>
+        private static bool OppositeCorners(Turn a, Turn b) =>
+            Math.Sign(a.Signed) != Math.Sign(b.Signed) && (Math.Abs(a.Signed) >= OppositeCornerDegrees || Math.Abs(b.Signed) >= OppositeCornerDegrees);
 
         private struct Turn
         {
@@ -316,20 +383,18 @@ namespace KingmakerFlight.Core
         /// <summary>The heading of the route's last piece of real length (for the next order this turn), or null.</summary>
         public static bool FinalHeading(IList<RoutePoint> route, out float headingX, out float headingZ)
         {
+            // The last piece of the simplified course the bends were measured on (owner review of S07): a few centimetres
+            // of path correction at the end is smoothing there, and must not become the next order's incoming heading.
             headingX = headingZ = 0f;
-            if (route == null) return false;
-            for (int i = route.Count - 1; i > 0; i--)
-            {
-                float dx = route[i].X - route[i - 1].X, dz = route[i].Z - route[i - 1].Z;
-                if (Math.Sqrt(dx * dx + dz * dz) >= ZeroLengthMetres)
-                {
-                    headingX = dx;
-                    headingZ = dz;
-                    return true;
-                }
-            }
-
-            return false;
+            if (route == null || route.Count < 2) return false;
+            List<int> kept = Simplify(route);
+            if (kept.Count < 2) return false;
+            RoutePoint a = route[kept[kept.Count - 2]], b = route[kept[kept.Count - 1]];
+            float dx = b.X - a.X, dz = b.Z - a.Z;
+            if (Math.Sqrt(dx * dx + dz * dz) < ZeroLengthMetres) return false;
+            headingX = dx;
+            headingZ = dz;
+            return true;
         }
 
         /// <summary>The climb classification: rise against the accepted horizontal route length.</summary>
@@ -412,10 +477,12 @@ namespace KingmakerFlight.Core
     /// </summary>
     public sealed class ManeuverCost
     {
-        private ManeuverCost(float route, float ascent, float descent, IList<RouteBend> bends, ClimbKind climb, IList<ManeuverReason> reasons, PriorBend tail = null, float tailMetresToEnd = 0f)
+        private ManeuverCost(float route, float ascent, float descent, IList<RouteBend> bends, ClimbKind climb, IList<ManeuverReason> reasons, PriorBend tail = null, float tailMetresToEnd = 0f,
+            IList<ReachedTurn> reached = null)
         {
             Tail = tail;
             TailMetresToEnd = tailMetresToEnd;
+            Reached = new ReadOnlyCollection<ReachedTurn>(reached ?? new List<ReachedTurn>());
             RouteMetres = route;
             AscentMetres = ascent;
             DescentMetres = descent;
@@ -442,6 +509,9 @@ namespace KingmakerFlight.Core
 
         public float TailMetresToEnd { get; }
 
+        /// <summary>The bend history once each turn of the route is reached (<see cref="BendPlan.Reached"/>).</summary>
+        public ReadOnlyCollection<ReachedTurn> Reached { get; }
+
         public ClimbKind Climb { get; }
 
         /// <summary>Every reason the order needs a Fly check (the order makes one roll against the highest).</summary>
@@ -456,7 +526,7 @@ namespace KingmakerFlight.Core
         public static ManeuverCost Of(float routeMetres, float fromHeight, float toHeight, BendPlan plan)
         {
             ManeuverCost cost = Of(routeMetres, fromHeight, toHeight, plan?.Bends);
-            return new ManeuverCost(cost.RouteMetres, cost.AscentMetres, cost.DescentMetres, cost.Bends, cost.Climb, cost.Reasons, plan?.Tail, plan?.TailMetresToEnd ?? 0f);
+            return new ManeuverCost(cost.RouteMetres, cost.AscentMetres, cost.DescentMetres, cost.Bends, cost.Climb, cost.Reasons, plan?.Tail, plan?.TailMetresToEnd ?? 0f, plan?.Reached);
         }
 
         public static ManeuverCost Of(float routeMetres, float fromHeight, float toHeight, IList<RouteBend> bends)

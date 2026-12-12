@@ -1343,6 +1343,9 @@ namespace KingmakerFlight.Native
 
             /// <summary>How many of <see cref="Pilot"/>'s bends have been charged.</summary>
             public int BendsCharged;
+
+            /// <summary>How many of <see cref="Pilot"/>'s reached turns have been recorded in the bend history.</summary>
+            public int TurnsReached;
         }
 
         /// <summary>Turn charges made for bends since load, and the metres charged (diagnostics for native tests).</summary>
@@ -1373,6 +1376,13 @@ namespace KingmakerFlight.Native
                 BendCharges++;
                 BendChargedMetres += bend.FeeMetres;
                 Main.Log("Pilot: " + pending.Unit.CharacterName + " turned " + bend.Degrees.ToString("0") + " degrees (" + bend.Kind + ") and spent " + FlightPanelText.Feet(bend.FeeMetres) + ".");
+            }
+
+            // The turns now made: the bend history follows them (the next order continues the bend within 5 ft of here).
+            while (pending.TurnsReached < pending.Pilot.Reached.Count && pending.Pilot.Reached[pending.TurnsReached].Vertex <= reachedVertex)
+            {
+                FlightTravel.TurnReached(pending.Unit, pending.Pilot.Reached[pending.TurnsReached].State);
+                pending.TurnsReached++;
             }
 
             return null;
@@ -1459,10 +1469,9 @@ namespace KingmakerFlight.Native
             Vector3 destination = state.Ground;
             float target = state.Target;
             Clear(null);
-            // The bend the last order ended in is continued by an order with a route (its quote took it in) or not at all:
-            // consumed here; that order sets the next one when it arrives (FlightTravel.Arrived). A height change alone
-            // flies no horizontal course and leaves it as it is (Codex review of S07-D).
-            if (quote.Sequence != AimSequence.VerticalOnly) FlightTravel.Interrupted(unit);
+            // The bend history is not touched by accepting an order (owner review of S07): it changes as the flyer reaches
+            // each turn of the route (ChargeBends), and the distance since the last turn grows with the flight itself, so an
+            // order stopped before its first turn leaves the earlier bend to be continued.
             string outcome;
             switch (quote.Sequence)
             {
@@ -1857,12 +1866,12 @@ namespace KingmakerFlight.Native
                 return false;
             }
 
-            // Arrived at the route's end: the next order this turn starts from the route's last heading, and continues the
-            // bend this route ended in, if it ended in one (Codex review of S07-B).
+            // Arrived at the route's end: the next order this turn starts from the route's last heading (of the simplified
+            // course the bends were measured on). The bend history was kept up to date turn by turn on the way.
             if (pending.Route != null && pending.Route.Count >= 2)
             {
                 bool hasHeading = PilotRules.FinalHeading(Points(pending.Route), out float hx, out float hz);
-                FlightTravel.Arrived(pending.Unit, hx, hz, hasHeading, pending.Pilot?.Tail, pending.Pilot?.TailMetresToEnd ?? 0f);
+                FlightTravel.Arrived(pending.Unit, hx, hz, hasHeading);
             }
 
             // Just after a turn-based move ends the game can read as out of its turn-based mode for a moment (run

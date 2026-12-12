@@ -141,20 +141,22 @@ namespace KingmakerFlight.Native
             t.LastAirborne = airborne;
         }
 
-        /// <summary>A Flight route arrived: the heading is its last piece, and the bend it ended in may be continued by the next order.</summary>
-        internal static void Arrived(UnitEntityData unit, float headingX, float headingZ, bool hasHeading, PriorBend tail, float tailMetresToEnd)
+        /// <summary>A Flight route arrived: the heading is its last piece (of the simplified course).</summary>
+        internal static void Arrived(UnitEntityData unit, float headingX, float headingZ, bool hasHeading)
         {
             TurnTravel travel = Current(unit);
             if (travel == null) return;
             if (hasHeading) travel.SetHeading(headingX, headingZ);
-            travel.SetPrior(tail, tailMetresToEnd);
             if (tracking.TryGetValue(unit.UniqueId, out Tracking t)) t.HeadingAnchor = unit.Position;
         }
 
-        /// <summary>A Flight route ended before its end: no bend is continued from it.</summary>
-        internal static void Interrupted(UnitEntityData unit)
+        /// <summary>
+        /// The flyer has made a turn of its route: the bend history is that turn's (its turning so far, what was paid, the
+        /// check required), and the distance since it starts at zero and grows with the flight.
+        /// </summary>
+        internal static void TurnReached(UnitEntityData unit, PriorBend state)
         {
-            Current(unit)?.SetPrior(null, 0f);
+            Current(unit)?.SetPrior(state, 0f);
         }
 
         /// <summary>The flyer's flight this turn, for the readout and tests: (airborne metres, normal move, has heading), or null.</summary>

@@ -94,8 +94,14 @@ namespace KingmakerFlight.Tests
 
             route.Add(P((float)(x + 3 * Math.Sin(heading - 10d * Math.PI / 180d)), (float)(z + 3 * Math.Cos(heading - 10d * Math.PI / 180d))));
             IList<RouteBend> bends = PilotRules.Bends(route);
-            Assert.Equal(1, bends.Count, "the arc is one bend");
-            Assert.True(bends[0].Degrees > 70f && bends[0].Kind == BendKind.Sharp, "a sharp bend (measured on the arc's chords, about 80 to 90 degrees): " + bends[0].Degrees);
+            // One bend: its 5 ft charged where the arc first makes a bend, its DC 15 where it first becomes sharp.
+            ManeuverCost arc = ManeuverCost.Of(AimRoute.Length(route), 2f, 2f, bends);
+            Assert.Near(1.524f, arc.TurnFeeMetres, "the arc is one bend: 5 ft once");
+            Assert.Equal(15, arc.CheckDc ?? 0, "one sharp bend: DC 15");
+            Assert.True(bends.Count(b => b.Dc.HasValue) == 1, "one check point");
+            RouteBend sharp = bends.First(b => b.Dc.HasValue);
+            Assert.True(sharp.Degrees > 70f && sharp.Kind == BendKind.Sharp, "a sharp bend (measured on the arc's chords, about 80 to 90 degrees): " + sharp.Degrees);
+            bends = new List<RouteBend> { sharp };
             // Small bends separated by straight stretches longer than 5 ft stay separate, and under 20 degrees are straight.
             List<RoutePoint> gentle = Route(0, 0, 0, 3, 0.5f, 6, 1.5f, 9);
             Assert.Equal(0, PilotRules.Bends(gentle).Count, "two 10-degree drifts 3 m apart are straight travel");
