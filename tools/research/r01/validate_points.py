@@ -24,6 +24,7 @@ A run whose numbers are complete but whose stills fail is written out with both 
 Runs made before the dormant-geometry correction have no dormant controls: that is reported as NOT MEASURED (not as a
 pass) and does not fail the run, but nothing in such a run may be used for dormant-geometry claims.
 """
+import hashlib
 import os
 import sys
 from collections import Counter
@@ -88,6 +89,27 @@ DORMANT_CONTROLS = {"KF-R01-dormant-inactive-box": (5.0, 5.2), "KF-R01-dormant-d
 
 def num(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+# A render probe looks from a fixed origin above the floor: up from floor + 0.5 m, down from floor + 60 m, and the
+# control's floor read from floor + 2 m. A hit's height is therefore fixed by its distance (true within 0.001 m of every
+# measurement in P, P' and P''), and a miss has no height and no coverage.
+RENDER_ORIGINS = {"renderUp": (0.5, 1), "renderDown": (60.0, -1), "renderFloorFrom2m": (2.0, -1)}
+
+
+def render_problems(label, key, r, floor):
+    """None-or-problem list for one render record that ran (a dict with a distance and no error)."""
+    off, sign = RENDER_ORIGINS[key]
+    d, y, cov = r.get("distance"), r.get("y"), r.get("coveredAt60")
+    if not num(cov):
+        return ["%s: %s coverage is not a number" % (label, key)]
+    if d is None:
+        return [] if y is None and cov == 0 else ["%s: %s records no hit but a height or coverage (%s, %s)" % (label, key, y, cov)]
+    if not num(d) or not num(y):
+        return ["%s: %s distance and height must be numbers" % (label, key)]
+    if abs(y - (floor + off + sign * d)) > 0.005 or cov <= 0:
+        return ["%s: %s height %s does not follow from its distance %s over floor %s" % (label, key, y, d, floor)]
+    return []
 
 
 def signature_entry(s):
@@ -163,6 +185,8 @@ def point_problems(p, v3=False):
             out.append("%s: %s did not run" % (p["id"], k))
         elif r["distance"] is not None and not num(r.get("y")):
             out.append("%s: %s has a distance but no height" % (p["id"], k))
+        elif num(p.get("floorY")):
+            out += render_problems(p["id"], k, r, p["floorY"])
     offsets = p.get("offsets") if isinstance(p.get("offsets"), list) else []
     if any(not isinstance(o, dict) or any(k not in o for k in OFFSET_KEYS) for o in offsets) \
             or {(o.get("dx"), o.get("dz")) for o in offsets if isinstance(o, dict)} != OFFSETS or len(offsets) != 8:
@@ -198,8 +222,19 @@ def point_problems(p, v3=False):
             out.append("%s: a dormant column entry lacks %s (worldY two numbers)" % (p["id"], ", ".join(INBAND_KEYS)))
         elif isinstance(dc.get("sceneSignature"), list) and len(dc["sceneSignature"]) != dc.get("sceneInBandCount"):
             out.append("%s: scene signature has %d entries for %s scene objects" % (p["id"], len(dc["sceneSignature"]), dc.get("sceneInBandCount")))
-        elif isinstance(dc.get("sceneSignature"), list):
-            out += column_signature_problems(p["id"], dc)
+        else:
+            # Every entry that carries its box (all of them from the second harness revision's boxes on) must have the
+            # box's height: unit-attached entries too, whose listed heights also reach samples.csv.
+            for o in dc["inBand"]:
+                lo, hi = o.get("worldMin"), o.get("worldMax")
+                if lo is None and hi is None and not v3:
+                    continue
+                if not (isinstance(lo, list) and isinstance(hi, list) and len(lo) == 3 and len(hi) == 3 and all(num(v) for v in lo + hi)):
+                    out.append("%s: dormant entry %s lacks its box" % (p["id"], o["path"]))
+                elif abs(o["worldY"][0] - lo[1]) > 0.002 or abs(o["worldY"][1] - hi[1]) > 0.002:
+                    out.append("%s: dormant entry %s has worldY %s against its box %s..%s" % (p["id"], o["path"], o["worldY"], lo[1], hi[1]))
+            if isinstance(dc.get("sceneSignature"), list):
+                out += column_signature_problems(p["id"], dc)
     if v3:
         if p.get("floorSource") not in ("mask", "nav", "planned"):
             out.append("%s: floor source %r" % (p["id"], p.get("floorSource")))
@@ -300,6 +335,10 @@ def validate(run):
                     problems.append("control: %s %s did not run" % (part, k))
         if "distance" not in (ctrl.get("renderFloorFrom2m") or {"distance": 0}):
             problems.append("control: renderFloorFrom2m did not run")
+        for label, rec in (("control box", box), ("control quad", quad), ("control", ctrl)):
+            for k in ("renderUp", "renderDown", "renderFloorFrom2m"):
+                if isinstance(rec.get(k), dict) and "distance" in rec[k] and "error" not in rec[k] and num(floor):
+                    problems += render_problems(label, k, rec[k], floor)
         ru = (box.get("renderUp") or {}).get("y")
         checks = [
             ("box probeA 5.0", near(box.get("probeA"), 5.0, 0.05)), ("box probeB 5.0", near(box.get("probeB"), 5.0, 0.05)),
@@ -451,6 +490,32 @@ def validate(run):
         absent = [n for n in STILL_RECORDS if n not in names]
         if absent:
             stills_problems.append("required harness records absent (third-revision run): %s" % absent)
+    # The harness hashed every still it found when the run ended (runtime-result "stills"): each file must still be the
+    # one it hashed (a swapped or replaced still is refused), and a third-revision run must have hashed every expected
+    # still. P's record lacks one still written after the hashing (TR3-reload-game); that is noted, not failed.
+    expected = ["r01-%s-%s.png" % (i, kind) for i in ids for kind in ("up", "level", "game")]
+    hashed = {s.get("name"): s for s in result.get("stills") or [] if isinstance(s, dict)}
+    changed = []
+    for n in expected:
+        s, path = hashed.get(n), os.path.join(run, n)
+        if s is not None and os.path.exists(path):
+            with open(path, "rb") as f:
+                if hashlib.sha256(f.read()).hexdigest() != s.get("sha256"):
+                    changed.append(n)
+    if changed:
+        stills_problems.append("stills differ from the files the harness hashed: %s" % changed[:6])
+    unhashed = [n for n in expected if n not in hashed]
+    if unhashed and (v3 or not hashed):
+        stills_problems.append("stills the harness did not hash: %s" % unhashed[:6])
+    elif unhashed:
+        stills_notes.append("stills written after the harness hashed the folder (not checkable against its record): %s" % unhashed)
+    written = [c for c in result.get("checks", []) if c.get("name") == "r01: every still written"]
+    if written:
+        wd = written[0].get("data") or {}
+        lost = wd.get("missingOrCorrupt", wd.get("missing"))
+        if written[0].get("passed") is not True or wd.get("expected") != len(expected) or lost != []:
+            stills_problems.append("harness still record incomplete or failed: passed %s, expected %s of %d, missing %s"
+                                   % (written[0].get("passed"), wd.get("expected"), len(expected), lost))
     measured = {i: decodes[(i, "game")][1] for i in ids if (i, "game") in decodes}
     dark = sorted((v, i) for i, v in measured.items() if v < GAME_STILL_MIN_VISIBLE)
     if len(dark) > MAX_DARK_SHARE * len(ids):

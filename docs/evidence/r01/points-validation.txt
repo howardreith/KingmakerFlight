@@ -9,5 +9,6 @@ reload comparison: REDUCED, legacy: no dormant record; harness verdict at captur
 harness verdict: status passed; failed checks: none
 STILLS: UNUSABLE (the numbers above stand; the stills cannot illustrate them)
 FAIL game-camera stills systematically dark: 26 of 33 below 0.25 visible (recomputed from the pixels)
+stills written after the harness hashed the folder (not checkable against its record): ['r01-TR3-reload-game.png']
 game-camera stills, recomputed from the pixels: 33 of 33, 26 dark below 0.25 visible: PA2 0.000, PA3 0.000, PA4 0.000, PA5 0.000, SC2 0.000, SL2 0.000, SL3 0.000, SL4 0.000, SL5 0.000, VT2 0.000, VT3 0.000, VT4 0.000, VT5 0.000, SC1 0.003, VT1 0.007, VT6 0.007, PA1 0.010, TV2 0.010, TV6 0.014, TV3 0.026, OS3 0.036, OS2 0.047, OS1 0.050, OS4 0.056, SL1 0.132, TV5 0.177
 harness record: none (the run predates the in-harness visibility check)

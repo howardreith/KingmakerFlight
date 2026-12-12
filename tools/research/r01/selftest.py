@@ -182,6 +182,7 @@ def main(points_run, survey_run):
                     cols = v["gridColumns"].split(",")
                     if "floorSource" not in cols:
                         v["gridColumns"] += ",floorSource"
+                        rec["gridColumns"] = v["gridColumns"]
                         for row in v["grid"]:
                             row.append("nav" if row[3] == row[2] else "mask")
                         cols.append("floorSource")
@@ -288,10 +289,10 @@ def main(points_run, survey_run):
         out = []
         for o in (p.get("dormantColumn") or {}).get("inBand") or []:
             o["unitAttached"] = any(h in o["path"] for h in hints) or o["kind"] == "SkinnedMeshRenderer" or o["layer"].split(":")[0] in ("9", "16", "17")
-            if o["unitAttached"]:
-                continue
             if "worldMin" not in o:
                 o["worldMin"], o["worldMax"] = [0.0, o["worldY"][0], 0.0], [0.0, o["worldY"][1], 0.0]
+            if o["unitAttached"]:
+                continue
             out.append("%s|%s|%s|%s" % (o["path"], o["kind"], json.dumps(o["worldMin"]), json.dumps(o["worldMax"])))
         return sorted(out)
 
@@ -334,6 +335,52 @@ def main(points_run, survey_run):
         p = next(q for q in r01(d["runtime-result.json"])["reload"]["points"] if q["id"] == "TR3-reload")
         o = next(o for o in p["dormantColumn"]["inBand"] if not o.get("unitAttached"))
         o["worldY"] = [o["worldY"][0] + 1000, o["worldY"][1] + 1000]
+
+    def raise_unit_height(d, _):
+        # A unit-attached entry's listed height over TR1's reload moved 1,000 m up; its box kept.
+        p = next(q for q in r01(d["runtime-result.json"])["reload"]["points"] if q["id"] == "TR1-reload")
+        o = next(o for o in p["dormantColumn"]["inBand"] if o.get("unitAttached"))
+        o["worldY"] = [o["worldY"][0] + 1000, o["worldY"][1] + 1000]
+
+    def render_height_without_hit(d, _):
+        p = next(q for q in d["r01-points.json"] if q["id"] == "TV3")
+        assert p["renderUp"]["distance"] is None
+        p["renderUp"]["y"] = 3.0
+
+    def control_render_distance_dropped(d, _):
+        next(q for q in d["r01-points.json"] if q["id"] == "CTRL-synthetic")["box"]["renderUp"]["distance"] = None
+
+    def swap_up_level(d, tmp):
+        ids = sorted(f[len("r01-"):-len("-up.png")] for f in os.listdir(tmp) if f.endswith("-up.png"))
+        for i in ids:
+            up, level = (open(os.path.join(tmp, "r01-%s-%s.png" % (i, k)), "rb").read() for k in ("up", "level"))
+            replace_still(tmp, "r01-%s-up.png" % i, level)
+            replace_still(tmp, "r01-%s-level.png" % i, up)
+
+    def written_record_name_only(d, _):
+        for c in d["runtime-result.json"]["checks"]:
+            if c["name"] == "r01: every still written":
+                c["data"] = {}
+
+    def otp_parts_dropped_class_flipped(d, tmp):
+        rec = next(a for a in r01(d["runtime-result.json"])["surveyed"] if a["area"] == "OlegsTradingPost")
+        del rec["localMapAreas"]
+
+        def change(v):
+            for l in v["localMapAreas"]:
+                if l["part"] == "OTP_SecondFloor":
+                    l["indoor"] = False
+        edit_json(tmp, "r01-survey-OlegsTradingPost.json", change)
+
+    def header_swapped_otp_relabelled(d, tmp):
+        def change(v):
+            cols = v["gridColumns"].split(",")
+            cols[0], cols[2] = cols[2], cols[0]
+            v["gridColumns"] = ",".join(cols)
+            for row in v["grid"]:
+                if row[4] in ("OTP_FirstFloor", "OTP_SecondFloor"):
+                    row[4] = "OlegsTradingPost"
+        edit_json(tmp, "r01-survey-OlegsTradingPost.json", change)
 
     def drop_usable_record(d, _):
         d["runtime-result.json"]["checks"] = [c for c in d["runtime-result.json"]["checks"] if c["name"] != "r01: game-camera stills usable"]
@@ -496,6 +543,11 @@ def main(points_run, survey_run):
     points("points: PA1 readings given as booleans", boolean_heights, 1)
     points("points: the synthetic quad's render-up record emptied", empty_quad_render, 1)
     points("points: each level still replaced by a lossless re-encoding of its up still", level_from_reencoded_up, 1)
+    points("points (full capture): a unit-attached reload dormant height moved 1,000 m, box kept", full(raise_unit_height), 1)
+    points("points: TV3 render-up given a height with no hit", render_height_without_hit, 1)
+    points("points: the control box's render-up distance removed, its height kept", control_render_distance_dropped, 1)
+    points("points: every up and level still swapped", swap_up_level, 1)
+    points("points: the every-still-written record kept by name only", written_record_name_only, 1)
     survey("survey tables: unmodified", "survey_tables.py", lambda d, t: None, 0)
     survey("survey tables: one area dropped from record and files", "survey_tables.py", drop_area, 1)
     survey("dormant tables: unmodified", "dormant_tables.py", lambda d, t: None, 0)
@@ -516,6 +568,10 @@ def main(points_run, survey_run):
     survey("survey tables: the palace main part's name cleared on its grid rows", "survey_tables.py", clear_palace_part, 1)
     survey("survey tables: Oleg's upper floor relabelled as the outdoor part", "survey_tables.py", relabel_otp_upper, 1)
     survey("dormant tables: Oleg's upper floor relabelled as the outdoor part", "dormant_tables.py", relabel_otp_upper, 1)
+    survey("survey tables: Oleg's runtime parts removed, upper floor made outdoor in the file", "survey_tables.py", otp_parts_dropped_class_flipped, 1)
+    survey("dormant tables: Oleg's runtime parts removed, upper floor made outdoor in the file", "dormant_tables.py", otp_parts_dropped_class_flipped, 1)
+    survey("survey tables: x and navY swapped in Oleg's header, both floors relabelled outdoor", "survey_tables.py", header_swapped_otp_relabelled, 1)
+    survey("dormant tables: x and navY swapped in Oleg's header, both floors relabelled outdoor", "dormant_tables.py", header_swapped_otp_relabelled, 1)
     survey("survey tables (floor source recorded): unmodified", "survey_tables.py", with_floor_source(), 0)
     survey("survey tables (floor source recorded): count disagrees with the rows", "survey_tables.py", with_floor_source("count"), 1)
     survey("survey tables (floor source recorded): one row without it", "survey_tables.py", with_floor_source("row"), 1)

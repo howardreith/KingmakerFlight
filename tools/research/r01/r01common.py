@@ -142,10 +142,14 @@ def part_classes(area_record, grid_doc):
                 raise ValueError("local-map part without a true/false indoor class: %s" % (l.get("part") if isinstance(l, dict) else l))
             out[l["part"]] = l["indoor"]
         return out
+    grid_layout(area_record, grid_doc)
+    # Every run (S, S', S'') records the parts in the runtime area record too; without it nothing can be cross-checked.
+    if "localMapAreas" not in area_record:
+        raise ValueError("runtime area record without its local-map parts")
     listed = classes(grid_doc)
-    if "localMapAreas" in area_record and classes(area_record) != listed:
+    if classes(area_record) != listed:
         raise ValueError("indoor classes differ between the survey file and the runtime record")
-    if "localMapAreas" in area_record and _bounds(area_record) != _bounds(grid_doc):
+    if _bounds(area_record) != _bounds(grid_doc):
         raise ValueError("local-map part bounds differ between the survey file and the runtime record")
     unlisted = sorted({str(r[4]) for r in grid_doc.get("grid") or [] if r[4] is not None and r[4] not in listed})
     if unlisted:
@@ -159,8 +163,7 @@ def part_classes(area_record, grid_doc):
     # so a label that names another part is a relabelled cell, which would move it between denominators.
     if len(listed) > 1:
         bounds = _bounds(grid_doc)
-        cols = grid_doc["gridColumns"].split(",") if isinstance(grid_doc.get("gridColumns"), str) else []
-        ix, iz = (cols.index("x"), cols.index("z")) if "x" in cols and "z" in cols else (0, 1)
+        ix, iz = 0, 1
         wrong = []
         for r in grid_doc.get("grid") or []:
             x, z = r[ix], r[iz]
@@ -193,9 +196,28 @@ def _bounds(doc):
     return out
 
 
+# The survey grid's columns, in the harness's order. The scripts read rows by position, so a file must use one of the
+# three layouts the harness has written (S: 14 columns, S': 16 with the dormant columns, S'': 17 with floorSource), and
+# its header must be the runtime record's.
+GRID_COLUMNS = ("x,z,navY,floorY,part,probeA,probeB,probeBName,downFirstAboveY,downFirstName,insideCount,columnClearTo,"
+                "columnBlockName,stackedUpFacing,dormantInBand,dormantLowestName,floorSource").split(",")
+
+
+def grid_layout(area_record, grid_doc):
+    """Raise ValueError unless the grid header is a known layout and equals the runtime area record's."""
+    cols = grid_doc.get("gridColumns")
+    if not isinstance(cols, str) or cols.split(",") not in (GRID_COLUMNS[:14], GRID_COLUMNS[:16], GRID_COLUMNS):
+        raise ValueError("unknown grid column layout: %s" % cols)
+    if area_record.get("gridColumns") != cols:
+        raise ValueError("grid column header differs between the survey file and the runtime record")
+    if any(not isinstance(r, list) or len(r) != len(cols.split(",")) for r in grid_doc.get("grid") or []):
+        raise ValueError("grid rows that do not match the %d-column header" % len(cols.split(",")))
+
+
 def grid_floor_sources(area_record, grid_doc):
     """Every row's floor source (floor_source), with the navmesh-fallback count checked three ways when the run records it:
     the rows, the survey file's floorFromNavmesh and the runtime area record's must agree. Raises ValueError."""
+    grid_layout(area_record, grid_doc)
     columns = grid_doc.get("gridColumns")
     sources = [floor_source(r, columns) for r in grid_doc.get("grid") or []]
     if "floorSource" in (columns or "").split(","):

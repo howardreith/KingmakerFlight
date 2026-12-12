@@ -504,7 +504,7 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    trusting the run's summary; a summary that disagrees with the pixels fails. P's stills are therefore now refused as
    systematically dark (26 of 33 recomputed, as `still-visibility-first-run.txt` measured), while its numerical evidence
    stays complete; P′'s 2 dark stills are listed. The failed verdicts recorded above are unchanged.
-6. *Self-test.* 68 cases (62 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
+6. *Self-test.* 77 cases (71 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
    removed with its grid intersections kept, a dormant file for another area, a changed cell count, a cell moved between
    objects, a flat class forged in `worldY` only; a recorded floor-source count that disagrees, a row without it, a
    fallback claimed where the floor differs from the navmesh; a missing reload render height, hollow reload offsets and
@@ -515,8 +515,8 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    self-test attempt failed 11 cases, all fixture faults: the floor-source cases added a column that S″ already records
    and aimed at Oleg's (no fallbacks in S″), and the darkness cases edited only the legacy record name. The fixtures now
    damage whichever format the run carries, aimed at the area with fallbacks, and keep a native capture's own signature
-   and reload verdict; that change touched no analysis script. With the cases added after the final confirmation pass
-   (item 7), all 68 pass on P′ and S′ (`analysis-selftest.txt`) and on P″ and S″ (`final/analysis-selftest.txt`).
+   and reload verdict; that change touched no analysis script. With the cases added after the final confirmation passes
+   (item 7), all 77 pass on P′ and S′ (`analysis-selftest.txt`) and on P″ and S″ (`final/analysis-selftest.txt`).
 7. *Reload and dormant hardening after the Codex review of revision 3* (`codex-review-r3.md`): offsets and placements
    must be full records and must repeat exactly; a reload that lacks what its first measurement has is incomplete, never
    a reason to compare less; flatness is taken from the box itself and a `worldY` that contradicts the box is refused;
@@ -548,8 +548,16 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    frame is refused; a third-revision run must carry every required harness record, including "game-camera stills
    usable"; and each survey cell's part must be the one whose recorded bounds are nearest (the rule reproduces every
    label of S, S′ and S″), checked with the bounds against the runtime record, so relabelled cells cannot move between
-   the indoor and outdoor denominators. Self-test: 68 cases. None of these changes the harness, so S″ and P″ stand; every
-   committed table and validation file regenerates byte for byte.
+   the indoor and outdoor denominators. After the re-confirmation of those fixes (`codex-review-r3-final2.md`, on
+   `6b8756a`): every listed dormant entry that carries a box, unit-attached ones included, must have the box's height,
+   and a third-revision entry must carry one; a render reading must follow from its fixed origin (up from floor + 0.5 m,
+   down from floor + 60 m, the control floor read from floor + 2 m: height = origin ± distance, true within 0.001 m of
+   every measurement in P, P′ and P″), and a miss has no height and no coverage; each still must be the file the harness
+   hashed when the run ended (a swapped pair is refused; P's one still written after that hashing is noted); the "every
+   still written" record must carry its count and an empty missing list; the survey grid's header must be a known layout
+   and equal the runtime record's; and the runtime record must carry the parts it is checked against. Self-test: 77
+   cases. None of these changes the harness, so S″ and P″ stand; every committed table and validation file regenerates
+   byte for byte, except that P's validation now notes its one unhashed still.
 
 **Revisions.**
 - Baseline `8954315856c8cd67a7ffeef1c8cc4872a1e0bf5a`.
@@ -690,6 +698,14 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
   Oleg's upper floor relabelled as the outdoor part, shrinking the counts to 4/14 and 6/14 (3); level stills replaced by
   re-encoded up stills, and P″'s stills record deleted (5). Its low finding (the intersection difference attributed
   wholly to unit-attached objects) is corrected in §6. All are closed as listed in revision 3 item 7.
+- A re-confirmation on `6b8756a` ([`codex-review-r3-final2.md`](../evidence/r01/codex-review-r3-final2.md)) regenerated
+  all 28 committed tables and validation files byte for byte, reran both self-tests (68/68), confirmed every damaged
+  input of the previous pass and its variants refused (a box moved with its height, RGBA re-encodings, other required
+  records deleted, a bounds edit on one side only) and the low finding resolved. Its new material findings, each with
+  a surviving contradiction: a unit-attached reload height moved against its own box, a render height added to a miss,
+  and a control render distance removed (2); Oleg's runtime part record removed with the file's class flipped, and a
+  survey header with two columns swapped (3); every up and level still swapped against the harness's own hashes, and
+  the still-written record reduced to its name (5). All are closed as listed in revision 3 item 7.
 
 **Lab state.** After each run the Flight lock and the neutral reservation were released, copy Mods were empty and loader
 settings restored. Other worktrees and sprint branches are untouched.
