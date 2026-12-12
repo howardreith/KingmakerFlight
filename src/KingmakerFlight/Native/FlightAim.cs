@@ -1490,9 +1490,10 @@ namespace KingmakerFlight.Native
             }
 
             Clear(null);
-            // The bend the last order ended in is continued by this one (its quote took it in) or not at all: consumed here.
-            // The order sets the next one when it arrives (FlightTravel.Arrived).
-            FlightTravel.Interrupted(unit);
+            // The bend the last order ended in is continued by an order with a route (its quote took it in) or not at all:
+            // consumed here; that order sets the next one when it arrives (FlightTravel.Arrived). A height change alone
+            // flies no horizontal course and leaves it as it is (Codex review of S07-D).
+            if (quote.Sequence != AimSequence.VerticalOnly) FlightTravel.Interrupted(unit);
             string outcome;
             switch (quote.Sequence)
             {
