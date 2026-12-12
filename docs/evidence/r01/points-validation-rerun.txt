@@ -1,0 +1,13 @@
+run 20261211T153359Z-r01-ceiling-points
+NUMERICAL EVIDENCE: COMPLETE
+PASS every planned point (31) and route (5) measured, every reading present
+PASS instrument controls read as designed
+PASS reload repeat complete and reproduced
+PASS no render-probe errors
+dormant-geometry controls: PASS (3 colliders at designed heights; engine Collider.bounds empty for all: True)
+reload comparison: REDUCED, legacy: scene set by path hints; harness verdict at capture: failed (made with an earlier comparison, reported, not required to agree)
+harness verdict: status failed; failed checks: ['r01: reload repeat reproduced', 'r01: game-camera stills show the scene']
+STILLS: USABLE
+PASS up/level/game still present as a complete PNG for every measured point
+game-camera stills, recomputed from the pixels: 33 of 33, 2 dark below 0.25 visible (individually dark: listed, not failed): VT6 0.007, OS2 0.236
+harness record (r01: game-camera stills show the scene): 2 listed dark; agrees with the pixels

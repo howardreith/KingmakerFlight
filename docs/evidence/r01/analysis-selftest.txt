@@ -1,0 +1,195 @@
+PASS points: unmodified (result 0, expected 0)
+PASS points: PA1 and R-PA reduced to ids (result 1, expected 1)
+      refused: - PA1: area absent / - PA1: columnBlock absent
+PASS points: TV1 render-up absent (result 1, expected 1)
+      refused: - TV1: renderUp absent / - TV1: renderUp did not run
+PASS points: dormant controls replaced by a passed flag (result 1, expected 1)
+      refused: - dormant-geometry controls failed: ['KF-R01-dormant-inactive-box not recorded', 'KF-R01-dormant-disabled-box not recorded', 'KF-R01-dormant-inactive-quad not recorded', 'controls not confirmed removed'] None
+PASS points: area records removed (result 1, expected 1)
+      refused: - 0 area records, 8 planned
+PASS points: reload transition failed (result 1, expected 1)
+      refused: - reload transitions not both loaded
+PASS points: repeat measurements removed (result 1, expected 1)
+      refused: - repeat TR1: repeat missing / - repeat TR3: repeat missing
+PASS points: PA3 render-up height removed (result 1, expected 1)
+      refused: - PA3: renderUp has a distance but no height
+PASS points: reload TR1 render-up absent (result 1, expected 1)
+      refused: - repeat TR1-reload: renderUp absent / - repeat TR1-reload: renderUp did not run
+PASS points: reload TR1 offsets and placements replaced by empty records (result 1, expected 1)
+      refused: - repeat TR1-reload: offsets incomplete (8 positions, each with dx, dz, floorY, probeA, probeB, downFirstAboveY) / - repeat TR1-reload: placement altitudes incomplete ((0.5, 3, 5, 7, 9), each with altitude, surfaceY, jump, surface)
+PASS points: reload TR1 dormant column removed (result 1, expected 1)
+      refused: - repeat TR1-reload: fields differ from the first measurement: ['dormantColumn'] / - repeat TR1-reload: supports only 'legacy: no dormant record' where the first measurement supports 'legacy: scene set by path hints'
+PASS points: first TR1 dormant column removed (result 1, expected 1)
+      refused: - TR1: dormant column absent (the run records it for other points) / - TR1: fields ['dormantColumn'] missing (other points record them)
+PASS points: PA1 dormant column replaced by an empty record (result 1, expected 1)
+      refused: - PA1: dormant column incomplete
+PASS points: SL1 (the control point) reduced to its id (result 1, expected 1)
+      refused: - SL1: area absent / - SL1: columnBlock absent
+PASS points: PA1's lowest dormant entry without its height (result 1, expected 1)
+      refused: - PA1: a dormant column entry lacks name, path, kind, layer, collider, inactiveObject, worldY (worldY two numbers)
+PASS points: PA1's lowest dormant entry with a null height (result 1, expected 1)
+      refused: - PA1: a dormant column entry lacks name, path, kind, layer, collider, inactiveObject, worldY (worldY two numbers)
+PASS points: the synthetic control's removal record deleted (result 1, expected 1)
+      refused: - control: afterRemoval record incomplete (probeA, probeB, down)
+PASS points: each level still replaced by its point's up still (result 1, expected 1)
+      refused: - identical stills (a frozen or repeated capture, same pixels): [['TR1-up', 'TR1-level'], ['TR2-up', 'TR2-level'], ['TR3-up', 'TR3-level']] / - stills differ from the files the harness hashed: ['r01-TR1-level.png', 'r01-TR2-level.png', 'r01-TR3-level.png', 'r01-PA1-level.png', 'r01-PA2-level.png', 'r01-PA3-level.png']
+PASS points: every level still replaced by one frame (result 1, expected 1)
+      refused: - identical stills (a frozen or repeated capture, same pixels): [['TR1-level', 'TR2-level', 'TR3-level', 'PA1-level']] / - stills differ from the files the harness hashed: ['r01-TR1-level.png', 'r01-TR2-level.png', 'r01-TR3-level.png', 'r01-PA2-level.png', 'r01-PA3-level.png', 'r01-PA4-level.png']
+PASS points: TR1 and its reload with emptied downward ray lists (result 1, expected 1)
+      refused: - TR1: the downward ray list does not meet the floor / - TR1: the downward ray list does not hold the first surface above the floor
+PASS points: TR1 and its reload without downward ray lists (result 1, expected 1)
+      refused: - TR1: downAll absent / - TR1: a raw ray or blocker list is not a list
+PASS points: reload TR1 render-down moved 10 m (result 1, expected 1)
+      refused: - repeat TR1: renderDown.distance 42.406 vs 32.406 / - repeat TR1: renderDown.y 19.002 vs 29.002
+PASS points: a game still truncated (corrupt PNG) (result 1, expected 1)
+      refused: - stills missing or corrupt: ["r01-TV1-game.png corrupt PNG (truncated b'IDAT' chunk)"] / - stills differ from the files the harness hashed: ['r01-TV1-game.png']
+PASS points: an up still replaced by a 20-byte signature-and-trailer file (result 1, expected 1)
+      refused: - stills missing or corrupt: ["r01-TV1-up.png corrupt PNG (truncated b'\\xaeB`\\x82' chunk)"] / - stills differ from the files the harness hashed: ['r01-TV1-up.png']
+PASS points: every game still replaced by a dark image, summary kept (result 1, expected 1)
+      refused: - identical stills (a frozen or repeated capture, same pixels): [['TR1-game', 'TR2-game', 'TR3-game', 'PA1-game']] / - stills differ from the files the harness hashed: ['r01-TR1-game.png', 'r01-TR2-game.png', 'r01-TR3-game.png', 'r01-PA1-game.png', 'r01-PA2-game.png', 'r01-PA3-game.png']
+PASS points: a level still with an invalid compression method (valid CRC) (result 1, expected 1)
+      refused: - stills missing or corrupt: ['r01-PA1-level.png corrupt PNG (unexpected format (1600, 900, 8, 2, 1, 0, 0))'] / - stills differ from the files the harness hashed: ['r01-PA1-level.png']
+PASS points: harness record says 1 still measured and none dark (result 1, expected 1)
+      refused: - harness says 1 game stills measured, 33 expected / - harness visibility disagrees with the pixels for ['OS2', 'VT6']
+PASS points: harness record hides the dark stills (result 1, expected 1)
+      refused: - harness visibility disagrees with the pixels for ['OS2', 'VT6']
+PASS points: harness record omits OS2 (0.236) from the dark list (result 1, expected 1)
+      refused: - harness visibility disagrees with the pixels for ['OS2']
+PASS points: current-format harness record without per-still values (result 1, expected 1)
+      refused: - required harness records absent (second-revision run): ['r01: game-camera stills show the scene'] / - harness visibility record covers 2 of 33 game stills
+PASS points: harness record calls two lit stills dark (result 1, expected 1)
+      refused: - harness visibility disagrees with the pixels for ['PA1', 'TV1']
+PASS points (full capture): unmodified (result 0, expected 0)
+PASS points (full capture): a reload scene object doubled (result 1, expected 1)
+      refused: - repeat TR1-reload: scene signature holds 1 objects the column does not list / - repeat TR1: scene dormant geometry differs (multiset): ['LIGHT_SETUP (1)/Static/Cube|MeshRenderer|[19.7, 9.185, 1.2]|[19.7, 19.432, 1.2]']
+PASS points (full capture): harness reload verdict disagrees (result 1, expected 1)
+      refused: - reload: this comparison says reproduced, the harness's own reload verdict says not reproduced
+PASS points (full capture): reload scene signature absent (result 1, expected 1)
+      refused: - repeat TR3-reload: dormant scene signature absent / - repeat TR3-reload: supports only 'legacy: scene set without multiplicity' where the first measurement supports 'full'
+PASS points (full capture): a reload dormant height moved 1,000 m, box and signature kept (result 1, expected 1)
+      refused: - repeat TR3-reload: dormant entry LIGHT_SETUP (1)/Static/Cube (1) has worldY [1009.185, 1019.432] against its box 9.185..19.432 / - repeat TR3-reload: dormant entry LIGHT_SETUP (1)/Static/Cube (1) has worldY [1009.185, 1019.432] against its box 9.185..19.432
+PASS points (full capture): the stills-usable record deleted (result 1, expected 1)
+      refused: - required harness records absent (third-revision run): ['r01: game-camera stills usable']
+PASS points: PA1 readings given as booleans (result 1, expected 1)
+      refused: - PA1: readings that are neither a number nor null: ['offsets.probeB', 'probeA']
+PASS points: the synthetic quad's render-up record emptied (result 1, expected 1)
+      refused: - control: quadFacingUp renderUp did not run
+PASS points: each level still replaced by a lossless re-encoding of its up still (result 1, expected 1)
+      refused: - identical stills (a frozen or repeated capture, same pixels): [['TR1-up', 'TR1-level'], ['TR2-up', 'TR2-level'], ['TR3-up', 'TR3-level']] / - stills differ from the files the harness hashed: ['r01-TR1-level.png', 'r01-TR2-level.png', 'r01-TR3-level.png', 'r01-PA1-level.png', 'r01-PA2-level.png', 'r01-PA3-level.png']
+PASS points (full capture): a unit-attached reload dormant height moved 1,000 m, box kept (result 1, expected 1)
+      refused: - repeat TR1-reload: dormant entry [dynamic objects]/CapitalCommoner_Mercenary_Male(Clone)/NpcMark(Clone)/Attack has worldY [1000.408, 1002.408] against its box 0.408..2.408 / - reload: this comparison says not reproduced, the harness's own reload verdict says reproduced
+PASS points: TV3 render-up given a height with no hit (result 1, expected 1)
+      refused: - TV3: renderUp records no hit but a height or coverage (3.0, 0)
+PASS points: the control box's render-up distance removed, its height kept (result 1, expected 1)
+      refused: - control box: renderUp records no hit but a height or coverage (5.182, 576)
+PASS points: every up and level still swapped (result 1, expected 1)
+      refused: - stills differ from the files the harness hashed: ['r01-TR1-up.png', 'r01-TR1-level.png', 'r01-TR2-up.png', 'r01-TR2-level.png', 'r01-TR3-up.png', 'r01-TR3-level.png']
+PASS points: the every-still-written record kept by name only (result 1, expected 1)
+      refused: - harness still record incomplete or failed: passed True, expected None of 99, missing None
+PASS points: TV4's render readings copied into TV3 in the points file (result 1, expected 1)
+      refused: - r01-points.json differs from the runtime record's points: ['TV3']
+PASS points (full capture): a unit-attached reload entry moved 1,000 m with its box (result 1, expected 1)
+      refused: - repeat TR1-reload: dormant entry [dynamic objects]/CapitalCommoner_Mercenary_Male(Clone)/NpcMark(Clone)/Attack lies outside the column it is listed for (box [19.7, 1000.408, 1.2]..[19.7, 1002.408, 1.2]) / - reload: this comparison says not reproduced, the harness's own reload verdict says reproduced
+PASS points: TV1's up and level stills swapped, their hash entries removed (result 1, expected 1)
+      refused: - stills the harness did not hash: ['r01-TV1-up.png', 'r01-TV1-level.png']
+PASS points: the dormant-control record removed (result 1, expected 1)
+      refused: - dormant-geometry controls absent from a run that measures dormant geometry
+PASS points (full capture): the harness's own stills verdict set to failed (result 1, expected 1)
+      refused: - the harness's own stills verdict (passed False) disagrees with the pixels
+PASS points: the runtime copy of the points deleted, TV4's render reading given to TV3 (result 1, expected 1)
+      refused: - the runtime record's copy of the points is absent
+PASS points: TV3's capsule column made clear to 12 m, its first block kept (result 1, expected 1)
+      refused: - TV3: column clear to 12 m but blocked ({'name': 'walls 1', 'path': 'capital_tavern_first_floor/walls/walls 1', 'scene': 'CapitalTavern_Indoor_Static', 'layer': '0:Default', 'type': 'MeshCollider', 'trigger': False, 'enabled': True, 'unit': False, 'renderer': 'enabled', 'boundsY': [0.002, 3.234]}, first blocked 4.0)
+PASS points: a reload unit box moved 0.5 m down in the runtime record only (result 1, expected 1)
+      refused: - the reload measurements differ between the runtime record and the points manifest
+PASS points: the last shots' hashes and the still check removed, the final pair swapped (result 1, expected 1)
+      refused: - the runtime record's checks differ from the timeline's: ['r01: every still written'] / - required harness records absent (second-revision run): ['r01: every still written']
+PASS points: a game still re-encoded as RGBA (result 1, expected 1)
+      refused: - stills missing or corrupt: ['r01-OS1-game.png corrupt PNG (unexpected format (1600, 900, 8, 6, 0, 0, 0))'] / - stills differ from the files the harness hashed: ['r01-OS1-game.png']
+PASS points: TV3 made clear to 12 m in both point copies with its block cleared (timeline keeps 3 m) (result 1, expected 1)
+      refused: - TV3: readings differ from the timeline's log of them ((None, None, None, 12.0) vs [(None, None, None, 3.0)])
+PASS points: the points manifest removed, a reload unit box moved (result 1, expected 1)
+      refused: - points manifest missing from a run whose harness writes one
+PASS points: an up still given a tRNS transparency chunk, its hash record updated (result 1, expected 1)
+      refused: - stills missing or corrupt: ["r01-SC1-up.png corrupt PNG (unexpected b'tRNS' chunk)"]
+PASS points: only the still-written check deleted (numbers stay complete, stills refused) (result 1, expected 1)
+      refused: - required harness records absent (second-revision run): ['r01: every still written']
+PASS points: the runtime copy of the points set to null (a refusal, not a crash) (result 1, expected 1)
+      refused: - the runtime record's copy of the points is absent
+PASS points: the timeline's still-check count changed from 99 to 98 (result 1, expected 1)
+      refused: - the runtime record's checks differ from the timeline's: ['r01: every still written']
+PASS survey tables: unmodified (result 0, expected 0)
+PASS survey tables: one area dropped from record and files (result 1, expected 1)
+      refused: - VordakaiTombLevel2: expected once, recorded 0 times
+PASS dormant tables: unmodified (result 0, expected 0)
+PASS dormant tables: one area dropped (result 1, expected 1)
+      refused: - VordakaiTombLevel2: expected once, recorded 0 times
+PASS dormant tables: controls replaced by a passed flag (result 1, expected 1)
+      refused: - control KF-R01-dormant-inactive-box not recorded / - control KF-R01-dormant-disabled-box not recorded
+PASS survey tables: area removed from inventory, record and files (manifest intact) (result 1, expected 1)
+      refused: - inventory/environment and manifest disagree on the expected areas: ['VordakaiTombLevel2']
+PASS survey tables: grids emptied, counts kept (result 1, expected 1)
+      refused: - JamandisMansionThroneroom: grid rows do not match the recorded 415 samples / - CapitalTavern_Indoor: grid rows do not match the recorded 308 samples
+PASS dormant tables: grids emptied, counts kept (result 1, expected 1)
+      refused: - JamandisMansionThroneroom: grid rows do not match the recorded 415 samples / - CapitalTavern_Indoor: grid rows do not match the recorded 308 samples
+PASS dormant tables: an object removed, its grid intersections kept (result 1, expected 1)
+      refused: - VordakaiTombLevel2: listed objects account for 4512 cell intersections, the grid counted 4677 (file total None): object evidence missing or altered / - VordakaiTombLevel2: 165 grid cells count dormant objects the file does not list
+PASS dormant tables: dormant file names another area (result 1, expected 1)
+      refused: - CapitalTavern_Indoor: dormant file names area 'OlegsTradingPost'
+PASS dormant tables: dormant cell count changed (result 1, expected 1)
+      refused: - CapitalTavern_Indoor: dormant file 307 cells, grid 308 rows, record 308 samples
+PASS dormant tables: a cell moved between objects (total kept) (result 1, expected 1)
+      refused: - IrovettiPalace: 2 objects claim a cell count their box does not give: ['Irovetti_Palace/Black', 'Irovetti_Palace/irovetti_palace_lamp_01RNgroup18/irovetti_palace_lamp_01:irovetti_palace_lamp_01 10']
+PASS dormant tables: light cubes made flat in worldY only (result 1, expected 1)
+      refused: - JamandisMansionThroneroom: object 0 (LIGHT_SETUP (1)/Static/Cube) has worldY [9.185, 9.185] against box [0.9979, 9.1854, -17.427]..[20.0604, 19.4323, 27.4961] / - JamandisMansionThroneroom: object 1 (LIGHT_SETUP (1)/Static/Cube (1)) has worldY [9.185, 9.185] against box [20.3679, 9.1854, -17.427]..[39.4304, 19.4324, 27.4961]
+PASS dormant tables: the palace part's indoor class removed from its survey file (result 1, expected 1)
+      refused: - IrovettiPalace: local-map part without a true/false indoor class: IrovettiPalace
+PASS survey tables: the palace part's indoor class removed from its survey file (result 1, expected 1)
+      refused: - IrovettiPalace: local-map part without a true/false indoor class: IrovettiPalace / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14361, 'rates cells': 14361, 'classes cells': 14361}
+PASS dormant tables: the palace main part's name cleared on its grid rows (result 1, expected 1)
+      refused: - IrovettiPalace: 929 grid cells without a part although the area lists 3
+PASS survey tables: the palace main part's name cleared on its grid rows (result 1, expected 1)
+      refused: - IrovettiPalace: 929 grid cells without a part although the area lists 3 / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14361, 'rates cells': 14361, 'classes cells': 14361}
+PASS survey tables: Oleg's upper floor relabelled as the outdoor part (result 1, expected 1)
+      refused: - OlegsTradingPost: 38 grid cells labelled with a part other than the nearest local-map bounds, e.g. [(-78.213, -18.79, 'OlegsTradingPost', 'OTP_SecondFloor'), (-69.347, -18.79, 'OlegsTradingPost', 'OTP_SecondFloor')] / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
+PASS dormant tables: Oleg's upper floor relabelled as the outdoor part (result 1, expected 1)
+      refused: - OlegsTradingPost: 38 grid cells labelled with a part other than the nearest local-map bounds, e.g. [(-78.213, -18.79, 'OlegsTradingPost', 'OTP_SecondFloor'), (-69.347, -18.79, 'OlegsTradingPost', 'OTP_SecondFloor')]
+PASS survey tables: Oleg's runtime parts removed, upper floor made outdoor in the file (result 1, expected 1)
+      refused: - OlegsTradingPost: runtime area record without its local-map parts / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
+PASS dormant tables: Oleg's runtime parts removed, upper floor made outdoor in the file (result 1, expected 1)
+      refused: - OlegsTradingPost: runtime area record without its local-map parts
+PASS survey tables: x and navY swapped in Oleg's header, both floors relabelled outdoor (result 1, expected 1)
+      refused: - OlegsTradingPost: unknown grid column layout: navY,z,x,floorY,part,probeA,probeB,probeBName,downFirstAboveY,downFirstName,insideCount,columnClearTo,columnBlockName,stackedUpFacing,dormantInBand,dormantLowestName / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
+PASS survey tables: Oleg's upper floor made outdoor in the survey file and runtime record (result 1, expected 1)
+      refused: - OlegsTradingPost: indoor classes or bounds disagree with the inventory or survey manifest: ['OTP_SecondFloor', 'manifest'] / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
+PASS dormant tables: Oleg's upper floor made outdoor in the survey file and runtime record (result 1, expected 1)
+      refused: - OlegsTradingPost: indoor classes or bounds disagree with the inventory or survey manifest: ['OTP_SecondFloor', 'manifest']
+PASS survey tables: Oleg's outdoor bounds expanded in both records, upper floor reassigned (result 1, expected 1)
+      refused: - OlegsTradingPost: indoor classes or bounds disagree with the inventory or survey manifest: ['manifest'] / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
+PASS dormant tables: Oleg's outdoor bounds expanded in both records, upper floor reassigned (result 1, expected 1)
+      refused: - OlegsTradingPost: indoor classes or bounds disagree with the inventory or survey manifest: ['manifest']
+PASS survey tables: a SpiderCave outdoor row replayed over an indoor row (result 1, expected 1)
+      refused: - SpiderCave: 1 grid rows repeat another row's position / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14554, 'rates cells': 14554, 'classes cells': 14554}
+PASS survey tables: the survey manifest removed, Oleg's outdoor bounds expanded in both records (result 1, expected 1)
+      refused: - survey manifest missing from a run whose harness writes one
+PASS dormant tables: the inventory removed (a refusal, not a crash) (result 1, expected 1)
+      refused: - environment or inventory file missing
+PASS dormant tables: x and navY swapped in Oleg's header, both floors relabelled outdoor (result 1, expected 1)
+      refused: - OlegsTradingPost: unknown grid column layout: navY,z,x,floorY,part,probeA,probeB,probeBName,downFirstAboveY,downFirstName,insideCount,columnClearTo,columnBlockName,stackedUpFacing,dormantInBand,dormantLowestName
+PASS survey tables (floor source recorded): unmodified (result 0, expected 0)
+PASS survey tables (floor source recorded): count disagrees with the rows (result 1, expected 1)
+      refused: - OlegsTradingPost: navmesh-fallback rows 32, survey file says 33, runtime record says 32 / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
+PASS survey tables (floor source recorded): one row without it (result 1, expected 1)
+      refused: - OlegsTradingPost: grid rows that do not match the 17-column header / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
+PASS survey tables (floor source recorded): fallback claimed where floorY != navY (result 1, expected 1)
+      refused: - OlegsTradingPost: row at -24.48, -26.257: recorded navmesh fallback with floorY -1.347 != navY -1.3 / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
+PASS dormant tables (floor source recorded): unmodified (result 0, expected 0)
+PASS dormant tables (floor source recorded): one row without it (result 1, expected 1)
+      refused: - OlegsTradingPost: grid rows that do not match the 17-column header
+PASS dormant tables (floor source recorded): count disagrees with the rows (result 1, expected 1)
+      refused: - OlegsTradingPost: navmesh-fallback rows 32, survey file says 33, runtime record says 32
+PASS survey tables (floor source recorded): file and rows say none, runtime record keeps its count (result 1, expected 1)
+      refused: - OlegsTradingPost: navmesh-fallback rows 0, survey file says 0, runtime record says 32 / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
+PASS dormant tables (floor source recorded): file and rows say none, runtime record keeps its count (result 1, expected 1)
+      refused: - OlegsTradingPost: navmesh-fallback rows 0, survey file says 0, runtime record says 32
+RESULT total=100 passed=100 failed=0 (94 damaged runs refused, 6 unmodified baselines)
