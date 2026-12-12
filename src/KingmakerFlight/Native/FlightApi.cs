@@ -787,6 +787,13 @@ namespace KingmakerFlight.Native
         internal static ControlResult ExecuteTo(UnitEntityData unit, float? target, float? plannedFrom, OrderReservation reservation)
         {
             string action = !target.HasValue ? "land" : plannedFrom.HasValue ? "altitude" : "takeoff";
+            // The walk's own movement time, as the engine counted it, for the arrival's settlement (owner review of candidate 2).
+            if (reservation?.TimeMovedAtApproval != null)
+            {
+                var turn = Kingmaker.Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+                if (turn != null && turn.Unit == unit) reservation.RecordWalkTime(turn.TimeMoved - reservation.TimeMovedAtApproval.Value);
+            }
+
             float? before = OwnedAltitude(unit);
             if (!SameAltitude(before, plannedFrom)) return new ControlResult(action, PlanOutdated, before, before);
             // Whether the flight's source had already ended as the click arrived (the cause of a release by the preparation).
@@ -805,6 +812,7 @@ namespace KingmakerFlight.Native
                     System.Globalization.CultureInfo plain = System.Globalization.CultureInfo.InvariantCulture;
                     LastSettlement = "walked=" + settlement.WalkedMetres.ToString("0.0000", plain) + " route=" + reservation.RouteMetres.ToString("0.0000", plain)
                         + " flightCharged=" + reservation.FlightChargedMetres.ToString("0.0000", plain) + " tick=" + reservation.LongestWalkTickSeconds.ToString("0.00000", plain)
+                        + " walkTime=" + (reservation.WalkSeconds.HasValue ? reservation.WalkSeconds.Value.ToString("0.00000", plain) : "none")
                         + " total=" + reservation.TotalMetres.ToString("0.0000", plain) + " pieces=" + reservation.RoutePieces + " bound=" + reservation.SettledUpToMetres.ToString("0.0000", plain)
                         + " forgivenSeconds=" + settlement.ForgivenSeconds.ToString("0.00000", plain) + " outcome=" + settlement.Outcome;
                     Settlements++;

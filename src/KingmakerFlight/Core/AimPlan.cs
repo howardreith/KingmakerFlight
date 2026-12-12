@@ -577,6 +577,24 @@ namespace KingmakerFlight.Core
         /// <summary>The longest movement tick observed during this order's own walk (seconds; zero: none observed).</summary>
         public float LongestWalkTickSeconds { get; private set; }
 
+        /// <summary>The engine's movement time for the turn when the order was approved (native evidence; null: not recorded).</summary>
+        public float? TimeMovedAtApproval { get; set; }
+
+        /// <summary>
+        /// The walk's own movement time as the engine counted it (TurnController.TimeMoved's growth since the approval),
+        /// recorded as the order arrives; null when not known. Movement spent on anything else never shows here.
+        /// </summary>
+        public float? WalkSeconds { get; private set; }
+
+        /// <summary>The engine's own count of the walk's movement time (seconds), recorded as the order arrives.</summary>
+        public void RecordWalkTime(float seconds)
+        {
+            if (!float.IsNaN(seconds)) WalkSeconds = Math.Max(0f, seconds);
+        }
+
+        /// <summary>How much of an excess the walk's own movement time must explain, at most, to be forgiven (5 mm of arithmetic).</summary>
+        public const float ExplainToleranceMetres = 0.005f;
+
         /// <summary>Flight charged this much movement for the order outside the walk (a turn charge).</summary>
         public void RecordFlightCharge(float metres)
         {
@@ -625,6 +643,14 @@ namespace KingmakerFlight.Core
             if (over <= 0f) return new OrderSettlement(OrderSettlement.AsWalked, 0f, walked);
             // A tenth of a millimetre for the arithmetic: an excess exactly at the bound is within it.
             if (over > SettledUpToMetres + BoundRounding) return new OrderSettlement(OrderSettlement.BeyondBound, 0f, walked);
+            // With the engine's own count of the walk, only the excess that count explains is the walk's: movement spent on
+            // anything else meanwhile is never forgiven (owner review of candidate 2).
+            if (WalkSeconds.HasValue)
+            {
+                float explained = Math.Max(0f, WalkSeconds.Value * SpeedMetresPerSecond - RouteMetres);
+                if (over > explained + ExplainToleranceMetres) return new OrderSettlement(OrderSettlement.Unexplained, 0f, walked);
+            }
+
             return new OrderSettlement(OrderSettlement.Settled, over / SpeedMetresPerSecond, walked);
         }
     }
@@ -636,6 +662,8 @@ namespace KingmakerFlight.Core
         public const string Settled = "settled";
         public const string BeyondBound = "not settled: the walk was charged more than the approved route allows for";
         public const string SpeedChanged = "not settled: the speed changed since the approval";
+
+        public const string Unexplained = "not settled: movement was spent on something else during the walk";
 
         public OrderSettlement(string outcome, float forgivenSeconds, float walkedMetres)
         {
