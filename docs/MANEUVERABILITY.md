@@ -66,26 +66,124 @@ share an activatable group, so two toggled Wings cannot be on together; the muta
 - **A turn taken away without `End`** (the current turn cleared or replaced outside `StartTurn`, as delaying initiative
   does) is recorded as closed without end and announced to consumers as the turn's close.
 
+## Switching the pilot
+
+The pilot is an option in the mod manager's window for Flight: **Maneuverability pilot (experimental)**. It is off by
+default and saved with the other options. It can be changed only out of combat, with nobody airborne and no flight order
+under way; otherwise the toggle does not move and the reason is shown under it. A saved "on" is applied when the game
+loads (out of combat). Native: `s07-pilot-open` (fresh profile loads off; on and off out of combat and saved; refused
+airborne and in combat).
+
+The pilot's rules apply only in the game's turn-based combat, on the flyer's own turn, to a flight on a qualified or
+profiled source. Everywhere else, and always with the pilot off, flight follows 0.1.2.
+
 ## The pilot rules (Sprint 07, off by default)
 
-To be completed with PRs B and C: travel accounting, turn and climb charges, order checks and the end-of-turn sustain
-check, each with its evidence.
+### Travel accounting
+
+The pilot counts each flyer's **actual voluntary horizontal airborne distance in its own turn** (`FlightTravel`).
+Frames count when the engine's own movement time for the turn (`TurnController.TimeMoved`) grew while Flight held the
+flyer airborne at the start of the interval. In such a frame the flyer's actual horizontal displacement is added, but
+never more than that time at the flyer's speed plus 10 cm. A teleport, a knockback, the game's click prediction, the
+camera, a climb and a turn charge never count. A five-foot step does count: it is the flyer's own movement. The record
+belongs to the turn object and is made when the game starts the turn, with one normal move sampled then. A landing or a
+new takeoff clears the incoming heading and any bend to continue; the distance flown stays. Native: `s07-travel-open`,
+four straight routes, the record within 5 cm of the harness's own displacement measurement for each.
+
+**The game's own move order** for an airborne flyer on its turn is stopped at once under the pilot (it would fly a route
+that is neither priced nor checked), and the player is told to fly with Ctrl and the mouse (`s07-checks-open`: moved
+under 20 cm). An attack's approach move is the game's own; it counts as travel for the end-of-turn rule but its bends are
+not priced (**pilot** limit).
+
+### Bends, climbs and their cost
+
+Bends are measured on the accepted route's horizontal course (`PilotRules.Plan`):
+
+- Zero-length pieces are dropped, and route points within 15 cm of the line through their neighbours are smoothing, not
+  corners (navigation noise).
+- With an earlier order this turn, the first piece is measured against the heading the flyer arrived with. The heading
+  is the direction of the flyer's own last movement over at least 25 cm, or the route's last piece when a Flight order
+  arrives. A first order's heading is free.
+- Turns reached within 5 ft of each other are one bend: their signed angles are added (a rounded corner, an arc, or a
+  jog that turns back to nothing). Under 20° is straight travel (**pilot**).
+- A bend an order ends in carries into the next order of the same turn if that starts within 5 ft of its last turn
+  (`PriorBend`). The next order pays only what the whole bend costs beyond what was paid, and needs a check only if the
+  whole bend needs a harder one. Splitting a route at a corner can neither avoid a check nor pay twice.
+- Each bend is charged when the flyer reaches the turn where its turning first reaches its class, never earlier, and
+  once. A bend at the start is charged as the order begins.
 
 | Situation | Movement | Fly check |
 |---|---|---|
-| Meaningful bend up to 45° | 5 ft | None |
+| Meaningful bend, 20° up to 45° | 5 ft | None |
 | More than 45°, less than a reversal | 5 ft | DC 15 |
-| 180° reversal | 10 ft | DC 20 |
-| Rise up to 45° | Half-speed ascent | None |
-| Rise over 45°, or a vertical-only climb | Half-speed ascent | DC 20 |
-| Descent | Normal speed | None |
+| Reversal, from 170° (**pilot**: 180° within the measurement tolerance) | 10 ft instead | DC 20 |
+| Rise up to 45° against the route (exactly 45° is not steep) | 2 m per metre risen | None |
+| Rise over 45°, or a vertical-only climb (a climb key, the panel, a vertical aim) | 2 m per metre risen | DC 20 |
+| Descent | 1 m per metre | None |
+| Takeoff to the minimum height (0.5 m) | 0.5 m | None |
+
+An order costs **route + 2 × rise + descent + turn charges** (`ManeuverCost`). Example (unit test): a 4 m straight route
+with a 2 m rise costs 8 m with the pilot on and 6 m with it off; a 90° bend adds 1.524 m and needs DC 15. The aim label
+shows the breakdown, the check and its chance before the click. Native (`s07-travel-open`, both stacks):
+
+- A 3 m route with a 1 m climb was previewed at 5 m and charged that.
+- A right angle to the last movement: previewed +1.524 m with DC 15, and 5 ft charged once.
+- A reversal: +3.048 m with DC 20.
+- About 30°: +1.524 m with no check.
+- A climb key: 1 m for 2 m.
+
+A move-only order's walk is the game's own and can be charged a few centimetres more or less than shown (5.07 cm
+measured at 30 ft), as in 0.1.2.
+
+### Checks
+
+- **One roll per order, at commitment**, against its highest DC, with the game's own d20 (`RuleRollD20` through the
+  Rulebook): an aimed order at the click; a climb by key at the confirming press; a climb from the flight panel or the
+  gamepad at the panel's confirmation. The order's own legs, its arrival climb included, are never rolled again. A roll is
+  never spent on an order refused for another reason (out of range, not affordable, outdated).
+- **A failure**: the order is not carried out (the flyer stays as it was, nothing is charged), and that maneuver (sharp
+  turn, reversal or steep climb, whatever its angle or place) cannot be tried again in the same turn by any input: it is
+  refused before the click with that reason, and no roll is made. The failures belong to the turn; disabling and
+  enabling Flight does not clear them.
+- **A check that cannot be made** (an input missing, or an unqualified profile) refuses a risky order; no modifier is made
+  up.
+- **A risky key command** (a climb from the air by key) is previewed first: the DC, the modifier, the chance and what a
+  failure does, and nothing changes (it is not a height instruction). A second press within 5 s, for the same flight,
+  turn and height, rolls it.
+- **End of the flyer's turn** (`TurnController.End`): what staying aloft needs is settled on the next frame, while
+  turn-based combat goes on, once per turn, for the flight the turn ended with:
 
 | Actual horizontal flight this turn | End of turn |
 |---|---|
-| Zero | Hover, DC 15 (unless the source grants hover) |
-| More than zero, up to exactly half speed | Slow flight, DC 10 (**pilot**: exactly half is DC 10) |
-| More than half speed | Routine, no roll |
-| Landed or flight ended | No check |
+| Zero | Hover, DC 15 (no source grants hover) |
+| More than zero, up to exactly half of one normal move | Slow flight, DC 10 (**pilot**: exactly half is DC 10) |
+| More than half | Routine, no roll |
+| Landed, flight ended, or combat over | No check |
+
+  On a failure, or if the check cannot be made, the flyer makes a **controlled landing**: the ordinary release, as
+  `FlyCheckFailed`, free of movement. A turn cleared without its end (delaying) is not checked; the delayed turn is
+  checked when it ends.
+- **Feedback.**
+  - Before: the aim label (DC, reasons, chance), the key preview, and the flight panel's pilot row, which the gamepad
+    shows too. The pilot row gives the distance flown this turn against half a move, what the turn's end needs with its
+    chance, and the check a planned climb needs.
+  - After: every roll is shown with the command's own result ("Fly check: … Fly d20 12 +2 = 14 vs DC 15: failure …")
+    and written to the log.
+  - The Wings icon only takes off and lands, and is never rolled for.
+
+Native (`s07-checks-open`, both stacks; the harness fixes the die where a case needs an outcome, with a postfix in the
+harness only, and records every forced value):
+
+- A straight order: no roll.
+- A right angle with a 1: not carried out, nothing charged, told the roll; the same maneuver again: refused, no roll.
+- A reversal with a 20: carried out.
+- A climb key: previewed, then rolled at the second press (with a 20: 1 m for 2 m); with a 1: not made, not charged, and
+  refused afterwards.
+- The game's own move: stopped.
+- Turn ends: after more than half a move, no check; after none, hover with a 20: aloft; after a short flight, slow
+  flight with a 1: landed.
+
+**No forced-roll control is shipped.** The product has no way to fix a die.
 
 ## Not in this build
 

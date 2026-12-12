@@ -288,6 +288,23 @@ the movement left as they stood when the order was decided, whatever the landing
 character's speed (a landing into Grease, for example). In the rare case that a landing is still finishing when the
 message is written, it says what will be spent when it completes. Keys are ignored in dialogue, cutscenes, menus and while a text field or the mod manager window has the keyboard.
 
+## The maneuverability pilot (experimental, off by default)
+
+Open the mod manager (Ctrl+F10), find Kingmaker Flight, and tick **Maneuverability pilot (experimental)**. It can be
+changed only out of combat, with everyone on the ground; otherwise the reason is shown under it. It applies to Wings in
+the game's turn-based combat, on the flyer's own turn:
+
+- A flight order's label shows its cost: turns cost 5 ft (a reversal 10 ft), climbing costs twice the height. It also
+  shows any Fly check the order needs, with its chance. The check is rolled when you click; on a failure the order is not
+  carried out, nothing is spent, and that maneuver cannot be tried again this turn.
+- Page Up from the air is a vertical climb, which needs a Fly check: the first press shows the check and changes nothing;
+  press again within 5 s to roll it. Page Down needs no check.
+- A normal click-to-move while airborne is stopped: fly with Ctrl and the mouse, where each order is priced and checked.
+- At the end of the flyer's turn, a flyer that did not move must make a hover check (DC 15), and one that flew half a move
+  or less a slow-flight check (DC 10). On a failure it lands safely.
+
+The rules, their sources and the evidence are in `docs/MANEUVERABILITY.md`. With the pilot off, flight is unchanged.
+
 ## Support boundary of this build
 
 - Controllable party members only. Tested natively with one humanoid (the fixture's main character) in one open area.
