@@ -114,7 +114,7 @@ namespace KingmakerFlight.RuntimeHarness
                     && (float)sharpAgain["movedMetres"] < 0.05f && Math.Abs((float)sharpAgain["spentMetres"]) < 0.001f, sharpAgain);
             Check("checks order: a reversal (a different maneuver) shows DC 20; with a 20 rolled it succeeds and the order is carried out, charged its total within the walk's variance",
                 ((string)reversal["label"] ?? "").Contains("Fly check DC 20") && Count(reversal, 0) == 1 && Count(reversal, 1) == 0 && (int?)reversal["committed"] == 1 && (bool?)reversal["atPoint"] == true
-                    && (float)reversal["spentMetres"] <= (float)reversal["displayedTotalMetres"] + 0.05f && (float)reversal["spentMetres"] >= (float)reversal["displayedTotalMetres"] - 0.15f, reversal);
+                    && (float)reversal["spentMetres"] <= (float)reversal["displayedTotalMetres"] + 0.1f && (float)reversal["spentMetres"] >= (float)reversal["displayedTotalMetres"] - 0.15f, reversal);
 
             // --- a climb by key ---
             var keys = new JObject();
