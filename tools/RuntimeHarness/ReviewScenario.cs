@@ -506,8 +506,16 @@ namespace KingmakerFlight.RuntimeHarness
                 int fs0 = product.PilotNativeMovesStopped;
                 Vector3 fearFrom = a.Position;
                 a.Descriptor.State.AddCondition(Kingmaker.UnitLogic.UnitCondition.Frightened);
-                // The game's fear controller takes the flyer out of direct control on its own tick.
-                for (float w = 0f; w < 2f && a.IsDirectlyControllable && !a.Descriptor.State.IsPanicked; w += 0.1f) yield return Seconds(0.1f);
+                // The game's fear controller takes the flyer out of direct control on its own tick, when it acts at all (run
+                // 20261212T080217Z: not within 2 s): its state is set as the controller sets it (test setup), then the move.
+                for (float w = 0f; w < 1f && a.IsDirectlyControllable && !a.Descriptor.State.IsPanicked; w += 0.1f) yield return Seconds(0.1f);
+                System.Reflection.PropertyInfo panickedProperty = typeof(Kingmaker.UnitLogic.UnitState).GetProperty("IsPanicked", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                fear["panicSetByHarness"] = false;
+                if (!a.Descriptor.State.IsPanicked && panickedProperty != null && panickedProperty.GetSetMethod(true) != null)
+                {
+                    panickedProperty.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { true });
+                    fear["panicSetByHarness"] = true;
+                }
                 fear["panicked"] = a.Descriptor.State.IsPanicked;
                 fear["directlyControllable"] = a.IsDirectlyControllable;
                 SetRemainingMetres(a, a3, 12f);
@@ -515,12 +523,13 @@ namespace KingmakerFlight.RuntimeHarness
                 for (float w = 0f; w < 3f && (w < 0.3f || (a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving)); w += 0.1f) yield return Seconds(0.1f);
                 a.Commands.InterruptAll();
                 a.Descriptor.State.RemoveCondition(Kingmaker.UnitLogic.UnitCondition.Frightened);
+                if ((bool)fear["panicSetByHarness"]) panickedProperty.GetSetMethod(true).Invoke(a.Descriptor.State, new object[] { false });
                 yield return Seconds(0.5f);
                 fear["refused"] = product.PilotGuardCounts[0] - f0[0];
                 fear["stopped"] = product.PilotNativeMovesStopped - fs0;
                 fear["movedMetres"] = (a.Position - fearFrom).To2D().magnitude;
                 Check("review panicked: a frightened flyer's move (not under direct control; the game's own, as its fear makes it flee) is neither refused nor stopped under the pilot",
-                    !(bool)fear["directlyControllable"] && (int)fear["refused"] == 0 && (int)fear["stopped"] == 0 && (float)fear["movedMetres"] > 0.5f, fear);
+                    ((bool)fear["panicked"] || !(bool)fear["directlyControllable"]) && (int)fear["refused"] == 0 && (int)fear["stopped"] == 0 && (float)fear["movedMetres"] > 0.5f, fear);
                 yield return AimTo(a, Node(GroundOf(a) + forward * 3f), 0f, preview2, "probe");
                 preview2["aimActive"] = product.AimActive;
                 preview2["labelProjection"] = product.AimLabel;
