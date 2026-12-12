@@ -249,6 +249,16 @@ def point_problems(p, v3=False):
                     out.append("%s: dormant entry %s lies outside the column it is listed for (box %s..%s)" % (p["id"], o["path"], lo, hi))
             if isinstance(dc.get("sceneSignature"), list):
                 out += column_signature_problems(p["id"], dc)
+    # The capsule column is tested at 2, 3, ... 12 m: "clear to" is the last clear height and "first blocked" the next
+    # one, with the blocking collider named; clear to 12 m means nothing blocked (true of every measurement in P, P', P'').
+    clear, first, block = p.get("columnClearTo"), p.get("columnFirstBlocked", "absent"), p.get("columnBlock")
+    if clear not in (None,) + tuple(float(h) for h in range(2, 13)):
+        out.append("%s: column clear to %r is not a tested height" % (p["id"], clear))
+    elif clear == 12.0:
+        if block is not None or first not in (None, "absent"):
+            out.append("%s: column clear to 12 m but blocked (%s, first blocked %s)" % (p["id"], block, first))
+    elif block is None or (first != "absent" and first != (clear + 1 if clear is not None else 2.0)):
+        out.append("%s: column clear to %s but first blocked %s by %s" % (p["id"], clear, first, block))
     if v3:
         if p.get("floorSource") not in ("mask", "nav", "planned"):
             out.append("%s: floor source %r" % (p["id"], p.get("floorSource")))
@@ -303,7 +313,9 @@ def validate(run):
     with_dormant = any("dormantColumn" in p for p in data if not p.get("route"))
 
     # The runtime record carries its own copy of every point (true of P, P' and P''): the file must be that copy.
-    if "points" in r01 and r01["points"] != data:
+    if "points" not in r01:
+        problems.append("the runtime record's copy of the points is absent")
+    elif r01["points"] != data:
         differ = sorted({q.get("id") for q in data} ^ {q.get("id") for q in r01["points"]}
                         | {q["id"] for q in data if isinstance(q, dict) and q.get("id") in {x.get("id") for x in r01["points"]}
                            and q != next(x for x in r01["points"] if x.get("id") == q["id"])})
@@ -409,6 +421,10 @@ def validate(run):
     if (reload.get("away") or {}).get("loaded") is not True or (reload.get("back") or {}).get("loaded") is not True:
         problems.append("reload transitions not both loaded")
     again = {p["id"]: p for p in reload.get("points") or []}
+    # A run with a points manifest wrote the reload measurements there too (P' and P''): the two must be the same.
+    manifest_path = os.path.join(run, "r01-points-manifest.json")
+    if os.path.exists(manifest_path) and (load_json(manifest_path).get("reload") or {}).get("points") != reload.get("points"):
+        problems.append("the reload measurements differ between the runtime record and the points manifest")
     capabilities, repeat_differences = set(), []
     for pid in repeat:
         a, b = by_id.get(pid), again.get(pid + "-reload")
@@ -469,6 +485,19 @@ def validate(run):
     elif capabilities:
         notes.append("reload comparison: REDUCED, %s; harness verdict at capture: %s (made with an earlier comparison, reported, not required to agree)"
                      % (" / ".join(sorted(capabilities)), ("passed" if native[0].get("passed") else "failed") if native else "absent"))
+
+    # The timeline logs every check as it is made (true of all six runs): the runtime record's checks must be those.
+    timeline = os.path.join(run, "timeline.jsonl")
+    logged = None
+    if os.path.exists(timeline):
+        import json
+        with open(timeline, encoding="utf-8-sig") as f:
+            logged = [(e.get("name"), e.get("passed")) for e in (json.loads(x) for x in f if x.strip()) if e.get("kind") == "check"]
+    recorded = [(c.get("name"), c.get("passed")) for c in load_json(os.path.join(run, "runtime-result.json")).get("checks", [])]
+    if logged is None:
+        problems.append("timeline.jsonl absent: the run's checks cannot be confirmed")
+    elif logged != recorded:
+        problems.append("the runtime record's checks differ from the timeline's: %s" % sorted(set(logged) ^ set(recorded))[:4])
 
     # Render-probe errors anywhere in the run.
     errors = []

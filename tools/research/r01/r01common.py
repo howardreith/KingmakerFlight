@@ -135,14 +135,16 @@ def class_witnesses(run):
     """Two further records of each part's indoor class, written independently of the survey files: the inventory's
     blueprint parts (isIndoor by part name) and, in runs that write one, the survey manifest's per-area parts. In S, S'
     and S'' all 21 part entries agree with the survey files and runtime records."""
-    inventory = {}
-    for a in load_json(os.path.join(run, "r01-inventory.json")).get("areas") or []:
-        for prt in a.get("parts") or []:
-            inventory.setdefault(prt.get("name"), set()).add(prt.get("isIndoor"))
+    inventory = None   # a missing inventory is reported by survey_areas; nothing to compare with here
+    if os.path.exists(os.path.join(run, "r01-inventory.json")):
+        inventory = {}
+        for a in load_json(os.path.join(run, "r01-inventory.json")).get("areas") or []:
+            for prt in a.get("parts") or []:
+                inventory.setdefault(prt.get("name"), set()).add(prt.get("isIndoor"))
     path = os.path.join(run, "r01-survey-manifest.json")
     manifest = None
     if os.path.exists(path):
-        manifest = {x.get("area"): {l.get("part"): l.get("indoor") for l in x.get("localMapAreas") or []}
+        manifest = {x.get("area"): {l.get("part"): (l.get("indoor"), l.get("boundsMin"), l.get("boundsMax")) for l in x.get("localMapAreas") or []}
                     for x in load_json(path).get("areas") or []}
     return inventory, manifest
 
@@ -169,11 +171,13 @@ def part_classes(area_record, grid_doc, witnesses=None):
         raise ValueError("local-map part bounds differ between the survey file and the runtime record")
     if witnesses is not None:
         inventory, manifest = witnesses
-        wrong = [part for part, indoor in listed.items() if inventory.get(part) != {indoor}]
-        if manifest is not None and manifest.get(grid_doc.get("area")) != listed:
+        wrong = [part for part, indoor in listed.items() if inventory is not None and inventory.get(part) != {indoor}]
+        # The manifest also records each part's bounds (equal to the runtime record's in S' and S'').
+        mine = {l["part"]: (l["indoor"], l.get("boundsMin"), l.get("boundsMax")) for l in grid_doc.get("localMapAreas") or []}
+        if manifest is not None and manifest.get(grid_doc.get("area")) != mine:
             wrong.append("manifest")
         if wrong:
-            raise ValueError("indoor classes disagree with the inventory or survey manifest: %s" % wrong)
+            raise ValueError("indoor classes or bounds disagree with the inventory or survey manifest: %s" % wrong)
     unlisted = sorted({str(r[4]) for r in grid_doc.get("grid") or [] if r[4] is not None and r[4] not in listed})
     if unlisted:
         raise ValueError("grid parts with no listed class: %s" % unlisted)
@@ -235,6 +239,10 @@ def grid_layout(area_record, grid_doc):
         raise ValueError("grid column header differs between the survey file and the runtime record")
     if any(not isinstance(r, list) or len(r) != len(cols.split(",")) for r in grid_doc.get("grid") or []):
         raise ValueError("grid rows that do not match the %d-column header" % len(cols.split(",")))
+    # One row per sampled bin: no two rows of an area share a position (true of every area of S, S' and S'').
+    seen = [(r[0], r[1]) for r in grid_doc.get("grid") or []]
+    if len(set(seen)) != len(seen):
+        raise ValueError("%d grid rows repeat another row's position" % (len(seen) - len(set(seen))))
 
 
 def grid_floor_sources(area_record, grid_doc):
@@ -289,7 +297,8 @@ def _png_parts(path):
     if not ended or i != len(b):
         raise ValueError("no IEND, or data after it")
     w, h, depth, colour, compression, filtering, interlace = ihdr
-    if depth != 8 or colour not in (2, 6) or compression != 0 or filtering != 0 or interlace != 0 or w < 64 or h < 64:
+    # Unity writes the stills as 8-bit RGB (every still of P, P' and P''); an alpha channel is not the harness's output.
+    if depth != 8 or colour != 2 or compression != 0 or filtering != 0 or interlace != 0 or w < 64 or h < 64:
         raise ValueError("unexpected format %s" % (ihdr,))
     bpp = 3 if colour == 2 else 4
     try:

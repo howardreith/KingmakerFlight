@@ -504,7 +504,7 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    trusting the run's summary; a summary that disagrees with the pixels fails. P's stills are therefore now refused as
    systematically dark (26 of 33 recomputed, as `still-visibility-first-run.txt` measured), while its numerical evidence
    stays complete; P′'s 2 dark stills are listed. The failed verdicts recorded above are unchanged.
-6. *Self-test.* 84 cases (78 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
+6. *Self-test.* 93 cases (87 damaged runs refused, each for the intended reason, and 6 baselines), adding: an object
    removed with its grid intersections kept, a dormant file for another area, a changed cell count, a cell moved between
    objects, a flat class forged in `worldY` only; a recorded floor-source count that disagrees, a row without it, a
    fallback claimed where the floor differs from the navmesh; a missing reload render height, hollow reload offsets and
@@ -516,7 +516,7 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    and aimed at Oleg's (no fallbacks in S″), and the darkness cases edited only the legacy record name. The fixtures now
    damage whichever format the run carries, aimed at the area with fallbacks, and keep a native capture's own signature
    and reload verdict; that change touched no analysis script. With the cases added after the final confirmation passes
-   (item 7), all 84 pass on P′ and S′ (`analysis-selftest.txt`) and on P″ and S″ (`final/analysis-selftest.txt`).
+   (item 7), all 93 pass on P′ and S′ (`analysis-selftest.txt`) and on P″ and S″ (`final/analysis-selftest.txt`).
 7. *Reload and dormant hardening after the Codex review of revision 3* (`codex-review-r3.md`): offsets and placements
    must be full records and must repeat exactly; a reload that lacks what its first measurement has is incomplete, never
    a reason to compare less; flatness is taken from the box itself and a `worldY` that contradicts the box is refused;
@@ -562,8 +562,13 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
    rule, true of all 181 boxed entries in P″); each part's indoor class must also agree with the inventory's blueprint
    part and, where written, the survey manifest (all 21 part entries agree in S, S′ and S″); only a run without the
    waiting still check may have unhashed stills, and only its last shots by the timeline; a run that measures dormant
-   geometry must carry the dormant controls; and the harness's own stills verdict must agree with the pixels.
-   Self-test: 84 cases. None of these changes the harness, so S″ and P″ stand; every committed table and validation
+   geometry must carry the dormant controls; and the harness's own stills verdict must agree with the pixels. After
+   the fourth re-confirmation (`codex-review-r3-final4.md`, on `cbde6f0`): the runtime copy of the points is required;
+   the capsule column's "clear to" and "first blocked" heights and blocker must agree (clear to 12 m: nothing blocked);
+   the reload measurements must equal the points manifest's copy; the runtime record's checks must equal the
+   timeline's log of them (so a removed or edited check record is refused); stills must be RGB, as Unity writes them;
+   the survey manifest's part bounds join its classes as a witness; no two grid rows of an area may share a position;
+   and a missing inventory is a refusal, not a crash. Each holds in every original run. Self-test: 93 cases. None of these changes the harness, so S″ and P″ stand; every committed table and validation
    file regenerates byte for byte, except that P's validation now notes its one unhashed still (its last shot).
 
 **Revisions.**
@@ -722,6 +727,14 @@ the control passes — the guard in (3) is then mandatory before any indoor flig
   dormant-control record removed and the harness's stills verdict set to failed. It noted that a real export or
   association fault could produce each pattern, and that the original captures show none of them (the point copies
   and classes agree; every original box meets the inclusion bounds). All are closed as listed in revision 3 item 7.
+- A fourth re-confirmation on `cbde6f0` ([`codex-review-r3-final4.md`](../evidence/r01/codex-review-r3-final4.md))
+  found every damaged input of the third pass refused, all six runs reproduced, both self-tests at 84/84 and all 28
+  files identical. Its remaining findings again pair an edit with a record that contradicts it: the runtime copy of
+  the points deleted before a copied render reading, and a stale capsule reading against its own first block (2); a
+  reload unit box moved 0.5 m against the manifest's copy (2); bounds expanded in both survey records against the
+  manifest, and a replayed grid row (3); stills swapped after removing their hashes and the still check, which the
+  timeline still logs, and an RGBA re-encoding (5); and, low, a crash on a missing inventory. All are closed as listed
+  in revision 3 item 7.
 
 **Lab state.** After each run the Flight lock and the neutral reservation were released, copy Mods were empty and loader
 settings restored. Other worktrees and sprint branches are untouched.

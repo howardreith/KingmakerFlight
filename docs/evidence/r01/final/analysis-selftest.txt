@@ -96,6 +96,16 @@ PASS points: the dormant-control record removed (result 1, expected 1)
       refused: - dormant-geometry controls absent from a run that measures dormant geometry
 PASS points (full capture): the harness's own stills verdict set to failed (result 1, expected 1)
       refused: - the harness's own stills verdict (passed False) disagrees with the pixels
+PASS points: the runtime copy of the points deleted, TV4's render reading given to TV3 (result 1, expected 1)
+      refused: - the runtime record's copy of the points is absent
+PASS points: TV3's capsule column made clear to 12 m, its first block kept (result 1, expected 1)
+      refused: - TV3: column clear to 12 m but blocked ({'name': 'walls 1', 'path': 'capital_tavern_first_floor/walls/walls 1', 'scene': 'CapitalTavern_Indoor_Static', 'layer': '0:Default', 'type': 'MeshCollider', 'trigger': False, 'enabled': True, 'unit': False, 'renderer': 'enabled', 'boundsY': [0.002, 3.234]}, first blocked 4.0)
+PASS points: a reload unit box moved 0.5 m down in the runtime record only (result 1, expected 1)
+      refused: - the reload measurements differ between the runtime record and the points manifest
+PASS points: the last shots' hashes and the still check removed, the final pair swapped (result 1, expected 1)
+      refused: - the runtime record's checks differ from the timeline's: [('r01: every still written', True)]
+PASS points: a game still re-encoded as RGBA (result 1, expected 1)
+      refused: - stills missing or corrupt: ['r01-OS1-game.png corrupt PNG (unexpected format (1600, 900, 8, 6, 0, 0, 0))'] / - stills differ from the files the harness hashed: ['r01-OS1-game.png']
 PASS survey tables: unmodified (result 0, expected 0)
 PASS survey tables: one area dropped from record and files (result 1, expected 1)
       refused: - VordakaiTombLevel2: expected once, recorded 0 times
@@ -139,9 +149,17 @@ PASS dormant tables: Oleg's runtime parts removed, upper floor made outdoor in t
 PASS survey tables: x and navY swapped in Oleg's header, both floors relabelled outdoor (result 1, expected 1)
       refused: - OlegsTradingPost: unknown grid column layout: navY,z,x,floorY,part,probeA,probeB,probeBName,downFirstAboveY,downFirstName,insideCount,columnClearTo,columnBlockName,stackedUpFacing,dormantInBand,dormantLowestName,floorSource / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
 PASS survey tables: Oleg's upper floor made outdoor in the survey file and runtime record (result 1, expected 1)
-      refused: - OlegsTradingPost: indoor classes disagree with the inventory or survey manifest: ['OTP_SecondFloor', 'manifest'] / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
+      refused: - OlegsTradingPost: indoor classes or bounds disagree with the inventory or survey manifest: ['OTP_SecondFloor', 'manifest'] / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
 PASS dormant tables: Oleg's upper floor made outdoor in the survey file and runtime record (result 1, expected 1)
-      refused: - OlegsTradingPost: indoor classes disagree with the inventory or survey manifest: ['OTP_SecondFloor', 'manifest']
+      refused: - OlegsTradingPost: indoor classes or bounds disagree with the inventory or survey manifest: ['OTP_SecondFloor', 'manifest']
+PASS survey tables: Oleg's outdoor bounds expanded in both records, upper floor reassigned (result 1, expected 1)
+      refused: - OlegsTradingPost: indoor classes or bounds disagree with the inventory or survey manifest: ['manifest'] / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14585, 'rates cells': 14585, 'classes cells': 14585}
+PASS dormant tables: Oleg's outdoor bounds expanded in both records, upper floor reassigned (result 1, expected 1)
+      refused: - OlegsTradingPost: indoor classes or bounds disagree with the inventory or survey manifest: ['manifest']
+PASS survey tables: a SpiderCave outdoor row replayed over an indoor row (result 1, expected 1)
+      refused: - SpiderCave: 1 grid rows repeat another row's position / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 14554, 'rates cells': 14554, 'classes cells': 14554}
+PASS dormant tables: the inventory removed (a refusal, not a crash) (result 1, expected 1)
+      refused: - environment or inventory file missing
 PASS dormant tables: x and navY swapped in Oleg's header, both floors relabelled outdoor (result 1, expected 1)
       refused: - OlegsTradingPost: unknown grid column layout: navY,z,x,floorY,part,probeA,probeB,probeBName,downFirstAboveY,downFirstName,insideCount,columnClearTo,columnBlockName,stackedUpFacing,dormantInBand,dormantLowestName,floorSource
 PASS survey tables (floor source recorded): unmodified (result 0, expected 0)
@@ -160,4 +178,4 @@ PASS survey tables (floor source recorded): file and rows say none, runtime reco
       refused: - OldSycamoreDungeon_FirstLevel: navmesh-fallback rows 0, survey file says 0, runtime record says 6 / - cross-file totals disagree: {'recorded gridSamples': 15498, 'summary samples': 13756, 'rates cells': 13756, 'classes cells': 13756}
 PASS dormant tables (floor source recorded): file and rows say none, runtime record keeps its count (result 1, expected 1)
       refused: - OldSycamoreDungeon_FirstLevel: navmesh-fallback rows 0, survey file says 0, runtime record says 6
-RESULT total=84 passed=84 failed=0 (78 damaged runs refused, 6 unmodified baselines)
+RESULT total=93 passed=93 failed=0 (87 damaged runs refused, 6 unmodified baselines)

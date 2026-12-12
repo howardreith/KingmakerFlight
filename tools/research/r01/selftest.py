@@ -38,7 +38,7 @@ def staged(src, mutate, files):
         path = os.path.join(src, f)
         if f.endswith(".png"):
             os.link(path, os.path.join(tmp, f))
-        elif f.endswith(".json"):
+        elif f.endswith(".json") or f.endswith(".jsonl"):
             shutil.copy(path, tmp)
     data = {f: json.load(open(os.path.join(tmp, f), encoding="utf-8-sig")) for f in files}
     mutate(data, tmp)
@@ -67,14 +67,29 @@ def main(points_run, survey_run):
     results = []
 
     def points(name, mutate, expect, sync=True):
-        """A damaged copy of the points run. The runtime record carries its own copy of the points; unless the case is
-        about that copy (sync=False), it is kept equal to the edited file so the case is refused for its own reason."""
+        """A damaged copy of the points run. The run keeps second copies: the runtime record's points, the manifest's
+        reload measurements and the timeline's checks. Unless the case is about those copies (sync=False), they are kept
+        equal to the edited records, so the case is refused for its own reason."""
+        files = ["r01-points.json", "runtime-result.json"] + (["r01-points-manifest.json"] if os.path.exists(os.path.join(points_run, "r01-points-manifest.json")) else [])
+
         def m(d, tmp):
             mutate(d, tmp)
+            if not sync:
+                return
             rec = r01(d["runtime-result.json"])
-            if sync and "points" in rec:
+            if "points" in rec:
                 rec["points"] = d["r01-points.json"]
-        tmp = staged(points_run, m, ["r01-points.json", "runtime-result.json"])
+            if "r01-points-manifest.json" in d:
+                d["r01-points-manifest.json"]["reload"]["points"] = rec["reload"]["points"]
+            path = os.path.join(tmp, "timeline.jsonl")
+            if os.path.exists(path):
+                with open(path, encoding="utf-8-sig") as f:
+                    lines = [x for x in f if x.strip() and json.loads(x).get("kind") != "check"]
+                lines += [json.dumps({"name": c["name"], "passed": c["passed"], "data": c.get("data"), "kind": "check"}) + "\n"
+                          for c in d["runtime-result.json"]["checks"]]
+                with open(path, "w", encoding="utf-8") as f:
+                    f.writelines(lines)
+        tmp = staged(points_run, m, files)
         try:
             code = run("validate_points.py", [tmp])
         finally:
@@ -430,6 +445,79 @@ def main(points_run, survey_run):
                     l["indoor"] = False
         edit_json(tmp, "r01-survey-OlegsTradingPost.json", change)
 
+    def no_copy_tv4_to_tv3(d, _):
+        del r01(d["runtime-result.json"])["points"]
+        pts = {q["id"]: q for q in d["r01-points.json"]}
+        for k in ("renderUp", "renderDown"):
+            pts["TV3"][k] = json.loads(json.dumps(pts["TV4"][k]))
+
+    def tv3_column_clear(d, _):
+        # A stale capsule reading: TV3 said clear through 12 m while its first block at 4 m is kept.
+        p = next(q for q in d["r01-points.json"] if q["id"] == "TV3")
+        p["columnClearTo"] = 12.0
+
+    def reload_unit_box_down(d, _):
+        # A unit box over TR1's reload moved 0.5 m down (still in the column) in the runtime record only.
+        p = next(q for q in r01(d["runtime-result.json"])["reload"]["points"] if q["id"] == "TR1-reload")
+        band = p["dormantColumn"]["inBand"]
+        o = next((o for o in band if o.get("unitAttached")), band[0])   # P' records no unitAttached: any entry
+        o["worldY"] = [y - 0.5 for y in o["worldY"]]
+        if "worldMin" in o:
+            o["worldMin"][1] -= 0.5
+            o["worldMax"][1] -= 0.5
+
+    def late_stills_forged(d, tmp):
+        # The last shots' hashes and the waiting still check removed (the timeline keeps it), the final pair swapped.
+        written = [c for c in d["runtime-result.json"]["checks"] if c["name"] == "r01: every still written"]
+        d["runtime-result.json"]["checks"] = [c for c in d["runtime-result.json"]["checks"] if c not in written]
+        last = ("r01-TR3-reload-up.png", "r01-TR3-reload-level.png", "r01-TR3-reload-game.png")
+        d["runtime-result.json"]["stills"] = [s for s in d["runtime-result.json"]["stills"] if s["name"] not in last]
+        up, level = (open(os.path.join(tmp, n), "rb").read() for n in last[:2])
+        replace_still(tmp, last[0], level)
+        replace_still(tmp, last[1], up)
+
+    def game_stills_rgba(d, tmp):
+        """Every game still re-encoded as RGBA with alpha 0 (its RGB samples kept)."""
+        for f in os.listdir(tmp):
+            if f.endswith("-game.png"):
+                w, h, bpp, raw = _png_parts(os.path.join(tmp, f))
+                rows = b"".join(b"\x00" + b"".join(bytes(line[i:i + 3]) + b"\x00" for i in range(0, len(line), 3)) for line in _rows(w, h, bpp, raw))
+
+                def chunk(kind, data):
+                    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+                replace_still(tmp, f, b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+                              + chunk(b"IDAT", zlib.compress(rows, 1)) + chunk(b"IEND", b""))
+                break   # one still suffices: the format is refused per file
+
+    def otp_outdoor_bounds_expanded(d, tmp):
+        # The outdoor part's bounds grown over the upper floor in the survey file and runtime record (the manifest keeps
+        # the original), and the upper floor's cells reassigned to it.
+        rec = next(a for a in r01(d["runtime-result.json"])["surveyed"] if a["area"] == "OlegsTradingPost")
+
+        def grow(parts):
+            for l in parts:
+                if l["part"] == "OlegsTradingPost":
+                    l["boundsMin"] = [-200.0, -50.0, -200.0]
+                    l["boundsMax"] = [200.0, 50.0, 200.0]
+        grow(rec["localMapAreas"])
+
+        def change(v):
+            grow(v["localMapAreas"])
+            for row in v["grid"]:
+                if row[4] == "OTP_SecondFloor":
+                    row[4] = "OlegsTradingPost"
+        edit_json(tmp, "r01-survey-OlegsTradingPost.json", change)
+
+    def spider_row_replayed(d, tmp):
+        def change(v):
+            outdoor = next(r for r in v["grid"] if r[4] == "SpiderCave")
+            k = next(i for i, r in enumerate(v["grid"]) if r[4] == "SpiderCaveIndoor")
+            v["grid"][k] = list(outdoor)
+        edit_json(tmp, "r01-survey-SpiderCave.json", change)
+
+    def drop_inventory(d, tmp):
+        os.remove(os.path.join(tmp, "r01-inventory.json"))
+
     def drop_usable_record(d, _):
         d["runtime-result.json"]["checks"] = [c for c in d["runtime-result.json"]["checks"] if c["name"] != "r01: game-camera stills usable"]
 
@@ -601,6 +689,11 @@ def main(points_run, survey_run):
     points("points: TV1's up and level stills swapped, their hash entries removed", swap_tv1_unhashed, 1)
     points("points: the dormant-control record removed", drop_dormant_controls, 1)
     points("points (full capture): the harness's own stills verdict set to failed", full(stills_verdict_failed), 1)
+    points("points: the runtime copy of the points deleted, TV4's render reading given to TV3", no_copy_tv4_to_tv3, 1, sync=False)
+    points("points: TV3's capsule column made clear to 12 m, its first block kept", tv3_column_clear, 1)
+    points("points: a reload unit box moved 0.5 m down in the runtime record only", reload_unit_box_down, 1, sync=False)
+    points("points: the last shots' hashes and the still check removed, the final pair swapped", late_stills_forged, 1, sync=False)
+    points("points: a game still re-encoded as RGBA", game_stills_rgba, 1)
     survey("survey tables: unmodified", "survey_tables.py", lambda d, t: None, 0)
     survey("survey tables: one area dropped from record and files", "survey_tables.py", drop_area, 1)
     survey("dormant tables: unmodified", "dormant_tables.py", lambda d, t: None, 0)
@@ -626,6 +719,10 @@ def main(points_run, survey_run):
     survey("survey tables: x and navY swapped in Oleg's header, both floors relabelled outdoor", "survey_tables.py", header_swapped_otp_relabelled, 1)
     survey("survey tables: Oleg's upper floor made outdoor in the survey file and runtime record", "survey_tables.py", otp_class_flipped_both, 1)
     survey("dormant tables: Oleg's upper floor made outdoor in the survey file and runtime record", "dormant_tables.py", otp_class_flipped_both, 1)
+    survey("survey tables: Oleg's outdoor bounds expanded in both records, upper floor reassigned", "survey_tables.py", otp_outdoor_bounds_expanded, 1)
+    survey("dormant tables: Oleg's outdoor bounds expanded in both records, upper floor reassigned", "dormant_tables.py", otp_outdoor_bounds_expanded, 1)
+    survey("survey tables: a SpiderCave outdoor row replayed over an indoor row", "survey_tables.py", spider_row_replayed, 1)
+    survey("dormant tables: the inventory removed (a refusal, not a crash)", "dormant_tables.py", drop_inventory, 1)
     survey("dormant tables: x and navY swapped in Oleg's header, both floors relabelled outdoor", "dormant_tables.py", header_swapped_otp_relabelled, 1)
     survey("survey tables (floor source recorded): unmodified", "survey_tables.py", with_floor_source(), 0)
     survey("survey tables (floor source recorded): count disagrees with the rows", "survey_tables.py", with_floor_source("count"), 1)
