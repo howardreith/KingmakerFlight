@@ -1,0 +1,23 @@
+<!-- Codex third re-confirmation on 7b5a0d9 (read-only), 2026-12-11. Kept verbatim except that local file links were
+rewritten as repository-relative paths. Its findings were addressed in the next commit; see
+docs/research/KF-RESEARCH-01.md §6. -->
+
+Reviewed `7b5a0d9` read-only. **Every previously reported damaged input was rejected.** All six unmodified runs reproduced their expected verdicts, including P’s rejection for 26/33 dark stills. Both self-tests passed **77/77**. All **28/28** regenerated files matched the checkout byte for byte. Against raw Git blobs, 24 matched directly and four stdout transcripts differed only by CRLF versus LF. The worktree stayed clean.
+
+| Correction | Verdict | Confirmed fixes |
+|---|---|---|
+| 2. Point and reload validation | **PARTIAL** | Rejected unit-attached height edits at TR1-reload and TV4, a PA2 scene box moved with its height against its signature, boolean render heights, TV3’s added miss height, and the synthetic box’s missing distance. [validate_points.py:100](../../../tools/research/r01/validate_points.py:100) · [validate_points.py:228](../../../tools/research/r01/validate_points.py:228) |
+| 3. Denominators and classes | **PARTIAL** | Both table scripts rejected the missing runtime parts, swapped header with relabelled floors, and bounds changed in either record alone. [r01common.py:145](../../../tools/research/r01/r01common.py:145) · [r01common.py:206](../../../tools/research/r01/r01common.py:206) |
+| 5. Stills | **PARTIAL** | P″ rejected all 33 swapped pairs, an RGBA re-encoding of SC1-up in the level slot, the literal name-only still-written record, and deletion of a different required record. [validate_points.py:379](../../../tools/research/r01/validate_points.py:379) · [validate_points.py:499](../../../tools/research/r01/validate_points.py:499) · [validate_points.py:512](../../../tools/research/r01/validate_points.py:512) |
+
+**Remaining findings**
+
+- **Medium · 2.** Copying TV4’s genuine render reading into adjacent, same-floor TV3 passed despite the intact TV3 miss in `runtime-result.json`. A point-association error could produce this. The published render score rose from **28 to 29 correct**, eliminating its only in-range miss. [validate_points.py:283](../../../tools/research/r01/validate_points.py:283) · [score.txt:40](final/score.txt:40)
+- **Medium · 2.** Moving TR1-reload’s unit-attached box **and** its listed height up 1,000 m passed and wrote `1000.408..1002.408` to `samples.csv`. A stale transform or wrong-column assignment could produce this contradiction. The recorded floor and the harness’s 12 m inclusion limit establish it independently. [validate_points.py:234](../../../tools/research/r01/validate_points.py:234) · [CeilingResearch.cs:1158](../../../tools/RuntimeHarness/CeilingResearch.cs:1158)
+- **Medium · 3.** Flipping Oleg’s upper-floor class in both the survey file and runtime record passed despite the inventory and manifest retaining `indoor=true`. A shared class-export error could affect both records. The published **5/15 and 7/15 became 4/14 and 6/14**, and flat coverage fell from **26.6% to 26.3%**. [r01common.py:88](../../../tools/research/r01/r01common.py:88) · [r01common.py:149](../../../tools/research/r01/r01common.py:149)
+- **Medium · 5.** P′ accepted a swapped TV1 up/level pair after its two hash entries were removed. It attributed both omissions to late writes despite the successful 99-file check. An incomplete hash inventory plus a file-copy mix-up could mislabel illustrations. The numerical tables are unaffected. [validate_points.py:507](../../../tools/research/r01/validate_points.py:507)
+- **Low · 2 and 5.** P″ accepted a missing dormant-control payload as a legacy capture. Separately, it reported usable stills with the native visibility verdict set to `passed=false`. A partial export or stale verdict could produce these inconsistencies. Neither test changed a published measurement. [validate_points.py:358](../../../tools/research/r01/validate_points.py:358) · [validate_points.py:558](../../../tools/research/r01/validate_points.py:558)
+
+The original captures agreed on the point copies and indoor classes, and every checked original box met the inclusion bounds. Fully self-consistent fabrications with every independent trace replaced are outside these findings.
+
+**The seven corrections are incomplete. Hold owner approval on corrections 2, 3 and 5.**

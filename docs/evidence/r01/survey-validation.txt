@@ -1,0 +1,6 @@
+run 20261211T064032Z-r01-ceiling-survey
+PASS every expected area sampled, with a file and no truncation (13 areas)
+PASS no unexpected survey files
+PASS totals agree: {'recorded gridSamples': 15498, 'summary samples': 15498, 'rates cells': 15498, 'classes cells': 15498}
+PASS per-area cells agree across summary, rates and classes
+NOTE floor source not recorded (run predates it): 38 of 15498 cells have floorY == navY and may be navmesh fallbacks (OldSycamoreDungeon_FirstLevel 6, OlegsTradingPost 32); every other cell took the placement-mask floor

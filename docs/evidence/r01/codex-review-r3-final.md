@@ -1,0 +1,26 @@
+<!-- Codex final confirmation pass on 5eb0358 with the final native runs (read-only), 2026-12-11. Kept verbatim except that local
+file links were rewritten as repository-relative paths and raw-run links as <lab>/... Its findings were addressed in the next
+commit; see docs/research/KF-RESEARCH-01.md §6. -->
+
+Reviewed `5eb0358` read-only. All nine regenerated evidence files matched `final/` byte for byte. The self-test passed **61/61** and reproduced its committed output, including rejection of all four exact `confirm4` cases. Additional damaged copies exposed three remaining validation gaps. [analysis-selftest.txt:117](final/analysis-selftest.txt:117)
+
+| Correction | Status | Evidence |
+|---|---|---|
+| 1. Dormant reconciliation | **COMPLETE** | S″ reconciles 35,639 intersections across 15,498 cells. Removing an object while retaining its grid intersections failed, as did changing the area or cell count. [dormant_tables.py:94](../../../tools/research/r01/dormant_tables.py:94) · [self-test:83](final/analysis-selftest.txt:83) |
+| 2. Reload validation | **PARTIAL** | Both P″ reload signatures matched with multiplicity and agreed with the native verdict. P and P′ correctly reported reduced comparisons. The requested regressions passed. [points-validation.txt:8](final/points-validation.txt:8) · [self-test:63](final/analysis-selftest.txt:63) |
+| 3. Denominators and classes | **PARTIAL** | The published figures reproduce: 5/15 substantial flat candidates, 7/15 including ceiling-named candidates, 26.6% flat coverage and 33.6% broader coverage. Tavern named points span 3.21–3.24 m, versus 0.78–3.24 m and 3.13–5.13 m across the two surveyed floors. [coverage:23](final/dormant-coverage.txt:23) · [report:155](../../../docs/research/KF-RESEARCH-01.md:155) |
+| 4. Floor provenance | **COMPLETE** | All six S″ fallbacks were in Old Sycamore L1, outside lighting boxes. All 31 named points and all 38 Oleg upper-floor cells used collider floors. Oleg’s height remains 3.28 m. [survey-validation.txt:6](final/survey-validation.txt:6) · [coverage:13](final/dormant-coverage.txt:13) |
+| 5. Stills | **PARTIAL** | The separate numerical and still verdicts reproduced, including P’s 26/33 dark frames and P′’s original native failures. P″ had two dark frames, OS2 at 0.233 and VT6 at 0.012. Its 99 decoded images were distinct. [P′ audit:9](points-validation-rerun.txt:9) · [P″ audit:12](final/points-validation.txt:12) |
+| 6. Integration and execution | **COMPLETE** | The recorded pushes were fast-forwards. Both scenario sets survive in the launcher, required checks and verdict. Both final native runs passed on harness `3fbaee48`; HEAD rebuilt that hash. The temp-checkout gate passed **364/364, 7/7 and 79/79**. `src/` matches `main`; the product DLL matches release 0.1.2. The branch adds no restriction, floor guard, private path or raw log. Its only binary additions are 24 reduced JPEGs. [launcher:6](../../../scripts/runtime/Invoke-NativeScenario.ps1:6) · [required checks:1993](../../../scripts/runtime/FlightLab.Common.ps1:1993) · [verdict:2336](../../../scripts/runtime/FlightLab.Common.ps1:2336) |
+
+**Material findings**
+
+- **Medium · 2.** Raising only `TR3-reload`’s dormant `worldY` by 1,000 m passed full validation and put the false height in `samples.csv`. Its box and scene signature retained the original height. Two JSON booleans also passed as PA1 heights. Independently, emptying the synthetic quad’s `renderUp` record still produced `PASS instrument controls read as designed`. [validate_points.py:123](../../../tools/research/r01/validate_points.py:123) · [validate_points.py:227](../../../tools/research/r01/validate_points.py:227) · [CeilingResearch.cs:443](../../../tools/RuntimeHarness/CeilingResearch.cs:443)
+- **Medium · 3.** Relabelling Oleg’s 38 upper-floor cells as the outdoor part passed both table scripts. Every coordinate lies exclusively inside the upper-floor bounds. The published **5/15 and 7/15** became **4/14 and 6/14**. The validator checks that the label exists but never checks it against the recorded bounds. [r01common.py:146](../../../tools/research/r01/r01common.py:146) · [CeilingResearch.cs:680](../../../tools/RuntimeHarness/CeilingResearch.cs:680)
+- **Medium · 5.** Replacing all 33 level views with losslessly re-encoded copies of their respective upward views returned `STILLS: USABLE`. The duplicate check hashes PNG file bytes. Separately, deleting P″’s required visibility record passed and caused the validator to describe P″ as predating that check. [validate_points.py:355](../../../tools/research/r01/validate_points.py:355) · [validate_points.py:400](../../../tools/research/r01/validate_points.py:400)
+
+**Low · Report wording.** The attribution of the entire intersection difference to unit-attached volumes is too strong. S″ adds one Oleg FW crow-renderer intersection explicitly marked `unitAttached: false`. The lighting coverage figures reproduce. [report:605](../../../docs/research/KF-RESEARCH-01.md:605) · [raw crow record:7755](<lab>/evidence/native/20261211T224020Z-r01-ceiling-survey/r01-dormant-OlegsTradingPostFW.json:7755)
+
+Each material finding is detectable from surviving records, bounds or decoded pixels. Fully self-consistent fabrications are outside these findings.
+
+**Hold owner approval. Corrections 2, 3 and 5 remain partial.**
