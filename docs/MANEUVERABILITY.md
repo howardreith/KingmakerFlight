@@ -113,7 +113,8 @@ fallback is to land with the controller and move on foot). Nothing is moved or s
 a hover check), `s07-pad-open` (the controller's message, nothing moved). A **five-foot step** (the turn's own step mode)
 goes through: it is the game's legal step, counts as flight (`s07-review-open`: the turn's end then needs slow flight),
 and, as the game allows no other movement after it, every flight order after it is refused before the click, and no
-takeoff, climb or descent is made (keys, panel, vertical aim); a landing is still possible (**pilot** decision, recorded
+takeoff, climb or descent is made (keys, panel and its quote, vertical aim, and the public `TryTakeOff` and
+`TrySetAltitude`); a landing is still possible (**pilot** decision, recorded
 here). While the step mode is on, flight orders are refused too.
 An attack's approach move is the game's own; it counts as travel for the end-of-turn rule but its bends are not priced
 (**pilot** limit).
@@ -135,7 +136,9 @@ Bends are measured on the accepted route's horizontal course (`PilotRules.Plan`)
   travel record counts them; the headings come from the simplified course. A bend keeps the **highest class its turning
   reaches** along its course: a later return never erases a sharp turn or a reversal (a +50°/−50° jog is a sharp turn:
   5 ft and DC 15 at its first corner, shown and checked before the order is committed, and refused after a failed sharp
-  turn). Only a shallow jog (no more than a bend, back to the course: a 45° jog) is exempt. Exactly 45° is a bend. Two opposite turns of 60° or more are two genuine corners (around an obstacle),
+  turn). Only a shallow jog (no more than a bend, back to within 5° of its course: a 45° jog) is exempt. Exactly 45° is a
+  bend. A reversal turns through a sharp turn on its way: its check (DC 20) also covers the sharp turn, a failure blocks
+  both, and a failed sharp turn refuses it. Two opposite turns of 60° or more are two genuine corners (around an obstacle),
   never cancelled: each is its own bend (**pilot**: two right angles 1.2 m apart cost 5 ft each and DC 15). Opposite
   corners are judged on the single turns, the same way within one order and across two. Under 20° is straight travel
   (**pilot**). The check follows each order's own course: in one order +35°, +35°, −35° is a 35° bend (no check);
@@ -211,6 +214,10 @@ the arrival climb was refused) is covered by this. Native (`s07-budget-open` and
 - a speed change during the walk is not settled.
 
 The lab copy's walk ticks measured 0.013–0.040 s.
+
+**Known limit:** the allowance is pooled over the route's pieces (the longest observed tick, times the pieces). One piece
+overshooting by more than one tick while another stops exactly can therefore be forgiven up to the pooled amount, never
+beyond the unspent vertical cost and never for movement the engine did not count as the walk.
 
 ### Checks
 
