@@ -418,9 +418,10 @@ namespace KingmakerFlight.Core
             // The turn's end the order leads to is part of the decision (owner review of candidate 2): a worse forecast (a
             // check where none was shown, a harder one, a lower chance) needs a fresh click; a cheaper order with the same
             // forecast is still the approved one.
+            // A chance that can no longer be read (the check could not be made: a landing) counts as none at all.
             if (now.ProjectedSustain.HasValue && (!ShownSustain.HasValue || SustainRules.Severity(now.ProjectedSustain.Value) > SustainRules.Severity(ShownSustain.Value)
-                || (SustainRules.Severity(now.ProjectedSustain.Value) == SustainRules.Severity(ShownSustain.Value) && now.ProjectedChance.HasValue
-                    && ShownSustainChance.HasValue && now.ProjectedChance.Value < ShownSustainChance.Value - 0.0001f)))
+                || (SustainRules.Severity(now.ProjectedSustain.Value) == SustainRules.Severity(ShownSustain.Value) && SustainRules.Dc(now.ProjectedSustain.Value).HasValue
+                    && ShownSustainChance.HasValue && (now.ProjectedChance ?? 0f) < ShownSustainChance.Value - 0.0001f)))
                 return "the turn's end after this order is not the one shown (now " + SustainRules.Name(now.ProjectedSustain.Value).ToLowerInvariant() + "): check it again";
             if (dcNow.HasValue)
             {
@@ -593,7 +594,7 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>How much of an excess the walk's own movement time must explain, at most, to be forgiven (5 mm of arithmetic).</summary>
-        public const float ExplainToleranceMetres = 0.005f;
+        public const float ExplainToleranceMetres = 0.002f;
 
         /// <summary>Flight charged this much movement for the order outside the walk (a turn charge).</summary>
         public void RecordFlightCharge(float metres)

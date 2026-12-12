@@ -102,5 +102,27 @@ namespace KingmakerFlight.Tests
         {
             Assert.Contains("sharp turns are blocked for the rest of this turn", AimPlan.Label(Sharp(Fly(2, 0))), "what a failure blocks");
         }
+
+        public static void AFailedSharpTurnRefusesAReversalThatTurnsThroughOne()
+        {
+            var route = new List<RoutePoint> { new RoutePoint(0, 0, 0), new RoutePoint(0, 0, 3) };
+            ManeuverCost reversal = ManeuverCost.Of(3f, 2f, 2f, PilotRules.Bends(route, 0f, -1f));
+            Assert.Equal(20, reversal.CheckDc ?? 0, "a reversal: DC 20");
+            Assert.True(reversal.Reasons.Any(r => r.Key == "sharp turn") && reversal.Reasons.Any(r => r.Key == "reversal"), "it names the sharp turn on its way");
+            Assert.Contains("failed sharp turn", AimPlan.PilotCheckRefusal(reversal, Fly(2, 0, "sharp turn")), "refused after a failed sharp turn");
+        }
+
+        public static void AForecastWhoseChanceCanNoLongerBeReadIsWorse()
+        {
+            var line = new List<RoutePoint> { new RoutePoint(0, 0, 0), new RoutePoint(0, 0, 4f) };
+            var cost = ManeuverCost.Of(4f, 2f, 2f, PilotRules.Bends(line));
+            AimQuote shown = AimPlan.Quote(2f, 2f, 4f, null, CombatMode.TurnBased, true, 15f, null, cost, null);
+            AimQuote now = shown;
+            AimPlan.Project(ref shown, 0f, 9.144f, false, Fly(2, 0).Modifier);
+            FlyModifier unreadable = FlyModifier.Compose(new FlyCheckInputs { DexterityModifier = null, ArmorCheckPenalty = 0, Size = CreatureSize.Medium }, ManeuverProfiles.ForBuffName("BuffWingsDraconicRed"));
+            AimPlan.Project(ref now, 0f, 9.144f, false, unreadable);
+            Assert.True(shown.ProjectedChance.HasValue && !now.ProjectedChance.HasValue, "slow flight both; the chance is gone");
+            Assert.Contains("turn's end", AimApproval.Of(shown).Refusal(now, 2f, false), "an unreadable chance (a landing) is worse");
+        }
     }
 }

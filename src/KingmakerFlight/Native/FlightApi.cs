@@ -531,7 +531,10 @@ namespace KingmakerFlight.Native
         /// source instance it took off on.
         /// </summary>
         public static string TryTakeOff(UnitEntityData unit, float altitude) =>
-            Guarded(() =>
+            // Under the pilot a takeoff follows its rules (no takeoff after a five-foot step): the command path.
+            unit != null && PilotAppliesTo(unit, FlightInput.CurrentCombatMode())
+                ? ExecuteTo(unit, altitude, null).Refusal
+                : Guarded(() =>
             {
                 if (!Active) return "flight is disabled";
                 FlightController controller = Controller;
@@ -716,7 +719,7 @@ namespace KingmakerFlight.Native
 
         public static string TrySetAltitude(UnitEntityData unit, float altitude) =>
             // Under the pilot an altitude change follows its rules (a climb costs twice the rise and needs its check).
-            unit != null && altitude > (OwnedAltitude(unit) ?? float.MaxValue) && PilotAppliesTo(unit, FlightInput.CurrentCombatMode())
+            unit != null && OwnedAltitude(unit).HasValue && PilotAppliesTo(unit, FlightInput.CurrentCombatMode())
                 ? ExecuteTo(unit, altitude, OwnedAltitude(unit)).Refusal
                 : Guarded(() =>
             {

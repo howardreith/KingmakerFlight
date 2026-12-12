@@ -195,7 +195,10 @@ namespace KingmakerFlight.Core
         /// Null when a change of <paramref name="metres"/> fits the movement left at this speed; otherwise the refusal. The
         /// turn and mode checks of <see cref="Refusal(CombatMode, IMovementBudget, string, float)"/> come first.
         /// </summary>
-        public static string Affordability(float metres, float speedMetresPerSecond, float remainingSeconds, float? altitudeMetres = null)
+        public static string Affordability(float metres, float speedMetresPerSecond, float remainingSeconds) => Affordability(metres, speedMetresPerSecond, remainingSeconds, null);
+
+        /// <summary>As 0.1.2's three-argument form, naming the height change apart from its cost (the maneuverability pilot's climbs).</summary>
+        public static string Affordability(float metres, float speedMetresPerSecond, float remainingSeconds, float? altitudeMetres)
         {
             float cost = CostSeconds(metres, speedMetresPerSecond);
             if (cost <= remainingSeconds + 1e-4f) return null;

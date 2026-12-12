@@ -1452,7 +1452,8 @@ namespace KingmakerFlight.Native
                     return "not enough movement left for the turn (" + FlightPanelText.Feet(bend.FeeMetres) + " needed, " + FlightPanelText.Feet(left) + " left)";
                 budget.Spend(id, bend.FeeMetres / speed);
                 // Flight's own charge, not the walk's: the arrival's settlement does not take it for walk overshoot.
-                pending.Reservation?.RecordFlightCharge(bend.FeeMetres * (speed / (pending.Reservation.SpeedMetresPerSecond > 0f ? pending.Reservation.SpeedMetresPerSecond : speed)));
+                // In the approval's units: the seconds spent at today's speed, at the approval's speed.
+                pending.Reservation?.RecordFlightCharge(bend.FeeMetres / speed * (pending.Reservation.SpeedMetresPerSecond > 0f ? pending.Reservation.SpeedMetresPerSecond : speed));
                 pending.BendsCharged++;
                 BendCharges++;
                 BendChargedMetres += bend.FeeMetres;
@@ -1950,6 +1951,15 @@ namespace KingmakerFlight.Native
 
                 // The flyer has reached this route point: a bend there is charged now, and the order ends where the flyer
                 // stands if the movement left does not cover it.
+                // A route point reached without the order's own movement (a held move within reach of its first point) charges
+                // nothing: the order ends there (follow-up review).
+                if (pending.Pilot != null && !pending.StartCharged && !OwnMovementSinceStart(pending))
+                {
+                    Report(pending.Unit, pending.Sequence, "the move did not start; the order ended with nothing charged.");
+                    return false;
+                }
+
+                if (pending.Pilot != null) pending.StartCharged = true;
                 string bendRefusal = ChargeBends(pending, pending.SegmentIndex);
                 if (bendRefusal != null)
                 {

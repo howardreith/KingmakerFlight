@@ -72,6 +72,12 @@ namespace KingmakerFlight.Native
             public int? DisplayedModifier;
             public int? DisplayedDc;
 
+            // What the frame before the latest displayed (the latest can be this frame's, refreshed before the controller's
+            // poll reads its button: follow-up review), and the frame of the latest.
+            public int? EarlierModifier;
+            public int? EarlierDc;
+            public int DisplayedFrame;
+
             // The frame from which the offer has been on screen as an allowed one (a confirmation in that frame or before
             // it was made on something not yet seen: owner review of candidate 2).
             public int AllowedSinceFrame = int.MaxValue;
@@ -252,8 +258,8 @@ namespace KingmakerFlight.Native
                 // frame, or a refusal that became affordable on the confirming frame, only show the offer).
                 bool unseen = shown == null || shown.AllowedSinceFrame >= Time.frameCount;
                 bool worse = unseen || !same || !shown.Modifier.HasValue || !shown.Dc.HasValue
-                    || context.Modifier.Total < Math.Max(shown.Modifier.Value, shown.DisplayedModifier ?? shown.Modifier.Value)
-                    || cost.CheckDc.Value > Math.Min(shown.Dc.Value, shown.DisplayedDc ?? shown.Dc.Value);
+                    || context.Modifier.Total < Math.Max(shown.Modifier.Value, Math.Max(shown.DisplayedModifier ?? shown.Modifier.Value, shown.EarlierModifier ?? shown.Modifier.Value))
+                    || cost.CheckDc.Value > Math.Min(shown.Dc.Value, Math.Min(shown.DisplayedDc ?? shown.Dc.Value, shown.EarlierDc ?? shown.Dc.Value));
                 if (worse)
                 {
                     StaleConfirmations++;
@@ -533,8 +539,15 @@ namespace KingmakerFlight.Native
             if (shown != null && shown.UnitId == unit.UniqueId && shown.Flight == flight && ReferenceEquals(shown.Turn, turn) && Mathf.Abs(shown.From - from) < 0.001f
                 && Mathf.Abs(shown.Target - target) < 0.001f)
             {
+                if (shown.DisplayedFrame != Time.frameCount)
+                {
+                    shown.EarlierModifier = shown.DisplayedModifier;
+                    shown.EarlierDc = shown.DisplayedDc;
+                }
+
                 shown.DisplayedModifier = shownModifier;
                 shown.DisplayedDc = cost.CheckDc;
+                shown.DisplayedFrame = Time.frameCount;
                 if (!allowed) shown.AllowedSinceFrame = int.MaxValue;
                 else if (shown.AllowedSinceFrame == int.MaxValue) shown.AllowedSinceFrame = Time.frameCount;
                 return;

@@ -619,7 +619,7 @@ namespace KingmakerFlight.RuntimeHarness
                 ForcedDice.Always = null;
                 yield return Seconds(0.5f);
                 Check("review queued: an order with a turn at its start whose move did not start, the flyer displaced 20 cm meanwhile by something else, records no turn charge and spends nothing (no movement of its own)",
-                    (bool)queued["holdInstalled"] && qVertices != null && qVertices.Contains(0) && (float)queued["displacedMetres"] >= 0.15f
+                    (bool)queued["holdInstalled"] && (int?)queued["commit"]?["committed"] == 1 && qVertices != null && qVertices.Contains(0) && (float)queued["displacedMetres"] >= 0.15f
                         && (int)queued["bendCharges"] == 0 && Math.Abs((float)queued["bendChargedMetres"]) < 0.001f && Math.Abs((float)queued["spentMetres"]) < 0.01f && (bool)queued["stillHeld"], queued);
             }
 
@@ -766,15 +766,19 @@ namespace KingmakerFlight.RuntimeHarness
                     int[] vertices = product.AimPilotBendVertices;
                     float? route = product.AimRouteMetres;
                     bool allowed = product.AimAllowed;
+                    // With the pilot off there are no bend vertices: a route of several straight pieces is what counts.
+                    int linePoints = product.AimRouteLinePoints;
                     tried.Add(new JObject { ["angle"] = i * 22.5f, ["radius"] = radius, ["routeMetres"] = route, ["vertices"] = vertices == null ? null : new JArray(vertices.Cast<object>().ToArray()), ["allowed"] = allowed });
                     yield return ReleaseAim();
                     yield return Frames(4);
-                    if (allowed && vertices != null && vertices.Any(v => v > 0) && route.HasValue && route.Value > 2.5f)
+                    bool interior = product.PilotEnabled ? vertices != null && vertices.Any(v => v > 0) : linePoints > 2;
+                    if (allowed && interior && route.HasValue && route.Value > 2.5f)
                     {
                         into["found"] = true;
                         into["point"] = new JArray(point.x, point.y, point.z);
-                        into["vertices"] = new JArray(vertices.Cast<object>().ToArray());
-                        into["firstInterior"] = vertices.First(v => v > 0);
+                        into["vertices"] = vertices == null ? null : new JArray(vertices.Cast<object>().ToArray());
+                        into["linePoints"] = linePoints;
+                        into["firstInterior"] = vertices != null && vertices.Any(v => v > 0) ? vertices.First(v => v > 0) : 1;
                         found(point);
                         yield break;
                     }

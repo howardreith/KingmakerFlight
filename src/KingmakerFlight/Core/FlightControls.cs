@@ -389,7 +389,8 @@ namespace KingmakerFlight.Core
             // A climb from the air costs ClimbFactor per metre (the pilot's half-speed ascent); a takeoff never.
             if (target.HasValue && current.HasValue && target.Value > current.Value) quote.Metres *= context.ClimbFactor;
             // The command's earlier refusals come first, before any budget is read.
-            string early = !target.HasValue ? LandRefusal(body, current) : ChangeRefusal(current, target.Value, context);
+            // Under the pilot after a five-foot step no height change is offered (a landing still is).
+            string early = !target.HasValue ? LandRefusal(body, current) : context.PilotMovementRefusal ?? ChangeRefusal(current, target.Value, context);
             if (early != null)
             {
                 quote.Refusal = early;
