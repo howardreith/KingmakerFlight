@@ -192,7 +192,7 @@ namespace KingmakerFlight.Native
                 Advance(unit, turn, travel, t);
             }
 
-            return travel ?? book.For(unit.UniqueId, turn, () => FlyReadings.NormalMoveMetres(unit) ?? 0f);
+            return travel ?? book.For(unit.UniqueId, turn, () => FlyReadings.NormalMoveMetres(unit));
         }
 
         /// <summary>The flyer's flight this turn, for the readout and tests: (airborne metres, normal move, has heading), or null.</summary>

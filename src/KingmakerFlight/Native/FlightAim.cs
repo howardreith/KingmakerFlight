@@ -201,10 +201,14 @@ namespace KingmakerFlight.Native
         public static string LastSuperseded { get; private set; }
 
         // A command run or queued for a unit. Never throws; the game's call always goes ahead.
-        private static void CommandRunPrefix(UnitCommands __instance, UnitCommand cmd)
+        private static bool CommandRunPrefix(UnitCommands __instance, UnitCommand cmd)
         {
+            // Under the pilot the game's own move order for the acting airborne flyer is refused before it starts (its
+            // route would be neither priced nor checked); nothing else is ever held back (owner review of S07).
+            if (FlightPilot.RefuseNativeMove(__instance, cmd, issuing > 0)) return false;
             try { NoteForeign(__instance, cmd, "replaced by a newer order"); }
             catch (Exception) { }
+            return true;
         }
 
         // An interruption of a unit's commands (the game's Stop and Hold among them).
@@ -544,7 +548,17 @@ namespace KingmakerFlight.Native
 
         internal static AimState Current => aim;
 
-        public static string PreviewLabel => aim == null ? null : AimPlan.Label(aim.Quote);
+        public static string PreviewLabel => aim == null ? null : LabelText(aim);
+
+        // The label: the order's quote and, under the pilot, what the end of the turn would need after it.
+        private static string LabelText(AimState state)
+        {
+            string projection = FlightPilot.AimProjection(state.Unit, state.Quote);
+            return AimPlan.Label(state.Quote) + (projection == null ? "" : "\n" + projection);
+        }
+
+        /// <summary>The widest the endpoint label is drawn (pixels); longer text wraps within it and the screen.</summary>
+        internal const float LabelMaxWidth = 560f;
 
         public static float? PreviewTarget => aim?.Target;
 
@@ -1486,7 +1500,8 @@ namespace KingmakerFlight.Native
             // (the flyer stays as it was, nothing is charged) and its maneuvers cannot be tried again this turn.
             if (quote.Pilot?.CheckDc != null)
             {
-                FlyCheckResult? check = FlightPilot.RollOrder(unit, quote.Pilot, "flight order", out string cannot);
+                // Rolled with the revalidated quote's own modifier: the decision the click approved (owner review of S07).
+                FlyCheckResult? check = FlightPilot.RollOrder(unit, quote.Pilot, quote.PilotModifier, "flight order", out string cannot);
                 if (check == null || !check.Value.Success)
                 {
                     Clear(null);
@@ -1495,6 +1510,9 @@ namespace KingmakerFlight.Native
                     string failed = unit.CharacterName + ": " + (check == null ? "cannot fly there: " + cannot + "." : FlightPilot.LastCheck.Substring(unit.CharacterName.Length + 2));
                     LastOrder = unit.CharacterName + "|" + quote.Sequence + "|" + failed;
                     if (check == null) FlightInput.ShowMessage(failed);
+                    // A rolled failure is a decision consumed: the press of Ctrl it was made under stays Flight's until it
+                    // is released, so a second click under it neither reaches the game nor starts a new aim.
+                    if (check != null) heldAfterConfirm = lastModifier && !state.CtrlReleasedSinceClick && PointerModeDefault();
                     return;
                 }
             }
@@ -2347,7 +2365,7 @@ namespace KingmakerFlight.Native
         /// <summary>The endpoint label (IMGUI).</summary>
         internal static void DrawGui()
         {
-            if (labelStyle == null) labelStyle = new GUIStyle(GUI.skin.box) { fontSize = 15, alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            if (labelStyle == null) labelStyle = new GUIStyle(GUI.skin.box) { fontSize = 15, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             if (!FlightInput.InOrdinaryPlay()) return;
             AimState state = aim;
             if (state == null) return;
@@ -2355,9 +2373,13 @@ namespace KingmakerFlight.Native
             if (camera == null) return;
             Vector3 screen = camera.WorldToScreenPoint(state.Ground + Vector3.up * (state.Target + 0.4f));
             labelStyle.normal.textColor = state.Quote.Allowed ? Legal : Refused;
-            var label = new GUIContent(AimPlan.Label(state.Quote));
-            Vector2 labelSize = labelStyle.CalcSize(label);
-            float width = labelSize.x + 12f, height = labelSize.y + 6f;
+            var label = new GUIContent(LabelText(state));
+            // Wrapped within a fixed width and the screen (the pilot's breakdown and projection are long).
+            labelStyle.wordWrap = false;
+            Vector2 natural = labelStyle.CalcSize(label);
+            float width = Mathf.Min(natural.x + 12f, Mathf.Min(LabelMaxWidth, Screen.width - 8f));
+            labelStyle.wordWrap = true;
+            float height = labelStyle.CalcHeight(label, width - 12f) + 6f;
             // At the elevated endpoint; kept wholly on screen when the endpoint projects beyond the view (a high target
             // near the top, a point near a side), and under the top edge's middle when it is behind the camera.
             float x = screen.z > 0f ? screen.x - width / 2f : (Screen.width - width) / 2f;
