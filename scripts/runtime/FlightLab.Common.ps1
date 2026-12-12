@@ -1912,6 +1912,14 @@ $script:RequiredChecks = @{
         'review end with preview:' = 1
         'review source loss:' = 1
     }
+    's07-pad-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'pad setup:' = 1
+        'pad readout:' = 1
+        'pad panel:' = 1
+        'pad native:' = 1
+    }
     's06-key-cost-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
