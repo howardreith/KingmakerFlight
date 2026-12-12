@@ -842,6 +842,10 @@ namespace KingmakerFlight.Native
         /// <summary>The reason the pilot cannot be switched now, or null.</summary>
         public static string PilotSwitchRefusal()
         {
+            // The pilot depends on the turn hooks (its end-of-turn checks and travel record) and on the flight aim (its
+            // priced orders): without either it is not offered, and ordinary flight stays as it is (owner review of S07).
+            if (!PilotEnabled && !TurnLifecycle.Ready) return "the maneuverability pilot needs the turn hooks, which are unavailable (" + TurnLifecycle.Status + ")";
+            if (!PilotEnabled && !FlightAim.Ready) return "the maneuverability pilot needs flight aiming, which is unavailable (" + FlightAim.Status + ")";
             if (FlightInput.InCombat()) return "the maneuverability pilot can be changed only out of combat";
             if ((Controller?.OwnedCount ?? 0) > 0 || (Controller?.PendingReleaseCount ?? 0) > 0) return "land everyone first: the maneuverability pilot can be changed only with everyone on the ground";
             if (FlightAim.LegCount > 0 || FlightAim.CommitPending || WingsActionBar.AnyTakeoffPending) return "wait for the flight order to finish: the maneuverability pilot cannot be changed during one";
