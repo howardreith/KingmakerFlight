@@ -1875,6 +1875,22 @@ $script:RequiredChecks = @{
         'travel next turn: the flyer''s next turn starts with no travel and no heading' = 1
         'travel: every gesture frame was an injected read of the product''s own input' = 1
     }
+    's07-checks-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'checks setup: the pilot on, native turn-based combat on A''s turn' = 1
+        'checks order: a straight order needs no check' = 1
+        'checks order: a right angle shows Fly check DC 15 and its chance before the click' = 1
+        'checks order: the same maneuver again this turn is refused before the click' = 1
+        'checks order: a reversal (a different maneuver) shows DC 20' = 1
+        'checks key: the first climb key press previews the Fly check' = 1
+        'checks key: the second press rolls it' = 1
+        'checks key: with a 1 rolled the climb is not made and not charged' = 1
+        'checks turn end: after more than half a normal move flown' = 1
+        'checks turn end: a turn with no travel shows a hover check DC 15 in the panel' = 1
+        'checks turn end: after a short flight (more than nothing, up to half a normal move) the panel shows a slow-flight check DC 10' = 1
+        'checks: every die the cases depended on was fixed by the harness and used' = 1
+    }
     's06-key-cost-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

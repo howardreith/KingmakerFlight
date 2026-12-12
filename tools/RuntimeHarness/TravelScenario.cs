@@ -40,6 +40,10 @@ namespace KingmakerFlight.RuntimeHarness
             if (wingsA != null && !wingsA.IsOn) wingsA.IsOn = true;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("landTravelParticipants", () => LandIfHeld(a, b)));
             scenarioCleanups.Add(new KeyValuePair<string, Action>("pilotOff", () => { LandIfHeld(a, b); product.SetPilot(false); }));
+            // The orders here are about cost and travel, not the checks (s07-checks): every check is made to succeed.
+            record["diceInstalled"] = ForcedDice.Install(harmony);
+            ForcedDice.Always = 20;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("forcedDice", () => ForcedDice.Uninstall(harmony)));
             yield return Seconds(1f);
             Select(a);
             Focus(a);
@@ -158,6 +162,8 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.3f);
             float keyBefore = turn.GetRemainingTime() * a.CurrentSpeedMps;
             float keyFrom = product.OwnedAltitude(a) ?? 0f;
+            // Under the pilot a climb by key is confirmed by a second press (the first previews its check).
+            Outcome(a, "ascend", key, "preview");
             CommandOutcome up = Outcome(a, "ascend", key, "ascend");
             yield return Seconds(0.7f);
             key["spentMetres"] = keyBefore - turn.GetRemainingTime() * a.CurrentSpeedMps;
@@ -176,7 +182,7 @@ namespace KingmakerFlight.RuntimeHarness
                     && orders.OfType<JObject>().All(o => o["walkedMetres"] != null && Math.Abs(Walked(o) - Displaced(o)) <= 0.05f) && Math.Abs((float)end["metres"] - displaced) <= 0.2f
                     && (float)end["metres"] > (float)end["normalMove"] / 2f && (string)end["sustain"] == "Routine flight" && (float)end["hasHeading"] == 1f, record);
 
-            // The next turn: no travel, no incoming heading.
+            // The next turn: no travel, no incoming heading. (Its end needs a hover check: made to succeed.)
             TurnController next = null;
             yield return EndTurn(turn);
             yield return FlyerTurn(a, turn, t => next = t);
