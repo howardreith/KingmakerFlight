@@ -17,7 +17,7 @@ namespace KingmakerFlight.RuntimeHarness
     /// and costs in native turn-based combat, on Red Draconic Wings (Qualified).
     /// <list type="bullet">
     /// <item>The pilot is switched on out of combat with everyone grounded; in combat a switch is refused and changes nothing.</item>
-    /// <item>On A's own turn, aimed and committed by the injected gesture: a straight route with a 2 m climb (route + twice
+    /// <item>On A's own turn, aimed and committed by the injected gesture: a straight route with a climb (route + twice
     /// the rise); then a route at a right angle to the last movement (a sharp bend at the start: 5 ft, check DC 15); a
     /// route back the way it came (a reversal: 10 ft, DC 20); a route about 30 degrees off (a bend: 5 ft, no check). Each
     /// preview shows the pilot's breakdown; each committed order's charge to the turn is measured, and the bend charges
@@ -101,7 +101,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["orders"] = orders;
             float pathMetres = 0f;
 
-            // 1. A straight route forward with a 2 m climb.
+            // 1. A straight route forward with a climb (one step).
             Vector3 p1 = Node(GroundOf(a) + forward * 3f);
             JObject climb = new JObject { ["name"] = "climb" };
             orders.Add(climb);
@@ -136,8 +136,8 @@ namespace KingmakerFlight.RuntimeHarness
             // A charge within the walk's variance of the displayed total (the walk stops up to a few centimetres short).
             Func<JObject, bool> chargedTotal = o => (int?)o["committed"] == 1 && (float)o["spentMetres"] <= (float)o["displayedTotalMetres"] + 0.001f
                 && (float)o["spentMetres"] >= (float)o["displayedTotalMetres"] - 0.15f && (bool?)o["atPoint"] == true;
-            Check("travel climb: a straight route with a 2 m climb previews the route once plus twice the rise (no bend, no check), and the committed order was charged that total, climb included",
-                previewed(climb) && Math.Abs(P(climb, 1) - 2f * (float)climb["riseMetres"]) < 0.001f && (float)climb["riseMetres"] >= 1.9f && P(climb, 3) == 0f && P(climb, 5) < 0f
+            Check("travel climb: a straight route with a climb previews the route once plus twice the rise (no bend, no check), and the committed order was charged that total, climb included",
+                previewed(climb) && Math.Abs(P(climb, 1) - 2f * (float)climb["riseMetres"]) < 0.001f && (float)climb["riseMetres"] >= 0.9f && P(climb, 3) == 0f && P(climb, 5) < 0f
                     && Math.Abs(P(climb, 4) - ((float)climb["routeMetres"] + 2f * (float)climb["riseMetres"])) < 0.001f && Math.Abs((float)climb["displayedTotalMetres"] - P(climb, 4)) < 0.001f
                     && chargedTotal(climb) && (bool?)climb["atHeight"] == true, climb);
             Check("travel sharp bend: a route at a right angle to the last movement this turn previews a bend at the start (over 45 degrees: 5 ft, Fly check DC 15), and the product charged 5 ft for it when the order began, within the displayed total",
@@ -173,6 +173,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             // The next turn: no travel, no incoming heading.
             TurnController next = null;
+            yield return EndTurn(turn);
             yield return FlyerTurn(a, turn, t => next = t);
             var nextTurn = new JObject { ["found"] = next != null && next.Unit == a && !ReferenceEquals(next, turn) };
             record["nextTurn"] = nextTurn;

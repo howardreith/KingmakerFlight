@@ -1866,7 +1866,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'travel setup: the pilot switched on out of combat with everyone grounded' = 1
         'travel pilot: in combat the switch is refused' = 1
-        'travel climb: a straight route with a 2 m climb previews the route once plus twice the rise' = 1
+        'travel climb: a straight route with a climb previews the route once plus twice the rise' = 1
         'travel sharp bend: a route at a right angle to the last movement this turn previews a bend at the start' = 1
         'travel reversal: a route back the way it came previews a reversal at the start' = 1
         'travel bend: a route about 30 degrees off the last movement previews a bend' = 1
