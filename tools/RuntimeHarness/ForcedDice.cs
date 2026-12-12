@@ -6,9 +6,11 @@ using Kingmaker.RuleSystem.Rules;
 namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
-    /// Test instrumentation, in the harness only (the product never fixes a die): while armed, the game's own d20
-    /// (RuleRollD20.Roll) returns the queued values, then <see cref="Always"/> if set; otherwise it rolls as usual. Every
-    /// forced value is counted and recorded, so a scenario can tell which of its checks were fixed.
+    /// Test instrumentation, in the harness only (the product never fixes a die): while armed, a d20 rule's result
+    /// (RuleRollD20, as the Rulebook triggers it) is set to the queued values, then <see cref="Always"/> if set; otherwise
+    /// it is left as rolled. It is a postfix on RuleRollDice.OnTrigger, after whatever rolled the die (the game, or a mod
+    /// such as Call of the Wild that rolls d20s itself: run 20261212T012147Z showed a prefix on RuleRollD20.Roll never
+    /// reached there). Every forced value is counted and recorded, so a scenario can tell which of its checks were fixed.
     /// </summary>
     internal static class ForcedDice
     {
@@ -27,15 +29,15 @@ namespace KingmakerFlight.RuntimeHarness
         public static bool Install(HarmonyInstance harmony)
         {
             if (patched != null) return true;
-            patched = typeof(RuleRollD20).GetMethod("Roll", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            if (patched == null) return false;
-            harmony.Patch(patched, new HarmonyMethod(typeof(ForcedDice).GetMethod(nameof(Prefix), BindingFlags.Static | BindingFlags.NonPublic)), null);
+            patched = typeof(RuleRollDice).GetMethod("OnTrigger", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (patched == null || resultField == null || overrideField == null) return false;
+            harmony.Patch(patched, null, new HarmonyMethod(typeof(ForcedDice).GetMethod(nameof(Postfix), BindingFlags.Static | BindingFlags.NonPublic)));
             return true;
         }
 
         public static void Uninstall(HarmonyInstance harmony)
         {
-            if (patched != null) harmony.Unpatch(patched, HarmonyPatchType.Prefix, harmony.Id);
+            if (patched != null) harmony.Unpatch(patched, HarmonyPatchType.Postfix, harmony.Id);
             patched = null;
             Clear();
         }
@@ -53,19 +55,23 @@ namespace KingmakerFlight.RuntimeHarness
 
         public static int Pending => queue.Count;
 
-        private static bool Prefix(ref int __result)
+        private static readonly FieldInfo resultField = typeof(RuleRollDice).GetField("m_Result", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo overrideField = typeof(RuleRollDice).GetField("m_ResultOverride", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static void Postfix(RuleRollDice __instance)
         {
+            if (!(__instance is RuleRollD20)) return;
             int? value = queue.Count > 0 ? queue.Dequeue() : Always;
             if (!value.HasValue)
             {
                 Natural++;
-                return true;
+                return;
             }
 
-            __result = value.Value;
+            resultField.SetValue(__instance, value.Value);
+            overrideField.SetValue(__instance, (int?)value.Value);
             Forced++;
             Record.Add(value.Value);
-            return false;
         }
     }
 }
