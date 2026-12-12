@@ -340,7 +340,7 @@ namespace KingmakerFlight.Native
         public static float[] TravelOf(UnitEntityData unit)
         {
             TurnTravel travel = FlightTravel.Current(unit);
-            return travel == null ? null : new[] { travel.AirborneMetres, travel.NormalMoveMetres, travel.HasHeading ? 1f : 0f };
+            return travel == null ? null : new[] { travel.AirborneMetres, travel.NormalMoveMetres ?? -1f, travel.HasHeading ? 1f : 0f };
         }
 
         /// <summary>What the flyer's turn would need to stay aloft if it ended now (hover, slow flight, routine), or null.</summary>

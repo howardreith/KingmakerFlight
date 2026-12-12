@@ -42,6 +42,9 @@ namespace KingmakerFlight.Native
             public Vector3 HeadingAnchor;
         }
 
+        /// <summary>Turn objects that replaced the same turn's and continued its record, since load (diagnostics and tests).</summary>
+        public static int TurnsRebound { get; private set; }
+
         /// <summary>The unit's own airborne movement over which a heading is measured (metres).</summary>
         public const float HeadingSpanMetres = 0.25f;
 
@@ -80,7 +83,20 @@ namespace KingmakerFlight.Native
 
         private static void Begin(UnitEntityData unit, TurnController turn)
         {
-            book.For(unit.UniqueId, turn, () => FlyReadings.NormalMoveMetres(unit) ?? 0f);
+            // A turn object the game did not start (it replaced the same turn's object outside StartTurn) continues the
+            // record of the turn it replaced: its travel and failures are not reset (owner review of S07).
+            if (!TurnLifecycle.WasStarted(turn) && tracking.TryGetValue(unit.UniqueId, out Tracking before) && before.Turn != null && !ReferenceEquals(before.Turn, turn))
+            {
+                if (book.Rebind(unit.UniqueId, turn) != null)
+                {
+                    TurnsRebound++;
+                    before.Turn = turn;
+                    before.LastTimeMoved = turn.TimeMoved;
+                    return;
+                }
+            }
+
+            book.For(unit.UniqueId, turn, () => FlyReadings.NormalMoveMetres(unit));
             tracking[unit.UniqueId] = new Tracking { Turn = turn, LastTimeMoved = turn.TimeMoved, LastPosition = unit.Position, HeadingAnchor = unit.Position, LastAirborne = FlightApi.IsHeldAirborne(unit) };
         }
 

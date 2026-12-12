@@ -93,5 +93,28 @@ namespace KingmakerFlight.Tests
             Assert.Equal(0, straight.Reached.Count, "no turn");
             Assert.True(straight.Tail == null && Math.Abs(straight.TailMetresToEnd - 2f) < 0.01f, "2 m since the turn: beyond 5 ft, nothing carried");
         }
+
+        public static void AnUnreadableMoveIsUnknownNotZero()
+        {
+            Assert.Equal(SustainKind.SlowFlight, SustainRules.Classify(true, 12f, null, false), "any flight with the threshold unknown: slow flight, never routine");
+            Assert.Equal(SustainKind.Hover, SustainRules.Classify(true, 0f, null, false), "no flight: hover, threshold or not");
+            var travel = new TurnTravel("valerie", new object(), null);
+            Assert.True(travel.NormalMoveMetres == null && travel.HalfSpeedMetres == null, "unknown stays unknown");
+            Assert.True(new TurnTravel("valerie", new object(), 0f).NormalMoveMetres == null, "a zero reading is unknown too");
+        }
+
+        public static void AReplacedTurnObjectKeepsTheTurnsRecord()
+        {
+            var book = new TravelBook();
+            object first = new object(), replacement = new object(), next = new object();
+            TurnTravel travel = book.For("valerie", first, () => 9.144f);
+            travel.AddFlight(2f);
+            travel.MarkFailed("steep climb");
+            Assert.True(ReferenceEquals(book.Rebind("valerie", replacement), travel), "the same record");
+            TurnTravel again = book.For("valerie", replacement, () => 9.144f);
+            Assert.True(ReferenceEquals(again, travel) && Math.Abs(again.AirborneMetres - 2f) < 0.0001f && again.HasFailed("steep climb"), "travel and the failure kept");
+            TurnTravel fresh = book.For("valerie", next, () => 9.144f);
+            Assert.True(!ReferenceEquals(fresh, travel) && fresh.AirborneMetres == 0f && !fresh.HasFailed("steep climb"), "a real next turn starts clean");
+        }
     }
 }
