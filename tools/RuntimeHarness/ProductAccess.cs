@@ -115,6 +115,12 @@ namespace KingmakerFlight.RuntimeHarness
 
         public int PilotNativeMovesStopped => (int)api.GetProperty("PilotNativeMovesStopped").GetValue(null, null);
 
+        public int[] PilotGuardCounts => (int[])api.GetProperty("PilotGuardCounts").GetValue(null, null);
+
+        public float[] TravelPriorOf(UnitEntityData unit) => (float[])Call("TravelPriorOf", unit);
+
+        public int[] AimPilotBendVertices => (int[])api.GetProperty("AimPilotBendVertices").GetValue(null, null);
+
         public string PilotTurnNote(UnitEntityData unit) => (string)Call("PilotTurnNote", unit);
 
         public string PilotClimbNote(UnitEntityData unit, float target) => (string)Call("PilotClimbNote", unit, target);

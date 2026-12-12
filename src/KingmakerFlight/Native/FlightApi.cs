@@ -338,6 +338,20 @@ namespace KingmakerFlight.Native
         /// <summary>The game's own move orders stopped under the pilot, since load (tests).</summary>
         public static int PilotNativeMovesStopped => FlightPilot.NativeMovesStopped;
 
+        /// <summary>The pilot's other counts (tests): [native moves refused before starting, five-foot steps let through, stale confirmations refused, turn records rebound].</summary>
+        public static int[] PilotGuardCounts => new[] { FlightPilot.NativeMovesRefused, FlightPilot.FiveFootStepsAllowed, FlightPilot.StaleConfirmations, FlightTravel.TurnsRebound };
+
+        /// <summary>The bend history of the acting flyer's turn (tests): [signed degrees, paid metres, check covered or -1, metres since], or null.</summary>
+        public static float[] TravelPriorOf(UnitEntityData unit)
+        {
+            TurnTravel travel = FlightTravel.Current(unit);
+            if (travel?.Prior == null) return null;
+            return new[] { travel.Prior.SignedDegrees, travel.Prior.FeePaidMetres, travel.Prior.DcCovered ?? -1, travel.MetresSincePrior };
+        }
+
+        /// <summary>The previewed order's charging points (tests): route point index of each bend entry, or null.</summary>
+        public static int[] AimPilotBendVertices => FlightAim.PreviewPilot?.Bends.Select(b => b.Vertex).ToArray();
+
         /// <summary>The latest check as the player was told it, or null.</summary>
         public static string PilotLastCheck => FlightPilot.LastCheck;
 
