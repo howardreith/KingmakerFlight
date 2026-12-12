@@ -1820,7 +1820,12 @@ namespace KingmakerFlight.Native
                 && ((pending.Unit.Position - pending.StartFrom).To2D().magnitude >= 0.05f || pending.SegmentIndex > 1))
             {
                 pending.StartCharged = true;
+                int reachedBefore = pending.TurnsReached;
                 string startRefusal = ChargeBends(pending, 0);
+                // The turn at the start was made where the move began: the distance since it includes what was flown before
+                // this frame noticed the move.
+                if (startRefusal == null && pending.TurnsReached > reachedBefore && !pending.Pilot.Reached[pending.TurnsReached - 1].KeepsDistance)
+                    FlightTravel.SinceTurnAlready(pending.Unit, (pending.Unit.Position - pending.StartFrom).To2D().magnitude);
                 if (startRefusal != null)
                 {
                     if (pending.Move != null && !pending.Move.IsFinished) pending.Move.Interrupt(false);
