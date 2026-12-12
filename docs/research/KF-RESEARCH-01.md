@@ -19,6 +19,18 @@ revision-2 and revision-3 harness checks have run natively and passed (S″, P�
 last pass still rates corrections 2, 3 and 5 partial, on validator hardening against export faults and edited
 evidence; none of its open findings occurs in the original runs or changes a published number from them (§6, Review).
 
+**Owner decision (2026-12-11).** Revision 3 is accepted as sufficient for future sprint planning, and PR #18 is merged.
+- The open validator findings (§6, Review: the sixth re-confirmation) are accepted as **non-blocking technical debt**.
+  They are documented here and in [`codex-review-r3-final6.md`](../evidence/r01/codex-review-r3-final6.md). Close them
+  before these tools are used to generate production data automatically (for example per-part limits fed to the
+  product without review).
+- Two experiments remain **outstanding prerequisites**, not done here (§5, Next experiments):
+  1. **Exact-surface validation** of the dormant lighting-setup planes. It must pass before any sprint that seeds
+     per-part authored vertical limits from those planes.
+  2. **The flying-unit floor-jump (re-basing) experiment** at TR2, VT6 and SL1. It must run before any sprint that
+     enables or extends flight indoors, and its result decides whether the re-basing guard is mandatory.
+- No release, version change, gameplay change or follow-up experiment is part of this research.
+
 Game: Pathfinder: Kingmaker 2.1.7b in the lab's isolated copy, `Assembly-CSharp.dll` `3b6450ff…5afb` (MVID
 `07fa1e4d…`), matching `references/game-identity.json`; loader UMM 0.33.0.0 runtime / 0.31.1 compile pin, Harmony12
 1.2.0.1 (`aa1cd483…`). Baseline `main` = `8954315856c8cd67a7ffeef1c8cc4872a1e0bf5a` (charter v1.2); `main` merged in
