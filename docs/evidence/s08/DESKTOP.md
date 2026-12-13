@@ -102,7 +102,8 @@ that head.
 - a frame whose marker is not drawn is counted as undrawn, and a filmed sweep without its 80 frames and written clip
   fails its own check (`aim steady film`);
 - the check's name says that the game's own pointer is not exercised: 300 mouse moves were posted to the game window with
-  the game in the foreground and Unity's pointer travelled 0 px, as on DATA;
+  the game in the foreground and Unity's pointer travelled 0 px vertically, as on DATA (until `f3aad14` only the vertical
+  axis was recorded, on both machines);
 - every run records the mods the loader actually loaded, and the verdict requires exactly Flight, its harness and the
   staged mods (this run: `KingmakerFlight`, `KingmakerFlightHarness`, nothing else).
 
@@ -110,10 +111,11 @@ that head.
 - a neutral frame of the vertical aim counts as the current-height cue only when the sampled aimed height is the flyer's
   own altitude as well as the ring being at its height, so a stale cue fails; every allowed frame is placed by its aimed
   height and its ring: 134 allowed frames above the flyer, 76 below, none misplaced, 29 neutral at its own height;
-- the recovery ends on the first frame on which the harness saw the live ring drawn allowed: answered on frame 4229,
-  ring seen allowed on 4230 (the product's own line, kept as a diagnostic, was also on 4230);
+- the recovery ends on the first frame on which the harness saw the live ring drawn allowed (the product's reported state,
+  read from the ring's points): answered on frame 4229, seen allowed on 4230 (the product's own line, kept as a diagnostic,
+  was also on 4230);
 - the pointer record states what was measured: "300 mouse moves were posted to the game window and Unity's pointer did
-  not move (0 px)"; a smaller travel or a movement off the posted path would be named as such and not credited.
+  not move (0 px)", measured on the vertical axis only at this revision.
 
 **The after clip.** [`aim-vertical-after.gif`](aim-vertical-after.gif) is a reduced copy (360×202, 80 frames, 64 colours,
 no other change) of the clip run `20261213T174145Z` wrote (`clips/s08-aim-vertical.gif`, 80 frames, 1760426 bytes). All 80
@@ -128,9 +130,9 @@ evidence, as is the continuous-climb clip.
 **PR #23 description** (https://github.com/howardreith/KingmakerFlight/pull/23, corrected on DESKTOP before the first review round there). Its
 measured-causes list now reads, for the cursor line: "The game's own cursor stayed `NormalCursor` throughout, with no
 click-pointer decals. **Correction:** this was measured with Unity's pointer at rest. The posted mouse moves did not move
-Unity's pointer: range 0 px on DATA (run `20261213T065745Z`) and 0 px on DESKTOP (runs `20261213T164234Z` and
-`20261213T164754Z`, 300 moves posted, game in the foreground). The game's own pointer and cursor path was therefore not
-exercised natively on either machine." It keeps: "The owner's original report was not reproduced beyond these causes, so
+Unity's pointer vertically: range 0 px on DATA (run `20261213T065745Z`) and 0 px on DESKTOP (runs `20261213T164234Z` and
+`20261213T164754Z`, 300 moves posted, game in the foreground; only the vertical axis was recorded in those runs). The
+game's own pointer and cursor path was therefore not exercised natively on either machine." It keeps: "The owner's original report was not reproduced beyond these causes, so
 it stays open for the physical check." The scenario's case list names the posted moves as "recorded; it counts only if
 Unity's pointer moved, which it did not".
 
