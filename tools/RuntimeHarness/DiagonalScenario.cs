@@ -3,13 +3,17 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Kingmaker;
+using Kingmaker.UI.ActionBar;
+using Kingmaker.UI.UnitSettings;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.ActivatableAbilities;
 using Kingmaker.Utility;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace KingmakerFlight.RuntimeHarness
 {
@@ -17,10 +21,14 @@ namespace KingmakerFlight.RuntimeHarness
     /// S08-B native scenario ("s08-diagonal", run as "s08-diagonal-open"): one continuous flight out of combat. Input tier:
     /// injected gesture reads (Ctrl, pointer height, the pinned point); the flights themselves are the game's own moves.
     /// On level ground A flies 8 m forward from 0.5 m to 4.5 m and back, and around a corner of a natural obstacle; every
-    /// rendered frame the expected altitude at the distance actually flown along the route is compared with the flight
-    /// controller's altitude, the carrier, the entity and the rendered model, and the final correction on arrival is read.
-    /// Then the flight is stopped halfway (it must stay at the height reached beyond every old completion delay), paused,
-    /// blocked, and stopped just short of its point. A short clip and a timestamped trace are written with the evidence.
+    /// rendered frame from the click on (after the product's own writes) the expected altitude at the distance actually
+    /// flown along the route is compared with the flight controller's altitude and the carrier, and with the entity's and
+    /// the rendered model's height above the ground under them at that frame; the final correction on arrival is read.
+    /// Then the flight is stopped halfway (it must stay at the height reached beyond every old completion delay), paused and
+    /// blocked (traced frame by frame from the trigger to the release), and stopped just short of its point. Then a press
+    /// on A's Wings icon is held across a corner, held across the arrival, and discarded by a change of selection, and a
+    /// blocked A is moved into the last 15 cm of its route without a new command. A short clip and a timestamped trace are
+    /// written with the evidence.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
@@ -76,7 +84,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["flights"] = flights;
             // A tooltip the desktop's resting pointer opened over the interface would cover part of the film (s08-aim-steady).
             record["hoverTooltipsClosed"] = ClipRecorder.CloseHoverTooltips();
-            var clip = new ClipRecorder(480, 0.7f);
+            var clip = new ClipRecorder(480, 0.8f);
 
             // 1. Climb: 8 m forward, 0.5 m to 4.5 m (filmed).
             yield return Glide(a, home, far, GlideStart, GlideUpPixels, flights, "climb", clip);
@@ -97,6 +105,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return SurveyTerrain(a, record, terrain);
             var corner = new JObject();
             flights["corner"] = corner;
+            KeyValuePair<Vector3, Vector3>? cornerPair = null;
             foreach (KeyValuePair<Vector3, Vector3> pair in terrain.GapPairs.Take(4))
             {
                 var reach = new JObject();
@@ -110,6 +119,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return ReleaseAim(4);
                 if (route == null || route.Length / 3 < 3 || !(bool)probe["probe"]["allowed"]) continue;
                 yield return Glide(a, GroundOf(a), pair.Value, GlideStart, GlideUpPixels, flights, "corner", null);
+                cornerPair = pair;
                 break;
             }
 
@@ -131,11 +141,276 @@ namespace KingmakerFlight.RuntimeHarness
             JObject stop = (JObject)flights["stopHalfway"], pause = (JObject)flights["paused"], block = (JObject)flights["blocked"], shortly = (JObject)flights["shortOfArrival"];
             Check("diagonal stop: stopped halfway, A stayed at the height reached (about 2.5 m) for 3 s beyond every old completion delay; stopped 30 cm short, no snap to 4.5 m",
                 StayedAt(stop, 2.5f, 0.25f) && StayedAt(shortly, GlideStart + (GlideTarget - GlideStart) * (GlideLength - 0.3f) / GlideLength, 0.25f), new JObject { ["stop"] = stop, ["short"] = shortly });
-            Check("diagonal pause: while the game was paused halfway nothing changed (no progress, no height), and after it the flight went on to 4.5 m at its point",
-                pause != null && (bool?)pause["fired"] == true && (float?)pause["heightChangeWhileHeld"] < 0.005f && (float?)pause["movedWhileHeld"] < 0.02f && (bool?)pause["arrivedAfter"] == true, pause);
-            Check("diagonal blocked: while A could not move halfway the height did not change; the order then went on or ended at the height reached, never jumped",
-                block != null && (bool?)block["fired"] == true && (float?)block["heightChangeWhileHeld"] < 0.005f && (float?)block["largestJumpAfter"] < 0.3f, block);
+            Check("diagonal pause: from the frame the pause took effect (traced from the trigger) nothing moved or changed height while the game was paused, the trigger's own frames changed it by no more than one frame's flight, and after it the flight went on to 4.5 m at its point",
+                pause != null && (bool?)pause["fired"] == true && (int?)pause["effectiveFrame"] >= 0 && (float?)pause["heightChangeWhileHeld"] < 0.005f && (float?)pause["movedWhileHeld"] < 0.02f
+                    && (float?)pause["entryHeightChange"] < 0.1f && (bool?)pause["arrivedAfter"] == true, pause);
+            Check("diagonal blocked: from the frame the block took effect (traced from the trigger) the height did not change, the trigger's own frames changed it by no more than one frame's flight; the order then went on or ended at the height reached, never jumped",
+                block != null && (bool?)block["fired"] == true && (int?)block["effectiveFrame"] >= 0 && (float?)block["heightChangeWhileHeld"] < 0.005f && (float?)block["entryHeightChange"] < 0.1f
+                    && (float?)block["largestJumpAfter"] < 0.3f, block);
+
+            // 8-11. A held press on A's Wings icon (review of S08-B on DESKTOP) and a displacement into the end while blocked.
+            yield return HeldAndDisplaced(a, b, wingsA, home, far, cornerPair, flights);
             evidence.WriteJson("s08-diagonal-trace", record);
+        }
+
+        /// <summary>Per rendered frame, after every Update (and so after the product's own writes): the callback set while a trace runs.</summary>
+        private sealed class FrameProbe : MonoBehaviour
+        {
+            public static Action Each;
+
+            private void LateUpdate()
+            {
+                try { Each?.Invoke(); }
+                catch (Exception) { Each = null; }
+            }
+        }
+
+        private static GameObject frameProbe;
+
+        private void StartFrameProbe(Action each)
+        {
+            if (frameProbe == null)
+            {
+                frameProbe = new GameObject("FlightHarnessFrameProbe");
+                frameProbe.AddComponent<FrameProbe>();
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("stopFrameProbe", () =>
+                {
+                    FrameProbe.Each = null;
+                    if (frameProbe != null) UnityEngine.Object.Destroy(frameProbe);
+                    frameProbe = null;
+                }));
+            }
+
+            FrameProbe.Each = each;
+        }
+
+        private static void StopFrameProbe() => FrameProbe.Each = null;
+
+        // The segment the product's order is flying (from its leg state, "segment=K/N"), or -1.
+        private int SegmentNow()
+        {
+            Match m = Regex.Match(product.AimLegState ?? "", @"segment=(\d+)/");
+            return m.Success ? int.Parse(m.Groups[1].Value) : -1;
+        }
+
+        /// <summary>
+        /// The held-press and displacement cases. (a) Discarded: a press on A's Wings icon during a climb, the selection
+        /// changed to B (whose Wings sit in that bar position) and the button released there: the click is refused, and the
+        /// press's hold on A's height must end with it. (b) Across a corner: a press held from a third of a cornered climb
+        /// until A has passed a corner, then released without a click (the pointer leaves the button): no height written
+        /// while held, and no jump after. (c) Across the arrival: a press held from halfway until the order ends: A stays at
+        /// the height of the press through the arrival, and the press's own click then decides (it lands A). (d) A blocked
+        /// halfway, moved into the last 15 cm of its route without a new command, then unblocked: only the last step's worth
+        /// of the displacement may be credited, so the height must not rise towards 4.5 m.
+        /// </summary>
+        private IEnumerator HeldAndDisplaced(UnitEntityData a, UnitEntityData b, ActivatableAbility wingsA, Vector3 home, Vector3 far, KeyValuePair<Vector3, Vector3>? cornerPair, JObject flights)
+        {
+            var setup = new JObject();
+            flights["heldSetup"] = setup;
+            bool foreground = false;
+            for (int attempt = 0; attempt < 10 && !foreground; attempt++)
+            {
+                foreground = NativeKeyboard.EnsureForeground();
+                yield return Seconds(0.3f);
+            }
+
+            ActivatableAbility wingsB = GrantWingsAbility(b, DiagnoseWings[1][2], "B");
+            Select(a);
+            yield return Seconds(0.5f);
+            setup["foreground"] = foreground;
+            setup["aSlot"] = EnsureWingsSlot(a, wingsA);
+            int indexA = WingsIndex(a, wingsA);
+            Select(b);
+            yield return Seconds(0.5f);
+            setup["bSlot"] = EnsureWingsSlot(b, wingsB);
+            if (indexA >= 0 && WingsIndex(b, wingsB) != indexA) b.UISettings.SetSlot(new MechanicActionBarSlotActivableAbility { ActivatableAbility = wingsB, Unit = b }, indexA);
+            Select(a);
+            yield return Seconds(0.5f);
+
+            // (a) A press discarded by a change of selection.
+            yield return BackHome(a, home);
+            var discarded = new JObject();
+            flights["heldDiscarded"] = discarded;
+            yield return HeldPress(a, b, wingsA, home, far, null, discarded, s => s >= GlideLength * 0.3f, "discard");
+
+            // (b) A press held across a corner, released without a click.
+            var cornered = new JObject();
+            flights["heldCorner"] = cornered;
+            if (cornerPair.HasValue)
+            {
+                var reach = new JObject();
+                yield return FlyTo(a, cornerPair.Value.Key, reach);
+                Reset(a, GlideStart);
+                yield return Seconds(1.5f);
+                yield return HeldPress(a, b, wingsA, cornerPair.Value.Key, cornerPair.Value.Value, null, cornered, s => s >= 0f, "corner");
+            }
+
+            // (d) A displacement into the end while blocked (before (c), which lands A).
+            yield return BackHome(a, home);
+            var displaced = new JObject();
+            flights["displacedIntoEnd"] = displaced;
+            yield return DisplacedIntoEnd(a, home, far, displaced);
+
+            // (c) A press held across the arrival; its click decides.
+            yield return BackHome(a, home);
+            var arrival = new JObject();
+            flights["heldArrival"] = arrival;
+            yield return HeldPress(a, b, wingsA, home, far, null, arrival, s => s >= GlideLength * 0.5f, "arrival");
+
+            float speed = a.CurrentSpeedMps;
+            float lastStepRise = (GlideTarget - GlideStart) / GlideLength * (speed * 0.1f + 0.05f) + 0.03f;
+            displaced["speedMps"] = speed;
+            displaced["largestRiseAllowed"] = lastStepRise;
+            Check("diagonal held press discarded: a press on A's Wings icon during a climb, released after the selection changed to B, was refused, and its hold on A's height ended with it (the height followed the flight again, with no jump)",
+                (bool?)discarded["pressed"] == true && (int?)discarded["selectionRefusals"] == 1 && (float?)discarded["heightChangeWhileHeld"] < 0.002f
+                    && (float?)discarded["riseAfterRelease"] > 0.05f && (float?)discarded["largestFrameChangeAfter"] < 0.1f, discarded);
+            Check("diagonal held press corner: a press held across a corner of a cornered climb wrote no height while held, the corner included, and after its release without a click the height went on with no jump",
+                (bool?)cornered["pressed"] == true && (bool?)cornered["passedCornerWhileHeld"] == true && (float?)cornered["heightChangeWhileHeld"] < 0.002f
+                    && (float?)cornered["largestFrameChangeAfter"] < 0.1f, cornered);
+            Check("diagonal held press arrival: a press held from halfway through the arrival kept A at the height of the press (nothing written on the way or at arrival), the order ended at that height, and the press's own click then decided (it landed A)",
+                (bool?)arrival["pressed"] == true && (bool?)arrival["orderEndedWhileHeld"] == true && (float?)arrival["heightChangeWhileHeld"] < 0.002f
+                    && ((string)arrival["lastOrder"] ?? "").Contains("held the height") && (bool?)arrival["landedByClick"] == true, arrival);
+            Check("diagonal displaced into the end: a blocked A moved into the last 15 cm of its route without a new command earned no more than the last step's worth of height, and never the rest of the climb",
+                (bool?)displaced["moved"] == true && (float?)displaced["largestRise"] <= lastStepRise && (float?)displaced["heightAfter"] < GlideTarget - 1f, displaced);
+        }
+
+        /// <summary>
+        /// A climb from <paramref name="from"/> to <paramref name="to"/> with a press on A's Wings icon made when
+        /// <paramref name="when"/>(distance along the route) first holds. "discard": the selection then changes to B and the
+        /// button is released there (a refused click). "corner": held until A has passed a corner, then released without a
+        /// click. "arrival": held until the order ends, then released with a click (which decides). Every frame from the
+        /// press on is traced: owned altitude, distance along the route, segment and whether the order is still pending.
+        /// </summary>
+        private IEnumerator HeldPress(UnitEntityData a, UnitEntityData b, ActivatableAbility wingsA, Vector3 from, Vector3 to, ClipRecorder clip, JObject into, Func<float, bool> when, string kind)
+        {
+            Select(a);
+            yield return Seconds(0.3f);
+            ActionBarSlot slot = WingsSlot(a, wingsA);
+            yield return AimTo(a, to, GlideUpPixels, into, "preview");
+            float[] route = product.AimPreviewRoute;
+            into["routePoints"] = route == null ? 0 : route.Length / 3;
+            yield return CommitAim(a, to, GlideUpPixels, into);
+            for (float w = 0f; w < 15f && product.AimDescentPending && !when(AlongRoute(route, a.Position)); w += Time.unscaledDeltaTime) yield return null;
+            int refusals0 = product.WingsHeldSelectionRefusals;
+            PointerEventData press = SlotDown(slot);
+            into["pressed"] = press != null;
+            float heldAt = product.OwnedAltitude(a) ?? -1f;
+            into["heightAtPress"] = heldAt;
+            into["alongAtPress"] = AlongRoute(route, a.Position);
+            int segment0 = SegmentNow();
+            into["segmentAtPress"] = segment0;
+            var trace = new JArray();
+            into["trace"] = trace;
+            float maxHeld = 0f;
+            bool holding = true;
+            StartFrameProbe(() =>
+            {
+                float owned = product.OwnedAltitude(a) ?? -1f;
+                if (holding) maxHeld = Math.Max(maxHeld, Math.Abs(owned - heldAt));
+                if (trace.Count < 400) trace.Add(new JArray(Time.frameCount, holding, Math.Round(AlongRoute(route, a.Position), 3), Math.Round(owned, 4), SegmentNow(), product.AimDescentPending));
+            });
+            into["traceColumns"] = "frame, press held, metres along the route, owned altitude, segment, order pending";
+
+            if (kind == "discard")
+            {
+                yield return Seconds(0.3f);
+                Select(b);
+                Game.Instance.UI.SelectionManager.UnselectUnit(a);
+                yield return Seconds(0.3f);
+                into["slotShowsAtRelease"] = SlotState(slot);
+                into["released"] = SlotRelease(slot, press);
+            }
+            else if (kind == "corner")
+            {
+                for (float w = 0f; w < 10f && product.AimDescentPending && SegmentNow() <= segment0; w += Time.unscaledDeltaTime) yield return null;
+                into["passedCornerWhileHeld"] = SegmentNow() > segment0;
+                yield return Frames(10);
+                // The pointer leaves the button: up without a click (the press is then released on the next frame).
+                GameObject target = slot?.Button?.gameObject;
+                if (target != null && press != null) ExecuteEvents.Execute(target, press, ExecuteEvents.pointerUpHandler);
+                into["released"] = press != null;
+            }
+            else
+            {
+                for (float w = 0f; w < 15f && product.AimDescentPending; w += Time.unscaledDeltaTime) yield return null;
+                into["orderEndedWhileHeld"] = !product.AimDescentPending;
+                into["lastOrder"] = product.AimLastOrder;
+                yield return Frames(5);
+                into["heightBeforeClick"] = product.OwnedAltitude(a);
+                into["released"] = SlotRelease(slot, press);
+            }
+
+            yield return Frames(2);
+            holding = false;
+            into["heightChangeWhileHeld"] = maxHeld;
+            float releasedAt = product.OwnedAltitude(a) ?? -1f, last = releasedAt, largest = 0f, highest = releasedAt;
+            for (float w = 0f; w < 10f && (product.AimDescentPending || w < 0.5f); w += Time.unscaledDeltaTime)
+            {
+                yield return null;
+                float now = product.OwnedAltitude(a) ?? -1f;
+                if (now >= 0f && last >= 0f) largest = Math.Max(largest, Math.Abs(now - last));
+                highest = Math.Max(highest, now);
+                last = now;
+            }
+
+            StopFrameProbe();
+            yield return Seconds(0.5f);
+            into["selectionRefusals"] = product.WingsHeldSelectionRefusals - refusals0;
+            into["heightAtRelease"] = releasedAt;
+            into["riseAfterRelease"] = highest - releasedAt;
+            into["largestFrameChangeAfter"] = largest;
+            into["heightAfter"] = product.OwnedAltitude(a);
+            into["landedByClick"] = kind == "arrival" && LandedUnit(a);
+            into["lastClick"] = product.WingsLastClick;
+            if (into["lastOrder"] == null) into["lastOrder"] = product.AimLastOrder;
+            if (kind == "discard")
+            {
+                Select(a);
+                yield return Seconds(0.3f);
+            }
+        }
+
+        /// <summary>
+        /// (d) The climb, A blocked halfway, then moved to 10 cm before the end of its route without a new command (the order
+        /// intact), held blocked for a second and unblocked. Every frame is traced: the movement agent's state, the product's
+        /// progress and the owned altitude.
+        /// </summary>
+        private IEnumerator DisplacedIntoEnd(UnitEntityData a, Vector3 from, Vector3 to, JObject into)
+        {
+            yield return AimTo(a, to, GlideUpPixels, into, "preview");
+            float[] route = product.AimPreviewRoute;
+            yield return CommitAim(a, to, GlideUpPixels, into);
+            for (float w = 0f; w < 15f && product.AimDescentPending && AlongRoute(route, a.Position) < GlideLength * 0.5f; w += Time.unscaledDeltaTime) yield return null;
+            a.Descriptor.State.AddCondition(UnitCondition.CantMove, null);
+            yield return Seconds(0.5f);
+            float heightBlocked = product.OwnedAltitude(a) ?? -1f;
+            into["heightBlocked"] = heightBlocked;
+            var trace = new JArray();
+            into["trace"] = trace;
+            into["traceColumns"] = "frame, agent moving, metres along the route, owned altitude, product trajectory state, order pending";
+            float highest = heightBlocked;
+            StartFrameProbe(() =>
+            {
+                float owned = product.OwnedAltitude(a) ?? -1f;
+                highest = Math.Max(highest, owned);
+                bool moving = a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving;
+                if (trace.Count < 400) trace.Add(new JArray(Time.frameCount, moving, Math.Round(AlongRoute(route, a.Position), 3), Math.Round(owned, 4), product.AimGlideState, product.AimDescentPending));
+            });
+            // Test setup: the position set as the game's teleport sets it, 10 cm before the end, the order still pending.
+            Vector3 dir = new Vector3(to.x - from.x, 0f, to.z - from.z).normalized;
+            Vector3 near = to - dir * 0.1f;
+            into["pendingBeforeMove"] = product.AimDescentPending;
+            a.Position = new Vector3(near.x, a.Position.y, near.z);
+            into["moved"] = (a.Position - near).To2D().magnitude < 0.05f;
+            yield return Seconds(1f);
+            a.Descriptor.State.RemoveCondition(UnitCondition.CantMove);
+            for (float w = 0f; w < 5f && (product.AimDescentPending || w < 0.5f); w += Time.unscaledDeltaTime) yield return null;
+            yield return Seconds(0.5f);
+            StopFrameProbe();
+            into["largestRise"] = highest - heightBlocked;
+            into["heightAfter"] = product.OwnedAltitude(a);
+            into["lastOrder"] = product.AimLastOrder;
+            into["glideState"] = product.AimGlideState;
         }
 
         private static IEnumerable<Vector3> Directions(Vector3 first)
@@ -163,49 +438,88 @@ namespace KingmakerFlight.RuntimeHarness
         {
             var flight = new JObject();
             into[name] = flight;
-            float surface = GroundOf(a).y;
             yield return AimTo(a, to, pixels, flight, "preview");
             float[] route = product.AimPreviewRoute;
             flight["routePoints"] = route == null ? 0 : route.Length / 3;
             float target = (float?)flight["preview"]["target"] ?? startAltitude;
             float length = RouteLength(route);
             int writes0 = product.TrajectoryWrites;
-            yield return CommitAim(a, to, pixels, flight);
             var samples = new JArray();
             flight["samples"] = samples;
-            float worst = 0f, worstModel = 0f, worstCarrier = 0f;
+            float worst = 0f, worstCarrier = 0f, worstEntity = 0f, worstView = 0f;
+            int probed = 0, travelling = 0, surfaceMissing = 0, firstFrame = -1, firstMovingFrame = -1;
+            float firstAlong = -1f, firstMovingAlong = -1f;
             float began = Time.realtimeSinceStartup;
+            // Every rendered frame from the click on, after the product's own writes (review of S08-B on DESKTOP: sampling
+            // once began after the commit's waits, already 0.24 m into the climb). The flyer's own placement is measured
+            // against the ground under it at that frame, not the start's.
+            StartFrameProbe(() =>
+            {
+                probed++;
+                float s = AlongRoute(route, a.Position);
+                if (firstFrame < 0) { firstFrame = Time.frameCount; firstAlong = s; }
+                if (firstMovingFrame < 0 && s > 0.01f) { firstMovingFrame = Time.frameCount; firstMovingAlong = s; }
+                float expected = startAltitude + (target - startAltitude) * Mathf.Clamp01(length > 0f ? s / length : 1f);
+                float owned = product.OwnedAltitude(a) ?? -1f, carrier = a.FlyHeight;
+                float? surface = NativeProbe.GroundBelow(a.Position);
+                float entity = surface.HasValue ? a.Position.y - surface.Value : float.NaN, model = surface.HasValue ? a.View.transform.position.y - surface.Value : float.NaN;
+                // While travelling (not the first or last 15 cm, where the frame's lag and the arrival dominate).
+                if (s > 0.15f && s < length - 0.15f)
+                {
+                    travelling++;
+                    worst = Math.Max(worst, Math.Abs(owned - expected));
+                    worstCarrier = Math.Max(worstCarrier, Math.Abs(carrier - owned));
+                    if (surface.HasValue)
+                    {
+                        worstEntity = Math.Max(worstEntity, Math.Abs(entity - expected));
+                        worstView = Math.Max(worstView, Math.Abs(model - expected));
+                    }
+                    else surfaceMissing++;
+                }
+
+                if (probed % 2 == 1 && samples.Count < 600)
+                    samples.Add(new JArray(Math.Round(Time.realtimeSinceStartup - began, 3), Time.frameCount, Math.Round(s, 3), Math.Round(expected, 3), Math.Round(owned, 3), Math.Round(carrier, 3),
+                        surface.HasValue ? (JToken)Math.Round(surface.Value, 3) : JValue.CreateNull(), surface.HasValue ? (JToken)Math.Round(entity, 3) : JValue.CreateNull(), surface.HasValue ? (JToken)Math.Round(model, 3) : JValue.CreateNull()));
+            });
+            yield return CommitAim(a, to, pixels, flight);
+            // The clip is centred, in the recorder's own units (0-1 of the screen), on the flyer, the destination's marker and
+            // its footprint together (review of S08-B on DESKTOP: pixels passed as fractions pushed the crop into a corner).
+            Vector3 ring = to + Vector3.up * target;
+            Func<Vector2?> centre = () =>
+            {
+                Camera camera = Camera.main;
+                if (camera == null || Screen.width <= 0 || Screen.height <= 0) return null;
+                Vector3 p1 = camera.WorldToScreenPoint(a.Position), p2 = camera.WorldToScreenPoint(ring), p3 = camera.WorldToScreenPoint(to);
+                if (p1.z <= 0f || p2.z <= 0f || p3.z <= 0f) return null;
+                return new Vector2((p1.x + p2.x + p3.x) / 3f / Screen.width, (p1.y + p2.y + p3.y) / 3f / Screen.height);
+            };
             int frame = 0;
             for (float w = 0f; w < 20f && (product.AimDescentPending || w < 0.4f); w += Time.unscaledDeltaTime, frame++)
             {
                 yield return null;
-                Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(a.Position);
-                float s = AlongRoute(route, a.Position);
-                float expected = startAltitude + (target - startAltitude) * Mathf.Clamp01(length > 0f ? s / length : 1f);
-                float owned = product.OwnedAltitude(a) ?? -1f, carrier = a.FlyHeight, entity = a.Position.y - surface, model = a.View.transform.position.y - surface;
-                // While travelling (not the first or last 15 cm, where the frame's lag and the arrival dominate).
-                if (s > 0.15f && s < length - 0.15f)
-                {
-                    worst = Math.Max(worst, Math.Abs(owned - expected));
-                    worstCarrier = Math.Max(worstCarrier, Math.Abs(carrier - owned));
-                    worstModel = Math.Max(worstModel, Math.Abs(model - entity));
-                }
-
-                if (frame % 4 == 0 && samples.Count < 400)
-                    samples.Add(new JArray(Math.Round(Time.realtimeSinceStartup - began, 3), Math.Round(s, 3), Math.Round(expected, 3), Math.Round(owned, 3), Math.Round(carrier, 3), Math.Round(entity, 3), Math.Round(model, 3)));
-                // Filmed at the end of the frame just sampled (a capture waits for the end of the current frame): taken
-                // before the step's own frame it would sample that frame twice and count its time twice.
-                if (clip != null && frame % FilmEvery == 0) yield return clip.Capture(() => (Vector2?)new Vector2(Screen.width / 2f, Screen.height / 2f));
+                Game.Instance.UI.GetCameraRig()?.ScrollToImmediately((a.Position + to) * 0.5f);
+                // Filmed at the end of the frame just sampled (a capture waits for the end of the current frame).
+                if (clip != null && frame % FilmEvery == 0) yield return clip.Capture(centre);
             }
 
             flight["sampledFrames"] = frame;
             yield return Seconds(0.5f);
-            flight["sampleColumns"] = "seconds, metres along the route, expected altitude, controller altitude, carrier, entity above surface, model above surface";
+            StopFrameProbe();
+            flight["sampleColumns"] = "seconds, frame, metres along the route, expected altitude, controller altitude, carrier, ground under the flyer (null when no ground was found), entity above that ground, model above that ground";
+            flight["sampling"] = "every rendered frame from the click (after the product's writes); every second frame kept, at most 600";
+            flight["framesProbed"] = probed;
+            flight["firstProbeFrame"] = firstFrame;
+            flight["firstProbeAlong"] = firstAlong;
+            flight["firstMovingFrame"] = firstMovingFrame;
+            flight["firstMovingAlong"] = firstMovingAlong;
+            flight["travellingFrames"] = travelling;
+            flight["groundMissingWhileTravelling"] = surfaceMissing;
             flight["routeMetres"] = length;
             flight["target"] = target;
             flight["worstErrorWhileTravelling"] = worst;
             flight["worstCarrierMinusController"] = worstCarrier;
-            flight["worstModelMinusEntity"] = worstModel;
+            flight["worstEntityAboveGroundMinusExpected"] = worstEntity;
+            flight["worstModelAboveGroundMinusExpected"] = worstView;
             flight["atMarks"] = AtMarks(samples, length);
             flight["finalCorrection"] = product.AimLastGlideFinalCorrection;
             flight["productWorstError"] = product.AimLastGlideWorstError;
@@ -222,8 +536,8 @@ namespace KingmakerFlight.RuntimeHarness
             var marks = new JArray();
             foreach (float fraction in new[] { 0f, 0.25f, 0.5f, 0.75f, 1f })
             {
-                JToken best = samples.OrderBy(t => Math.Abs((float)t[1] - fraction * length)).FirstOrDefault();
-                if (best != null) marks.Add(new JObject { ["at"] = fraction * length, ["along"] = best[1], ["expected"] = best[2], ["controller"] = best[3], ["model"] = best[6] });
+                JToken best = samples.OrderBy(t => Math.Abs((float)t[2] - fraction * length)).FirstOrDefault();
+                if (best != null) marks.Add(new JObject { ["at"] = fraction * length, ["along"] = best[2], ["expected"] = best[3], ["controller"] = best[4], ["entityAboveGround"] = best[7], ["modelAboveGround"] = best[8] });
             }
 
             return marks;
@@ -233,7 +547,9 @@ namespace KingmakerFlight.RuntimeHarness
             flight is JObject f && (int?)f["commit"]?["committed"] == 1 && (string)f["preview"]?["sequence"] == "Diagonal" && (bool?)f["arrived"]?["atPoint"] == true
             && (bool?)f["arrived"]?["atHeight"] == true
             && Math.Abs(((float?)f["heightAfter"] ?? -9f) - target) < 0.01f && (float?)f["worstErrorWhileTravelling"] <= 0.15f && (float?)f["worstCarrierMinusController"] < 0.002f
-            && (float?)f["worstModelMinusEntity"] < 0.05f && Math.Abs((float?)f["finalCorrection"] ?? 9f) <= 0.25f && (int?)f["trajectoryWrites"] > 10
+            && (float?)f["worstEntityAboveGroundMinusExpected"] <= 0.15f && (float?)f["worstModelAboveGroundMinusExpected"] <= 0.15f
+            && (int?)f["travellingFrames"] > 20 && (int?)f["groundMissingWhileTravelling"] <= 0.1f * (int)f["travellingFrames"] && (float?)f["firstProbeAlong"] < 0.05f
+            && Math.Abs((float?)f["finalCorrection"] ?? 9f) <= 0.25f && (int?)f["trajectoryWrites"] > 10
             && ((JArray)f["atMarks"]).Skip(1).Take(3).All(m => Math.Abs((float)m["controller"] - (float)m["expected"]) <= 0.15f);
 
         private static bool StayedAt(JObject flight, float expected, float tolerance) =>
@@ -252,19 +568,36 @@ namespace KingmakerFlight.RuntimeHarness
             yield return AimTo(a, to, GlideUpPixels, flight, "preview");
             float[] route = product.AimPreviewRoute;
             yield return CommitAim(a, to, GlideUpPixels, flight);
+            // Every frame from the trigger to the end is traced (review of S08-B on DESKTOP: the trigger's first two frames were
+            // not observed): the engine's pause and movement state, the position and the owned altitude.
+            var trace = new JArray();
+            flight["trace"] = trace;
+            flight["traceColumns"] = "frame, game paused, can move, agent moving, metres along the route, owned altitude, entity x, entity z";
+            bool tracing = false;
+            StartFrameProbe(() =>
+            {
+                if (!tracing || trace.Count >= 600) return;
+                bool moving = a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving;
+                trace.Add(new JArray(Time.frameCount, Game.Instance.IsPaused, a.Descriptor.State.CanMove, moving, Math.Round(AlongRoute(route, a.Position), 4),
+                    Math.Round(product.OwnedAltitude(a) ?? -1f, 4), Math.Round(a.Position.x, 4), Math.Round(a.Position.z, 4)));
+            });
             bool fired = false;
+            int triggerFrame = -1;
             for (float w = 0f; w < 15f && !fired && product.AimDescentPending; w += Time.unscaledDeltaTime)
             {
                 yield return null;
                 if (when(AlongRoute(route, a.Position)))
                 {
                     flight["heightBeforeTrigger"] = product.OwnedAltitude(a);
+                    tracing = true;
+                    triggerFrame = Time.frameCount;
                     trigger(0);
                     fired = true;
                 }
             }
 
             flight["fired"] = fired;
+            flight["triggerFrame"] = triggerFrame;
             yield return Frames(2);
             float heightAt = product.OwnedAltitude(a) ?? -1f;
             Vector3 at = a.Position;
@@ -272,6 +605,7 @@ namespace KingmakerFlight.RuntimeHarness
             // No jump in the trigger's own frame either (a snap there would pass a later comparison).
             flight["jumpAtTrigger"] = flight["heightBeforeTrigger"] == null ? (float?)null : Math.Abs(heightAt - (float)flight["heightBeforeTrigger"]);
             flight["alongAtTrigger"] = AlongRoute(route, a.Position);
+            int releaseFrame = -1;
             if (release == null)
             {
                 yield return Seconds(3f);
@@ -282,8 +616,7 @@ namespace KingmakerFlight.RuntimeHarness
                 // Real time while paused (the game's own time stands still).
                 float until = Time.realtimeSinceStartup + 1.5f;
                 while (Time.realtimeSinceStartup < until) yield return null;
-                flight["heightChangeWhileHeld"] = Math.Abs((product.OwnedAltitude(a) ?? -1f) - heightAt);
-                flight["movedWhileHeld"] = (a.Position - at).To2D().magnitude;
+                releaseFrame = Time.frameCount;
                 release(0);
                 float last = product.OwnedAltitude(a) ?? -1f, jump = 0f;
                 for (float w = 0f; w < 15f && (product.AimDescentPending || w < 0.5f); w += Time.unscaledDeltaTime)
@@ -297,6 +630,47 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(0.5f);
                 flight["largestJumpAfter"] = jump;
                 flight["arrivedAfter"] = (a.Position - to).To2D().magnitude <= 0.6f && Math.Abs((product.OwnedAltitude(a) ?? -1f) - GlideTarget) < 0.01f;
+            }
+
+            tracing = false;
+            StopFrameProbe();
+            flight["releaseFrame"] = releaseFrame;
+            if (release != null)
+            {
+                // The hold took effect on the first traced frame on which the flyer stood still (its position unchanged from the
+                // frame before); from there to the release nothing may move or change height. What changed between the
+                // trigger and that frame is the trigger's own frame (the frame already under way).
+                int effective = -1;
+                float effectiveHeight = 0f, entryChange = 0f, maxChange = 0f, maxMoved = 0f, ex = 0f, ez = 0f;
+                for (int i = 1; i < trace.Count; i++)
+                {
+                    JArray row = (JArray)trace[i], before = (JArray)trace[i - 1];
+                    int f = (int)row[0];
+                    if (releaseFrame >= 0 && f >= releaseFrame) break;
+                    float dx = (float)row[6] - (float)before[6], dz = (float)row[7] - (float)before[7];
+                    if (effective < 0)
+                    {
+                        if (Math.Sqrt(dx * dx + dz * dz) < 0.001)
+                        {
+                            effective = f;
+                            effectiveHeight = (float)row[5];
+                            ex = (float)row[6];
+                            ez = (float)row[7];
+                            entryChange = flight["heightBeforeTrigger"] == null ? 0f : Math.Abs(effectiveHeight - (float)flight["heightBeforeTrigger"]);
+                        }
+
+                        continue;
+                    }
+
+                    maxChange = Math.Max(maxChange, Math.Abs((float)row[5] - effectiveHeight));
+                    maxMoved = Math.Max(maxMoved, (float)Math.Sqrt(((float)row[6] - ex) * ((float)row[6] - ex) + ((float)row[7] - ez) * ((float)row[7] - ez)));
+                }
+
+                flight["effectiveFrame"] = effective;
+                flight["framesFromTriggerToEffect"] = effective < 0 ? (int?)null : effective - triggerFrame;
+                flight["entryHeightChange"] = entryChange;
+                flight["heightChangeWhileHeld"] = effective < 0 ? 9f : maxChange;
+                flight["movedWhileHeld"] = effective < 0 ? 9f : maxMoved;
             }
 
             flight["lastOrder"] = product.AimLastOrder;
