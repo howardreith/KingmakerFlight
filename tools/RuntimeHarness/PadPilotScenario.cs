@@ -28,6 +28,37 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal sealed partial class ElevationScenario
     {
+        private static bool Same(float? x, float? y) => x.HasValue == y.HasValue && (!x.HasValue || Math.Abs(x.Value - y.Value) < 0.01f);
+
+        // One confirmation that must only show the plan (a direction and A in one poll, or A alone when direction < 0), then
+        // a fresh A: what each changed.
+        private IEnumerator SamePollRound(UnitEntityData a, TurnController turn, float speed, JObject r, int direction, int confirm)
+        {
+            int[] c0 = product.PilotCheckCounts;
+            int u0 = product.PanelUnseenConfirmations;
+            float rem0 = turn.GetRemainingTime() * speed;
+            r["heightBefore"] = product.OwnedAltitude(a);
+            r["plannedBefore"] = product.PanelPlannedAltitude;
+            if (direction >= 0) yield return VirtualPad.PressTogether(direction, confirm);
+            else yield return PadPress(a, "Confirm", r, "confirmOnTheTurningFrame");
+            yield return Seconds(0.5f);
+            r["heightAfterPoll"] = product.OwnedAltitude(a);
+            r["spentInPoll"] = rem0 - turn.GetRemainingTime() * speed;
+            r["rolledInPoll"] = product.PilotCheckCounts[0] - c0[0];
+            r["unseen"] = product.PanelUnseenConfirmations - u0;
+            r["plannedAfterPoll"] = product.PanelPlannedAltitude;
+            r["messageAfterPoll"] = product.PlayerMessage;
+            r["panelAfterPoll"] = new JArray(product.PanelLines.Cast<object>().ToArray());
+            float rem1 = turn.GetRemainingTime() * speed;
+            yield return PadPress(a, "Confirm", r, "freshConfirm");
+            yield return Seconds(1.0f);
+            r["heightAfterFresh"] = product.OwnedAltitude(a);
+            r["spentAfterFresh"] = rem1 - turn.GetRemainingTime() * speed;
+            r["rolledTotal"] = product.PilotCheckCounts[0] - c0[0];
+            r["plannedAfterFresh"] = product.PanelPlannedAltitude;
+            r["messageAfterFresh"] = product.PlayerMessage;
+        }
+
         private IEnumerator PadPilot(UnitEntityData a, UnitEntityData b)
         {
             var record = new JObject();
@@ -179,6 +210,57 @@ namespace KingmakerFlight.RuntimeHarness
                 (int)poll["blank"]["rolledInPoll"] == 0 && (int)poll["blank"]["rolledAfterFresh"] == 1 && (float)poll["blank"]["rise"] > 0.9f
                     && (int)poll["raised"]["rolledInPoll"] == 0 && (int)poll["raised"]["rolledAfterFresh"] == 1 && (float)poll["raised"]["rise"] > 1.9f
                     && (int)turnedAffordable["rolled"] == 0 && Math.Abs((float)turnedAffordable["rise"]) < 0.001f, poll);
+
+            // A descent, a blank plan and a takeoff changed and confirmed in one poll, and a refused descent that becomes
+            // affordable on the confirming frame: under the pilot only shown (no height change, no spend, no roll, the plan
+            // on screen); a fresh A carries out exactly the shown order once (owner review of candidate 3).
+            var unseen = new JObject();
+            record["unseenConfirm"] = unseen;
+            int down = (int)PadActions["DPadDown"];
+            var shownDescent = new JObject { ["case"] = "a shown 1 m descent lowered to 2 m and confirmed in one poll" };
+            unseen["descent"] = shownDescent;
+            SetRemainingMetres(a, turn, 12f);
+            yield return Seconds(0.3f);
+            yield return PadPress(a, "DPadDown", shownDescent, "firstPlan");
+            yield return Seconds(0.5f);
+            yield return SamePollRound(a, turn, speed, shownDescent, down, confirmButton);
+
+            var blankDescent = new JObject { ["case"] = "a blank plan lowered and confirmed in one poll" };
+            unseen["blank"] = blankDescent;
+            SetRemainingMetres(a, turn, 12f);
+            yield return Seconds(0.3f);
+            yield return SamePollRound(a, turn, speed, blankDescent, down, confirmButton);
+
+            var affordableDescent = new JObject { ["case"] = "a descent shown refused that becomes affordable on the confirming frame" };
+            unseen["refusedThenAffordable"] = affordableDescent;
+            yield return PadPress(a, "DPadDown", affordableDescent, "plan");
+            SetRemainingMetres(a, turn, 0.3f);
+            yield return Seconds(0.5f);
+            affordableDescent["linesRefused"] = new JArray(product.PanelLines.Cast<object>().ToArray());
+            SetRemainingMetres(a, turn, 12f);
+            yield return SamePollRound(a, turn, speed, affordableDescent, -1, confirmButton);
+
+            var padTakeoff = new JObject { ["case"] = "on the ground, Up and A in one poll (a takeoff)" };
+            unseen["takeoff"] = padTakeoff;
+            SetRemainingMetres(a, turn, 12f);
+            yield return PadPress(a, "Land", padTakeoff, "land");
+            yield return Seconds(1.5f);
+            padTakeoff["groundedBefore"] = !product.OwnedAltitude(a).HasValue;
+            SetRemainingMetres(a, turn, 12f);
+            yield return Seconds(0.3f);
+            yield return SamePollRound(a, turn, speed, padTakeoff, up, confirmButton);
+
+            Func<JObject, bool> OnlyShown = c => (int)c["unseen"] == 1 && (int)c["rolledInPoll"] == 0 && Math.Abs((float)c["spentInPoll"]) < 0.001f
+                && Same((float?)c["heightBefore"], (float?)c["heightAfterPoll"]) && c["plannedAfterPoll"].Type != JTokenType.Null
+                && ((string)c["messageAfterPoll"] ?? "").Contains("not on screen yet") && (int)c["rolledTotal"] == 0 && c["plannedAfterFresh"].Type == JTokenType.Null
+                && Same((float?)c["plannedAfterPoll"], (float?)c["heightAfterFresh"]);
+            float hd0 = (float?)shownDescent["heightBefore"] ?? 0f, hb0 = (float?)blankDescent["heightBefore"] ?? 0f, ha0 = (float?)affordableDescent["heightBefore"] ?? 0f;
+            Check("pad unseen confirm: under the pilot a descent changed and confirmed in one poll, a blank plan lowered and confirmed in one poll, a refused descent turned affordable on the confirming frame and a grounded Up and A takeoff are only shown (same height, nothing spent, no roll, the plan on screen); a fresh A then carries out exactly that order once",
+                OnlyShown(shownDescent) && Math.Abs((float)shownDescent["plannedAfterPoll"] - (hd0 - 2f)) < 0.01f && Math.Abs((float)shownDescent["spentAfterFresh"] - 2f) < 0.05f
+                    && OnlyShown(blankDescent) && Math.Abs((float)blankDescent["plannedAfterPoll"] - (hb0 - 1f)) < 0.01f && Math.Abs((float)blankDescent["spentAfterFresh"] - 1f) < 0.05f
+                    && ((JArray)affordableDescent["linesRefused"]).Any(l => ((string)l).Contains("refused") || ((string)l).Contains("not enough")) && OnlyShown(affordableDescent)
+                    && Math.Abs((float)affordableDescent["plannedAfterPoll"] - (ha0 - 1f)) < 0.01f && Math.Abs((float)affordableDescent["spentAfterFresh"] - 1f) < 0.05f
+                    && (bool)padTakeoff["groundedBefore"] && OnlyShown(padTakeoff) && padTakeoff["heightAfterFresh"].Type != JTokenType.Null && (float)padTakeoff["spentAfterFresh"] > 0.1f, unseen);
 
             var native = new JObject();
             record["native"] = native;

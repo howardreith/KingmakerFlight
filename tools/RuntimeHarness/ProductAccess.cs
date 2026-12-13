@@ -261,6 +261,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>The panel's planned altitude, or null.</summary>
         public float? PanelPlannedAltitude => (float?)api.GetProperty("PanelPlannedAltitude").GetValue(null, null);
+        public int PanelUnseenConfirmations => (int)api.GetProperty("PanelUnseenConfirmations").GetValue(null, null);
 
         /// <summary>The panel actions taken so far (button: message).</summary>
         public string[] PanelActions => (string[])api.GetProperty("PanelActions").GetValue(null, null);

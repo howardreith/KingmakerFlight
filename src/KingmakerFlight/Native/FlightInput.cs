@@ -249,15 +249,30 @@ namespace KingmakerFlight.Native
         private static string pinned;
         private static float pinnedUntil;
 
+        // The roll itself ("Fly d20 … success" or "… failure"): a message that already carries it does not get it again,
+        // however the rest is worded (owner review of candidate 3: a key or panel climb printed the die twice).
+        private static string pinnedRoll;
+
         internal static void Pin(string text)
         {
             pinned = text;
+            pinnedRoll = RollOf(text);
             pinnedUntil = Time.realtimeSinceStartup + MessageSeconds;
+        }
+
+        internal static string RollOf(string text)
+        {
+            int start = text == null ? -1 : text.IndexOf("Fly d20 ", StringComparison.Ordinal);
+            if (start < 0) return null;
+            int success = text.IndexOf("success", start, StringComparison.Ordinal), failure = text.IndexOf("failure", start, StringComparison.Ordinal);
+            int end = success < 0 ? failure : failure < 0 ? success : Math.Min(success, failure);
+            return end < 0 ? null : text.Substring(start, end + "success".Length - start);
         }
 
         private static void Show(string text)
         {
-            if (pinned != null && Time.realtimeSinceStartup < pinnedUntil && text != null && !text.Contains(pinned)) text = pinned + "\n" + text;
+            if (pinned != null && Time.realtimeSinceStartup < pinnedUntil && text != null && !text.Contains(pinned) && (pinnedRoll == null || !text.Contains(pinnedRoll)))
+                text = pinned + "\n" + text;
             message = text;
             messageFrame = Time.frameCount;
             messageUntil = Time.realtimeSinceStartup + MessageSeconds;
