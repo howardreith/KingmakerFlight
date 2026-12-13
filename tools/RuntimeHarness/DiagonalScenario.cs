@@ -81,7 +81,11 @@ namespace KingmakerFlight.RuntimeHarness
             // 1. Climb: 8 m forward, 0.5 m to 4.5 m (filmed).
             yield return Glide(a, home, far, GlideStart, GlideUpPixels, flights, "climb", clip);
             string clipPath = Path.Combine(evidence.Directory, "clips", "s08-diagonal-climb.gif");
-            record["clip"] = new JObject { ["frames"] = clip.FrameCount, ["bytes"] = clip.Save(clipPath), ["failure"] = clip.Failure };
+            record["clip"] = new JObject { ["frames"] = clip.FrameCount, ["steps"] = flights["climb"]?["sampledFrames"], ["every"] = FilmEvery, ["bytes"] = clip.Save(clipPath), ["failure"] = clip.Failure };
+            // Filming is judged apart from the flight itself: a climb that flew but left no clip did not film.
+            JToken film = record["clip"];
+            Check("diagonal film: the climb was filmed on every third of its sampled frames and its clip was written",
+                AimSteadyRules.Filmed((int)film["frames"], (int?)film["steps"] ?? 0, FilmEvery, (long)film["bytes"], (string)film["failure"]), film);
             // 2. Descent: the same course back, 4.5 m to 0.5 m.
             yield return Glide(a, far, home, GlideTarget, -GlideUpPixels, flights, "descent", null);
             Check("diagonal climb and descent: over the straight 8 m course the altitude followed the distance flown (0.5, 1.5, 2.5, 3.5, 4.5 m at 0, 2, 4, 6, 8 m, and back), controller, carrier, entity and model together, with a small final correction",
@@ -191,9 +195,10 @@ namespace KingmakerFlight.RuntimeHarness
                     samples.Add(new JArray(Math.Round(Time.realtimeSinceStartup - began, 3), Math.Round(s, 3), Math.Round(expected, 3), Math.Round(owned, 3), Math.Round(carrier, 3), Math.Round(entity, 3), Math.Round(model, 3)));
                 // Filmed at the end of the frame just sampled (a capture waits for the end of the current frame): taken
                 // before the step's own frame it would sample that frame twice and count its time twice.
-                if (clip != null && frame % 3 == 0) yield return clip.Capture(() => (Vector2?)new Vector2(Screen.width / 2f, Screen.height / 2f));
+                if (clip != null && frame % FilmEvery == 0) yield return clip.Capture(() => (Vector2?)new Vector2(Screen.width / 2f, Screen.height / 2f));
             }
 
+            flight["sampledFrames"] = frame;
             yield return Seconds(0.5f);
             flight["sampleColumns"] = "seconds, metres along the route, expected altitude, controller altitude, carrier, entity above surface, model above surface";
             flight["routeMetres"] = length;

@@ -2017,6 +2017,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'diagonal setup:' = 1
         'diagonal climb and descent:' = 1
+        'diagonal film:' = 1
         'diagonal corner:' = 1
         'diagonal stop:' = 1
         'diagonal pause:' = 1
