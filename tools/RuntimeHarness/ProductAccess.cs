@@ -458,6 +458,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string AimRouteState => (string)api.GetProperty("AimRouteState").GetValue(null, null);
 
+        /// <summary>Route searches the aim has asked of the game since load (FlightAim.RouteRequests).</summary>
+        public int AimRouteRequests => (int)api.GetProperty("AimRouteRequests").GetValue(null, null);
+
         public string AimLastMoveState => (string)api.GetProperty("AimLastMoveState").GetValue(null, null);
 
         public bool AimPreviewDrawn => (bool)api.GetProperty("AimPreviewDrawn").GetValue(null, null);
@@ -482,6 +485,12 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>Altitude writes made by combined orders' trajectories since load.</summary>
         public int TrajectoryWrites => (int)(api.GetProperty("TrajectoryWrites")?.GetValue(null, null) ?? 0);
+
+        /// <summary>What the preview is drawn as now ("allowed", "neutral" or "refused"), or null when the product does not say (before S08).</summary>
+        public string AimDrawnState => (string)api.GetProperty("AimDrawnState")?.GetValue(null, null);
+
+        /// <summary>The aim's recent trace lines (frame, actor, target, route request, response, reason, drawn state), or null before S08.</summary>
+        public string[] AimTrace => (string[])api.GetProperty("AimTrace")?.GetValue(null, null);
 
         /// <summary>The committed order's confirmation marker (its aerial endpoint while shown), how many were shown, why the last ended.</summary>
         public float[] AimOrderMarker => (float[])api.GetProperty("AimOrderMarker").GetValue(null, null);
