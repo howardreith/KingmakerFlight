@@ -477,6 +477,39 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>What the preview is drawn as now ("allowed", "neutral" or "refused"), or null when the product does not say (before S08).</summary>
         public string AimDrawnState => (string)api.GetProperty("AimDrawnState")?.GetValue(null, null);
 
+        /// <summary>
+        /// The preview's endpoint ring as its own LineRenderer shows it now, read through reflection (test instrumentation;
+        /// the product is not changed): present, active (enabled and in the hierarchy), its point count and its painted
+        /// start colour. Null when the preview marker or its ring cannot be found.
+        /// </summary>
+        public RingReading AimPreviewRing
+        {
+            get
+            {
+                try
+                {
+                    object marker = api.Assembly.GetType("KingmakerFlight.Native.FlightAim")?.GetField("previewMarker", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
+                    if (marker == null) return new RingReading();
+                    var ring = marker.GetType().GetField("ring", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(marker) as UnityEngine.LineRenderer;
+                    if (ring == null) return null;
+                    UnityEngine.Color c = ring.startColor;
+                    return new RingReading { Present = true, Active = ring.enabled && ring.gameObject.activeInHierarchy, Points = ring.positionCount, R = c.r, G = c.g, B = c.b };
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>The endpoint ring's renderer as read at one moment.</summary>
+        public sealed class RingReading
+        {
+            public bool Present, Active;
+            public int Points;
+            public float R, G, B;
+        }
+
         /// <summary>Whether the product reports its drawn state at all (from S08): without it, the refusal colour is all there is.</summary>
         public bool ReportsAimDrawnState => api.GetProperty("AimDrawnState") != null;
 

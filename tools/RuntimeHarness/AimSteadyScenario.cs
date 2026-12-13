@@ -19,8 +19,9 @@ namespace KingmakerFlight.RuntimeHarness
     /// by frame, while the player holds Ctrl over reachable ground out of combat and changes the height. Input tier:
     /// injected gesture reads (Ctrl, pointer height, the pinned ground point). In one case mouse-move messages are also
     /// posted to the game window; that sweep counts as the game's own pointer only if Unity's pointer travelled far enough
-    /// and followed the posted path. It did not move in any run so far (0 px on both machines), and the game's own pointer
-    /// and cursor path is then recorded as not exercised, with the measured travel, and named so in the check. Every rendered frame of each sweep is counted by what the product drew
+    /// and was at the posted points (both axes). It did not move vertically in any run so far (0 px on both machines, the
+    /// vertical axis being the only one recorded before the horizontal one was added), and the game's own pointer and
+    /// cursor path is then recorded as not exercised, with the measured travel, and named so in the check. Every rendered frame of each sweep is counted by what the product drew
     /// (allowed, refused, the neutral cue, or nothing) and why, with the game's own cursor changes and pointer decals
     /// recorded beside it (a separate renderer). The cases: a fresh press with an immediate slow sweep that crosses the
     /// current height, a rapid sweep, a near point, a vertical aim crossing the current height (filmed), both screen
@@ -154,18 +155,18 @@ namespace KingmakerFlight.RuntimeHarness
             // the posted path on nearly every frame (review rounds 3 on DATA and 2 on DESKTOP). Otherwise that sweep is not
             // among the valid sweeps, the check says so in its own name, and the record gives the measured travel.
             JObject real = (JObject)sweeps["realPointer"], competing = (JObject)sweeps["competing"];
-            bool pointerMoved = AimSteadyRules.PointerExercised((int?)real?["movesPosted"] ?? 0, (float?)real?["gamePointerRangeY"] ?? 0f,
-                (int?)real?["pointerOnPostedPathFrames"] ?? 0, (int?)real?["frames"] ?? 0, out string pointerPath);
+            bool pointerMoved = AimSteadyRules.PointerExercised((int?)real?["movesPosted"] ?? 0, (float?)real?["gamePointerRangeX"] ?? 0f, (float?)real?["gamePointerRangeY"] ?? 0f,
+                (int?)real?["pointerAtPostedPointFrames"] ?? 0, (int?)real?["frames"] ?? 0, out string pointerPath);
             record["gamePointerMovedByPostedMoves"] = pointerMoved;
             record["gamePointerPath"] = pointerPath;
             string[] valid = pointerMoved ? new[] { "freshSlow", "rapid", "near", "edges", "camera", "drift", "competing", "realPointer" }
                 : new[] { "freshSlow", "rapid", "near", "edges", "camera", "drift", "competing" };
             // Recovery measured from the recovery sweep's own route answer (its own trace lines, never an earlier sweep's) to
-            // the first frame on which the harness itself saw the live endpoint ring drawn allowed: green within two frames.
-            // The product's own "drawn allowed" line is kept as a diagnostic (it comes before the ring is shown).
+            // the first frame on which the harness read the endpoint ring's own renderer painted the allowed colour: green
+            // within two frames. The product's own "drawn allowed" line is kept as a diagnostic (it comes before the paint).
             JToken recoverySweep = sweeps["recovery"];
             int[] recovery = recoverySweep == null ? null : AimSteadyRules.Recovery(TraceLines(recoverySweep), (int)recoverySweep["startFrame"],
-                ((JArray)recoverySweep["observedAllowedFrames"]).Select(f => (int)f));
+                ((JArray)recoverySweep["ringAllowedFrames"]).Select(f => (int)f));
             if (recoverySweep != null) record["recoveryProductDrawnAllowedFrame"] = AimSteadyRules.ProductDrawnAllowed(TraceLines(recoverySweep), (int)recoverySweep["startFrame"]);
             if (recovery != null)
             {
@@ -189,9 +190,9 @@ namespace KingmakerFlight.RuntimeHarness
             Check("aim steady routine refresh: the colour does not alternate in a valid sweep (at most one change, from the neutral cue to allowed, per search)",
                 valid.All(n => sweeps[n] != null && (int)sweeps[n]["allowedToOther"] <= (int)sweeps[n]["routeSearches"] && (int)sweeps[n]["refusedFrames"] == 0), Pick(sweeps, valid));
             JToken vertical = sweeps["vertical"];
-            Check("aim steady vertical: an aim above the flyer that passes through its own height is never drawn refused for it (the current-height cue on every neutral frame, at the flyer's own altitude with the marker at its measured height; allowed above and below the flyer with the marker on the aimed side)",
+            Check("aim steady vertical: an aim above the flyer that passes through its own height is never drawn refused for it (the marker drawn on all but the press's first frames; the current-height cue on every neutral frame, at the flyer's own altitude with the marker at its measured height; allowed above and below the flyer with the marker on the aimed side)",
                 vertical != null && AimSteadyRules.VerticalHolds((int)vertical["refusedFrames"], (int)vertical["allowedAbove"], (int)vertical["allowedBelow"], (int)vertical["allowedMisplaced"],
-                    (int)vertical["neutralFrames"], (int)vertical["neutralAtOwnHeight"]), vertical);
+                    (int)vertical["neutralFrames"], (int)vertical["neutralAtOwnHeight"], (int)vertical["undrawnFrames"]), vertical);
             // Filming is judged apart from what the aim showed (the 0.1.3 comparison fails the aim checks and still films).
             JToken film = record["verticalClip"];
             Check("aim steady film: the vertical sweep was filmed on every third of its frames and its clip was written",
@@ -275,8 +276,11 @@ namespace KingmakerFlight.RuntimeHarness
             var tally = new JObject { ["fresh"] = freshPress, ["frames"] = frames };
             into[name] = tally;
             int drawn = 0, allowed = 0, refused = 0, neutral = 0, none = 0, allowedToOther = 0, refusedToOther = 0, changes = 0;
-            int neutralAtOwnHeight = 0, neutralBusy = 0, allowedAbove = 0, allowedBelow = 0, allowedMisplaced = 0, onPostedPath = 0;
+            int neutralAtOwnHeight = 0, neutralBusy = 0, allowedAbove = 0, allowedBelow = 0, allowedMisplaced = 0, atPostedPoint = 0;
             var observedAllowed = new JArray();
+            var ringAllowed = new JArray();
+            var ringStates = new Dictionary<string, int>();
+            float pointerMinX = float.MaxValue, pointerMaxX = float.MinValue;
             bool reportsState = product.ReportsAimDrawnState;
             string last = null;
             var reasons = new Dictionary<string, int>();
@@ -292,11 +296,18 @@ namespace KingmakerFlight.RuntimeHarness
                 each?.Invoke(i);
                 yield return null;
                 drift = Math.Max(drift, (unit.Position - from).To2D().magnitude);
-                float unityPointerY = Input.mousePosition.y;
+                // Unity's own pointer, both axes, against the point the posted sweep sends (AimPointerX, the step's height).
+                float unityPointerX = Input.mousePosition.x, unityPointerY = Input.mousePosition.y;
                 pointerMin = Math.Min(pointerMin, unityPointerY);
                 pointerMax = Math.Max(pointerMax, unityPointerY);
-                // On the posted path when it is at this step's height or the one before (a posted move lands a frame later).
-                if (Math.Abs(unityPointerY - pointer(i)) <= AimSteadyRules.PointerOnPathPixels || (i > 0 && Math.Abs(unityPointerY - pointer(i - 1)) <= AimSteadyRules.PointerOnPathPixels)) onPostedPath++;
+                pointerMinX = Math.Min(pointerMinX, unityPointerX);
+                pointerMaxX = Math.Max(pointerMaxX, unityPointerX);
+                if (AimSteadyRules.AtPostedPoint(unityPointerX, unityPointerY, AimPointerX, pointer(i), AimPointerX, i > 0 ? pointer(i - 1) : 0f, i > 0)) atPostedPoint++;
+                // The endpoint ring as its own renderer shows it (the painted colour), for the recovery's end.
+                ProductAccess.RingReading ringNow = product.AimPreviewRing;
+                string ringState = ringNow == null ? "unreadable" : AimSteadyRules.RingState(ringNow.Present, ringNow.Active, ringNow.Points, ringNow.R, ringNow.G, ringNow.B);
+                ringStates[ringState] = ringStates.TryGetValue(ringState, out int seenRing) ? seenRing + 1 : 1;
+                if (ringState == "allowed" && ringAllowed.Count < 60) ringAllowed.Add(Time.frameCount);
                 // A product that reports its drawn state and reports none has drawn nothing (its ring has no live points);
                 // only the 0.1.3 comparison, which has no such report, is judged by the refusal colour.
                 string state = AimSteadyRules.DrawnState(product.AimPreviewDrawn, reportsState, reportsState ? product.AimDrawnState : null, product.AimDrawnRefused);
@@ -369,7 +380,10 @@ namespace KingmakerFlight.RuntimeHarness
             tally["allowedBelow"] = allowedBelow;
             tally["allowedMisplaced"] = allowedMisplaced;
             tally["observedAllowedFrames"] = observedAllowed;
-            tally["pointerOnPostedPathFrames"] = onPostedPath;
+            tally["pointerAtPostedPointFrames"] = atPostedPoint;
+            tally["gamePointerRangeX"] = pointerMaxX >= pointerMinX ? pointerMaxX - pointerMinX : 0f;
+            tally["ringAllowedFrames"] = ringAllowed;
+            tally["ringStates"] = Counts(ringStates);
             tally["gamePointerRangeY"] = pointerMax >= pointerMin ? pointerMax - pointerMin : 0f;
             tally["undrawnFrames"] = none;
             tally["colourChanges"] = changes;
