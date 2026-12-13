@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+
+namespace KingmakerFlight.Core
+{
+    /// <summary>
+    /// The height of a combined order along its route (Sprint 08): one continuous flight that gains or loses height as it
+    /// goes, instead of a climb first and the move after it, or the move first and the change on arrival.
+    /// <para>
+    /// For a route of horizontal length <c>H</c> over its reference surface, <c>p = clamp(s / H, 0, 1)</c> and the mechanical
+    /// altitude is <c>start + p × (target − start)</c>, where <c>s</c> is the confirmed progress along the route's original
+    /// horizontal pieces, progress on the active piece included. The same route definition (the approved route, piece for
+    /// piece) is flown and priced. Progress comes only from the flyer's own movement: each observation may add at most
+    /// the distance the flyer actually moved since the last one, only along the active piece and never beyond its end, and
+    /// it never goes back (a knockback, a pause, a queued or blocked command, a restart of a leg or a long frame adds
+    /// nothing it did not fly). The altitude is the mechanical one the flight controller owns: it is measured above the
+    /// flyer's reference surface, not as a world elevation, and no floor is inferred from a navigation lookup.
+    /// </para>
+    /// </summary>
+    public sealed class Trajectory
+    {
+        private readonly float[] cumulative;
+        private readonly RoutePoint[] points;
+        private float lastX, lastZ;
+        private bool observed;
+
+        /// <param name="route">The approved route (world points, its first the flyer's own ground point); Y is ignored.</param>
+        public Trajectory(IList<RoutePoint> route, float startAltitude, float targetAltitude)
+        {
+            points = route == null ? new RoutePoint[0] : new List<RoutePoint>(route).ToArray();
+            cumulative = new float[Math.Max(1, points.Length)];
+            for (int i = 1; i < points.Length; i++) cumulative[i] = cumulative[i - 1] + Horizontal(points[i - 1], points[i]);
+            HorizontalMetres = points.Length < 2 ? 0f : cumulative[points.Length - 1];
+            StartAltitude = startAltitude;
+            TargetAltitude = targetAltitude;
+        }
+
+        /// <summary>The route's horizontal length H (metres).</summary>
+        public float HorizontalMetres { get; }
+
+        public float StartAltitude { get; }
+
+        public float TargetAltitude { get; }
+
+        /// <summary>The confirmed progress s along the route (metres, 0 to H).</summary>
+        public float ProgressMetres { get; private set; }
+
+        /// <summary>The fraction p of the route flown (0 to 1; 1 for a route with no horizontal length).</summary>
+        public float Fraction => HorizontalMetres > 0f ? Clamp01(ProgressMetres / HorizontalMetres) : 1f;
+
+        /// <summary>The altitude the trajectory has reached: start + p × (target − start).</summary>
+        public float Altitude => AltitudeAt(ProgressMetres);
+
+        /// <summary>The route's points (as approved).</summary>
+        public int PointCount => points.Length;
+
+        /// <summary>The distance along the route at which point <paramref name="index"/> lies (metres).</summary>
+        public float AlongAt(int index) => points.Length == 0 ? 0f : cumulative[Math.Max(0, Math.Min(points.Length - 1, index))];
+
+        /// <summary>The altitude at a given progress along the route.</summary>
+        public float AltitudeAt(float progressMetres)
+        {
+            float p = HorizontalMetres > 0f ? Clamp01(progressMetres / HorizontalMetres) : 1f;
+            return StartAltitude + p * (TargetAltitude - StartAltitude);
+        }
+
+        /// <summary>
+        /// One observation of the flyer's horizontal position while it flies the piece that ends at route point
+        /// <paramref name="pieceEnd"/> (1 for the first piece). The progress grows to the flyer's projection on that piece,
+        /// clamped to the piece, by no more than the horizontal distance the flyer moved since the previous observation
+        /// (the first observation moves nothing), and never decreases. <paramref name="ownMovement"/> false (the flyer's own
+        /// move is not what moved it: not started, queued, paused, displaced) records the position and adds nothing.
+        /// Returns the progress added (metres).
+        /// </summary>
+        public float Observe(int pieceEnd, float x, float z, bool ownMovement)
+        {
+            float moved = observed ? (float)Math.Sqrt((x - lastX) * (x - lastX) + (z - lastZ) * (z - lastZ)) : 0f;
+            lastX = x;
+            lastZ = z;
+            observed = true;
+            if (!ownMovement || points.Length < 2 || pieceEnd < 1 || pieceEnd >= points.Length) return 0f;
+            RoutePoint a = points[pieceEnd - 1], b = points[pieceEnd];
+            float length = Horizontal(a, b);
+            float along = cumulative[pieceEnd - 1];
+            if (length > 1e-5f)
+            {
+                float t = ((x - a.X) * (b.X - a.X) + (z - a.Z) * (b.Z - a.Z)) / (length * length);
+                along += Clamp01(t) * length;
+            }
+
+            // On this piece only: progress already past it (a later piece) is kept, and none is taken from a later one.
+            float target = Math.Min(along, cumulative[pieceEnd]);
+            float added = Math.Max(0f, Math.Min(target - ProgressMetres, moved));
+            ProgressMetres = Math.Min(HorizontalMetres, ProgressMetres + added);
+            return added;
+        }
+
+        /// <summary>
+        /// The piece ending at <paramref name="pieceEnd"/> was completed by the flyer's own move (it arrived at that route
+        /// point within the arrival radius): the progress is brought to that point, by no more than
+        /// <paramref name="radiusMetres"/> beyond what was observed. Returns the progress added (metres).
+        /// </summary>
+        public float CompletePiece(int pieceEnd, float radiusMetres)
+        {
+            if (points.Length < 2 || pieceEnd < 1 || pieceEnd >= points.Length) return 0f;
+            float end = cumulative[pieceEnd];
+            float added = Math.Max(0f, Math.Min(end - ProgressMetres, radiusMetres));
+            ProgressMetres = Math.Min(HorizontalMetres, ProgressMetres + added);
+            return added;
+        }
+
+        /// <summary>
+        /// The height change still to make when the move has ended at its destination: the target less the altitude
+        /// reached. It is made only when it is no more than the progress bound allows (<paramref name="boundMetres"/>, the
+        /// vertical share of the horizontal distance not yet confirmed, plus a millimetre); otherwise null (the order ends
+        /// at the height reached).
+        /// </summary>
+        public float? FinalCorrection(float boundMetres)
+        {
+            float remaining = TargetAltitude - Altitude;
+            return Math.Abs(remaining) <= boundMetres + 0.001f ? remaining : (float?)null;
+        }
+
+        /// <summary>
+        /// The bound on the final correction: the vertical share of <paramref name="unconfirmedHorizontalMetres"/> (the
+        /// distance between the confirmed progress and the destination, at most the arrival radius), never more than
+        /// <see cref="MaxFinalCorrectionMetres"/>.
+        /// </summary>
+        public float CorrectionBound(float unconfirmedHorizontalMetres)
+        {
+            if (HorizontalMetres <= 0f) return 0f;
+            float share = Math.Abs(TargetAltitude - StartAltitude) * Math.Max(0f, unconfirmedHorizontalMetres) / HorizontalMetres;
+            return Math.Min(share, MaxFinalCorrectionMetres);
+        }
+
+        /// <summary>The largest height correction made on arrival, however short and steep the route (metres).</summary>
+        public const float MaxFinalCorrectionMetres = 0.25f;
+
+        /// <summary>The arrival radius: a move that ended within this of its point arrived (as Sprint 06).</summary>
+        public const float ArrivalRadiusMetres = 0.15f;
+
+        /// <summary>Height writes smaller than this are not made (one millimetre: placement resolution).</summary>
+        public const float WriteStepMetres = 0.001f;
+
+        private static float Horizontal(RoutePoint a, RoutePoint b) => (float)Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Z - a.Z) * (b.Z - a.Z));
+
+        private static float Clamp01(float value) => value < 0f ? 0f : value > 1f ? 1f : value;
+    }
+}

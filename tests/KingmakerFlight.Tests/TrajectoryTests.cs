@@ -1,0 +1,137 @@
+using System;
+using KingmakerFlight.Core;
+
+namespace KingmakerFlight.Tests
+{
+    /// <summary>
+    /// A combined order's height along its route (Sprint 08, <see cref="Trajectory"/>): altitude = start + p × (target −
+    /// start), p from confirmed horizontal progress along the approved pieces, from the flyer's own movement only.
+    /// </summary>
+    public static class TrajectoryTests
+    {
+        private static void Near(float expected, float actual, float tolerance, string message)
+        {
+            if (Math.Abs(expected - actual) > tolerance) throw new Exception(message + ": expected " + expected + " but was " + actual);
+        }
+
+        // Walks the flyer along a piece in small steps, as its own move would, observing each step.
+        private static void Walk(Trajectory t, int piece, float fromX, float fromZ, float toX, float toZ, int steps)
+        {
+            for (int i = 1; i <= steps; i++)
+            {
+                float f = i / (float)steps;
+                t.Observe(piece, fromX + (toX - fromX) * f, fromZ + (toZ - fromZ) * f, true);
+            }
+        }
+
+        public static void TheAcceptanceClimbFollowsDistanceAlongTheRoute()
+        {
+            // 8 m forward on level ground, 0.5 m to 4.5 m: 1.5, 2.5, 3.5 at 2, 4, 6 m.
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);
+            t.Observe(1, 0f, 0f, false);
+            float[] expected = { 0.5f, 1.5f, 2.5f, 3.5f, 4.5f };
+            for (int k = 1; k <= 4; k++)
+            {
+                Walk(t, 1, 0f, (k - 1) * 2f, 0f, k * 2f, 20);
+                Near(expected[k], t.Altitude, 0.0005f, "at " + (k * 2) + " m");
+            }
+
+            Near(8f, t.ProgressMetres, 0.0005f, "the whole route flown");
+        }
+
+        public static void TheAcceptanceDescentIsTheReverse()
+        {
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 8f), new RoutePoint(0f, 0f, 0f) }, 4.5f, 0.5f);
+            t.Observe(1, 0f, 8f, false);
+            Walk(t, 1, 0f, 8f, 0f, 4f, 40);
+            Near(2.5f, t.Altitude, 0.0005f, "halfway down");
+            Walk(t, 1, 0f, 4f, 0f, 0f, 40);
+            Near(0.5f, t.Altitude, 0.0005f, "at the end");
+        }
+
+        public static void ACornerKeepsTheHeightContinuousAlongTheRoute()
+        {
+            // 4 m north, then 4 m east: at the corner the altitude is halfway, with no reset.
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 4f), new RoutePoint(4f, 0f, 4f) }, 0.5f, 4.5f);
+            t.Observe(1, 0f, 0f, false);
+            Walk(t, 1, 0f, 0f, 0f, 4f, 40);
+            Near(2.5f, t.Altitude, 0.0005f, "at the corner");
+            float before = t.Altitude;
+            t.Observe(2, 0f, 4f, true);
+            Near(before, t.Altitude, 0.0001f, "the next piece starts where the first ended");
+            Walk(t, 2, 0f, 4f, 2f, 4f, 20);
+            Near(3.5f, t.Altitude, 0.0005f, "6 m along the route, 2 m past the corner");
+        }
+
+        public static void ProgressNeedsTheFlyersOwnMovement()
+        {
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);
+            t.Observe(1, 0f, 0f, false);
+            // Displaced 3 m along the route without its own move (a knockback, a teleport): nothing.
+            t.Observe(1, 0f, 3f, false);
+            Near(0f, t.ProgressMetres, 0.0001f, "a displacement is not progress");
+            // Moved back by its own move after being displaced: the progress is where it actually flew to, no more.
+            t.Observe(1, 0f, 3.5f, true);
+            Near(0.5f, t.ProgressMetres, 0.0001f, "only the distance actually moved since the last observation");
+        }
+
+        public static void ProgressNeverGoesBackAndStopsAtThePieceEnd()
+        {
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 4f), new RoutePoint(4f, 0f, 4f) }, 1f, 5f);
+            t.Observe(1, 0f, 0f, false);
+            Walk(t, 1, 0f, 0f, 0f, 2f, 10);
+            Near(2f, t.ProgressMetres, 0.0005f, "2 m flown");
+            t.Observe(1, 0f, 1f, true);
+            Near(2f, t.ProgressMetres, 0.0005f, "moving back takes nothing away");
+            // Overshooting the piece's end (the walk's stopping variance) counts up to the corner only.
+            Walk(t, 1, 0f, 1f, 0f, 4.3f, 30);
+            Near(4f, t.ProgressMetres, 0.0005f, "no progress beyond the active piece's end");
+        }
+
+        public static void AStopHalfwayKeepsTheHeightReached()
+        {
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 4f) }, 0.5f, 4.5f);
+            t.Observe(1, 0f, 0f, false);
+            Walk(t, 1, 0f, 0f, 0f, 2f, 20);
+            // Stopped: later observations without the flyer's own movement change nothing however long it waits.
+            for (int i = 0; i < 100; i++) t.Observe(1, 0f, 2f, false);
+            Near(2.5f, t.Altitude, 0.0005f, "halfway: 2.5 m, and it stays there");
+        }
+
+        public static void TheFinalCorrectionIsBoundedByTheProgressLeft()
+        {
+            // A long shallow route arriving 10 cm short: the 2.5 cm left of the climb is made on arrival.
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 2.5f);
+            t.Observe(1, 0f, 0f, false);
+            Walk(t, 1, 0f, 0f, 0f, 7.9f, 80);
+            float bound = t.CorrectionBound(t.HorizontalMetres - t.ProgressMetres);
+            float? correction = t.FinalCorrection(bound);
+            Assert.True(correction.HasValue && Math.Abs(correction.Value - 0.025f) < 0.001f, "the 2.5 cm left: " + correction);
+            // A short steep route that ended 15 cm short with most of its climb left: no large snap.
+            var steep = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 0.5f) }, 0.5f, 4.5f);
+            steep.Observe(1, 0f, 0f, false);
+            Walk(steep, 1, 0f, 0f, 0f, 0.35f, 10);
+            float steepBound = steep.CorrectionBound(Trajectory.ArrivalRadiusMetres);
+            Assert.True(steepBound <= Trajectory.MaxFinalCorrectionMetres + 1e-6f, "the bound is capped: " + steepBound);
+            Assert.True(!steep.FinalCorrection(steepBound).HasValue, "1.2 m left is not snapped: " + (steep.TargetAltitude - steep.Altitude));
+        }
+
+        public static void ARouteWithNoLengthIsAtItsTarget()
+        {
+            var t = new Trajectory(new[] { new RoutePoint(1f, 0f, 1f) }, 2f, 3f);
+            Near(1f, t.Fraction, 0f, "no horizontal length: p is 1");
+            Near(3f, t.Altitude, 0f, "at the target");
+        }
+
+        public static void CompletingAPieceMovesProgressOnlyWithinTheRadius()
+        {
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 4f), new RoutePoint(4f, 0f, 4f) }, 0f, 8f);
+            t.Observe(1, 0f, 0f, false);
+            Walk(t, 1, 0f, 0f, 0f, 3.9f, 39);
+            Near(0.1f, t.CompletePiece(1, Trajectory.ArrivalRadiusMetres), 0.0005f, "the last 10 cm of the piece");
+            Near(4f, t.ProgressMetres, 0.0005f, "at the corner");
+            Near(0f, t.CompletePiece(1, Trajectory.ArrivalRadiusMetres), 0.0001f, "nothing twice");
+            Near(0.15f, t.CompletePiece(2, Trajectory.ArrivalRadiusMetres), 0.0005f, "a piece not flown is not completed beyond the radius");
+        }
+    }
+}
