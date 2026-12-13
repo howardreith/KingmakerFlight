@@ -117,7 +117,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Interrupted(a, home, far, flights, "paused", s => s >= GlideLength * 0.5f, i => Game.Instance.IsPaused = true,
                 i => Game.Instance.IsPaused = false);
             yield return BackHome(a, home);
-            yield return Interrupted(a, home, far, flights, "blocked", s => s >= GlideLength * 0.5f, i => a.Descriptor.State.AddCondition(UnitCondition.CantMove),
+            yield return Interrupted(a, home, far, flights, "blocked", s => s >= GlideLength * 0.5f, i => a.Descriptor.State.AddCondition(UnitCondition.CantMove, null),
                 i => a.Descriptor.State.RemoveCondition(UnitCondition.CantMove));
             yield return BackHome(a, home);
             yield return Interrupted(a, home, far, flights, "shortOfArrival", s => s >= GlideLength - 0.3f, i => Game.Instance.UI.SelectionManager.Stop(), null);
