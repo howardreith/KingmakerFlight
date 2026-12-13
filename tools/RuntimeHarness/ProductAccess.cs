@@ -471,6 +471,18 @@ namespace KingmakerFlight.RuntimeHarness
 
         public bool AimDrawnRefused => (bool)api.GetProperty("AimDrawnRefused").GetValue(null, null);
 
+        /// <summary>The last combined order's trajectory state, final correction, worst error, and the glides a height command ended (Sprint 08).</summary>
+        public string AimGlideState => (string)api.GetProperty("AimGlideState")?.GetValue(null, null);
+
+        public float? AimLastGlideFinalCorrection => (float?)api.GetProperty("AimLastGlideFinalCorrection")?.GetValue(null, null);
+
+        public float? AimLastGlideWorstError => (float?)api.GetProperty("AimLastGlideWorstError")?.GetValue(null, null);
+
+        public int AimGlidesSuperseded => (int)(api.GetProperty("AimGlidesSuperseded")?.GetValue(null, null) ?? 0);
+
+        /// <summary>Altitude writes made by combined orders' trajectories since load.</summary>
+        public int TrajectoryWrites => (int)(api.GetProperty("TrajectoryWrites")?.GetValue(null, null) ?? 0);
+
         /// <summary>The committed order's confirmation marker (its aerial endpoint while shown), how many were shown, why the last ended.</summary>
         public float[] AimOrderMarker => (float[])api.GetProperty("AimOrderMarker").GetValue(null, null);
 

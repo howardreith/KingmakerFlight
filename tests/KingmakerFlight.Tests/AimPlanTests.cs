@@ -146,12 +146,16 @@ namespace KingmakerFlight.Tests
             Assert.True(six.Allowed, "6 m left: allowed");
             Assert.Equal(AimSequence.MoveThenClimb, six.Sequence, "in turn-based combat the move first, then the climb");
             Assert.Equal("5.0 m (climbs on arrival) · costs 19.7 ft of 19.7 ft left", AimPlan.Label(six), "label names the sequence");
-            Assert.Equal(AimSequence.ClimbThenMove, AimPlan.Quote(3f, 5f, 4f, null, CombatMode.OutOfCombat, false, 0f).Sequence, "out of combat the climb first");
+            // Sprint 08: out of combat the climb is flown along the route (one continuous flight), no longer first.
+            Assert.Equal(AimSequence.Diagonal, AimPlan.Quote(3f, 5f, 4f, null, CombatMode.OutOfCombat, false, 0f).Sequence, "out of combat one continuous flight");
         }
 
         public static void TheLegOrderFollowsTheHeightChange()
         {
-            Assert.Equal(AimSequence.MoveThenDescend, AimPlan.SequenceFor(4f, 5f, 3f), "descent after the move");
+            // Sprint 08: out of combat a descent is flown along the route; in turn-based combat (this build) after the move.
+            Assert.Equal(AimSequence.Diagonal, AimPlan.SequenceFor(4f, 5f, 3f), "out of combat the descent along the way");
+            Assert.Equal(AimSequence.Diagonal, AimPlan.SequenceFor(4f, 3f, 5f), "out of combat the climb along the way");
+            Assert.Equal(AimSequence.MoveThenDescend, AimPlan.SequenceFor(4f, 5f, 3f, true), "turn-based: descent after the move");
             Assert.Equal(AimSequence.MoveOnly, AimPlan.SequenceFor(4f, 3f, 3f), "level move");
             Assert.Equal(AimSequence.VerticalOnly, AimPlan.SequenceFor(0f, 3f, 6f), "above its own ground point");
             Assert.Equal(3f, AimPlan.Quote(3f, 6f, 0f, null, CombatMode.TurnBased, true, 10f).CostMetres, "a vertical-only order costs its height");
@@ -524,7 +528,7 @@ namespace KingmakerFlight.Tests
             // The same plan out of combat and in turn-based combat keeps its route length in the quote whatever is drawn.
             AimQuote free = AimPlan.Quote(3f, 5f, 12f, null, CombatMode.OutOfCombat, false, 0f);
             Assert.Equal(12f, free.RouteMetres, "the hidden route is still the order's route");
-            Assert.Equal(AimSequence.ClimbThenMove, free.Sequence, "and still decides the order's legs");
+            Assert.Equal(AimSequence.Diagonal, free.Sequence, "and still decides how the order is flown");
             AimQuote noRoute = AimPlan.Quote(3f, 5f, 0f, AimRoute.NoRoute, CombatMode.OutOfCombat, false, 0f);
             Assert.True(!noRoute.Allowed && AimPlan.Label(noRoute).Contains("refused: " + AimRoute.NoRoute), "a destination without a route is refused out of combat as before");
         }
