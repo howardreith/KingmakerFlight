@@ -131,19 +131,24 @@ Bends are measured on the accepted route's horizontal course (`PilotRules.Plan`)
   a heading). A first order's heading is free.
 - A change of heading under 2° is no turn at all: it neither joins nor restarts a bend, so straight continuations carry
   the distance since the last real turn on (splitting straight travel cannot refresh an old bend).
-- Turns reached within 5 ft of each other are one bend: their signed angles are added (a rounded corner, an arc).
-  The spacing is measured along the actual approved pieces (every route point), as the flyer flies them and as the
-  travel record counts them; the headings come from the simplified course. A bend keeps the **highest class its turning
-  reaches** along its course: a later return never erases a sharp turn or a reversal (a +50°/−50° jog is a sharp turn:
-  5 ft and DC 15 at its first corner, shown and checked before the order is committed, and refused after a failed sharp
-  turn). Only a shallow jog (no more than a bend, back to within 5° of its course: a 45° jog) is exempt. Exactly 45° is a
-  bend. A reversal turns through a sharp turn on its way: its check (DC 20) also covers the sharp turn, a failure blocks
+- Turns reached within 5 ft of each other are one bend (a rounded corner, an arc). The spacing is measured along the
+  actual approved pieces (every route point), as the flyer flies them and as the travel record counts them; the headings
+  come from the simplified course. A bend is measured as the **largest heading change between any two of its headings**,
+  its starting heading included: the farthest left less the farthest right its heading went. An individual corner and
+  the turning from the start both count (owner review of candidate 3): +25° then −50° within 5 ft is a 50° sharp turn
+  (DC 15 at the second corner, one 5 ft fee), not a 25° bend; so is a return split over smaller corners (−25°, +25°,
+  +25°). The bend keeps the **highest class it reaches** along its course: a later return never erases a sharp turn or a
+  reversal (a +50°/−50° jog is a sharp turn: 5 ft and DC 15 at its first corner, shown and checked before the order is
+  committed, refused after a failed sharp turn, and named "50°"). The same measure decides the quote, the corner where a
+  check falls due, the history after each reached turn, the bend carried into the next order and the label. Only a
+  shallow jog (a swing of no more than 45°, back to within 5° of its course: a 45° jog) is exempt. A swing of exactly 45°
+  is a bend. A reversal turns through a sharp turn on its way: its check (DC 20) also covers the sharp turn, a failure blocks
   both, and a failed sharp turn refuses it. Two opposite turns of 60° or more are two genuine corners (around an obstacle),
   never cancelled: each is its own bend (**pilot**: two right angles 1.2 m apart cost 5 ft each and DC 15). Opposite
   corners are judged on the single turns, the same way within one order and across two. Under 20° is straight travel
-  (**pilot**). The check follows each order's own course: in one order +35°, +35°, −35° is a 35° bend (no check);
-  ordered as +35°, +35° and then −35°, the first order is a 70° sharp turn (DC 15). Under the highest-class rule both
-  are now DC 15 with one fee (owner review of candidate 2).
+  (**pilot**). Splitting a bend between orders changes nothing: +35°, +35°, −35° in one order and the same turns over
+  two orders are both a 70° sharp turn, DC 15, with one fee; and a +25° bend left by one order and continued by a −50°
+  turn in the next is a 50° sharp turn, refused after a failed sharp turn and not charged again (its fee was paid).
 - The **bend history** (the bend the flyer is in, what was paid, the check already required, and the distance actually
   flown since its last turn) changes only as the flyer reaches each turn of its route, and the distance grows with the
   flight itself. Accepting, stopping or cancelling an order does not clear it. The next order continues the bend if it
@@ -153,9 +158,10 @@ Bends are measured on the accepted route's horizontal course (`PilotRules.Plan`)
   retrying the same course after a stop is not measured against the old heading again.
 - An earlier bend that the next order does not continue with a turn of its own (or that lies more than 5 ft back, the
   flyer having moved on by other means) is settled as that order begins: what its turning made and was not paid or
-  checked is charged and required then (a +50°/−50° jog stopped after its first
-  corner pays the 50° corner's 5 ft and needs its DC 15 at the next order). A bend made and left at the very end of a
-  turn, with no further order, is not charged (**pilot** limit).
+  checked is charged and required then: a bend whose turning was not priced when it was made (the game's own movement
+  in between, an attack's approach) pays its fee and needs its check at the next order. A jog stopped after its first
+  corner owes nothing more: under the highest-class rule that corner was paid and checked as it was reached. A bend made
+  and left at the very end of a turn, with no further order, is not charged (**pilot** limit).
 - Charges follow the turns reached: at each turn, the increase of its bend's fee for the class its turning has reached so
   far, never beyond the class of the bend's whole turning (5 ft at the first turn that makes it a bend, 5 ft more where
   it becomes a reversal); the bend's check sits at the turn where it first reaches its final class. A bend at the start
@@ -200,18 +206,27 @@ arrival against what was approved (`OrderReservation`):
 - The walk's own movement time, as the engine counts it (`TurnController.TimeMoved` since the approval), is recorded at
   the arrival. Only the excess that time explains is the walk's. Movement spent on anything else meanwhile is never
   forgiven: the ordinary rule decides.
-- The allowance for the walk's stopping variance, for each straight piece, is Sprint 06's 5 cm or one observed tick of the
-  walk at the approval's speed if longer (the walk can stop up to one tick past its point; a tick at 30 ft and 60 frames a
-  second is 5.08 cm), never more than one twentieth of a second.
+- The allowance for the walk's stopping variance, for each straight piece, is the larger of 5 cm and one observed tick
+  of the walk at the approval's speed (the walk can stop up to one tick past its point; a tick at 30 ft and 60 frames a
+  second is 5.08 cm), the tick never counted above one twentieth of a second. Within it, only what the walk's own engine
+  time explains is forgiven (2 mm tolerance).
 - The allowance is capped at the unspent vertical cost, a changed speed is still not settled, and nothing is borrowed
   from the next turn.
 
 Candidate 2's failure (`20261212T082332Z`: at 30 ft the walk overshot a 3 m piece by 5.07 cm, beyond the 5 cm bound, and
-the arrival climb was refused) is covered by this. Native (`s07-budget-open` and `s07-budget-off-open`, both stacks):
-- at 20, 30 and 40 ft, on one piece and on several, exact and spare budgets complete within the displayed total;
-- 10 cm short is refused before the click;
-- an unrelated 0.2 m debit during the walk is not forgiven;
-- a speed change during the walk is not settled.
+the arrival climb was refused) is covered by this (offline reproductions in `PilotHistoryTests`). Native
+(`s07-budget-open` and `s07-budget-off-open`, both stacks), every case started from one home point at 3.0 m, heading
+forward, and each row checked against its measured speed, piece count, start height and rise (narrowed by the owner
+review of candidate 3):
+- at 20, 30 and 40 ft, a one-piece 3 m walk with a 1 m climb, approved with exactly its total and with a metre to spare,
+  arrives at its point and height with one order committed, spending at most the displayed total and at least 15 cm
+  under it;
+- on a natural obstacle route measured at two or more pieces, the same with exactly the total and with a metre to
+  spare (the check fails, as unobserved, if the area offers no obstacle route);
+- 10 cm short (one piece) is refused before the click and spends nothing;
+- at 30 ft (one piece), an unrelated 0.2 m debit during the walk is not forgiven (charged beyond the total), and a speed
+  change during the walk is not settled.
+The separate `s06-exact-budget` scenario repeats Sprint 06's exact-budget orders with the pilot on.
 
 The lab copy's walk ticks measured 0.013–0.040 s.
 
@@ -233,9 +248,12 @@ beyond the unspent vertical cost and never for movement the engine did not count
   decision. The same holds for Page Up (its confirmation is for the modifier and DC its preview showed, for the same
   flight, turn and height) and the panel's or controller's Confirm (for the risk the panel first showed for that plan,
   flight and turn, and the risk it showed on its latest frame: a risk worse than either is shown and the next
-  confirmation rolls it). The offer must have been on screen, allowed, on an earlier frame: an edit and a confirmation in
-  one poll (D-pad up and A together), or a refusal that becomes affordable on the confirming frame, only show it
-  (`s07-pad-open`). A held panel Confirm compares the climb's risk line from the press as well. Under the pilot a plan does not survive the acting turn it was made in, also with the same
+  confirmation rolls it). Under the pilot the panel's and the controller's Confirm carries out only the plan that was on
+  screen, allowed, on an earlier frame (the same unit, starting height and target), for climbs, descents and takeoffs
+  alike, with or without a check (owner review of candidate 3): an edit and a confirmation in one poll (D-pad up or down
+  and A together, also on a blank plan or on the ground), or a refusal that becomes affordable on the confirming frame,
+  only show it, with no height change, no spend and no roll; a fresh A then carries it out once (`s07-pad-open`). Land
+  and the pilot-off confirmation are unchanged. A held panel Confirm compares the climb's risk line from the press as well. Under the pilot a plan does not survive the acting turn it was made in, also with the same
   flyer selected throughout; a new plan's risk is recorded afresh.
 - **A failure**: the order is not carried out (the flyer stays as it was, nothing is charged), and that maneuver (sharp
   turn, reversal or steep climb, whatever its angle or place) cannot be tried again in the same turn by any input: it is

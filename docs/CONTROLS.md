@@ -152,14 +152,15 @@ pieces costs a little more at each new start (about 8 cm more on six pieces). So
 against what was approved at the click, not against whatever the walk left:
 - the walk cost the shown route or less: the height change is charged in full, and the order costs the quote or a
   little less;
-- the walk was charged more than the shown route, by up to 5 cm for each straight piece of the route (and never more
-  than the height change itself): that excess is not charged again. The height change is made and the whole order costs
-  exactly the quote;
-- the walk was charged more than that (something else spent the character's movement on the way), or the character's
-  speed changed between the click and the arrival: nothing is settled. The height change is decided afresh by the
-  ordinary rule: made at its ordinary cost if the movement left covers it, refused with that reason if not.
+- the walk was charged more than the shown route, by up to 5 cm for each straight piece of the route, or one frame of the
+  walk if that is longer (never more than the height change itself), and the walk's own movement time accounts for it:
+  that excess is not charged again. The height change is made and the whole order costs exactly the quote;
+- the walk was charged more than that, movement was spent on something else on the way (the walk's own movement time
+  does not account for it), or the character's speed changed between the click and the arrival: nothing is settled.
+  The height change is decided afresh by the ordinary rule: made at its ordinary cost if the movement left covers it,
+  refused with that reason if not.
 
-Whatever the turn was charged between the click and the arrival counts as the walk. The game's own housekeeping while
+Only the walk's own movement counts as the walk; Flight's own charges during the order are kept apart. The game's own housekeeping while
 the character is idle for a moment (its prediction of what a click would do) does not end an order; your Stop, Hold or
 a new order does.
 

@@ -74,10 +74,15 @@ pointer, and press it again.
 13. Hold Shift (step mode) and hold Ctrl over a destination: the label says the step mode is on and refuses the order.
 14. After a five-foot step: Page Up, Page Down and a straight-up Ctrl aim are refused ("after a five-foot step …"); the
     Wings icon still lands. Also try releasing Shift while the step is still moving.
-15. A +50° then −50° route (around a small obstacle): the label shows a sharp turn (DC 15) for the first corner.
+15. A +50° then −50° route (around a small obstacle): the label shows a 50° sharp turn (DC 15) for the first corner.
 16. Press and hold the panel's Confirm while a Fly bonus changes (a buff ending), then release: refused, "check the panel
     again".
 17. On a controller, press D-pad up and A together: the climb is only shown; press A again to roll it.
+18. A route that turns right about 25° and, within 5 ft, left about 50° (a jog back across the course): the label shows
+    a 50° sharp turn, DC 15, with one 5 ft fee. After a failed sharp turn this turn the same route is refused, also when
+    the first 25° was flown by an earlier order.
+19. On a controller, airborne at 3 m or higher: plan a descent (D-pad down), then press D-pad down and A together; on the
+    ground, press D-pad up and A together: each time nothing changes and nothing is spent until a fresh A.
 
 ## 3. Climbs by key, panel and controller
 
@@ -91,14 +96,17 @@ with the Wings icon instead).
 3. After a failed climb, press Page Up again: refused, "a failed steep climb cannot be tried again this turn", with no
    preview and no roll. A climb planned on the panel is refused the same way for the rest of the turn.
 4. Page Down at any time: A descends 1 m for 1 m, with no check.
-5. On a later turn (or with B), with the diagnostic panel on or the controller's flight mode, plan Higher. Plan it, end
-   the turn without confirming: on the next turn the plan is gone. The pilot row shows "Climb: Fly DC 20
-   (vertical), …%". Confirming rolls it, and the message shows the roll.
+5. On a later turn (or with B), with the diagnostic panel on or the controller's flight mode, plan Higher, and end the
+   turn without confirming: on the next turn the plan is gone. Plan Higher again on that turn: the pilot row shows
+   "Climb: Fly DC 20 (vertical), …%". Confirming rolls it, and the message shows the roll once, with either result (a
+   success climbs; a failure stays and spends nothing).
 6. The pilot row also shows how far A has flown this turn against half a move, and what the end of the turn needs with
    its chance.
 
 7. On a controller (the game's gamepad mode), with A airborne: the readout line is there with flight mode closed; open
-   flight mode, plan a climb (D-pad up), confirm (A): the roll is shown and A climbs. Then try to move A with the game's
+   flight mode, plan a climb (D-pad up), wait until the plan shows, confirm (A): the game's natural roll is shown once,
+   with either result (a success climbs; a failure stays and spends nothing). Press D-pad down and A together: the new
+   plan is only shown (nothing changes, nothing is spent); a fresh A carries it out. Then try to move A with the game's
    own destination cursor: A does not move, and the message says the controller can change height and land while
    horizontal flight is ordered with the mouse. Switching to the mouse does not give a failed maneuver a new roll.
 
