@@ -93,12 +93,20 @@ With a flying character selected:
    is stopped or replaced, the flight ends, or you select someone else.
 
 **How the order is carried out.** The order follows the route the preview showed:
-- out of combat, a climb is made first, then the move;
-- in turn-based combat, the move is made first and the climb on arrival, and the label says "(climbs on arrival)";
-- a descent is made after the move;
-- pointing at the character's own spot changes only the height.
+- out of combat, a move with a height change is one continuous flight: the character travels toward the marker and
+  gains or loses height along the way, in step with the distance it has covered along the route (halfway along the
+  route, halfway up), around corners too;
+- in turn-based combat (this build), the move is made first and the climb on arrival, and the label says "(climbs on
+  arrival)"; a descent is made after the move;
+- a move at the character's own height is level travel, and pointing at the character's own spot changes only the
+  height.
 
 A route with corners is flown one straight piece at a time, in and out of combat.
+
+If the flight is stopped, replaced by another order, interrupted or paused, the character keeps the height it has
+reached: nothing more of the climb or descent is made afterwards. A height key (or the panel, or the Wings icon) during
+the flight is the newer instruction about height: the flight stops changing height there and goes on level to its
+point. On arrival only the last few centimetres of height may be made up, never a large jump.
 
 At the click the route is searched again. If it has changed, the order is refused with that reason: aim again. (In
 turn-based combat the preview then draws the new route; out of combat no route is drawn.)
