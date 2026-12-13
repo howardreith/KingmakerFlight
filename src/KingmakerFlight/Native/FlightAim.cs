@@ -1920,6 +1920,8 @@ namespace KingmakerFlight.Native
                     || (pending.Unit.View?.MovementAgent != null && pending.Unit.View.MovementAgent.IsReallyMoving);
                 if (movedYet) pending.Started = true;
                 bool onlyOurs = pending.Unit.Commands.Raw.Where(c => c != null && !c.IsFinished).All(c => ReferenceEquals(c, pending.Move));
+                // A paused game uses up no retry (review round 2): the watch starts again once it resumes.
+                if (Game.Instance != null && Game.Instance.IsPaused) pending.WatchUntil = Time.realtimeSinceStartup + 0.3f;
                 if (!pending.Started && pending.Reruns < 2 && Time.realtimeSinceStartup >= pending.WatchUntil && onlyOurs)
                 {
                     // Ordered again, it is ordered from where the flyer stands. That may not be farther from the piece's
@@ -2000,6 +2002,7 @@ namespace KingmakerFlight.Native
                 if (pending.Glide != null)
                 {
                     pending.Glide.Observe(pending.SegmentIndex, pending.Unit.Position.x, pending.Unit.Position.z, true);
+                    pending.Glide.CornerReached(pending.SegmentIndex, Trajectory.ArrivalRadiusMetres);
                     string glideRefusal = WriteGlide(pending, pending.Glide.Altitude);
                     if (glideRefusal != null)
                     {
@@ -2151,6 +2154,8 @@ namespace KingmakerFlight.Native
                 float? correction = unconfirmed <= Trajectory.ArrivalRadiusMetres + 0.001f ? glide.FinalCorrection(bound) : null;
                 if (!correction.HasValue)
                 {
+                    // The height the progress earned is still made (review round 2: it was dropped with the correction).
+                    WriteGlide(pending, glide.Altitude);
                     Report(pending.Unit, pending.Sequence, "the flight ended " + unconfirmed.ToString("0.00") + " m short of its course's end; the height reached stands ("
                         + (FlightApi.OwnedAltitude(pending.Unit) ?? 0f).ToString("0.0") + " m).");
                     return false;

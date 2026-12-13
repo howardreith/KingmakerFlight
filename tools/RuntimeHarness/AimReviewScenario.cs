@@ -192,7 +192,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("aim ownership: the game's Stop pressed inside the arrival tolerance of a combined descent ended the order at the height reached: no snap to the target afterwards",
                 (string)near["preview"]["sequence"] == "Diagonal" && stopped && ((float?)near["offAtStop"] ?? 1f) <= 0.15f && ((bool?)near["legPendingAtStop"] ?? false)
                 && heightAtNearStop < 4.9f && Math.Abs(((float?)near["heightAfter"] ?? 0f) - heightAtNearStop) < 0.01f
-                && Math.Abs(heightAtNearStop - ((float?)near["heightBeforeStop"] ?? -9f)) < 0.1f
+                && Math.Abs(heightAtNearStop - ((float?)near["heightBeforeStop"] ?? -9f)) < 0.03f
                 && ((string)near["lastOrder"] ?? "").Contains("stopped") && (int)near["superseded"] == 1, near);
             near["back"] = product.TrySetAltitude(a, 3f) ?? "ok";
             yield return Seconds(1.5f);
