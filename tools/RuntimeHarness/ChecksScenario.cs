@@ -136,28 +136,34 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.7f);
             float h1 = product.OwnedAltitude(a) ?? 0f, r1 = turn.GetRemainingTime() * speed;
             int[] c1 = product.PilotCheckCounts;
-            keys["afterSecond"] = new JObject { ["height"] = h1, ["spentMetres"] = r0 - r1, ["rolled"] = c1[0] - c0[0], ["confirmations"] = c1[2] - c0[2], ["lastCheck"] = product.PilotLastCheck, ["keyHandled"] = second, ["message"] = product.PlayerMessage };
+            keys["afterSecond"] = new JObject { ["height"] = h1, ["spentMetres"] = r0 - r1, ["rolled"] = c1[0] - c0[0], ["confirmations"] = c1[2] - c0[2], ["lastCheck"] = product.PilotLastCheck, ["keyHandled"] = second, ["message"] = product.PlayerMessage, ["rollsInMessage"] = RollsIn(product.PlayerMessage) };
             Check("checks key: the first climb key press previews the Fly check (DC 20, vertical climb, its chance, press again) and changes nothing: no roll, the same height, nothing charged",
                 first != null && !first.Accepted && (first.Refusal ?? "").Contains("DC 20") && (first.Refusal ?? "").Contains("Press again") && (first.Refusal ?? "").Contains("% to succeed")
                     && (int)keys["afterFirst"]["rolled"] == 0 && Math.Abs((float)keys["afterFirst"]["height"] - h0) < 0.001f && Math.Abs((float)keys["afterFirst"]["remainingMetres"] - r0) < 0.001f, keys);
-            Check("checks key: the second press rolls it (a 20: success), the climb is made and charged twice the rise",
+            Check("checks key: the second press rolls it (a 20: success), the climb is made and charged twice the rise, and the player's message prints the die once",
                 c1[0] - c0[0] == 1 && c1[2] - c0[2] == 1 && h1 - h0 > 0.9f && Math.Abs((r0 - r1) - 2f * (h1 - h0)) < 0.01f && (product.PilotLastCheck ?? "").Contains("d20 20 ")
-                    && (product.PlayerMessage ?? "").Contains("Fly check:") && (product.PlayerMessage ?? "").Contains("d20 20 "), keys);
+                    && (product.PlayerMessage ?? "").Contains("Fly check:") && (product.PlayerMessage ?? "").Contains("d20 20 ") && RollsIn(product.PlayerMessage) == 1, keys);
 
             ForcedDice.Queue(1);
             SetRemainingMetres(a, turn, 9f);
             yield return Seconds(0.3f);
             float r2 = turn.GetRemainingTime() * speed;
             Outcome(a, "ascend", keys, "failPreview");
-            CommandOutcome failed = Outcome(a, "ascend", keys, "failConfirm");
+            yield return Seconds(0.3f);
+            // The confirmation through the flight keys' own handler, as the player presses it (owner review of candidate 4: a
+            // failed climb printed its die twice there and on the panel).
+            bool failKey = product.KeyCommand("ascend");
             yield return Seconds(0.5f);
             int[] c2 = product.PilotCheckCounts;
+            string failMessage = product.PlayerMessage;
             CommandOutcome again = Outcome(a, "ascend", keys, "afterFailure");
             yield return Seconds(0.3f);
             int[] c3 = product.PilotCheckCounts;
-            keys["failure"] = new JObject { ["height"] = product.OwnedAltitude(a), ["spentMetres"] = r2 - turn.GetRemainingTime() * speed, ["rolled"] = c2[0] - c1[0], ["failed"] = c2[1] - c1[1], ["againRolled"] = c3[0] - c2[0], ["againRefusal"] = again?.Refusal };
-            Check("checks key: with a 1 rolled the climb is not made and not charged, and a further climb key this turn is refused (\"a failed steep climb cannot be tried again this turn\") without a roll",
-                failed != null && !failed.Accepted && c2[0] - c1[0] == 1 && c2[1] - c1[1] == 1 && Math.Abs((product.OwnedAltitude(a) ?? 0f) - h1) < 0.001f && Math.Abs(r2 - turn.GetRemainingTime() * speed) < 0.001f
+            keys["failure"] = new JObject { ["height"] = product.OwnedAltitude(a), ["spentMetres"] = r2 - turn.GetRemainingTime() * speed, ["rolled"] = c2[0] - c1[0], ["failed"] = c2[1] - c1[1], ["againRolled"] = c3[0] - c2[0], ["againRefusal"] = again?.Refusal,
+                ["keyHandled"] = failKey, ["message"] = failMessage, ["rollsInMessage"] = RollsIn(failMessage) };
+            Check("checks key: with a 1 rolled the climb is not made and not charged, the player's message prints the die once, and a further climb key this turn is refused (\"a failed steep climb cannot be tried again this turn\") without a roll",
+                c2[0] - c1[0] == 1 && c2[1] - c1[1] == 1 && Math.Abs((product.OwnedAltitude(a) ?? 0f) - h1) < 0.001f && Math.Abs(r2 - turn.GetRemainingTime() * speed) < 0.001f
+                    && RollsIn(failMessage) == 1 && (failMessage ?? "").Contains("d20 1 ") && (failMessage ?? "").Contains("failure")
                     && again != null && !again.Accepted && (again.Refusal ?? "").Contains("a failed steep climb cannot be tried again this turn") && c3[0] == c2[0], keys);
 
             // --- the game's own move order ---
@@ -318,6 +324,14 @@ namespace KingmakerFlight.RuntimeHarness
             order["lastOrder"] = product.AimLastOrder;
             JObject arrival = Arrival(a, point, product.OwnedAltitude(a) ?? 0f);
             order["atPoint"] = arrival["atPoint"];
+        }
+
+        // How many rolls a message prints ("Fly d20 " occurrences).
+        private static int RollsIn(string text)
+        {
+            int count = 0;
+            for (int i = text == null ? -1 : text.IndexOf("Fly d20 ", StringComparison.Ordinal); i >= 0; i = text.IndexOf("Fly d20 ", i + 1, StringComparison.Ordinal)) count++;
+            return count;
         }
     }
 }

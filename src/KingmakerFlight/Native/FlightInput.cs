@@ -260,14 +260,7 @@ namespace KingmakerFlight.Native
             pinnedUntil = Time.realtimeSinceStartup + MessageSeconds;
         }
 
-        internal static string RollOf(string text)
-        {
-            int start = text == null ? -1 : text.IndexOf("Fly d20 ", StringComparison.Ordinal);
-            if (start < 0) return null;
-            int success = text.IndexOf("success", start, StringComparison.Ordinal), failure = text.IndexOf("failure", start, StringComparison.Ordinal);
-            int end = success < 0 ? failure : failure < 0 ? success : Math.Min(success, failure);
-            return end < 0 ? null : text.Substring(start, end + "success".Length - start);
-        }
+        internal static string RollOf(string text) => FlyCheckText.RollOf(text);
 
         private static void Show(string text)
         {
