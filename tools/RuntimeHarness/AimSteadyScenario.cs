@@ -143,6 +143,13 @@ namespace KingmakerFlight.RuntimeHarness
 
         private static string CompetingSearchFailure;
 
+        private static JObject Counts(Dictionary<string, int> counts)
+        {
+            var json = new JObject();
+            foreach (KeyValuePair<string, int> entry in counts) json[entry.Key] = entry.Value;
+            return json;
+        }
+
         // Another search on the unit's own movement agent (its pathfinder serves one search at a time).
         private static void CompetingSearch(UnitEntityData unit, Vector3 point)
         {
@@ -229,7 +236,7 @@ namespace KingmakerFlight.RuntimeHarness
             tally["targetRange"] = minTarget > maxTarget ? null : new JArray(minTarget, maxTarget);
             tally["flyerHeight"] = height;
             tally["flyerDriftMetres"] = drift;
-            tally["reasons"] = JObject.FromObject(reasons);
+            tally["reasons"] = Counts(reasons);
             tally["changesAndRefusals"] = firstOdd;
             tally["gameCursorEvents"] = CursorTrace.Between(cursor0, frame0, Time.frameCount);
         }
@@ -302,7 +309,7 @@ namespace KingmakerFlight.RuntimeHarness
                     previous = t;
                 }
 
-                return new JObject { ["cursorSets"] = JObject.FromObject(textures), ["cursorTextureChanges"] = textureChanges, ["decals"] = JObject.FromObject(decals) };
+                return new JObject { ["cursorSets"] = Counts(textures), ["cursorTextureChanges"] = textureChanges, ["decals"] = Counts(decals) };
             }
 
             public static JObject Summary() => Between(0, 0, int.MaxValue);
