@@ -1417,9 +1417,15 @@ namespace KingmakerFlight.Native
             public float? GlideRemainingLast;
             public float GlideOwnSpentSince;
 
+            /// <summary>The order arrived and its final charge was made (nothing more is owed at its end).</summary>
+            public bool GlideArrived;
+
             /// <summary>The progress fraction last charged for, and whether the account was published.</summary>
             public float GlideFractionAtEnd;
             public bool GlideSettled;
+
+            /// <summary>The height is held where it is while a press on the Wings action lasts (progress is still recorded).</summary>
+            public bool GlideHeld;
 
             /// <summary>The largest difference between the trajectory's altitude and the owned altitude seen, and the arrival's correction.</summary>
             public float GlideWorstError;
@@ -1974,7 +1980,7 @@ namespace KingmakerFlight.Native
                 if (pending.Glide != null)
                 {
                     pending.Glide.Observe(pending.SegmentIndex, pending.Unit.Position.x, pending.Unit.Position.z, true);
-                    pending.Glide.CornerReached(pending.SegmentIndex, Trajectory.ArrivalRadiusMetres);
+                    pending.Glide.CornerReached(pending.SegmentIndex, Trajectory.ArrivalRadiusMetres, pending.Unit.Position.x, pending.Unit.Position.z);
                     // The height at a corner is charged like any other frame's (review round 2: it was written unpaid).
                     if (pending.Charge != null) ObserveGlideWalk(pending, true);
                     string glideRefusal = ChargeAndWrite(pending, pending.Glide.Fraction, pending.Glide.Altitude);
@@ -2043,6 +2049,15 @@ namespace KingmakerFlight.Native
             return false;
         }
 
+        /// <summary>
+        /// Holds (or releases) a combined order's height where it is: while a press on the Wings action lasts, so that its
+        /// release can match the press; a press abandoned without a click lets the flight go on (Sprint 08 review round 3).
+        /// </summary>
+        internal static void HoldGlide(UnitEntityData unit, bool hold)
+        {
+            if (unit != null && legs.TryGetValue(unit.UniqueId, out PendingLeg pending) && pending.Glide != null) pending.GlideHeld = hold;
+        }
+
         /// <summary>Combined orders whose height following was ended by a newer height command, since load.</summary>
         public static int GlidesSuperseded { get; private set; }
 
@@ -2075,8 +2090,12 @@ namespace KingmakerFlight.Native
             // its movement agent must be moving; and a move that finished between two polls keeps its last position for the
             // arrival or the piece's end, which count that last movement as its own.
             bool own = running && !pending.Move.IsFinished && agentMoving;
-            bool hold = running && pending.Move.IsFinished;
-            if (pending.Charge != null)
+            // Also held: a move that stopped, still unfinished, at its piece's end (the game reports some arrivals late;
+            // review round 3), so the arrival counts its last movement.
+            bool hold = running && (pending.Move.IsFinished || (!agentMoving && NearPieceEnd(pending)));
+            // A finished move's last walk ticks are left for the arrival to take (review round 3: taking the baseline here
+            // without crediting lost them).
+            if (pending.Charge != null && !(running && pending.Move.IsFinished))
             {
                 // In turn-based combat the walk's ticks are the order's only while its own move runs (another action's
                 // movement is never absorbed), and the flyer's own movement is also the engine's: a moving frame whose
@@ -2096,6 +2115,7 @@ namespace KingmakerFlight.Native
 
             Vector3 at = pending.Unit.Position;
             glide.Observe(pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1), at.x, at.z, own, hold);
+            if (pending.GlideHeld) return null;
             return ChargeAndWrite(pending, glide.Fraction, glide.Altitude);
         }
 
@@ -2138,7 +2158,8 @@ namespace KingmakerFlight.Native
             float p = pending.GlideFractionAtEnd;
             // An order that ended before its end still owes the extra kept back for the progress it made (no free part of
             // a climb), on its own turn and as far as the movement left covers it.
-            if (pending.Charge != null && p < 1f && pending.Unit != null && ReferenceEquals(CurrentTurn(), pending.Turn))
+            // (Also at full progress before the arrival settled, and after a height key: review round 3.)
+            if (pending.Unit != null && !pending.GlideArrived && ReferenceEquals(CurrentTurn(), pending.Turn))
             {
                 var budget = new TurnBudget();
                 string id = pending.Unit.UniqueId;
@@ -2233,6 +2254,13 @@ namespace KingmakerFlight.Native
             return null;
         }
 
+        // Whether the flyer stands within the arrival radius (and 5 cm) of the end of the piece it is flying.
+        private static bool NearPieceEnd(PendingLeg pending)
+        {
+            Vector3 end = pending.Segmented && pending.Route != null && pending.SegmentIndex < pending.Route.Count ? pending.Route[pending.SegmentIndex] : pending.Destination;
+            return (pending.Unit.Position - end).To2D().magnitude <= Trajectory.ArrivalRadiusMetres + 0.05f;
+        }
+
         // Writes the trajectory's altitude when it differs from the owned one by a millimetre or more.
         private static string WriteGlide(PendingLeg pending, float altitude)
         {
@@ -2262,20 +2290,23 @@ namespace KingmakerFlight.Native
             {
                 // The move's last frame is its own movement (it arrived with nothing else run).
                 glide.Observe(pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1), pending.Unit.Position.x, pending.Unit.Position.z, true);
-                float unconfirmed = Math.Max(0f, glide.HorizontalMetres - glide.ProgressMetres);
+                // Corner shortfalls still being credited back count as flown here (review round 3: several short corners).
+                float unconfirmed = Math.Max(0f, glide.HorizontalMetres - glide.ProgressMetres - glide.CornerCredit);
                 float bound = glide.CorrectionBound(Math.Min(unconfirmed, Trajectory.ArrivalRadiusMetres));
                 float? correction = unconfirmed <= Trajectory.ArrivalRadiusMetres + 0.001f ? glide.FinalCorrection(bound) : null;
                 if (!correction.HasValue)
                 {
-                    // The height the progress earned is still made (review round 2: it was dropped with the correction).
-                    WriteGlide(pending, glide.Altitude);
+                    // The height the progress earned is still made (review round 2: it was dropped with the correction), and
+                    // charged like any frame's (review round 3).
+                    if (pending.Charge != null) ObserveGlideWalk(pending, true);
+                    ChargeAndWrite(pending, glide.Fraction, glide.Altitude);
                     Report(pending.Unit, pending.Sequence, "the flight ended " + unconfirmed.ToString("0.00") + " m short of its course's end; the height reached stands ("
                         + (FlightApi.OwnedAltitude(pending.Unit) ?? 0f).ToString("0.0") + " m).");
                     return false;
                 }
 
                 pending.GlideFinalCorrection = correction.Value;
-                glide.CompletePiece(Math.Max(1, glide.PointCount - 1), Trajectory.ArrivalRadiusMetres);
+                glide.CompletePiece(Math.Max(1, glide.PointCount - 1), Trajectory.ArrivalRadiusMetres + glide.CornerCredit);
                 // The last of the extra the completed course has earned (within the arrival radius), with the correction:
                 // not enough movement for it ends the order at the height reached, nothing written or spent.
                 if (pending.Charge != null) ObserveGlideWalk(pending, true);
@@ -2286,6 +2317,7 @@ namespace KingmakerFlight.Native
                     return false;
                 }
 
+                pending.GlideArrived = true;
                 if (pending.Charge != null) LastGlideResidual = pending.Charge.ResidualAt(1f, SpentWalkMetres(pending, pending.Charge));
 
                 WriteGlide(pending, glide.TargetAltitude); // the diagnostics as they stand after the correction
