@@ -1398,6 +1398,9 @@ namespace KingmakerFlight.Native
             /// <summary>The account kept for settlement when a height command ended the charging (the earned part stands).</summary>
             public ProgressCharge SettledCharge;
 
+            /// <summary>The turn's movement left (seconds) and the speed when the order was approved: what the turn was actually charged.</summary>
+            public float GlideRemainingAtApproval, GlideSpeedAtApproval;
+
             /// <summary>The progress fraction last charged for, and whether the account was published.</summary>
             public float GlideFractionAtEnd;
             public bool GlideSettled;
@@ -1629,6 +1632,8 @@ namespace KingmakerFlight.Native
                     {
                         flight.Charge = new ProgressCharge(quote.CostMetres - (quote.Pilot?.TurnFeeMetres ?? 0f), quote.RouteMetres, quotedSpeed);
                         flight.GlideTimeMoved = (Game.Instance?.TurnBasedCombatController?.CurrentTurn)?.TimeMoved;
+                        flight.GlideRemainingAtApproval = quotedRemainingSeconds;
+                        flight.GlideSpeedAtApproval = quotedSpeed;
                     }
 
                     flight.Pilot = quote.Pilot;
@@ -2091,8 +2096,25 @@ namespace KingmakerFlight.Native
             // The walk's last tick since the last poll is still the order's (it ended in between: a Stop, a release).
             ObserveGlideWalk(pending, true);
             float p = pending.GlideFractionAtEnd;
+            // An order that ended before its end still owes the extra kept back for the progress it made (no free part of
+            // a climb), on its own turn and as far as the movement left covers it.
+            if (pending.Charge != null && p < 1f && pending.Unit != null && ReferenceEquals(CurrentTurn(), pending.Turn))
+            {
+                var budget = new TurnBudget();
+                string id = pending.Unit.UniqueId;
+                float owed = charge.DueAt(p, true), speed = budget.SpeedMetresPerSecond(id);
+                float left = Math.Max(0f, budget.RemainingSeconds(id)) * speed;
+                if (owed > 0f && speed > 0f && budget.IsActing(id))
+                {
+                    float paid = Math.Min(owed, left);
+                    budget.Spend(id, paid / speed);
+                    charge.Charged(paid);
+                    GlideChargedMetres += paid;
+                }
+            }
+
             System.Globalization.CultureInfo plain = System.Globalization.CultureInfo.InvariantCulture;
-            float residual = charge.ResidualAt(p);
+            float residual = charge.ResidualAt(p, SpentWalkMetres(pending, charge));
             string outcome = charge.SpeedChanged ? "the speed changed: the extra was charged in proportion to the progress"
                 : residual > 0.0005f ? "residual: the walk ran over by more than the extra could absorb"
                 : "reconciled";
@@ -2100,6 +2122,15 @@ namespace KingmakerFlight.Native
                 + " base=" + charge.BaseMetres.ToString("0.0000", plain) + " extra=" + charge.ExtraMetres.ToString("0.0000", plain) + " charged=" + charge.ChargedMetres.ToString("0.0000", plain)
                 + " bends=" + BendFeesCharged(pending).ToString("0.0000", plain) + " p=" + p.ToString("0.0000", plain) + " residual=" + residual.ToString("0.0000", plain)
                 + " outcome=" + outcome);
+        }
+
+        // What the turn was actually charged for the order's walk: its drop in movement since the approval, at the approval's
+        // speed, less Flight's own extra and bend charges. Null when it cannot be read (another turn, no approval reading).
+        private static float? SpentWalkMetres(PendingLeg pending, ProgressCharge charge)
+        {
+            var turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+            if (turn == null || !ReferenceEquals(turn, pending.Turn) || turn.Unit != pending.Unit || !(pending.GlideSpeedAtApproval > 0f)) return null;
+            return (pending.GlideRemainingAtApproval - turn.GetRemainingTime()) * pending.GlideSpeedAtApproval - charge.ChargedMetres - BendFeesCharged(pending);
         }
 
         private static float BendFeesCharged(PendingLeg pending)
@@ -2121,7 +2152,7 @@ namespace KingmakerFlight.Native
         // whether the movement left covers what was earned (otherwise the order ends, nothing written or spent), then the
         // altitude written (refused: nothing is spent for height not received), then the debit, of what was actually spent.
         // The debit is taken only on the order's own turn, never on a replacement turn of the same character.
-        private static string ChargeAndWrite(PendingLeg pending, float fraction, float altitude)
+        private static string ChargeAndWrite(PendingLeg pending, float fraction, float altitude, bool final = false)
         {
             ProgressCharge charge = pending.Charge;
             float due = 0f, speed = 0f, left = 0f;
@@ -2132,7 +2163,7 @@ namespace KingmakerFlight.Native
                 pending.GlideFractionAtEnd = Math.Max(pending.GlideFractionAtEnd, fraction);
                 speed = budget.SpeedMetresPerSecond(id);
                 charge.NoteSpeed(speed);
-                due = charge.DueAt(fraction);
+                due = charge.DueAt(fraction, final);
                 if (due > 0f)
                 {
                     if (!budget.IsActing(id) || !ReferenceEquals(CurrentTurn(), pending.Turn)) return "the turn ended during the flight";
@@ -2202,14 +2233,14 @@ namespace KingmakerFlight.Native
                 // The last of the extra the completed course has earned (within the arrival radius), with the correction:
                 // not enough movement for it ends the order at the height reached, nothing written or spent.
                 if (pending.Charge != null) ObserveGlideWalk(pending, true);
-                string refusal = ChargeAndWrite(pending, glide.Fraction, glide.TargetAltitude);
+                string refusal = ChargeAndWrite(pending, glide.Fraction, glide.TargetAltitude, true);
                 if (refusal != null)
                 {
                     Report(pending.Unit, pending.Sequence, refusal + "; the height reached stands (" + (FlightApi.OwnedAltitude(pending.Unit) ?? 0f).ToString("0.0") + " m).");
                     return false;
                 }
 
-                if (pending.Charge != null) LastGlideResidual = pending.Charge.ResidualAt(1f);
+                if (pending.Charge != null) LastGlideResidual = pending.Charge.ResidualAt(1f, SpentWalkMetres(pending, pending.Charge));
 
                 WriteGlide(pending, glide.TargetAltitude); // the diagnostics as they stand after the correction
                 LastGlideFinalCorrection = correction.Value;

@@ -61,10 +61,14 @@ namespace KingmakerFlight.Core
         /// and Flight's charges up to base × p, within the extra still to charge. With the speed changed, extra × p less
         /// what was charged.
         /// </summary>
-        public float DueAt(float fraction)
+        public float DueAt(float fraction, bool final = false)
         {
             float p = fraction < 0f ? 0f : fraction > 1f ? 1f : fraction;
-            float left = ExtraMetres - ChargedMetres;
+            // The last few centimetres of the extra wait for the end (native run 20261213T070324Z: the walk's own ticks lag
+            // the progress by a frame, and its stopping overrun comes after the progress reached the end), so that an
+            // overrun can still be absorbed then.
+            float holdback = final ? 0f : Math.Min(ExtraMetres, HoldbackMetres);
+            float left = ExtraMetres - holdback - ChargedMetres;
             if (left <= 0f) return 0f;
             float due = SpeedChanged ? ExtraMetres * p - ChargedMetres : BaseMetres * p - WalkedMetres - ChargedMetres;
             return due <= 0f ? 0f : Math.Min(due, left);
@@ -76,14 +80,23 @@ namespace KingmakerFlight.Core
             if (metres > 0f) ChargedMetres += metres;
         }
 
+        /// <summary>The extra kept back until the order ends (metres), as far as the extra goes.</summary>
+        public const float HoldbackMetres = 0.1f;
+
         /// <summary>
         /// What the order cost beyond its base so far (metres): the walk and Flight's extra together, less the base at
         /// the progress reached. Positive only when the walk ran over by more than the extra could absorb.
+        /// <paramref name="spentWalkMetres"/>, when known, is what the turn was actually charged for the walk (its drop in
+        /// movement less Flight's own charges): the walk is never counted above it (the engine stops the turn's movement at
+        /// zero, while its movement time can count a little further), and the progress is taken as at least the share of
+        /// the route that walk covered (a flight stopped a frame after its last charge has no residual for that frame).
         /// </summary>
-        public float ResidualAt(float fraction)
+        public float ResidualAt(float fraction, float? spentWalkMetres = null)
         {
             float p = fraction < 0f ? 0f : fraction > 1f ? 1f : fraction;
-            return Math.Max(0f, WalkedMetres + ChargedMetres - BaseMetres * p);
+            float walked = spentWalkMetres.HasValue ? Math.Min(WalkedMetres, Math.Max(0f, spentWalkMetres.Value)) : WalkedMetres;
+            if (RouteMetres > 0f) p = Math.Max(p, Math.Min(1f, walked / RouteMetres));
+            return Math.Max(0f, walked + ChargedMetres - BaseMetres * p);
         }
     }
 }

@@ -225,6 +225,12 @@ namespace KingmakerFlight.RuntimeHarness
             var travel = new JObject();
             record["heightKeysDuringTheWalk"] = travel;
             yield return HeightKeysDuringTheWalk(a, turn, home, travel);
+            // Sprint 08: the climb before the keys leaves A at a height that is not whole; the later cases count in whole
+            // metres from 3.0 m (test positioning, with a comfortable budget).
+            SetRemainingMetres(a, turn, 9f);
+            travel["backTo3"] = product.TrySetAltitude(a, 3f) ?? "ok";
+            yield return Seconds(1f);
+            SetRemainingMetres(a, turn, 9f);
             // Sprint 08 (revised expectations): the climb is flown along the way, so part of it is made before the keys; the
             // first key ends the order's height following (the newer instruction stands) and the flight goes on level.
             float climbedBeforeKeys = ((float?)travel["heightAtKeys"] ?? 0f) - ((float?)travel["heightBefore"] ?? 0f);

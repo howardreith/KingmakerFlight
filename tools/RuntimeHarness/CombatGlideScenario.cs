@@ -92,6 +92,7 @@ namespace KingmakerFlight.RuntimeHarness
             float speed = a.CurrentSpeedMps;
 
             // 1. The 8 m climb, 0.5 m to 4.5 m, with the quote and 5 cm more.
+            yield return FlyerTurnNow(a, t => turn = t);
             yield return CombatPosition(a, turn, home, GlideStart);
             JObject climb = null;
             yield return CombatOrder(a, turn, Node(home + dir * GlideLength), GlideUpPixels, 0.05f, cases, "climb8", true, c => climb = c);
@@ -99,6 +100,7 @@ namespace KingmakerFlight.RuntimeHarness
                 climb != null && GlideFollowed(climb["flight"], GlideStart, GlideTarget) && ChargedQuote(climb), climb);
 
             // 2. A Stop halfway on 4 m forward and 4 m up: about 4 m spent before bends, the height reached kept.
+            yield return FlyerTurnNow(a, t => turn = t);
             yield return CombatPosition(a, turn, home, 1f);
             JObject half = null;
             yield return CombatStop(a, turn, Node(home + dir * 4f), 135f, cases, "stopHalfway", c => half = c);
@@ -107,9 +109,11 @@ namespace KingmakerFlight.RuntimeHarness
                     && Math.Abs((float)half["heightAtStop"] - 3f) <= 0.3f && (float)half["heightChangeAfter"] < 0.01f && ((string)half["lastOrder"] ?? "").Contains("stopped"), half);
 
             // 3. Exactly the total: an ascent (3 m forward, 1 m up) and a shallow descent (4 m forward, 2 m down).
+            yield return FlyerTurnNow(a, t => turn = t);
             yield return CombatPosition(a, turn, home, 3f);
             JObject ascent = null, descent = null;
             yield return CombatOrder(a, turn, Node(home + dir * 3f), 13f, 0.0002f, cases, "exactAscent", false, c => ascent = c);
+            yield return FlyerTurnNow(a, t => turn = t);
             yield return CombatPosition(a, turn, home, 3f);
             yield return CombatOrder(a, turn, Node(home + dir * 4f), -53f, 0.0002f, cases, "exactDescent", false, c => descent = c);
             Check("combat glide exact: approved with exactly its total, an ascent (3 m forward, 1 m up: 4 m under both settings) and a shallow descent (4 m forward, 2 m down: " + (pilot ? "4 m" : "6 m") + ") each reached its point and height, charged its quote (plus any recorded residual, never more), with the order's account recorded",
@@ -119,14 +123,17 @@ namespace KingmakerFlight.RuntimeHarness
             // 4. With the pilot: a rise just under 45 degrees, and just over it with a forced success and a forced failure.
             if (pilot)
             {
-                yield return CombatPosition(a, turn, home, 1f);
+                yield return FlyerTurnNow(a, t => turn = t);
+            yield return CombatPosition(a, turn, home, 1f);
                 JObject under = null, over = null, failed = null;
                 yield return CombatOrder(a, turn, Node(home + dir * 3.15f), 93f, 1f, cases, "under45", false, c => under = c);
-                yield return CombatPosition(a, turn, home, 1f);
+                yield return FlyerTurnNow(a, t => turn = t);
+            yield return CombatPosition(a, turn, home, 1f);
                 ForcedDice.Always = null;
                 ForcedDice.Queue(20);
                 yield return CombatOrder(a, turn, Node(home + dir * 2.85f), 93f, 1f, cases, "over45Success", false, c => over = c);
-                yield return CombatPosition(a, turn, home, 1f);
+                yield return FlyerTurnNow(a, t => turn = t);
+            yield return CombatPosition(a, turn, home, 1f);
                 ForcedDice.Queue(1);
                 yield return CombatOrder(a, turn, Node(home + dir * 2.85f), 93f, 1f, cases, "over45Failure", false, c => failed = c);
                 ForcedDice.DropQueued();
@@ -140,6 +147,8 @@ namespace KingmakerFlight.RuntimeHarness
 
             // 5. The next actor's own movement: untouched by A's orders.
             ForcedDice.Always = 20;
+            yield return FlyerTurnNow(a, t => turn = t);
+            record["turnsResumed"] = TurnsResumed;
             yield return EndTurn(turn);
             TurnController next = null;
             for (float w = 0f; w < 10f && (CurrentTurn == null || CurrentTurn == turn || CurrentTurn.Unit == a); w += 0.1f) yield return Seconds(0.1f);
@@ -155,6 +164,30 @@ namespace KingmakerFlight.RuntimeHarness
                 // A fresh turn holds its full 12 s of movement (a move action and the standard action used as a move).
                 (bool)nextActor["found"] && (float?)nextActor["remainingSeconds"] >= 11.9f, nextActor);
         }
+
+        // The flyer's live turn for the next case: an order that spent the movement to zero can end A's turn (native run
+        // 20261213T070324Z); then the round goes on to A's next turn (others' end-of-turn checks forced to succeed).
+        private IEnumerator FlyerTurnNow(UnitEntityData a, Action<TurnController> found)
+        {
+            TurnController live = CurrentTurn;
+            if (live != null && live.Unit == a)
+            {
+                found(live);
+                yield break;
+            }
+
+            int? always = ForcedDice.Always;
+            ForcedDice.Always = 20;
+            TurnController next = null;
+            yield return FlyerTurn(a, live, t => next = t);
+            ForcedDice.Always = always;
+            TurnsResumed++;
+            Select(a);
+            yield return Seconds(0.7f);
+            found(next ?? CurrentTurn);
+        }
+
+        private static int TurnsResumed;
 
         // Test positioning on A's turn: back at the home point at the given height, with a comfortable budget.
         private IEnumerator CombatPosition(UnitEntityData a, TurnController turn, Vector3 home, float height)

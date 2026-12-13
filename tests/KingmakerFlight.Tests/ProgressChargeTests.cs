@@ -20,7 +20,9 @@ namespace KingmakerFlight.Tests
             {
                 float step = (toFraction - fromFraction) / ticks;
                 charge.ObserveWalk(step * charge.RouteMetres * overrunFactor / Speed, Speed);
-                charge.Charged(charge.DueAt(fromFraction + step * i));
+                // The last tick at the end of the course is the order's end: the kept-back extra is due then.
+                bool end = i == ticks && Math.Abs(toFraction - 1f) < 1e-6f;
+                charge.Charged(charge.DueAt(fromFraction + step * i, end));
             }
         }
 
@@ -67,7 +69,23 @@ namespace KingmakerFlight.Tests
             Near(0.5f, charge.DueAt(0.25f), 0.0001f, "a quarter: 1.5 m earned, 1 m walked");
             charge.Charged(charge.DueAt(0.25f));
             Near(0f, charge.DueAt(0.25f), 0.0001f, "nothing twice");
-            Near(1.5f, charge.DueAt(5f), 0.0001f, "clamped progress, and never past the extra: 2 m in all");
+            Near(1.4f, charge.DueAt(5f), 0.0001f, "clamped progress, 10 cm of the extra kept back until the end");
+            Near(1.5f, charge.DueAt(5f, true), 0.0001f, "at the end, never past the extra: 2 m in all");
+        }
+
+        public static void TheResidualCountsOnlyWhatTheTurnWasCharged()
+        {
+            // At an exact budget the engine stops the turn's movement at zero while its movement time counts 2.4 cm more.
+            var charge = new ProgressCharge(4f, 3f, Speed);
+            charge.ObserveWalk(3.0435f / Speed, Speed);
+            charge.Charged(0.9804f);
+            Near(0.0239f, charge.ResidualAt(1f), 0.0005f, "by movement time alone");
+            Near(0f, charge.ResidualAt(1f, 3.0196f), 0.0005f, "by what the turn was charged: none");
+            // Stopped a frame after its last charge: the walk's share of the route counts as progress.
+            var stopped = new ProgressCharge(8f, 4f, Speed);
+            stopped.ObserveWalk(2.0528f / Speed, Speed);
+            stopped.Charged(1.9538f);
+            Near(0f, stopped.ResidualAt(0.4884f, 2.0528f), 0.0005f, "no residual for the last frame's walk");
         }
 
         public static void ASpeedChangeChargesTheExtraInProportionOnly()

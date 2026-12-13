@@ -508,6 +508,13 @@ namespace KingmakerFlight.RuntimeHarness
                 turn = live;
             }
 
+            // The unit's turn is over (Sprint 08: an order that spends the movement to zero can end it): nothing to set.
+            if (turn == null || live == null || live.Unit != unit || !ReferenceEquals(live, turn))
+            {
+                RemainingSetOnEndedTurn++;
+                return;
+            }
+
             float speed = Math.Max(0.01f, unit.CurrentSpeedMps);
             float delta = turn.GetRemainingTime() - metres / speed;
             unit.CombatState.Cooldown.MoveAction += delta;
@@ -516,6 +523,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>How often a scenario's kept turn object had been replaced by the game when the budget was set.</summary>
         private static int TurnReplacements;
+
+        /// <summary>How often the budget was to be set on a turn of the unit that had already ended (nothing was set).</summary>
+        private static int RemainingSetOnEndedTurn;
 
         private static IEnumerator WaitArrived(UnitEntityData unit, Vector3 point, float timeout)
         {

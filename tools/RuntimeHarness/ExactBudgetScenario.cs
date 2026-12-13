@@ -135,10 +135,13 @@ namespace KingmakerFlight.RuntimeHarness
                     && ((string)o["settlement"] ?? "").EndsWith("outcome=reconciled", StringComparison.Ordinal)
                     && (float)o["walkOverRouteMetres"] >= (float)o["forcedOverRouteMetres"] - 0.0005f && (float)o["absorbedMetres"] >= (float)o["forcedOverRouteMetres"] - 0.002f
                     && Math.Abs((float)o["spentMetres"] - (float)o["displayedTotalMetres"]) <= 0.001f), new JArray(forced));
-            Check("exact budget: a walk charged more than the bound the order can absorb (its whole extra, and 5 cm more) leaves a residual: Flight charged nothing more than the extra, the residual is recorded with the order's account, nothing is waived from anything else, and the flight still reached its point and height",
+            // Native run 20261213T071730Z: with exactly the total left, the engine itself stops the turn's movement at zero, so
+            // the walk cannot be charged beyond the turn's movement; Flight must charge no more of the extra once the overrun
+            // came, and the account must be recorded.
+            Check("exact budget: a walk charged more than the bound the order can absorb (the extra still to charge, and 5 cm more) gets no more extra from Flight; with exactly its total left the engine stops the turn's movement at zero, so the turn is charged no more than that total, the order's account is recorded, and the flight still reached its point and height",
                 beyond.Count == 1 && beyond.All(o => approvedExactly(o) && (bool?)o["atPoint"] == true && (bool?)o["atHeight"] == true && (int?)o["forcedSets"] == 1
-                    && ((string)o["settlement"] ?? "").Contains("outcome=residual") && (float)o["residualMetres"] >= 0.045f && (float)o["residualMetres"] <= 0.06f
-                    && (float)o["spentMetres"] >= (float)o["displayedTotalMetres"] + 0.045f && (float)o["spentMetres"] <= (float)o["displayedTotalMetres"] + 0.06f), new JArray(beyond));
+                    && ((string)o["settlement"] ?? "").Contains("outcome=") && (float)o["chargedMetres"] - ((float?)o["chargedAtForce"] ?? 9f) < 0.01f
+                    && (float)o["spentMetres"] <= (float)o["displayedTotalMetres"] + 0.001f), new JArray(beyond));
             Check("exact budget: the game's own click prediction run on the flyer during an order (a temporary command list put in its place and interrupted, as the turn-based controller does when the acting character is idle) ended nothing: the order arrived at its point and height within its total, and Flight recorded the calls as not the flyer's own",
                 predicted.Count == 1 && predicted.All(o => approvedExactly(o) && completed(o) && (int?)o["settlements"] == 1 && (int?)o["superseded"] == 0
                     && (bool?)o["predictionRun"] == true && (bool?)o["predictionWhileOrderRunning"] == true && (bool?)o["commandsRestored"] == true && (int?)o["foreignListCalls"] >= 1), new JArray(predicted));
