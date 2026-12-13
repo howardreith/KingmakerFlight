@@ -109,6 +109,21 @@ namespace KingmakerFlight.Tests
             Near(0f, t.ProgressMetres, 0.0001f, "sideways is not along the route");
         }
 
+        public static void ShortfallsAtCornersAreCreditedAsTheFlyerMovesOn()
+        {
+            // Two right angles each reached 10 cm short: the progress catches up on the next pieces, not at the corners.
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 4f), new RoutePoint(4f, 0f, 4f), new RoutePoint(4f, 0f, 8f) }, 0f, 12f);
+            t.Observe(1, 0f, 0f, false);
+            Walk(t, 1, 0f, 0f, 0f, 3.9f, 39);
+            float atCorner = t.ProgressMetres;
+            t.CornerReached(1, Trajectory.ArrivalRadiusMetres);
+            Near(atCorner, t.ProgressMetres, 0.0001f, "nothing credited while standing at the corner");
+            Walk(t, 2, 0f, 3.9f, 3.9f, 3.9f, 39);
+            t.CornerReached(2, Trajectory.ArrivalRadiusMetres);
+            Walk(t, 3, 3.9f, 3.9f, 4f, 8f, 41);
+            Near(12f, t.ProgressMetres, 0.002f, "the whole route counted by the end");
+        }
+
         public static void AStopHalfwayKeepsTheHeightReached()
         {
             var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 4f) }, 0.5f, 4.5f);

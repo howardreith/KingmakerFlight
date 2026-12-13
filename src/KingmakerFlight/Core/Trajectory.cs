@@ -94,12 +94,30 @@ namespace KingmakerFlight.Core
                 along += Clamp01(t) * length;
             }
 
-            // On this piece only: progress already past it (a later piece) is kept, and none is taken from a later one.
+            // On this piece only: progress already past it (a later piece) is kept, and none is taken from a later one. A
+            // corner reached a little short (within the arrival radius) is credited back as the flyer moves on, at most as
+            // much again as it moves (review round 2: shortfalls at several corners added up and denied the final height;
+            // crediting them at the corner moved the height while the flyer stood still).
             float target = Math.Min(along, cumulative[pieceEnd]);
-            float added = Math.Max(0f, Math.Min(target - ProgressMetres, moved));
+            float catchUp = Math.Min(cornerCredit, moved);
+            float added = Math.Max(0f, Math.Min(target - ProgressMetres, moved + catchUp));
+            cornerCredit = Math.Max(0f, cornerCredit - Math.Max(0f, added - moved));
             ProgressMetres = Math.Min(HorizontalMetres, ProgressMetres + added);
             return added;
         }
+
+        /// <summary>
+        /// The piece ending at <paramref name="pieceEnd"/> was reached by the flyer's own move within the arrival radius, and
+        /// the flight goes on to the next piece: what it fell short of the corner (at most the radius) is credited back
+        /// gradually as it moves on, never at once.
+        /// </summary>
+        public void CornerReached(int pieceEnd, float radiusMetres)
+        {
+            if (points.Length < 2 || pieceEnd < 1 || pieceEnd >= points.Length) return;
+            cornerCredit += Math.Max(0f, Math.Min(cumulative[pieceEnd] - ProgressMetres, radiusMetres));
+        }
+
+        private float cornerCredit;
 
         /// <summary>
         /// The piece ending at <paramref name="pieceEnd"/> was completed by the flyer's own move (it arrived at that route
