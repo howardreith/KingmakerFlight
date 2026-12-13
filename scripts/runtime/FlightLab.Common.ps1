@@ -891,6 +891,21 @@ function Assert-FixtureName([string] $Fixture) {
     if ($Fixture -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.zks$') { throw "The fixture must be the file name of a save (.zks) in the lab's fixtures folder, not a path: '$Fixture'." }
 }
 
+# The fixture master a run loads: chosen by file name, and physically a file of the lab's own fixtures folder. The
+# folder is inside the lab with no link or junction on its path, the master is inside that folder, is not a link and is
+# not hard-linked to a file elsewhere. So the selector cannot reach a save outside the lab's fixture collection (an
+# owner's campaign save, for instance) under a valid name: such a master is refused before it is hashed or copied.
+function Resolve-FixtureMaster($lab, [string] $Fixture) {
+    Assert-FixtureName $Fixture
+    $path = Join-Path $lab.Fixtures $Fixture
+    Assert-FileExists $path 'Fixture master'
+    # The repository's physical-containment check (named for destinations; it writes nothing): resolved location inside
+    # the root, no reparse point on the path, and a single hard link for a file.
+    Assert-WritableDestination $lab.Root $lab.Fixtures 'Fixtures folder'
+    Assert-WritableDestination $lab.Fixtures $path 'Fixture master'
+    return $path
+}
+
 # Whether the native gate runs a scenario: every scenario the verdict has required checks for, except the supervised
 # fixture tool (the one run that writes a save; it is run by hand).
 function Test-GateScenario([string] $Scenario) {
@@ -2428,7 +2443,41 @@ function Get-ControlKeyProblems($Result) {
     return $problems
 }
 
-function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [string] $ExpectedDllSha256 = '', $ExpectedPaths = $null) {
+# The loaded mod stack, as the harness observed it in the running game (result.modStack), against the launcher's staging
+# receipt ($StagedMods: the run summary's third_party_mods, empty for Flight alone): exactly Flight, its harness and the
+# staged mods are loaded, and each staged mod is active at the staged version with the staged assembly's bytes. A mod
+# that was copied but did not load, loaded disabled, at another version or from another assembly, or any further mod,
+# is a problem: a run is credited to a mod stack only when that stack was observed loaded.
+function Get-ModStackProblems($Stack, $StagedMods) {
+    if (-not $Stack) { return @('the loaded mod stack was not recorded') }
+    $problems = @()
+    $staged = @($StagedMods | Where-Object { $null -ne $_ })
+    $expected = @(@('KingmakerFlight', 'KingmakerFlightHarness') + @($staged | ForEach-Object { [string] (Get-OptionalValue $_ @('id')) }))
+    $loaded = @(Get-OptionalValue $Stack @('loadedMods') | Where-Object { $null -ne $_ } | ForEach-Object { [string] $_ })
+    $missing = @($expected | Where-Object { $loaded -cnotcontains $_ })
+    $extra = @($loaded | Where-Object { $expected -cnotcontains $_ })
+    if ($missing.Count -gt 0 -or $extra.Count -gt 0 -or $loaded.Count -ne $expected.Count) {
+        $problems += "the loaded mods [$($loaded -join ', ')] are not exactly Flight, its harness and the staged mods [$($expected -join ', ')]"
+    }
+    $observed = @(Get-OptionalValue $Stack @('stagedModsMatch') | Where-Object { $null -ne $_ })
+    foreach ($mod in $staged) {
+        $id = [string] (Get-OptionalValue $mod @('id'))
+        $entry = @($observed | Where-Object { [string] (Get-OptionalValue $_ @('id')) -ceq $id })
+        if ($entry.Count -ne 1) { $problems += "staged mod $id was not observed in the loaded stack"; continue }
+        $active = Get-OptionalValue $entry[0] @('active')
+        $version = [string] (Get-OptionalValue $entry[0] @('version'))
+        $assembly = [string] (Get-OptionalValue $entry[0] @('assemblySha256'))
+        $stagedAssembly = [string] (Get-OptionalValue $mod @('assembly_sha256'))
+        if (-not ($active -is [bool]) -or -not $active -or -not $version -or $version -cne [string] (Get-OptionalValue $mod @('version')) -or
+            -not $stagedAssembly -or -not [string]::Equals($assembly, $stagedAssembly, [StringComparison]::OrdinalIgnoreCase) -or (Get-OptionalValue $entry[0] @('matchesReceipt')) -ne $true) {
+            $problems += "staged mod $id is not loaded and active at the staged version with the staged assembly (active=$active version=$version assembly=$assembly)"
+        }
+    }
+    if ($problems.Count -eq 0 -and (Get-OptionalValue $Stack @('stackMatchesReceipt')) -ne $true) { $problems += "the harness's own comparison of the loaded mods with the staging receipt did not hold" }
+    return $problems
+}
+
+function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [string] $ExpectedDllSha256 = '', $ExpectedPaths = $null, [object[]] $StagedMods = $null) {
     $problems = @()
     # The loaded product must be the built candidate, and the in-process isolation record must be complete.
     if ($Result -and $ExpectedDllSha256) {
@@ -2437,6 +2486,8 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
     }
     if ($Result) {
         $problems += @(Get-IsolationProblems (Get-OptionalValue $Result @('isolation')) $ExpectedPaths)
+        # The launcher always gives its staging receipt (empty for Flight alone): the loaded stack must be that one.
+        if ($PSBoundParameters.ContainsKey('StagedMods')) { $problems += @(Get-ModStackProblems (Get-OptionalValue $Result @('modStack')) $StagedMods) }
     }
     $status = [string] (Get-OptionalValue $Result @('status'))
     $checks = @(Get-OptionalValue $Result @('checks') | Where-Object { $null -ne $_ })
@@ -2557,7 +2608,7 @@ function Write-GateRecord([string] $Scenario, $Summary, $Result) {
     Show 'run summary' $Summary
     if ($Result) {
         Show 'checks' @(@(Get-OptionalValue $Result @('checks') | Where-Object { $null -ne $_ }) | ForEach-Object { [ordered]@{ passed = (Get-OptionalValue $_ @('passed')); name = (Get-OptionalValue $_ @('name')) } })
-        foreach ($name in @('problems', 'environment', 'isolation', 'product', 'windowInput', 'atInterruption', 'teardown', 'stills', 'writerTrace', 'failure')) {
+        foreach ($name in @('problems', 'environment', 'isolation', 'product', 'modStack', 'windowInput', 'atInterruption', 'teardown', 'stills', 'writerTrace', 'failure')) {
             $value = Get-OptionalValue $Result @($name)
             if ($null -ne $value) { Show $name $value }
         }

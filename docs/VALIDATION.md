@@ -30,7 +30,8 @@ Kingmaker Flight distinguishes seven kinds of evidence and never relabels one as
   hard-linked paths, misdirected profiles, exact registry/file inventory comparison, owner changes preserved under a
   valid reservation (changed bytes survive, incident persists, run fails, clean control), stale
   runtime identity, verdicts for early errors and forced termination, the two third-party mod sources with their
-  refusals, fixture file names, and the gate's and the runner's refusals before any build or reservation).
+  refusals, fixture file names and the physical location of a fixture master, the loaded mod stack against the staging
+  receipt, and the gate's and the runner's refusals before any build or reservation).
 
 ## Native scenarios
 
@@ -61,9 +62,11 @@ fixture or did not stage exactly the requested third-party mods.
   falls back to the owner's installation. The source is only read: no link may be on its path or below it. The copy goes
   file by file with exclusive creates, and is verified against the source by path, size and SHA-256. The run summary
   records where the mod was read from, its id, version, assembly and settings hashes, and the request passes that receipt
-  to the harness. The S05 scenarios refuse to pass unless exactly Flight, its harness and the staged mods are loaded, each
-  matching the receipt. Restoration empties the copy's Mods as for Flight's own files. The fixture tool refuses
-  `-WithMods`.
+  to the harness. In every scenario the harness records the mods the loader actually loaded (`modStack`), and the run's
+  verdict compares that with the staging receipt: exactly Flight, its harness and the staged mods, each staged mod active
+  at the staged version with the staged assembly's bytes. A mod that was copied but did not load, or any further mod,
+  fails the run, with or without `-WithMods`. The S05 scenarios also assert it as a check of their own. Restoration
+  empties the copy's Mods as for Flight's own files. The fixture tool refuses `-WithMods`.
 - **Exclusive ownership:** every runtime operation (scenario, copy preparation, recovery) first acquires the neutral
   Kingmaker native-test reservation (`docs/NATIVE-RESERVATION.md`: a lease record under `%ProgramData%` written only
   under the `Global\KingmakerNativeTest.Reservation.v1` mutex), then takes `<lab>\runtime-state\flight-runtime.lock`
@@ -398,7 +401,9 @@ fixture or did not stage exactly the requested third-party mods.
   into its own run profile. (The DESKTOP Sprint 1 runs used an owner-created SpiderCave save that is not on DATA.) A lab
   whose default master is another save (DESKTOP keeps that SpiderCave save under the default name) makes its fixture with
   the same tool, keeps it under another file name and selects it with `-Fixture <file name>`: a file name in
-  `<lab>\fixtures`, never a path. Every run summary records the fixture's name and SHA-256.
+  `<lab>\fixtures`, never a path. The master must physically be a file of that folder: the folder inside the lab with no
+  link or junction on its path, the master not a link and not hard-linked to a file elsewhere; anything else is refused
+  before it is hashed or copied. Every run summary records the fixture's name and SHA-256.
 - **Evidence:** `<lab>\evidence\native\<runId>\` (local; not committed): run summary bound to commit, DLL hash/MVID and
   harness hash; timeline; per-check results with engine observations; per-stage writer trace; screenshots; transition
   videos; loader and player logs; owner inventories. Sanitized results and reduced stills are committed under
