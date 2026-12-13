@@ -623,10 +623,17 @@ namespace KingmakerFlight.Core
 
         public float RouteMetres { get; }
 
-        /// <summary>Twice the positive height change (half-speed ascent).</summary>
+        /// <summary>
+        /// The climb's share of the order's base cost beyond the route walked (Sprint 08, one continuous flight):
+        /// max(H, V) + V − H for a rise V over a horizontal route H. Ordinary Wings ascend at half speed at 45°, so a climb
+        /// no steeper than that costs H + V, and a steeper one costs twice its rise (2V when H = 0, as a vertical climb).
+        /// </summary>
         public float AscentMetres { get; }
 
-        /// <summary>The height lost, once (normal speed).</summary>
+        /// <summary>
+        /// The descent's share of the order's base cost beyond the route walked: max(H, V) − H. Wings descend at normal
+        /// speed, so a descent no steeper than 45° costs nothing more than its route, and a steeper one its extra drop.
+        /// </summary>
         public float DescentMetres { get; }
 
         public ReadOnlyCollection<RouteBend> Bends { get; }
@@ -651,7 +658,10 @@ namespace KingmakerFlight.Core
         /// <summary>The DC of the order's one check (the highest reason), or null when none is needed.</summary>
         public int? CheckDc => Reasons.Count == 0 ? (int?)null : Reasons.Max(r => r.Dc);
 
-        /// <summary>The pilot's cost of an order: horizontal route once, ascent twice, descent once, plus turn charges.</summary>
+        /// <summary>
+        /// The pilot's cost of an order (Sprint 08, the continuous-flight adaptation): a climb max(H, V) + V, a descent
+        /// max(H, V), level travel H, plus turn charges. No second diagonal multiplier is applied.
+        /// </summary>
         public static ManeuverCost Of(float routeMetres, float fromHeight, float toHeight, BendPlan plan)
         {
             ManeuverCost cost = Of(routeMetres, fromHeight, toHeight, plan?.Bends);
@@ -679,7 +689,10 @@ namespace KingmakerFlight.Core
             }
 
             if (climb == ClimbKind.SteepAscent) reasons.Add(new ManeuverReason(routeMetres > PilotRules.ZeroLengthMetres ? "steep climb" : "vertical climb", FlyRules.SteepAscentDc, "steep climb"));
-            return new ManeuverCost(Math.Max(0f, routeMetres), rise > 0f ? 2f * rise : 0f, rise < 0f ? -rise : 0f, bends, climb, reasons);
+            float h = Math.Max(0f, routeMetres);
+            float ascent = rise > 0f ? Math.Max(h, rise) + rise - h : 0f;
+            float descent = rise < 0f ? Math.Max(0f, -rise - h) : 0f;
+            return new ManeuverCost(h, ascent, descent, bends, climb, reasons);
         }
 
         /// <summary>The cost with the pilot off (0.1.2): route plus one metre per metre of height, no checks.</summary>

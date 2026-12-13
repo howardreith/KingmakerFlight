@@ -17,14 +17,16 @@ namespace KingmakerFlight.Tests
             return route;
         }
 
-        public static void AStraightFourMetreRouteWithATwoMetreRiseCostsEightInThePilotAndSixWithItOff()
+        // Sprint 08 (revised): one continuous flight, max(H, V) + V, so 4 m forward and 2 m up costs 6 m with the pilot on,
+        // no longer 8 m (4 m + 2 x 2 m for separate legs).
+        public static void AStraightFourMetreRouteWithATwoMetreRiseCostsSixWithThePilotOnAndOff()
         {
             List<RoutePoint> route = Route(0, 0, 0, 4);
             IList<RouteBend> bends = PilotRules.Bends(route);
             Assert.Equal(0, bends.Count, "no bend on a straight route");
             ManeuverCost cost = ManeuverCost.Of(AimRoute.Length(route), 1.5f, 3.5f, bends);
-            Assert.Near(8f, cost.TotalMetres, "4 m + 2 x 2 m");
-            Assert.Near(4f, cost.AscentMetres, "half-speed ascent");
+            Assert.Near(6f, cost.TotalMetres, "max(4, 2) + 2");
+            Assert.Near(2f, cost.AscentMetres, "the climb's share beyond the route");
             Assert.True(cost.Climb == ClimbKind.Ascent && cost.CheckDc == null, "a rise under 45 degrees needs no check");
             Assert.Near(6f, ManeuverCost.Ordinary(4f, 1.5f, 3.5f), "pilot off: 4 m + 2 m");
         }
