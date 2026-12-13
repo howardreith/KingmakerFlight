@@ -142,7 +142,12 @@ Bends are measured on the accepted route's horizontal course (`PilotRules.Plan`)
   committed, refused after a failed sharp turn, and named "50°"). The same measure decides the quote, the corner where a
   check falls due, the history after each reached turn, the bend carried into the next order and the label. Only a
   shallow jog (a swing of no more than 45°, back to within 5° of its course: a 45° jog) is exempt. A swing of exactly 45°
-  is a bend. A reversal turns through a sharp turn on its way: its check (DC 20) also covers the sharp turn, a failure blocks
+  is a bend. Every angle threshold allows 0.0005° of measuring error, the same in the quote, the carried bend and its
+  settlement (owner review of candidate 4): a heading worked out from rotated or moved coordinates can miss an exact
+  angle by a few millionths of a degree, so 20°, 60° and 170° (and the 2° turn floor) are met from that far under them,
+  a return of exactly 5° stays exempt, and 45° becomes sharp only beyond it. Real differences of a hundredth of a degree
+  still count (two opposite 60° corners cost two fees at any heading; a 170° turn is a reversal wherever it is flown;
+  19.99° is straight travel). A reversal turns through a sharp turn on its way: its check (DC 20) also covers the sharp turn, a failure blocks
   both, and a failed sharp turn refuses it. Two opposite turns of 60° or more are two genuine corners (around an obstacle),
   never cancelled: each is its own bend (**pilot**: two right angles 1.2 m apart cost 5 ft each and DC 15). Opposite
   corners are judged on the single turns, the same way within one order and across two. Under 20° is straight travel
@@ -219,8 +224,9 @@ the arrival climb was refused) is covered by this (offline reproductions in `Pil
 forward, and each row checked against its measured speed, piece count, start height and rise (narrowed by the owner
 review of candidate 3):
 - at 20, 30 and 40 ft, a one-piece 3 m walk with a 1 m climb, approved with exactly its total and with a metre to spare,
-  arrives at its point and height with one order committed, spending at most the displayed total and at least 15 cm
-  under it;
+  arrives at its point and height with one order committed, spending between the displayed total less 15 cm and the
+  displayed total (1 mm allowed over it); each row also requires its start within 5 cm of the home point and the
+  movement available at confirmation to be the total plus the case's spare (owner review of candidate 4);
 - on a natural obstacle route measured at two or more pieces, the same with exactly the total and with a metre to
   spare (the check fails, as unobserved, if the area offers no obstacle route);
 - 10 cm short (one piece) is refused before the click and spends nothing;
@@ -265,8 +271,13 @@ beyond the unspent vertical cost and never for movement the engine did not count
   the modifier, the chance, and what a failure does and blocks; nothing changes (it is not a height instruction). A
   second press within 5 s, for the same flight, turn, height and risk, rolls it.
 - **A rolled failure is a decision consumed**: the press of Ctrl it was made under stays Flight's until released, so a
-  second click under it neither reaches the game nor starts a new aim (`s07-review-open`). A refusal before any roll can
-  still be revised under the same press.
+  second click under it neither reaches the game nor starts a new aim (`s07-review-open`, on the flyer's next turn, so
+  the harness clears no failure of the turn: owner review of candidate 4). A refusal before any roll can still be revised
+  under the same press.
+- **A roll is printed once.** The check rolled for a command goes before its result unless the result already quotes
+  that roll (a failed climb's refusal does), and the pinned roll is not repeated over a message that carries it; a
+  different message that follows still gets the roll above it (`PilotMessageTests`; native `s07-checks-open` counts the
+  rolls in the player's message for a key climb's success and failure, `s07-pad-open` for the controller's Confirm).
 - **End of the flyer's turn** (`TurnController.End`): what staying aloft needs is settled on the next frame, while
   turn-based combat goes on, once per turn, for the flight the turn ended with:
 

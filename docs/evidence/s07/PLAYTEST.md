@@ -49,8 +49,10 @@ pointer, and press it again.
    - On a success A flies there, the turn is charged the shown total, and the order's message follows the roll.
    - On a failure A does not move and nothing is charged. Point at another right angle and hold Ctrl: the label says
      "refused: a failed sharp turn cannot be tried again this turn".
-4. Point back the way A came and hold Ctrl: "180° reversal 10 ft … DC 20". Release, point about 30° off the last flight
-   and hold Ctrl again: "30° bend 5 ft" with no check.
+4. On a fresh turn with no failed sharp turn (after a failed sharp turn the reversal is refused too: it turns through a
+   sharp turn), with enough movement left, fly a short straight order first to set the heading. Point back the way A
+   came and hold Ctrl: "180° reversal 10 ft … DC 20". Release, point about 30° off the last flight and hold Ctrl again:
+   "30° bend 5 ft" with no check.
 5. Point a few squares ahead and push the pointer up to climb as well. A rise up to 45° shows "climb … (half speed)"
    with no check. A steeper rise (a short route and a big climb) shows DC 20.
 6. Click the ground normally (no Ctrl) while A is airborne, several times on a turn A has not moved. A does not move at
@@ -105,8 +107,10 @@ with the Wings icon instead).
 
 7. On a controller (the game's gamepad mode), with A airborne: the readout line is there with flight mode closed; open
    flight mode, plan a climb (D-pad up), wait until the plan shows, confirm (A): the game's natural roll is shown once,
-   with either result (a success climbs; a failure stays and spends nothing). Press D-pad down and A together: the new
-   plan is only shown (nothing changes, nothing is spent); a fresh A carries it out. Then try to move A with the game's
+   with either result (a success climbs; a failure stays and spends nothing). After a failed climb, cancel the climb
+   plan that remains (B), since a refused climb stays planned. Then, at 1.5 m or higher with enough movement left, press
+   D-pad down and A together: the panel previews a lower height and nothing changes or is spent; a fresh A descends
+   once. Then try to move A with the game's
    own destination cursor: A does not move, and the message says the controller can change height and land while
    horizontal flight is ordered with the mouse. Switching to the mouse does not give a failed maneuver a new roll.
 
