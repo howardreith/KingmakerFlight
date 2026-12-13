@@ -88,6 +88,17 @@ namespace KingmakerFlight.Tests
             Near(4f, t.ProgressMetres, 0.0005f, "no progress beyond the active piece's end");
         }
 
+        public static void MovementNotYetConfirmedIsCountedOnceConfirmed()
+        {
+            // The order's own move ran 0.5 m in a frame whose engine movement time had not grown yet: held, then counted.
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);
+            t.Observe(1, 0f, 0f, false);
+            t.Observe(1, 0f, 0.5f, false, true);
+            Near(0f, t.ProgressMetres, 0.0001f, "not counted while unconfirmed");
+            t.Observe(1, 0f, 0.6f, true);
+            Near(0.6f, t.ProgressMetres, 0.0001f, "counted with the next confirmed frame");
+        }
+
         public static void AStopHalfwayKeepsTheHeightReached()
         {
             var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 4f) }, 0.5f, 4.5f);

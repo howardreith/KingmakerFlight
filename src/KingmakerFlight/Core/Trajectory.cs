@@ -70,10 +70,13 @@ namespace KingmakerFlight.Core
         /// clamped to the piece, by no more than the horizontal distance the flyer moved since the previous observation
         /// (the first observation moves nothing), and never decreases. <paramref name="ownMovement"/> false (the flyer's own
         /// move is not what moved it: not started, queued, paused, displaced) records the position and adds nothing.
-        /// Returns the progress added (metres).
+        /// <paramref name="holdAnchor"/> (with <paramref name="ownMovement"/> false): the flyer's own move is running but its
+        /// movement is not confirmed yet in this frame (the engine's movement time has not grown yet); nothing is added and
+        /// the last position is kept, so the distance is counted once it is confirmed. Returns the progress added (metres).
         /// </summary>
-        public float Observe(int pieceEnd, float x, float z, bool ownMovement)
+        public float Observe(int pieceEnd, float x, float z, bool ownMovement, bool holdAnchor = false)
         {
+            if (!ownMovement && holdAnchor && observed) return 0f;
             float moved = observed ? (float)Math.Sqrt((x - lastX) * (x - lastX) + (z - lastZ) * (z - lastZ)) : 0f;
             lastX = x;
             lastZ = z;
