@@ -48,6 +48,9 @@ each case; counts are unit / build-input / runtime self-tests.
 | `7b997d8` | `s08-aim` (controller receipt) | 17:41:39 | 464 / 7 / 85 | not pushed by itself; the next head carries it |
 | `5761275` (documents and the clip only) | `s08-aim` (controller receipt) | 17:48:46 | 464 / 7 / 85 | pushed 17:48:50 |
 | before-clip `248103b` | `s08-before-clip` | 17:57:04 | 449 / 7 / 79 | filmed 17:57:05 to 18:00:00; pushed 18:00:02 |
+| `b626201` (documents only) | `s08-aim` (controller receipt) | 18:03:54 | 464 / 7 / 85 | pushed 18:03:57 |
+| `f3aad14` | `s08-aim` (controller receipt) | 22:45:32 | 467 / 7 / 85 | pushed 22:45:36 |
+| before-clip `fb3661c` | `s08-before-clip` | 22:54:26 | 449 / 7 / 79 | filmed 22:54:26 to 22:57:21; pushed 22:57:23 |
 
 One thing to know about the order: for `bfecad8` and `76dcd2e` the gate before the push ran in the helper branch's
 worktree, on the very commit #23 was then fast-forwarded to. The controller's own receipts on #23's worktree for those two
@@ -70,6 +73,9 @@ Product on this branch: DESKTOP DLL `bb7035ec87f8b8a990b1d6565643746dd38b2bada45
 | `20261213T174856Z` | `5761275` | Flight | 11/11 | The same product and harness (`65d72e91…`); this head adds documents only. |
 | `20261213T175155Z` | `5761275` | Flight + Call of the Wild 1.14.4c-2.1 | 11/11 | The mod observed loaded: active, version `1.14.4c-2.1`, assembly `4ebf8e1e…` equal to the staged one. |
 | `20261213T175705Z` | before-clip `248103b` | Flight (shipped 0.1.3 product, `df72b8ad…`) | 7/11, failed as expected | The comparison again, on the corrected harness (`65d72e91…`, identical to #23's): the four aim checks fail (vertical 29 refused frames, 7 colour changes; the competing search drawn refused on 239 frames), the film and sampling checks pass. |
+| `20261213T224542Z` | `f3aad14` | Flight | 11/11 | After the second DESKTOP review round's corrections (harness `7fca4ea0…`). |
+| `20261213T224843Z` | `f3aad14` | Flight + Call of the Wild 1.14.4c-2.1 | 11/11 | The mod observed loaded, active, with the staged assembly. |
+| `20261213T225426Z` | before-clip `fb3661c` | Flight (shipped 0.1.3 product, `df72b8ad…`) | 7/11, failed as expected | The comparison on the same harness bytes (`7fca4ea0…`): the four aim checks fail (vertical 29 refused frames; competing 239 refused), film and sampling pass. |
 
 Every run: game exit 0, owner state identical before and after, copy Mods empty, loader settings restored, Flight lock and
 reservation released. Runs taken on a later documents-only head of this branch are in the controller's gate receipts for
@@ -99,6 +105,15 @@ that head.
   the game in the foreground and Unity's pointer travelled 0 px, as on DATA;
 - every run records the mods the loader actually loaded, and the verdict requires exactly Flight, its harness and the
   staged mods (this run: `KingmakerFlight`, `KingmakerFlightHarness`, nothing else).
+
+**What the second DESKTOP review round changed** (`f3aad14`), as measured in runs `20261213T224542Z` and `20261213T224843Z`:
+- a neutral frame of the vertical aim counts as the current-height cue only when the sampled aimed height is the flyer's
+  own altitude as well as the ring being at its height, so a stale cue fails; every allowed frame is placed by its aimed
+  height and its ring: 134 allowed frames above the flyer, 76 below, none misplaced, 29 neutral at its own height;
+- the recovery ends on the first frame on which the harness saw the live ring drawn allowed: answered on frame 4229,
+  ring seen allowed on 4230 (the product's own line, kept as a diagnostic, was also on 4230);
+- the pointer record states what was measured: "300 mouse moves were posted to the game window and Unity's pointer did
+  not move (0 px)"; a smaller travel or a movement off the posted path would be named as such and not credited.
 
 **The after clip.** [`aim-vertical-after.gif`](aim-vertical-after.gif) is a reduced copy (360×202, 80 frames, 64 colours,
 no other change) of the clip run `20261213T174145Z` wrote (`clips/s08-aim-vertical.gif`, 80 frames, 1760426 bytes). All 80

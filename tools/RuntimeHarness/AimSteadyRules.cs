@@ -5,9 +5,9 @@ namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
     /// The judgements of the s08-aim-steady scenario that need nothing of the game, as pure rules (offline tests cover
-    /// them): what one frame of a sweep is counted as, what a neutral frame of the vertical aim is, when the recovery after
-    /// an unreachable point was drawn, whether the competing search went through Flight's retry limit, and whether the
-    /// filmed sweep produced its clip.
+    /// them): what one frame of a sweep is counted as, what a neutral or allowed frame of the vertical aim is, when the
+    /// recovery after an unreachable point was seen, whether the competing search went through Flight's retry limit,
+    /// whether the filmed sweep produced its clip, and what the posted mouse moves did to Unity's pointer.
     /// </summary>
     public static class AimSteadyRules
     {
@@ -19,6 +19,21 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>How close the drawn marker must be to the flyer's measured height to be at that height (metres).</summary>
         public const float SameHeightMetres = 0.05f;
+
+        /// <summary>How close the aimed height must be to the flyer's own altitude to be that altitude (metres; aims are whole metres).</summary>
+        public const float SameTargetMetres = 0.01f;
+
+        /// <summary>The allowed frames the vertical aim must show on each side of the flyer's own height.</summary>
+        public const int AllowedFramesEachSide = 10;
+
+        /// <summary>The travel of Unity's pointer, in pixels, below which the posted moves do not count as moving it.</summary>
+        public const float PointerTravelThresholdPixels = 100f;
+
+        /// <summary>The share of the sweep's frames on which Unity's pointer must be on the posted path for the path to count.</summary>
+        public const float PointerFollowedShare = 0.9f;
+
+        /// <summary>How far from the posted height Unity's pointer may be on a frame and still be on the posted path (pixels).</summary>
+        public const float PointerOnPathPixels = 10f;
 
         /// <summary>
         /// What one frame is counted as: "none", "allowed", "neutral" or "refused". A product that reports its drawn state
@@ -34,50 +49,89 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
-        /// What a neutral frame is: "current-height" (the label says so and the drawn marker is at the flyer's measured
-        /// height), "current-height-away" (the label says so but the marker is elsewhere, or a height is unknown), "busy"
-        /// (the agent is busy with other searches) or "other" (the route still being found, or any other reason).
+        /// What a neutral frame is: "current-height" (the label says so, the sampled aimed height is the flyer's own
+        /// altitude, and the drawn ring is at the flyer's measured height), "current-height-away" (the label says so but the
+        /// aimed height or the ring is elsewhere, or a height is unknown: a stale cue), "busy" (the agent is busy with other
+        /// searches) or "other" (the route still being found, or any other reason).
         /// </summary>
-        public static string NeutralKind(string label, float? markerHeight, float? flyerHeight)
+        public static string NeutralKind(string label, float? target, float? ownAltitude, float? markerHeight, float? flyerHeight)
         {
             string text = label ?? "";
             if (text.IndexOf(CurrentHeightWords, StringComparison.Ordinal) >= 0)
-                return markerHeight.HasValue && flyerHeight.HasValue && Math.Abs(markerHeight.Value - flyerHeight.Value) <= SameHeightMetres ? "current-height" : "current-height-away";
+                return Same(target, ownAltitude, SameTargetMetres) && Same(markerHeight, flyerHeight, SameHeightMetres) ? "current-height" : "current-height-away";
             return text.IndexOf(AgentBusyWords, StringComparison.Ordinal) >= 0 ? "busy" : "other";
         }
 
         /// <summary>
-        /// The vertical aim (straight above the flyer, crossing its own height): never drawn refused, drawn allowed above
-        /// and below, and neutral only as the current-height cue at the flyer's measured height (every neutral frame).
+        /// Which side of the flyer an allowed frame shows: "above" or "below" when the sampled aimed height and the drawn
+        /// ring are both on that side of the flyer's own altitude and measured height, otherwise "misplaced" (the ring is
+        /// not where the aim is, or a height is unknown).
         /// </summary>
-        public static bool VerticalHolds(int refusedFrames, int allowedFrames, int neutralFrames, int neutralAtOwnHeight) =>
-            refusedFrames == 0 && allowedFrames > 30 && neutralFrames >= 1 && neutralAtOwnHeight == neutralFrames;
+        public static string AllowedSide(float? target, float? ownAltitude, float? markerHeight, float? flyerHeight)
+        {
+            if (!target.HasValue || !ownAltitude.HasValue || !markerHeight.HasValue || !flyerHeight.HasValue) return "misplaced";
+            if (target.Value > ownAltitude.Value + SameTargetMetres && markerHeight.Value > flyerHeight.Value + SameHeightMetres) return "above";
+            if (target.Value < ownAltitude.Value - SameTargetMetres && markerHeight.Value < flyerHeight.Value - SameHeightMetres) return "below";
+            return "misplaced";
+        }
 
         /// <summary>
-        /// The recovery after an unreachable point, from the product's trace lines ("f{frame} ..."): the frame of the first
-        /// route answer (not "no route") at or after <paramref name="fromFrame"/>, the sweep's own first frame, and the
-        /// frame of the first "drawn allowed" after that answer; null when either is missing. Lines of earlier sweeps are
-        /// not looked at, so an earlier quick answer cannot stand for this one.
+        /// The vertical aim (straight above the flyer, crossing its own height): never drawn refused; drawn allowed on
+        /// enough frames above and enough below the flyer, with the ring on the aimed side on every allowed frame; and
+        /// neutral only as the current-height cue at the flyer's own altitude and height (every neutral frame).
         /// </summary>
-        public static int[] Recovery(IEnumerable<string> trace, int fromFrame)
+        public static bool VerticalHolds(int refusedFrames, int allowedAbove, int allowedBelow, int allowedMisplaced, int neutralFrames, int neutralAtOwnHeight) =>
+            refusedFrames == 0 && allowedAbove >= AllowedFramesEachSide && allowedBelow >= AllowedFramesEachSide && allowedMisplaced == 0
+            && neutralFrames >= 1 && neutralAtOwnHeight == neutralFrames;
+
+        private static bool Same(float? a, float? b, float tolerance) => a.HasValue && b.HasValue && Math.Abs(a.Value - b.Value) <= tolerance;
+
+        /// <summary>
+        /// The recovery after an unreachable point: the frame of the recovery sweep's own route answer (the first answer
+        /// that is not "no route" in its trace lines, at or after <paramref name="fromFrame"/>, the sweep's first frame),
+        /// and the first frame at or after it on which the harness itself observed the live endpoint ring drawn allowed
+        /// (<paramref name="observedAllowedFrames"/>); null when either is missing. The product's own "drawn allowed" line
+        /// comes before the ring is shown and is not the end of the recovery (<see cref="ProductDrawnAllowed"/> keeps it as
+        /// a diagnostic). Lines of earlier sweeps are not looked at.
+        /// </summary>
+        public static int[] Recovery(IEnumerable<string> trace, int fromFrame, IEnumerable<int> observedAllowedFrames)
         {
-            if (trace == null) return null;
-            int answered = -1;
+            int answered = Answered(trace, fromFrame);
+            if (answered < 0 || observedAllowedFrames == null) return null;
+            int seen = -1;
+            foreach (int frame in observedAllowedFrames)
+            {
+                if (frame >= answered && (seen < 0 || frame < seen)) seen = frame;
+            }
+
+            return seen < 0 ? null : new[] { answered, seen };
+        }
+
+        /// <summary>The frame of the product's own first "drawn allowed" line after the sweep's answer, or -1 (diagnostics).</summary>
+        public static int ProductDrawnAllowed(IEnumerable<string> trace, int fromFrame)
+        {
+            int answered = Answered(trace, fromFrame);
+            if (answered < 0) return -1;
             foreach (string line in trace)
             {
                 int frame = FrameOf(line);
-                if (frame < fromFrame) continue;
-                if (answered < 0)
-                {
-                    if (line.IndexOf("route answered", StringComparison.Ordinal) >= 0 && line.IndexOf("no route", StringComparison.Ordinal) < 0) answered = frame;
-                }
-                else if (line.IndexOf("drawn allowed", StringComparison.Ordinal) >= 0)
-                {
-                    return new[] { answered, frame };
-                }
+                if (frame >= answered && line.IndexOf("drawn allowed", StringComparison.Ordinal) >= 0) return frame;
             }
 
-            return null;
+            return -1;
+        }
+
+        // The frame of the first route answer that is not "no route" at or after fromFrame, or -1.
+        private static int Answered(IEnumerable<string> trace, int fromFrame)
+        {
+            if (trace == null) return -1;
+            foreach (string line in trace)
+            {
+                int frame = FrameOf(line);
+                if (frame >= fromFrame && line.IndexOf("route answered", StringComparison.Ordinal) >= 0 && line.IndexOf("no route", StringComparison.Ordinal) < 0) return frame;
+            }
+
+            return -1;
         }
 
         /// <summary>The frame a trace line was written on, or -1.</summary>
@@ -103,5 +157,36 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         public static bool Filmed(int capturedFrames, int steps, int every, long bytes, string failure) =>
             failure == null && bytes > 0 && every > 0 && capturedFrames == (steps + every - 1) / every;
+
+        /// <summary>
+        /// What the mouse moves posted to the game window did to Unity's pointer, from the sweep's own measurements: how far
+        /// Unity's pointer travelled (pixels, lowest to highest) and on how many of the sweep's frames it was on the posted
+        /// path (within <see cref="PointerOnPathPixels"/> of the posted height of that frame or the one before). The game's
+        /// own pointer is exercised only when it travelled at least the threshold and followed the posted path on nearly
+        /// every frame; travel that does not follow the path (an unrelated movement) is not credited. Returns whether it was
+        /// exercised, and the record's wording.
+        /// </summary>
+        public static bool PointerExercised(int movesPosted, float travelPixels, int framesOnPath, int frames, out string outcome)
+        {
+            string travel = travelPixels.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " px";
+            string posted = movesPosted + " mouse moves were posted to the game window";
+            if (movesPosted <= 0) { outcome = "not exercised: no mouse moves were posted"; return false; }
+            if (travelPixels < 0.5f) { outcome = "not exercised: " + posted + " and Unity's pointer did not move (0 px)"; return false; }
+            if (travelPixels < PointerTravelThresholdPixels)
+            {
+                outcome = "not exercised: " + posted + " and Unity's pointer travelled " + travel + ", below the " + PointerTravelThresholdPixels.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " px needed to count";
+                return false;
+            }
+
+            string followed = " and was on the posted path on " + framesOnPath + " of " + frames + " frames";
+            if (frames <= 0 || framesOnPath < PointerFollowedShare * frames)
+            {
+                outcome = "not exercised: " + posted + "; Unity's pointer travelled " + travel + followed + ", so its movement is not the posted sweep's";
+                return false;
+            }
+
+            outcome = "exercised: " + posted + "; Unity's pointer travelled " + travel + followed;
+            return true;
+        }
     }
 }
