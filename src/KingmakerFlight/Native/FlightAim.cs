@@ -2051,8 +2051,11 @@ namespace KingmakerFlight.Native
         {
             Trajectory glide = pending.Glide;
             if (glide == null || pending.Unit == null) return null;
-            bool own = sameFlight && pending.Move != null && !pending.Move.IsFinished && pending.Move.IsStarted
-                && pending.Unit.Commands.Raw.Where(c => c != null && !c.IsFinished).All(c => ReferenceEquals(c, pending.Move));
+            // The order's own move is still running for it: not finished, and nothing else asked of the character (a newer
+            // command, Stop or an interruption cancels the order through the command hooks before this frame's progress).
+            // Native run 20261213T054303Z: the move's IsStarted and an otherwise empty command list did not hold while it
+            // flew, and no progress was ever counted.
+            bool own = sameFlight && pending.Cancelled == null && pending.Move != null && !pending.Move.IsFinished;
             Vector3 at = pending.Unit.Position;
             glide.Observe(pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1), at.x, at.z, own);
             return WriteGlide(pending, glide.Altitude);
