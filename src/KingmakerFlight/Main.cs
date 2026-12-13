@@ -42,6 +42,8 @@ namespace KingmakerFlight
             Log("Wings action: " + WingsActionBar.Status + ".");
             FlightAim.Install(modEntry.Info.Id);
             Log("Flight aim: " + FlightAim.Status + ".");
+            TurnLifecycle.Install(modEntry.Info.Id);
+            Log("Turn lifecycle: " + TurnLifecycle.Status + ".");
             modEntry.OnToggle = OnToggle;
             modEntry.OnUnload = OnUnload;
             modEntry.OnGUI = OnGUI;
@@ -115,7 +117,9 @@ namespace KingmakerFlight
                     Log((wingsRemoved ? "Wings action " : "Unload refused: Wings action ") + WingsActionBar.Status + ".");
                     bool aimRemoved = FlightAim.Remove();
                     Log((aimRemoved ? "Flight aim " : "Unload refused: Flight aim ") + FlightAim.Status + ".");
-                    return removed && guardRemoved && hazardRemoved && wingsRemoved && aimRemoved;
+                    bool turnsRemoved = TurnLifecycle.Remove();
+                    Log((turnsRemoved ? "Turn lifecycle " : "Unload refused: turn lifecycle ") + TurnLifecycle.Status + ".");
+                    return removed && guardRemoved && hazardRemoved && wingsRemoved && aimRemoved && turnsRemoved;
                 });
             return done;
         }
