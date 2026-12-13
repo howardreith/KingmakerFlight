@@ -209,6 +209,10 @@ namespace KingmakerFlight.Native
                 if (press != null && press.PressedOnWings)
                 {
                     press.Ability = wings.ActivatableAbility;
+                    // A combined order's height would go on changing while the button is held, and the release would never
+                    // match the press (Sprint 08): pressing the Wings action is the newer instruction about height, so the
+                    // order's height following ends here, before the press is recorded.
+                    FlightAim.HeightInstructed(wings.Unit);
                     press.Shown = Snapshot(wings.Unit, wings.ActivatableAbility);
                 }
             }
@@ -446,6 +450,8 @@ namespace KingmakerFlight.Native
             {
                 HeldChangeRefusals++;
                 ClicksHandled++;
+                // Refused, it is still a height command given: a combined order's height following ends (Sprint 08).
+                FlightAim.HeightInstructed(unit);
                 string changed = unit.CharacterName + ": " + WingsAction.HeldChanged + ".";
                 FlightInput.ShowMessage(changed);
                 LastClick = unit.CharacterName + "|HeldActionChanged|" + changed;

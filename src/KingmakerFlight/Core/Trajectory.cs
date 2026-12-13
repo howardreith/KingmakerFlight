@@ -77,13 +77,16 @@ namespace KingmakerFlight.Core
         public float Observe(int pieceEnd, float x, float z, bool ownMovement, bool holdAnchor = false)
         {
             if (!ownMovement && holdAnchor && observed) return 0f;
-            float moved = observed ? (float)Math.Sqrt((x - lastX) * (x - lastX) + (z - lastZ) * (z - lastZ)) : 0f;
+            float dx = observed ? x - lastX : 0f, dz = observed ? z - lastZ : 0f;
             lastX = x;
             lastZ = z;
             observed = true;
             if (!ownMovement || points.Length < 2 || pieceEnd < 1 || pieceEnd >= points.Length) return 0f;
             RoutePoint a = points[pieceEnd - 1], b = points[pieceEnd];
             float length = Horizontal(a, b);
+            // Only the movement along the active piece counts (independent review: sideways or backward motion after an
+            // excluded displacement earns nothing).
+            float moved = length > 1e-5f ? Math.Max(0f, (dx * (b.X - a.X) + dz * (b.Z - a.Z)) / length) : 0f;
             float along = cumulative[pieceEnd - 1];
             if (length > 1e-5f)
             {

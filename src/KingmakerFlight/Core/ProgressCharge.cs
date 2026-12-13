@@ -50,6 +50,12 @@ namespace KingmakerFlight.Core
             WalkedMetres += seconds * speedMetresPerSecond;
         }
 
+        /// <summary>The unit's speed as it is now: a change from the approval's ends the reconciling (also between walk ticks).</summary>
+        public void NoteSpeed(float speedMetresPerSecond)
+        {
+            if (SpeedAtApproval > 0f && speedMetresPerSecond > 0f && Math.Abs(speedMetresPerSecond - SpeedAtApproval) > OrderReservation.SameSpeedFraction * SpeedAtApproval) SpeedChanged = true;
+        }
+
         /// <summary>
         /// The extra due now for the order's progress fraction <paramref name="fraction"/> (0 to 1): what brings the walk
         /// and Flight's charges up to base × p, within the extra still to charge. With the speed changed, extra × p less

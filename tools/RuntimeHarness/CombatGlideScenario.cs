@@ -145,10 +145,15 @@ namespace KingmakerFlight.RuntimeHarness
             for (float w = 0f; w < 10f && (CurrentTurn == null || CurrentTurn == turn || CurrentTurn.Unit == a); w += 0.1f) yield return Seconds(0.1f);
             next = CurrentTurn;
             var nextActor = new JObject { ["found"] = next != null && next.Unit != a, ["name"] = next?.Unit?.CharacterName };
-            if (next != null && next.Unit != null && next.Unit != a) nextActor["remainingMetres"] = next.GetRemainingTime() * next.Unit.CurrentSpeedMps;
+            if (next != null && next.Unit != null && next.Unit != a)
+            {
+                nextActor["remainingMetres"] = next.GetRemainingTime() * next.Unit.CurrentSpeedMps;
+                nextActor["remainingSeconds"] = next.GetRemainingTime();
+            }
             record["nextActor"] = nextActor;
             Check("combat glide next actor: the next actor's turn starts with its own full movement, untouched by A's flights (" + (pilot ? "pilot on" : "pilot off") + ")",
-                (bool)nextActor["found"] && (float?)nextActor["remainingMetres"] > 5f, nextActor);
+                // A fresh turn holds its full 12 s of movement (a move action and the standard action used as a move).
+                (bool)nextActor["found"] && (float?)nextActor["remainingSeconds"] >= 11.9f, nextActor);
         }
 
         // Test positioning on A's turn: back at the home point at the given height, with a comfortable budget.

@@ -99,6 +99,16 @@ namespace KingmakerFlight.Tests
             Near(0.6f, t.ProgressMetres, 0.0001f, "counted with the next confirmed frame");
         }
 
+        public static void SidewaysMotionAfterADisplacementEarnsNothing()
+        {
+            // Shoved 2 m forward (not its own movement), then its own move drifts 0.5 m sideways: nothing is earned.
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);
+            t.Observe(1, 0f, 0f, false);
+            t.Observe(1, 0f, 2f, false);
+            t.Observe(1, 0.5f, 2f, true);
+            Near(0f, t.ProgressMetres, 0.0001f, "sideways is not along the route");
+        }
+
         public static void AStopHalfwayKeepsTheHeightReached()
         {
             var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 4f) }, 0.5f, 4.5f);

@@ -230,6 +230,17 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     forced = true;
                     order["forcedAtMetres"] = (a.Position - startedFrom).To2D().magnitude;
+                    // Beyond what the order can still absorb (independent review): the extra not yet charged at this point,
+                    // read from the order's own account, and 5 cm more.
+                    if ((bool?)order["beyondTheBound"] == true)
+                    {
+                        string state = product.AimGlideChargeState ?? "";
+                        float extra = Field(state, "extra="), charged = Field(state, "charged=");
+                        order["chargedAtForce"] = charged;
+                        if (!float.IsNaN(extra) && !float.IsNaN(charged)) overRoute = Math.Max(0f, extra - charged) + 0.05f;
+                        order["forcedOverRouteMetres"] = overRoute;
+                    }
+
                     order["forcedSets"] = WalkOverrun(a, turn, overRoute.Value) ? 1 : 0;
                 }
             }

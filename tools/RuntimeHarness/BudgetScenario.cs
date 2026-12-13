@@ -160,7 +160,8 @@ namespace KingmakerFlight.RuntimeHarness
             Check("budget unrelated and speed: at 30 ft on one piece, a 0.2 m debit by something else during the walk is never forgiven (charged beyond the total) and a speed change during the walk ends the reconciling; both arrive (" + mode + ")",
                 shape(debit, 30, false) && (int?)debit["committed"] == 1 && (bool?)debit["atPoint"] == true
                     && ((string)debit["settlement"] ?? "").Contains("outcome=") && (float)debit["spentMetres"] > (float)debit["displayedTotalMetres"] + 0.1f
-                    && shape(speed, 30, false) && (int?)speed["committed"] == 1 && ((string)speed["settlement"] ?? "").Contains("outcome=the speed changed"), new JArray(debit, speed));
+                    && shape(speed, 30, false) && (int?)speed["committed"] == 1 && (bool?)speed["atPoint"] == true && (bool?)speed["atHeight"] == true
+                    && ((string)speed["settlement"] ?? "").Contains("outcome=the speed changed"), new JArray(debit, speed));
         }
 
         /// <summary>
