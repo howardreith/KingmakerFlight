@@ -255,7 +255,8 @@ namespace KingmakerFlight.RuntimeHarness
             c["spentMetres"] = (before - LiveRemainingSeconds(a, turn)) * speed;
             c["movedMetres"] = (a.Position - start).To2D().magnitude;
             c["settlement"] = product.Settlements > settlements ? product.LastSettlement : null;
-            c["residualMetres"] = c["settlement"].Type == JTokenType.Null ? 0f : Field((string)c["settlement"], "residual=");
+            // A null string is a string-typed JValue in this Newtonsoft version (review round 2): test the text itself.
+            c["residualMetres"] = string.IsNullOrEmpty((string)c["settlement"]) ? 0f : Field((string)c["settlement"], "residual=");
             c["lastOrder"] = product.AimLastOrder;
             JObject arrival = Arrival(a, point, target);
             c["atPoint"] = arrival["atPoint"];

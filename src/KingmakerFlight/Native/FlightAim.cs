@@ -1413,6 +1413,10 @@ namespace KingmakerFlight.Native
             /// <summary>The turn's movement left (seconds) and the speed when the order was approved: what the turn was actually charged.</summary>
             public float GlideRemainingAtApproval, GlideSpeedAtApproval;
 
+            /// <summary>The turn's movement left at the last walk observation (seconds), and Flight's own charges since (metres).</summary>
+            public float? GlideRemainingLast;
+            public float GlideOwnSpentSince;
+
             /// <summary>The progress fraction last charged for, and whether the account was published.</summary>
             public float GlideFractionAtEnd;
             public bool GlideSettled;
@@ -1504,6 +1508,7 @@ namespace KingmakerFlight.Native
                 if (!(speed > 0f) || left + AimApproval.CostRounding < bend.FeeMetres)
                     return "not enough movement left for the turn (" + FlightPanelText.Feet(bend.FeeMetres) + " needed, " + FlightPanelText.Feet(left) + " left)";
                 budget.Spend(id, bend.FeeMetres / speed);
+                pending.GlideOwnSpentSince += bend.FeeMetres;
                 // Flight's own charge, not the walk's: it is no walk tick (TimeMoved does not grow), so a continuous order's
                 // extra is never reduced by it (ProgressCharge).
                 pending.BendsCharged++;
@@ -1644,6 +1649,7 @@ namespace KingmakerFlight.Native
                     {
                         flight.Charge = new ProgressCharge(quote.CostMetres - (quote.Pilot?.TurnFeeMetres ?? 0f), quote.RouteMetres, quotedSpeed);
                         flight.GlideTimeMoved = (Game.Instance?.TurnBasedCombatController?.CurrentTurn)?.TimeMoved;
+                        flight.GlideRemainingLast = (Game.Instance?.TurnBasedCombatController?.CurrentTurn)?.GetRemainingTime();
                         flight.GlideRemainingAtApproval = quotedRemainingSeconds;
                         flight.GlideSpeedAtApproval = quotedSpeed;
                     }
@@ -2078,7 +2084,9 @@ namespace KingmakerFlight.Native
                 // Credited only while the order's own move is actually moving the flyer (review round 2: a queued move is not
                 // walking, and another action's movement time must not count); the last ticks after it stops are taken at
                 // the arrival or the order's end.
-                bool engineMoved = ObserveGlideWalk(pending, running && agentMoving);
+                // (Native run 20261213T092145Z: requiring the agent to be moving lost the walk's first ticks as it set off, and
+                // the extra was charged against too short a walk; the move's own running state counts as well.)
+                bool engineMoved = ObserveGlideWalk(pending, running && (agentMoving || pending.Move.IsRunning));
                 if (own && !engineMoved)
                 {
                     own = false;
@@ -2098,10 +2106,22 @@ namespace KingmakerFlight.Native
             ProgressCharge charge = pending.Charge ?? pending.SettledCharge;
             var turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
             if (charge == null || turn == null || !ReferenceEquals(turn, pending.Turn) || turn.Unit != pending.Unit) return false;
-            float moved = turn.TimeMoved;
+            float moved = turn.TimeMoved, remaining = turn.GetRemainingTime();
+            float speed = new TurnBudget().SpeedMetresPerSecond(pending.Unit.UniqueId);
             bool grew = pending.GlideTimeMoved.HasValue && moved > pending.GlideTimeMoved.Value + 1e-6f;
-            if (grew && credit) charge.ObserveWalk(moved - pending.GlideTimeMoved.Value, new TurnBudget().SpeedMetresPerSecond(pending.Unit.UniqueId));
+            if (grew && credit && speed > 0f)
+            {
+                // The walk's own tick, never more than what the turn actually lost meanwhile apart from Flight's own charges
+                // (native run 20261213T092145Z: at an exhausted budget the engine's movement time counted on while the turn
+                // could lose no more; and an unrelated debit in the same frame is never taken for the walk).
+                float tick = (moved - pending.GlideTimeMoved.Value) * speed;
+                float drain = pending.GlideRemainingLast.HasValue ? (pending.GlideRemainingLast.Value - remaining) * speed - pending.GlideOwnSpentSince : tick;
+                charge.ObserveWalk(Math.Max(0f, Math.Min(tick, drain)) / speed, speed);
+            }
+
             pending.GlideTimeMoved = moved;
+            pending.GlideRemainingLast = remaining;
+            pending.GlideOwnSpentSince = 0f;
             return grew && credit;
         }
 
@@ -2129,6 +2149,7 @@ namespace KingmakerFlight.Native
                     float paid = Math.Min(owed, left);
                     budget.Spend(id, paid / speed);
                     charge.Charged(paid);
+                    pending.GlideOwnSpentSince += paid;
                     GlideChargedMetres += paid;
                 }
             }
@@ -2201,6 +2222,7 @@ namespace KingmakerFlight.Native
                 float paid = Math.Min(due, left);
                 budget.Spend(id, paid / speed);
                 charge.Charged(paid);
+                pending.GlideOwnSpentSince += paid;
                 GlideChargedMetres += paid;
             }
 
