@@ -686,6 +686,13 @@ namespace KingmakerFlight.Native
                 if (!input.ModifierHeld) { Clear(null); return; }
                 if (input.CancelPressed) { admitted = false; Clear("flight order cancelled"); return; }
                 if (!PointerModeDefault()) { admitted = false; Clear("flight order cancelled: ability targeting started"); return; }
+                // A route left unknown because the agent was busy is asked again, a few frames later, while the aim is shaped.
+                if (!aim.VerticalOnly && !aim.Waiting && aim.RouteProblem == AimRoute.AgentBusy && Time.frameCount - aim.RequestedFrame >= AgentBusyRetryFrames)
+                {
+                    RoutesAskedAgain++;
+                    RequestNewRoute();
+                }
+
                 ServeRouteSearch();
             }
 
@@ -848,6 +855,9 @@ namespace KingmakerFlight.Native
         // not one frame later. A Ctrl that is down again after being released since the click is another press: it
         // does not bring the old aim back (fourth owner review of Sprint 06: refused while a new press was down, the old
         // preview took the pointer again and a further click could approve the old destination).
+        /// <summary>Frames between asking again for a route left unknown because the character's agent was busy.</summary>
+        private const int AgentBusyRetryFrames = 10;
+
         private static void ReleaseUnlessHeld(AimInput input)
         {
             if (aim != null && (!input.ModifierHeld || aim.CtrlReleasedSinceClick)) Clear(null);
@@ -1000,11 +1010,15 @@ namespace KingmakerFlight.Native
             // handed back to the pathfinder's pool.
             if (superseded)
             {
-                LastRouteDelivery = "taken over by another search on the character's agent " + (state.RouteAskedAgain + 1) + " times; no route from it";
+                // Not an answer about the destination: the agent was busy with other searches (Sprint 08, measured: a
+                // search taken over five times in a row was shown as a red "no route"). The route is unknown, drawn with
+                // the neutral cue, and asked again while the aim is shaped (Poll).
+                LastRouteDelivery = "taken over by another search on the character's agent " + (state.RouteAskedAgain + 1) + " times; unknown, to be asked again";
                 state.Waiting = false;
                 state.Pending = null;
-                state.RouteProblem = AimRoute.NoRoute;
+                state.RouteProblem = AimRoute.AgentBusy;
                 LastTerminalCheck = "taken over on the agent";
+                AimTraceNote(state, "route #" + state.RouteRequest + " taken over on the agent: unknown");
                 return;
             }
 
