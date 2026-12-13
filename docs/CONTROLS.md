@@ -74,6 +74,13 @@ With a flying character selected:
    being carried out. The label stays on screen even when its endpoint
    is above the view.
 
+   While nothing has decided the plan yet, the marker and label take a quiet pale colour instead of green or red: just
+   after Ctrl goes down while the route is still being found ("finding the route..."), while it is found again after the
+   character has drifted, and when you point at the character's own spot at its own height ("the current height: move
+   the mouse up or down"). Changing only the height keeps the route that was found: the cost, risk and turn's end are
+   worked out again, but the route is not searched again, so sweeping the height up and down stays green. A click on the
+   pale cue does nothing.
+
    The route is the game's own answer for that character. The game answers one route question at a time for each
    character, and in turn-based combat it asks one of its own for the acting character whenever the pointer has moved
    (to predict what a click would do). When that pushes Flight's question aside, Flight asks again, up to four times,

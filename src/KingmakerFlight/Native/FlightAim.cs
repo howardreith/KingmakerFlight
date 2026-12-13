@@ -476,7 +476,7 @@ namespace KingmakerFlight.Native
             public bool VerticalOnly;
             public List<Vector3> Route;
             public float RouteMetres;
-            public string RouteProblem = "finding the route...";
+            public string RouteProblem = AimRoute.Pending;
             public Vector3 RouteFrom;
             public Path Pending;
             public int RouteRequest;
@@ -778,6 +778,7 @@ namespace KingmakerFlight.Native
                 // painted only after the click; if it differs (the flyer or the pointer moved in this very frame), the
                 // order is the new one and is not carried out on a click that never saw it (Commit).
                 aim.Approval = AimApproval.Of(wasShown ? onScreen : aim.Quote);
+                AimTraceNote(aim, "click on " + AimPlan.Shown(wasShown ? onScreen : aim.Quote).ToString().ToLowerInvariant() + (wasShown ? "" : " (not yet on screen)"));
                 // A risk the player has not seen yet (the route came back within this very frame) approves nothing: the
                 // click needs to be made again on the label that shows it (owner review of candidate 2).
                 if (!wasShown && aim.Quote.Pilot?.CheckDc != null && aim.Approval.HasValue && aim.Approval.Value.ShownRefusal == null)
@@ -874,6 +875,9 @@ namespace KingmakerFlight.Native
                 Mode = FlightInput.CurrentCombatMode(),
             };
             aim.VerticalOnly = (snapped - anchor).To2D().magnitude <= AimPlan.VerticalOnlyRadius;
+            lastShown = null;
+            lastShownReason = null;
+            AimTraceNote(aim, "aim started at " + (snapped - anchor).To2D().magnitude.ToString("0.00") + " m" + (aim.VerticalOnly ? " (straight up or down)" : "") + " from " + height.ToString("0.0") + " m");
             if (aim.VerticalOnly)
             {
                 aim.Ground = anchor;
@@ -893,7 +897,8 @@ namespace KingmakerFlight.Native
             AimState state = aim;
             state.RouteFrom = state.Unit.Position;
             state.Route = null;
-            state.RouteProblem = "finding the route...";
+            state.RouteProblem = AimRoute.Pending;
+            AimTraceNote(state, "route asked #" + (state.RouteRequest + 1));
             UnitMovementAgent agent = state.Unit.View?.AgentASP;
             if (agent == null)
             {
@@ -1045,6 +1050,7 @@ namespace KingmakerFlight.Native
             {
                 LastTerminalCheck = complete ? "region differs" : "search not complete";
                 state.RouteProblem = AimRoute.NoRoute;
+                AimTraceNote(state, "route answered #" + state.RouteRequest + ": no route (" + LastTerminalCheck + ")");
                 return;
             }
 
@@ -1081,6 +1087,7 @@ namespace KingmakerFlight.Native
             if (problem != null)
             {
                 state.RouteProblem = problem;
+                AimTraceNote(state, "route answered #" + state.RouteRequest + ": " + problem);
                 return;
             }
 
@@ -1092,6 +1099,7 @@ namespace KingmakerFlight.Native
             state.FoundRoute[0] = path.vectorPath[0];
             state.RouteMetres = Length(state.Route);
             state.RouteProblem = null;
+            AimTraceNote(state, "route answered #" + state.RouteRequest + ": " + state.RouteMetres.ToString("0.00") + " m, " + state.Route.Count + " points");
         }
 
         /// <summary>How the last finished search was judged against the destination's own node (diagnostics).</summary>
@@ -1258,8 +1266,15 @@ namespace KingmakerFlight.Native
             if (legs.TryGetValue(unit.UniqueId, out PendingLeg pending) && !pending.HeightInstructed)
             {
                 pending.HeightInstructed = true;
-                bool changeToCome = pending.Sequence == "MoveThenClimb" || pending.Sequence == "MoveThenDescend";
+                bool changeToCome = pending.Sequence == "MoveThenClimb" || pending.Sequence == "MoveThenDescend" || pending.Glide != null;
                 if (changeToCome) HeightSupersessions++;
+                // A combined order's height stops following the flight where it is: the newer command is the instruction
+                // about height, and the move goes on as level travel (Sprint 08).
+                if (pending.Glide != null)
+                {
+                    GlidesSuperseded++;
+                    pending.Glide = null;
+                }
             }
 
             if (orderMarker != null && ReferenceEquals(orderMarker.Unit, unit)) ClearOrderMarker("a newer height command");
@@ -1331,20 +1346,24 @@ namespace KingmakerFlight.Native
             return null;
         }
 
-        // A leg carried out after the first: the move after a climb (on a later frame, once the climb has settled), or the
-        // descent after a move. Bound to the flight and the turn it was ordered on.
+        // An order still being carried out: its native move (segment by segment) and what follows it, the height change on
+        // arrival, or the height following the flight itself (Diagonal). Bound to the flight and the turn it was ordered on.
         private sealed class PendingLeg
         {
             public UnitEntityData Unit;
-            public bool IsMove;
             public UnitMoveTo Move;
+
+            /// <summary>A combined order's height along its route (Sprint 08), or null: none, or a newer height command ended it.</summary>
+            public Trajectory Glide;
+
+            /// <summary>The largest difference between the trajectory's altitude and the owned altitude seen, and the arrival's correction.</summary>
+            public float GlideWorstError;
+            public float? GlideFinalCorrection;
             public List<Vector3> Route;
             public Vector3 Destination;
             public float Target;
             public long FlightSerial;
             public object Turn;
-            public int NotBeforeFrame;
-            public float NotBeforeTime;
             public int StillFrames;
             public Vector3 WatchFrom;
             public float WatchUntil;
@@ -1581,22 +1600,23 @@ namespace KingmakerFlight.Native
                 case AimSequence.VerticalOnly:
                     outcome = FlightInput.Describe(OwnExecuteTo(unit, target, from));
                     break;
-                case AimSequence.ClimbThenMove:
+                case AimSequence.Diagonal:
                 {
-                    ControlResult climb = OwnExecuteTo(unit, target, from);
-                    outcome = FlightInput.Describe(climb);
-                    if (climb.Accepted)
-                    {
-                        // In turn-based combat a move ordered in the climb's own frame does not run (run 20261208T235854Z):
-                        // it is ordered once the climb has settled.
-                        PendingLeg move = NewLeg(unit, true, route, destination, target);
-                        move.Sequence = "ClimbThenMove";
-                        move.NotBeforeFrame = Time.frameCount + 2;
-                        move.NotBeforeTime = Time.realtimeSinceStartup + 0.6f;
-                        legs[unit.UniqueId] = move;
-                        outcome += " Then moving.";
-                    }
-
+                    // One continuous flight (Sprint 08): the native move along the approved route, the height following the
+                    // progress along it (Trajectory). Out of combat it costs nothing; in turn-based combat this build keeps
+                    // the move-then-change legs below.
+                    PendingLeg flight = NewLeg(unit, false, route, destination, target);
+                    flight.Pilot = quote.Pilot;
+                    flight.WatchFrom = unit.Position;
+                    flight.WatchUntil = Time.realtimeSinceStartup + 0.3f;
+                    flight.Sequence = "Diagonal";
+                    flight.Segmented = route != null && route.Count >= 2;
+                    flight.Glide = new Trajectory(Points(route ?? new List<Vector3> { unit.Position, destination }), from.Value, target);
+                    flight.Glide.Observe(1, unit.Position.x, unit.Position.z, false);
+                    LastCommittedRoute = route?.ToArray();
+                    legs[unit.UniqueId] = flight;
+                    flight.Move = IssueMove(flight);
+                    outcome = (target > from.Value ? "climbing" : "descending") + " to " + target.ToString("0.0") + " m on the way.";
                     break;
                 }
 
@@ -1665,12 +1685,12 @@ namespace KingmakerFlight.Native
                 ShowOrderMarker(unit, destination, target, legs.ContainsKey(unit.UniqueId));
         }
 
-        private static PendingLeg NewLeg(UnitEntityData unit, bool isMove, List<Vector3> route, Vector3 destination, float target)
+        private static PendingLeg NewLeg(UnitEntityData unit, bool unused, List<Vector3> route, Vector3 destination, float target)
         {
             RememberCommands(unit); // the order belongs to the command list the character has now (see ownCommands)
             return new PendingLeg
             {
-                Unit = unit, IsMove = isMove, Route = route, Destination = destination, Target = target,
+                Unit = unit, Route = route, Destination = destination, Target = target,
                 FlightSerial = FlightApi.FlightSerialOf(unit), Turn = CurrentTurn(), Mode = FlightInput.CurrentCombatMode(),
                 HeightAtOrder = FlightApi.OwnedAltitude(unit), StartFrom = unit.Position,
                 StartTimeMoved = (Game.Instance?.TurnBasedCombatController?.CurrentTurn)?.TimeMoved ?? 0f,
@@ -1781,8 +1801,8 @@ namespace KingmakerFlight.Native
 
         // What of the order is left undone when it ends early.
         private static string Rest(PendingLeg pending) =>
-            pending.IsMove ? "the move was not made (the climb stands)"
-            : pending.Sequence == "MoveOnly" || pending.Sequence == "ClimbThenMove" ? "the rest of the move was not made"
+            pending.Sequence == "Diagonal" ? "the rest of the flight was not made (the height reached stands)"
+            : pending.Sequence == "MoveOnly" ? "the rest of the move was not made"
             : "the " + (pending.Sequence == "MoveThenClimb" ? "climb" : "descent") + " was not made";
 
         /// <summary>One frame of a later leg: false when the order is over (carried out, ended early or abandoned).</summary>
@@ -1811,63 +1831,19 @@ namespace KingmakerFlight.Native
 
             bool sameFlight = pending.Unit != null && !pending.Unit.Destroyed && FlightApi.IsHeldAirborne(pending.Unit)
                 && FlightApi.FlightSerialOf(pending.Unit) == pending.FlightSerial && ReferenceEquals(CurrentTurn(), pending.Turn);
-            if (pending.IsMove && FlightInput.CurrentCombatMode() != pending.Mode)
+            // A combined order's height follows the flight's own progress, every frame it is carried out (Sprint 08).
+            string glideEnded = FollowGlide(pending, sameFlight);
+            if (glideEnded != null)
             {
-                // The combat mode changed since the order: nothing more is dispatched (the climb already made stands).
                 if (pending.Move != null && !pending.Move.IsFinished) pending.Move.Interrupt(false);
-                Report(pending.Unit, pending.Sequence, "the combat mode changed; the move was not made.");
+                Report(pending.Unit, pending.Sequence, glideEnded + "; " + Rest(pending) + ".");
                 return false;
-            }
-
-            if (pending.IsMove)
-            {
-                // Ordered once the climb has settled (two frames and 0.6 s of real time, the placement complete).
-                bool settled = Time.frameCount >= pending.NotBeforeFrame && Time.realtimeSinceStartup >= pending.NotBeforeTime
-                    && !(FlightApi.PlacementPending(pending.Unit));
-                if (!settled && sameFlight) return true;
-                if (!sameFlight)
-                {
-                    Report(pending.Unit, pending.Sequence, "the flight or the turn changed after the climb; the move was not made.");
-                    return false;
-                }
-
-                // Never over another order: a command of the character's that is not finished is newer than this move.
-                if (pending.Unit.Commands.Raw.Any(c => c != null && !c.IsFinished))
-                {
-                    Report(pending.Unit, pending.Sequence, "the order was replaced by a newer order; the move was not made (the climb stands).");
-                    return false;
-                }
-
-                // Checked again before the move: it starts where the route starts, and in turn-based combat the movement left
-                // still covers the route (else only the climb, already charged, is kept).
-                var budget = new TurnBudget();
-                string id = pending.Unit.UniqueId;
-                float remaining = budget.IsActing(id) ? Math.Max(0f, budget.RemainingSeconds(id)) * budget.SpeedMetresPerSecond(id) : float.MaxValue;
-                bool atStart = pending.Route == null || pending.Route.Count == 0 || (pending.Unit.Position - pending.Route[0]).To2D().magnitude <= 0.3f;
-                float metres = pending.Route == null ? 0f : Length(pending.Route);
-                if (!atStart || (FlightInput.CurrentCombatMode() == CombatMode.TurnBased && remaining < metres))
-                {
-                    Report(pending.Unit, pending.Sequence, "the move was not made after the climb (" + (!atStart ? "the character is no longer at the route's start" : "not enough movement left") + ").");
-                    return false;
-                }
-
-                // The move itself, from here on tracked like any other: the route's segments, one after another (the height
-                // "change" on arrival is the height already reached).
-                pending.IsMove = false;
-                pending.Segmented = pending.Route != null && pending.Route.Count >= 2;
-                pending.StillFrames = 0;
-                pending.WatchFrom = pending.Unit.Position;
-                pending.WatchUntil = Time.realtimeSinceStartup + 0.3f;
-                LastCommittedRoute = pending.Route?.ToArray();
-                pending.Move = IssueMove(pending);
-                LastOrder = pending.Unit.CharacterName + "|ClimbThenMove|moving.";
-                return true;
             }
 
             // The charges at the route's start (a turn against the incoming heading, an earlier bend settled) are made once
             // the flyer has actually started moving: a move that stays queued, is rejected or is cancelled before it begins
             // costs nothing (follow-up review). Not enough movement left for them ends the order where the flyer stands.
-            if (!pending.IsMove && pending.Pilot != null && !pending.StartCharged && pending.Unit != null && OwnMovementSinceStart(pending)
+            if (pending.Pilot != null && !pending.StartCharged && pending.Unit != null && OwnMovementSinceStart(pending)
                 && ((pending.Unit.Position - pending.StartFrom).To2D().magnitude >= 0.05f || pending.SegmentIndex > 1))
             {
                 pending.StartCharged = true;
@@ -1967,6 +1943,18 @@ namespace KingmakerFlight.Native
                     return false;
                 }
 
+                // The piece is flown: the trajectory's progress is brought to its end (within the arrival radius).
+                if (pending.Glide != null)
+                {
+                    pending.Glide.CompletePiece(pending.SegmentIndex, Trajectory.ArrivalRadiusMetres);
+                    string glideRefusal = WriteGlide(pending, pending.Glide.Altitude);
+                    if (glideRefusal != null)
+                    {
+                        Report(pending.Unit, pending.Sequence, glideRefusal + "; " + Rest(pending) + ".");
+                        return false;
+                    }
+                }
+
                 pending.ModeWaits = 0;
                 pending.SegmentIndex++;
                 pending.Started = false;
@@ -2009,8 +1997,10 @@ namespace KingmakerFlight.Native
                 return false;
             }
 
+            if (pending.Sequence == "Diagonal") return ArriveGlide(pending, off);
+
             float? at = FlightApi.OwnedAltitude(pending.Unit);
-            if (pending.Sequence == "MoveOnly" || pending.Sequence == "ClimbThenMove" || (at.HasValue && Math.Abs(at.Value - pending.Target) < 0.001f))
+            if (pending.Sequence == "MoveOnly" || (at.HasValue && Math.Abs(at.Value - pending.Target) < 0.001f))
             {
                 if (pending.HeightInstructed)
                 {
@@ -2044,6 +2034,96 @@ namespace KingmakerFlight.Native
             Report(pending.Unit, pending.Sequence, FlightInput.Describe(result));
             return false;
         }
+
+        /// <summary>Combined orders whose height following was ended by a newer height command, since load.</summary>
+        public static int GlidesSuperseded { get; private set; }
+
+        /// <summary>The last combined order's trajectory state (diagnostics): progress, fraction, altitudes, worst error, correction.</summary>
+        public static string GlideState { get; private set; }
+
+        // One frame of a combined order's height (Sprint 08): the progress the flyer's own move made since the last frame,
+        // then the altitude for it. Only the order's own move, running and unfinished, on the same flight and turn, makes
+        // progress; anything else (a pause, a queued or blocked command, a displacement) only records where the flyer is.
+        // Returns why the order ends (the altitude could not be written), or null.
+        private static string FollowGlide(PendingLeg pending, bool sameFlight)
+        {
+            Trajectory glide = pending.Glide;
+            if (glide == null || pending.Unit == null) return null;
+            bool own = sameFlight && pending.Move != null && !pending.Move.IsFinished && pending.Move.IsStarted
+                && pending.Unit.Commands.Raw.Where(c => c != null && !c.IsFinished).All(c => ReferenceEquals(c, pending.Move));
+            Vector3 at = pending.Unit.Position;
+            glide.Observe(pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1), at.x, at.z, own);
+            return WriteGlide(pending, glide.Altitude);
+        }
+
+        // Writes the trajectory's altitude when it differs from the owned one by a millimetre or more.
+        private static string WriteGlide(PendingLeg pending, float altitude)
+        {
+            float? owned = FlightApi.OwnedAltitude(pending.Unit);
+            if (!owned.HasValue) return "the character is no longer airborne";
+            Trajectory glide = pending.Glide;
+            if (glide != null)
+            {
+                pending.GlideWorstError = Math.Max(pending.GlideWorstError, Math.Abs(owned.Value - glide.Altitude));
+                GlideState = "s=" + glide.ProgressMetres.ToString("0.000") + " H=" + glide.HorizontalMetres.ToString("0.000") + " p=" + glide.Fraction.ToString("0.000")
+                    + " altitude=" + glide.Altitude.ToString("0.000") + " owned=" + owned.Value.ToString("0.000") + " worst=" + pending.GlideWorstError.ToString("0.000")
+                    + " correction=" + (pending.GlideFinalCorrection.HasValue ? pending.GlideFinalCorrection.Value.ToString("0.000") : "none");
+            }
+
+            if (Math.Abs(altitude - owned.Value) < Trajectory.WriteStepMetres) return null;
+            string refusal = FlightApi.FollowTrajectory(pending.Unit, altitude);
+            return refusal == null ? null : "the height could not follow the flight (" + refusal + ")";
+        }
+
+        // The combined order has arrived at its point (within the arrival radius, nothing else run): the last piece is
+        // complete, and the height still to make is made only within the bound the progress left allows (a short steep
+        // route that stopped short is not snapped up or down). Otherwise the order ends at the height reached.
+        private static bool ArriveGlide(PendingLeg pending, float off)
+        {
+            Trajectory glide = pending.Glide;
+            if (glide != null)
+            {
+                float unconfirmed = Math.Max(0f, glide.HorizontalMetres - glide.ProgressMetres);
+                float bound = glide.CorrectionBound(Math.Min(unconfirmed, Trajectory.ArrivalRadiusMetres));
+                float? correction = unconfirmed <= Trajectory.ArrivalRadiusMetres + 0.001f ? glide.FinalCorrection(bound) : null;
+                if (!correction.HasValue)
+                {
+                    Report(pending.Unit, pending.Sequence, "the flight ended " + unconfirmed.ToString("0.00") + " m short of its course's end; the height reached stands ("
+                        + (FlightApi.OwnedAltitude(pending.Unit) ?? 0f).ToString("0.0") + " m).");
+                    return false;
+                }
+
+                pending.GlideFinalCorrection = correction.Value;
+                glide.CompletePiece(Math.Max(1, glide.PointCount - 1), Trajectory.ArrivalRadiusMetres);
+                string refusal = WriteGlide(pending, glide.TargetAltitude);
+                if (refusal != null)
+                {
+                    Report(pending.Unit, pending.Sequence, refusal + "; " + Rest(pending) + ".");
+                    return false;
+                }
+
+                WriteGlide(pending, glide.TargetAltitude); // the diagnostics as they stand after the correction
+                LastGlideFinalCorrection = correction.Value;
+                LastGlideWorstError = pending.GlideWorstError;
+            }
+
+            if (pending.HeightInstructed)
+            {
+                LastOrder = (pending.Unit?.CharacterName ?? "") + "|" + pending.Sequence + "|arrived.";
+                FlightInput.AppendMessage((pending.Unit?.CharacterName ?? "Flight") + ": arrived.");
+            }
+            else
+            {
+                Report(pending.Unit, pending.Sequence, "arrived at " + (FlightApi.OwnedAltitude(pending.Unit) ?? 0f).ToString("0.0") + " m.");
+            }
+
+            return false;
+        }
+
+        /// <summary>The last combined order's final height correction and its worst trajectory error (metres; diagnostics).</summary>
+        public static float? LastGlideFinalCorrection { get; private set; }
+
+        public static float? LastGlideWorstError { get; private set; }
 
         private static void Report(UnitEntityData unit, string sequence, string text)
         {
@@ -2130,6 +2210,15 @@ namespace KingmakerFlight.Native
 
         private static readonly Color Legal = new Color(0.25f, 1f, 0.35f, 0.95f);
         private static readonly Color Refused = new Color(1f, 0.3f, 0.25f, 0.95f);
+
+        // The quiet cue for an aim nothing has decided yet (its route still being found, or no change asked): neither the
+        // legal green nor the refusal's red, so a routine refresh never flashes either colour (Sprint 08).
+        private static readonly Color Neutral = new Color(0.86f, 0.9f, 0.92f, 0.6f);
+
+        private static Color ColourOf(AimShown shown) => shown == AimShown.Allowed ? Legal : shown == AimShown.Neutral ? Neutral : Refused;
+
+        private static AimShown? lastShown;
+        private static string lastShownReason;
         private static readonly Color Confirmed = new Color(0.55f, 1f, 0.6f, 0.95f);
         private static GameObject previewRoot;
         private static LineRenderer routeLine;
@@ -2295,7 +2384,15 @@ namespace KingmakerFlight.Native
             AimState state = aim;
             if (state == null) return;
             EnsurePreview();
-            Color color = state.Quote.Allowed ? Legal : Refused;
+            AimShown shown = AimPlan.Shown(state.Quote);
+            Color color = ColourOf(shown);
+            if (shown != lastShown || state.Quote.Refusal != lastShownReason)
+            {
+                AimTraceNote(state, "drawn " + shown.ToString().ToLowerInvariant() + (state.Quote.Refusal == null ? "" : ": " + state.Quote.Refusal));
+                lastShown = shown;
+                lastShownReason = state.Quote.Refusal;
+            }
+
             AimPresentation show = AimPreview.For(state.Mode);
             // The route line only where the presentation asks for it (turn-based combat). Out of combat the route is still
             // found, compared and flown (state.Route); it is just not drawn.
@@ -2397,6 +2494,24 @@ namespace KingmakerFlight.Native
 
         public static bool PreviewDrawnRefused => PreviewDrawn && previewMarker.Colour == Refused;
 
+        /// <summary>What the preview is drawn as now: "allowed", "neutral" or "refused" (null when it is not drawn).</summary>
+        public static string PreviewDrawnState => !PreviewDrawn ? null : previewMarker.Colour == Legal ? "allowed" : previewMarker.Colour == Neutral ? "neutral" : "refused";
+
+        // The aim's recent story, one line per event (Sprint 08 diagnostics): the frame, the actor, the target height, the
+        // route request it concerns, and what happened (a search asked or answered, the drawn state and its reason, a click).
+        private static readonly Queue<string> trace = new Queue<string>();
+
+        /// <summary>The aim's recent trace lines, oldest first (at most 200).</summary>
+        public static string[] Trace => trace.ToArray();
+
+        private static void AimTraceNote(AimState state, string what)
+        {
+            string line = "f" + Time.frameCount + " " + (state?.Unit?.CharacterName ?? "-") + " target=" + (state == null ? "-" : state.Target.ToString("0.0"))
+                + " route#" + (state?.RouteRequest ?? 0) + " " + what;
+            trace.Enqueue(line);
+            while (trace.Count > 200) trace.Dequeue();
+        }
+
         /// <summary>Whether any of the preview's or the confirmation's objects exist (none after a reset).</summary>
         public static bool PreviewObjectsExist => previewRoot != null;
 
@@ -2448,7 +2563,7 @@ namespace KingmakerFlight.Native
             Camera camera = Camera.main;
             if (camera == null) return;
             Vector3 screen = camera.WorldToScreenPoint(state.Ground + Vector3.up * (state.Target + 0.4f));
-            labelStyle.normal.textColor = state.Quote.Allowed ? Legal : Refused;
+            labelStyle.normal.textColor = ColourOf(AimPlan.Shown(state.Quote));
             var label = new GUIContent(LabelText(state));
             // Wrapped within a fixed width and the screen (the pilot's breakdown and projection are long).
             labelStyle.wordWrap = false;

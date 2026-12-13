@@ -1957,6 +1957,25 @@ $script:RequiredChecks = @{
         'budget several pieces:' = 1
         'budget unrelated and speed:' = 1
     }
+    's08-aim-steady-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'aim steady setup:' = 1
+        'aim steady valid sweeps:' = 1
+        'aim steady routine refresh:' = 1
+        'aim steady vertical:' = 1
+        'aim steady invalid:' = 1
+    }
+    's08-diagonal-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'diagonal setup:' = 1
+        'diagonal climb and descent:' = 1
+        'diagonal corner:' = 1
+        'diagonal stop:' = 1
+        'diagonal pause:' = 1
+        'diagonal blocked:' = 1
+    }
     's06-key-cost-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -2127,17 +2146,17 @@ $script:RequiredChecks = @{
         'aim: Ctrl on a point 4 m ahead and the mouse raised 2 steps show the native route' = 1
         'aim: one click climbed A to 5.0 m and moved it along the previewed route to the previewed point' = 1
         'aim combat: a plan allowed in its preview and refused at the click after the movement left changed' = 1
-        'aim: a move with a descent arrived at the previewed point and then descended to 3.0 m' = 1
+        'aim: a move with a descent flew down along the way and arrived at the previewed point at 3.0 m' = 1
         'aim: Ctrl on A''s own ground point and the mouse raised 3 steps changed only the height' = 1
         'aim: releasing Ctrl and pressing Escape each discarded the preview' = 1
-        'aim: a move with a descent interrupted after it started skipped the descent' = 1
+        'aim: a move with a descent interrupted after it started kept the height reached' = 1
         'aim combat setup: native turn-based combat on A''s turn, at 3.0 m' = 1
         'aim combat: the owner''s example (route plus climb from 3 m to 5 m) with a metre too little movement left was shown refused' = 1
         'aim combat: the same order with the quote left arrived at the point at 5.0 m and spent no more than the quote, once' = 1
-        'aim ownership: the game''s Stop pressed before the move after a climb was ordered ended the order' = 1
-        'aim ownership: a newer order given before the move after a climb was ordered replaced it' = 1
-        'aim ownership: the game''s Stop pressed inside the arrival tolerance of a move with a descent ended the order' = 1
-        'aim ownership: a height key pressed during the move of a move with a descent kept its own height' = 1
+        'aim ownership: the game''s Stop pressed halfway through a combined climb ended the order at the height reached' = 1
+        'aim ownership: a newer order given during a combined climb replaced it' = 1
+        'aim ownership: the game''s Stop pressed inside the arrival tolerance of a combined descent ended the order' = 1
+        'aim ownership: a height key pressed during a combined descent kept its own height' = 1
         'aim ownership: the game''s Stop pressed while a click waited for its route cancelled it' = 1
         'aim abandon: the inventory window opened after an aimed order''s move had begun stopped that move' = 1
         'aim abandon: a command queued during an aimed order''s segment ended the order and stopped that segment at once' = 1
@@ -2440,7 +2459,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*') {
+        elseif ($Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*') {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).

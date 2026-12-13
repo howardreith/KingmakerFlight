@@ -113,6 +113,9 @@ namespace KingmakerFlight.Core
     {
         public const string NoRoute = "no route to that point";
 
+        /// <summary>The route has been asked for and not answered yet (a first search, or one asked again).</summary>
+        public const string Pending = "finding the route...";
+
         /// <summary>The path's last point must be within this horizontal distance of the pinned point (metres).</summary>
         public const float EndTolerance = 0.3f;
 
@@ -234,9 +237,6 @@ namespace KingmakerFlight.Core
         /// <summary>No horizontal route: the height change alone, above the flyer's own ground point.</summary>
         VerticalOnly,
 
-        /// <summary>A climb first, then the move at the new height.</summary>
-        ClimbThenMove,
-
         /// <summary>The move first at the current height, then the descent at the destination.</summary>
         MoveThenDescend,
 
@@ -245,6 +245,21 @@ namespace KingmakerFlight.Core
         /// move ordered after a climb in the same order only out of combat).
         /// </summary>
         MoveThenClimb,
+
+        /// <summary>
+        /// The move and the height change together (Sprint 08): one continuous flight along the route that gains or loses
+        /// height as it goes (<see cref="Trajectory"/>). Out of combat in this build; turn-based combat keeps the legs
+        /// above until its movement is reconciled with the same flight.
+        /// </summary>
+        Diagonal,
+    }
+
+    /// <summary>What the aim's preview shows (Sprint 08): a legal order, a neutral cue (nothing decided yet), or a refusal.</summary>
+    public enum AimShown
+    {
+        Allowed,
+        Neutral,
+        Refused,
     }
 
     /// <summary>What the aimed order would do and cost, decided from the game's route and the live turn, changing nothing.</summary>
@@ -275,6 +290,14 @@ namespace KingmakerFlight.Core
         public string Refusal;
 
         public bool Allowed => Refusal == null;
+
+        /// <summary>
+        /// The order is not allowed now, but nothing has refused it either (Sprint 08): its route is still being found or
+        /// could not be asked for yet (<see cref="AimRoute.Pending"/>, <see cref="AimRoute.AgentBusy"/>), or it would change
+        /// nothing (<see cref="AimPlan.NothingToDo"/>). It is drawn with a quiet neutral cue, never as a refusal; a click on
+        /// it approves nothing.
+        /// </summary>
+        public bool Unsettled;
 
         /// <summary>
         /// The maneuverability pilot's cost and checks for this order (Sprint 07), or null when the pilot does not apply
@@ -754,14 +777,18 @@ namespace KingmakerFlight.Core
         /// <summary>A destination this close (horizontally, metres) to the flyer's ground point is a vertical-only order.</summary>
         public const float VerticalOnlyRadius = 0.5f;
 
-        /// <summary>The leg order for a route length and a height change (in turn-based combat a climb follows the move).</summary>
+        /// <summary>
+        /// The leg order for a route length and a height change. Out of combat a move with a height change is one
+        /// continuous flight (<see cref="AimSequence.Diagonal"/>); in turn-based combat the move comes first and the height
+        /// change on arrival. Level travel and a change of height alone stay their own cases.
+        /// </summary>
         public static AimSequence SequenceFor(float routeMetres, float fromHeight, float toHeight, bool turnBased = false)
         {
             bool moves = routeMetres > 0f;
             if (!moves) return AimSequence.VerticalOnly;
-            if (toHeight > fromHeight) return turnBased ? AimSequence.MoveThenClimb : AimSequence.ClimbThenMove;
-            if (toHeight < fromHeight) return AimSequence.MoveThenDescend;
-            return AimSequence.MoveOnly;
+            if (toHeight == fromHeight) return AimSequence.MoveOnly;
+            if (!turnBased) return AimSequence.Diagonal;
+            return toHeight > fromHeight ? AimSequence.MoveThenClimb : AimSequence.MoveThenDescend;
         }
 
         /// <summary>
@@ -802,7 +829,7 @@ namespace KingmakerFlight.Core
             quote.RemainingMetres = quote.Charged ? Math.Max(0f, remainingMetres) : 0f;
             if (otherRefusal != null) quote.Refusal = otherRefusal;
             else if (routeProblem != null) quote.Refusal = routeProblem;
-            else if (quote.Sequence == AimSequence.VerticalOnly && quote.VerticalMetres == 0f) quote.Refusal = "nothing to do: that is where the character is";
+            else if (quote.Sequence == AimSequence.VerticalOnly && quote.VerticalMetres == 0f) quote.Refusal = NothingToDo;
             else if (mode == CombatMode.TurnBased && !ownTurn) quote.Refusal = "it is not this character's turn";
             else if (quote.Charged && quote.CostMetres > quote.RemainingMetres)
                 quote.Refusal = "not enough movement left: " + FlightPanelText.Feet(quote.CostMetres) + " needed, " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
@@ -813,6 +840,7 @@ namespace KingmakerFlight.Core
                 if (quote.Refusal == null) quote.Refusal = PilotCheckRefusal(quote.Pilot, check);
             }
 
+            quote.Unsettled = quote.Refusal != null && otherRefusal == null && (quote.Refusal == AimRoute.Pending || quote.Refusal == AimRoute.AgentBusy || quote.Refusal == NothingToDo);
             return quote;
         }
 
@@ -834,6 +862,15 @@ namespace KingmakerFlight.Core
 
         /// <summary>The refusal of a new order while the character's previous flight order is still being carried out.</summary>
         public const string Busy = "the previous flight order is still being carried out; wait for it, or stop the character first";
+
+        /// <summary>An order to the point the character is at, at the height it is at: it would change nothing.</summary>
+        public const string NothingToDo = "nothing to do: that is where the character is";
+
+        /// <summary>The label's neutral line for an aim at the character's own point and height.</summary>
+        public const string CurrentHeightHint = "the current height: move the mouse up or down";
+
+        /// <summary>How the preview is drawn for a quote: allowed (green), neutral (a quiet cue) or refused (red).</summary>
+        public static AimShown Shown(AimQuote quote) => quote.Allowed ? AimShown.Allowed : quote.Unsettled ? AimShown.Neutral : AimShown.Refused;
 
         /// <summary>The label at the elevated endpoint: the target height, then the cost line or the refusal.</summary>
         /// <summary>Why an order needing a Fly check cannot be tried now (a failed maneuver this turn, a check that cannot be made), or null.</summary>
@@ -891,6 +928,7 @@ namespace KingmakerFlight.Core
         public static string Label(AimQuote quote)
         {
             string height = quote.ToHeight.ToString("0.0") + " m" + (quote.Sequence == AimSequence.MoveThenClimb ? " (climbs on arrival)" : "");
+            if (quote.Unsettled) return height + " · " + (quote.Refusal == NothingToDo ? CurrentHeightHint : quote.Refusal);
             if (!quote.Allowed) return height + " · refused: " + quote.Refusal;
             if (quote.Mode == CombatMode.OutOfCombat) return height + " · free out of combat";
             if (!quote.Charged) return height + " · no movement cost";

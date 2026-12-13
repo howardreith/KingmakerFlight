@@ -121,6 +121,22 @@ namespace KingmakerFlight.RuntimeHarness
             for (int frame = 0; frame < 3; frame++) yield return null;
         }
 
+        /// <summary>
+        /// One pointer move to a point of Unity's screen (pixels, origin bottom left), posted to the game's own window as a
+        /// WM_MOUSEMOVE scaled to its client area (no button, never SendInput, never another window). Unity's pointer then
+        /// reads it on a later frame; the caller compares. False when nothing was posted.
+        /// </summary>
+        public static bool Move(float unityX, float unityY, Click record)
+        {
+            int[] client = ClientSize();
+            if (client == null || Screen.width <= 0 || Screen.height <= 0) return false;
+            record.X = (int)Math.Round(Mathf.Clamp(unityX * client[0] / (float)Screen.width, 0f, client[0] - 1));
+            record.Y = (int)Math.Round(Mathf.Clamp((Screen.height - unityY) * client[1] / (float)Screen.height, 0f, client[1] - 1));
+            if (!Post(record, WmMouseMove, 0)) return false;
+            record.MovesPosted++;
+            return true;
+        }
+
         private static bool Post(Click click, uint message, int buttons)
         {
             IntPtr window = NativeKeyboard.GameWindow;

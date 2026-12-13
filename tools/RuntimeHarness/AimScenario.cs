@@ -73,25 +73,31 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Shot("a01-preview-climb-move");
             Check("aim: Ctrl on a point 4 m ahead and the mouse raised 2 steps show the native route, a 5.0 m target and a free order",
                 (bool)climb["preview"]["active"] && (float?)climb["preview"]["target"] == 5f && ((float?)climb["preview"]["routeMetres"] ?? 0f) > 2.5f
-                && (string)climb["preview"]["sequence"] == "ClimbThenMove" && (bool)climb["preview"]["allowed"] && ((string)climb["preview"]["label"] ?? "").Contains("free out of combat"), climb);
+                && (string)climb["preview"]["sequence"] == "Diagonal" && (bool)climb["preview"]["allowed"] && ((string)climb["preview"]["label"] ?? "").Contains("free out of combat"), climb);
             float[] previewRoute = product.AimPreviewRoute;
             int ticksHeldBefore = product.AimPointerTicksHeld;
             yield return CommitAim(a, p1, 53f, climb);
             climb["pointerTicksHeldDuringClick"] = product.AimPointerTicksHeld - ticksHeldBefore;
             var track = new List<Vector3>();
+            // Sprint 08: one continuous flight, so the height rises while A travels (not first, not on arrival).
+            int risingSamples = 0;
             for (float w = 0f; w < 15f && !((a.Position - p1).To2D().magnitude <= 0.6f && !a.View.MovementAgent.IsReallyMoving); w += 0.1f)
             {
                 track.Add(a.Position);
+                float h = product.OwnedAltitude(a) ?? 0f;
+                if ((a.Position - p1).To2D().magnitude > 0.6f && h > 3.2f && h < 4.8f) risingSamples++;
                 yield return Seconds(0.1f);
             }
+
+            climb["samplesBetweenHeightsWhileTravelling"] = risingSamples;
 
             yield return Seconds(1f);
             climb["moveOrders"] = MoveOrderCounter.Count - (int)climb["commit"]["ordersBefore"];
             climb["arrived"] = Arrival(a, p1, 5f);
             climb["committedRouteMatchesPreview"] = SameRoute(previewRoute, product.AimLastCommittedRoute);
             climb["maxDeviationFromPreviewRoute"] = MaxDeviation(track, previewRoute);
-            Check("aim: one click climbed A to 5.0 m and moved it along the previewed route to the previewed point, with one native move order and the game's pointer held",
-                (bool)climb["arrived"]["atPoint"] && (bool)climb["arrived"]["atHeight"] && (int)climb["moveOrders"] == 1 && (bool)climb["capturedAtClick"]
+            Check("aim: one click climbed A to 5.0 m and moved it along the previewed route to the previewed point, with one native move order and the game's pointer held, the height rising along the way",
+                (bool)climb["arrived"]["atPoint"] && (bool)climb["arrived"]["atHeight"] && (int)climb["moveOrders"] == 1 && (bool)climb["capturedAtClick"] && risingSamples >= 2
                 && (int)climb["pointerTicksHeldDuringClick"] > 0 && (bool)climb["committedRouteMatchesPreview"] && (float)climb["maxDeviationFromPreviewRoute"] <= 0.6f, climb);
 
             // 2. Move with a descent: aim back at the start, lower the target to 3 m.
@@ -101,15 +107,17 @@ namespace KingmakerFlight.RuntimeHarness
             yield return AimTo(a, p0, -53f, descend);
             int supersededBeforeDescend = product.AimOrdersSuperseded;
             yield return CommitAim(a, p0, -53f, descend);
-            // The descent comes after the move: while A travels (more than 0.3 m from the point) it stays at 5 m.
-            float lowestWhileTravelling = float.MaxValue;
+            // Sprint 08 (revised expectation): the descent is flown along the way, so while A travels (more than 0.6 m from
+            // the point) it passes heights between 5 m and 3 m; before Sprint 08 it stayed at 5 m until the move arrived.
+            int descendingSamples = 0;
             for (float w = 0f; w < 15f && !((a.Position - p0).To2D().magnitude <= 0.6f && !a.View.MovementAgent.IsReallyMoving); w += 0.05f)
             {
-                if ((a.Position - p0).To2D().magnitude > 0.3f) lowestWhileTravelling = Math.Min(lowestWhileTravelling, product.OwnedAltitude(a) ?? 0f);
+                float h = product.OwnedAltitude(a) ?? 0f;
+                if ((a.Position - p0).To2D().magnitude > 0.6f && h > 3.2f && h < 4.8f) descendingSamples++;
                 yield return Seconds(0.05f);
             }
 
-            descend["lowestOwnedHeightWhileTravelling"] = lowestWhileTravelling;
+            descend["samplesBetweenHeightsWhileTravelling"] = descendingSamples;
             for (float w = 0f; w < 3f && product.AimDescentPending; w += 0.1f) yield return Seconds(0.1f);
             yield return Seconds(1f);
             descend["legState"] = product.AimLegState;
@@ -119,9 +127,9 @@ namespace KingmakerFlight.RuntimeHarness
             descend["moveState"] = product.AimLastMoveState;
             descend["superseded"] = product.AimOrdersSuperseded - supersededBeforeDescend;
             descend["arrived"] = Arrival(a, p0, 3f);
-            Check("aim: a move with a descent arrived at the previewed point and then descended to 3.0 m",
-                (string)descend["preview"]["sequence"] == "MoveThenDescend" && (float?)descend["preview"]["target"] == 3f && (bool)descend["arrived"]["atPoint"] && (bool)descend["arrived"]["atHeight"]
-                && Math.Abs(lowestWhileTravelling - 5f) < 0.01f && (int)descend["superseded"] == 0, descend);
+            Check("aim: a move with a descent flew down along the way and arrived at the previewed point at 3.0 m",
+                (string)descend["preview"]["sequence"] == "Diagonal" && (float?)descend["preview"]["target"] == 3f && (bool)descend["arrived"]["atPoint"] && (bool)descend["arrived"]["atHeight"]
+                && descendingSamples >= 2 && (int)descend["superseded"] == 0, descend);
 
             // 3. Vertical only: aim at A's own ground point and raise 3 steps.
             var vertical = new JObject();
@@ -161,7 +169,8 @@ namespace KingmakerFlight.RuntimeHarness
                 && !(bool)cancel["afterRelease"] && !(bool)cancel["afterEscape"] && (long)cancel["eventsDuring"] == 0 && (int)cancel["ordersDuring"] == 0
                 && (float)cancel["moved"] < 0.05f && (bool)cancel["measuredAt3"], cancel);
 
-            // 5. Interrupted: a move with a descent stopped after it starts skips the descent.
+            // 5. Interrupted: a move with a descent stopped after it starts keeps the height it reached (Sprint 08: the descent
+            // is flown along the way, so some of it is made; nothing more after the interruption).
             var interrupted = new JObject();
             record["interrupted"] = interrupted;
             Vector3 far = ObstacleAnalyzer.GetNearestNode(a.Position + forward * 6f).clampedPosition;
@@ -174,17 +183,22 @@ namespace KingmakerFlight.RuntimeHarness
             for (float w = 0f; w < 5f && (a.Position - interruptStart).To2D().magnitude < 0.5f; w += 0.05f) yield return Seconds(0.05f);
             interrupted["movedBeforeInterrupt"] = (a.Position - interruptStart).To2D().magnitude;
             a.Commands.InterruptAll();
+            yield return Frames(2);
+            float heightAtInterrupt = product.OwnedAltitude(a) ?? 0f;
+            interrupted["heightAtInterrupt"] = heightAtInterrupt;
             yield return Seconds(2f);
+            interrupted["heightAfter"] = product.OwnedAltitude(a);
             interrupted["descentPending"] = product.AimDescentPending;
             interrupted["lastOrder"] = product.AimLastOrder;
             interrupted["measuredAt5"] = ReachedStep(a, 5f);
             interrupted["fromTarget"] = (a.Position - far).To2D().magnitude;
-            Check("aim: a move with a descent interrupted after it started skipped the descent (A stayed at 5.0 m, away from the destination)",
-                (string)interrupted["preview"]["sequence"] == "MoveThenDescend" && (float)interrupted["movedBeforeInterrupt"] >= 0.5f && !(bool)interrupted["descentPending"]
-                && ((string)interrupted["lastOrder"] ?? "").Contains("stopped") && ((string)interrupted["lastOrder"] ?? "").Contains("descent was not made")
-                && (bool)interrupted["measuredAt5"] && (float)interrupted["fromTarget"] > 0.6f, interrupted);
-            yield return AimTo(a, a.Position, -53f, interrupted, "lowerPreview");
-            yield return CommitAim(a, a.Position, -53f, interrupted, "lower");
+            Check("aim: a move with a descent interrupted after it started kept the height reached (part of the descent made on the way, nothing after the interruption, away from the destination)",
+                (string)interrupted["preview"]["sequence"] == "Diagonal" && (float)interrupted["movedBeforeInterrupt"] >= 0.5f && !(bool)interrupted["descentPending"]
+                && ((string)interrupted["lastOrder"] ?? "").Contains("stopped") && ((string)interrupted["lastOrder"] ?? "").Contains("height reached stands")
+                && heightAtInterrupt < 4.99f && heightAtInterrupt > 3.01f && Math.Abs(((float?)interrupted["heightAfter"] ?? 0f) - heightAtInterrupt) < 0.01f
+                && (float)interrupted["fromTarget"] > 0.6f, interrupted);
+            // Back to 3.0 m for the next cases (test positioning: an explicit altitude, free out of combat).
+            interrupted["lower"] = product.TrySetAltitude(a, 3f) ?? "ok";
             yield return Seconds(2f);
 
             // Owner review: whose order it is, the gameplay-mode guard, the screen's edges, an unreachable point.
