@@ -527,6 +527,10 @@ namespace KingmakerFlight.Native
 
             /// <summary>The quote has been drawn at least once (a click approves what was on screen: AimApproval).</summary>
             public bool QuoteShown;
+
+            /// <summary>The route as last drawn (with where it was found from, and the pathfinder's own route): what a click approves.</summary>
+            public List<Vector3> DrawnRoute, DrawnFoundRoute;
+            public Vector3 DrawnFrom;
         }
 
         private static AimState aim;
@@ -772,6 +776,9 @@ namespace KingmakerFlight.Native
             // The label on screen as this frame began (drawn last frame) is what a click in this frame was made on.
             AimQuote onScreen = aim.Quote;
             bool wasShown = aim.QuoteShown;
+            // The route as drawn when this frame began (drawn last frame): a click in this frame approves that one.
+            List<Vector3> routeOnScreen = aim.DrawnRoute, foundOnScreen = aim.DrawnFoundRoute;
+            Vector3 fromOnScreen = aim.DrawnFrom;
             FollowFlyer(aim);
             aim.Quote = Quote(from);
             Draw();
@@ -788,24 +795,31 @@ namespace KingmakerFlight.Native
                 AimTraceNote(aim, "click on " + AimPlan.Shown(wasShown ? onScreen : aim.Quote).ToString().ToLowerInvariant() + (wasShown ? "" : " (not yet on screen)"));
                 // A risk the player has not seen yet (the route came back within this very frame) approves nothing: the
                 // click needs to be made again on the label that shows it (owner review of candidate 2).
-                if (!wasShown && aim.Quote.Pilot?.CheckDc != null && aim.Approval.HasValue && aim.Approval.Value.ShownRefusal == null)
+                // Sprint 08 independent review: no order at all is approved by a click that never saw it (the aim started, or
+                // its route came back, within this very frame), not only one with a Fly check.
+                if (!wasShown && aim.Approval.HasValue && aim.Approval.Value.ShownRefusal == null)
                 {
                     AimApproval unseen = aim.Approval.Value;
-                    unseen.ShownRefusal = "the order's Fly check was not shown before the click: check it and click again";
+                    unseen.ShownRefusal = aim.Quote.Pilot?.CheckDc != null
+                        ? "the order's Fly check was not shown before the click: check it and click again"
+                        : "the order was not shown before the click: check it and click again";
                     aim.Approval = unseen;
                 }
                 aim.HeightInstructed = false;
                 aim.CtrlReleasedSinceClick = false;
-                if (aim.VerticalOnly || !aim.Quote.Allowed || aim.Route == null)
+                // A click that approves nothing (it was made on a refusal or a neutral cue, or never saw the order) is
+                // decided at once, without asking for the route again.
+                if (aim.VerticalOnly || !aim.Quote.Allowed || aim.Route == null || aim.Approval?.ShownRefusal != null || routeOnScreen == null)
                 {
                     Commit();
                     return;
                 }
 
-                // A plan with a route: the route is found again, and the order is decided once it is back.
-                aim.ShownRoute = new List<Vector3>(aim.Route);
-                aim.ShownFrom = aim.RouteFrom;
-                aim.ShownFoundRoute = aim.FoundRoute == null ? null : new List<Vector3>(aim.FoundRoute);
+                // A plan with a route: the route is found again, and the order is decided once it is back. What is compared
+                // and flown is the route as it was drawn when the click was made, never one found in this frame.
+                aim.ShownRoute = new List<Vector3>(routeOnScreen);
+                aim.ShownFrom = fromOnScreen;
+                aim.ShownFoundRoute = foundOnScreen == null ? null : new List<Vector3>(foundOnScreen);
                 aim.CommitRequested = true;
                 RememberCommands(aim.Unit);
                 aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
@@ -908,13 +922,15 @@ namespace KingmakerFlight.Native
             state.RouteFrom = state.Unit.Position;
             state.Route = null;
             state.RouteProblem = AimRoute.Pending;
-            AimTraceNote(state, "route asked #" + (state.RouteRequest + 1));
             UnitMovementAgent agent = state.Unit.View?.AgentASP;
             if (agent == null)
             {
                 state.RouteProblem = "the character has no movement agent";
+                AimTraceNote(state, "route not asked: the character has no movement agent");
                 return;
             }
+
+            AimTraceNote(state, "route asked #" + (state.RouteRequest + 1));
 
             Vector3 destination = state.Ground;
             // Each request carries its own number: the callback may run inside FindPath itself (before it returns), so the
@@ -2335,6 +2351,9 @@ namespace KingmakerFlight.Native
                 lastShownReason = state.Quote.Refusal;
             }
 
+            state.DrawnRoute = state.Route == null || !state.Quote.Allowed ? null : new List<Vector3>(state.Route);
+            state.DrawnFoundRoute = state.FoundRoute == null ? null : new List<Vector3>(state.FoundRoute);
+            state.DrawnFrom = state.RouteFrom;
             AimPresentation show = AimPreview.For(state.Mode);
             // The route line only where the presentation asks for it (turn-based combat). Out of combat the route is still
             // found, compared and flown (state.Route); it is just not drawn.
@@ -2437,7 +2456,16 @@ namespace KingmakerFlight.Native
         public static bool PreviewDrawnRefused => PreviewDrawn && previewMarker.Colour == Refused;
 
         /// <summary>What the preview is drawn as now: "allowed", "neutral" or "refused" (null when it is not drawn).</summary>
-        public static string PreviewDrawnState => !PreviewDrawn ? null : previewMarker.Colour == Legal ? "allowed" : previewMarker.Colour == Neutral ? "neutral" : "refused";
+        public static string PreviewDrawnState
+        {
+            get
+            {
+                // From what the line renderers draw now (the endpoint ring's points), not only from the colour asked for.
+                float[] live = PreviewDrawn ? previewMarker.Live() : null;
+                if (live == null || live.Length < 3 || live[2] <= 0f) return null;
+                return previewMarker.Colour == Legal ? "allowed" : previewMarker.Colour == Neutral ? "neutral" : "refused";
+            }
+        }
 
         // The aim's recent story, one line per event (Sprint 08 diagnostics): the frame, the actor, the target height, the
         // route request it concerns, and what happened (a search asked or answered, the drawn state and its reason, a click).

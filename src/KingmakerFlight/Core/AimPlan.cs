@@ -819,10 +819,15 @@ namespace KingmakerFlight.Core
             quote.Pilot = quote.Charged ? pilot : null;
             quote.CostMetres = !quote.Charged ? 0f : quote.Pilot != null ? quote.Pilot.TotalMetres : quote.RouteMetres + quote.VerticalMetres;
             quote.RemainingMetres = quote.Charged ? Math.Max(0f, remainingMetres) : 0f;
+            // Known refusals come before anything still undecided (independent review of Sprint 08 A): another character's
+            // turn, and a height change that alone costs more than the movement left whatever the route (every order costs
+            // at least its height change), are refused even while the route is still being found.
             if (otherRefusal != null) quote.Refusal = otherRefusal;
+            else if (mode == CombatMode.TurnBased && !ownTurn) quote.Refusal = "it is not this character's turn";
+            else if (routeProblem != null && quote.Charged && quote.VerticalMetres > quote.RemainingMetres)
+                quote.Refusal = "not enough movement left: " + FlightPanelText.Feet(quote.VerticalMetres) + " needed for the height alone, " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
             else if (routeProblem != null) quote.Refusal = routeProblem;
             else if (quote.Sequence == AimSequence.VerticalOnly && quote.VerticalMetres == 0f) quote.Refusal = NothingToDo;
-            else if (mode == CombatMode.TurnBased && !ownTurn) quote.Refusal = "it is not this character's turn";
             else if (quote.Charged && quote.CostMetres > quote.RemainingMetres)
                 quote.Refusal = "not enough movement left: " + FlightPanelText.Feet(quote.CostMetres) + " needed, " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
             // With the check's context (the flyer's modifier and failures this turn), an order that cannot be tried is refused.
