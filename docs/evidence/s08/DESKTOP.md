@@ -46,6 +46,8 @@ each case; counts are unit / build-input / runtime self-tests.
 | #24 `cb8098a` | `s08-diagonal` | 17:01:09 | 469 / 7 / 83 | pushed 17:01:27 |
 | #25 `8950fa6` | `s08-cost` | 17:08:28 | 481 / 7 / 83 | pushed 17:08:40 |
 | `7b997d8` | `s08-aim` (controller receipt) | 17:41:39 | 464 / 7 / 85 | not pushed by itself; the next head carries it |
+| `5761275` (documents and the clip only) | `s08-aim` (controller receipt) | 17:48:46 | 464 / 7 / 85 | pushed 17:48:50 |
+| before-clip `248103b` | `s08-before-clip` | 17:57:04 | 449 / 7 / 79 | filmed 17:57:05 to 18:00:00; pushed 18:00:02 |
 
 One thing to know about the order: for `bfecad8` and `76dcd2e` the gate before the push ran in the helper branch's
 worktree, on the very commit #23 was then fast-forwarded to. The controller's own receipts on #23's worktree for those two
@@ -65,9 +67,13 @@ Product on this branch: DESKTOP DLL `bb7035ec87f8b8a990b1d6565643746dd38b2bada45
 | `20261213T165135Z` | `76dcd2e` | Flight + Call of the Wild 1.14.4c-2.1 | 10/10 | Staged from the lab folder (1.8); the loader's log shows the mod loaded and active at that version. |
 | `20261213T164754Z` | before-clip `1247393` | Flight (shipped 0.1.3 product, DESKTOP build `df72b8ad…`) | 6/10, failed as expected | The comparison: the four no-red checks fail, `aim steady sampling` passes. Vertical: 29 refused frames, 7 colour changes, as DATA measured. Harness hash `9b63d9d4…`, identical to `76dcd2e`'s. |
 | `20261213T174145Z` | `7b997d8` | Flight | 11/11 | After the first DESKTOP review round's corrections; the clip below. |
+| `20261213T174856Z` | `5761275` | Flight | 11/11 | The same product and harness (`65d72e91…`); this head adds documents only. |
+| `20261213T175155Z` | `5761275` | Flight + Call of the Wild 1.14.4c-2.1 | 11/11 | The mod observed loaded: active, version `1.14.4c-2.1`, assembly `4ebf8e1e…` equal to the staged one. |
+| `20261213T175705Z` | before-clip `248103b` | Flight (shipped 0.1.3 product, `df72b8ad…`) | 7/11, failed as expected | The comparison again, on the corrected harness (`65d72e91…`, identical to #23's): the four aim checks fail (vertical 29 refused frames, 7 colour changes; the competing search drawn refused on 239 frames), the film and sampling checks pass. |
 
 Every run: game exit 0, owner state identical before and after, copy Mods empty, loader settings restored, Flight lock and
-reservation released.
+reservation released. Runs taken on a later documents-only head of this branch are in the controller's gate receipts for
+that head.
 
 **The two faults the first run showed** (corrected in `51bcab8`):
 - *Sampling.* The filmed sweep captured before each third step's frame. A capture waits for the end of the current frame and
@@ -100,8 +106,8 @@ frames were looked at on contact sheets: the first frame has no marker yet (the 
 and its label are green above and below the flyer ("4.0 m · free out of combat" and so on up to 7.0 m and down to 0.5 m)
 and take the pale cue with "3.0 m · the current height: move the mouse up or down" each time the target passes the
 flyer's own height; no frame is red; no tooltip or other interface element covers the scene. The comparison clip from the
-shipped product (run `20261213T164754Z`, the same camera, fixture and framing) shows the same sweep with the marker and
-label red at the flyer's own height; its reduced copy and the two clips side by side are part of #25's consolidated
+shipped product (runs `20261213T164754Z` and `20261213T175705Z`, the same camera, fixture and framing) shows the same sweep
+with the marker and label red at the flyer's own height; its reduced copy and the two clips side by side are part of #25's consolidated
 evidence, as is the continuous-climb clip.
 
 **PR #23 description** (https://github.com/howardreith/KingmakerFlight/pull/23, corrected on DESKTOP before the first review round there). Its
