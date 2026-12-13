@@ -72,7 +72,11 @@ namespace KingmakerFlight.RuntimeHarness
             yield return SteadySweep(a, near, true, i => AimPointerY + Triangle(i, 3f, 120f, 240f), 300, null, sweeps, "near");
             yield return ReleaseAim(6);
             // 4. Straight up and down above the flyer: the target crosses the flyer's own height.
-            yield return SteadySweep(a, under, true, i => AimPointerY + Triangle(i, 3f, 80f, 160f), 240, null, sweeps, "vertical");
+            // Filmed (the case that flashed most on 0.1.3): every third frame, around the marker.
+            var verticalClip = new ClipRecorder(360, 0.5f);
+            yield return SteadySweep(a, under, true, i => AimPointerY + Triangle(i, 3f, 80f, 160f), 240, null, sweeps, "vertical", verticalClip);
+            string clipPath = System.IO.Path.Combine(evidence.Directory, "clips", "s08-aim-vertical.gif");
+            record["verticalClip"] = new JObject { ["frames"] = verticalClip.FrameCount, ["bytes"] = verticalClip.Save(clipPath), ["failure"] = verticalClip.Failure };
             yield return ReleaseAim(6);
             // 5. The screen's edges: held at the top edge (the target keeps rising), then at the bottom.
             yield return SteadySweep(a, far, true, i => i < 150 ? Screen.height - 1f : 1f, 300, null, sweeps, "edges");
@@ -205,7 +209,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// changes, the route searches asked, the target's range, the flyer's drift and the game's own cursor and decal
         /// changes in the window.
         /// </summary>
-        private IEnumerator SteadySweep(UnitEntityData unit, Vector3 ground, bool freshPress, Func<int, float> pointer, int frames, Action<int> each, JObject into, string name)
+        private IEnumerator SteadySweep(UnitEntityData unit, Vector3 ground, bool freshPress, Func<int, float> pointer, int frames, Action<int> each, JObject into, string name, ClipRecorder clip = null)
         {
             StartInjector();
             if (freshPress)
@@ -233,7 +237,8 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 AimInjector.PointerY = pointer(i);
                 each?.Invoke(i);
-                yield return null;
+                if (clip != null && i % 3 == 0) yield return clip.Capture();
+                else yield return null;
                 drift = Math.Max(drift, (unit.Position - from).To2D().magnitude);
                 pointerMin = Math.Min(pointerMin, Input.mousePosition.y);
                 pointerMax = Math.Max(pointerMax, Input.mousePosition.y);
