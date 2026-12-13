@@ -1,0 +1,120 @@
+# Sprint 08 on DESKTOP: setup, gates and evidence
+
+Sprint 08 was developed on DATA and continued on DESKTOP from 13 December 2026. This file records what was done on
+DESKTOP: the lab setup the three PRs share, the gate and push order, and each part's native evidence. Each PR of the stack
+adds its own section. Logs, receipts, raw clips and run folders stay in the lab (`<lab>` below); only sanitized results are
+here. Times are UTC on 13 December 2026. Input in every native run is injected (no physical mouse, keyboard or controller).
+
+**Two machines, two binaries.** DATA's and DESKTOP's builds of the same source are not byte-identical, so a result belongs
+to the binary named with it (section 1.7). DATA's native results are DATA's; nothing here re-labels them.
+
+## 1. Setup shared by the three PRs
+
+| Step | Outcome |
+|---|---|
+| 1.1 Host and identity | DESKTOP; the owner's GitHub account; origin `howardreith/KingmakerFlight`. Remote tips equalled the handoff: main `c04dd78` (= `v0.1.3`), #23 `a250b77`, #24 `b6c83dd`, #25 `7f339ab`, aim-clip `a23b47e`, before-clip `3806733`. |
+| 1.2 Controller | Installed agent-review package `84a5a013…` (source `c442e6d`). `check-project --project kingmaker-flight` against a current worktree: `problems []`, `machine_problems []`, `invalid_values []`, actor the owner, guarded push, gates `native` and `test`. The role preflight of 15:40 (before the handoff: developer and reviewer `gpt-6.2-astra`/max, read-only, both ok) was reused. |
+| 1.3 Sprint 01 enrollment | PR #1 was merged on 5 December; `list --check-prs` marked the enrollment stale. Active-work check: worktree clean, nothing unpushed, no developer, helper or gate running, no runtime lock. `cancel` → `CANCELLED`; its state folder (3 rounds, 27 findings, amendments, evidence) is kept, and its worktree and branch are untouched. |
+| 1.4 Enrollments | `enroll --pr 23` first answered "PR #23 is not an open draft from claude/flight-s08-aim into main": the controller adopts only an open draft. PRs #23, #24 and #25 were converted to drafts (they stay open) and enrolled in foreground mode, #24 against #23's branch and #25 against #24's. |
+| 1.5 Game copy | `Initialize-GameCopy.ps1 -AdoptExistingCopy` (16:03): "Existing copy validated: 45013 files, 40297038604 bytes"; completion record written; game assembly `3b6450ff…` (the qualified build), loader 0.33.2.0, Harmony12 1.2.0.1, test company identity in both Unity sources; lock and reservation released. |
+| 1.6 Fixture | The default-named master on DESKTOP is the owner's SpiderCave seed (`3405d7c8…`); it is unchanged. A DATA-equivalent fixture was made with the same tool: `s00-make-fixture` on `7f339ab`, run `20261213T162017Z`, 6/6, a new vanilla campaign with "Flight Tester" (pregenerated Fighter) and "Baron" (pregenerated Paladin) in ordinary play. The manual save was copied by hand to `<lab>\fixtures\FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks` (read-only, sha256 `4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7`). Every DESKTOP run names it with `-Fixture`. |
+| 1.7 Build | Offline gates on the handoff heads gave DATA's counts (table in section 2). The product DLL hashes differ from DATA's: #25's product is `0e152262…` on DATA and `0ce81ad9…` on DESKTOP; the shipped 0.1.3 DLL is `6175ea8d…` and DESKTOP builds the same source as `df72b8ad…`. Compared on the public 0.1.3 release DLL (disassembled both): apart from addresses, the IL differs only in three compiler-generated iterator `Dispose` methods (`FlightAim.<Hooks>`, `FlyReadings.<Own>`, `HoverPoseOverlay.Rig.<get_Bones>`), where DESKTOP's compiler also clears the hoisted locals and resets the state. DESKTOP compiles with .NET SDK 10.0.405 (Roslyn 5.9.0); the repository neither pins nor records the compiler, and DATA's version is not on record here. Builds on DESKTOP repeat exactly across worktrees. An attempt to rebuild with other compiler versions was not carried out. |
+| 1.8 Call of the Wild | The owner's installation on DESKTOP does not hold the mod. The owner's downloaded release archive `CallOfTheWild-1-14-4c-2-1.zip` (sha256 `ade0f7e3…57ea9`) was unpacked by hand, unchanged, into `<lab>\third-party-mods\CallOfTheWild` (264 files, 55258405 bytes): version `1.14.4c-2.1`, `CallOfTheWild.dll` `4ebf8e1e…`, `settings.json` `24cc3f80…`, the two hashes DATA recorded in `docs/evidence/s05/SOURCE.md`. The owner's installation was not touched. |
+| 1.9 Native gate arguments | The user-local project file's `native` gate now admits the 18 current scenarios, an optional `-Fixture <file name>.zks` and an optional `-WithMods CallOfTheWild`; nothing else in it changed. |
+| 1.10 Smoke runs and restoration | The first launch was the fixture tool (1.6): game exit 0, owner state identical before and after (inventory digest `8094d1bc…` both times), copy Mods empty, loader settings restored, Flight lock and reservation released. The first scenario run, `20261213T162308Z` on `a23b47e`, restored as cleanly and failed 8/9 for the two harness reasons of section 3. Every later run in this file restored the same way; none left a journal, a lock or a reservation. |
+
+Not a setup step, but found here: on DESKTOP the game copy runs as a borderless full-screen window at 1600×900 (the fresh
+run profile's default), so the desktop's physical pointer is always inside the game view. The harness never moves it. Two
+consequences so far: a hover tooltip it opened covered the first clips (closed since by the trigger's own hide, section 3),
+and the game's own pointer-dependent turn logic can differ from DATA's runs (part C).
+
+## 2. Gates and pushes
+
+Every head was gated clean before it was pushed or filmed. `scripts/Test.ps1`, exit 0 and the final "Gate passed." line in
+each case; counts are unit / build-input / runtime self-tests.
+
+| Head | Worktree | Gate finished | Counts | Then |
+|---|---|---|---|---|
+| #23 `a250b77` (handoff) | `s08-aim` | 16:00:08 | 456 / 7 / 79 | already on origin |
+| aim-clip `a23b47e` (handoff, ungated on DATA) | `s08-aim-clip` | 16:02:51 | 456 / 7 / 79 | already on origin; first native run 16:23 |
+| #24 `b6c83dd` (handoff) | `s08-diagonal` | 16:05:40 | 469 / 7 / 79 | already on origin |
+| #25 `7f339ab` (handoff) | `s08-cost` | 16:08:31 | 481 / 7 / 79 | already on origin; fixture tool 16:20 |
+| before-clip `3806733` (handoff) | `s08-before-clip` | 16:11:21 | 449 / 7 / 79 | already on origin; not filmed at this commit |
+| `bfecad8` | `s08-aim-clip` (clean, at that commit) | 16:31:13 | 456 / 7 / 83 | #23 fast-forwarded 16:31:46, pushed 16:32:20; aim-clip pushed 16:32:22 |
+| `76dcd2e` | `s08-aim-clip` (clean, at that commit) | 16:40:19 | 456 / 7 / 83 | #23 fast-forwarded 16:40:29, pushed 16:40:32; aim-clip pushed 16:40:34 |
+| before-clip `1247393` | `s08-before-clip` | 16:47:54 | 449 / 7 / 79 | filmed 16:47:54 to 16:50:46; pushed 16:51:39 |
+| #24 `cb8098a` | `s08-diagonal` | 17:01:09 | 469 / 7 / 83 | pushed 17:01:27 |
+| #25 `8950fa6` | `s08-cost` | 17:08:28 | 481 / 7 / 83 | pushed 17:08:40 |
+| `7b997d8` | `s08-aim` (controller receipt) | 17:41:39 | 464 / 7 / 85 | not pushed by itself; the next head carries it |
+
+One thing to know about the order: for `bfecad8` and `76dcd2e` the gate before the push ran in the helper branch's
+worktree, on the very commit #23 was then fast-forwarded to. The controller's own receipts on #23's worktree for those two
+heads were taken after the push (16:34:29 and 16:42:29). From `7b997d8` on, the controller's test gate runs on #23's own
+worktree before the push. No head was pushed or filmed before a completed gate on that commit.
+
+## 3. Part A (#23): a steady aim target
+
+Product on this branch: DESKTOP DLL `bb7035ec87f8b8a990b1d6565643746dd38b2bada45bba22a12dd536838dce8d`, the same bytes on
+`a250b77` and on every later head of #23 (the commits after the handoff change the harness, scripts, tests and docs only).
+
+| Run (`…-s08-aim-steady-open`) | Commit | Stack | Result | Notes |
+|---|---|---|---|---|
+| `20261213T162308Z` | `a23b47e` | Flight | 8/9, failed | First attempt, kept. Two harness faults, below. No frame drawn refused. |
+| `20261213T163434Z` | `bfecad8` | Flight | 10/10 | Faults corrected; the clip still half covered by a hover tooltip. |
+| `20261213T164234Z` | `76dcd2e` | Flight | 10/10 | Tooltip closed (1); clip clear. |
+| `20261213T165135Z` | `76dcd2e` | Flight + Call of the Wild 1.14.4c-2.1 | 10/10 | Staged from the lab folder (1.8); the loader's log shows the mod loaded and active at that version. |
+| `20261213T164754Z` | before-clip `1247393` | Flight (shipped 0.1.3 product, DESKTOP build `df72b8ad…`) | 6/10, failed as expected | The comparison: the four no-red checks fail, `aim steady sampling` passes. Vertical: 29 refused frames, 7 colour changes, as DATA measured. Harness hash `9b63d9d4…`, identical to `76dcd2e`'s. |
+| `20261213T174145Z` | `7b997d8` | Flight | 11/11 | After the first DESKTOP review round's corrections; the clip below. |
+
+Every run: game exit 0, owner state identical before and after, copy Mods empty, loader settings restored, Flight lock and
+reservation released.
+
+**The two faults the first run showed** (corrected in `51bcab8`):
+- *Sampling.* The filmed sweep captured before each third step's frame. A capture waits for the end of the current frame and
+  the harness resumes the sweep at once, so that step was counted on the frame already counted and its pointer value never
+  reached the product: steps 2 to 233 spanned frames 2338 to 2492, 231 steps in 154 rendered frames. The capture now
+  follows the count; each sweep records its rendered frames, and the check `aim steady sampling` requires one per step
+  (since then: 240 of 240 in the filmed sweep, 232 steps in 232 frames between the same two events). No DATA result used
+  the filmed sweep.
+- *Competing search.* On DESKTOP the pathfinder answers Flight's search within the asking frame, so a competing search
+  started later in the frame displaced nothing (one search; the check failed as not exercised). The competing searches
+  now start in the call of the product's own request.
+
+**What the first DESKTOP review round changed** (`4b61cb1`, `82ebf93`, `7b997d8`), as measured in run `20261213T174145Z`:
+- the competing search displaces Flight's search and its four immediate repeats (5 displaced), Flight shows the busy cue
+  (9 frames), asks again by itself and turns green: 8 searches, 16 neutral frames, 0 refused. This is the case that drew a
+  red "no route" on 0.1.3;
+- the recovery after the unreachable point is measured in its own sweep: answered on frame 4230, drawn allowed on 4231;
+- the vertical aim: 240 frames, 210 allowed, 29 neutral, all 29 the current-height cue with the endpoint ring at the
+  flyer's own height, 1 undrawn, 0 refused;
+- a frame whose marker is not drawn is counted as undrawn, and a filmed sweep without its 80 frames and written clip
+  fails its own check (`aim steady film`);
+- the check's name says that the game's own pointer is not exercised: 300 mouse moves were posted to the game window with
+  the game in the foreground and Unity's pointer travelled 0 px, as on DATA;
+- every run records the mods the loader actually loaded, and the verdict requires exactly Flight, its harness and the
+  staged mods (this run: `KingmakerFlight`, `KingmakerFlightHarness`, nothing else).
+
+**The after clip.** [`aim-vertical-after.gif`](aim-vertical-after.gif) is a reduced copy (360×202, 80 frames, 64 colours,
+no other change) of the clip run `20261213T174145Z` wrote (`clips/s08-aim-vertical.gif`, 80 frames, 1760426 bytes). All 80
+frames were looked at on contact sheets: the first frame has no marker yet (the sweep's one undrawn frame); the flyer hovers at 3.0 m with its Wings; the marker (ring, diamond, vertical line, footprint)
+and its label are green above and below the flyer ("4.0 m · free out of combat" and so on up to 7.0 m and down to 0.5 m)
+and take the pale cue with "3.0 m · the current height: move the mouse up or down" each time the target passes the
+flyer's own height; no frame is red; no tooltip or other interface element covers the scene. The comparison clip from the
+shipped product (run `20261213T164754Z`, the same camera, fixture and framing) shows the same sweep with the marker and
+label red at the flyer's own height; its reduced copy and the two clips side by side are part of #25's consolidated
+evidence, as is the continuous-climb clip.
+
+**PR #23 description** (https://github.com/howardreith/KingmakerFlight/pull/23, corrected on DESKTOP before the first review round there). Its
+measured-causes list now reads, for the cursor line: "The game's own cursor stayed `NormalCursor` throughout, with no
+click-pointer decals. **Correction:** this was measured with Unity's pointer at rest. The posted mouse moves did not move
+Unity's pointer: range 0 px on DATA (run `20261213T065745Z`) and 0 px on DESKTOP (runs `20261213T164234Z` and
+`20261213T164754Z`, 300 moves posted, game in the foreground). The game's own pointer and cursor path was therefore not
+exercised natively on either machine." It keeps: "The owner's original report was not reproduced beyond these causes, so
+it stays open for the physical check." The scenario's case list names the posted moves as "recorded; it counts only if
+Unity's pointer moved, which it did not".
+
+**DATA's three review rounds on #23**, reconstructed from the commit messages, are posted as
+https://github.com/howardreith/KingmakerFlight/pull/23#issuecomment-7677056864: round 1 → `c9495f0`, round 2 → `458d801`
+(with the harness commit `c74e0f7`), round 3 → `a250b77`. The reviews' own texts, any rebutted finding and the reviewer's
+closing verdicts are not on DESKTOP and are not claimed. Limitations kept: the owner's flashing report stays open for the
+physical check, and the game's own pointer and cursor path is not exercised natively.
