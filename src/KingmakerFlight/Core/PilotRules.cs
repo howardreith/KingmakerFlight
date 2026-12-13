@@ -241,6 +241,21 @@ namespace KingmakerFlight.Core
     /// </summary>
     public static class PilotRules
     {
+        /// <summary>The turn's five-foot step has been taken (any of it): no other movement this turn, up or down included.</summary>
+        public const string AfterFiveFootStep = "after a five-foot step this turn the character cannot move further, also up or down (landing is still possible)";
+
+        /// <summary>The game's five-foot step mode is on and no step has been taken yet: a flight order would be walked against the step's allowance.</summary>
+        public const string FiveFootStepModeOn = "the five-foot step mode is on: release it to give a flight order (an order would be walked against the step's allowance)";
+
+        /// <summary>
+        /// Why no movement is possible under the pilot around the turn's five-foot step, or null. A step already taken comes
+        /// first: once any of it is used the game keeps the turn in its step mode by itself, for what is left of the step's
+        /// allowance (native run 20261213T171935Z), and "release it" would be advice the player cannot follow. The mode's own
+        /// reason is for a step not yet taken.
+        /// </summary>
+        public static string StepRefusal(bool stepTakenThisTurn, bool stepModeOn) =>
+            stepTakenThisTurn ? AfterFiveFootStep : stepModeOn ? FiveFootStepModeOn : null;
+
         /// <summary>5 ft in metres: an ordinary or sharp bend's charge.</summary>
         public const float BendFeeMetres = 5f * FlightPanelText.MetresPerFoot;
 

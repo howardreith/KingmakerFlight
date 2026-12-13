@@ -285,5 +285,17 @@ namespace KingmakerFlight.Tests
             Assert.True(takeoff.Accepted && takeoff.Action == "takeoff", "takeoff: " + takeoff);
             Assert.Near(0.5f / 3f, budget.Spent.Sum(), "0.5 m, not doubled");
         }
+
+        public static void AFiveFootStepAlreadyTakenIsTheReasonEvenWhileTheGameKeepsItsStepModeOn()
+        {
+            // Native run 20261213T171935Z: after 1.2 m of a five-foot step the game itself held the turn in its step mode,
+            // and the aim's label told the player to release a mode that cannot be released.
+            Assert.Equal(PilotRules.AfterFiveFootStep, PilotRules.StepRefusal(true, true), "a step taken, the mode still on");
+            Assert.Equal(PilotRules.AfterFiveFootStep, PilotRules.StepRefusal(true, false), "a step taken, the mode off");
+            Assert.Equal(PilotRules.FiveFootStepModeOn, PilotRules.StepRefusal(false, true), "the mode on, no step yet: release it");
+            Assert.Null(PilotRules.StepRefusal(false, false), "neither");
+            Assert.Contains("release it", PilotRules.FiveFootStepModeOn, "only the mode's own reason says to release it");
+            Assert.True(!PilotRules.AfterFiveFootStep.Contains("release"), "the step's reason does not");
+        }
     }
 }
