@@ -72,7 +72,9 @@ namespace KingmakerFlight.RuntimeHarness
             yield return SteadySweep(a, near, true, i => AimPointerY + Triangle(i, 3f, 120f, 240f), 300, null, sweeps, "near");
             yield return ReleaseAim(6);
             // 4. Straight up and down above the flyer: the target crosses the flyer's own height.
-            // Filmed (the case that flashed most on 0.1.3): every third frame, around the marker.
+            // Filmed (the case that flashed most on 0.1.3): every third frame, around the marker. A tooltip the desktop's
+            // pointer opened by resting over the action bar would cover half of it (run 20261213T162308Z).
+            record["hoverTooltipsClosed"] = ClipRecorder.CloseHoverTooltips();
             var verticalClip = new ClipRecorder(360, 0.5f);
             yield return SteadySweep(a, under, true, i => AimPointerY + Triangle(i, 3f, 80f, 160f), 240, null, sweeps, "vertical", verticalClip);
             string clipPath = System.IO.Path.Combine(evidence.Directory, "clips", "s08-aim-vertical.gif");
