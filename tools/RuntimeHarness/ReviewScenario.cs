@@ -348,7 +348,7 @@ namespace KingmakerFlight.RuntimeHarness
             twice["label"] = product.AimLabel;
             int[] c0 = product.PilotCheckCounts;
             int[] gd0 = product.PilotGuardCounts;
-            int moves0 = MoveOrderCounter.Count;
+            int moves0 = MoveOrderCounter.Count, movesListed0 = MoveOrderCounter.Moves.Count;
             Vector3 twiceFrom = a.Position;
             ForcedDice.Queue(1);
             AimInjector.ConfirmOnce = true;
@@ -367,7 +367,13 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(0.5f);
             twice["droppedDice"] = ForcedDice.DropQueued();
             twice["movedMetres"] = (a.Position - twiceFrom).To2D().magnitude;
-            twice["moveOrders"] = MoveOrderCounter.Count - moves0;
+            // The flyer's own move orders (the counter sees every unit's: another unit's move in the window is not the flyer's
+            // command; every executor is recorded).
+            List<KeyValuePair<string, Vector3>> listed = MoveOrderCounter.Moves.Skip(movesListed0).ToList();
+            twice["moveOrdersAnyUnit"] = MoveOrderCounter.Count - moves0;
+            twice["moveExecutors"] = new JArray(listed.Select(mv => (object)(mv.Key == a.UniqueId ? "flyer" : "other")).ToArray());
+            // A move of a type the counter cannot attribute (no executor listed) is counted as the flyer's (conservative).
+            twice["moveOrders"] = listed.Count(mv => mv.Key == a.UniqueId) + Math.Max(0, (MoveOrderCounter.Count - moves0) - listed.Count);
             twice["nativeRefused"] = product.PilotGuardCounts[0] - gd0[0];
             Check("review Ctrl: after a failed roll (a 1) a second click under the same press of Ctrl makes no second roll, no game command (the game's pointer held on that click's frame) and no new aim, and the failure stays on screen",
                 ((string)twice["label"] ?? "").Contains("Fly check DC") && (bool)twice["pointerHeldOnSecondClick"] && (int)twice["afterFirst"]["rolled"] == 1 && (int)twice["afterSecond"]["rolled"] == 1 && (bool)twice["afterSecond"]["aimActive"] == false
