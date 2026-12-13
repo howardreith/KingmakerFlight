@@ -1964,6 +1964,7 @@ $script:RequiredChecks = @{
         'aim steady valid sweeps:' = 1
         'aim steady routine refresh:' = 1
         'aim steady vertical:' = 1
+        'aim steady sampling:' = 1
         'aim steady invalid:' = 1
     }
     's06-key-cost-open' = [ordered]@{

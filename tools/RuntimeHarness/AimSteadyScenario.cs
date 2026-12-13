@@ -92,9 +92,32 @@ namespace KingmakerFlight.RuntimeHarness
                 i => { if (i == 120) a.Position = a.Position + side * 0.12f; }, sweeps, "drift");
             yield return ReleaseAim(6);
             // 8. Another search on the flyer's own pathfinder right after the press (as the game's click prediction asks the
-            // same agent): Flight's search is displaced and asked again.
+            // same agent): Flight's search is displaced and asked again. The first three are started in the very call in
+            // which Flight asks (a postfix on the product's request, test instrumentation, as in s06-aim-handover): where
+            // the pathfinder answers within the asking frame, a search started later in that frame finds nothing left to
+            // displace and the case would not be exercised (run 20261213T162308Z).
+            MethodInfo request = product.ApiType.Assembly.GetType("KingmakerFlight.Native.FlightAim")?.GetMethods(BindingFlags.Static | BindingFlags.NonPublic).FirstOrDefault(m => m.Name == "RequestRoute");
+            record["routeRequestEntryFound"] = request != null;
+            int displaced = OtherSearch.Fired;
+            if (request != null)
+            {
+                OtherSearch.Unit = a;
+                OtherSearch.Point = Node(GroundOf(a) - forward * 4f);
+                OtherSearch.Armed = 0;
+                harmony.Patch(request, null, new HarmonyMethod(typeof(OtherSearch).GetMethod("After", BindingFlags.Static | BindingFlags.NonPublic)));
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("removeAimSteadyOtherSearch", () =>
+                {
+                    OtherSearch.Armed = 0;
+                    harmony.Unpatch(request, HarmonyPatchType.Postfix, harmony.Id);
+                }));
+                OtherSearch.Armed = 3;
+            }
+
             yield return SteadySweep(a, far, true, i => AimPointerY + Triangle(i, 2f, 120f, 240f), 240,
                 i => { if (i < 30 || (i >= 90 && i < 100)) CompetingSearch(a, Node(GroundOf(a) - forward * 4f)); }, sweeps, "competing");
+            OtherSearch.Armed = 0;
+            ((JObject)sweeps["competing"])["searchesDisplacedInTheAskingCall"] = OtherSearch.Fired - displaced;
+            ((JObject)sweeps["competing"])["otherSearchError"] = OtherSearch.LastError;
             yield return ReleaseAim(6);
             // 9. The game's own pointer moved over the screen as a player's hand moves it (posted to the game window), the
             // gesture's height following the same pointer.
@@ -134,13 +157,17 @@ namespace KingmakerFlight.RuntimeHarness
             Check("aim steady valid sweeps: no frame is drawn refused while Ctrl is held over reachable ground and only the height changes (slow, rapid, near, both screen edges, camera motion, a 12 cm drift, a competing search, the game's own pointer)",
                 valid.All(n => sweeps[n] != null && (int)sweeps[n]["drawnFrames"] > 30 && (int)sweeps[n]["refusedFrames"] == 0 && (int)sweeps[n]["allowedFrames"] >= 0.8f * (int)sweeps[n]["drawnFrames"])
                     && valid.All(n => (int)sweeps[n]["undrawnFrames"] <= 2) && new[] { "freshSlow", "rapid", "near", "camera", "drift", "competing", "realPointer" }.All(n => TargetSpan(sweeps[n]) >= 2f)
-                    && string.IsNullOrEmpty((string)record["cursorTraceInstall"]) && CompetingSearchFailure == null && competing != null && (int)competing["routeSearches"] >= 2
+                    && string.IsNullOrEmpty((string)record["cursorTraceInstall"]) && CompetingSearchFailure == null && competing != null && (int)competing["routeSearches"] >= 2 && (int?)competing["searchesDisplacedInTheAskingCall"] >= 1
                     && real != null && (int?)real["movesPosted"] >= 290, Pick(sweeps, valid));
             Check("aim steady routine refresh: the colour does not alternate in a valid sweep (at most one change, from the neutral cue to allowed, per search)",
                 valid.All(n => sweeps[n] != null && (int)sweeps[n]["allowedToOther"] <= (int)sweeps[n]["routeSearches"] && (int)sweeps[n]["refusedFrames"] == 0), Pick(sweeps, valid));
             Check("aim steady vertical: an aim above the flyer that passes through its own height is never drawn refused for it (a neutral cue at its own height, allowed above and below)",
                 sweeps["vertical"] != null && (int)sweeps["vertical"]["refusedFrames"] == 0 && (int)sweeps["vertical"]["allowedFrames"] > 30
                     && (int)sweeps["vertical"]["neutralFrames"] >= 1 && (int)sweeps["vertical"]["neutralAwayFromOwnHeight"] == 0, sweeps["vertical"]);
+            // The counts above are per rendered frame only if every step of a sweep took exactly one, filmed or not.
+            Check("aim steady sampling: every step of every sweep was one rendered frame, the filmed sweep included",
+                sweeps["vertical"] != null && sweeps.Properties().All(s => (int?)s.Value["renderedFrames"] == (int?)s.Value["frames"]),
+                new JObject(sweeps.Properties().Select(s => new JProperty(s.Name, new JObject { ["frames"] = s.Value["frames"], ["renderedFrames"] = s.Value["renderedFrames"] }))));
             Check("aim steady invalid: an unreachable point is drawn refused with its reason on every frame once the search answers, and a reachable point right after it is drawn allowed",
                 unreachable.HasValue && sweeps["invalid"] != null && (int)sweeps["invalid"]["refusedFrames"] > 30 && (int)sweeps["invalid"]["allowedFrames"] == 0
                     && (int)sweeps["invalid"]["refusedToOther"] == 0 && ((JObject)sweeps["invalid"]["reasons"]).Properties().Where(r => r.Name.StartsWith("refused", StringComparison.Ordinal)).All(r => r.Name.Contains(AimNoRoute))
@@ -237,8 +264,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 AimInjector.PointerY = pointer(i);
                 each?.Invoke(i);
-                if (clip != null && i % 3 == 0) yield return clip.Capture();
-                else yield return null;
+                yield return null;
                 drift = Math.Max(drift, (unit.Position - from).To2D().magnitude);
                 pointerMin = Math.Min(pointerMin, Input.mousePosition.y);
                 pointerMax = Math.Max(pointerMax, Input.mousePosition.y);
@@ -277,8 +303,12 @@ namespace KingmakerFlight.RuntimeHarness
                 if ((state == "refused" || (last != null && state != last)) && firstOdd.Count < 12)
                     firstOdd.Add(new JObject { ["i"] = i, ["frame"] = Time.frameCount, ["state"] = state, ["target"] = target, ["label"] = product.AimLabel, ["routeState"] = product.AimRouteState, ["searches"] = product.AimRouteRequests - searches0 });
                 last = state;
+                // Filmed at the end of the frame just counted: a capture waits for the end of the current frame, so taken
+                // before the step's own frame it would count that frame twice and drop the step's pointer position.
+                if (clip != null && i % 3 == 0) yield return clip.Capture();
             }
 
+            tally["renderedFrames"] = Time.frameCount - frame0;
             tally["drawnFrames"] = drawn;
             tally["allowedFrames"] = allowed;
             tally["refusedFrames"] = refused;
