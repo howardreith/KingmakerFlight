@@ -52,6 +52,16 @@ namespace KingmakerFlight.Tests
             Assert.Equal(AimShown.Refused, AimPlan.Shown(dear), "not enough movement is a refusal");
         }
 
+        public static void KnownRefusalsAreNotHiddenByAPendingRoute()
+        {
+            AimQuote otherTurn = AimPlan.Quote(3f, 5f, 0f, AimRoute.Pending, CombatMode.TurnBased, false, 9f);
+            Assert.Equal(AimShown.Refused, AimPlan.Shown(otherTurn), "another character's turn is known whatever the route");
+            AimQuote tooHigh = AimPlan.Quote(3f, 8f, 0f, AimRoute.Pending, CombatMode.TurnBased, true, 4f);
+            Assert.Equal(AimShown.Refused, AimPlan.Shown(tooHigh), "5 m of height alone does not fit 4 m left");
+            Assert.Contains("not enough movement left", tooHigh.Refusal, "and says so");
+            Assert.Equal(AimShown.Neutral, AimPlan.Shown(AimPlan.Quote(3f, 5f, 0f, AimRoute.Pending, CombatMode.TurnBased, true, 9f)), "an affordable height with the route pending stays neutral");
+        }
+
         public static void AClickOnANeutralAimApprovesNothing()
         {
             AimApproval approval = AimApproval.Of(OutOfCombat(3f, 5f, 0f, AimRoute.Pending));
