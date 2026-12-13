@@ -213,6 +213,10 @@ namespace KingmakerFlight.RuntimeHarness
             c["routePieces"] = Math.Max(1, product.AimRouteLinePoints - 1);
             float speed = a.CurrentSpeedMps;
             c["speedMps"] = speed;
+            c["speedStat"] = a.Stats.Speed.ModifiedValue;
+            // An unexpected speed (not the case's own feet) is explained by what the flyer carries then.
+            if (Math.Abs(speed / 0.1016f - (int)c["feet"]) >= 0.5f)
+                c["buffsAtUnexpectedSpeed"] = new JArray(a.Buffs.Enumerable.Select(bf => (object)(bf.Blueprint?.name ?? "?")).ToArray());
             float before = turn.GetRemainingTime();
             int settlements = product.Settlements;
             Vector3 start = a.Position;
