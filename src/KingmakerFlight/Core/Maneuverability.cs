@@ -401,5 +401,26 @@ namespace KingmakerFlight.Core
         public static string Signed(int value) => value >= 0 ? "+" + value : value.ToString();
 
         public static string Percent(float chance) => ((int)Math.Round(chance * 100f)).ToString() + "%";
+
+        /// <summary>The roll in a message ("Fly d20 … success" or "… failure"), or null if it reports none.</summary>
+        public static string RollOf(string text)
+        {
+            int start = text == null ? -1 : text.IndexOf("Fly d20 ", StringComparison.Ordinal);
+            if (start < 0) return null;
+            int success = text.IndexOf("success", start, StringComparison.Ordinal), failure = text.IndexOf("failure", start, StringComparison.Ordinal);
+            int end = success < 0 ? failure : failure < 0 ? success : Math.Min(success, failure);
+            return end < 0 ? null : text.Substring(start, end + "success".Length - start);
+        }
+
+        /// <summary>
+        /// A command's result with the check rolled for it put first, unless the result already reports that same roll (a
+        /// failed climb's refusal quotes its die: owner review of candidate 4), so the die is printed once either way.
+        /// </summary>
+        public static string WithCheck(string check, string result)
+        {
+            if (check == null) return result;
+            string roll = RollOf(check);
+            return roll != null && result != null && result.Contains(roll) ? result : check + " " + result;
+        }
     }
 }

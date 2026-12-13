@@ -129,10 +129,12 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             List<JObject> all = cases.OfType<JObject>().ToList();
-            // What every row measured: its speed, pieces, start height and rise, then endpoint, height, commit count and a
+            // What every row measured: its speed, start (home, 3.0 m), movement available at confirmation (its displayed
+            // total plus the case's spare), pieces and rise, then endpoint, height, commit count and a
             // spend between the walk's allowance below and the displayed total above.
             Func<JObject, int, bool, bool> shape = (c, feet, several) => (bool?)c["observed"] == true
-                && Math.Abs((float)c["speedMps"] / 0.1016f - feet) < 0.5f && Math.Abs((float)c["startHeight"] - 3f) < 0.02f
+                && Math.Abs((float)c["speedMps"] / 0.1016f - feet) < 0.5f && Math.Abs((float)c["startHeight"] - 3f) < 0.02f && (float)c["startFromHome"] < 0.05f
+                && Math.Abs((float)c["availableBeforeConfirmMetres"] - ((float)c["displayedTotalMetres"] + (float)c["spareMetres"])) < 0.005f
                 && (float)c["rise"] > 0.9f && (float)c["rise"] < 1.1f && (several ? (int)c["routePieces"] >= 2 : (int)c["routePieces"] == 1);
             Func<JObject, bool> completedWithin = c => (int?)c["committed"] == 1 && (bool?)c["atPoint"] == true && (bool?)c["atHeight"] == true
                 && (float)c["spentMetres"] <= (float)c["displayedTotalMetres"] + 0.001f && (float)c["spentMetres"] >= (float)c["displayedTotalMetres"] - 0.15f;
@@ -218,6 +220,9 @@ namespace KingmakerFlight.RuntimeHarness
             if (Math.Abs(speed / 0.1016f - (int)c["feet"]) >= 0.5f)
                 c["buffsAtUnexpectedSpeed"] = new JArray(a.Buffs.Enumerable.Select(bf => (object)(bf.Blueprint?.name ?? "?")).ToArray());
             float before = turn.GetRemainingTime();
+            // The movement actually available as the order is confirmed: its displayed total plus the case's spare.
+            c["spareMetres"] = spare;
+            c["availableBeforeConfirmMetres"] = before * speed;
             int settlements = product.Settlements;
             Vector3 start = a.Position;
             yield return CommitAim(a, point, pixels, c);

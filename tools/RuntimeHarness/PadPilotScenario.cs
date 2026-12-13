@@ -153,11 +153,14 @@ namespace KingmakerFlight.RuntimeHarness
             open["rise"] = (product.OwnedAltitude(a) ?? 0f) - h0;
             open["spentMetres"] = r0 - turn.GetRemainingTime() * speed;
             open["message"] = product.PlayerMessage;
+            int padRolls = 0;
+            for (int i = (product.PlayerMessage ?? "").IndexOf("Fly d20 ", StringComparison.Ordinal); i >= 0; i = product.PlayerMessage.IndexOf("Fly d20 ", i + 1, StringComparison.Ordinal)) padRolls++;
+            open["rollsInMessage"] = padRolls;
             open["dropped"] = ForcedDice.DropQueued();
-            Check("pad panel: with flight mode open the panel's pilot row shows the turn's need and, for a planned climb, its Fly check; the controller's Confirm rolls it (a 20), climbs 1 m for 2 m and shows the roll",
+            Check("pad panel: with flight mode open the panel's pilot row shows the turn's need and, for a planned climb, its Fly check; the controller's Confirm rolls it (a 20), climbs 1 m for 2 m and shows the roll once",
                 product.GamepadModeOpen && ((JArray)open["panelLines"]).Any(l => ((string)l).Contains("Pilot: flown")) && ((JArray)open["planLines"]).Any(l => ((string)l).Contains("Climb: Fly DC 20"))
                     && (int)open["rolled"] == 1 && (float)open["rise"] > 0.9f && Math.Abs((float)open["spentMetres"] - 2f * (float)open["rise"]) < 0.02f
-                    && ((string)open["message"] ?? "").Contains("d20 20 "), open);
+                    && ((string)open["message"] ?? "").Contains("d20 20 ") && padRolls == 1, open);
 
             // Up and A in one poll: the edit is only shown; a fresh A after it is on screen rolls once (candidate 2 review).
             var poll = new JObject();

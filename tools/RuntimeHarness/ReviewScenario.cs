@@ -288,15 +288,41 @@ namespace KingmakerFlight.RuntimeHarness
                 (int)natural["forced"] == 0 && (int)natural["naturalRolls"] == 1 && m.Success && die >= 1 && die <= 20 && mod == 2 && (die + mod >= dcSeen) == success
                     && (success ? (int?)natural["committed"] == 1 && (bool?)natural["atPoint"] == true : (float?)natural["walkedMetres"] < 0.05f), natural);
 
-            // A failed roll, then a second click under the same press of Ctrl.
+            // A failed roll, then a second click under the same press of Ctrl, on the flyer's next turn (owner review of
+            // candidate 4): the unforced roll above may have failed a maneuver this turn, and nothing of this turn's record
+            // is cleared by the harness. The turn ends with its checks made to succeed; on the new turn a heading order
+            // (no check: a first order's heading is free) sets the course, and a destination needing a check is searched
+            // for. Not finding one fails the case with every probe recorded.
             var twice = new JObject();
             record["failedDoubleClick"] = twice;
+            ForcedDice.Always = 20;
+            yield return EndTurn(turn);
+            TurnController freshTurn = null;
+            yield return FlyerTurn(a, turn, t => freshTurn = t);
+            twice["freshTurn"] = freshTurn != null && freshTurn.Unit == a;
+            if (freshTurn == null || freshTurn.Unit != a)
+            {
+                ForcedDice.Always = null;
+                Check("review Ctrl: after a failed roll (a 1) a second click under the same press of Ctrl makes no second roll, no game command (the game's pointer held on that click's frame) and no new aim, and the failure stays on screen", false, twice);
+                yield break;
+            }
+
+            turn = freshTurn;
+            Select(a);
+            yield return Seconds(1f);
+            var freshHeading = new JObject { ["name"] = "headingForDoubleClick" };
+            twice["heading"] = freshHeading;
+            SetRemainingMetres(a, turn, 12f);
+            yield return PilotOrder(a, turn, Node(GroundOf(a) + forward * 2f), 0f, freshHeading);
+            ForcedDice.Always = null;
+            object freshTravel = product.ApiType.Assembly.GetType("KingmakerFlight.Native.FlightTravel")?.GetMethod("Current", BindingFlags.Static | BindingFlags.NonPublic)?.Invoke(null, new object[] { a });
+            HashSet<string> freshFailed = freshTravel?.GetType().GetField("failed", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(freshTravel) as HashSet<string>;
+            twice["failedAtSearch"] = freshFailed == null ? "unavailable" : string.Join(",", freshFailed.ToArray());
             SetRemainingMetres(a, turn, 12f);
             yield return Seconds(0.2f);
-            // A destination whose order needs a check that has not failed this turn (the unforced roll may have failed one).
-            Vector3 sharpPoint = Vector3.zero;
             var candidates = new JArray();
             twice["candidates"] = candidates;
+            bool foundCheck = false;
             foreach (Vector3 dir in new[] { right, -right, -forward, forward })
             {
                 Vector3 point = Node(GroundOf(a) + dir * 3f);
@@ -305,7 +331,7 @@ namespace KingmakerFlight.RuntimeHarness
                 candidates.Add(probeLabel);
                 if (product.AimAllowed && probeLabel.Contains("Fly check DC"))
                 {
-                    sharpPoint = point;
+                    foundCheck = true;
                     break;
                 }
 
@@ -313,38 +339,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Frames(4);
             }
 
-            // The unforced roll is the game's own: when it failed its sharp turn, every turn needing a check here is refused
-            // (a reversal turns through a sharp turn). Only when that is shown (the unforced roll recorded as a failed sharp
-            // turn, the turn's record holding exactly that failure, and every candidate refused for it) the harness forgets
-            // that turn's failures (test setup, recorded) and probes again; any other search failure is kept and fails the
-            // case (owner review of candidate 3).
-            object travel = product.ApiType.Assembly.GetType("KingmakerFlight.Native.FlightTravel")?.GetMethod("Current", BindingFlags.Static | BindingFlags.NonPublic)?.Invoke(null, new object[] { a });
-            HashSet<string> failedSet = travel?.GetType().GetField("failed", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(travel) as HashSet<string>;
-            twice["failedBeforeSearch"] = failedSet == null ? "unavailable" : string.Join(",", failedSet.ToArray());
-            bool explained = sharpPoint == Vector3.zero && !success && m.Success && lastCheck.Contains("sharp turn") && failedSet != null && failedSet.Contains("sharp turn")
-                && candidates.All(c => ((string)c).Contains("a failed sharp turn cannot be tried again") || ((string)c).IndexOf("Fly check", StringComparison.Ordinal) < 0);
-            twice["searchFailureExplained"] = explained;
-            if (explained)
-            {
-                twice["failuresForgotten"] = string.Join(",", failedSet.ToArray());
-                failedSet.Clear();
-                foreach (Vector3 dir in new[] { right, -right })
-                {
-                    Vector3 point = Node(GroundOf(a) + dir * 3f);
-                    yield return AimTo(a, point, 0f, twice, "probe");
-                    string probeLabel = product.AimLabel ?? "";
-                    candidates.Add(probeLabel);
-                    if (product.AimAllowed && probeLabel.Contains("Fly check DC"))
-                    {
-                        sharpPoint = point;
-                        break;
-                    }
-
-                    yield return ReleaseAim();
-                    yield return Frames(4);
-                }
-            }
-
+            twice["foundCheck"] = foundCheck;
             twice["label"] = product.AimLabel;
             int[] c0 = product.PilotCheckCounts;
             int[] gd0 = product.PilotGuardCounts;
@@ -376,7 +371,7 @@ namespace KingmakerFlight.RuntimeHarness
             twice["moveOrders"] = listed.Count(mv => mv.Key == a.UniqueId) + Math.Max(0, (MoveOrderCounter.Count - moves0) - listed.Count);
             twice["nativeRefused"] = product.PilotGuardCounts[0] - gd0[0];
             Check("review Ctrl: after a failed roll (a 1) a second click under the same press of Ctrl makes no second roll, no game command (the game's pointer held on that click's frame) and no new aim, and the failure stays on screen",
-                ((string)twice["label"] ?? "").Contains("Fly check DC") && (bool)twice["pointerHeldOnSecondClick"] && (int)twice["afterFirst"]["rolled"] == 1 && (int)twice["afterSecond"]["rolled"] == 1 && (bool)twice["afterSecond"]["aimActive"] == false
+                foundCheck && (string)twice["failedAtSearch"] == "" && ((string)twice["label"] ?? "").Contains("Fly check DC") && (bool)twice["pointerHeldOnSecondClick"] && (int)twice["afterFirst"]["rolled"] == 1 && (int)twice["afterSecond"]["rolled"] == 1 && (bool)twice["afterSecond"]["aimActive"] == false
                     && (float)twice["movedMetres"] < 0.01f && (int)twice["moveOrders"] == 0 && (int)twice["nativeRefused"] == 0
                     && ((string)twice["afterSecond"]["message"] ?? "").Contains("d20 1 "), twice);
 

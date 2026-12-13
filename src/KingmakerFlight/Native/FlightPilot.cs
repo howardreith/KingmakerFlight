@@ -301,7 +301,7 @@ namespace KingmakerFlight.Native
 
             string check = freshText;
             freshUnit = freshText = null;
-            return check + " " + text;
+            return FlyCheckText.WithCheck(check, text);
         }
 
         private static FlyCheckResult Roll(UnitEntityData unit, int modifier, int dc)
