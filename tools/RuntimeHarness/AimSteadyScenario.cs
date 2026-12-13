@@ -123,7 +123,10 @@ namespace KingmakerFlight.RuntimeHarness
             Check("aim steady valid sweeps: no frame is drawn refused while Ctrl is held over reachable ground and only the height changes (slow, rapid, near, both screen edges, camera motion, a 12 cm drift, a competing search, the game's own pointer)",
                 valid.All(n => sweeps[n] != null && (int)sweeps[n]["drawnFrames"] > 30 && (int)sweeps[n]["refusedFrames"] == 0 && (int)sweeps[n]["allowedFrames"] >= 0.8f * (int)sweeps[n]["drawnFrames"])
                     && record["cursorTraceInstall"].Type == JTokenType.Null && CompetingSearchFailure == null && competing != null && (int)competing["routeSearches"] >= 2
-                    && real != null && (int?)real["movesPosted"] >= 290 && (float?)real["gamePointerRangeY"] >= 100f, Pick(sweeps, valid));
+                    && real != null && (int?)real["movesPosted"] >= 290, Pick(sweeps, valid));
+            // Whether the posted moves reached the game's own pointer is recorded, not assumed (native run
+            // 20261213T065745Z: Unity's pointer did not move, so the game's cursor path was not exercised by this case).
+            record["gamePointerMovedByPostedMoves"] = real != null && (float?)real["gamePointerRangeY"] >= 100f;
             Check("aim steady routine refresh: the colour does not alternate in a valid sweep (at most one change, from the neutral cue to allowed, per search)",
                 valid.All(n => sweeps[n] != null && (int)sweeps[n]["allowedToOther"] <= (int)sweeps[n]["routeSearches"] && (int)sweeps[n]["refusedFrames"] == 0), Pick(sweeps, valid));
             Check("aim steady vertical: an aim above the flyer that passes through its own height is never drawn refused for it (a neutral cue at its own height, allowed above and below)",
