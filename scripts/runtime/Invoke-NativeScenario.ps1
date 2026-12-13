@@ -37,6 +37,7 @@ if ($RecoverOnly) {
 }
 
 [void] (Get-ScenarioDeadline (Get-Date).ToUniversalTime() $TimeoutMinutes)  # refuses an unusable timeout before anything
+Assert-FixtureName $Fixture  # a file name in the lab's fixtures folder, never a path
 # The fixture tool makes the mod-free fixture: no third-party mod may be loaded for it.
 if ($Scenario -eq 's00-make-fixture' -and $WithMods.Count -gt 0) { throw 'The fixture tool runs without third-party mods; -WithMods is refused for s00-make-fixture.' }
 $runId = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ') + '-' + $Scenario
