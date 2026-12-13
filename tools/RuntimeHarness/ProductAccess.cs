@@ -107,6 +107,16 @@ namespace KingmakerFlight.RuntimeHarness
 
         public bool PilotEnabled => (bool)api.GetProperty("PilotEnabled").GetValue(null, null);
 
+        public float[] AimPilotParts => (float[])api.GetProperty("AimPilotParts").GetValue(null, null);
+
+        public int BendCharges => (int)api.GetProperty("BendCharges").GetValue(null, null);
+
+        public float BendChargedMetres => (float)api.GetProperty("BendChargedMetres").GetValue(null, null);
+
+        public float[] TravelOf(UnitEntityData unit) => (float[])Call("TravelOf", unit);
+
+        public string SustainOf(UnitEntityData unit) => (string)Call("SustainOf", unit);
+
         public string SetPilot(bool on) => (string)Call("SetPilot", on);
 
         public int?[] FlyReadingParts(UnitEntityData unit) => (int?[])Call("FlyReadingParts", unit);
