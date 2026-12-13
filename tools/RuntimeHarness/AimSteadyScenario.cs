@@ -117,15 +117,22 @@ namespace KingmakerFlight.RuntimeHarness
             record["cursorEvents"] = CursorTrace.Summary();
             record["competingSearchFailure"] = CompetingSearchFailure;
             string[] valid = { "freshSlow", "rapid", "near", "edges", "camera", "drift", "competing", "realPointer" };
+            // Not vacuous (independent review): most frames drawn allowed, the competing search really asked the agent, the
+            // game's own pointer really moved, and the cursor trace was installed.
+            JObject real = (JObject)sweeps["realPointer"], competing = (JObject)sweeps["competing"];
             Check("aim steady valid sweeps: no frame is drawn refused while Ctrl is held over reachable ground and only the height changes (slow, rapid, near, both screen edges, camera motion, a 12 cm drift, a competing search, the game's own pointer)",
-                valid.All(n => sweeps[n] != null && (int)sweeps[n]["drawnFrames"] > 30 && (int)sweeps[n]["refusedFrames"] == 0), Pick(sweeps, valid));
+                valid.All(n => sweeps[n] != null && (int)sweeps[n]["drawnFrames"] > 30 && (int)sweeps[n]["refusedFrames"] == 0 && (int)sweeps[n]["allowedFrames"] >= 0.8f * (int)sweeps[n]["drawnFrames"])
+                    && record["cursorTraceInstall"].Type == JTokenType.Null && CompetingSearchFailure == null && competing != null && (int)competing["routeSearches"] >= 2
+                    && real != null && (int?)real["movesPosted"] >= 290 && (float?)real["gamePointerRangeY"] >= 100f, Pick(sweeps, valid));
             Check("aim steady routine refresh: the colour does not alternate in a valid sweep (at most one change, from the neutral cue to allowed, per search)",
                 valid.All(n => sweeps[n] != null && (int)sweeps[n]["allowedToOther"] <= (int)sweeps[n]["routeSearches"] && (int)sweeps[n]["refusedFrames"] == 0), Pick(sweeps, valid));
             Check("aim steady vertical: an aim above the flyer that passes through its own height is never drawn refused for it (a neutral cue at its own height, allowed above and below)",
-                sweeps["vertical"] != null && (int)sweeps["vertical"]["refusedFrames"] == 0 && (int)sweeps["vertical"]["allowedFrames"] > 30, sweeps["vertical"]);
+                sweeps["vertical"] != null && (int)sweeps["vertical"]["refusedFrames"] == 0 && (int)sweeps["vertical"]["allowedFrames"] > 30
+                    && (int)sweeps["vertical"]["neutralFrames"] >= 1 && (int)sweeps["vertical"]["neutralAwayFromOwnHeight"] == 0, sweeps["vertical"]);
             Check("aim steady invalid: an unreachable point is drawn refused with its reason on every frame once the search answers, and a reachable point right after it is drawn allowed",
                 unreachable.HasValue && sweeps["invalid"] != null && (int)sweeps["invalid"]["refusedFrames"] > 30 && (int)sweeps["invalid"]["allowedFrames"] == 0
-                    && (int)sweeps["invalid"]["refusedToOther"] == 0 && sweeps["recovery"] != null && (int)sweeps["recovery"]["allowedFrames"] > 30 && (int)sweeps["recovery"]["refusedFrames"] == 0,
+                    && (int)sweeps["invalid"]["refusedToOther"] == 0 && ((JObject)sweeps["invalid"]["reasons"]).Properties().Where(r => r.Name.StartsWith("refused", StringComparison.Ordinal)).All(r => r.Name.Contains(AimNoRoute))
+                    && sweeps["recovery"] != null && (int)sweeps["recovery"]["allowedFrames"] > 30 && (int)sweeps["recovery"]["refusedFrames"] == 0 && (int)sweeps["recovery"]["neutralFrames"] <= 5,
                 new JObject { ["invalid"] = sweeps["invalid"], ["recovery"] = sweeps["recovery"], ["unreachable"] = unreachable.HasValue });
         }
 
@@ -147,6 +154,8 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         private static string CompetingSearchFailure;
+
+        private const string AimNoRoute = "no route to that point";
 
         private static JObject Counts(Dictionary<string, int> counts)
         {
@@ -191,12 +200,16 @@ namespace KingmakerFlight.RuntimeHarness
             int searches0 = product.AimRouteRequests, cursor0 = CursorTrace.Count, frame0 = Time.frameCount;
             Vector3 from = unit.Position;
             float drift = 0f, minTarget = float.MaxValue, maxTarget = float.MinValue, height = product.OwnedAltitude(unit) ?? 0f;
+            float pointerMin = float.MaxValue, pointerMax = float.MinValue;
+            int neutralAway = 0;
             for (int i = 0; i < frames; i++)
             {
                 AimInjector.PointerY = pointer(i);
                 each?.Invoke(i);
                 yield return null;
                 drift = Math.Max(drift, (unit.Position - from).To2D().magnitude);
+                pointerMin = Math.Min(pointerMin, Input.mousePosition.y);
+                pointerMax = Math.Max(pointerMax, Input.mousePosition.y);
                 string state = !product.AimPreviewDrawn ? "none" : product.AimDrawnState ?? (product.AimDrawnRefused ? "refused" : "allowed");
                 float? target = product.AimTarget;
                 if (target.HasValue)
@@ -209,7 +222,12 @@ namespace KingmakerFlight.RuntimeHarness
                 else drawn++;
                 if (state == "allowed") allowed++;
                 else if (state == "refused") refused++;
-                else if (state == "neutral") neutral++;
+                else if (state == "neutral")
+                {
+                    neutral++;
+                    // The current-height cue is for the flyer's own height only.
+                    if ((product.AimLabel ?? "").Contains("the current height") && target.HasValue && Math.Abs(target.Value - (product.OwnedAltitude(unit) ?? -9f)) > 0.01f) neutralAway++;
+                }
                 if (last != null && state != last)
                 {
                     changes++;
@@ -233,6 +251,8 @@ namespace KingmakerFlight.RuntimeHarness
             tally["allowedFrames"] = allowed;
             tally["refusedFrames"] = refused;
             tally["neutralFrames"] = neutral;
+            tally["neutralAwayFromOwnHeight"] = neutralAway;
+            tally["gamePointerRangeY"] = pointerMax >= pointerMin ? pointerMax - pointerMin : 0f;
             tally["undrawnFrames"] = none;
             tally["colourChanges"] = changes;
             tally["allowedToOther"] = allowedToOther;
@@ -286,12 +306,12 @@ namespace KingmakerFlight.RuntimeHarness
 
             private static void CursorSet(Texture2D texture, bool forbidden)
             {
-                if (events.Count < 2000) events.Add(new JObject { ["frame"] = Time.frameCount, ["kind"] = "cursor", ["texture"] = (texture == null ? "null" : texture.name) + (forbidden ? " (forbidden)" : "") });
+                if (events.Count < 20000) events.Add(new JObject { ["frame"] = Time.frameCount, ["kind"] = "cursor", ["texture"] = (texture == null ? "null" : texture.name) + (forbidden ? " (forbidden)" : "") });
             }
 
             private static void Decal(string method)
             {
-                if (events.Count < 2000) events.Add(new JObject { ["frame"] = Time.frameCount, ["kind"] = "decal", ["method"] = method });
+                if (events.Count < 20000) events.Add(new JObject { ["frame"] = Time.frameCount, ["kind"] = "decal", ["method"] = method });
             }
 
             private static void DecalAddPointer() => Decal("AddPointer");
