@@ -2174,7 +2174,9 @@ namespace KingmakerFlight.Native
                 glide.Observe(pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1), pending.Unit.Position.x, pending.Unit.Position.z, true);
                 // Corner shortfalls still being credited back count as flown here (review round 3: several short corners).
                 float unconfirmed = Math.Max(0f, glide.HorizontalMetres - glide.ProgressMetres - glide.CornerCredit);
-                float bound = glide.CorrectionBound(Math.Min(unconfirmed, Trajectory.ArrivalRadiusMetres));
+                // The correction may make up the whole remaining gap, corner credit included (native run 20261213T101701Z:
+                // bounding it by the gap less that credit refused a 1.6 cm correction at the end of a cornered route).
+                float bound = glide.CorrectionBound(Math.Min(Math.Max(0f, glide.HorizontalMetres - glide.ProgressMetres), Trajectory.ArrivalRadiusMetres + glide.CornerCredit));
                 float? correction = unconfirmed <= Trajectory.ArrivalRadiusMetres + 0.001f ? glide.FinalCorrection(bound) : null;
                 if (!correction.HasValue)
                 {
