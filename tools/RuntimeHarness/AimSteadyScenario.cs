@@ -1,0 +1,311 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Harmony12;
+using Kingmaker;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic.ActivatableAbilities;
+using Kingmaker.Utility;
+using Kingmaker.View;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// S08-A native scenario ("s08-aim-steady", run as "s08-aim-steady-open"): what the aimed destination looks like, frame
+    /// by frame, while the player holds Ctrl over reachable ground out of combat and changes the height. Input tier:
+    /// injected gesture reads (Ctrl, pointer height, the pinned ground point), and in one case the game's own pointer moved
+    /// by posted mouse messages to the game window, so the game's own cursor and pointer decals are exercised too. Every
+    /// rendered frame of each sweep is counted by what the product drew (allowed, refused or the neutral cue) and why, with
+    /// the game's own cursor changes and pointer decals recorded beside it (a separate renderer). The cases: a fresh press
+    /// with an immediate slow sweep that crosses the current height, a rapid sweep, a near point, a vertical aim crossing
+    /// the current height, both screen edges, camera motion, a flyer that drifts by 12 cm, a competing search on the
+    /// flyer's own pathfinder (the game's click prediction asks the same agent), a genuinely unreachable point, and the
+    /// recovery from it.
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private IEnumerator AimSteady(UnitEntityData a, UnitEntityData b)
+        {
+            var record = new JObject();
+            stages.Add(new JObject { ["label"] = "aim-steady", ["aimSteady"] = record });
+            EnsureMoveOrderCounter();
+            record["cursorTraceInstall"] = CursorTrace.Install(harmony);
+            ActivatableAbility wingsA = GrantWingsAbility(a, DiagnoseWings[0][2], "A");
+            if (wingsA != null && !wingsA.IsOn) wingsA.IsOn = true;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("landAimSteadyParticipants", () => LandIfHeld(a, b)));
+            yield return Seconds(1f);
+            Select(a);
+            Focus(a);
+            yield return Seconds(1f);
+            CommandOutcome takeoff = Outcome(a, "ascend", record, "takeoff");
+            StartInjector();
+            yield return Seconds(2.5f);
+            var setup = new JObject { ["aimReady"] = product.AimReady, ["takeoff"] = record["takeoff"] };
+            yield return ClimbToStageAltitude(a, setup);
+            record["setup"] = setup;
+            Check("aim steady setup: the mouse aim is installed and A is airborne at 3.0 m on its Wings, out of combat",
+                product.AimReady && takeoff != null && takeoff.Accepted && ClimbedToStageAltitude(setup), setup);
+            if (!(bool)setup["measuredAt3"]) yield break;
+
+            Vector3 forward = AwayFromCamera(a);
+            Vector3 side = Vector3.Cross(Vector3.up, forward).normalized;
+            var terrain = new AimTerrain();
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreAimSteadyNavmesh", () => RestoreNavmesh(terrain)));
+            yield return SurveyTerrain(a, record, terrain);
+            Vector3 far = Node(GroundOf(a) + forward * 8f), near = Node(GroundOf(a) + forward * 1.6f), under = GroundOf(a);
+            var sweeps = new JObject();
+            record["sweeps"] = sweeps;
+            Game.Instance.UI.GetCameraRig()?.ScrollToImmediately((GroundOf(a) + far) * 0.5f);
+            yield return Seconds(0.5f);
+
+            // 1. A fresh press on a distant point, the pointer moving at once: slowly up four metres, down through the
+            // current height to the lowest, and back (2 pixels a frame; a metre is 40 pixels).
+            yield return SteadySweep(a, far, true, i => AimPointerY + Triangle(i, 2f, 160f, 300f), 560, null, sweeps, "freshSlow");
+            // 2. Rapid: 25 pixels a frame over the same range, on the press already held.
+            yield return SteadySweep(a, far, false, i => AimPointerY + Triangle(i, 25f, 160f, 300f), 120, null, sweeps, "rapid");
+            yield return ReleaseAim(6);
+            // 3. A near point (1.6 m ahead), fresh press, slow sweep.
+            yield return SteadySweep(a, near, true, i => AimPointerY + Triangle(i, 3f, 120f, 240f), 300, null, sweeps, "near");
+            yield return ReleaseAim(6);
+            // 4. Straight up and down above the flyer: the target crosses the flyer's own height.
+            yield return SteadySweep(a, under, true, i => AimPointerY + Triangle(i, 3f, 80f, 160f), 240, null, sweeps, "vertical");
+            yield return ReleaseAim(6);
+            // 5. The screen's edges: held at the top edge (the target keeps rising), then at the bottom.
+            yield return SteadySweep(a, far, true, i => i < 150 ? Screen.height - 1f : 1f, 300, null, sweeps, "edges");
+            yield return ReleaseAim(6);
+            // 6. The camera moving while the height changes (the pinned point must stay where it is).
+            Vector3 camera0 = (GroundOf(a) + far) * 0.5f;
+            yield return SteadySweep(a, far, true, i => AimPointerY + Triangle(i, 2f, 120f, 240f), 300,
+                i => Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(camera0 + side * (float)Math.Sin(i * 0.05f) * 3f), sweeps, "camera");
+            Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(camera0);
+            yield return ReleaseAim(6);
+            // 7. The flyer displaced by 12 cm during the sweep (beyond the 10 cm the route is kept for): the route is redone.
+            yield return SteadySweep(a, far, true, i => AimPointerY + Triangle(i, 2f, 120f, 240f), 300,
+                i => { if (i == 120) a.Position = a.Position + side * 0.12f; }, sweeps, "drift");
+            yield return ReleaseAim(6);
+            // 8. Another search on the flyer's own pathfinder right after the press (as the game's click prediction asks the
+            // same agent): Flight's search is displaced and asked again.
+            yield return SteadySweep(a, far, true, i => AimPointerY + Triangle(i, 2f, 120f, 240f), 240,
+                i => { if (i == 1 || i == 60) CompetingSearch(a, Node(GroundOf(a) - forward * 4f)); }, sweeps, "competing");
+            yield return ReleaseAim(6);
+            // 9. The game's own pointer moved over the screen as a player's hand moves it (posted to the game window), the
+            // gesture's height following the same pointer.
+            var moves = new NativeMouse.Click();
+            yield return SteadySweep(a, far, true, i => AimPointerY + Triangle(i, 3f, 160f, 300f), 300,
+                i => NativeMouse.Move(AimPointerX, AimPointerY + Triangle(i, 3f, 160f, 300f), moves), sweeps, "realPointer");
+            ((JObject)sweeps["realPointer"])["movesPosted"] = moves.MovesPosted;
+            ((JObject)sweeps["realPointer"])["gameForeground"] = NativeKeyboard.IsGameForeground();
+            yield return ReleaseAim(6);
+            // 10. A point the flyer cannot reach (its node is cut off from the flyer's region), then a reachable one.
+            if (terrain.Unreachable.HasValue)
+            {
+                yield return SteadySweep(a, terrain.Unreachable.Value, true, i => AimPointerY + Triangle(i, 3f, 80f, 160f), 180, null, sweeps, "invalid");
+                yield return ReleaseAim(6);
+                yield return SteadySweep(a, far, true, i => AimPointerY + 45f, 90, null, sweeps, "recovery");
+                yield return ReleaseAim(6);
+            }
+
+            record["cursorEvents"] = CursorTrace.Summary();
+            record["competingSearchFailure"] = CompetingSearchFailure;
+            string[] valid = { "freshSlow", "rapid", "near", "edges", "camera", "drift", "competing", "realPointer" };
+            Check("aim steady valid sweeps: no frame is drawn refused while Ctrl is held over reachable ground and only the height changes (slow, rapid, near, both screen edges, camera motion, a 12 cm drift, a competing search, the game's own pointer)",
+                valid.All(n => sweeps[n] != null && (int)sweeps[n]["drawnFrames"] > 30 && (int)sweeps[n]["refusedFrames"] == 0), Pick(sweeps, valid));
+            Check("aim steady routine refresh: the colour does not alternate in a valid sweep (at most one change, from the neutral cue to allowed, per search)",
+                valid.All(n => sweeps[n] != null && (int)sweeps[n]["allowedToOther"] <= (int)sweeps[n]["routeSearches"] && (int)sweeps[n]["refusedFrames"] == 0), Pick(sweeps, valid));
+            Check("aim steady vertical: an aim above the flyer that passes through its own height is never drawn refused for it (a neutral cue at its own height, allowed above and below)",
+                sweeps["vertical"] != null && (int)sweeps["vertical"]["refusedFrames"] == 0 && (int)sweeps["vertical"]["allowedFrames"] > 30, sweeps["vertical"]);
+            Check("aim steady invalid: an unreachable point is drawn refused with its reason on every frame once the search answers, and a reachable point right after it is drawn allowed",
+                terrain.Unreachable.HasValue && sweeps["invalid"] != null && (int)sweeps["invalid"]["refusedFrames"] > 30 && (int)sweeps["invalid"]["allowedFrames"] == 0
+                    && (int)sweeps["invalid"]["refusedToOther"] == 0 && sweeps["recovery"] != null && (int)sweeps["recovery"]["allowedFrames"] > 30 && (int)sweeps["recovery"]["refusedFrames"] == 0,
+                new JObject { ["invalid"] = sweeps["invalid"], ["recovery"] = sweeps["recovery"], ["unreachable"] = terrain.Unreachable.HasValue });
+        }
+
+        // A triangle wave: from 0 up to +top at the given pixels a frame, down to -bottom, and back to 0, repeated.
+        private static float Triangle(int frame, float perFrame, float top, float bottom)
+        {
+            float period = 2f * (top + bottom);
+            float d = (frame * perFrame) % period;
+            if (d <= top) return d;
+            if (d <= top + top + bottom) return top - (d - top);
+            return -bottom + (d - top - top - bottom);
+        }
+
+        private static JObject Pick(JObject from, string[] names)
+        {
+            var picked = new JObject();
+            foreach (string n in names) picked[n] = from[n];
+            return picked;
+        }
+
+        private static string CompetingSearchFailure;
+
+        // Another search on the unit's own movement agent (its pathfinder serves one search at a time).
+        private static void CompetingSearch(UnitEntityData unit, Vector3 point)
+        {
+            try { unit.View?.AgentASP?.FindPath(point, path => { }, null, false, 0); }
+            catch (Exception exception) { CompetingSearchFailure = exception.GetType().Name + ": " + exception.Message; }
+        }
+
+        /// <summary>
+        /// One sweep: optionally a fresh press of Ctrl on <paramref name="ground"/>, then <paramref name="frames"/> frames with
+        /// the gesture's pointer at <paramref name="pointer"/>(frame). Each rendered frame is counted by what the product
+        /// drew (allowed, refused, the neutral cue, or nothing), with the reasons for refused and neutral frames, the colour
+        /// changes, the route searches asked, the target's range, the flyer's drift and the game's own cursor and decal
+        /// changes in the window.
+        /// </summary>
+        private IEnumerator SteadySweep(UnitEntityData unit, Vector3 ground, bool freshPress, Func<int, float> pointer, int frames, Action<int> each, JObject into, string name)
+        {
+            StartInjector();
+            if (freshPress)
+            {
+                AimInjector.Modifier = false;
+                AimInjector.PointerY = pointer(0);
+                ground.y = unit.Position.y - (product.OwnedAltitude(unit) ?? 0f);
+                AimInjector.Ground = ground;
+                yield return Frames(3);
+                AimInjector.Modifier = true;
+            }
+
+            var tally = new JObject { ["fresh"] = freshPress, ["frames"] = frames };
+            into[name] = tally;
+            int drawn = 0, allowed = 0, refused = 0, neutral = 0, none = 0, allowedToOther = 0, refusedToOther = 0, changes = 0;
+            string last = null;
+            var reasons = new Dictionary<string, int>();
+            var firstOdd = new JArray();
+            int searches0 = product.AimRouteRequests, cursor0 = CursorTrace.Count, frame0 = Time.frameCount;
+            Vector3 from = unit.Position;
+            float drift = 0f, minTarget = float.MaxValue, maxTarget = float.MinValue, height = product.OwnedAltitude(unit) ?? 0f;
+            for (int i = 0; i < frames; i++)
+            {
+                AimInjector.PointerY = pointer(i);
+                each?.Invoke(i);
+                yield return null;
+                drift = Math.Max(drift, (unit.Position - from).To2D().magnitude);
+                string state = !product.AimPreviewDrawn ? "none" : product.AimDrawnState ?? (product.AimDrawnRefused ? "refused" : "allowed");
+                float? target = product.AimTarget;
+                if (target.HasValue)
+                {
+                    minTarget = Math.Min(minTarget, target.Value);
+                    maxTarget = Math.Max(maxTarget, target.Value);
+                }
+
+                if (state == "none") none++;
+                else drawn++;
+                if (state == "allowed") allowed++;
+                else if (state == "refused") refused++;
+                else if (state == "neutral") neutral++;
+                if (last != null && state != last)
+                {
+                    changes++;
+                    if (last == "allowed") allowedToOther++;
+                    if (last == "refused") refusedToOther++;
+                }
+
+                if (state == "refused" || state == "neutral")
+                {
+                    string label = product.AimLabel ?? "";
+                    string key = state + ": " + (label.Length > 140 ? label.Substring(0, 140) : label).Replace("\n", " / ");
+                    reasons[key] = reasons.TryGetValue(key, out int n) ? n + 1 : 1;
+                }
+
+                if ((state == "refused" || (last != null && state != last)) && firstOdd.Count < 12)
+                    firstOdd.Add(new JObject { ["i"] = i, ["frame"] = Time.frameCount, ["state"] = state, ["target"] = target, ["label"] = product.AimLabel, ["routeState"] = product.AimRouteState, ["searches"] = product.AimRouteRequests - searches0 });
+                last = state;
+            }
+
+            tally["drawnFrames"] = drawn;
+            tally["allowedFrames"] = allowed;
+            tally["refusedFrames"] = refused;
+            tally["neutralFrames"] = neutral;
+            tally["undrawnFrames"] = none;
+            tally["colourChanges"] = changes;
+            tally["allowedToOther"] = allowedToOther;
+            tally["refusedToOther"] = refusedToOther;
+            tally["routeSearches"] = product.AimRouteRequests - searches0;
+            tally["targetRange"] = minTarget > maxTarget ? null : new JArray(minTarget, maxTarget);
+            tally["flyerHeight"] = height;
+            tally["flyerDriftMetres"] = drift;
+            tally["reasons"] = JObject.FromObject(reasons);
+            tally["changesAndRefusals"] = firstOdd;
+            tally["gameCursorEvents"] = CursorTrace.Between(cursor0, frame0, Time.frameCount);
+        }
+
+        /// <summary>
+        /// The game's own cursor and pointer decals, recorded where the game sets them (Harmony prefixes, test
+        /// instrumentation): the cursor texture set (CursorController's implementation) and the click pointer decals
+        /// (ClickPointerManager). A separate renderer from Flight's preview; recorded, never changed.
+        /// </summary>
+        private static class CursorTrace
+        {
+            private static readonly List<JObject> events = new List<JObject>();
+            private static bool installed;
+
+            public static int Count => events.Count;
+
+            public static string Install(HarmonyInstance harmony)
+            {
+                if (installed) return null;
+                try
+                {
+                    Type impl = typeof(Kingmaker.UI.CursorController).GetNestedType("CursorImpl", BindingFlags.Public | BindingFlags.NonPublic);
+                    MethodInfo set = impl?.GetMethod("SetCursor", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                    if (set != null) harmony.Patch(set, new HarmonyMethod(typeof(CursorTrace).GetMethod(nameof(CursorSet), BindingFlags.Static | BindingFlags.NonPublic)), null);
+                    Type pointers = typeof(Kingmaker.UI.ClickPointerManager);
+                    foreach (string method in new[] { "AddPointer", "AddPreviewPointer", "ShowPreviewArrow", "CancelPreview" })
+                    {
+                        MethodInfo target = pointers.GetMethod(method, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                        if (target != null) harmony.Patch(target, new HarmonyMethod(typeof(CursorTrace).GetMethod("Decal" + method, BindingFlags.Static | BindingFlags.NonPublic)), null);
+                    }
+
+                    installed = true;
+                    return set == null ? "cursor implementation not found; decals only" : null;
+                }
+                catch (Exception exception)
+                {
+                    return exception.GetType().Name + ": " + exception.Message;
+                }
+            }
+
+            private static void CursorSet(Texture2D texture, bool forbidden)
+            {
+                if (events.Count < 2000) events.Add(new JObject { ["frame"] = Time.frameCount, ["kind"] = "cursor", ["texture"] = (texture == null ? "null" : texture.name) + (forbidden ? " (forbidden)" : "") });
+            }
+
+            private static void Decal(string method)
+            {
+                if (events.Count < 2000) events.Add(new JObject { ["frame"] = Time.frameCount, ["kind"] = "decal", ["method"] = method });
+            }
+
+            private static void DecalAddPointer() => Decal("AddPointer");
+
+            private static void DecalAddPreviewPointer() => Decal("AddPreviewPointer");
+
+            private static void DecalShowPreviewArrow() => Decal("ShowPreviewArrow");
+
+            private static void DecalCancelPreview() => Decal("CancelPreview");
+
+            public static JObject Between(int fromIndex, int fromFrame, int toFrame)
+            {
+                List<JObject> window = events.Skip(fromIndex).Where(e => (int)e["frame"] >= fromFrame && (int)e["frame"] <= toFrame).ToList();
+                var textures = window.Where(e => (string)e["kind"] == "cursor").GroupBy(e => (string)e["texture"] ?? "null").ToDictionary(g => g.Key, g => g.Count());
+                var decals = window.Where(e => (string)e["kind"] == "decal").GroupBy(e => (string)e["method"] ?? "?").ToDictionary(g => g.Key, g => g.Count());
+                int textureChanges = 0;
+                string previous = null;
+                foreach (JObject e in window.Where(e => (string)e["kind"] == "cursor"))
+                {
+                    string t = (string)e["texture"];
+                    if (previous != null && t != previous) textureChanges++;
+                    previous = t;
+                }
+
+                return new JObject { ["cursorSets"] = JObject.FromObject(textures), ["cursorTextureChanges"] = textureChanges, ["decals"] = JObject.FromObject(decals) };
+            }
+
+            public static JObject Summary() => Between(0, 0, int.MaxValue);
+        }
+    }
+}
