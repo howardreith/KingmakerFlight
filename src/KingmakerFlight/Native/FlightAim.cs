@@ -1845,6 +1845,14 @@ namespace KingmakerFlight.Native
 
             bool sameFlight = pending.Unit != null && !pending.Unit.Destroyed && FlightApi.IsHeldAirborne(pending.Unit)
                 && FlightApi.FlightSerialOf(pending.Unit) == pending.FlightSerial && ReferenceEquals(CurrentTurn(), pending.Turn);
+            // An order given out of combat ends when combat begins, before any turn is assigned (independent review: the
+            // turns compared equal, both none, and the free flight went on under combat).
+            if (pending.Mode == CombatMode.OutOfCombat && FlightInput.CurrentCombatMode() != CombatMode.OutOfCombat)
+            {
+                Report(pending.Unit, pending.Sequence, "combat began; " + Rest(pending) + ".");
+                return false;
+            }
+
             // A combined order's height follows the flight's own progress, every frame it is carried out (Sprint 08).
             string glideEnded = FollowGlide(pending, sameFlight);
             if (glideEnded != null)
@@ -1914,7 +1922,8 @@ namespace KingmakerFlight.Native
             Vector3 segmentEnd = pending.Segmented && pending.Route != null && pending.SegmentIndex < pending.Route.Count ? pending.Route[pending.SegmentIndex] : pending.Destination;
             float off = pending.Unit == null ? float.MaxValue : (pending.Unit.Position - segmentEnd).To2D().magnitude;
             bool moving = pending.Unit?.View?.MovementAgent != null && pending.Unit.View.MovementAgent.IsReallyMoving;
-            pending.StillFrames = moving ? 0 : pending.StillFrames + 1;
+            // A paused game ages no order (independent review: an order given while paused expired after ten frames).
+            pending.StillFrames = moving || (Game.Instance != null && Game.Instance.IsPaused) ? 0 : pending.StillFrames + 1;
             bool finished = pending.Move == null || pending.Move.IsFinished;
             LegState = "move finished=" + finished + " result=" + moveResult + " moving=" + moving + " still=" + pending.StillFrames + " off=" + off.ToString("0.000")
                 + " segment=" + pending.SegmentIndex + "/" + ((pending.Route?.Count ?? 1) - 1);
@@ -1958,11 +1967,11 @@ namespace KingmakerFlight.Native
                 }
 
                 // The piece is flown: the trajectory's progress takes the move's last frame (its own movement: it arrived with
-                // nothing else run), then is brought to the piece's end (within the arrival radius).
+                // nothing else run). It is not brought to the corner beyond what was flown (independent review: that moved
+                // the height while the flyer stood still); the next piece's own movement catches it up.
                 if (pending.Glide != null)
                 {
                     pending.Glide.Observe(pending.SegmentIndex, pending.Unit.Position.x, pending.Unit.Position.z, true);
-                    pending.Glide.CompletePiece(pending.SegmentIndex, Trajectory.ArrivalRadiusMetres);
                     string glideRefusal = WriteGlide(pending, pending.Glide.Altitude);
                     if (glideRefusal != null)
                     {
@@ -2069,9 +2078,14 @@ namespace KingmakerFlight.Native
             // command, Stop or an interruption cancels the order through the command hooks before this frame's progress).
             // Native run 20261213T054303Z: the move's IsStarted and an otherwise empty command list did not hold while it
             // flew, and no progress was ever counted.
-            bool own = sameFlight && pending.Cancelled == null && pending.Move != null && !pending.Move.IsFinished;
+            bool running = sameFlight && pending.Cancelled == null && pending.Move != null;
+            // Independent review: a displacement while the move is held (a knockback) is not the flyer's own movement, so
+            // its movement agent must be moving; and a move that finished between two polls keeps its last position for the
+            // arrival or the piece's end, which count that last movement as its own.
+            bool own = running && !pending.Move.IsFinished && pending.Unit.View?.MovementAgent != null && pending.Unit.View.MovementAgent.IsReallyMoving;
+            bool hold = running && pending.Move.IsFinished;
             Vector3 at = pending.Unit.Position;
-            glide.Observe(pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1), at.x, at.z, own);
+            glide.Observe(pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1), at.x, at.z, own, hold);
             return WriteGlide(pending, glide.Altitude);
         }
 

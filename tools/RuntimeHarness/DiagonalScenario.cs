@@ -126,9 +126,9 @@ namespace KingmakerFlight.RuntimeHarness
             Check("diagonal stop: stopped halfway, A stayed at the height reached (about 2.5 m) for 3 s beyond every old completion delay; stopped 30 cm short, no snap to 4.5 m",
                 StayedAt(stop, 2.5f, 0.25f) && StayedAt(shortly, GlideStart + (GlideTarget - GlideStart) * (GlideLength - 0.3f) / GlideLength, 0.25f), new JObject { ["stop"] = stop, ["short"] = shortly });
             Check("diagonal pause: while the game was paused halfway nothing changed (no progress, no height), and after it the flight went on to 4.5 m at its point",
-                pause != null && (float?)pause["heightChangeWhileHeld"] < 0.005f && (float?)pause["movedWhileHeld"] < 0.02f && (bool?)pause["arrivedAfter"] == true, pause);
+                pause != null && (bool?)pause["fired"] == true && (float?)pause["heightChangeWhileHeld"] < 0.005f && (float?)pause["movedWhileHeld"] < 0.02f && (bool?)pause["arrivedAfter"] == true, pause);
             Check("diagonal blocked: while A could not move halfway the height did not change; the order then went on or ended at the height reached, never jumped",
-                block != null && (float?)block["heightChangeWhileHeld"] < 0.005f && (float?)block["largestJumpAfter"] < 0.3f, block);
+                block != null && (bool?)block["fired"] == true && (float?)block["heightChangeWhileHeld"] < 0.005f && (float?)block["largestJumpAfter"] < 0.3f, block);
             evidence.WriteJson("s08-diagonal-trace", record);
         }
 
@@ -222,12 +222,13 @@ namespace KingmakerFlight.RuntimeHarness
 
         private static bool GlideFollowed(JToken flight, float start, float target) =>
             flight is JObject f && (int?)f["commit"]?["committed"] == 1 && (string)f["preview"]?["sequence"] == "Diagonal" && (bool?)f["arrived"]?["atPoint"] == true
+            && (bool?)f["arrived"]?["atHeight"] == true
             && Math.Abs(((float?)f["heightAfter"] ?? -9f) - target) < 0.01f && (float?)f["worstErrorWhileTravelling"] <= 0.15f && (float?)f["worstCarrierMinusController"] < 0.002f
             && (float?)f["worstModelMinusEntity"] < 0.05f && Math.Abs((float?)f["finalCorrection"] ?? 9f) <= 0.25f && (int?)f["trajectoryWrites"] > 10
             && ((JArray)f["atMarks"]).Skip(1).Take(3).All(m => Math.Abs((float)m["controller"] - (float)m["expected"]) <= 0.15f);
 
         private static bool StayedAt(JObject flight, float expected, float tolerance) =>
-            flight != null && (float?)flight["heightAtTrigger"] is float h && Math.Abs(h - expected) <= tolerance && (float?)flight["heightChangeAfter"] < 0.01f
+            flight != null && (bool?)flight["fired"] == true && (float?)flight["jumpAtTrigger"] < 0.1f && (float?)flight["heightAtTrigger"] is float h && Math.Abs(h - expected) <= tolerance && (float?)flight["heightChangeAfter"] < 0.01f
             && ((string)flight["lastOrder"] ?? "").Contains("stopped");
 
         /// <summary>
@@ -248,6 +249,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return null;
                 if (when(AlongRoute(route, a.Position)))
                 {
+                    flight["heightBeforeTrigger"] = product.OwnedAltitude(a);
                     trigger(0);
                     fired = true;
                 }
@@ -258,6 +260,8 @@ namespace KingmakerFlight.RuntimeHarness
             float heightAt = product.OwnedAltitude(a) ?? -1f;
             Vector3 at = a.Position;
             flight["heightAtTrigger"] = heightAt;
+            // No jump in the trigger's own frame either (a snap there would pass a later comparison).
+            flight["jumpAtTrigger"] = flight["heightBeforeTrigger"] == null ? (float?)null : Math.Abs(heightAt - (float)flight["heightBeforeTrigger"]);
             flight["alongAtTrigger"] = AlongRoute(route, a.Position);
             if (release == null)
             {
