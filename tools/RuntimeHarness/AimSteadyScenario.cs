@@ -17,14 +17,16 @@ namespace KingmakerFlight.RuntimeHarness
     /// <summary>
     /// S08-A native scenario ("s08-aim-steady", run as "s08-aim-steady-open"): what the aimed destination looks like, frame
     /// by frame, while the player holds Ctrl over reachable ground out of combat and changes the height. Input tier:
-    /// injected gesture reads (Ctrl, pointer height, the pinned ground point), and in one case the game's own pointer moved
-    /// by posted mouse messages to the game window, so the game's own cursor and pointer decals are exercised too. Every
-    /// rendered frame of each sweep is counted by what the product drew (allowed, refused or the neutral cue) and why, with
-    /// the game's own cursor changes and pointer decals recorded beside it (a separate renderer). The cases: a fresh press
-    /// with an immediate slow sweep that crosses the current height, a rapid sweep, a near point, a vertical aim crossing
-    /// the current height, both screen edges, camera motion, a flyer that drifts by 12 cm, a competing search on the
-    /// flyer's own pathfinder (the game's click prediction asks the same agent), a genuinely unreachable point, and the
-    /// recovery from it.
+    /// injected gesture reads (Ctrl, pointer height, the pinned ground point). In one case mouse-move messages are also
+    /// posted to the game window; that sweep counts as the game's own pointer only if Unity's pointer moved with them. It
+    /// did not in any run so far (0 px on both machines), and the game's own pointer and cursor path is then recorded as
+    /// not exercised and named so in the check. Every rendered frame of each sweep is counted by what the product drew
+    /// (allowed, refused, the neutral cue, or nothing) and why, with the game's own cursor changes and pointer decals
+    /// recorded beside it (a separate renderer). The cases: a fresh press with an immediate slow sweep that crosses the
+    /// current height, a rapid sweep, a near point, a vertical aim crossing the current height (filmed), both screen
+    /// edges, camera motion, a flyer that drifts by 12 cm, a competing search on the flyer's own pathfinder that displaces
+    /// Flight's search through its retry limit (the game's click prediction asks the same agent), a genuinely unreachable
+    /// point, and the recovery from it. The judgements that need nothing of the game are AimSteadyRules.
     /// </summary>
     internal sealed partial class ElevationScenario
     {
@@ -76,9 +78,9 @@ namespace KingmakerFlight.RuntimeHarness
             // pointer opened by resting over the action bar would cover half of it (run 20261213T162308Z).
             record["hoverTooltipsClosed"] = ClipRecorder.CloseHoverTooltips();
             var verticalClip = new ClipRecorder(360, 0.5f);
-            yield return SteadySweep(a, under, true, i => AimPointerY + Triangle(i, 3f, 80f, 160f), 240, null, sweeps, "vertical", verticalClip);
+            yield return SteadySweep(a, under, true, i => AimPointerY + Triangle(i, 3f, 80f, 160f), VerticalSteps, null, sweeps, "vertical", verticalClip);
             string clipPath = System.IO.Path.Combine(evidence.Directory, "clips", "s08-aim-vertical.gif");
-            record["verticalClip"] = new JObject { ["frames"] = verticalClip.FrameCount, ["bytes"] = verticalClip.Save(clipPath), ["failure"] = verticalClip.Failure };
+            record["verticalClip"] = new JObject { ["frames"] = verticalClip.FrameCount, ["steps"] = VerticalSteps, ["every"] = FilmEvery, ["bytes"] = verticalClip.Save(clipPath), ["failure"] = verticalClip.Failure };
             yield return ReleaseAim(6);
             // 5. The screen's edges: held at the top edge (the target keeps rising), then at the bottom.
             yield return SteadySweep(a, far, true, i => i < 150 ? Screen.height - 1f : 1f, 300, null, sweeps, "edges");
@@ -94,13 +96,15 @@ namespace KingmakerFlight.RuntimeHarness
                 i => { if (i == 120) a.Position = a.Position + side * 0.12f; }, sweeps, "drift");
             yield return ReleaseAim(6);
             // 8. Another search on the flyer's own pathfinder right after the press (as the game's click prediction asks the
-            // same agent): Flight's search is displaced and asked again. The first three are started in the very call in
-            // which Flight asks (a postfix on the product's request, test instrumentation, as in s06-aim-handover): where
-            // the pathfinder answers within the asking frame, a search started later in that frame finds nothing left to
-            // displace and the case would not be exercised (run 20261213T162308Z).
+            // same agent): Flight's search and every immediate repeat of it are displaced, one more than its retry limit,
+            // which is the case that drew a red "no route" on 0.1.3 (run 20261213T054005Z). Flight must then show the busy
+            // cue, ask again by itself under the same press, and turn green, with no frame drawn refused. The competing
+            // searches are started in the very call in which Flight asks (a postfix on the product's request, test
+            // instrumentation, as in s06-aim-handover): where the pathfinder answers within the asking frame, a search
+            // started later in that frame finds nothing left to displace (run 20261213T162308Z).
             MethodInfo request = product.ApiType.Assembly.GetType("KingmakerFlight.Native.FlightAim")?.GetMethods(BindingFlags.Static | BindingFlags.NonPublic).FirstOrDefault(m => m.Name == "RequestRoute");
             record["routeRequestEntryFound"] = request != null;
-            int displaced = OtherSearch.Fired;
+            int displaced = OtherSearch.Fired, retryLimit = product.AimRouteRetryLimit;
             if (request != null)
             {
                 OtherSearch.Unit = a;
@@ -112,13 +116,14 @@ namespace KingmakerFlight.RuntimeHarness
                     OtherSearch.Armed = 0;
                     harmony.Unpatch(request, HarmonyPatchType.Postfix, harmony.Id);
                 }));
-                OtherSearch.Armed = 3;
+                OtherSearch.Armed = retryLimit + 1;
             }
 
             yield return SteadySweep(a, far, true, i => AimPointerY + Triangle(i, 2f, 120f, 240f), 240,
                 i => { if (i < 30 || (i >= 90 && i < 100)) CompetingSearch(a, Node(GroundOf(a) - forward * 4f)); }, sweeps, "competing");
             OtherSearch.Armed = 0;
             ((JObject)sweeps["competing"])["searchesDisplacedInTheAskingCall"] = OtherSearch.Fired - displaced;
+            ((JObject)sweeps["competing"])["retryLimit"] = retryLimit;
             ((JObject)sweeps["competing"])["otherSearchError"] = OtherSearch.LastError;
             yield return ReleaseAim(6);
             // 9. The game's own pointer moved over the screen as a player's hand moves it (posted to the game window), the
@@ -145,27 +150,47 @@ namespace KingmakerFlight.RuntimeHarness
 
             record["cursorEvents"] = CursorTrace.Summary();
             record["competingSearchFailure"] = CompetingSearchFailure;
-            // The game's own pointer case counts only if Unity's pointer actually moved with the posted messages (review round
-            // 3); otherwise it is recorded as not exercised.
-            bool pointerMoved = sweeps["realPointer"] != null && (float?)sweeps["realPointer"]["gamePointerRangeY"] >= 100f;
+            // The posted mouse moves count as the game's own pointer only if Unity's pointer actually moved with them (review
+            // round 3). When it did not, that sweep is not among the valid sweeps, the check says so in its own name, and
+            // the game's own pointer and cursor path is recorded as not exercised.
+            JObject real = (JObject)sweeps["realPointer"], competing = (JObject)sweeps["competing"];
+            bool pointerMoved = real != null && (float?)real["gamePointerRangeY"] >= 100f;
             record["gamePointerMovedByPostedMoves"] = pointerMoved;
+            record["gamePointerPath"] = pointerMoved ? "exercised: Unity's pointer moved with the posted mouse moves"
+                : "not exercised: " + ((int?)real?["movesPosted"] ?? 0) + " mouse moves were posted to the game window and Unity's pointer travelled " + ((float?)real?["gamePointerRangeY"] ?? 0f).ToString("0") + " px";
             string[] valid = pointerMoved ? new[] { "freshSlow", "rapid", "near", "edges", "camera", "drift", "competing", "realPointer" }
                 : new[] { "freshSlow", "rapid", "near", "edges", "camera", "drift", "competing" };
-            // Recovery measured from the route's answer (the product's trace): green within two frames of it.
-            record["recoveryFramesAfterAnswer"] = FramesFromAnswerToAllowed(sweeps["recovery"]);
-            // Not vacuous (independent review): most frames drawn allowed, the competing search really asked the agent, the
-            // game's own pointer really moved, and the cursor trace was installed.
-            JObject real = (JObject)sweeps["realPointer"], competing = (JObject)sweeps["competing"];
-            Check("aim steady valid sweeps: no frame is drawn refused while Ctrl is held over reachable ground and only the height changes (slow, rapid, near, both screen edges, camera motion, a 12 cm drift, a competing search, the game's own pointer)",
+            // Recovery measured in the recovery sweep's own trace lines (never an earlier sweep's): from its route's answer
+            // to the first frame drawn allowed after it, green within two frames.
+            int[] recovery = sweeps["recovery"] == null ? null : AimSteadyRules.Recovery(TraceLines(sweeps["recovery"]), (int)sweeps["recovery"]["startFrame"]);
+            if (recovery != null)
+            {
+                record["recoveryAnswerFrame"] = recovery[0];
+                record["recoveryAllowedFrame"] = recovery[1];
+                record["recoveryFramesAfterAnswer"] = recovery[1] - recovery[0];
+            }
+
+            // Not vacuous (independent review): most frames drawn allowed, the competing search displaced Flight's search
+            // through its retry limit and the aim came back by itself, the mouse moves were posted, and the cursor trace
+            // was installed.
+            bool competed = competing != null && AimSteadyRules.CompetingExercised((int?)competing["searchesDisplacedInTheAskingCall"] ?? 0, (int?)competing["retryLimit"] ?? 4,
+                (int)competing["routeSearches"], (int)competing["neutralBusyFrames"], (int)competing["refusedFrames"], (string)competing["lastState"]);
+            record["competingSearchExercised"] = competed;
+            Check("aim steady valid sweeps: no frame is drawn refused while Ctrl is held over reachable ground and only the height changes (slow, rapid, near, both screen edges, camera motion, a 12 cm drift, a competing search through the retry limit"
+                    + (pointerMoved ? ", the game's own pointer)" : "; injected gesture reads only: the posted mouse moves did not move the game's own pointer, which is not exercised)"),
                 valid.All(n => sweeps[n] != null && (int)sweeps[n]["drawnFrames"] > 30 && (int)sweeps[n]["refusedFrames"] == 0 && (int)sweeps[n]["allowedFrames"] >= 0.8f * (int)sweeps[n]["drawnFrames"])
                     && valid.All(n => (int)sweeps[n]["undrawnFrames"] <= 2) && new[] { "freshSlow", "rapid", "near", "camera", "drift", "competing", "realPointer" }.All(n => TargetSpan(sweeps[n]) >= 2f)
-                    && string.IsNullOrEmpty((string)record["cursorTraceInstall"]) && CompetingSearchFailure == null && competing != null && (int)competing["routeSearches"] >= 2 && (int?)competing["searchesDisplacedInTheAskingCall"] >= 1
+                    && string.IsNullOrEmpty((string)record["cursorTraceInstall"]) && CompetingSearchFailure == null && competed
                     && real != null && (int?)real["movesPosted"] >= 290, Pick(sweeps, valid));
             Check("aim steady routine refresh: the colour does not alternate in a valid sweep (at most one change, from the neutral cue to allowed, per search)",
                 valid.All(n => sweeps[n] != null && (int)sweeps[n]["allowedToOther"] <= (int)sweeps[n]["routeSearches"] && (int)sweeps[n]["refusedFrames"] == 0), Pick(sweeps, valid));
-            Check("aim steady vertical: an aim above the flyer that passes through its own height is never drawn refused for it (a neutral cue at its own height, allowed above and below)",
-                sweeps["vertical"] != null && (int)sweeps["vertical"]["refusedFrames"] == 0 && (int)sweeps["vertical"]["allowedFrames"] > 30
-                    && (int)sweeps["vertical"]["neutralFrames"] >= 1 && (int)sweeps["vertical"]["neutralAwayFromOwnHeight"] == 0, sweeps["vertical"]);
+            JToken vertical = sweeps["vertical"];
+            Check("aim steady vertical: an aim above the flyer that passes through its own height is never drawn refused for it (the current-height cue on every neutral frame, with the marker at the flyer's measured height; allowed above and below)",
+                vertical != null && AimSteadyRules.VerticalHolds((int)vertical["refusedFrames"], (int)vertical["allowedFrames"], (int)vertical["neutralFrames"], (int)vertical["neutralAtOwnHeight"]), vertical);
+            // Filming is judged apart from what the aim showed (the 0.1.3 comparison fails the aim checks and still films).
+            JToken film = record["verticalClip"];
+            Check("aim steady film: the vertical sweep was filmed on every third of its frames and its clip was written",
+                film != null && AimSteadyRules.Filmed((int)film["frames"], (int)film["steps"], (int)film["every"], (long)film["bytes"], (string)film["failure"]), film);
             // The counts above are per rendered frame only if every step of a sweep took exactly one, filmed or not.
             Check("aim steady sampling: every step of every sweep was one rendered frame, the filmed sweep included",
                 sweeps["vertical"] != null && sweeps.Properties().All(s => (int?)s.Value["renderedFrames"] == (int?)s.Value["frames"]),
@@ -198,21 +223,12 @@ namespace KingmakerFlight.RuntimeHarness
 
         private const string AimNoRoute = "no route to that point";
 
-        // Frames from the last "route answered" to the first "drawn allowed" after it in a sweep's product trace, or null.
-        private static int? FramesFromAnswerToAllowed(JToken sweep)
-        {
-            if (!(sweep?["productTrace"] is JArray trace)) return null;
-            int answered = -1;
-            foreach (JToken line in trace)
-            {
-                string text = (string)line ?? "";
-                int frame = text.StartsWith("f", StringComparison.Ordinal) && int.TryParse(text.Substring(1, Math.Max(0, text.IndexOf(' ') - 1)), out int f) ? f : -1;
-                if (text.Contains("route answered") && !text.Contains("no route")) answered = frame;
-                else if (answered >= 0 && text.Contains("drawn allowed")) return frame - answered;
-            }
+        // The filmed vertical sweep: its steps, and one captured frame for every third of them.
+        private const int VerticalSteps = 240, FilmEvery = 3;
 
-            return null;
-        }
+        // A sweep's own product trace lines (those written from its first frame on), or none.
+        private static IEnumerable<string> TraceLines(JToken sweep) =>
+            sweep?["productTrace"] is JArray trace ? trace.Select(line => (string)line ?? "") : Enumerable.Empty<string>();
 
         // How far the target travelled in a sweep (metres; 0 when unknown).
         private static float TargetSpan(JToken sweep) => sweep?["targetRange"] is JArray r && r.Count == 2 ? (float)r[1] - (float)r[0] : 0f;
@@ -254,6 +270,8 @@ namespace KingmakerFlight.RuntimeHarness
             var tally = new JObject { ["fresh"] = freshPress, ["frames"] = frames };
             into[name] = tally;
             int drawn = 0, allowed = 0, refused = 0, neutral = 0, none = 0, allowedToOther = 0, refusedToOther = 0, changes = 0;
+            int neutralAtOwnHeight = 0, neutralBusy = 0;
+            bool reportsState = product.ReportsAimDrawnState;
             string last = null;
             var reasons = new Dictionary<string, int>();
             var firstOdd = new JArray();
@@ -270,7 +288,9 @@ namespace KingmakerFlight.RuntimeHarness
                 drift = Math.Max(drift, (unit.Position - from).To2D().magnitude);
                 pointerMin = Math.Min(pointerMin, Input.mousePosition.y);
                 pointerMax = Math.Max(pointerMax, Input.mousePosition.y);
-                string state = !product.AimPreviewDrawn ? "none" : product.AimDrawnState ?? (product.AimDrawnRefused ? "refused" : "allowed");
+                // A product that reports its drawn state and reports none has drawn nothing (its ring has no live points);
+                // only the 0.1.3 comparison, which has no such report, is judged by the refusal colour.
+                string state = AimSteadyRules.DrawnState(product.AimPreviewDrawn, reportsState, reportsState ? product.AimDrawnState : null, product.AimDrawnRefused);
                 float? target = product.AimTarget;
                 if (target.HasValue)
                 {
@@ -285,8 +305,15 @@ namespace KingmakerFlight.RuntimeHarness
                 else if (state == "neutral")
                 {
                     neutral++;
-                    // The current-height cue is for the flyer's own height only.
-                    if ((product.AimLabel ?? "").Contains("the current height") && target.HasValue && Math.Abs(target.Value - (product.OwnedAltitude(unit) ?? -9f)) > 0.01f) neutralAway++;
+                    // What the neutral cue is for, from what is drawn and measured: the endpoint ring's own height (its line
+                    // renderer's points) against the flyer's, as the engine places it. The current-height cue is for the
+                    // flyer's own height only; the busy cue is the agent's.
+                    float[] live = product.AimPreviewLive;
+                    float? markerY = live != null && live.Length > 9 && live[2] > 0f ? live[9] : (float?)null;
+                    string kind = AimSteadyRules.NeutralKind(product.AimLabel, markerY, unit.Position.y);
+                    if (kind == "current-height") neutralAtOwnHeight++;
+                    else if (kind == "current-height-away") neutralAway++;
+                    else if (kind == "busy") neutralBusy++;
                 }
                 if (last != null && state != last)
                 {
@@ -307,15 +334,19 @@ namespace KingmakerFlight.RuntimeHarness
                 last = state;
                 // Filmed at the end of the frame just counted: a capture waits for the end of the current frame, so taken
                 // before the step's own frame it would count that frame twice and drop the step's pointer position.
-                if (clip != null && i % 3 == 0) yield return clip.Capture();
+                if (clip != null && i % FilmEvery == 0) yield return clip.Capture();
             }
 
+            tally["startFrame"] = frame0;
             tally["renderedFrames"] = Time.frameCount - frame0;
+            tally["lastState"] = last;
             tally["drawnFrames"] = drawn;
             tally["allowedFrames"] = allowed;
             tally["refusedFrames"] = refused;
             tally["neutralFrames"] = neutral;
+            tally["neutralAtOwnHeight"] = neutralAtOwnHeight;
             tally["neutralAwayFromOwnHeight"] = neutralAway;
+            tally["neutralBusyFrames"] = neutralBusy;
             tally["gamePointerRangeY"] = pointerMax >= pointerMin ? pointerMax - pointerMin : 0f;
             tally["undrawnFrames"] = none;
             tally["colourChanges"] = changes;
@@ -328,8 +359,13 @@ namespace KingmakerFlight.RuntimeHarness
             tally["reasons"] = Counts(reasons);
             tally["changesAndRefusals"] = firstOdd;
             tally["gameCursorEvents"] = CursorTrace.Between(cursor0, frame0, Time.frameCount);
+            // The product's trace lines of this sweep only (from its first frame on; the first 60 of them).
             string[] trace = product.AimTrace;
-            if (trace != null) tally["productTrace"] = new JArray(trace.Skip(Math.Max(0, trace.Length - 40)).Cast<object>().ToArray());
+            if (trace != null)
+            {
+                string[] own = trace.Where(line => AimSteadyRules.FrameOf(line) >= frame0).ToArray();
+                tally["productTrace"] = new JArray(own.Take(60).Cast<object>().ToArray());
+            }
         }
 
         /// <summary>
