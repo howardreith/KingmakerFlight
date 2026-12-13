@@ -1943,9 +1943,11 @@ namespace KingmakerFlight.Native
                     return false;
                 }
 
-                // The piece is flown: the trajectory's progress is brought to its end (within the arrival radius).
+                // The piece is flown: the trajectory's progress takes the move's last frame (its own movement: it arrived with
+                // nothing else run), then is brought to the piece's end (within the arrival radius).
                 if (pending.Glide != null)
                 {
+                    pending.Glide.Observe(pending.SegmentIndex, pending.Unit.Position.x, pending.Unit.Position.z, true);
                     pending.Glide.CompletePiece(pending.SegmentIndex, Trajectory.ArrivalRadiusMetres);
                     string glideRefusal = WriteGlide(pending, pending.Glide.Altitude);
                     if (glideRefusal != null)
@@ -2083,6 +2085,8 @@ namespace KingmakerFlight.Native
             Trajectory glide = pending.Glide;
             if (glide != null)
             {
+                // The move's last frame is its own movement (it arrived with nothing else run).
+                glide.Observe(pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1), pending.Unit.Position.x, pending.Unit.Position.z, true);
                 float unconfirmed = Math.Max(0f, glide.HorizontalMetres - glide.ProgressMetres);
                 float bound = glide.CorrectionBound(Math.Min(unconfirmed, Trajectory.ArrivalRadiusMetres));
                 float? correction = unconfirmed <= Trajectory.ArrivalRadiusMetres + 0.001f ? glide.FinalCorrection(bound) : null;
