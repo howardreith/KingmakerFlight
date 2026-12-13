@@ -116,7 +116,14 @@ namespace KingmakerFlight.RuntimeHarness
 
             record["cursorEvents"] = CursorTrace.Summary();
             record["competingSearchFailure"] = CompetingSearchFailure;
-            string[] valid = { "freshSlow", "rapid", "near", "edges", "camera", "drift", "competing", "realPointer" };
+            // The game's own pointer case counts only if Unity's pointer actually moved with the posted messages (review round
+            // 3); otherwise it is recorded as not exercised.
+            bool pointerMoved = sweeps["realPointer"] != null && (float?)sweeps["realPointer"]["gamePointerRangeY"] >= 100f;
+            record["gamePointerMovedByPostedMoves"] = pointerMoved;
+            string[] valid = pointerMoved ? new[] { "freshSlow", "rapid", "near", "edges", "camera", "drift", "competing", "realPointer" }
+                : new[] { "freshSlow", "rapid", "near", "edges", "camera", "drift", "competing" };
+            // Recovery measured from the route's answer (the product's trace): green within two frames of it.
+            record["recoveryFramesAfterAnswer"] = FramesFromAnswerToAllowed(sweeps["recovery"]);
             // Not vacuous (independent review): most frames drawn allowed, the competing search really asked the agent, the
             // game's own pointer really moved, and the cursor trace was installed.
             JObject real = (JObject)sweeps["realPointer"], competing = (JObject)sweeps["competing"];
@@ -125,9 +132,6 @@ namespace KingmakerFlight.RuntimeHarness
                     && valid.All(n => (int)sweeps[n]["undrawnFrames"] <= 2) && new[] { "freshSlow", "rapid", "near", "camera", "drift", "competing", "realPointer" }.All(n => TargetSpan(sweeps[n]) >= 2f)
                     && string.IsNullOrEmpty((string)record["cursorTraceInstall"]) && CompetingSearchFailure == null && competing != null && (int)competing["routeSearches"] >= 2
                     && real != null && (int?)real["movesPosted"] >= 290, Pick(sweeps, valid));
-            // Whether the posted moves reached the game's own pointer is recorded, not assumed (native run
-            // 20261213T065745Z: Unity's pointer did not move, so the game's cursor path was not exercised by this case).
-            record["gamePointerMovedByPostedMoves"] = real != null && (float?)real["gamePointerRangeY"] >= 100f;
             Check("aim steady routine refresh: the colour does not alternate in a valid sweep (at most one change, from the neutral cue to allowed, per search)",
                 valid.All(n => sweeps[n] != null && (int)sweeps[n]["allowedToOther"] <= (int)sweeps[n]["routeSearches"] && (int)sweeps[n]["refusedFrames"] == 0), Pick(sweeps, valid));
             Check("aim steady vertical: an aim above the flyer that passes through its own height is never drawn refused for it (a neutral cue at its own height, allowed above and below)",
@@ -136,7 +140,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("aim steady invalid: an unreachable point is drawn refused with its reason on every frame once the search answers, and a reachable point right after it is drawn allowed",
                 unreachable.HasValue && sweeps["invalid"] != null && (int)sweeps["invalid"]["refusedFrames"] > 30 && (int)sweeps["invalid"]["allowedFrames"] == 0
                     && (int)sweeps["invalid"]["refusedToOther"] == 0 && ((JObject)sweeps["invalid"]["reasons"]).Properties().Where(r => r.Name.StartsWith("refused", StringComparison.Ordinal)).All(r => r.Name.Contains(AimNoRoute))
-                    && sweeps["recovery"] != null && (int)sweeps["recovery"]["allowedFrames"] > 30 && (int)sweeps["recovery"]["refusedFrames"] == 0 && (int)sweeps["recovery"]["neutralFrames"] <= 10,
+                    && sweeps["recovery"] != null && (int)sweeps["recovery"]["allowedFrames"] > 30 && (int)sweeps["recovery"]["refusedFrames"] == 0 && (int?)record["recoveryFramesAfterAnswer"] <= 2,
                 new JObject { ["invalid"] = sweeps["invalid"], ["recovery"] = sweeps["recovery"], ["unreachable"] = unreachable.HasValue });
         }
 
@@ -160,6 +164,22 @@ namespace KingmakerFlight.RuntimeHarness
         private static string CompetingSearchFailure;
 
         private const string AimNoRoute = "no route to that point";
+
+        // Frames from the last "route answered" to the first "drawn allowed" after it in a sweep's product trace, or null.
+        private static int? FramesFromAnswerToAllowed(JToken sweep)
+        {
+            if (!(sweep?["productTrace"] is JArray trace)) return null;
+            int answered = -1;
+            foreach (JToken line in trace)
+            {
+                string text = (string)line ?? "";
+                int frame = text.StartsWith("f", StringComparison.Ordinal) && int.TryParse(text.Substring(1, Math.Max(0, text.IndexOf(' ') - 1)), out int f) ? f : -1;
+                if (text.Contains("route answered") && !text.Contains("no route")) answered = frame;
+                else if (answered >= 0 && text.Contains("drawn allowed")) return frame - answered;
+            }
+
+            return null;
+        }
 
         // How far the target travelled in a sweep (metres; 0 when unknown).
         private static float TargetSpan(JToken sweep) => sweep?["targetRange"] is JArray r && r.Count == 2 ? (float)r[1] - (float)r[0] : 0f;
