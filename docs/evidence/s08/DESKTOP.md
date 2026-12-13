@@ -48,6 +48,9 @@ each case; counts are unit / build-input / runtime self-tests.
 | `7b997d8` | `s08-aim` (controller receipt) | 17:41:39 | 464 / 7 / 85 | not pushed by itself; the next head carries it |
 | `5761275` (documents and the clip only) | `s08-aim` (controller receipt) | 17:48:46 | 464 / 7 / 85 | pushed 17:48:50 |
 | before-clip `248103b` | `s08-before-clip` | 17:57:04 | 449 / 7 / 79 | filmed 17:57:05 to 18:00:00; pushed 18:00:02 |
+| `b626201` (documents only) | `s08-aim` (controller receipt) | 18:03:54 | 464 / 7 / 85 | pushed 18:03:57 |
+| `f3aad14` | `s08-aim` (controller receipt) | 22:45:32 | 467 / 7 / 85 | pushed 22:45:36 |
+| before-clip `fb3661c` | `s08-before-clip` | 22:54:26 | 449 / 7 / 79 | filmed 22:54:26 to 22:57:21; pushed 22:57:23 |
 
 One thing to know about the order: for `bfecad8` and `76dcd2e` the gate before the push ran in the helper branch's
 worktree, on the very commit #23 was then fast-forwarded to. The controller's own receipts on #23's worktree for those two
@@ -70,6 +73,9 @@ Product on this branch: DESKTOP DLL `bb7035ec87f8b8a990b1d6565643746dd38b2bada45
 | `20261213T174856Z` | `5761275` | Flight | 11/11 | The same product and harness (`65d72e91…`); this head adds documents only. |
 | `20261213T175155Z` | `5761275` | Flight + Call of the Wild 1.14.4c-2.1 | 11/11 | The mod observed loaded: active, version `1.14.4c-2.1`, assembly `4ebf8e1e…` equal to the staged one. |
 | `20261213T175705Z` | before-clip `248103b` | Flight (shipped 0.1.3 product, `df72b8ad…`) | 7/11, failed as expected | The comparison again, on the corrected harness (`65d72e91…`, identical to #23's): the four aim checks fail (vertical 29 refused frames, 7 colour changes; the competing search drawn refused on 239 frames), the film and sampling checks pass. |
+| `20261213T224542Z` | `f3aad14` | Flight | 11/11 | After the second DESKTOP review round's corrections (harness `7fca4ea0…`). |
+| `20261213T224843Z` | `f3aad14` | Flight + Call of the Wild 1.14.4c-2.1 | 11/11 | The mod observed loaded, active, with the staged assembly. |
+| `20261213T225426Z` | before-clip `fb3661c` | Flight (shipped 0.1.3 product, `df72b8ad…`) | 7/11, failed as expected | The comparison on the same harness bytes (`7fca4ea0…`): the four aim checks fail (vertical 29 refused frames; competing 239 refused), film and sampling pass. |
 
 Every run: game exit 0, owner state identical before and after, copy Mods empty, loader settings restored, Flight lock and
 reservation released. Runs taken on a later documents-only head of this branch are in the controller's gate receipts for
@@ -100,6 +106,15 @@ that head.
 - every run records the mods the loader actually loaded, and the verdict requires exactly Flight, its harness and the
   staged mods (this run: `KingmakerFlight`, `KingmakerFlightHarness`, nothing else).
 
+**What the second DESKTOP review round changed** (`f3aad14`), as measured in runs `20261213T224542Z` and `20261213T224843Z`:
+- a neutral frame of the vertical aim counts as the current-height cue only when the sampled aimed height is the flyer's
+  own altitude as well as the ring being at its height, so a stale cue fails; every allowed frame is placed by its aimed
+  height and its ring: 134 allowed frames above the flyer, 76 below, none misplaced, 29 neutral at its own height;
+- the recovery ends on the first frame on which the harness saw the live ring drawn allowed: answered on frame 4229,
+  ring seen allowed on 4230 (the product's own line, kept as a diagnostic, was also on 4230);
+- the pointer record states what was measured: "300 mouse moves were posted to the game window and Unity's pointer did
+  not move (0 px)"; a smaller travel or a movement off the posted path would be named as such and not credited.
+
 **The after clip.** [`aim-vertical-after.gif`](aim-vertical-after.gif) is a reduced copy (360×202, 80 frames, 64 colours,
 no other change) of the clip run `20261213T174145Z` wrote (`clips/s08-aim-vertical.gif`, 80 frames, 1760426 bytes). All 80
 frames were looked at on contact sheets: the first frame has no marker yet (the sweep's one undrawn frame); the flyer hovers at 3.0 m with its Wings; the marker (ring, diamond, vertical line, footprint)
@@ -124,3 +139,50 @@ https://github.com/howardreith/KingmakerFlight/pull/23#issuecomment-7677056864: 
 (with the harness commit `c74e0f7`), round 3 → `a250b77`. The reviews' own texts, any rebutted finding and the reviewer's
 closing verdicts are not on DESKTOP and are not claimed. Limitations kept: the owner's flashing report stays open for the
 physical check, and the game's own pointer and cursor path is not exercised natively.
+
+## 4. Part B (#24): one continuous flight out of combat
+
+Product on this branch: DESKTOP DLL `cd82c97b94ed4d7f78e2d4512edcf500e23399386cddb652d5255c1fea0f6358`, the same bytes on
+the handoff head `b6c83dd` and on every later head of #24 (the commits after the handoff are #23's harness, scripts, tests
+and documents merged in, and two harness commits of this branch).
+
+| Run (`…-s08-diagonal-open`) | Commit | Stack | Result | Notes |
+|---|---|---|---|---|
+| `20261213T170328Z` | `cb8098a` | Flight | 10/10 | First DESKTOP run on #24, first attempt. |
+| `20261213T181332Z` | `2b1f5d0` | Flight | 11/11 | With the new required check `diagonal film`; the clip below. |
+
+Every run: game exit 0, owner state identical before and after, copy Mods empty, loader settings restored, Flight lock and
+reservation released.
+
+Measured in run `20261213T181332Z` on level ground (every rendered frame compares the expected altitude at the distance
+flown along the route with the flight controller, the carrier, the entity and the rendered model):
+
+| Flight | Route | Worst error while travelling | Final correction | Carrier vs controller | Model vs entity |
+|---|---|---:|---:|---:|---:|
+| Climb, 0.5 → 4.5 m | 8.00 m, 2 points | 6.1 cm | +2.0 cm | < 0.001 mm | 0 |
+| Descent, 4.5 → 0.5 m | 7.96 m, 2 points | 6.1 cm | −1.9 cm | < 0.001 mm | 0 |
+| Around an obstacle, 0.5 → 4.5 m | 7.36 m, 5 points | 6.6 cm | +1.8 cm | < 0.001 mm | 0 |
+
+Climb, controller against expected at about 0, 2, 4, 6 and 8 m along the route: 0.66 / 0.69, 1.50 / 1.56, 2.50 / 2.52,
+3.48 / 3.50, 4.41 / 4.47 m (the controller trails by one frame's write). Stopped halfway, A stayed at 2.46 m with no
+change afterwards; paused and blocked halfway, the height did not change while paused or blocked and the flight then
+arrived at 4.5 m; stopped short of arrival, A stayed at 4.33 m (no snap to 4.5 m). DATA's figures for the same scenario
+(evidence README, run `20261213T060208Z` on B) agree on the worst errors while travelling (6.1, 5.9 and 6.5 cm there) and
+on the carrier and the model; the final corrections differ (+2.8, −3.7 and +6.4 cm there), all within the 25 cm bound.
+
+**The continuous-climb clip.** [`diagonal-climb.gif`](diagonal-climb.gif) is the clip run `20261213T181332Z` wrote
+(`clips/s08-diagonal-climb.gif`, 480×270, 43 frames, one for every third of the climb's 128 sampled frames, 1194307
+bytes), unchanged: reducing its colours or size saved little, as the camera follows the flyer on every frame. All 43
+frames were looked at on a contact sheet: the confirmation marker (ring and vertical line down to the footprint) stands at
+the destination, 4.5 m up; the camera follows A as it travels toward it; the flyer gains height along the way rather
+than climbing first, and in the last frames it is at the marker. No interface element covers the scene (no hover tooltip
+was open, the count recorded as 0).
+
+The harness of this branch captures each third frame after that frame is sampled (`cb8098a`, the same correction as in
+part A); no earlier DESKTOP or DATA result of this scenario depended on the order, as nothing here is indexed by step.
+
+**DATA's three review rounds on #24**, reconstructed from the commit messages, are posted as
+https://github.com/howardreith/KingmakerFlight/pull/24#issuecomment-7677553557: round 1 → `6a55863`, round 2 → `71b49f1`,
+round 3 → `4005b84` and `34d4b78`, and the native correction `b6c83dd` after them. The reviews' own texts are not on DESKTOP.
+Limitations kept: placement over a navmesh gap (not guarded), a forward shove in a frame where the flyer is also moving can
+count as progress, and a press on the Wings action holds the flight's height while it lasts.
