@@ -278,6 +278,14 @@ namespace KingmakerFlight.Core
         /// <summary>A shallow jog (a bend at most) is exempt only when it returns to within this of its course.</summary>
         public const float JogReturnDegrees = 5f;
 
+        /// <summary>
+        /// Measuring error allowed at every angle threshold (owner review of candidate 4): a heading worked out from rotated
+        /// or translated coordinates can miss an exact angle by a few millionths of a degree, so an inclusive minimum (20,
+        /// 60, 170 degrees, the 2-degree turn floor) is met from this far under it, the 5-degree jog return is allowed this
+        /// far over it, and 45 degrees becomes sharp only beyond this. Real differences of a hundredth of a degree still count.
+        /// </summary>
+        public const float AngleToleranceDegrees = 0.0005f;
+
         /// <summary>Pieces shorter than this are ignored when measuring headings (zero-length or duplicate points).</summary>
         public const float ZeroLengthMetres = 0.01f;
 
@@ -291,9 +299,10 @@ namespace KingmakerFlight.Core
         public static BendKind? Classify(float degrees)
         {
             degrees = Math.Min(180f, Math.Abs(degrees));
-            if (degrees < MinimumBendDegrees) return null;
-            // Exactly 45 degrees is a bend; a hundredth of a degree of measuring noise does not make it sharp.
-            return degrees >= ReversalFromDegrees ? BendKind.Reversal : degrees > SharpOverDegrees + 0.0005f ? BendKind.Sharp : BendKind.Bend;
+            if (degrees < MinimumBendDegrees - AngleToleranceDegrees) return null;
+            // Exactly 45 degrees is a bend; measuring error does not make it sharp, nor take 20 or 170 degrees below its class.
+            return degrees >= ReversalFromDegrees - AngleToleranceDegrees ? BendKind.Reversal
+                : degrees > SharpOverDegrees + AngleToleranceDegrees ? BendKind.Sharp : BendKind.Bend;
         }
 
         /// <summary>
@@ -336,7 +345,7 @@ namespace KingmakerFlight.Core
             if (heading)
             {
                 float signed = SignedDegrees(incomingHeadingX.Value, incomingHeadingZ.Value, route[kept[1]].X - route[kept[0]].X, route[kept[1]].Z - route[kept[0]].Z);
-                if (Math.Abs(signed) >= NegligibleDegrees) turns.Add(new Turn { Along = 0f, Signed = signed, Raw = signed, Vertex = kept[0], AtStart = true, KeptIndex = 0 });
+                if (Math.Abs(signed) >= NegligibleDegrees - AngleToleranceDegrees) turns.Add(new Turn { Along = 0f, Signed = signed, Raw = signed, Vertex = kept[0], AtStart = true, KeptIndex = 0 });
             }
 
             // Spacing is measured along the actual approved pieces (every route point), as the flyer flies them and as the
@@ -349,7 +358,7 @@ namespace KingmakerFlight.Core
                 RoutePoint a = route[kept[i - 1]], b = route[kept[i]], c = route[kept[i + 1]];
                 along = cumulative[kept[i]];
                 float signed = SignedDegrees(b.X - a.X, b.Z - a.Z, c.X - b.X, c.Z - b.Z);
-                if (Math.Abs(signed) >= NegligibleDegrees) turns.Add(new Turn { Along = along, Signed = signed, Raw = signed, Vertex = kept[i], KeptIndex = i });
+                if (Math.Abs(signed) >= NegligibleDegrees - AngleToleranceDegrees) turns.Add(new Turn { Along = along, Signed = signed, Raw = signed, Vertex = kept[i], KeptIndex = i });
             }
 
             float total = cumulative[kept[kept.Count - 1]];
@@ -399,7 +408,7 @@ namespace KingmakerFlight.Core
                 }
 
                 BendKind? kind = Classify(runningPeak);
-                if (kind == BendKind.Bend && Math.Abs(sum) <= JogReturnDegrees) kind = null;
+                if (kind == BendKind.Bend && ShallowReturn(sum)) kind = null;
                 int? fullDc = kind.HasValue ? FullDc(kind.Value) : null;
                 int? dc = fullDc.HasValue && (!covered.HasValue || fullDc.Value > covered.Value) ? fullDc : null;
                 // Charged as the turns are reached (owner review of S07): at each turn, the increase of the bend's fee for
@@ -462,7 +471,10 @@ namespace KingmakerFlight.Core
         /// within 5 ft (smoothing, a 45-degree jog) still add up.
         /// </summary>
         private static bool OppositeCorners(Turn a, Turn b) =>
-            Math.Sign(a.Raw) != Math.Sign(b.Raw) && (Math.Abs(a.Raw) >= OppositeCornerDegrees || Math.Abs(b.Raw) >= OppositeCornerDegrees);
+            Math.Sign(a.Raw) != Math.Sign(b.Raw) && (Math.Abs(a.Raw) >= OppositeCornerDegrees - AngleToleranceDegrees || Math.Abs(b.Raw) >= OppositeCornerDegrees - AngleToleranceDegrees);
+
+        // A bend whose turning nets back to within 5 degrees of its course (measuring error allowed) is a shallow jog.
+        private static bool ShallowReturn(float signedDegrees) => Math.Abs(signedDegrees) <= JogReturnDegrees + AngleToleranceDegrees;
 
         // An earlier bend that this order does not continue with a turn of its own: what its turning made and what was paid
         // and required for it differ (a jog stopped after its first corner, whose planned whole cancelled out), so the rest is
@@ -471,7 +483,7 @@ namespace KingmakerFlight.Core
         {
             // The highest class its turning reached (a shallow jog back to the course excepted).
             BendKind? made = Classify(prior.MaxDegrees);
-            if (made == BendKind.Bend && Math.Abs(prior.SignedDegrees) <= JogReturnDegrees) made = null;
+            if (made == BendKind.Bend && ShallowReturn(prior.SignedDegrees)) made = null;
             if (!made.HasValue) return prior;
             float due = Math.Max(0f, FullFeeMetres(made.Value) - prior.FeePaidMetres);
             int? dc = FullDc(made.Value);
