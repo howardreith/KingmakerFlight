@@ -314,14 +314,20 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             // The unforced roll is the game's own: when it failed its sharp turn, every turn needing a check here is refused
-            // (a reversal turns through a sharp turn). Only then the harness forgets that turn's failures (test setup,
-            // recorded) and probes again.
-            if (sharpPoint == Vector3.zero)
+            // (a reversal turns through a sharp turn). Only when that is shown (the unforced roll recorded as a failed sharp
+            // turn, the turn's record holding exactly that failure, and every candidate refused for it) the harness forgets
+            // that turn's failures (test setup, recorded) and probes again; any other search failure is kept and fails the
+            // case (owner review of candidate 3).
+            object travel = product.ApiType.Assembly.GetType("KingmakerFlight.Native.FlightTravel")?.GetMethod("Current", BindingFlags.Static | BindingFlags.NonPublic)?.Invoke(null, new object[] { a });
+            HashSet<string> failedSet = travel?.GetType().GetField("failed", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(travel) as HashSet<string>;
+            twice["failedBeforeSearch"] = failedSet == null ? "unavailable" : string.Join(",", failedSet.ToArray());
+            bool explained = sharpPoint == Vector3.zero && !success && m.Success && lastCheck.Contains("sharp turn") && failedSet != null && failedSet.Contains("sharp turn")
+                && candidates.All(c => ((string)c).Contains("a failed sharp turn cannot be tried again") || ((string)c).IndexOf("Fly check", StringComparison.Ordinal) < 0);
+            twice["searchFailureExplained"] = explained;
+            if (explained)
             {
-                object travel = product.ApiType.Assembly.GetType("KingmakerFlight.Native.FlightTravel")?.GetMethod("Current", BindingFlags.Static | BindingFlags.NonPublic)?.Invoke(null, new object[] { a });
-                object failed = travel?.GetType().GetField("failed", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(travel);
-                twice["failuresForgotten"] = failed is HashSet<string> set ? string.Join(",", set.ToArray()) : "unavailable";
-                (failed as HashSet<string>)?.Clear();
+                twice["failuresForgotten"] = string.Join(",", failedSet.ToArray());
+                failedSet.Clear();
                 foreach (Vector3 dir in new[] { right, -right })
                 {
                     Vector3 point = Node(GroundOf(a) + dir * 3f);

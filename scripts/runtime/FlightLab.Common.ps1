@@ -1934,6 +1934,7 @@ $script:RequiredChecks = @{
         'pad readout:' = 1
         'pad panel:' = 1
         'pad same poll:' = 1
+        'pad unseen confirm:' = 1
         'pad native:' = 1
     }
     's07-budget-open' = [ordered]@{

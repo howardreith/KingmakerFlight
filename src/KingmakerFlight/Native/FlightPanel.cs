@@ -51,6 +51,41 @@ namespace KingmakerFlight.Native
         private static float pilotTop, fullHeight;
 
         private static string climbNote;
+
+        // The plan the panel drew as an allowed order (its unit, the height it starts from, its target) and the frame it was
+        // first drawn so: under the pilot, Confirm carries out only a plan on screen as allowed on an earlier frame (a
+        // direction and Confirm in one controller poll, or a refusal that became affordable on the confirming frame, only
+        // show it: owner review of candidate 3).
+        private static string shownPlanUnit;
+        private static float? shownPlanFrom;
+        private static float? shownPlanTarget;
+        private static int shownPlanAllowedSince = int.MaxValue;
+
+        /// <summary>Confirmations under the pilot of a plan not yet on screen as allowed: only shown, nothing carried out.</summary>
+        internal static int UnseenConfirmations;
+
+        private static bool SameHeight(float? a, float? b) => a.HasValue == b.HasValue && (!a.HasValue || Math.Abs(a.Value - b.Value) < 0.001f);
+
+        private static void NoteShownPlan(float? from, float? target, bool allowed)
+        {
+            bool same = shownPlanUnit == unit.UniqueId && SameHeight(shownPlanFrom, from) && SameHeight(shownPlanTarget, target);
+            if (!same)
+            {
+                shownPlanUnit = unit.UniqueId;
+                shownPlanFrom = from;
+                shownPlanTarget = target;
+                shownPlanAllowedSince = int.MaxValue;
+            }
+
+            if (!allowed) shownPlanAllowedSince = int.MaxValue;
+            else if (shownPlanAllowedSince == int.MaxValue) shownPlanAllowedSince = Time.frameCount;
+        }
+
+        private static void ForgetShownPlan()
+        {
+            shownPlanUnit = null;
+            shownPlanAllowedSince = int.MaxValue;
+        }
         private const float Margin = 10f;
         private static readonly Color Background = new Color(0.08f, 0.07f, 0.06f, 0.88f);
         private static readonly Color ButtonColour = new Color(0.30f, 0.25f, 0.18f, 1f);
@@ -252,10 +287,12 @@ namespace KingmakerFlight.Native
                 // Every frame a climb from the air is on show, allowed or refused, under the pilot.
                 if (owned.HasValue && plan.Target.HasValue && plan.Target.Value > owned.Value && FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode()))
                     FlightPilot.NotePanelShown(unit, owned.Value, plan.Target.Value, quote.Allowed && climbNote != null);
+                NoteShownPlan(owned, plan.Target, quote.Allowed);
                 cost.color = quote.Allowed ? TextColour : RefusalColour;
             }
             else
             {
+                ForgetShownPlan();
                 order.text = owned.HasValue ? "Choose a new height with Higher or Lower." : "Take off plans a takeoff to " + FlightPanelText.Height(plan.TakeoffAltitude) + ".";
                 cost.text = "";
             }
@@ -332,6 +369,16 @@ namespace KingmakerFlight.Native
         internal static void Confirm() => Act("confirm", () =>
         {
             if (!plan.Pending) return null;
+            // Under the pilot only the plan on screen as allowed on an earlier frame is carried out: climbs, descents and
+            // takeoffs alike, with or without a Fly check (owner review of candidate 3). Nothing changes; the plan stays shown.
+            if (FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode())
+                && !(shownPlanUnit == unit.UniqueId && SameHeight(shownPlanFrom, FlightApi.OwnedAltitude(unit)) && SameHeight(shownPlanTarget, plan.Target)
+                    && shownPlanAllowedSince < Time.frameCount))
+            {
+                UnseenConfirmations++;
+                return unit.CharacterName + ": this order was not on screen yet; check it and confirm again.";
+            }
+
             // The panel's (and the controller's) confirmation: under the pilot it is for the risk the panel showed.
             ControlResult result;
             FlightPilot.PanelDepth++;

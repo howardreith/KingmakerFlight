@@ -14,11 +14,12 @@ using UnityEngine;
 namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
-    /// S07 owner review of candidate 2 ("s07-budget", run as "s07-budget-open" with the pilot on and "s07-budget-off-open"
-    /// with it off): an order to move and then change height, approved with its displayed total, at 20, 30 and 40 ft
-    /// (the unarmoured flyer's speed moved by a test modifier), on one route piece and on several (a natural obstacle route,
-    /// searched for), with exactly the total, with a metre to spare and 10 cm short; at 30 ft also with an unrelated 0.2 m
-    /// debit during the walk and with a speed change during the walk. Every settlement line (walk, route, Flight's own
+    /// S07 owner review of candidate 2, narrowed by the review of candidate 3 ("s07-budget", run as "s07-budget-open" with
+    /// the pilot on and "s07-budget-off-open" with it off): from one home point at 3.0 m heading forward every time, an
+    /// order to walk and then climb 1 m, approved with its displayed total, at 20, 30 and 40 ft (the unarmoured flyer's
+    /// speed moved by a test modifier, and measured), on one route piece (3 m) and on several (a natural obstacle route,
+    /// searched for; unobserved if none), with exactly the total, with a metre to spare and (one piece) 10 cm short; at
+    /// 30 ft also with an unrelated 0.2 m debit during the walk and with a speed change during the walk. Every settlement line (walk, route, Flight's own
     /// charges, the walk's longest tick, the bound, the outcome) is recorded. Pilot dice are fixed to succeed (harness only).
     /// </summary>
     internal sealed partial class ElevationScenario
@@ -77,66 +78,121 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             yield return Seconds(1f);
 
-            // A natural obstacle route (several pieces), if the area has one near.
+            // A natural obstacle route (several pieces), searched for from the home point every case starts at.
             var search = new JObject();
             record["search"] = search;
             Vector3? obstacle = null;
             yield return FindObstacleRoute(a, turn, forward, right, search, p => obstacle = p);
-            Vector3 home = Node(GroundOf(a)), away = Node(GroundOf(a) + forward * 3f);
+            Vector3 home = Node(GroundOf(a)), away = Node(GroundOf(a) + forward * 3f), hop = Node(GroundOf(a) + forward * 1f);
+            record["home"] = new JArray(home.x, home.z);
             var cases = new JArray();
             record["cases"] = cases;
-            bool atHome = true;
-            float height = 3f;
+            // Every case starts at the home point, at 3.0 m, heading forward (owner review of candidate 3): the flyer is put
+            // back there between cases (test setup: placed, its height set by the ordinary command, and with the pilot on its
+            // heading set by a short straight hop forward when the last case did not end flying forward).
+            bool headingForward = true;
             foreach (int feet in new[] { 20, 30, 40 })
             {
                 ModifiableValue.Modifier speedMod = feet == 30 ? null : a.Stats.Speed.AddModifier(feet - 30, null, Kingmaker.Enums.ModifierDescriptor.UntypedStackable);
                 yield return Seconds(0.3f);
-                foreach (string kind in new[] { "exact", "spare", "short", "severalExact" })
+                foreach (string kind in new[] { "exact", "spare", "short", "severalExact", "severalSpare" })
                 {
-                    if (kind == "severalExact" && !obstacle.HasValue) continue;
-                    Vector3 target = kind == "severalExact" ? (atHome ? obstacle.Value : home) : (atHome ? away : home);
+                    bool several = kind.StartsWith("several", StringComparison.Ordinal);
                     var c = new JObject { ["feet"] = feet, ["kind"] = kind };
                     cases.Add(c);
-                    float toHeight = height >= 4f ? 3f : 4f;
-                    yield return BudgetOrder(a, turn, target, toHeight > height ? 13f : -13f, kind == "spare" ? 1f : kind == "short" ? -0.1f : 0f, null, c);
-                    if ((bool?)c["atPoint"] == true) atHome = !atHome;
-                    float? now = product.OwnedAltitude(a);
-                    if (now.HasValue) height = now.Value;
+                    if (several && !obstacle.HasValue)
+                    {
+                        c["observed"] = false;
+                        c["why"] = "no obstacle route found near the home point";
+                        continue;
+                    }
+
+                    yield return BudgetStart(a, turn, home, hop, pilot && !headingForward, c);
+                    yield return BudgetOrder(a, turn, several ? obstacle.Value : away, 13f, kind.EndsWith("pare", StringComparison.Ordinal) ? 1f : kind == "short" ? -0.1f : 0f, null, c);
+                    c["observed"] = true;
+                    headingForward = !several || (int?)c["committed"] != 1;
                 }
 
                 if (speedMod != null) a.Stats.Speed.RemoveModifier(speedMod);
                 yield return Seconds(0.3f);
             }
 
-            // At 30 ft: an unrelated debit during the walk, and a speed change during the walk.
+            // At 30 ft, one piece with a metre to spare: an unrelated debit during the walk, and a speed change during it.
             foreach (string kind in new[] { "unrelatedDebit", "speedChange" })
             {
                 var c = new JObject { ["feet"] = 30, ["kind"] = kind };
                 cases.Add(c);
-                float toHeight = height >= 4f ? 3f : 4f;
-                yield return BudgetOrder(a, turn, atHome ? away : home, toHeight > height ? 13f : -13f, 1f, kind, c);
-                if ((bool?)c["atPoint"] == true) atHome = !atHome;
-                float? now = product.OwnedAltitude(a);
-                if (now.HasValue) height = now.Value;
+                yield return BudgetStart(a, turn, home, hop, pilot && !headingForward, c);
+                yield return BudgetOrder(a, turn, away, 13f, 1f, kind, c);
+                c["observed"] = true;
+                headingForward = true;
             }
 
             List<JObject> all = cases.OfType<JObject>().ToList();
+            // What every row measured: its speed, pieces, start height and rise, then endpoint, height, commit count and a
+            // spend between the walk's allowance below and the displayed total above.
+            Func<JObject, int, bool, bool> shape = (c, feet, several) => (bool?)c["observed"] == true
+                && Math.Abs((float)c["speedMps"] / 0.1016f - feet) < 0.5f && Math.Abs((float)c["startHeight"] - 3f) < 0.02f
+                && (float)c["rise"] > 0.9f && (float)c["rise"] < 1.1f && (several ? (int)c["routePieces"] >= 2 : (int)c["routePieces"] == 1);
             Func<JObject, bool> completedWithin = c => (int?)c["committed"] == 1 && (bool?)c["atPoint"] == true && (bool?)c["atHeight"] == true
-                && (float)c["spentMetres"] <= (float)c["displayedTotalMetres"] + 0.001f;
+                && (float)c["spentMetres"] <= (float)c["displayedTotalMetres"] + 0.001f && (float)c["spentMetres"] >= (float)c["displayedTotalMetres"] - 0.15f;
+            Func<int, string, bool, bool> row = (feet, kind, several) => all.Any(c => (int)c["feet"] == feet && (string)c["kind"] == kind && shape(c, feet, several) && completedWithin(c));
+            var coverage = new JObject();
+            foreach (JObject c in all) coverage[c["feet"] + " ft " + c["kind"]] = (bool?)c["observed"] == true ? "observed" : "unobserved: " + c["why"];
+            record["coverage"] = coverage;
             string mode = pilot ? "pilot on" : "pilot off";
-            Check("budget exact: at 20, 30 and 40 ft (" + mode + "), an order to move and change height approved with exactly its displayed total completes, endpoint and height, within that total",
-                new[] { 20, 30, 40 }.All(f => all.Any(c => (int)c["feet"] == f && (string)c["kind"] == "exact" && completedWithin(c))), cases);
-            Check("budget spare: with a metre to spare the same orders complete and are charged no more than their displayed total (" + mode + ")",
-                new[] { 20, 30, 40 }.All(f => all.Any(c => (int)c["feet"] == f && (string)c["kind"] == "spare" && completedWithin(c))), cases);
-            Check("budget short: 10 cm short of the displayed total, the order is refused before the click and nothing is spent (" + mode + ")",
-                all.Where(c => (string)c["kind"] == "short").All(c => (bool?)c["previewAllowed"] == false && (int?)c["committed"] == 0 && Math.Abs((float)c["spentMetres"]) < 0.001f)
-                    && all.Count(c => (string)c["kind"] == "short") == 3, cases);
-            Check("budget several pieces: on a natural obstacle route (several straight pieces) the exact orders complete within their totals (" + mode + "; recorded as not found if the area offers no obstacle route)",
-                !obstacle.HasValue || all.Where(c => (string)c["kind"] == "severalExact").All(c => completedWithin(c)), new JObject { ["found"] = obstacle.HasValue, ["cases"] = new JArray(all.Where(c => (string)c["kind"] == "severalExact")) });
+            Check("budget exact: at 20, 30 and 40 ft by measured speed (" + mode + "), a one-piece 3 m walk with a 1 m climb from 3.0 m, approved with exactly its displayed total, completes at its endpoint and height, one order committed, spending no more than that total and no less than 15 cm under it",
+                new[] { 20, 30, 40 }.All(f => row(f, "exact", false)), cases);
+            Check("budget spare: with a metre to spare the same one-piece orders complete and are charged their displayed total, within the same bounds (" + mode + ")",
+                new[] { 20, 30, 40 }.All(f => row(f, "spare", false)), cases);
+            Check("budget short: 10 cm short of the displayed total, the same one-piece order is refused before the click and nothing is spent, at 20, 30 and 40 ft by measured speed (" + mode + ")",
+                new[] { 20, 30, 40 }.All(f => all.Any(c => (int)c["feet"] == f && (string)c["kind"] == "short" && shape(c, f, false) && (bool?)c["previewAllowed"] == false
+                    && (int?)c["committed"] == 0 && Math.Abs((float)c["spentMetres"]) < 0.001f)), cases);
+            Check("budget several pieces: on a natural obstacle route measured at two or more pieces, a climb of 1 m from 3.0 m with exactly its total and with a metre to spare completes within the same bounds at 20, 30 and 40 ft (" + mode + "; fails, as unobserved, when no obstacle route is found)",
+                obstacle.HasValue && new[] { 20, 30, 40 }.All(f => row(f, "severalExact", true) && row(f, "severalSpare", true)),
+                new JObject { ["found"] = obstacle.HasValue, ["cases"] = new JArray(all.Where(c => ((string)c["kind"]).StartsWith("several", StringComparison.Ordinal))) });
             JObject debit = all.First(c => (string)c["kind"] == "unrelatedDebit"), speed = all.First(c => (string)c["kind"] == "speedChange");
-            Check("budget unrelated and speed: a 0.2 m debit by something else during the walk is never forgiven (not settled: the ordinary rule charges it), and a speed change during the walk is not settled either (" + mode + ")",
-                (((string)debit["settlement"] ?? "").Contains("outcome=not settled: the walk was charged more") || ((string)debit["settlement"] ?? "").Contains("outcome=not settled: movement was spent on something else"))
-                    && ((string)speed["settlement"] ?? "").Contains("outcome=not settled: the speed changed"), new JArray(debit, speed));
+            Check("budget unrelated and speed: at 30 ft on one piece, a 0.2 m debit by something else during the walk is never forgiven (not settled, charged beyond the total) and a speed change during the walk is not settled either; both arrive (" + mode + ")",
+                shape(debit, 30, false) && (int?)debit["committed"] == 1 && (bool?)debit["atPoint"] == true
+                    && (((string)debit["settlement"] ?? "").Contains("outcome=not settled: the walk was charged more") || ((string)debit["settlement"] ?? "").Contains("outcome=not settled: movement was spent on something else"))
+                    && (float)debit["spentMetres"] > (float)debit["displayedTotalMetres"] + 0.1f
+                    && shape(speed, 30, false) && (int?)speed["committed"] == 1 && ((string)speed["settlement"] ?? "").Contains("outcome=not settled: the speed changed"), new JArray(debit, speed));
+        }
+
+        /// <summary>
+        /// Puts the flyer back at the home point at 3.0 m before a case (test setup), first flying a short straight hop forward
+        /// when its heading must be reset; records where and how high the case starts.
+        /// </summary>
+        private IEnumerator BudgetStart(UnitEntityData a, TurnController turn, Vector3 home, Vector3 hop, bool resetHeading, JObject c)
+        {
+            SetRemainingMetres(a, turn, 12f);
+            yield return Seconds(0.2f);
+            if (resetHeading)
+            {
+                var h = new JObject();
+                c["headingHop"] = h;
+                a.Position = new Vector3(home.x, a.Position.y, home.z);
+                yield return Seconds(0.3f);
+                yield return AimTo(a, hop, 0f, h, "probe");
+                yield return CommitAim(a, hop, 0f, h);
+                for (float w = 0f; w < 6f && (product.AimDescentPending || w < 0.5f); w += 0.05f) yield return Seconds(0.05f);
+                yield return Seconds(0.5f);
+                SetRemainingMetres(a, turn, 12f);
+            }
+
+            a.Position = new Vector3(home.x, a.Position.y, home.z);
+            yield return Seconds(0.3f);
+            float? now = product.OwnedAltitude(a);
+            if (now.HasValue && Math.Abs(now.Value - 3f) > 0.01f)
+            {
+                c["heightReset"] = product.TrySetAltitude(a, 3f) ?? "ok";
+                yield return Seconds(1.2f);
+            }
+
+            SetRemainingMetres(a, turn, 12f);
+            yield return Seconds(0.3f);
+            c["startHeight"] = product.OwnedAltitude(a) ?? 0f;
+            c["startFromHome"] = (a.Position - home).To2D().magnitude;
         }
 
         /// <summary>One order to move and change height, its budget set to its displayed total plus <paramref name="spare"/>.</summary>
@@ -148,6 +204,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return AimTo(a, point, pixels, c, "probe");
             float total = product.AimCostMetres ?? 0f;
             float target = product.AimTarget ?? from;
+            c["rise"] = target - from;
             SetRemainingMetres(a, turn, total + spare + 0.0002f);
             yield return Frames(6);
             c["label"] = product.AimLabel;

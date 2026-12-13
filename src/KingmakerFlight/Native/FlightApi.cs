@@ -631,6 +631,9 @@ namespace KingmakerFlight.Native
         /// <summary>The panel's planned altitude, or null when nothing is planned.</summary>
         public static float? PanelPlannedAltitude => FlightPanel.PlannedAltitude;
 
+        /// <summary>Confirmations under the pilot of a plan not yet on screen as allowed (only shown; nothing carried out).</summary>
+        public static int PanelUnseenConfirmations => FlightPanel.UnseenConfirmations;
+
         /// <summary>
         /// The quote the panel shows for its plan, or null when nothing is planned: planned altitude, metres, cost seconds,
         /// remaining seconds, speed (m/s), charged (1 or 0), allowed (1 or 0).
