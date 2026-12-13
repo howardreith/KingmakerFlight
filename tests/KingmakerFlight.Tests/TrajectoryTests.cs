@@ -116,12 +116,23 @@ namespace KingmakerFlight.Tests
             t.Observe(1, 0f, 0f, false);
             Walk(t, 1, 0f, 0f, 0f, 3.9f, 39);
             float atCorner = t.ProgressMetres;
-            t.CornerReached(1, Trajectory.ArrivalRadiusMetres);
+            t.CornerReached(1, Trajectory.ArrivalRadiusMetres, 0f, 3.9f);
             Near(atCorner, t.ProgressMetres, 0.0001f, "nothing credited while standing at the corner");
             Walk(t, 2, 0f, 3.9f, 3.9f, 3.9f, 39);
-            t.CornerReached(2, Trajectory.ArrivalRadiusMetres);
+            t.CornerReached(2, Trajectory.ArrivalRadiusMetres, 3.9f, 3.9f);
             Walk(t, 3, 3.9f, 3.9f, 4f, 8f, 41);
             Near(12f, t.ProgressMetres, 0.002f, "the whole route counted by the end");
+        }
+
+        public static void ADisplacementIsNotGivenBackAtTheNextCorner()
+        {
+            // Shoved 10 cm along the route (not its own movement), then it flies to the exact corner: no credit is owed.
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 4f), new RoutePoint(4f, 0f, 4f) }, 0f, 8f);
+            t.Observe(1, 0f, 0f, false);
+            t.Observe(1, 0f, 0.1f, false);
+            Walk(t, 1, 0f, 0.1f, 0f, 4f, 39);
+            t.CornerReached(1, Trajectory.ArrivalRadiusMetres, 0f, 4f);
+            Near(0f, t.CornerCredit, 0.0001f, "the flyer stands at the corner: nothing to give back");
         }
 
         public static void AStopHalfwayKeepsTheHeightReached()

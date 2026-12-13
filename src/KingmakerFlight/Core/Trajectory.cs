@@ -111,13 +111,23 @@ namespace KingmakerFlight.Core
         /// the flight goes on to the next piece: what it fell short of the corner (at most the radius) is credited back
         /// gradually as it moves on, never at once.
         /// </summary>
-        public void CornerReached(int pieceEnd, float radiusMetres)
+        /// <remarks>
+        /// The credit is the flyer's real distance from the corner (<paramref name="x"/>, <paramref name="z"/>), never more
+        /// than the radius or the progress missing (review round 3: progress withheld for a displacement is not a corner
+        /// shortfall and is not given back).
+        /// </remarks>
+        public void CornerReached(int pieceEnd, float radiusMetres, float x, float z)
         {
             if (points.Length < 2 || pieceEnd < 1 || pieceEnd >= points.Length) return;
-            cornerCredit += Math.Max(0f, Math.Min(cumulative[pieceEnd] - ProgressMetres, radiusMetres));
+            RoutePoint corner = points[pieceEnd];
+            float distance = (float)Math.Sqrt((x - corner.X) * (x - corner.X) + (z - corner.Z) * (z - corner.Z));
+            cornerCredit += Math.Max(0f, Math.Min(Math.Min(cumulative[pieceEnd] - ProgressMetres, radiusMetres), distance));
         }
 
         private float cornerCredit;
+
+        /// <summary>Corner shortfalls not yet credited back (metres).</summary>
+        public float CornerCredit => cornerCredit;
 
         /// <summary>
         /// The piece ending at <paramref name="pieceEnd"/> was completed by the flyer's own move (it arrived at that route
