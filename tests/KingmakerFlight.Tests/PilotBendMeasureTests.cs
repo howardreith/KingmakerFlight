@@ -62,9 +62,9 @@ namespace KingmakerFlight.Tests
             Assert.Equal(15, sharp.CheckDc ?? 0, "46 degrees: " + sharp.Breakdown());
         }
 
-        public static void SixtyDegreeOppositeCornersStayTwoBends()
+        public static void AMixedTwentyFiveAndEightyFiveDegreePairStaysTwoBends()
         {
-            // Right 25, then left 85 (a 60-degree corner the other way): two genuine corners, each judged alone.
+            // Right 25, then left 85 (absolute headings 0, -25, +60): two genuine corners, each judged alone.
             ManeuverCost cost = Price(Legs(0f, 3f, -25f, 1f, 60f, 3f));
             Assert.Equal(15, cost.CheckDc ?? 0, "the 85-degree corner alone is sharp: " + cost.Breakdown());
             Assert.Near(3.048f, cost.TurnFeeMetres, "a bend and a sharp turn: two fees");
@@ -89,6 +89,81 @@ namespace KingmakerFlight.Tests
             Assert.Equal(15, second.CheckDc ?? 0, "the carried bend swings 50 degrees: " + second.Breakdown());
             Assert.True(second.TurnFeeMetres < 0.001f, "its fee was already paid: " + second.TurnFeeMetres);
             Assert.Contains("50°", second.Breakdown(), "named by the swing that checks it");
+        }
+
+        // Exact thresholds hold however the course is placed (owner review of candidate 4): a heading measured from rotated
+        // or translated coordinates can miss an exact angle by a few millionths of a degree.
+        public static void OppositeSixtiesKeepBothFeesAfterRotation()
+        {
+            foreach (float h in new[] { 0f, 10f })
+            {
+                var pair = Price(Legs(h, 3f, h - 60f, 1f, h, 3f));
+                Assert.Near(3.048f, pair.TurnFeeMetres, pair.Breakdown());
+            }
+        }
+
+        public static void ReversalKeepsItsDcAndFeeAfterTranslation()
+        {
+            var legs = Legs(60f, 3f, 230f, 3f);
+            foreach (float dz in new[] { 0f, 30f })
+            {
+                var cost = Price(legs.Select(p => new RoutePoint(p.X, 0f, p.Z + dz)).ToArray());
+                Assert.Equal(20, cost.CheckDc ?? 0, cost.Breakdown());
+                Assert.Near(3.048f, cost.TurnFeeMetres, cost.Breakdown());
+            }
+        }
+
+        public static void ExactTwentyIsABendAtEveryHeading()
+        {
+            for (int h = 0; h < 360; h++)
+            {
+                var cost = Price(Legs(h, 3f, h + 20f, 3f));
+                Assert.Near(1.524f, cost.TurnFeeMetres, "heading " + h + " / " + cost.Breakdown());
+            }
+        }
+
+        public static void AnExactFiveDegreeReturnStaysExempt()
+        {
+            for (int h = 0; h < 360; h++)
+            {
+                var cost = Price(Legs(h, 3f, h + 30f, 1f, h + 5f, 3f));
+                Assert.Near(0f, cost.TurnFeeMetres, "heading " + h + " / " + cost.Breakdown());
+            }
+        }
+
+        public static void ExactSixtyCornersAreTwoBendsAtEveryHeading()
+        {
+            for (int h = 0; h < 360; h += 5)
+            {
+                var cost = Price(Legs(h, 3f, h + 60f, 1f, h, 3f));
+                Assert.Near(3.048f, cost.TurnFeeMetres, "heading " + h + " / " + cost.Breakdown());
+                Assert.Equal(15, cost.CheckDc ?? 0, "heading " + h + " / " + cost.Breakdown());
+            }
+        }
+
+        public static void ACarriedExactFiveDegreeJogSettlesFreeAtEveryHeading()
+        {
+            // Order one turns 30 degrees, returns 25 and stops 1 m later; order two flies straight on. The carried jog is
+            // settled by the second order and still owes nothing.
+            for (int h = 0; h < 360; h += 7)
+            {
+                RoutePoint[] first = Legs(h, 3f, h + 30f, 1f, h + 5f, 1f);
+                BendPlan one = PilotRules.Plan(first, null, null, null, 0f);
+                Assert.Near(0f, ManeuverCost.Of(AimRoute.Length(first), 2f, 2f, one).TurnFeeMetres, "heading " + h + ": the planned jog");
+                RoutePoint end = first[first.Length - 1];
+                RoutePoint[] second = Legs(h + 5f, 3f).Select(p => new RoutePoint(p.X + end.X, 0f, p.Z + end.Z)).ToArray();
+                double r = (h + 5f) * Math.PI / 180.0;
+                var cost = Price(second, (float)-Math.Sin(r), (float)Math.Cos(r), one.Tail, one.TailMetresToEnd);
+                Assert.Near(0f, cost.TurnFeeMetres, "heading " + h + " / " + cost.Breakdown());
+            }
+        }
+
+        public static void NearThresholdControlsStillDistinguishRealDifferences()
+        {
+            Assert.Near(0f, Price(Legs(0f, 3f, 19.99f, 3f)).TurnFeeMetres, "under 20");
+            Assert.Near(1.524f, Price(Legs(0f, 3f, 30f, 1f, 5.01f, 3f)).TurnFeeMetres, "outside jog");
+            Assert.Near(1.524f, Price(Legs(0f, 3f, -59.99f, 1f, 0f, 3f)).TurnFeeMetres, "under 60");
+            Assert.Equal(15, Price(Legs(0f, 3f, 169.99f, 3f)).CheckDc ?? 0, "under reversal");
         }
     }
 }
