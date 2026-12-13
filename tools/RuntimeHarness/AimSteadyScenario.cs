@@ -90,7 +90,7 @@ namespace KingmakerFlight.RuntimeHarness
             // 8. Another search on the flyer's own pathfinder right after the press (as the game's click prediction asks the
             // same agent): Flight's search is displaced and asked again.
             yield return SteadySweep(a, far, true, i => AimPointerY + Triangle(i, 2f, 120f, 240f), 240,
-                i => { if (i == 1 || i == 60) CompetingSearch(a, Node(GroundOf(a) - forward * 4f)); }, sweeps, "competing");
+                i => { if (i < 30 || (i >= 90 && i < 100)) CompetingSearch(a, Node(GroundOf(a) - forward * 4f)); }, sweeps, "competing");
             yield return ReleaseAim(6);
             // 9. The game's own pointer moved over the screen as a player's hand moves it (posted to the game window), the
             // gesture's height following the same pointer.
@@ -100,10 +100,15 @@ namespace KingmakerFlight.RuntimeHarness
             ((JObject)sweeps["realPointer"])["movesPosted"] = moves.MovesPosted;
             ((JObject)sweeps["realPointer"])["gameForeground"] = NativeKeyboard.IsGameForeground();
             yield return ReleaseAim(6);
-            // 10. A point the flyer cannot reach (its node is cut off from the flyer's region), then a reachable one.
-            if (terrain.Unreachable.HasValue)
+            // 10. A point the flyer cannot reach (its node is cut off from the flyer's region: found, or made by cutting the
+            // navmesh links around a node, test setup restored at cleanup), then a reachable one.
+            var island = new JObject();
+            record["island"] = island;
+            Vector3? unreachable = terrain.Unreachable ?? MakeIsland(a, -forward, terrain, island) ?? MakeIsland(a, side, terrain, island);
+            island["found"] = unreachable.HasValue;
+            if (unreachable.HasValue)
             {
-                yield return SteadySweep(a, terrain.Unreachable.Value, true, i => AimPointerY + Triangle(i, 3f, 80f, 160f), 180, null, sweeps, "invalid");
+                yield return SteadySweep(a, unreachable.Value, true, i => AimPointerY + Triangle(i, 3f, 80f, 160f), 180, null, sweeps, "invalid");
                 yield return ReleaseAim(6);
                 yield return SteadySweep(a, far, true, i => AimPointerY + 45f, 90, null, sweeps, "recovery");
                 yield return ReleaseAim(6);
@@ -119,9 +124,9 @@ namespace KingmakerFlight.RuntimeHarness
             Check("aim steady vertical: an aim above the flyer that passes through its own height is never drawn refused for it (a neutral cue at its own height, allowed above and below)",
                 sweeps["vertical"] != null && (int)sweeps["vertical"]["refusedFrames"] == 0 && (int)sweeps["vertical"]["allowedFrames"] > 30, sweeps["vertical"]);
             Check("aim steady invalid: an unreachable point is drawn refused with its reason on every frame once the search answers, and a reachable point right after it is drawn allowed",
-                terrain.Unreachable.HasValue && sweeps["invalid"] != null && (int)sweeps["invalid"]["refusedFrames"] > 30 && (int)sweeps["invalid"]["allowedFrames"] == 0
+                unreachable.HasValue && sweeps["invalid"] != null && (int)sweeps["invalid"]["refusedFrames"] > 30 && (int)sweeps["invalid"]["allowedFrames"] == 0
                     && (int)sweeps["invalid"]["refusedToOther"] == 0 && sweeps["recovery"] != null && (int)sweeps["recovery"]["allowedFrames"] > 30 && (int)sweeps["recovery"]["refusedFrames"] == 0,
-                new JObject { ["invalid"] = sweeps["invalid"], ["recovery"] = sweeps["recovery"], ["unreachable"] = terrain.Unreachable.HasValue });
+                new JObject { ["invalid"] = sweeps["invalid"], ["recovery"] = sweeps["recovery"], ["unreachable"] = unreachable.HasValue });
         }
 
         // A triangle wave: from 0 up to +top at the given pixels a frame, down to -bottom, and back to 0, repeated.
@@ -239,6 +244,8 @@ namespace KingmakerFlight.RuntimeHarness
             tally["reasons"] = Counts(reasons);
             tally["changesAndRefusals"] = firstOdd;
             tally["gameCursorEvents"] = CursorTrace.Between(cursor0, frame0, Time.frameCount);
+            string[] trace = product.AimTrace;
+            if (trace != null) tally["productTrace"] = new JArray(trace.Skip(Math.Max(0, trace.Length - 40)).Cast<object>().ToArray());
         }
 
         /// <summary>
