@@ -44,6 +44,9 @@ namespace KingmakerFlight.Core
             return airborneMetres <= normalMoveMetres.Value / 2f + BoundaryRounding ? SustainKind.SlowFlight : SustainKind.Routine;
         }
 
+        /// <summary>How much an outcome risks: no check 0, slow flight 1, hover 2.</summary>
+        public static int Severity(SustainKind kind) => kind == SustainKind.Hover ? 2 : kind == SustainKind.SlowFlight ? 1 : 0;
+
         public static int? Dc(SustainKind kind) => kind == SustainKind.Hover ? FlyRules.HoverDc : kind == SustainKind.SlowFlight ? FlyRules.SlowFlightDc : (int?)null;
 
         public static string Name(SustainKind kind)

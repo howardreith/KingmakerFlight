@@ -33,6 +33,59 @@ namespace KingmakerFlight.Native
         private const float Width = 360f;
         private const float RowHeight = 24f;
         private const float TallRowHeight = 42f;
+
+        /// <summary>The maneuverability pilot's row: four lines (the turn's need and a planned climb's check).</summary>
+        private const float PilotRowHeight = 76f;
+
+        private static Text pilot;
+
+        // The acting turn the pending plan was made in.
+        private static object planTurn;
+
+        /// <summary>Plans dropped because the acting turn changed (not the selection), and whose (diagnostics for tests).</summary>
+        internal static int PlansDroppedAtTurn { get; private set; }
+
+        internal static string LastPlanDroppedFor { get; private set; }
+
+        // Where the pilot row starts, and the panel's height with it shown.
+        private static float pilotTop, fullHeight;
+
+        private static string climbNote;
+
+        // The plan the panel drew as an allowed order (its unit, the height it starts from, its target) and the frame it was
+        // first drawn so: under the pilot, Confirm carries out only a plan on screen as allowed on an earlier frame (a
+        // direction and Confirm in one controller poll, or a refusal that became affordable on the confirming frame, only
+        // show it: owner review of candidate 3).
+        private static string shownPlanUnit;
+        private static float? shownPlanFrom;
+        private static float? shownPlanTarget;
+        private static int shownPlanAllowedSince = int.MaxValue;
+
+        /// <summary>Confirmations under the pilot of a plan not yet on screen as allowed: only shown, nothing carried out.</summary>
+        internal static int UnseenConfirmations;
+
+        private static bool SameHeight(float? a, float? b) => a.HasValue == b.HasValue && (!a.HasValue || Math.Abs(a.Value - b.Value) < 0.001f);
+
+        private static void NoteShownPlan(float? from, float? target, bool allowed)
+        {
+            bool same = shownPlanUnit == unit.UniqueId && SameHeight(shownPlanFrom, from) && SameHeight(shownPlanTarget, target);
+            if (!same)
+            {
+                shownPlanUnit = unit.UniqueId;
+                shownPlanFrom = from;
+                shownPlanTarget = target;
+                shownPlanAllowedSince = int.MaxValue;
+            }
+
+            if (!allowed) shownPlanAllowedSince = int.MaxValue;
+            else if (shownPlanAllowedSince == int.MaxValue) shownPlanAllowedSince = Time.frameCount;
+        }
+
+        private static void ForgetShownPlan()
+        {
+            shownPlanUnit = null;
+            shownPlanAllowedSince = int.MaxValue;
+        }
         private const float Margin = 10f;
         private static readonly Color Background = new Color(0.08f, 0.07f, 0.06f, 0.88f);
         private static readonly Color ButtonColour = new Color(0.30f, 0.25f, 0.18f, 1f);
@@ -130,7 +183,7 @@ namespace KingmakerFlight.Native
         /// <summary>The text lines the panel shows now, top to bottom (diagnostics for native tests).</summary>
         internal static string[] Lines =>
             !Visible ? new string[0]
-            : new[] { title, state, order, cost, landCost, pad }.Where(t => t != null && t.gameObject.activeSelf && !string.IsNullOrEmpty(t.text)).Select(t => t.text)
+            : new[] { title, state, order, cost, landCost, pilot, pad }.Where(t => t != null && t.gameObject.activeSelf && !string.IsNullOrEmpty(t.text)).Select(t => t.text)
                 .Concat(Buttons.Where(b => b.Value.gameObject.activeSelf).Select(b => "[" + b.Key + (b.Value.interactable ? "" : ", disabled") + "] " + b.Value.GetComponentInChildren<Text>().text)).ToArray();
 
         /// <summary>Panel actions taken (diagnostics): button, outcome.</summary>
@@ -177,6 +230,19 @@ namespace KingmakerFlight.Native
             }
 
             plan.Follow(shown.UniqueId, owned);
+            // A plan belongs to the acting turn it was made in: at another turn (also with the same character selected
+            // through an enemy's turn) it is dropped (correction-round review).
+            // Only under the pilot (with it off, plans behave as in 0.1.2).
+            object actingTurn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+            if (FlightApi.PilotEnabled && plan.Pending && !ReferenceEquals(planTurn, actingTurn))
+            {
+                plan.Cancel();
+                FlightPilot.ForgetPanelShown();
+                PlansDroppedAtTurn++;
+                LastPlanDroppedFor = shown.UniqueId;
+            }
+
+            if (!plan.Pending) planTurn = actingTurn;
             Build();
             Vector2 position = GamepadFlightInput.Available ? GamepadPosition : MousePosition;
             if (background != null && background.anchoredPosition != position) background.anchoredPosition = position;
@@ -205,6 +271,7 @@ namespace KingmakerFlight.Native
             state.text = owned.HasValue
                 ? "Flying at " + FlightPanelText.Height(owned) + " (" + FlightPanelText.Feet(owned.Value) + ")." + movement
                 : SourceName() + ": can fly." + movement;
+            climbNote = null;
 
             // On the ground the button is the takeoff and stays so with the takeoff planned: a takeoff is never planned
             // above the takeoff height (FlightPlan.Raise), so there is nothing "higher" to offer until the character flies.
@@ -215,14 +282,31 @@ namespace KingmakerFlight.Native
                 FlightQuote quote = FlightApi.Quote(unit, plan.Target);
                 order.text = FlightPanelText.Order(quote) + "?";
                 cost.text = FlightPanelText.Cost(quote);
+                // Under the pilot, the check a climb from the air needs, before the confirmation that rolls it (its own row).
+                climbNote = quote.Allowed && plan.Target.HasValue ? FlightPilot.ClimbNote(unit, owned, plan.Target.Value) : null;
+                // Every frame a climb from the air is on show, allowed or refused, under the pilot.
+                if (owned.HasValue && plan.Target.HasValue && plan.Target.Value > owned.Value && FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode()))
+                    FlightPilot.NotePanelShown(unit, owned.Value, plan.Target.Value, quote.Allowed && climbNote != null);
+                NoteShownPlan(owned, plan.Target, quote.Allowed);
                 cost.color = quote.Allowed ? TextColour : RefusalColour;
             }
             else
             {
+                ForgetShownPlan();
                 order.text = owned.HasValue ? "Choose a new height with Higher or Lower." : "Take off plans a takeoff to " + FlightPanelText.Height(plan.TakeoffAltitude) + ".";
                 cost.text = "";
             }
 
+            // Under the pilot: what this turn's flight needs at its end, and the check a planned climb needs (own row).
+            string turnNote = owned.HasValue ? FlightPilot.TurnNote(unit) : null;
+            pilot.text = turnNote == null && climbNote == null ? "" : (turnNote ?? "") + (turnNote != null && climbNote != null ? "\n" : "") + (climbNote ?? "");
+            // With nothing to show, the pilot row takes no room: the rows below move up and the background (which blocks
+            // the pointer) shrinks by the row (owner review of S07).
+            bool pilotShown = pilot.text.Length > 0;
+            pilot.gameObject.SetActive(pilotShown);
+            var padRect = (RectTransform)pad.transform;
+            padRect.anchoredPosition = new Vector2(padRect.anchoredPosition.x, pilotTop - (pilotShown ? PilotRowHeight : 0f));
+            background.sizeDelta = new Vector2(background.sizeDelta.x, fullHeight - (pilotShown ? 0f : PilotRowHeight));
             confirm.gameObject.SetActive(plan.Pending);
             cancel.gameObject.SetActive(plan.Pending);
             land.gameObject.SetActive(owned.HasValue);
@@ -263,10 +347,17 @@ namespace KingmakerFlight.Native
         }
 
         /// <summary>Plans one step higher (from the ground, the takeoff).</summary>
-        internal static void Raise() => Act("higher", () => { plan.Raise(); return null; });
+        internal static void Raise() => Act("higher", () => { plan.Raise(); PlanChanged(); return null; });
+
+        // A plan is made or changed now: it belongs to the acting turn of this moment, and the risk it shows is new.
+        private static void PlanChanged()
+        {
+            planTurn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+            FlightPilot.ForgetPanelShown();
+        }
 
         /// <summary>Plans one step lower.</summary>
-        internal static void Lower() => Act("lower", () => { plan.Lower(); return null; });
+        internal static void Lower() => Act("lower", () => { plan.Lower(); PlanChanged(); return null; });
 
         /// <summary>Discards the plan; nothing in the game changes.</summary>
         internal static void Cancel() => Act("cancel", () => plan.Cancel() ? unit.CharacterName + ": order cancelled; nothing changed." : null);
@@ -278,9 +369,23 @@ namespace KingmakerFlight.Native
         internal static void Confirm() => Act("confirm", () =>
         {
             if (!plan.Pending) return null;
-            ControlResult result = FlightApi.ExecuteTo(unit, plan.Target, plan.Basis);
+            // Under the pilot only the plan on screen as allowed on an earlier frame is carried out: climbs, descents and
+            // takeoffs alike, with or without a Fly check (owner review of candidate 3). Nothing changes; the plan stays shown.
+            if (FlightApi.PilotAppliesTo(unit, FlightInput.CurrentCombatMode())
+                && !(shownPlanUnit == unit.UniqueId && SameHeight(shownPlanFrom, FlightApi.OwnedAltitude(unit)) && SameHeight(shownPlanTarget, plan.Target)
+                    && shownPlanAllowedSince < Time.frameCount))
+            {
+                UnseenConfirmations++;
+                return unit.CharacterName + ": this order was not on screen yet; check it and confirm again.";
+            }
+
+            // The panel's (and the controller's) confirmation: under the pilot it is for the risk the panel showed.
+            ControlResult result;
+            FlightPilot.PanelDepth++;
+            try { result = FlightApi.ExecuteTo(unit, plan.Target, plan.Basis); }
+            finally { FlightPilot.PanelDepth--; }
             if (result.Accepted) plan.Cancel();
-            return unit.CharacterName + ": " + FlightInput.Describe(result);
+            return unit.CharacterName + ": " + FlightPilot.WithCheck(unit, FlightInput.Describe(result));
         });
 
         /// <summary>Lands the character (its cost shown beside the button), from the altitude the panel showed.</summary>
@@ -316,7 +421,7 @@ namespace KingmakerFlight.Native
         /// </summary>
         private static PanelView View(string button) =>
             new PanelView(unit?.UniqueId, shownAltitude, plan?.Target,
-                button == "land" ? landCost?.text : button == "confirm" ? order?.text + " | " + cost?.text : null);
+                button == "land" ? landCost?.text : button == "confirm" ? order?.text + " | " + cost?.text + " | " + (climbNote ?? "") : null);
 
         /// <summary>A mouse press began on <paramref name="button"/>: records what the panel showed for it.</summary>
         internal static void PointerDown(string button)
@@ -433,7 +538,8 @@ namespace KingmakerFlight.Native
             scaler.matchWidthOrHeight = 1f;
             root.AddComponent<GraphicRaycaster>();
 
-            float height = Margin * 2f + 6f * RowHeight + 4f * TallRowHeight + 22f;
+            float height = Margin * 2f + 6f * RowHeight + 4f * TallRowHeight + PilotRowHeight + 22f;
+            fullHeight = height;
             GameObject panel = Child(root, "Background", MousePosition, new Vector2(Width, height));
             background = panel.GetComponent<RectTransform>();
             var image = panel.AddComponent<Image>();
@@ -467,6 +573,8 @@ namespace KingmakerFlight.Native
             land = MakeButton(panel, "land", font, new Vector2(Margin, y), new Vector2(half, RowHeight), "Land", Land);
             y -= RowHeight + 2f;
             landCost = Line("LandCost", FontStyle.Normal, TallRowHeight);
+            pilotTop = y;
+            pilot = Line("Pilot", FontStyle.Normal, PilotRowHeight);
             pad = Line("Gamepad", FontStyle.Bold, TallRowHeight);
             root.SetActive(false);
         }

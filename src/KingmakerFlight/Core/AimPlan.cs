@@ -281,6 +281,36 @@ namespace KingmakerFlight.Core
         /// (off, out of combat, not the flyer's turn, or an unqualified source). When set, <see cref="CostMetres"/> is its total.
         /// </summary>
         public ManeuverCost Pilot;
+
+        /// <summary>The flyer's Fly modifier the check would be rolled with (null: none needed or none readable).</summary>
+        public FlyModifier PilotModifier;
+
+        /// <summary>
+        /// What the end of the turn would need if the order is flown in full (the turn's flight so far plus this route), or
+        /// null when not projected (no pilot, or the order is refused: a refused order shows no hypothetical outcome).
+        /// </summary>
+        public SustainKind? ProjectedSustain;
+
+        /// <summary>The chance of staying aloft at the turn's end after the order (null: no check, or it cannot be made).</summary>
+        public float? ProjectedChance;
+
+        /// <summary>The projected turn end is within the stopping variance of half a move: the actual flight decides.</summary>
+        public bool ProjectionNearThreshold;
+
+        /// <summary>The chance the order's one Fly check succeeds, or null when it needs none or it cannot be made.</summary>
+        public float? PilotChance => Pilot?.CheckDc != null && PilotModifier != null && PilotModifier.Available
+            ? FlyRules.Chance(PilotModifier.Total, Pilot.CheckDc.Value) : (float?)null;
+    }
+
+    /// <summary>
+    /// What the pilot's check for an order depends on besides the order itself (Sprint 07): the flyer's Fly modifier, and
+    /// the maneuvers it failed earlier in this turn (a failed maneuver cannot be tried again in the same turn).
+    /// </summary>
+    public sealed class PilotCheckContext
+    {
+        public FlyModifier Modifier;
+
+        public ICollection<string> FailedThisTurn;
     }
 
     /// <summary>
@@ -326,6 +356,17 @@ namespace KingmakerFlight.Core
         /// <summary>The pilot's check DC the label showed (null: none). A dispatched order needing a higher one is not the approved order.</summary>
         public int? CheckDc;
 
+        /// <summary>The Fly modifier the label's chance was shown with (null: none shown). A lower one is a worse risk.</summary>
+        public int? CheckModifier;
+
+        /// <summary>The maneuvers a failure would block, as shown. A dispatched order that would block another is not the approved order.</summary>
+        public string[] CheckKeys;
+
+        /// <summary>The projected turn end the label showed, and its chance (owner review of candidate 2).</summary>
+        public SustainKind? ShownSustain;
+
+        public float? ShownSustainChance;
+
         /// <summary>
         /// The refusal the label showed when the button went down, or null. A click on a label that said "refused"
         /// (still finding the route, the previous order still running) approves nothing, also if the reason has gone
@@ -339,6 +380,9 @@ namespace KingmakerFlight.Core
         {
             FromHeight = shown.FromHeight, ToHeight = shown.ToHeight, Sequence = shown.Sequence, Charged = shown.Charged, CostMetres = shown.CostMetres,
             CheckDc = shown.Pilot?.CheckDc, ShownRefusal = shown.Refusal,
+            CheckModifier = shown.PilotModifier != null && shown.PilotModifier.Available ? shown.PilotModifier.Total : (int?)null,
+            CheckKeys = shown.Pilot?.Reasons.Select(r => r.Key).Distinct().ToArray(),
+            ShownSustain = shown.ProjectedSustain, ShownSustainChance = shown.ProjectedChance,
         };
 
         /// <summary>The result of <see cref="Refusal"/> is a height instruction newer than the click: the order is cancelled, not offered again.</summary>
@@ -367,6 +411,25 @@ namespace KingmakerFlight.Core
             int? dcNow = now.Pilot?.CheckDc;
             if (dcNow.HasValue && (!CheckDc.HasValue || dcNow.Value > CheckDc.Value))
                 return "the order would now need a Fly check of DC " + dcNow.Value + (CheckDc.HasValue ? " (shown DC " + CheckDc.Value + ")" : " that was not shown") + ": the character has moved; check it again";
+            // The shown risk is part of the approval (owner review of S07): a lower Fly modifier (a worse chance), or a
+            // failure that would now block a maneuver the label did not name, needs a fresh look and click.
+            if (dcNow.HasValue && now.PilotModifier != null && now.PilotModifier.Available && (!CheckModifier.HasValue || now.PilotModifier.Total < CheckModifier.Value))
+                return "the Fly check's chance is not the one shown (Fly " + FlyCheckText.Signed(now.PilotModifier.Total) + (CheckModifier.HasValue ? ", shown " + FlyCheckText.Signed(CheckModifier.Value) : "") + "): check it again";
+            // The turn's end the order leads to is part of the decision (owner review of candidate 2): a worse forecast (a
+            // check where none was shown, a harder one, a lower chance) needs a fresh click; a cheaper order with the same
+            // forecast is still the approved one.
+            // A chance that can no longer be read (the check could not be made: a landing) counts as none at all.
+            if (now.ProjectedSustain.HasValue && (!ShownSustain.HasValue || SustainRules.Severity(now.ProjectedSustain.Value) > SustainRules.Severity(ShownSustain.Value)
+                || (SustainRules.Severity(now.ProjectedSustain.Value) == SustainRules.Severity(ShownSustain.Value) && SustainRules.Dc(now.ProjectedSustain.Value).HasValue
+                    && ShownSustainChance.HasValue && (now.ProjectedChance ?? 0f) < ShownSustainChance.Value - 0.0001f)))
+                return "the turn's end after this order is not the one shown (now " + SustainRules.Name(now.ProjectedSustain.Value).ToLowerInvariant() + "): check it again";
+            if (dcNow.HasValue)
+            {
+                string[] shownKeys = CheckKeys;
+                string added = now.Pilot.Reasons.Select(r => r.Key).FirstOrDefault(k => shownKeys == null || !shownKeys.Contains(k));
+                if (added != null) return "a failure would now also block " + added + "s for the rest of this turn, which was not shown: check it again";
+            }
+
             return null;
         }
     }
@@ -715,7 +778,15 @@ namespace KingmakerFlight.Core
         /// route once, twice the rise, the descent, the turn charges) and carries its checks.
         /// </summary>
         public static AimQuote Quote(float fromHeight, float toHeight, float routeMetres, string routeProblem, CombatMode mode, bool ownTurn,
-            float remainingMetres, string otherRefusal, ManeuverCost pilot)
+            float remainingMetres, string otherRefusal, ManeuverCost pilot) => Quote(fromHeight, toHeight, routeMetres, routeProblem, mode, ownTurn, remainingMetres, otherRefusal, pilot, null);
+
+        /// <summary>
+        /// The quote with the pilot's check context: an order that needs a Fly check is refused before the click when the
+        /// check cannot be made (an input missing: no modifier is made up) or when it is a maneuver the flyer failed earlier
+        /// in this turn.
+        /// </summary>
+        public static AimQuote Quote(float fromHeight, float toHeight, float routeMetres, string routeProblem, CombatMode mode, bool ownTurn,
+            float remainingMetres, string otherRefusal, ManeuverCost pilot, PilotCheckContext check)
         {
             var quote = new AimQuote
             {
@@ -735,6 +806,13 @@ namespace KingmakerFlight.Core
             else if (mode == CombatMode.TurnBased && !ownTurn) quote.Refusal = "it is not this character's turn";
             else if (quote.Charged && quote.CostMetres > quote.RemainingMetres)
                 quote.Refusal = "not enough movement left: " + FlightPanelText.Feet(quote.CostMetres) + " needed, " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
+            // With the check's context (the flyer's modifier and failures this turn), an order that cannot be tried is refused.
+            if (quote.Pilot?.CheckDc != null && check != null)
+            {
+                quote.PilotModifier = check.Modifier;
+                if (quote.Refusal == null) quote.Refusal = PilotCheckRefusal(quote.Pilot, check);
+            }
+
             return quote;
         }
 
@@ -758,6 +836,58 @@ namespace KingmakerFlight.Core
         public const string Busy = "the previous flight order is still being carried out; wait for it, or stop the character first";
 
         /// <summary>The label at the elevated endpoint: the target height, then the cost line or the refusal.</summary>
+        /// <summary>Why an order needing a Fly check cannot be tried now (a failed maneuver this turn, a check that cannot be made), or null.</summary>
+        public static string PilotCheckRefusal(ManeuverCost pilot, PilotCheckContext check)
+        {
+            if (pilot?.CheckDc == null) return null;
+            if (check?.FailedThisTurn != null)
+            {
+                foreach (ManeuverReason reason in pilot.Reasons)
+                {
+                    if (check.FailedThisTurn.Contains(reason.Key)) return "a failed " + reason.Key + " cannot be tried again this turn";
+                }
+            }
+
+            if (check?.Modifier == null) return "the Fly check cannot be made: the Fly modifier could not be read";
+            if (!check.Modifier.Available) return "the Fly check cannot be made: " + check.Modifier.Missing + " unavailable";
+            return null;
+        }
+
+        /// <summary>
+        /// Adds to <paramref name="quote"/> what the end of the turn would need if the order is flown in full: the turn's
+        /// flight so far (<paramref name="airborneBefore"/>) plus the route. Only for an allowed order under the pilot.
+        /// </summary>
+        public static void Project(ref AimQuote quote, float airborneBefore, float? normalMoveMetres, bool automaticHover, FlyModifier modifier)
+        {
+            quote.ProjectedSustain = null;
+            quote.ProjectedChance = null;
+            quote.ProjectionNearThreshold = false;
+            if (quote.Pilot == null || !quote.Allowed) return;
+            float after = airborneBefore + quote.Pilot.RouteMetres;
+            SustainKind kind = SustainRules.Classify(true, after, normalMoveMetres, automaticHover);
+            quote.ProjectedSustain = kind;
+            int? dc = SustainRules.Dc(kind);
+            quote.ProjectedChance = dc.HasValue && modifier != null && modifier.Available ? FlyRules.Chance(modifier.Total, dc.Value) : (float?)null;
+            quote.ProjectionNearThreshold = normalMoveMetres.HasValue && Math.Abs(after - normalMoveMetres.Value / 2f) <= ProjectionVarianceMetres;
+        }
+
+        /// <summary>Within this of half a move the projection may go either way with the walk's normal stopping variance.</summary>
+        public const float ProjectionVarianceMetres = 0.15f;
+
+        /// <summary>The label's projection line, or null.</summary>
+        public static string ProjectionText(AimQuote quote)
+        {
+            if (!quote.ProjectedSustain.HasValue || !quote.Allowed) return null;
+            SustainKind kind = quote.ProjectedSustain.Value;
+            int? dc = SustainRules.Dc(kind);
+            string text = "after this order, turn end: " + SustainRules.Name(kind) + (dc.HasValue
+                ? " · DC " + dc.Value + " · " + (quote.ProjectedChance.HasValue ? FlyCheckText.Percent(quote.ProjectedChance.Value) + " to stay up · failure lands here" : "the check cannot be made: lands at turn end")
+                : " · no check at turn end");
+            return text + (quote.ProjectionNearThreshold ? " (close to half a move: the actual flight decides)" : "");
+        }
+
+        private static string PluralKey(string key) => key == "sharp turn" ? "sharp turns" : key == "reversal" ? "reversals" : key == "steep climb" ? "steep climbs" : key;
+
         public static string Label(AimQuote quote)
         {
             string height = quote.ToHeight.ToString("0.0") + " m" + (quote.Sequence == AimSequence.MoveThenClimb ? " (climbs on arrival)" : "");
@@ -768,7 +898,10 @@ namespace KingmakerFlight.Core
             if (quote.Pilot == null) return cost;
             // The pilot's breakdown, and its check (the order's one roll) when it needs one.
             return cost + " (" + quote.Pilot.Breakdown() + ")" + (quote.Pilot.CheckDc.HasValue
-                ? " · Fly check DC " + quote.Pilot.CheckDc.Value + " (" + string.Join(", ", quote.Pilot.Reasons.Select(r => r.What).ToArray()) + ")" : "");
+                ? " · Fly check DC " + quote.Pilot.CheckDc.Value + " (" + string.Join(", ", quote.Pilot.Reasons.Select(r => r.What).ToArray()) + ")"
+                    + (quote.PilotChance.HasValue ? ": Fly " + FlyCheckText.Signed(quote.PilotModifier.Total) + ", " + FlyCheckText.Percent(quote.PilotChance.Value) + " to succeed; on a failure the order is not carried out"
+                        + " and " + string.Join(" and ", quote.Pilot.Reasons.Select(r => PluralKey(r.Key)).Distinct().ToArray()) + " are blocked for the rest of this turn" : "")
+                : "");
         }
     }
 }

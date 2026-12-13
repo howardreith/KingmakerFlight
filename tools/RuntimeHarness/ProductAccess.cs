@@ -109,6 +109,28 @@ namespace KingmakerFlight.RuntimeHarness
 
         public float[] AimPilotParts => (float[])api.GetProperty("AimPilotParts").GetValue(null, null);
 
+        public int[] PilotCheckCounts => (int[])api.GetProperty("PilotCheckCounts").GetValue(null, null);
+
+        public string PilotLastCheck => (string)api.GetProperty("PilotLastCheck").GetValue(null, null);
+
+        public int PilotNativeMovesStopped => (int)api.GetProperty("PilotNativeMovesStopped").GetValue(null, null);
+
+        public int PanelPlansDroppedAtTurn => (int)api.GetProperty("PanelPlansDroppedAtTurn").GetValue(null, null);
+
+        public string PanelLastPlanDroppedFor => (string)api.GetProperty("PanelLastPlanDroppedFor").GetValue(null, null);
+
+        public int[] PilotGuardCounts => (int[])api.GetProperty("PilotGuardCounts").GetValue(null, null);
+
+        public float[] TravelPriorOf(UnitEntityData unit) => (float[])Call("TravelPriorOf", unit);
+
+        public float[] TravelHeadingOf(UnitEntityData unit) => (float[])Call("TravelHeadingOf", unit);
+
+        public int[] AimPilotBendVertices => (int[])api.GetProperty("AimPilotBendVertices").GetValue(null, null);
+
+        public string PilotTurnNote(UnitEntityData unit) => (string)Call("PilotTurnNote", unit);
+
+        public string PilotClimbNote(UnitEntityData unit, float target) => (string)Call("PilotClimbNote", unit, target);
+
         public int BendCharges => (int)api.GetProperty("BendCharges").GetValue(null, null);
 
         public float BendChargedMetres => (float)api.GetProperty("BendChargedMetres").GetValue(null, null);
@@ -239,6 +261,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>The panel's planned altitude, or null.</summary>
         public float? PanelPlannedAltitude => (float?)api.GetProperty("PanelPlannedAltitude").GetValue(null, null);
+        public int PanelUnseenConfirmations => (int)api.GetProperty("PanelUnseenConfirmations").GetValue(null, null);
 
         /// <summary>The panel actions taken so far (button: message).</summary>
         public string[] PanelActions => (string[])api.GetProperty("PanelActions").GetValue(null, null);

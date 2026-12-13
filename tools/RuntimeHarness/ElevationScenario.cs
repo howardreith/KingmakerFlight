@@ -210,7 +210,7 @@ namespace KingmakerFlight.RuntimeHarness
             NoScreenEdgeScrolling();
             // The game's console UI and its gamepad layers load with an area, not on a runtime switch (run
             // 20261208T034015Z): the gamepad scenario switches to gamepad mode before the area transition.
-            if (scenario == "s04-gamepad") EnterGamepadMode();
+            if (scenario == "s04-gamepad" || scenario == "s07-pad") EnterGamepadMode();
             if (IsOpenVariant(request.Scenario))
             {
                 yield return EnterOpenArea(flyer, ally, false);
@@ -251,6 +251,30 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s07-travel")
             {
                 yield return Travel(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s07-checks")
+            {
+                yield return Checks(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s07-review")
+            {
+                yield return Review(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s07-pad")
+            {
+                yield return PadPilot(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s07-budget" || scenario == "s07-budget-off")
+            {
+                yield return Budget(flyer, ally, scenario == "s07-budget");
                 yield break;
             }
 

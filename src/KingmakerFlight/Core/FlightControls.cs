@@ -48,6 +48,21 @@ namespace KingmakerFlight.Core
         /// <summary>The climb cost factor in effect (at least 1).</summary>
         public float ClimbFactor => AscentFactor > 1f ? AscentFactor : 1f;
 
+        /// <summary>
+        /// The maneuverability pilot's check for a climb from the air (Sprint 07), or null when none applies: given the
+        /// rise in metres, it returns null to let the climb go on, or why it does not (a confirmation still to come, a
+        /// check that cannot be made, a failed check). It is asked only once the climb is otherwise possible (in range,
+        /// affordable), so a roll is never spent on a climb refused for another reason; nothing is changed or charged
+        /// when it refuses.
+        /// </summary>
+        public Func<float, string> PilotClimbGate;
+
+        /// <summary>
+        /// Why no movement at all is possible now under the maneuverability pilot (a five-foot step taken or its mode on), or
+        /// null: a takeoff, climb or descent is refused with it; a landing never is.
+        /// </summary>
+        public string PilotMovementRefusal;
+
         /// <summary>The combat situation these fields describe.</summary>
         public CombatMode Mode => !InCombat ? CombatMode.OutOfCombat : TurnBased ? CombatMode.TurnBased : CombatMode.RealTime;
     }
@@ -315,6 +330,7 @@ namespace KingmakerFlight.Core
             string action = current.HasValue ? "altitude" : "takeoff";
             ControlResult Result(string refusal, float spent = 0f, MovementReceipt receipt = default(MovementReceipt)) =>
                 new ControlResult(action, refusal, Controller.OwnedAltitude(body.Id), current, spent, mode, false, null, receipt);
+            if (context.PilotMovementRefusal != null) return Result(context.PilotMovementRefusal);
             if (!current.HasValue)
             {
                 if (context.SourceRequired && context.Source == null) return Result(NoSource);
@@ -325,7 +341,22 @@ namespace KingmakerFlight.Core
             if (target == current.Value) return Result(AlreadyAt(target));
             // A climb costs ClimbFactor metres per metre (2 under the maneuverability pilot); a descent one per metre.
             float charged = target > current.Value ? (target - current.Value) * context.ClimbFactor : target - current.Value;
-            string change = CombatMovement.Apply(mode, context.Budget, body.Id, charged, () => Controller.TrySetAltitude(body, target), out float stepSpent, out MovementReceipt stepReceipt, target - current.Value);
+            Func<float, string> gate = target > current.Value ? context.PilotClimbGate : null;
+            float rise = target - current.Value;
+            string change = CombatMovement.Apply(mode, context.Budget, body.Id, charged, () =>
+            {
+                if (gate != null)
+                {
+                    // In range first (the controller's own read-only check), then the pilot's check: a roll is never spent
+                    // on a climb that would be refused for another reason.
+                    string pre = Controller.AltitudePrecheck(body, target);
+                    if (pre != null) return pre;
+                    string refused = gate(rise);
+                    if (refused != null) return refused;
+                }
+
+                return Controller.TrySetAltitude(body, target);
+            }, out float stepSpent, out MovementReceipt stepReceipt, target - current.Value);
             return Result(change, stepSpent, stepReceipt);
         }
 
@@ -358,7 +389,8 @@ namespace KingmakerFlight.Core
             // A climb from the air costs ClimbFactor per metre (the pilot's half-speed ascent); a takeoff never.
             if (target.HasValue && current.HasValue && target.Value > current.Value) quote.Metres *= context.ClimbFactor;
             // The command's earlier refusals come first, before any budget is read.
-            string early = !target.HasValue ? LandRefusal(body, current) : ChangeRefusal(current, target.Value, context);
+            // Under the pilot after a five-foot step no height change is offered (a landing still is).
+            string early = !target.HasValue ? LandRefusal(body, current) : context.PilotMovementRefusal ?? ChangeRefusal(current, target.Value, context);
             if (early != null)
             {
                 quote.Refusal = early;
