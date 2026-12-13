@@ -302,6 +302,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s08-aim-steady")
+            {
+                yield return AimSteady(flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s06-aim-marker")
             {
                 yield return AimMarker(flyer, ally);
