@@ -26,6 +26,15 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>The allowed frames the vertical aim must show on each side of the flyer's own height.</summary>
         public const int AllowedFramesEachSide = 10;
 
+        /// <summary>The allowed frames the vertical aim must show in all (its sweep is 240 frames).</summary>
+        public const int AllowedFramesInAll = 31;
+
+        /// <summary>Frames of a sweep allowed to show no marker: the press's first frame, before the first draw, and one more.</summary>
+        public const int MaxUndrawnFrames = 2;
+
+        /// <summary>How far a renderer's colour channel may be from the product's colour and still be that colour.</summary>
+        public const float ColourTolerance = 0.06f;
+
         /// <summary>The travel of Unity's pointer, in pixels, below which the posted moves do not count as moving it.</summary>
         public const float PointerTravelThresholdPixels = 100f;
 
@@ -76,23 +85,43 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
-        /// The vertical aim (straight above the flyer, crossing its own height): never drawn refused; drawn allowed on
-        /// enough frames above and enough below the flyer, with the ring on the aimed side on every allowed frame; and
-        /// neutral only as the current-height cue at the flyer's own altitude and height (every neutral frame).
+        /// The vertical aim (straight above the flyer, crossing its own height): never drawn refused; the marker drawn on
+        /// all but <see cref="MaxUndrawnFrames"/> of its frames; drawn allowed on more than 30 frames in all and on enough
+        /// frames above and enough below the flyer, with the ring on the aimed side on every allowed frame; and neutral only
+        /// as the current-height cue at the flyer's own altitude and height (every neutral frame).
         /// </summary>
-        public static bool VerticalHolds(int refusedFrames, int allowedAbove, int allowedBelow, int allowedMisplaced, int neutralFrames, int neutralAtOwnHeight) =>
-            refusedFrames == 0 && allowedAbove >= AllowedFramesEachSide && allowedBelow >= AllowedFramesEachSide && allowedMisplaced == 0
+        public static bool VerticalHolds(int refusedFrames, int allowedAbove, int allowedBelow, int allowedMisplaced, int neutralFrames, int neutralAtOwnHeight, int undrawnFrames) =>
+            refusedFrames == 0 && undrawnFrames <= MaxUndrawnFrames && allowedAbove + allowedBelow >= AllowedFramesInAll
+            && allowedAbove >= AllowedFramesEachSide && allowedBelow >= AllowedFramesEachSide && allowedMisplaced == 0
             && neutralFrames >= 1 && neutralAtOwnHeight == neutralFrames;
+
+        /// <summary>
+        /// What the endpoint ring's own renderer shows: "none" (no ring, or it is switched off or has no points), or the
+        /// product's colour its painted colour matches within <see cref="ColourTolerance"/> per channel ("allowed",
+        /// "neutral", "refused"), or "unknown". The colours are the product's own (FlightAim's Legal, Neutral and Refused).
+        /// </summary>
+        public static string RingState(bool present, bool active, int points, float r, float g, float b)
+        {
+            if (!present || !active || points <= 0) return "none";
+            if (Near(r, g, b, 0.25f, 1f, 0.35f)) return "allowed";
+            if (Near(r, g, b, 0.86f, 0.9f, 0.92f)) return "neutral";
+            if (Near(r, g, b, 1f, 0.3f, 0.25f)) return "refused";
+            return "unknown";
+        }
+
+        private static bool Near(float r, float g, float b, float r0, float g0, float b0) =>
+            Math.Abs(r - r0) <= ColourTolerance && Math.Abs(g - g0) <= ColourTolerance && Math.Abs(b - b0) <= ColourTolerance;
 
         private static bool Same(float? a, float? b, float tolerance) => a.HasValue && b.HasValue && Math.Abs(a.Value - b.Value) <= tolerance;
 
         /// <summary>
         /// The recovery after an unreachable point: the frame of the recovery sweep's own route answer (the first answer
         /// that is not "no route" in its trace lines, at or after <paramref name="fromFrame"/>, the sweep's first frame),
-        /// and the first frame at or after it on which the harness itself observed the live endpoint ring drawn allowed
-        /// (<paramref name="observedAllowedFrames"/>); null when either is missing. The product's own "drawn allowed" line
-        /// comes before the ring is shown and is not the end of the recovery (<see cref="ProductDrawnAllowed"/> keeps it as
-        /// a diagnostic). Lines of earlier sweeps are not looked at.
+        /// and the first frame at or after it on which the harness itself read the endpoint ring's renderer showing the
+        /// allowed colour (<paramref name="observedAllowedFrames"/>, frames whose <see cref="RingState"/> was "allowed");
+        /// null when either is missing. The product's own "drawn allowed" line and the colour it asked for come before the
+        /// ring is painted and are not the end of the recovery (<see cref="ProductDrawnAllowed"/> keeps the line as a
+        /// diagnostic). Lines of earlier sweeps are not looked at.
         /// </summary>
         public static int[] Recovery(IEnumerable<string> trace, int fromFrame, IEnumerable<int> observedAllowedFrames)
         {
@@ -159,33 +188,43 @@ namespace KingmakerFlight.RuntimeHarness
             failure == null && bytes > 0 && every > 0 && capturedFrames == (steps + every - 1) / every;
 
         /// <summary>
-        /// What the mouse moves posted to the game window did to Unity's pointer, from the sweep's own measurements: how far
-        /// Unity's pointer travelled (pixels, lowest to highest) and on how many of the sweep's frames it was on the posted
-        /// path (within <see cref="PointerOnPathPixels"/> of the posted height of that frame or the one before). The game's
-        /// own pointer is exercised only when it travelled at least the threshold and followed the posted path on nearly
-        /// every frame; travel that does not follow the path (an unrelated movement) is not credited. Returns whether it was
-        /// exercised, and the record's wording.
+        /// Whether Unity's pointer is at the posted point (both coordinates, Unity's own, within
+        /// <see cref="PointerOnPathPixels"/>): the point posted for this step, or for the one before (a posted move lands a
+        /// frame later).
         /// </summary>
-        public static bool PointerExercised(int movesPosted, float travelPixels, int framesOnPath, int frames, out string outcome)
+        public static bool AtPostedPoint(float x, float y, float postedX, float postedY, float previousX, float previousY, bool hasPrevious) =>
+            (Math.Abs(x - postedX) <= PointerOnPathPixels && Math.Abs(y - postedY) <= PointerOnPathPixels)
+            || (hasPrevious && Math.Abs(x - previousX) <= PointerOnPathPixels && Math.Abs(y - previousY) <= PointerOnPathPixels);
+
+        /// <summary>
+        /// What the mouse moves posted to the game window did to Unity's pointer, from the sweep's own measurements of both
+        /// axes: how far Unity's pointer travelled horizontally and vertically (pixels, lowest to highest), and on how many of
+        /// the sweep's frames it was at the posted point (<see cref="AtPostedPoint"/>). The posted sweep is a vertical one, so
+        /// the game's own pointer is exercised only when it travelled the threshold vertically and was at the posted point
+        /// on nearly every frame; any other travel (horizontal, or the right heights in another column) is reported and not
+        /// credited. Returns whether it was exercised, and the record's wording.
+        /// </summary>
+        public static bool PointerExercised(int movesPosted, float travelX, float travelY, int framesAtPostedPoint, int frames, out string outcome)
         {
-            string travel = travelPixels.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " px";
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            string travel = "travelled " + travelX.ToString("0", culture) + " px horizontally and " + travelY.ToString("0", culture) + " px vertically";
             string posted = movesPosted + " mouse moves were posted to the game window";
+            string atPoint = " and was at the posted point on " + framesAtPostedPoint + " of " + frames + " frames";
             if (movesPosted <= 0) { outcome = "not exercised: no mouse moves were posted"; return false; }
-            if (travelPixels < 0.5f) { outcome = "not exercised: " + posted + " and Unity's pointer did not move (0 px)"; return false; }
-            if (travelPixels < PointerTravelThresholdPixels)
+            if (travelX < 0.5f && travelY < 0.5f) { outcome = "not exercised: " + posted + " and Unity's pointer did not move (0 px on either axis)"; return false; }
+            if (travelY < PointerTravelThresholdPixels)
             {
-                outcome = "not exercised: " + posted + " and Unity's pointer travelled " + travel + ", below the " + PointerTravelThresholdPixels.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " px needed to count";
+                outcome = "not exercised: " + posted + "; Unity's pointer " + travel + atPoint + ", below the " + PointerTravelThresholdPixels.ToString("0", culture) + " px of vertical travel the posted sweep needs to count";
                 return false;
             }
 
-            string followed = " and was on the posted path on " + framesOnPath + " of " + frames + " frames";
-            if (frames <= 0 || framesOnPath < PointerFollowedShare * frames)
+            if (frames <= 0 || framesAtPostedPoint < PointerFollowedShare * frames)
             {
-                outcome = "not exercised: " + posted + "; Unity's pointer travelled " + travel + followed + ", so its movement is not the posted sweep's";
+                outcome = "not exercised: " + posted + "; Unity's pointer " + travel + atPoint + ", so its movement is not the posted sweep's";
                 return false;
             }
 
-            outcome = "exercised: " + posted + "; Unity's pointer travelled " + travel + followed;
+            outcome = "exercised: " + posted + "; Unity's pointer " + travel + atPoint;
             return true;
         }
     }
