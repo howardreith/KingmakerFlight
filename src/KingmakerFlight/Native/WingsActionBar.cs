@@ -210,9 +210,10 @@ namespace KingmakerFlight.Native
                 {
                     press.Ability = wings.ActivatableAbility;
                     // A combined order's height would go on changing while the button is held, and the release would never
-                    // match the press (Sprint 08): pressing the Wings action is the newer instruction about height, so the
-                    // order's height following ends here, before the press is recorded.
-                    FlightAim.HeightInstructed(wings.Unit);
+                    // match the press (Sprint 08): its height is held where it is while the press lasts. The click then
+                    // decides (a landing, or a refusal that is itself the newer height instruction); a press abandoned without
+                    // a click lets the flight go on (review round 3: ending it at the press changed the order without a click).
+                    FlightAim.HoldGlide(wings.Unit, true);
                     press.Shown = Snapshot(wings.Unit, wings.ActivatableAbility);
                 }
             }
@@ -242,6 +243,8 @@ namespace KingmakerFlight.Native
             if (current.ReleasedFrame >= 0 && current.ReleasedFrame < Time.frameCount)
             {
                 press = null;
+                // Released without a click on the button: the flight's height goes on.
+                if (current.PressedOnWings) FlightAim.HoldGlide(current.Unit, false);
                 return;
             }
 
@@ -458,6 +461,8 @@ namespace KingmakerFlight.Native
                 return true;
             }
 
+            // The press matched: the held height is released (a landing ends the flight; anything else lets it go on).
+            FlightAim.HoldGlide(unit, false);
             WingsClickState state = State(unit, ability);
             WingsClick decision = WingsAction.Decide(state, out string refusal);
             string outcome;
