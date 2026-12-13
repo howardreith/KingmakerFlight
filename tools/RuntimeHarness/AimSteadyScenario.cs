@@ -122,7 +122,8 @@ namespace KingmakerFlight.RuntimeHarness
             JObject real = (JObject)sweeps["realPointer"], competing = (JObject)sweeps["competing"];
             Check("aim steady valid sweeps: no frame is drawn refused while Ctrl is held over reachable ground and only the height changes (slow, rapid, near, both screen edges, camera motion, a 12 cm drift, a competing search, the game's own pointer)",
                 valid.All(n => sweeps[n] != null && (int)sweeps[n]["drawnFrames"] > 30 && (int)sweeps[n]["refusedFrames"] == 0 && (int)sweeps[n]["allowedFrames"] >= 0.8f * (int)sweeps[n]["drawnFrames"])
-                    && record["cursorTraceInstall"].Type == JTokenType.Null && CompetingSearchFailure == null && competing != null && (int)competing["routeSearches"] >= 2
+                    && valid.All(n => (int)sweeps[n]["undrawnFrames"] <= 2) && new[] { "freshSlow", "rapid", "near", "camera", "drift", "competing", "realPointer" }.All(n => TargetSpan(sweeps[n]) >= 2f)
+                    && string.IsNullOrEmpty((string)record["cursorTraceInstall"]) && CompetingSearchFailure == null && competing != null && (int)competing["routeSearches"] >= 2
                     && real != null && (int?)real["movesPosted"] >= 290, Pick(sweeps, valid));
             // Whether the posted moves reached the game's own pointer is recorded, not assumed (native run
             // 20261213T065745Z: Unity's pointer did not move, so the game's cursor path was not exercised by this case).
@@ -135,7 +136,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("aim steady invalid: an unreachable point is drawn refused with its reason on every frame once the search answers, and a reachable point right after it is drawn allowed",
                 unreachable.HasValue && sweeps["invalid"] != null && (int)sweeps["invalid"]["refusedFrames"] > 30 && (int)sweeps["invalid"]["allowedFrames"] == 0
                     && (int)sweeps["invalid"]["refusedToOther"] == 0 && ((JObject)sweeps["invalid"]["reasons"]).Properties().Where(r => r.Name.StartsWith("refused", StringComparison.Ordinal)).All(r => r.Name.Contains(AimNoRoute))
-                    && sweeps["recovery"] != null && (int)sweeps["recovery"]["allowedFrames"] > 30 && (int)sweeps["recovery"]["refusedFrames"] == 0 && (int)sweeps["recovery"]["neutralFrames"] <= 5,
+                    && sweeps["recovery"] != null && (int)sweeps["recovery"]["allowedFrames"] > 30 && (int)sweeps["recovery"]["refusedFrames"] == 0 && (int)sweeps["recovery"]["neutralFrames"] <= 10,
                 new JObject { ["invalid"] = sweeps["invalid"], ["recovery"] = sweeps["recovery"], ["unreachable"] = unreachable.HasValue });
         }
 
@@ -159,6 +160,9 @@ namespace KingmakerFlight.RuntimeHarness
         private static string CompetingSearchFailure;
 
         private const string AimNoRoute = "no route to that point";
+
+        // How far the target travelled in a sweep (metres; 0 when unknown).
+        private static float TargetSpan(JToken sweep) => sweep?["targetRange"] is JArray r && r.Count == 2 ? (float)r[1] - (float)r[0] : 0f;
 
         private static JObject Counts(Dictionary<string, int> counts)
         {

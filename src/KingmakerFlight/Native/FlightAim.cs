@@ -528,6 +528,9 @@ namespace KingmakerFlight.Native
             /// <summary>The quote has been drawn at least once (a click approves what was on screen: AimApproval).</summary>
             public bool QuoteShown;
 
+            /// <summary>A click's route check timed out: once refused, the route is unknown again (AgentBusy) and asked again.</summary>
+            public bool RouteRetryAfterRefusal;
+
             /// <summary>The route as last drawn (with where it was found from, and the pathfinder's own route): what a click approves.</summary>
             public List<Vector3> DrawnRoute, DrawnFoundRoute;
             public Vector3 DrawnFrom;
@@ -711,6 +714,9 @@ namespace KingmakerFlight.Native
                     aim.Pending = null;
                     aim.Route = null;
                     aim.RouteProblem = "the route could not be checked again; try again";
+                    // Refused below; afterwards the route is unknown, not refused (review round 2): drawn neutral and asked
+                    // again while Ctrl is held.
+                    aim.RouteRetryAfterRefusal = true;
                 }
 
                 if (aim.Route == null || !SameRoute(aim.FoundRoute, aim.ShownFoundRoute))
@@ -720,6 +726,12 @@ namespace KingmakerFlight.Native
                     string refusedText = aim.Unit.CharacterName + ": cannot fly there: " + why + ".";
                     LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|" + refusedText;
                     FlightInput.ShowMessage(refusedText);
+                    if (aim.RouteRetryAfterRefusal)
+                    {
+                        aim.RouteRetryAfterRefusal = false;
+                        aim.RouteProblem = AimRoute.AgentBusy;
+                    }
+
                     aim.Quote = Quote(FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
                     Draw();
                     ReleaseUnlessHeld(input);
@@ -930,12 +942,12 @@ namespace KingmakerFlight.Native
                 return;
             }
 
-            AimTraceNote(state, "route asked #" + (state.RouteRequest + 1));
 
             Vector3 destination = state.Ground;
             // Each request carries its own number: the callback may run inside FindPath itself (before it returns), so the
             // path object cannot be the key (runs 20261209T004041Z/004232Z: in turn-based combat the route never arrived).
             int request = ++state.RouteRequest;
+            AimTraceNote(state, "route asked");
             RouteRequests++;
             state.Waiting = true;
             state.PendingCompleteFrame = -1;
