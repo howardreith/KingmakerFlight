@@ -166,8 +166,9 @@ flown along the route with the flight controller, the carrier, the entity and th
 Climb, controller against expected at about 0, 2, 4, 6 and 8 m along the route: 0.66 / 0.69, 1.50 / 1.56, 2.50 / 2.52,
 3.48 / 3.50, 4.41 / 4.47 m (the controller trails by one frame's write). Stopped halfway, A stayed at 2.46 m with no
 change afterwards; paused and blocked halfway, the height did not change while paused or blocked and the flight then
-arrived at 4.5 m; stopped short of arrival, A stayed at 4.33 m (no snap to 4.5 m). DATA's figures for the same scenario are
-in the evidence README; they agree within a few millimetres to a centimetre.
+arrived at 4.5 m; stopped short of arrival, A stayed at 4.33 m (no snap to 4.5 m). DATA's figures for the same scenario
+(evidence README, run `20261213T060208Z` on B) agree on the worst errors while travelling (6.1, 5.9 and 6.5 cm there) and
+on the carrier and the model; the final corrections differ (+2.8, −3.7 and +6.4 cm there), all within the 25 cm bound.
 
 **The continuous-climb clip.** [`diagonal-climb.gif`](diagonal-climb.gif) is the clip run `20261213T181332Z` wrote
 (`clips/s08-diagonal-climb.gif`, 480×270, 43 frames, one for every third of the climb's 128 sampled frames, 1194307
