@@ -49,7 +49,62 @@ namespace KingmakerFlight
             modEntry.OnGUI = OnGUI;
             modEntry.OnSaveGUI = OnSaveGUI;
             Enable(); // UMM also calls OnToggle(true) for an enabled mod; Enable is idempotent.
+            // The saved pilot option, applied at load (out of combat, nobody airborne): refused, it is saved off again.
+            if (Settings.ManeuverabilityPilot)
+            {
+                string refusal = FlightApi.SetPilot(true);
+                if (refusal != null)
+                {
+                    Settings.ManeuverabilityPilot = false;
+                    SaveSettings();
+                    Log("The maneuverability pilot option could not be applied at load (" + refusal + "); it is off.");
+                }
+            }
+
             return true;
+        }
+
+        /// <summary>The last refusal of the pilot option, shown under it until the next change.</summary>
+        private static string pilotOptionRefusal;
+
+        /// <summary>
+        /// The mod manager's pilot option: turns the pilot on or off and saves the choice, or returns why it cannot be
+        /// changed now (in combat, someone airborne, an order under way), changing nothing.
+        /// </summary>
+        internal static string SetPilotOption(bool on)
+        {
+            string refusal = FlightApi.SetPilot(on);
+            if (refusal == null)
+            {
+                Settings.ManeuverabilityPilot = on;
+                SaveSettings(); // saved at once, not only when the mod manager's window closes
+            }
+
+            pilotOptionRefusal = refusal;
+            return refusal;
+        }
+
+        private static void SaveSettings()
+        {
+            if (entry == null) return;
+            try { Settings.Save(entry); }
+            catch (System.Exception exception) { Log("The options could not be saved: " + exception.Message); }
+        }
+
+        /// <summary>The pilot option as written in the settings file (tests): true, false, or null when absent or unreadable.</summary>
+        internal static bool? PilotOptionInFile()
+        {
+            try
+            {
+                string path = System.IO.Path.Combine(entry.Path, "Settings.xml");
+                if (!System.IO.File.Exists(path)) return null;
+                var match = System.Text.RegularExpressions.Regex.Match(System.IO.File.ReadAllText(path), "<ManeuverabilityPilot>(true|false)</ManeuverabilityPilot>");
+                return match.Success ? match.Groups[1].Value == "true" : (bool?)null;
+            }
+            catch (System.Exception)
+            {
+                return null;
+            }
         }
 
         internal static void Log(string message) => entry?.Logger.Log(message);
@@ -58,10 +113,19 @@ namespace KingmakerFlight
         private static void OnGUI(UnityModManager.ModEntry modEntry)
         {
             bool shown = UnityEngine.GUILayout.Toggle(Settings.DiagnosticPanel, " " + PanelDisplay.DiagnosticLabel);
-            if (shown == Settings.DiagnosticPanel) return;
-            SetDiagnosticPanel(shown);
-            Log("Diagnostic flight panel " + (shown ? "shown" : "hidden") + " (mod manager option).");
+            if (shown != Settings.DiagnosticPanel)
+            {
+                SetDiagnosticPanel(shown);
+                Log("Diagnostic flight panel " + (shown ? "shown" : "hidden") + " (mod manager option).");
+            }
+
+            bool pilot = UnityEngine.GUILayout.Toggle(FlightApi.PilotEnabled, " " + PilotOptionLabel);
+            if (pilot != FlightApi.PilotEnabled) SetPilotOption(pilot);
+            if (pilotOptionRefusal != null) UnityEngine.GUILayout.Label("    Not changed: " + pilotOptionRefusal + ".");
         }
+
+        internal const string PilotOptionLabel = "Maneuverability pilot (experimental): Fly checks, half-speed climbs and turn costs for Wings in turn-based combat. "
+            + "Change it out of combat with everyone on the ground.";
 
         /// <summary>
         /// Switches the diagnostic panel option. Switched off, the panel is hidden in this same call (its plan dropped, a
@@ -75,6 +139,8 @@ namespace KingmakerFlight
 
         private static void OnSaveGUI(UnityModManager.ModEntry modEntry)
         {
+            // The saved option is the pilot's state (also when it was switched through the API).
+            Settings.ManeuverabilityPilot = FlightApi.PilotEnabled;
             try { Settings.Save(modEntry); }
             catch (System.Exception exception) { Log("The options could not be saved: " + exception.Message); }
         }
