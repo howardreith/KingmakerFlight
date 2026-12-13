@@ -1866,7 +1866,7 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'travel setup: the pilot switched on out of combat with everyone grounded' = 1
         'travel pilot: in combat the switch is refused' = 1
-        'travel climb: a straight route with a climb previews the route once plus twice the rise' = 1
+        'travel climb: a straight route with a climb previews max(route, rise) plus the rise' = 1
         'travel sharp bend: a route at a right angle to the last movement this turn previews a bend at the start' = 1
         'travel reversal: a route back the way it came previews a reversal at the start' = 1
         'travel bend: a route about 30 degrees off the last movement previews a bend' = 1
@@ -1976,6 +1976,25 @@ $script:RequiredChecks = @{
         'diagonal pause:' = 1
         'diagonal blocked:' = 1
     }
+    's08-combat-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'combat glide setup:' = 1
+        'combat glide climb:' = 1
+        'combat glide stop:' = 1
+        'combat glide exact:' = 1
+        'combat glide 45:' = 1
+        'combat glide next actor:' = 1
+    }
+    's08-combat-off-open' = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'combat glide setup:' = 1
+        'combat glide climb:' = 1
+        'combat glide stop:' = 1
+        'combat glide exact:' = 1
+        'combat glide next actor:' = 1
+    }
     's06-key-cost-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
@@ -1991,7 +2010,7 @@ $script:RequiredChecks = @{
         'exact budget setup: native turn-based combat on A''s turn, A at 3.0 m on its Wings' = 1
         'exact budget: with exactly the displayed total left, three orders (a route of about 3 m and a 1 m height change) each arrived' = 1
         'exact budget: with exactly the displayed total left and the native walk charged more than the previewed route' = 1
-        'exact budget: a walk charged more than the bound over its previewed route' = 1
+        'exact budget: a walk charged more than the bound the order can absorb' = 1
         'exact budget: the game''s own click prediction run on the flyer during an order' = 1
         'exact budget: every gesture frame was an injected read of the product''s own input' = 1
     }
@@ -2009,7 +2028,7 @@ $script:RequiredChecks = @{
         'aim handover: a Page Up that is refused while the click waits' = 1
         'aim handover: the display after a Page Up that was carried out while a click waited still shows that key''s own message' = 1
         'aim handover: the display after a Page Up that was refused while a click waited still shows the refusal itself' = 1
-        'aim handover: an order to move and then climb a metre, with Page Up and Page Down pressed during the walk' = 1
+        'aim handover: an order to move and climb a metre on the way, with Page Up and Page Down pressed during the flight' = 1
         'aim second click: after a height change confirmed and made at once, with Ctrl still down, a second click at another point does not reach the game' = 1
         'aim second click: during an order that is travelling, with Ctrl still down, a second click at another point does not reach the game either' = 1
         'aim second click: once Ctrl is up the pointer is the game''s again within one frame' = 1

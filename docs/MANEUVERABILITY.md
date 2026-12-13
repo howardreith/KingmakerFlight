@@ -180,71 +180,66 @@ Bends are measured on the accepted route's horizontal course (`PilotRules.Plan`)
 | Meaningful bend, 20° up to 45° | 5 ft | None |
 | More than 45°, less than a reversal | 5 ft | DC 15 |
 | Reversal, from 170° (**pilot**: 180° within the measurement tolerance) | 10 ft instead | DC 20 |
-| Rise up to 45° against the route (exactly 45° is not steep) | 2 m per metre risen | None |
-| Rise over 45°, or a vertical-only climb (a climb key, the panel, a vertical aim) | 2 m per metre risen | DC 20 |
-| Descent | 1 m per metre | None |
+| Climb with a move: rise V up to the route H (45° or less; exactly 45° is not steep) | H + V in all (Sprint 08) | None |
+| Climb steeper than 45° (V > H), or a vertical-only climb (a climb key, the panel, a vertical aim) | 2V in all (H ≤ V) | DC 20 |
+| Descent with a move: drop V | max(H, V) in all | None |
+| Vertical-only descent | 1 m per metre | None |
 | Takeoff to the minimum height (0.5 m) | 0.5 m | None |
 
-An order costs **route + 2 × rise + descent + turn charges** (`ManeuverCost`). Example (unit test): a 4 m straight route
-with a 2 m rise costs 8 m with the pilot on and 6 m with it off; a 90° bend adds 1.524 m and needs DC 15. The aim label
-shows the breakdown, the check and its chance before the click. Native (`s07-travel-open`, both stacks):
+**One continuous flight, priced once (Sprint 08).** A move with a height change is flown as one continuous flight (the
+height follows the distance flown along the route: `Trajectory`), so it is priced as one: with H the approved route's
+horizontal length and V the absolute height change, before bend fees,
 
-- A 3 m route with a 1 m climb was previewed at 5 m and charged that.
-- A right angle to the last movement: previewed +1.524 m with DC 15, and 5 ft charged once.
-- A reversal: +3.048 m with DC 20.
-- About 30°: +1.524 m with no check.
-- A climb key: 1 m for 2 m.
+| Flight | Pilot off | Pilot on | Pilot ascent check |
+|---|---:|---:|---|
+| Level | H | H | None |
+| Climb | H + V | max(H, V) + V | DC 20 if the rise exceeds H |
+| Descent | H + V | max(H, V) | None |
 
-Native (`s07-review-open`, both stacks): a natural obstacle route found around the flyer (a turn inside the route),
-flown in full, charged its turns within its displayed total; another, stopped 1.1 m in, was charged the walk and its
-start reversal only (the 20° interior turn not reached was not charged), and the history was that reversal with the
-1.1 m actually flown since. An order 10 cm short of its total is refused before the click; with exactly its total it
-completes, climb included.
+| Forward | Change in height | Pilot off | Pilot on | Pilot ascent check |
+|---|---:|---:|---:|---|
+| 4 m | +2 m | 6 m | 6 m | None |
+| 4 m | +4 m | 8 m | 8 m | None |
+| 2 m | +4 m | 6 m | 8 m | DC 20 |
+| 0 m | +4 m | 4 m | 8 m | DC 20 |
+| 4 m | −2 m | 6 m | 4 m | None |
+| 2 m | −4 m | 6 m | 4 m | None |
 
-A move-only order's walk is the game's own and can be charged a few centimetres more or less than shown (5.07 cm
-measured at 30 ft), as in 0.1.2.
+(`ManeuverCost`, `ContinuousCostTests`.) The 4 m forward, 2 m up pilot example changed from Sprint 07's 8 m (route plus
+twice the rise, for separate legs) to 6 m; a 3 m walk with a 1 m climb costs 4 m under both settings before turns. The
+rise is compared unrounded with H, allowing only numerical noise at equality, and no second diagonal multiplier is
+applied. **Rules sources, kept apart:** the PF1 Fly skill (DCs for hovering, turning, reversing and steep ascents) is
+what the checks adapt; ordinary Wings ascend at half speed at 45° and descend at normal speed, which is what the price
+adapts (a climb no steeper than 45° costs its route plus its rise; a steeper one twice its rise; a descent no more than
+its route or its drop); perfect maneuverability adds +8 to Fly checks and gives no blanket exemption; the Fly spell's
+own descent benefits are not modelled (this build has no Fly spell). The aim label shows the breakdown, the check and
+its chance before the click.
 
-**An approved order completes within its quote (pilot on and off).** An order to move and then change height settles its
-arrival against what was approved (`OrderReservation`):
+**Charged as it is earned (turn-based combat, pilot on and off).** One confirmed order owns its validated quote. The
+game's own walk charges the route as the flyer covers it; Flight charges the rest of the base cost in step with the
+progress actually flown (`ProgressCharge`): at progress p the order has earned base × p, and Flight's charge brings the
+walk and its own charges up to that, never ahead of the progress and never beyond the order's extra (base − H). Bend
+fees are charged as each bend is reached, an unreached bend is never charged, and the order's one roll is the one at the
+click (no reroll at a waypoint or on arrival). So a flight stopped halfway costs about half its base (about 4 m before
+bends for 4 m forward and 4 m up with the pilot on), with no prepayment for the rest, no duplicate walk, no arrival debit
+and no credit against another action.
+- The walk is counted by the engine's own movement time for the order's turn (`TurnController.TimeMoved`): movement spent
+  on anything else (another action, an unrelated debit) is never part of it and never absorbed.
+- A walk that runs over is absorbed by a smaller extra charge, as far as the extra still to charge allows. A shallow pilot
+  descent has no extra (max(H, V) = H): an overrun there is the order's **residual**, recorded with its account
+  (`FlightApi.LastSettlement`: walked, route, base, extra, charged, bends, progress, residual, outcome), never waived from
+  anything else. This is the engine limit the claim is scoped to: the order costs its quote plus any such residual.
+- A speed change during the order ends the reconciling: the extra is then charged in proportion to the progress alone.
+- Not enough movement left for the extra just earned (something else spent the movement meanwhile) ends the order where
+  the flyer is, at the height reached.
 
-- What the walk was charged is the turn's drop in movement less Flight's own turn charges during the order.
-- The walk's own movement time, as the engine counts it (`TurnController.TimeMoved` since the approval), is recorded at
-  the arrival. Only the excess that time explains is the walk's. Movement spent on anything else meanwhile is never
-  forgiven: the ordinary rule decides.
-- The allowance for the walk's stopping variance, for each straight piece, is the larger of 5 cm and one observed tick
-  of the walk at the approval's speed (the walk can stop up to one tick past its point; a tick at 30 ft and 60 frames a
-  second is 5.08 cm), the tick never counted above one twentieth of a second. Within it, only what the walk's own engine
-  time explains is forgiven (2 mm tolerance).
-- The allowance is capped at the unspent vertical cost, a changed speed is still not settled, and nothing is borrowed
-  from the next turn.
-
-Candidate 2's failure (`20261212T082332Z`: at 30 ft the walk overshot a 3 m piece by 5.07 cm, beyond the 5 cm bound, and
-the arrival climb was refused) is covered by this (offline reproductions in `PilotHistoryTests`). Native
-(`s07-budget-open` and `s07-budget-off-open`, both stacks), every case started from one home point at 3.0 m, heading
-forward, and each row checked against its measured speed, piece count, start height and rise (narrowed by the owner
-review of candidate 3):
-- at 20, 30 and 40 ft, a one-piece 3 m walk with a 1 m climb, approved with exactly its total and with a metre to spare,
-  arrives at its point and height with one order committed, spending between the displayed total less 15 cm and the
-  displayed total (1 mm allowed over it); each row also requires its start within 5 cm of the home point and the
-  movement available at confirmation to be the total plus the case's spare (owner review of candidate 4);
-- on a natural obstacle route measured at two or more pieces, the same with exactly the total and with a metre to
-  spare (the check fails, as unobserved, if the area offers no obstacle route);
-- 10 cm short (one piece) is refused before the click and spends nothing;
-- at 30 ft (one piece), an unrelated 0.2 m debit during the walk is not forgiven (charged beyond the total), and a speed
-  change during the walk is not settled.
-The separate `s06-exact-budget` scenario repeats Sprint 06's exact-budget orders with the pilot on.
-
-The lab copy's walk ticks measured 0.013–0.040 s.
-
-**Known limit:** the allowance is pooled over the route's pieces (the longest observed tick, times the pieces). One piece
-overshooting by more than one tick while another stops exactly can therefore be forgiven up to the pooled amount, never
-beyond the unspent vertical cost and never for movement the engine did not count as the walk.
+Out of combat nothing is charged and no routine check is made.
 
 ### Checks
 
 - **One roll per order, at commitment**, against its highest DC, with the game's own d20 (`RuleRollD20` through the
   Rulebook): an aimed order at the click; a climb by key at the confirming press; a climb from the flight panel or the
-  gamepad at the panel's confirmation. The order's own legs, its arrival climb included, are never rolled again. A roll is
+  gamepad at the panel's confirmation. The order's own flight (its height following the route included) is never rolled again. A roll is
   never spent on an order refused for another reason (out of range, not affordable, outdated).
 - **The click approves the risk it was shown**: the eligibility, the Fly modifier, the DC, the maneuvers a failure would
   block and the projected turn end after the order (its kind and chance; a worse forecast needs a fresh click, a cheaper

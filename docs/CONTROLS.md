@@ -93,11 +93,10 @@ With a flying character selected:
    is stopped or replaced, the flight ends, or you select someone else.
 
 **How the order is carried out.** The order follows the route the preview showed:
-- out of combat, a move with a height change is one continuous flight: the character travels toward the marker and
-  gains or loses height along the way, in step with the distance it has covered along the route (halfway along the
-  route, halfway up), around corners too;
-- in turn-based combat (this build), the move is made first and the climb on arrival, and the label says "(climbs on
-  arrival)"; a descent is made after the move;
+- a move with a height change is one continuous flight, in and out of combat: the character travels toward the marker
+  and gains or loses height along the way, in step with the distance it has covered along the route (halfway along the
+  route, halfway up), around corners too. In turn-based combat it is charged as it goes: the game charges the walk, and
+  Flight the rest of the order's cost as it is earned, so a flight stopped halfway costs about half;
 - a move at the character's own height is level travel, and pointing at the character's own spot changes only the
   height.
 
@@ -159,21 +158,18 @@ before anything happens unless the movement left covers all of it. For example, 
 cost 6 m: with 5 m left it is refused, with 6 m it is made. The check runs again at the click, against the movement
 left at that moment.
 
-The quote is the most the order spends on its own account, and an order that starts is finished, with the two exceptions
-at the end of this list: movement spent by something else on the way, and a change of speed on the way. The route
-shown and charged is measured from where the character is, also at the moment the order is sent off. The game charges
-the walk as it was walked, which is not the shown length to the millimetre: on a route of one straight piece it was between 5 cm less and 1.4 cm more in tests, and a route of several
-pieces costs a little more at each new start (about 8 cm more on six pieces). So the height change on arrival is settled
-against what was approved at the click, not against whatever the walk left:
-- the walk cost the shown route or less: the height change is charged in full, and the order costs the quote or a
+The quote is the most the order spends on its own account (Sprint 08: the flight is charged as it goes). The game charges
+the walk as it is walked, which is not the shown length to the millimetre (on one straight piece between 5 cm less and
+1.4 cm more in tests, a little more on routes of several pieces). Flight charges the rest of the order's cost as the
+character covers the route, measured against what the walk itself has been charged:
+- a walk that cost the shown route or less: the rest is charged as earned, and the whole order costs the quote or a
   little less;
-- the walk was charged more than the shown route, by up to 5 cm for each straight piece of the route, or one frame of the
-  walk if that is longer (never more than the height change itself), and the walk's own movement time accounts for it:
-  that excess is not charged again. The height change is made and the whole order costs exactly the quote;
-- the walk was charged more than that, movement was spent on something else on the way (the walk's own movement time
-  does not account for it), or the character's speed changed between the click and the arrival: nothing is settled.
-  The height change is decided afresh by the ordinary rule: made at its ordinary cost if the movement left covers it,
-  refused with that reason if not.
+- a walk that cost more: the extra charge is that much smaller, so the order still costs the quote, as long as the
+  order has an extra to take it from (a climb or a steep descent does; level travel, and a descent with the pilot no
+  steeper than 45°, do not: there the walk's own few centimetres stay, recorded with the order);
+- movement spent on something else on the way is not the walk and is never taken off; a change of speed on the way ends
+  the matching, and the rest is then charged in step with the distance alone;
+- stopped, replaced or interrupted, the order has cost what it had earned: the walk so far and the height reached.
 
 Only the walk's own movement counts as the walk; Flight's own charges during the order are kept apart. The game's own housekeeping while
 the character is idle for a moment (its prediction of what a click would do) does not end an order; your Stop, Hold or
@@ -312,7 +308,9 @@ Open the mod manager (Ctrl+F10), find Kingmaker Flight, and tick **Maneuverabili
 changed only out of combat, with everyone on the ground; otherwise the reason is shown under it. It applies to Wings in
 the game's turn-based combat, on the flyer's own turn:
 
-- A flight order's label shows its cost: turns cost 5 ft (a reversal 10 ft), climbing costs twice the height. It also
+- A flight order's label shows its cost: turns cost 5 ft (a reversal 10 ft); a climb along a route costs the route plus
+  the climb, or twice the climb when it is steeper than 45° (a climb straight up costs twice its height); a descent costs
+  its route or its drop, whichever is more. It also
   shows any Fly check the order needs, with its chance. The check is rolled when you click; on a failure the order is not
   carried out, nothing is spent, and that maneuver cannot be tried again this turn.
 - Page Up from the air is a vertical climb, which needs a Fly check: the first press shows the check and changes nothing;

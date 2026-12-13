@@ -1019,7 +1019,7 @@ namespace KingmakerFlight.RuntimeHarness
         /// Turn-based combat, on A's turn: a point in another navmesh region is refused with nothing spent (the game's own
         /// turn-based route search draws a straight route to it: runs 20261209T141653Z and 142357Z; the product's region
         /// check refuses it); then an order to the point behind the gap is walked as its route's segments, in order, along
-        /// the previewed route, and climbs on arrival, within the quote.
+        /// the previewed route, climbing along the way (Sprint 08; before, on arrival), within the quote.
         /// </summary>
         private IEnumerator AimAroundObstacle(UnitEntityData a, TurnController turn, Vector3 islandDirection, AimTerrain terrain, JObject combat)
         {
@@ -1056,7 +1056,7 @@ namespace KingmakerFlight.RuntimeHarness
                 RestoreNavmesh(terrain);
                 yield return Frames(3);
                 Check(unreachableName,
-                    cut && (bool)unreachable["previewWhileConnected"]["allowed"] && (string)unreachable["previewWhileConnected"]["sequence"] == "MoveThenClimb"
+                    cut && (bool)unreachable["previewWhileConnected"]["allowed"] && (string)unreachable["previewWhileConnected"]["sequence"] == "Diagonal"
                     && (int)unreachable["commit"]["refused"] == 1 && (int)unreachable["commit"]["committed"] == 0 && ((string)unreachable["commit"]["lastOrder"] ?? "").Contains("no route")
                     && (int)unreachable["moveOrders"] == 0 && (bool)unreachable["movementUnchanged"] && (float)unreachable["moved"] < 0.05f && (bool)unreachable["heightUnchanged"]
                     && !(bool)unreachable["legPending"] && (bool)unreachable["preview"]["active"] && !(bool)unreachable["preview"]["allowed"]
@@ -1154,8 +1154,10 @@ namespace KingmakerFlight.RuntimeHarness
             around["moveTargets"] = new JArray(targets.Select(t => new JArray(t.x, t.y, t.z)));
             around["moveTargetsAreTheWaypointsInOrder"] = inOrder;
             Check(name,
-                previewPoints >= 3 && (bool)around["preview"]["allowed"] && (string)around["preview"]["sequence"] == "MoveThenClimb" && (int)around["commit"]["committed"] == 1
-                && walked >= previewPoints - 1 && (float)around["maxDeviationFromPreviewRoute"] <= 0.3f && Math.Abs(highestWhileTravelling - (from ?? 0f)) < 0.01f
+                // Sprint 08 (revised expectation): the climb is flown along the way, so A is above its starting height while it
+                // travels (before, it stayed at that height until the arrival).
+                previewPoints >= 3 && (bool)around["preview"]["allowed"] && (string)around["preview"]["sequence"] == "Diagonal" && (int)around["commit"]["committed"] == 1
+                && walked >= previewPoints - 1 && (float)around["maxDeviationFromPreviewRoute"] <= 0.3f && highestWhileTravelling > (from ?? 0f) + 0.05f
                 && (float)around["arrival"]["horizontalFromPoint"] <= 0.3f && (bool)around["arrival"]["atHeight"]
                 && spent <= quote + 0.01f && spent >= quote - 0.2f * Math.Max(1, previewPoints - 1) && (int)around["superseded"] == 0 && inOrder, around);
         }

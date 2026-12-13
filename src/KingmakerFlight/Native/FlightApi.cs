@@ -499,6 +499,14 @@ namespace KingmakerFlight.Native
         /// <summary>Combined orders whose height following a newer height command ended, since load.</summary>
         public static int AimGlidesSuperseded => FlightAim.GlidesSuperseded;
 
+        /// <summary>A continuous order's account in turn-based combat (Sprint 08): base, route, extra, walked, charged, residual.</summary>
+        public static string AimGlideChargeState => FlightAim.GlideChargeState;
+
+        /// <summary>Extra charged by continuous orders as it was earned since load (metres), and the last order's residual.</summary>
+        public static float AimGlideChargedMetres => FlightAim.GlideChargedMetres;
+
+        public static float? AimLastGlideResidual => FlightAim.LastGlideResidual;
+
         /// <summary>What the aim's preview is drawn as now: "allowed", "neutral" or "refused" (null when not drawn; Sprint 08).</summary>
         public static string AimDrawnState => FlightAim.PreviewDrawnState;
 
@@ -864,10 +872,20 @@ namespace KingmakerFlight.Native
             });
         }
 
-        /// <summary>Arrivals settled against their order's approval since load, and the last one (diagnostics for native tests).</summary>
+        /// <summary>
+        /// Orders settled since load, and the last one (diagnostics for native tests). Sprint 08: a continuous order's account
+        /// as it ended (RecordContinuousSettlement); the arrival settlement above is no longer used by Flight's own orders.
+        /// </summary>
         public static int Settlements { get; private set; }
 
         public static string LastSettlement { get; private set; }
+
+        /// <summary>A continuous order's account as it ended (walked, route, extra charged, bends, residual, outcome).</summary>
+        internal static void RecordContinuousSettlement(string line)
+        {
+            LastSettlement = line;
+            Settlements++;
+        }
 
         private static bool SameAltitude(float? a, float? b) => a.HasValue == b.HasValue && (!a.HasValue || a.Value == b.Value);
 

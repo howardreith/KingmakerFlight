@@ -134,8 +134,9 @@ namespace KingmakerFlight.Tests
             ManeuverCost vertical = ManeuverCost.Of(0f, 2f, 3f, (IList<RouteBend>)null);
             Assert.True(vertical.CheckDc == 20 && vertical.Reasons[0].What == "vertical climb", "a vertical climb: DC 20");
             Assert.Near(2f, vertical.TotalMetres, "2 x 1 m");
+            // Sprint 08 (revised): a descent with a move costs max(H, V), here max(3, 2) = 3 m (Sprint 07: 3 + 2 = 5 m).
             ManeuverCost down = ManeuverCost.Of(3f, 4f, 2f, (IList<RouteBend>)null);
-            Assert.Near(5f, down.TotalMetres, "descent at normal speed");
+            Assert.Near(3f, down.TotalMetres, "descent at normal speed: no more than its route");
         }
 
         public static void TheOrderCheckIsOneRollAgainstTheHighestReason()
@@ -184,12 +185,13 @@ namespace KingmakerFlight.Tests
             List<RoutePoint> route = Route(0, 0, 0, 3, 3, 3);
             ManeuverCost pilot = ManeuverCost.Of(AimRoute.Length(route), 2f, 3f, PilotRules.Bends(route));
             AimQuote quote = AimPlan.Quote(2f, 3f, 6f, null, CombatMode.TurnBased, true, 12f, null, pilot);
-            Assert.Near(6f + 2f + 1.524f, quote.CostMetres, "route + 2 x rise + one bend");
+            // Sprint 08 (revised): max(6, 1) + 1 + one bend = 8.524 m (Sprint 07: route + 2 x rise + bend = 9.524 m).
+            Assert.Near(6f + 1f + 1.524f, quote.CostMetres, "max(route, rise) + rise + one bend");
             Assert.True(quote.Allowed && ReferenceEquals(quote.Pilot, pilot), "allowed, with the pilot's cost");
             Assert.Contains("Fly check DC 15", AimPlan.Label(quote), "the label names the check");
             Assert.Contains("sharp turn", AimPlan.Label(quote), "and why");
-            AimQuote tight = AimPlan.Quote(2f, 3f, 6f, null, CombatMode.TurnBased, true, 9f, null, pilot);
-            Assert.Contains("not enough movement left", tight.Refusal, "9 m does not cover 9.524 m");
+            AimQuote tight = AimPlan.Quote(2f, 3f, 6f, null, CombatMode.TurnBased, true, 8.5f, null, pilot);
+            Assert.Contains("not enough movement left", tight.Refusal, "8.5 m does not cover 8.524 m");
             AimQuote off = AimPlan.Quote(2f, 3f, 6f, null, CombatMode.TurnBased, true, 9f, null, null);
             Assert.True(off.Allowed && off.Pilot == null, "pilot off: 0.1.2's 7 m fits");
             Assert.Near(7f, off.CostMetres, "pilot off: route + rise");

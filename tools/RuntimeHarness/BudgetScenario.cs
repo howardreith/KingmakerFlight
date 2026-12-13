@@ -19,8 +19,8 @@ namespace KingmakerFlight.RuntimeHarness
     /// order to walk and then climb 1 m, approved with its displayed total, at 20, 30 and 40 ft (the unarmoured flyer's
     /// speed moved by a test modifier, and measured), on one route piece (3 m) and on several (a natural obstacle route,
     /// searched for; unobserved if none), with exactly the total, with a metre to spare and (one piece) 10 cm short; at
-    /// 30 ft also with an unrelated 0.2 m debit during the walk and with a speed change during the walk. Every settlement line (walk, route, Flight's own
-    /// charges, the walk's longest tick, the bound, the outcome) is recorded. Pilot dice are fixed to succeed (harness only).
+    /// 30 ft also with an unrelated 0.2 m debit during the walk and with a speed change during the walk. Every order's account
+    /// (Sprint 08: walked, route, base, extra, Flight's extra and bend charges, progress, residual, outcome) is recorded. Pilot dice are fixed to succeed (harness only).
     /// </summary>
     internal sealed partial class ElevationScenario
     {
@@ -154,11 +154,13 @@ namespace KingmakerFlight.RuntimeHarness
                 obstacle.HasValue && new[] { 20, 30, 40 }.All(f => row(f, "severalExact", true) && row(f, "severalSpare", true)),
                 new JObject { ["found"] = obstacle.HasValue, ["cases"] = new JArray(all.Where(c => ((string)c["kind"]).StartsWith("several", StringComparison.Ordinal))) });
             JObject debit = all.First(c => (string)c["kind"] == "unrelatedDebit"), speed = all.First(c => (string)c["kind"] == "speedChange");
-            Check("budget unrelated and speed: at 30 ft on one piece, a 0.2 m debit by something else during the walk is never forgiven (not settled, charged beyond the total) and a speed change during the walk is not settled either; both arrive (" + mode + ")",
+            // Sprint 08 (revised expectations): the order's extra is charged as it is earned against the walk's own movement
+            // time, so a debit by something else is never part of the walk and never absorbed (charged on top of the total);
+            // a speed change ends the reconciling (the extra is then charged in proportion to the progress).
+            Check("budget unrelated and speed: at 30 ft on one piece, a 0.2 m debit by something else during the walk is never forgiven (charged beyond the total) and a speed change during the walk ends the reconciling; both arrive (" + mode + ")",
                 shape(debit, 30, false) && (int?)debit["committed"] == 1 && (bool?)debit["atPoint"] == true
-                    && (((string)debit["settlement"] ?? "").Contains("outcome=not settled: the walk was charged more") || ((string)debit["settlement"] ?? "").Contains("outcome=not settled: movement was spent on something else"))
-                    && (float)debit["spentMetres"] > (float)debit["displayedTotalMetres"] + 0.1f
-                    && shape(speed, 30, false) && (int?)speed["committed"] == 1 && ((string)speed["settlement"] ?? "").Contains("outcome=not settled: the speed changed"), new JArray(debit, speed));
+                    && ((string)debit["settlement"] ?? "").Contains("outcome=") && (float)debit["spentMetres"] > (float)debit["displayedTotalMetres"] + 0.1f
+                    && shape(speed, 30, false) && (int?)speed["committed"] == 1 && ((string)speed["settlement"] ?? "").Contains("outcome=the speed changed"), new JArray(debit, speed));
         }
 
         /// <summary>
