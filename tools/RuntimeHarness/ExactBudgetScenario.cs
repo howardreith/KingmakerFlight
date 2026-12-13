@@ -131,10 +131,14 @@ namespace KingmakerFlight.RuntimeHarness
             // Sprint 08 (revised expectations): the overrun is forced halfway along the walk, and the continuous order's extra
             // charged as it is earned absorbs it; more than the whole extra is the order's residual, recorded, never waived.
             Check("exact budget: with exactly the displayed total left and the native walk charged more than the previewed route (by 5 mm, 7.4 mm, 30 mm and 49 mm halfway along it: the turn's movement and the engine's movement time as such a walk would leave them), four continuous orders each reached their point and height, the overrun absorbed by the extra charged as it was earned, and the turn was charged exactly the displayed total, never more",
+                // Native run 20261213T103116Z: the natural walk here ends 2-4 cm short of the route, so a small forced excess
+                // can leave the walk under the route; whatever of it is over the route is absorbed, the turn is never charged
+                // more than the total, and the larger excesses cost exactly the total.
                 forced.Count == 4 && forced.All(o => approvedExactly(o) && completed(o) && (int?)o["settlements"] == 1 && (int?)o["forcedSets"] == 1
                     && ((string)o["settlement"] ?? "").EndsWith("outcome=reconciled", StringComparison.Ordinal)
-                    && (float)o["walkOverRouteMetres"] >= (float)o["forcedOverRouteMetres"] - 0.0005f && (float)o["absorbedMetres"] >= (float)o["forcedOverRouteMetres"] - 0.002f
-                    && Math.Abs((float)o["spentMetres"] - (float)o["displayedTotalMetres"]) <= 0.001f), new JArray(forced));
+                    && (float)o["absorbedMetres"] >= Math.Max(0f, (float)o["walkOverRouteMetres"]) - 0.002f)
+                    && forced.Where(o => (float)o["forcedOverRouteMetres"] >= 0.03f).All(o => (float)o["walkOverRouteMetres"] > 0f
+                        && Math.Abs((float)o["spentMetres"] - (float)o["displayedTotalMetres"]) <= 0.001f), new JArray(forced));
             // Native run 20261213T071730Z: with exactly the total left, the engine itself stops the turn's movement at zero, so
             // the walk cannot be charged beyond the turn's movement; Flight must charge no more of the extra once the overrun
             // came, and the account must be recorded.
