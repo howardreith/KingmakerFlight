@@ -824,8 +824,8 @@ namespace KingmakerFlight.Core
             // at least its height change), are refused even while the route is still being found.
             if (otherRefusal != null) quote.Refusal = otherRefusal;
             else if (mode == CombatMode.TurnBased && !ownTurn) quote.Refusal = "it is not this character's turn";
-            else if (routeProblem != null && quote.Charged && quote.VerticalMetres > quote.RemainingMetres)
-                quote.Refusal = "not enough movement left: " + FlightPanelText.Feet(quote.VerticalMetres) + " needed for the height alone, " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
+            else if (routeProblem != null && quote.Charged && HeightAloneMetres(quote, pilot) > quote.RemainingMetres)
+                quote.Refusal = "not enough movement left: " + FlightPanelText.Feet(HeightAloneMetres(quote, pilot)) + " needed for the height alone, " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
             else if (routeProblem != null) quote.Refusal = routeProblem;
             else if (quote.Sequence == AimSequence.VerticalOnly && quote.VerticalMetres == 0f) quote.Refusal = NothingToDo;
             else if (quote.Charged && quote.CostMetres > quote.RemainingMetres)
@@ -859,6 +859,11 @@ namespace KingmakerFlight.Core
 
         /// <summary>The refusal of a new order while the character's previous flight order is still being carried out.</summary>
         public const string Busy = "the previous flight order is still being carried out; wait for it, or stop the character first";
+
+        // The least any route could cost for the height change alone: a climb under the pilot at least twice its rise
+        // (max(H, V) + V), anything else at least the height change.
+        private static float HeightAloneMetres(AimQuote quote, ManeuverCost pilot) =>
+            pilot != null && quote.ToHeight > quote.FromHeight ? 2f * quote.VerticalMetres : quote.VerticalMetres;
 
         /// <summary>An order to the point the character is at, at the height it is at: it would change nothing.</summary>
         public const string NothingToDo = "nothing to do: that is where the character is";
