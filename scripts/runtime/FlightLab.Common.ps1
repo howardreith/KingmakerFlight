@@ -87,6 +87,9 @@ function Get-LabPaths {
         Profiles = Join-Path $labRoot 'runtime-profiles'
         Backups = Join-Path $labRoot 'runtime-backups'
         Fixtures = Join-Path $labRoot 'fixtures'
+        # Third-party mods the lab keeps for itself, one folder per mod (unpacked under supervision from the mod's
+        # released archive): read in preference to the owner's installation, which need not hold the mod. Only read.
+        ThirdPartyMods = Join-Path $labRoot 'third-party-mods'
         OwnerInstall = $(if ($steam) { Join-Path (Join-Path (Join-Path $steam 'steamapps') 'common') 'Pathfinder Kingmaker' } else { $null })
         OwnerData = Join-Path $env:USERPROFILE 'AppData\LocalLow\Owlcat Games\Pathfinder Kingmaker'
         OwnerRegistry = 'HKCU\Software\Owlcat Games\Pathfinder Kingmaker'
@@ -365,23 +368,38 @@ function Assert-RunDirectory($lab, [string] $Path, [string] $Label, [string[]] $
     foreach ($child in $Children) { Assert-WritableDestination $Path (Join-Path $Path $child) "$Label\$child" }
 }
 
-# Copies one third-party mod the owner has installed into the copy's Mods, reading the owner's folder only (no link is
-# followed on the source path, its ancestors or below it; nothing of the owner's is written), and returns the staged
-# identity: the staged manifest's id and version (which must name the mod), the main assembly's and settings' hashes, and
-# a file manifest verified against the source by relative path, size and hash. The destination must be new; the copy's
-# Mods is emptied by restoration as for Flight's own files.
+# Where a third-party mod is read from: the lab's own folder for it (<lab>\third-party-mods\<Name>) when one exists,
+# otherwise the owner's installation (Mods\<Name>). Whichever it is, it is only read. A lab folder that exists is the
+# source even when it then fails a check: a refused lab folder never falls back to the owner's installation.
+function Resolve-ThirdPartyModSource($lab, [string] $Name) {
+    $own = [IO.Path]::GetFullPath((Join-Path $lab.ThirdPartyMods $Name))
+    if (Test-Path -LiteralPath $own) {
+        if (-not (Test-Path -LiteralPath $own -PathType Container)) { throw "The lab's third-party-mods\$Name is not a folder; nothing to stage." }
+        return [pscustomobject]@{ Path = $own; Label = "Lab third-party-mods\$Name"; Description = 'lab third-party-mods folder, copied read-only' }
+    }
+    if (-not $lab.OwnerInstall) { throw 'No owner installation is known and the lab keeps no copy of the mod; a third-party mod cannot be staged.' }
+    $installed = [IO.Path]::GetFullPath((Join-Path (Join-Path $lab.OwnerInstall 'Mods') $Name))
+    if (-not (Test-Path -LiteralPath $installed -PathType Container)) { throw "Neither the lab's third-party-mods nor the owner's installation has Mods\$Name; nothing to stage." }
+    return [pscustomobject]@{ Path = $installed; Label = "Owner Mods\$Name"; Description = 'owner installation, copied read-only' }
+}
+
+# Copies one third-party mod into the copy's Mods from its source (Resolve-ThirdPartyModSource: the lab's own folder for
+# it, or the owner's installed one), reading the source only (no link is followed on the source path, its ancestors or
+# below it; nothing of the owner's is written), and returns the staged identity: where it was read from, the staged
+# manifest's id and version (which must name the mod), the main assembly's and settings' hashes, and a file manifest
+# verified against the source by relative path, size and hash. The destination must be new; the copy's Mods is emptied
+# by restoration as for Flight's own files.
 function Copy-ThirdPartyMod($lab, [string] $Name) {
     if ($Name -notmatch '^[A-Za-z0-9_.-]+$' -or $Name -match '^\.+$') { throw "Invalid third-party mod name '$Name'." }
-    if (-not $lab.OwnerInstall) { throw 'No owner installation is known; a third-party mod cannot be staged.' }
-    $source = [IO.Path]::GetFullPath((Join-Path (Join-Path $lab.OwnerInstall 'Mods') $Name))
-    if (-not (Test-Path -LiteralPath $source -PathType Container)) { throw "The owner's installation has no Mods\$Name; nothing to stage." }
+    $resolved = Resolve-ThirdPartyModSource $lab $Name
+    $source = $resolved.Path
     # The source and every ancestor up to its root must be real directories (a junction anywhere would redirect the read).
     $walk = Get-Item -LiteralPath $source -Force
     while ($walk) {
-        if ($walk.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Mods\$Name's path contains a link or junction: $($walk.FullName)" }
+        if ($walk.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "$($resolved.Label)'s path contains a link or junction: $($walk.FullName)" }
         $walk = $walk.Parent
     }
-    Assert-NoLinksBelow $source "Owner Mods\$Name"
+    Assert-NoLinksBelow $source $resolved.Label
     # The destination is derived from the isolated copy itself, and the copy's Mods and every ancestor must be real
     # directories immediately before and after the copy (a junction swapped in would redirect the write).
     $Mods = [IO.Path]::GetFullPath((Join-Path $lab.GameCopy 'Mods'))
@@ -425,7 +443,7 @@ function Copy-ThirdPartyMod($lab, [string] $Name) {
     $stagedFiles = @(Get-ChildItem -LiteralPath $destination -File -Recurse -Force | ForEach-Object { [pscustomobject]@{ path = & $relative $destination $_; length = $_.Length; sha256 = Get-Sha256 $_.FullName } } | Sort-Object path)
     $sourceText = ($sourceFiles | ForEach-Object { "$($_.path)|$($_.length)|$($_.sha256)" }) -join "`n"
     $stagedText = ($stagedFiles | ForEach-Object { "$($_.path)|$($_.length)|$($_.sha256)" }) -join "`n"
-    if ($sourceText -cne $stagedText) { throw "Staged Mods\$Name differs from the owner's folder (by path, size or hash); the source changed during staging or the copy failed." }
+    if ($sourceText -cne $stagedText) { throw "Staged Mods\$Name differs from its source (by path, size or hash); the source changed during staging or the copy failed." }
     $infoFile = @(Get-ChildItem -LiteralPath $destination -File -Force | Where-Object { $_.Name -ieq 'Info.json' })[0]
     if (-not $infoFile) { throw "Staged Mods\$Name has no Info.json." }
     $info = Get-Content -LiteralPath $infoFile.FullName -Raw | ConvertFrom-Json
@@ -436,7 +454,7 @@ function Copy-ThirdPartyMod($lab, [string] $Name) {
     if (-not (Test-Path -LiteralPath $assembly -PathType Leaf)) { throw "Staged Mods\$Name has no $assemblyName." }
     $settings = Join-Path $destination 'settings.json'
     return [ordered]@{
-        id = [string] $info.Id; version = [string] $info.Version; source = 'owner installation, copied read-only'
+        id = [string] $info.Id; version = [string] $info.Version; source = $resolved.Description
         assembly = $assemblyName; assembly_sha256 = Get-Sha256 $assembly
         settings_sha256 = $(if (Test-Path -LiteralPath $settings -PathType Leaf) { Get-Sha256 $settings } else { $null })
         files = $stagedFiles.Count; bytes = [long] (($stagedFiles | Measure-Object -Property length -Sum).Sum)
@@ -867,6 +885,17 @@ function Exit-NativeReservation($lab, $reservation) {
 }
 
 # --- transaction admission ----------------------------------------------------------------------------------------
+
+# A fixture is chosen by file name only, among the masters in the lab's fixtures folder: never by a path.
+function Assert-FixtureName([string] $Fixture) {
+    if ($Fixture -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.zks$') { throw "The fixture must be the file name of a save (.zks) in the lab's fixtures folder, not a path: '$Fixture'." }
+}
+
+# Whether the native gate runs a scenario: every scenario the verdict has required checks for, except the supervised
+# fixture tool (the one run that writes a save; it is run by hand).
+function Test-GateScenario([string] $Scenario) {
+    return ($Scenario -cne 's00-make-fixture') -and (@($script:RequiredChecks.Keys) -ccontains $Scenario)
+}
 
 # Copies the fixture master into the run profile and verifies the staged bytes against the master's recorded identity;
 # returns the staged copy's hash.
@@ -1964,6 +1993,7 @@ $script:RequiredChecks = @{
         'aim steady valid sweeps:' = 1
         'aim steady routine refresh:' = 1
         'aim steady vertical:' = 1
+        'aim steady sampling:' = 1
         'aim steady invalid:' = 1
     }
     's08-diagonal-open' = [ordered]@{

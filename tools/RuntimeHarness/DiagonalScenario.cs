@@ -74,6 +74,8 @@ namespace KingmakerFlight.RuntimeHarness
 
             var flights = new JObject();
             record["flights"] = flights;
+            // A tooltip the desktop's resting pointer opened over the interface would cover part of the film (s08-aim-steady).
+            record["hoverTooltipsClosed"] = ClipRecorder.CloseHoverTooltips();
             var clip = new ClipRecorder(480, 0.7f);
 
             // 1. Climb: 8 m forward, 0.5 m to 4.5 m (filmed).
@@ -172,8 +174,7 @@ namespace KingmakerFlight.RuntimeHarness
             int frame = 0;
             for (float w = 0f; w < 20f && (product.AimDescentPending || w < 0.4f); w += Time.unscaledDeltaTime, frame++)
             {
-                if (clip != null && frame % 3 == 0) yield return clip.Capture(() => (Vector2?)new Vector2(Screen.width / 2f, Screen.height / 2f));
-                else yield return null;
+                yield return null;
                 Game.Instance.UI.GetCameraRig()?.ScrollToImmediately(a.Position);
                 float s = AlongRoute(route, a.Position);
                 float expected = startAltitude + (target - startAltitude) * Mathf.Clamp01(length > 0f ? s / length : 1f);
@@ -188,6 +189,9 @@ namespace KingmakerFlight.RuntimeHarness
 
                 if (frame % 4 == 0 && samples.Count < 400)
                     samples.Add(new JArray(Math.Round(Time.realtimeSinceStartup - began, 3), Math.Round(s, 3), Math.Round(expected, 3), Math.Round(owned, 3), Math.Round(carrier, 3), Math.Round(entity, 3), Math.Round(model, 3)));
+                // Filmed at the end of the frame just sampled (a capture waits for the end of the current frame): taken
+                // before the step's own frame it would sample that frame twice and count its time twice.
+                if (clip != null && frame % 3 == 0) yield return clip.Capture(() => (Vector2?)new Vector2(Screen.width / 2f, Screen.height / 2f));
             }
 
             yield return Seconds(0.5f);
