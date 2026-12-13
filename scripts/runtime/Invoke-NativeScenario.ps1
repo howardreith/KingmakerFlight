@@ -59,8 +59,8 @@ try {
         $dll = Join-Path $root "artifacts\bin\$Configuration\KingmakerFlight\KingmakerFlight.dll"
         $harnessDll = Join-Path $root "artifacts\bin\$Configuration\RuntimeHarness\KingmakerFlightHarness.dll"
         $makingFixture = $Scenario -eq 's00-make-fixture'
-        $fixturePath = Join-Path $lab.Fixtures $Fixture
-        if (-not $makingFixture) { Assert-FileExists $fixturePath 'Fixture master' }
+        # The master is a file of the lab's own fixtures folder, physically (refused otherwise, before it is read).
+        $fixturePath = if ($makingFixture) { $null } else { Resolve-FixtureMaster $lab $Fixture }
         $evidence = Join-Path $lab.Evidence $runId
         $profile = Join-Path $lab.Profiles $runId
         $backup = Join-Path $lab.Backups $runId
@@ -157,7 +157,7 @@ try {
                 if (Test-Path -LiteralPath $resultFile) { $result = Get-Content -LiteralPath $resultFile -Raw | ConvertFrom-Json }
             }
             catch { Write-Warning "The runtime result could not be read: $($_.Exception.Message)" }
-            $verdict = Get-RunVerdict $Scenario $result ([pscustomobject]$exit) ([pscustomobject]$restoration) $build.dll_sha256 @{ TestData = $lab.TestData; Evidence = $evidence; Profile = [string] $journal.profile }
+            $verdict = Get-RunVerdict $Scenario $result ([pscustomobject]$exit) ([pscustomobject]$restoration) $build.dll_sha256 @{ TestData = $lab.TestData; Evidence = $evidence; Profile = [string] $journal.profile } -StagedMods @($summary.third_party_mods)
             $summary.exit = $exit
             $summary.restoration = $restoration
             # Durable record before release: never a final pass. The final verdict is published only after this

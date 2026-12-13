@@ -96,6 +96,12 @@ namespace KingmakerFlight.RuntimeHarness
             Check("product loaded and enabled", product.Active, null);
             result["product"]["carrierHook"] = new JObject { ["ready"] = product.CarrierHookReady, ["status"] = product.CarrierHookStatus };
             Check("product carrier write hook ready: setter prefix and store gate installed with inlining disabled", product.CarrierHookReady, result["product"]["carrierHook"]);
+            // The mods the loader actually loaded, against the launcher's staging receipt, in every scenario: the
+            // launcher's verdict requires exactly Flight, its harness and the staged mods, each staged mod active at the
+            // staged version with the staged assembly, so a mod that was only copied earns no compatibility credit.
+            var modStack = new JObject();
+            ExpectedGraph(modStack);
+            result["modStack"] = modStack;
             // The Sprint 01-02 scenarios fly a wingless test character through the player controls: they use the product's
             // developer override. The scenarios from Sprint 03 on leave it off, so a takeoff needs an active flight source.
             // Every pre-Sprint-03 scenario uses the override (its wingless flyer takes off through the controls or the public

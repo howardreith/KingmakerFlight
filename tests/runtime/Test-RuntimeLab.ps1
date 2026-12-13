@@ -2043,6 +2043,68 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         }
     }
 
+    Test-Case 'a fixture master is read only from inside the lab''s own fixtures folder: a linked master, a redirected folder and a missing master are refused before staging' {
+        param($lab)
+        New-Item -ItemType Directory -Force -Path $lab.Fixtures | Out-Null
+        Set-Content -LiteralPath (Join-Path $lab.Fixtures 'ORDINARY.master.zks') -Value 'lab fixture bytes'
+        # An ordinary master of the lab is found and stages with matching hashes.
+        $master = Resolve-FixtureMaster $lab 'ORDINARY.master.zks'
+        $saves = Join-Path $lab.Profiles 'fixture-run\Saved Games'
+        New-Item -ItemType Directory -Force -Path $saves | Out-Null
+        $staged = Copy-FixtureVerified $master (Join-Path $saves 'Manual_1_FLIGHT_FIXTURE.zks') (Get-Sha256 $master)
+        Assert-That ($staged -eq (Get-Sha256 $master) -and (Get-Sha256 (Join-Path $saves 'Manual_1_FLIGHT_FIXTURE.zks')) -eq $staged) 'the ordinary master did not stage with matching hashes'
+        # A master hard-linked to a save outside the lab (the owner's campaign save) has a valid name and matching hashes.
+        $campaign = Join-Path $lab.OwnerData 'Saved Games\Manual_1.zks'
+        New-Item -ItemType HardLink -Path (Join-Path $lab.Fixtures 'LINKED.master.zks') -Target $campaign | Out-Null
+        Assert-Throws { Resolve-FixtureMaster $lab 'LINKED.master.zks' } 'hard-linked' 'a master hard-linked to a save outside the lab'
+        Assert-Throws { Resolve-FixtureMaster $lab 'ABSENT.master.zks' } 'Fixture master' 'a master that does not exist'
+        Assert-Throws { Resolve-FixtureMaster $lab '..\ORDINARY.master.zks' } 'not a path' 'a path instead of a file name'
+        # The fixtures folder itself redirected to the owner's saves: the owner's save answers to a valid file name.
+        Remove-Item -LiteralPath $lab.Fixtures -Recurse -Force
+        New-Junction $lab.Fixtures (Join-Path $lab.OwnerData 'Saved Games')
+        Assert-That (Test-Path -LiteralPath (Join-Path $lab.Fixtures 'Manual_1.zks') -PathType Leaf) 'the redirected folder does not show the owner''s save (test setup)'
+        Assert-Throws { Resolve-FixtureMaster $lab 'Manual_1.zks' } 'link or junction' 'a fixtures folder redirected to the owner''s saves'
+        Assert-That ((Get-Content -LiteralPath $campaign -Raw).Trim() -eq 'owner save') 'the owner''s save changed'
+        Assert-That (@(Get-ChildItem -LiteralPath $saves -File).Count -eq 1) 'a refused master was staged'
+    }
+
+    Test-Case 'a run is credited to a mod stack only when that stack was observed loaded: an inactive, missing, mismatched or extra mod fails the verdict' {
+        param($lab)
+        $receipt = @([pscustomobject]@{ id = 'CallOfTheWild'; version = '1.14.4c-2.1'; assembly = 'CallOfTheWild.dll'; assembly_sha256 = ('a' * 64) })
+        function New-Stack([string[]] $Loaded, $Entries, [bool] $Holds = $true) { [pscustomobject]@{ requestedMods = @('CallOfTheWild'); loadedMods = @($Loaded); stagedModsMatch = @($Entries); stackMatchesReceipt = $Holds } }
+        function New-Entry([bool] $Active = $true, [string] $Version = '1.14.4c-2.1', [string] $Assembly = ('a' * 64), [bool] $Agrees = $true) {
+            [pscustomobject]@{ id = 'CallOfTheWild'; version = $Version; active = $Active; assemblySha256 = $Assembly; matchesReceipt = $Agrees }
+        }
+        $three = @('CallOfTheWild', 'KingmakerFlight', 'KingmakerFlightHarness')
+        Assert-That (@(Get-ModStackProblems (New-Stack $three (New-Entry)) $receipt).Count -eq 0) 'the loaded, active, matching stack was refused'
+        Assert-That (@(Get-ModStackProblems (New-Stack $three (New-Entry -Assembly ('A' * 64))) $receipt).Count -eq 0) 'a hash differing only in letter case was refused'
+        Assert-That ((Get-ModStackProblems $null $receipt) -contains 'the loaded mod stack was not recorded') 'a run without the observation was credited'
+        Assert-That (@(@(Get-ModStackProblems (New-Stack $three (New-Entry -Active $false -Agrees $false) $false) $receipt) -like '*not loaded and active*').Count -ge 1) 'a staged mod the loader left inactive was credited'
+        Assert-That (@(Get-ModStackProblems (New-Stack @('KingmakerFlight', 'KingmakerFlightHarness') @() $false) $receipt).Count -ge 2) 'a staged mod that never loaded was credited'
+        Assert-That (@(@(Get-ModStackProblems (New-Stack $three (New-Entry -Version '1.14.4b') $false) $receipt) -like '*not loaded and active at the staged version*').Count -ge 1) 'another version was credited'
+        Assert-That (@(@(Get-ModStackProblems (New-Stack $three (New-Entry -Assembly ('b' * 64)) $false) $receipt) -like '*staged assembly*').Count -ge 1) 'another assembly was credited'
+        Assert-That (@(@(Get-ModStackProblems (New-Stack ($three + 'SomeOtherMod') (New-Entry) $false) $receipt) -like '*are not exactly Flight, its harness and the staged mods*').Count -ge 1) 'a further loaded mod was credited'
+        Assert-That (@(@(Get-ModStackProblems (New-Stack $three (New-Entry) $false) $receipt) -like '*own comparison*').Count -ge 1) 'the harness''s own failed comparison was ignored'
+        # Flight alone: exactly Flight and its harness, nothing staged and nothing else loaded.
+        $alone = [pscustomobject]@{ requestedMods = @(); loadedMods = @('KingmakerFlight', 'KingmakerFlightHarness'); stagedModsMatch = @(); stackMatchesReceipt = $true }
+        Assert-That (@(Get-ModStackProblems $alone @()).Count -eq 0) 'Flight alone was refused'
+        $stray = [pscustomobject]@{ requestedMods = @(); loadedMods = @('CallOfTheWild', 'KingmakerFlight', 'KingmakerFlightHarness'); stagedModsMatch = @(); stackMatchesReceipt = $false }
+        Assert-That (@(Get-ModStackProblems $stray @()).Count -ge 1) 'a mod loaded beside a Flight-alone run was credited'
+        # The verdict: the same complete result passes with the matching stack and fails without the observation or with an inactive mod.
+        $clean = [pscustomobject]@{ clean = $true }
+        $ok = [pscustomobject]@{ terminated = $false; exit_code = 0; contention = $null }
+        $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+            savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+        $checks = @($script:RequiredChecks['s07-budget-open'].Keys | ForEach-Object { [pscustomobject]@{ name = "$_ (detail)"; passed = $true } })
+        function New-Run($stack) { [pscustomobject]@{ status = 'passed'; checks = @($checks); teardown = [pscustomobject]@{ grounded = $true }; isolation = $isolation; modStack = $stack } }
+        $good = Get-RunVerdict 's07-budget-open' (New-Run (New-Stack $three (New-Entry))) $ok $clean -StagedMods $receipt
+        Assert-That $good.passed "the complete run on the loaded stack failed: $($good.problems -join '; ')"
+        Assert-That (-not (Get-RunVerdict 's07-budget-open' (New-Run $null) $ok $clean -StagedMods $receipt).passed) 'a run without the loaded-stack observation passed'
+        Assert-That (-not (Get-RunVerdict 's07-budget-open' (New-Run (New-Stack $three (New-Entry -Active $false -Agrees $false) $false)) $ok $clean -StagedMods $receipt).passed) 'a run whose staged mod was inactive passed'
+        Assert-That (-not (Get-RunVerdict 's07-budget-open' (New-Run $alone) $ok $clean -StagedMods $receipt).passed) 'a run that exercised Flight alone passed as a Call of the Wild run'
+        Assert-That ((Get-RunVerdict 's07-budget-open' (New-Run $alone) $ok $clean -StagedMods @()).passed) 'a Flight-alone run with exactly its own mods failed'
+    }
+
     Test-Case 'the real gate and scenario entry scripts refuse the fixture tool, an unknown scenario, a fixture path and an unknown third-party mod before any build, reservation or lock' {
         param($lab)
         # A disposable checkout of the real scripts under the self-test overrides (as in the reservation entry test), so
