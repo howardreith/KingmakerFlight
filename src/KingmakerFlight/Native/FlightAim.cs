@@ -1969,7 +1969,9 @@ namespace KingmakerFlight.Native
                 {
                     pending.Glide.Observe(pending.SegmentIndex, pending.Unit.Position.x, pending.Unit.Position.z, true);
                     pending.Glide.CornerReached(pending.SegmentIndex, Trajectory.ArrivalRadiusMetres);
-                    string glideRefusal = WriteGlide(pending, pending.Glide.Altitude);
+                    // The height at a corner is charged like any other frame's (review round 2: it was written unpaid).
+                    if (pending.Charge != null) ObserveGlideWalk(pending, true);
+                    string glideRefusal = ChargeAndWrite(pending, pending.Glide.Fraction, pending.Glide.Altitude);
                     if (glideRefusal != null)
                     {
                         Report(pending.Unit, pending.Sequence, glideRefusal + "; " + Rest(pending) + ".");
@@ -2073,7 +2075,10 @@ namespace KingmakerFlight.Native
                 // In turn-based combat the walk's ticks are the order's only while its own move runs (another action's
                 // movement is never absorbed), and the flyer's own movement is also the engine's: a moving frame whose
                 // movement time has not grown yet is held and counted once it has.
-                bool engineMoved = ObserveGlideWalk(pending, running);
+                // Credited only while the order's own move is actually moving the flyer (review round 2: a queued move is not
+                // walking, and another action's movement time must not count); the last ticks after it stops are taken at
+                // the arrival or the order's end.
+                bool engineMoved = ObserveGlideWalk(pending, running && agentMoving);
                 if (own && !engineMoved)
                 {
                     own = false;
@@ -2175,7 +2180,6 @@ namespace KingmakerFlight.Native
             string id = pending.Unit.UniqueId;
             if (charge != null)
             {
-                pending.GlideFractionAtEnd = Math.Max(pending.GlideFractionAtEnd, fraction);
                 speed = budget.SpeedMetresPerSecond(id);
                 charge.NoteSpeed(speed);
                 due = charge.DueAt(fraction, final);
@@ -2190,6 +2194,8 @@ namespace KingmakerFlight.Native
 
             string refused = WriteGlide(pending, altitude);
             if (refused != null || charge == null) return refused;
+            // The progress the account is settled at: only what was written and paid for (review round 2).
+            pending.GlideFractionAtEnd = Math.Max(pending.GlideFractionAtEnd, fraction);
             if (due > 0f)
             {
                 float paid = Math.Min(due, left);
@@ -2198,9 +2204,10 @@ namespace KingmakerFlight.Native
                 GlideChargedMetres += paid;
             }
 
-            GlideChargeState = "base=" + charge.BaseMetres.ToString("0.0000") + " route=" + charge.RouteMetres.ToString("0.0000") + " extra=" + charge.ExtraMetres.ToString("0.0000")
-                + " walked=" + charge.WalkedMetres.ToString("0.0000") + " charged=" + charge.ChargedMetres.ToString("0.0000") + " p=" + fraction.ToString("0.0000")
-                + " residual=" + charge.ResidualAt(fraction).ToString("0.0000") + " speedChanged=" + charge.SpeedChanged;
+            System.Globalization.CultureInfo plain = System.Globalization.CultureInfo.InvariantCulture;
+            GlideChargeState = "base=" + charge.BaseMetres.ToString("0.0000", plain) + " route=" + charge.RouteMetres.ToString("0.0000", plain) + " extra=" + charge.ExtraMetres.ToString("0.0000", plain)
+                + " walked=" + charge.WalkedMetres.ToString("0.0000", plain) + " charged=" + charge.ChargedMetres.ToString("0.0000", plain) + " p=" + fraction.ToString("0.0000", plain)
+                + " residual=" + charge.ResidualAt(fraction).ToString("0.0000", plain) + " speedChanged=" + charge.SpeedChanged;
             return null;
         }
 

@@ -161,8 +161,8 @@ namespace KingmakerFlight.RuntimeHarness
             }
             record["nextActor"] = nextActor;
             Check("combat glide next actor: the next actor's turn starts with its own full movement, untouched by A's flights (" + (pilot ? "pilot on" : "pilot off") + ")",
-                // A fresh turn holds its full 12 s of movement (a move action and the standard action used as a move).
-                (bool)nextActor["found"] && (float?)nextActor["remainingSeconds"] >= 11.9f, nextActor);
+                // A fresh turn holds its full 6 s of movement (docs/NATIVE-CONTRACT.md).
+                (bool)nextActor["found"] && (float?)nextActor["remainingSeconds"] >= 5.9f, nextActor);
         }
 
         // The flyer's live turn for the next case: an order that spent the movement to zero can end A's turn (native run
