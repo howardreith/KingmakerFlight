@@ -489,6 +489,19 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>What the preview is drawn as now ("allowed", "neutral" or "refused"), or null when the product does not say (before S08).</summary>
         public string AimDrawnState => (string)api.GetProperty("AimDrawnState")?.GetValue(null, null);
 
+        /// <summary>Whether the product reports its drawn state at all (from S08): without it, the refusal colour is all there is.</summary>
+        public bool ReportsAimDrawnState => api.GetProperty("AimDrawnState") != null;
+
+        /// <summary>How often the product asks again for a route search another search displaced (AimRoute.MaxAskAgain; 4 when not found).</summary>
+        public int AimRouteRetryLimit
+        {
+            get
+            {
+                object value = api.Assembly.GetType("KingmakerFlight.Core.AimRoute")?.GetField("MaxAskAgain", BindingFlags.Public | BindingFlags.Static)?.GetRawConstantValue();
+                return value is int limit ? limit : 4;
+            }
+        }
+
         /// <summary>The aim's recent trace lines (frame, actor, target, route request, response, reason, drawn state), or null before S08.</summary>
         public string[] AimTrace => (string[])api.GetProperty("AimTrace")?.GetValue(null, null);
 
