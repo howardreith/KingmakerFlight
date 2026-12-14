@@ -8,7 +8,7 @@ The shipped base is v0.1.3 (`c04dd78`). The three changes are stacked in order o
 |---|---|---|
 | [Vertical aim on shipped 0.1.3](aim-vertical-before.gif) | `20261214T004824Z` on `cb2e308` | The marker turned red as the aim crossed the flyer's height. The full sweep had 29 refused frames among 239 drawn, with seven colour changes. |
 | [Vertical aim on #23](aim-vertical-after.gif) | `20261213T174145Z` | The same crossing showed the neutral current-height cue. Valid heights above and below stayed green. |
-| [Continuous climb on #24](diagonal-climb.gif) | `20261214T013424Z` | The flyer gained height along the route. The later diagonal checks and their measurements are recorded separately. |
+| [Continuous climb on #24](diagonal-climb.gif) | `20261214T040517Z` on `0a923b3` | The flyer gained height along the route. The later diagonal checks and their measurements are recorded separately. |
 
 The recordings use injected gesture reads. DESKTOP posted 300 mouse-move messages and measured zero Unity pointer travel on both axes in runs `20261213T234936Z` and `20261213T235237Z`. DATA measured zero vertical travel and did not record horizontal travel in `20261213T065745Z`. The original physical flashing report remains open. [Physical checks](PLAYTEST.md) · [DESKTOP measurements and first attempts](DESKTOP.md)
 
