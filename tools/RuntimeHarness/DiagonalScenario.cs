@@ -905,12 +905,20 @@ namespace KingmakerFlight.RuntimeHarness
         // node's clamped position kept the query's height, documented in NATIVE-CONTRACT.md). Null when no triangle is found.
         private static float? NavmeshSurface(float x, float z, float groundY)
         {
+            // The nearest node to one query point can be a neighbouring triangle that does not contain (x, z); a few query heights
+            // above the physics ground are tried, and only a triangle containing the point gives a height (never the entity's).
             try
             {
-                var node = ObstacleAnalyzer.GetNearestNode(new Vector3(x, groundY, z)).node as Pathfinding.MeshNode;
-                if (node == null || node.GetVertexCount() < 3) return null;
-                Vector3 v0 = (Vector3)node.GetVertex(0), v1 = (Vector3)node.GetVertex(1), v2 = (Vector3)node.GetVertex(2);
-                return DiagonalRules.PlaneHeight(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, x, z);
+                foreach (float above in new[] { 0f, 0.25f, 0.5f })
+                {
+                    var node = ObstacleAnalyzer.GetNearestNode(new Vector3(x, groundY + above, z)).node as Pathfinding.MeshNode;
+                    if (node == null || node.GetVertexCount() < 3) continue;
+                    Vector3 v0 = (Vector3)node.GetVertex(0), v1 = (Vector3)node.GetVertex(1), v2 = (Vector3)node.GetVertex(2);
+                    float? height = DiagonalRules.PlaneHeight(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, x, z);
+                    if (height.HasValue) return height;
+                }
+
+                return null;
             }
             catch (Exception)
             {
