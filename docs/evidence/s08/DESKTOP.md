@@ -695,7 +695,15 @@ On `2ae2a75`, the native gate for `20261214T211016Z-s08-diagonal-open` returned 
 Commit `446e1e9` uses the delta passed by the game to its movement agents for the one-step boundary check. The earlier code used the incoming Unity frame duration. The diagnostic now reports the allowance used by the product at release. The test also records the game and Unity clocks. The corner probe waits up to 25 seconds and retains its frames through completion. Its arrival, maximum frame change, common-surface and source requirements still apply.
 
 
+On `4028c31`, `20261214T212711Z` passed 27/27. Both block releases were measured, with a 12.21 cm maximum progress deficit, zero height change while blocked and a 4.5 m arrival. The held-corner trace reached completion and its largest frame change was 1.88 cm. The source watch counted 8,014 bound samples. The 12 cm shove credited 12.0 cm against a 13.19 cm boundary step. The pre-start trigger missed. The controller confirmed restoration and reservation release.
+
 ### 4.9 Steep screen-edge descent and the movement clock
+
+**Focused result on `9e96ed4`.** The offline gate passed 514 unit tests, seven build-input checks and 85 runner tests. Run `20261214T221437Z` passed diagonal 27/27 after the incomplete startup `221348Z`. Run `20261214T222031Z` passed aim 31/31. Its screen-edge descent from 9 m reached 0.5 m over 3.004 m, with 30 native movement writes and a 13.8 cm final correction. Both completed runs used Flight alone and the DESKTOP fixture. The copy restored and released its lock and reservation.
+
+The diagonal retest recorded two block releases, zero height change during the blocks, a 9.23 cm maximum progress deficit and a 4.5 m arrival. The held corner kept its height through the press and reached 4.5 m. Its largest change after release was 13.36 cm against the 19.17 cm limit. The source watch counted 7,581 bound samples. The deliberately injected 12 cm shove credited 12.0 cm within 13.192 cm, with a 6.00 cm height effect. Native pre-start coverage remained unobserved.
+
+At the placement corner, frames 1960 and 1962 counted toward the judged maximum. Their entity, triangle, footprint and model offsets were respectively (0.155, 0.229, 0.726, 0.155) m and (0.175, 0.214, 0.696, 0.175) m. Frame 1961 satisfied the common-surface check, with 0.204, 0.221 and 0.717 m entity, triangle and footprint offsets. The maximum judged error was 13.45 cm and the unfiltered maximum was 15.76 cm.
 
 The integrated combat branch first ran the 31-check aim scenario on `f259908`. Run `20261214T215017Z` passed 30/31. The upper and lower screen edges both selected the right height and kept the pin and label in place. On the return from 9 m to 0.5 m over 2.963 m, the flyer stopped 3.52 cm from its ground target at 0.857 m. The outstanding 35.7 cm of height exceeded the 25 cm arrival limit.
 
