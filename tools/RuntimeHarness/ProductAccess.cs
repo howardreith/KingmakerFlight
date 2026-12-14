@@ -103,24 +103,24 @@ namespace KingmakerFlight.RuntimeHarness
         public string SourcedFlightOf(UnitEntityData unit) => (string)Call("SourcedFlightOf", unit);
 
         /// <summary>
-        /// The name of the source buff the unit's flight is bound to (its bound token resolved through the product's source
-        /// registry, read through reflection; test instrumentation), or null when the flight is bound to none or the token no
-        /// longer resolves.
+        /// The source buff the unit's flight is bound to: its bound token resolved through the product's source registry
+        /// (read through reflection; test instrumentation), or null when the flight holds no token or it no longer resolves.
         /// </summary>
-        public string BoundFlightSource(UnitEntityData unit)
+        public object BoundSourceBuff(UnitEntityData unit)
         {
-            try
-            {
-                string token = SourcedFlightOf(unit);
-                if (token == null) return null;
-                Type registry = api.Assembly.GetType("KingmakerFlight.Native.FlightSourceRegistry");
-                object buff = registry?.GetMethod("BuffFor", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.Invoke(null, new object[] { token });
-                return (buff as Kingmaker.UnitLogic.Buffs.Buff)?.Blueprint?.name;
-            }
-            catch (Exception)
-            {
-                return null;
-            }
+            string token = SourcedFlightOf(unit);
+            return token == null ? null : SourceRegistry("BuffFor", token);
+        }
+
+        /// <summary>The source buff the product's registry finds active on the unit (the buff itself, for identity), or null.</summary>
+        public object ActiveSourceBuff(UnitEntityData unit) => unit == null ? null : SourceRegistry("ActiveSource", unit);
+
+        private object SourceRegistry(string method, object argument)
+        {
+            Type registry = api.Assembly.GetType("KingmakerFlight.Native.FlightSourceRegistry");
+            MethodInfo found = registry?.GetMethod(method, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            if (found == null) throw new InvalidOperationException("FlightSourceRegistry." + method + " not found");
+            return found.Invoke(null, new[] { argument });
         }
 
         // --- Sprint 07: maneuverability readings, profiles and the turn lifecycle ---

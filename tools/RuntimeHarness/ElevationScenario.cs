@@ -102,13 +102,13 @@ namespace KingmakerFlight.RuntimeHarness
             var modStack = new JObject();
             ExpectedGraph(modStack);
             result["modStack"] = modStack;
-            // The Sprint 00-02 scenarios fly a wingless test character through the player controls: they use the product's
-            // developer override. Every later scenario leaves it off, so a takeoff needs an active flight source, as for a
-            // player (owner amendment of 2026-12-14, F3: the override had stayed on for Sprint 07 and 08, whose scenarios grant
-            // Wings). Teardown restores the previous setting.
+            // Only the legacy scenarios whose wingless test flyer takes off use the product's developer override
+            // (SourceRules.UsesUnsourcedFlight: the Sprint 01 cases and the Sprint 02 reach, movement and encounter cases).
+            // Every other scenario leaves it off, so a takeoff needs an active flight source, as for a player (owner amendment
+            // of 2026-12-14, F3; review R6-F2 on PR #23: the fixture tool and the surveys need no flight). Teardown restores
+            // the previous setting.
             originalAllowUnsourced = product.AllowUnsourcedFlight;
-            product.AllowUnsourcedFlight = request.Scenario.StartsWith("s00-", StringComparison.Ordinal) || request.Scenario.StartsWith("s01", StringComparison.Ordinal)
-                || request.Scenario.StartsWith("s02-", StringComparison.Ordinal);
+            product.AllowUnsourcedFlight = SourceRules.UsesUnsourcedFlight(request.Scenario);
             result["product"]["allowUnsourcedFlight"] = product.AllowUnsourcedFlight;
             if (request.Scenario == "s00-make-fixture")
             {
