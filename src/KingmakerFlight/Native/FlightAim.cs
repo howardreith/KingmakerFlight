@@ -1410,6 +1410,7 @@ namespace KingmakerFlight.Native
 
             /// <summary>Where the flyer stood on the last frame it was seen unable to move: the first resumed step counts from there.</summary>
             public Vector3 LastBlockedAt;
+            public float? ReleaseStepMetres;
 
             /// <summary>Whether its movement agent was moving at the last frame the order was followed (a block's entry step is its own only then).</summary>
             public bool WasAgentMoving;
@@ -2217,7 +2218,9 @@ namespace KingmakerFlight.Native
             // A position that is not one plausible step from where the flyer was at the last frame is a displacement (review of
             // S08-B on DESKTOP: a blocked flyer moved into its piece's end had the anchor held there, and its next movement was
             // credited the whole jump): it is recorded, never credited, and the anchor is dropped there.
-            if (!glide.PlausibleStep(at.x, at.z, StepAllowanceMetres(pending, boundary))) glide.Displaced(at.x, at.z);
+            float allowance = StepAllowanceMetres(pending, boundary);
+            if (boundary) pending.ReleaseStepMetres = allowance;
+            if (!glide.PlausibleStep(at.x, at.z, allowance)) glide.Displaced(at.x, at.z);
             else glide.Observe(piece, at.x, at.z, own, hold);
             pending.WasAgentMoving = agentMoving;
             // A held Wings press writes no height (the progress is still recorded; the release re-bases the trajectory).
@@ -2242,7 +2245,8 @@ namespace KingmakerFlight.Native
             var c = System.Globalization.CultureInfo.InvariantCulture;
             GlideState = "s=" + glide.ProgressMetres.ToString("0.000", c) + " H=" + glide.HorizontalMetres.ToString("0.000", c) + " p=" + glide.Fraction.ToString("0.000", c)
                 + " altitude=" + glide.Altitude.ToString("0.000", c) + " owned=" + owned.Value.ToString("0.000", c) + " worst=" + pending.GlideWorstError.ToString("0.000", c)
-                + " correction=" + (pending.GlideFinalCorrection.HasValue ? pending.GlideFinalCorrection.Value.ToString("0.000", c) : "none");
+                + " correction=" + (pending.GlideFinalCorrection.HasValue ? pending.GlideFinalCorrection.Value.ToString("0.000", c) : "none")
+                + (pending.ReleaseStepMetres.HasValue ? " releaseStep=" + pending.ReleaseStepMetres.Value.ToString("0.00000", c) : "");
         }
 
         /// <summary>Slack (metres) added to a frame's plausible movement: rounding, the engine's own small corrections.</summary>
@@ -2270,7 +2274,10 @@ namespace KingmakerFlight.Native
             float speed = 0f;
             try { speed = Math.Max(0f, pending.Unit.CurrentSpeedMps); }
             catch (Exception) { speed = 0f; }
-            return boundary ? speed * Math.Max(0f, Time.deltaTime) + 0.01f : speed * (Math.Max(0f, Time.deltaTime) + 1f / 30f) + StepSlackMetres;
+            // The native move ticks with Kingmaker's delta. At this poll its last completed step can belong to the
+            // previous render frame. A shorter incoming Unity frame rejected that genuine step in 20261214T211016Z.
+            float moveSeconds = Math.Max(0f, Game.Instance?.TimeController?.DeltaTime ?? 0f);
+            return boundary ? speed * moveSeconds + 0.01f : speed * (Math.Max(0f, Time.deltaTime) + 1f / 30f) + StepSlackMetres;
         }
 
         // Whether the flyer stands within the arrival radius (and 5 cm) of the end of the piece it is flying.

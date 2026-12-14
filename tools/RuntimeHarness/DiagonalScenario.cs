@@ -485,14 +485,14 @@ namespace KingmakerFlight.RuntimeHarness
             yield return CommitAim(a, to, GlideUpPixels, into);
             var trace = new JArray();
             into["trace"] = trace;
-            into["traceColumns"] = "frame, can move, metres along the route, owned altitude, product progress, order pending";
+            into["traceColumns"] = "frame, can move, metres along the route, owned altitude, product progress, order pending, native movement seconds, Unity frame seconds";
             float blockedHeight = 0f, blockedChange = 0f;
             StartFrameProbe(() =>
             {
                 float owned = product.OwnedAltitude(a) ?? -1f;
                 bool canMove = a.Descriptor.State.CanMove;
                 if (!canMove) blockedChange = Math.Max(blockedChange, Math.Abs(owned - blockedHeight));
-                if (trace.Count < 400) trace.Add(new JArray(Time.frameCount, canMove, Math.Round(AlongRoute(route, a.Position), 3), Math.Round(owned, 4), Math.Round(GlideProgress(), 4), product.AimDescentPending));
+                if (trace.Count < 400) trace.Add(new JArray(Time.frameCount, canMove, Math.Round(AlongRoute(route, a.Position), 3), Math.Round(owned, 4), Math.Round(GlideProgress(), 4), product.AimDescentPending, Game.Instance.TimeController.DeltaTime, Time.deltaTime));
             });
             int blocks = 0, measured = 0;
             float deficit = 0f;
@@ -559,7 +559,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 float owned = product.OwnedAltitude(a) ?? -1f;
                 if (holding) maxHeld = Math.Max(maxHeld, Math.Abs(owned - heldAt));
-                if (trace.Count < 400) trace.Add(new JArray(Time.frameCount, holding, Math.Round(AlongRoute(route, a.Position), 3), Math.Round(owned, 4), SegmentNow(), product.AimDescentPending));
+                trace.Add(new JArray(Time.frameCount, holding, Math.Round(AlongRoute(route, a.Position), 3), Math.Round(owned, 4), SegmentNow(), product.AimDescentPending));
             });
             into["traceColumns"] = "frame, press held, metres along the route, owned altitude, segment, order pending";
 
@@ -647,7 +647,9 @@ namespace KingmakerFlight.RuntimeHarness
             into["slopeAfterRelease"] = slopeAfter;
             into["largestFrameChangeAllowed"] = slopeAfter * 0.15f + 0.03f;
             float highest = releasedAt;
-            for (float w = 0f; w < 10f && (product.AimDescentPending || w < 0.5f); w += Time.unscaledDeltaTime)
+            // The six-point obstacle route was still moving at the former ten-second cutoff. Keep observing its
+            // completion and the frame after it. The existing completion and placement assertions still judge the result.
+            for (float w = 0f; w < 25f && (product.AimDescentPending || w < 0.5f); w += Time.unscaledDeltaTime)
             {
                 yield return null;
                 highest = Math.Max(highest, product.OwnedAltitude(a) ?? -1f);
@@ -824,7 +826,7 @@ namespace KingmakerFlight.RuntimeHarness
             bool shifted = false;
             var boundary = new JArray();
             into["boundarySteps"] = boundary;
-            into["boundaryStepsColumns"] = "frame, speed (m/s), frame time (s), speed × frame time + 1 cm";
+            into["boundaryStepsColumns"] = "frame, speed (m/s), native movement tick (s), speed × movement tick + 1 cm, Unity frame (s)";
             StartFrameProbe(() =>
             {
                 float progress = GlideProgress();
@@ -834,9 +836,10 @@ namespace KingmakerFlight.RuntimeHarness
                 if (shifted && framesAfterShift < 5)
                 {
                     framesAfterShift++;
-                    float speed = Math.Max(0f, a.CurrentSpeedMps), step = speed * Math.Max(0f, Time.deltaTime) + 0.01f;
+                    float speed = Math.Max(0f, a.CurrentSpeedMps), seconds = Math.Max(0f, Game.Instance.TimeController.DeltaTime);
+                    float step = speed * seconds + 0.01f;
                     boundaryStep = Math.Max(boundaryStep, step);
-                    boundary.Add(new JArray(Time.frameCount, Math.Round(speed, 4), Math.Round(Time.deltaTime, 5), Math.Round(step, 4)));
+                    boundary.Add(new JArray(Time.frameCount, Math.Round(speed, 4), Math.Round(seconds, 5), Math.Round(step, 4), Math.Round(Time.deltaTime, 5)));
                 }
 
                 if (shifted && product.AimDescentPending && progress >= 0f && progressBefore >= 0f)
@@ -915,7 +918,9 @@ namespace KingmakerFlight.RuntimeHarness
             into["progressBefore"] = progressBefore;
             into["shiftCredited"] = progressBefore < 0f ? 9f : credited;
             into["shiftMetres"] = kind == "shove" ? 0.12f : kind == "idle" ? 0.05f : 0f;
-            into["boundaryStep"] = boundaryStep;
+            into["largestSampledBoundaryStep"] = boundaryStep;
+            float releaseStep = Field(product.AimGlideState ?? "", "releaseStep=");
+            into["boundaryStep"] = float.IsNaN(releaseStep) ? (float?)null : releaseStep;
             into["progressLost"] = progressBefore < 0f || lowest == float.MaxValue ? 9f : Math.Max(0f, progressBefore - lowest);
             into["progressAtEnd"] = lastProgress;
             into["routeMetres"] = length;
