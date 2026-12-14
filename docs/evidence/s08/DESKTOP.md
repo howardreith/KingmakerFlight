@@ -51,6 +51,9 @@ each case; counts are unit / build-input / runtime self-tests.
 | `b626201` (documents only) | `s08-aim` (controller receipt) | 18:03:54 | 464 / 7 / 85 | pushed 18:03:57 |
 | `f3aad14` | `s08-aim` (controller receipt) | 22:45:32 | 467 / 7 / 85 | pushed 22:45:36 |
 | before-clip `fb3661c` | `s08-before-clip` | 22:54:26 | 449 / 7 / 79 | filmed 22:54:26 to 22:57:21; pushed 22:57:23 |
+| `9be48ae` (documents only) | `s08-aim` (controller receipt) | 23:00:31 | 467 / 7 / 85 | pushed 23:00:35 |
+| `18c20e8` (with `907e51c`) | `s08-aim` (controller receipt) | 23:31:33 | 471 / 7 / 85 | pushed 23:31:37 |
+| before-clip `3443629` | `s08-before-clip` | 23:37:13 | 449 / 7 / 79 | filmed 23:37:13 to 23:40:10; pushed 23:40:12 |
 
 One thing to know about the order: for `bfecad8` and `76dcd2e` the gate before the push ran in the helper branch's
 worktree, on the very commit #23 was then fast-forwarded to. The controller's own receipts on #23's worktree for those two
@@ -76,6 +79,12 @@ Product on this branch: DESKTOP DLL `bb7035ec87f8b8a990b1d6565643746dd38b2bada45
 | `20261213T224542Z` | `f3aad14` | Flight | 11/11 | After the second DESKTOP review round's corrections (harness `7fca4ea0…`). |
 | `20261213T224843Z` | `f3aad14` | Flight + Call of the Wild 1.14.4c-2.1 | 11/11 | The mod observed loaded, active, with the staged assembly. |
 | `20261213T225426Z` | before-clip `fb3661c` | Flight (shipped 0.1.3 product, `df72b8ad…`) | 7/11, failed as expected | The comparison on the same harness bytes (`7fca4ea0…`): the four aim checks fail (vertical 29 refused frames; competing 239 refused), film and sampling pass. |
+| `20261213T230040Z`, `20261213T230341Z` | `9be48ae` | Flight; Flight + Call of the Wild | 11/11 each | The documents-only head. |
+| `20261213T233143Z` | `18c20e8` | Flight | no result | The game quit at start-up: Unity could not load the copy's `steam_api64.dll` ("module could not be found"; the file present and unchanged). Owner state unchanged, lab restored. Kept as a launch failure. |
+| `20261213T233202Z` | `18c20e8` | Flight + Call of the Wild 1.14.4c-2.1 | 11/11 | After the third DESKTOP review round's corrections (harness `598333d9…`). |
+| `20261213T234034Z` | `18c20e8` | Flight | no result | The same launch failure again; lab restored. |
+| `20261213T234154Z` | `18c20e8` | Flight | 11/11 | The retry, first attempt after a 20 s pause. |
+| `20261213T233713Z` | before-clip `3443629` | Flight (shipped 0.1.3 product, `df72b8ad…`) | 7/11, failed as expected | The comparison on the same harness bytes (`598333d9…`): the endpoint ring's own renderer read red on 29 vertical frames. |
 
 Every run: game exit 0, owner state identical before and after, copy Mods empty, loader settings restored, Flight lock and
 reservation released. Runs taken on a later documents-only head of this branch are in the controller's gate receipts for
@@ -102,7 +111,8 @@ that head.
 - a frame whose marker is not drawn is counted as undrawn, and a filmed sweep without its 80 frames and written clip
   fails its own check (`aim steady film`);
 - the check's name says that the game's own pointer is not exercised: 300 mouse moves were posted to the game window with
-  the game in the foreground and Unity's pointer travelled 0 px, as on DATA;
+  the game in the foreground and Unity's pointer travelled 0 px vertically, as on DATA (until `f3aad14` only the vertical
+  axis was recorded, on both machines);
 - every run records the mods the loader actually loaded, and the verdict requires exactly Flight, its harness and the
   staged mods (this run: `KingmakerFlight`, `KingmakerFlightHarness`, nothing else).
 
@@ -110,10 +120,25 @@ that head.
 - a neutral frame of the vertical aim counts as the current-height cue only when the sampled aimed height is the flyer's
   own altitude as well as the ring being at its height, so a stale cue fails; every allowed frame is placed by its aimed
   height and its ring: 134 allowed frames above the flyer, 76 below, none misplaced, 29 neutral at its own height;
-- the recovery ends on the first frame on which the harness saw the live ring drawn allowed: answered on frame 4229,
-  ring seen allowed on 4230 (the product's own line, kept as a diagnostic, was also on 4230);
+- the recovery ends on the first frame on which the harness saw the live ring drawn allowed (the product's reported state,
+  read from the ring's points): answered on frame 4229, seen allowed on 4230 (the product's own line, kept as a diagnostic,
+  was also on 4230);
 - the pointer record states what was measured: "300 mouse moves were posted to the game window and Unity's pointer did
-  not move (0 px)"; a smaller travel or a movement off the posted path would be named as such and not credited.
+  not move (0 px)", measured on the vertical axis only at this revision.
+
+**What the third DESKTOP review round changed** (`907e51c`), as measured in runs `20261213T233202Z` and `20261213T234154Z`:
+- the vertical aim fails if its marker is missing on more than two frames (1 undrawn, the press's first) and keeps the
+  more-than-30 allowed frames in all beside the ten on each side;
+- the recovery ends on the first frame on which the endpoint ring's own renderer (read through reflection) shows the
+  allowed colour: answered on frame 4234, painted green on 4235 (Flight alone); the ring's renderer over the recovery
+  sweep: 87 frames green, 2 pale, 1 without a ring; over the vertical sweep: 210 green, 29 pale, 1 without a ring;
+- the pointer is compared on both axes with the posted point: "300 mouse moves were posted to the game window and Unity's
+  pointer did not move (0 px on either axis)", at the posted point on 0 of 300 frames.
+
+**Launch failures.** Three DESKTOP runs so far ended with no result because Unity could not load the copy's
+`steam_api64.dll` at start-up and the game quit by itself (`20261213T232132Z` on #25, `20261213T233143Z` and
+`20261213T234034Z` here). The file is present and unchanged (sha256 `2197363b…`); the cause is not established. Each such
+run restored cleanly, and each was repeated; no verdict above counts one of them.
 
 **The after clip.** [`aim-vertical-after.gif`](aim-vertical-after.gif) is a reduced copy (360×202, 80 frames, 64 colours,
 no other change) of the clip run `20261213T174145Z` wrote (`clips/s08-aim-vertical.gif`, 80 frames, 1760426 bytes). All 80
@@ -125,14 +150,18 @@ shipped product (runs `20261213T164754Z` and `20261213T175705Z`, the same camera
 with the marker and label red at the flyer's own height; its reduced copy and the two clips side by side are part of #25's consolidated
 evidence, as is the continuous-climb clip.
 
-**PR #23 description** (https://github.com/howardreith/KingmakerFlight/pull/23, corrected on DESKTOP before the first review round there). Its
-measured-causes list now reads, for the cursor line: "The game's own cursor stayed `NormalCursor` throughout, with no
-click-pointer decals. **Correction:** this was measured with Unity's pointer at rest. The posted mouse moves did not move
-Unity's pointer: range 0 px on DATA (run `20261213T065745Z`) and 0 px on DESKTOP (runs `20261213T164234Z` and
-`20261213T164754Z`, 300 moves posted, game in the foreground). The game's own pointer and cursor path was therefore not
-exercised natively on either machine." It keeps: "The owner's original report was not reproduced beyond these causes, so
-it stays open for the physical check." The scenario's case list names the posted moves as "recorded; it counts only if
-Unity's pointer moved, which it did not".
+**PR #23 description** (https://github.com/howardreith/KingmakerFlight/pull/23, corrected on DESKTOP before the first
+review round there; its pointer wording again after the third and fourth). Its measured-causes list now reads, for the cursor line: "The game's own cursor stayed
+`NormalCursor` throughout, with no click-pointer decals. **Correction:** this was measured while Unity's pointer did not
+move vertically; its horizontal travel was not recorded then. The posted mouse moves did not move Unity's pointer
+vertically: range 0 px on DATA (run `20261213T065745Z`) and 0 px on DESKTOP (runs `20261213T164234Z` and
+`20261213T164754Z`, 300 moves posted, game in the foreground; only the vertical axis was recorded in those runs, its
+horizontal travel unmeasured). The DESKTOP runs that record both axes, `20261213T234936Z` and `20261213T235237Z`,
+measured 0 px on either axis. The game's own pointer and cursor path was therefore not exercised natively on either
+machine." It keeps: "The owner's original report was not reproduced beyond these causes, so it stays open for the
+physical check." The scenario's case list names the posted moves as "recorded; it counts only if Unity's pointer follows
+the posted points, which it did not: 0 px vertically in every recorded run, and 0 px on both axes in the DESKTOP runs
+that record both".
 
 **DATA's three review rounds on #23**, reconstructed from the commit messages, are posted as
 https://github.com/howardreith/KingmakerFlight/pull/23#issuecomment-7677056864: round 1 → `c9495f0`, round 2 → `458d801`
