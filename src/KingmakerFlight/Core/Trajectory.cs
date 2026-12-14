@@ -135,6 +135,14 @@ namespace KingmakerFlight.Core
             return dx * dx + dz * dz <= maxMetres * maxMetres;
         }
 
+        /// <summary>Credit one native movement tick only when the engine started at the current progress anchor.</summary>
+        public bool ObserveNativeStep(int piece, float fromX, float fromZ, float toX, float toZ, float allowance)
+        {
+            float dx = lastX - fromX, dz = lastZ - fromZ;
+            if (!observed || dx * dx + dz * dz > 0.000001f || !PlausibleStep(toX, toZ, allowance)) return false;
+            return Observe(piece, toX, toZ, true) > 0f;
+        }
+
         /// <summary>
         /// The flyer was displaced to (<paramref name="x"/>, <paramref name="z"/>): nothing is credited, and the next movement
         /// counts from there (a held anchor is dropped, so the jump is never counted as the move's last step).
