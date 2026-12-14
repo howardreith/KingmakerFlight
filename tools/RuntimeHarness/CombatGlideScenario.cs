@@ -159,7 +159,8 @@ namespace KingmakerFlight.RuntimeHarness
                 Check("combat glide 45: a 3 m rise over 3.15 m needs no check; over 2.85 m it needs DC 20: with a 20 it flies and is charged its quote, with a 1 it moves nothing, spends nothing and the next steep climb is refused (pilot on)",
                     under != null && over != null && failed != null && under["checkDc"].Type == JTokenType.Null && Priced(under, true, 6.15f) && CommittedAsSet(under, 1f) && ChargedQuote(under)
                         && (int?)over["checkDc"] == 20 && Priced(over, true, 6f) && CommittedAsSet(over, 1f) && ChargedQuote(over) && (int?)over["rolled"] == 1
-                        && (int?)failed["checkDc"] == 20 && (int?)failed["rolled"] == 1 && (int?)failed["committed"] == 0 && (float)failed["movedMetres"] < 0.05f
+                        && (int?)failed["checkDc"] == 20 && Priced(failed, true, 6f) && ClickAsSet(failed, 1f)
+                        && (int?)failed["rolled"] == 1 && (int?)failed["committed"] == 0 && (int?)failed["settlements"] == 0 && (float)failed["movedMetres"] < 0.05f
                         && Math.Abs((float)failed["spentMetres"]) < 0.001f && ((string)failed["refusedAfter"] ?? "").Contains("failed steep climb"), new JObject { ["under"] = under, ["over"] = over, ["failed"] = failed });
             }
 
@@ -258,7 +259,7 @@ namespace KingmakerFlight.RuntimeHarness
             int settlements = product.Settlements, rolled = product.PilotCheckCounts[0];
             Vector3 start = a.Position;
             TurnController atClick = null;
-            AtClick(a, c, t => atClick = t);
+            AtClick(a, turn, c, t => atClick = t);
             if (sampled)
             {
                 // The order is committed by the trajectory sampler (Glide), which also records the frames.
@@ -320,7 +321,7 @@ namespace KingmakerFlight.RuntimeHarness
             c["speedBefore"] = speed;
             int settlements = product.Settlements;
             TurnController atClick = null;
-            AtClick(a, c, t => atClick = t);
+            AtClick(a, turn, c, t => atClick = t);
             yield return CommitAim(a, point, pixels, c);
             AimInjector.OnConfirm = null;
             for (float w = 0f; w < 10f && product.AimDescentPending && AlongRoute(route, a.Position) < length * 0.5f; w += Time.unscaledDeltaTime) yield return null;
@@ -367,7 +368,7 @@ namespace KingmakerFlight.RuntimeHarness
             c["speedBefore"] = speed;
             int settlements = product.Settlements;
             TurnController atClick = null;
-            AtClick(a, c, t => atClick = t);
+            AtClick(a, turn, c, t => atClick = t);
             yield return CommitAim(a, point, GlideUpPixels, c);
             AimInjector.OnConfirm = null;
             for (float w = 0f; w < 15f && product.AimDescentPending && AlongRoute(route, a.Position) < 2f; w += Time.unscaledDeltaTime) yield return null;
@@ -409,7 +410,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         // Reads, on the committing click's own frame (after any re-aim), whose turn it is, its speed, the quote shown and the
         // movement left: the state the order is committed on (owner amendment of 2026-12-14, F4).
-        private void AtClick(UnitEntityData a, JObject c, Action<TurnController> found)
+        private void AtClick(UnitEntityData a, TurnController intendedTurn, JObject c, Action<TurnController> found)
         {
             AimInjector.OnConfirm = () =>
             {
@@ -419,6 +420,7 @@ namespace KingmakerFlight.RuntimeHarness
                 c["atClick"] = new JObject
                 {
                     ["frame"] = Time.frameCount, ["actor"] = live?.Unit?.CharacterName, ["actorIsFlyer"] = live != null && live.Unit == a,
+                    ["sameTurn"] = live != null && ReferenceEquals(live, intendedTurn),
                     ["speed"] = speed, ["quote"] = product.AimCostMetres, ["allowed"] = product.AimAllowed,
                     ["availableMetres"] = live == null ? (float?)null : live.GetRemainingTime() * speed,
                 };
@@ -456,15 +458,18 @@ namespace KingmakerFlight.RuntimeHarness
         /// the aim (unchanged by the re-aim), and the movement available was the case's intended starting budget
         /// (<paramref name="spare"/> beyond the quote; null: the case's own spare budget, 12 m).
         /// </summary>
-        private static bool CommittedAsSet(JObject c, float? spare)
+        private static bool ClickAsSet(JObject c, float? spare)
         {
             JToken click = c?["atClick"];
-            if (click == null || (bool?)click["actorIsFlyer"] != true || (float?)click["availableMetres"] == null || (float?)click["quote"] == null) return false;
+            if (click == null || (bool?)click["actorIsFlyer"] != true || (bool?)click["sameTurn"] != true || (bool?)click["allowed"] != true
+                || (float?)click["availableMetres"] == null || (float?)click["quote"] == null) return false;
             float quote = (float)c["quote"], available = (float)click["availableMetres"];
             float intended = spare.HasValue ? Math.Min(12.15f, quote + spare.Value) : 12f;
             return Math.Abs((float)click["speed"] - (float)c["speedBefore"]) <= 0.0001f && Math.Abs((float)click["quote"] - quote) <= 0.001f
-                && Math.Abs(available - intended) <= 0.002f && c["balanceMetres"] != null && (int?)c["settlements"] == 1;
+                && Math.Abs(available - intended) <= 0.002f && c["balanceMetres"] != null;
         }
+
+        private static bool CommittedAsSet(JObject c, float? spare) => ClickAsSet(c, spare) && (int?)c["settlements"] == 1;
 
         // Charged the quote once: the spend on the click's turn is the quote, less only the route the flyer measurably did not
         // walk to its point (the walk is the game's), plus only a recorded residual; the order settled once, at its base and
@@ -494,7 +499,8 @@ namespace KingmakerFlight.RuntimeHarness
             float resumedRun = along - (float)c["alongAtRelease"], resumedRise = height - (float)c["heightAtRelease"];
             float made = along + (height - start), spent = (float)c["spentMetres"], residual = (float?)c["residualMetres"] ?? 0f;
             c["routeAndHeightMade"] = made;
-            return (float)c["heightChangeWhileHeld"] < 0.01f && (float)c["alongAtPress"] >= 1.8f && (float)c["alongAtRelease"] >= 6.3f
+            return (bool?)c["wingsOnAfterRelease"] == true && (int?)c["moveOrders"] == 1 && (float)c["heightChangeWhileHeld"] < 0.01f
+                && Math.Abs((float)c["alongAtPress"] - 2f) <= 0.3f && Math.Abs((float)c["alongAtRelease"] - 6.5f) <= 0.3f && Math.Abs((float)c["alongAtStop"] - 7f) <= 0.3f
                 && resumedRise >= 0.1f && resumedRise <= (pilot ? 1f : 2f) * Math.Max(0f, resumedRun) + 0.03f && along < (float)c["routeMetres"] - 0.3f
                 && spent >= made - 0.05f && spent <= made + residual + 0.05f && ((string)c["lastOrder"] ?? "").Contains("stopped");
         }
