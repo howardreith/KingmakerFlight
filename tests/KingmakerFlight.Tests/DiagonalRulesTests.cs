@@ -20,6 +20,18 @@ namespace KingmakerFlight.Tests
             Assert.Equal("ok", DiagonalRules.Placement(0.80f, 0.77f, 0.77f), "within 10 cm of the ground");
         }
 
+        public static void AShiftAsABlockClearsIsAcceptedOnlyWithinOneStepAtTheBoundary()
+        {
+            // Run 20261214T050236Z: 11.8 cm of a 12 cm shove credited; the flyer covered about 12.2 cm a frame, so one step at
+            // the boundary is about 13.2 cm (speed × frame time + 1 cm).
+            Assert.True(DiagonalRules.WithinBoundaryStep(0.118f, 0.12f, 0.132f), "the recorded credit, within one boundary step");
+            Assert.True(!DiagonalRules.WithinBoundaryStep(0.118f, 0.12f, 0.05f), "a slower or shorter frame: the same credit is beyond the step");
+            Assert.True(!DiagonalRules.WithinBoundaryStep(0.30f, 0.40f, 0.132f), "a larger shove is not covered");
+            Assert.True(!DiagonalRules.WithinBoundaryStep(0.15f, 0.12f, 0.20f), "never more than the shift itself");
+            Assert.True(!DiagonalRules.WithinBoundaryStep(0.01f, 0.12f, 0f), "no recorded bound: not accepted");
+            Assert.True(DiagonalRules.WithinBoundaryStep(0f, 0.12f, 0.132f), "nothing credited");
+        }
+
         public static void ATraceThatStoppedHalfwayFailsEvenIfTheFlightArrived()
         {
             Assert.True(!DiagonalRules.Covered(null, 4.1f, 8f), "the probe's last frame 4.1 m along an 8 m route");

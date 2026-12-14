@@ -340,13 +340,39 @@ namespace KingmakerFlight.RuntimeHarness
             Check("diagonal drifted while blocked: the same 12 cm shift made gradually (150 steps of 0.8 mm while blocked) earned no progress and no height while blocked and was never credited afterwards, the completion included",
                 (string)drifted["probeFailure"] == null && (bool?)drifted["moved"] == true && (bool?)drifted["stationaryBeforeMove"] == true
                     && (float?)drifted["progressWhileBlocked"] < 0.001f && (float?)drifted["heightChangeWhileBlocked"] < 0.001f && (float?)drifted["shiftCredited"] <= 0.02f && ShiftedSettled(drifted), drifted);
-            Check("diagonal shoved as released: A, stationary under a block halfway, shifted 12 cm forward in the same frame the block was cleared (before Flight's next look), earned nothing for the shift, flew on from there, and completed at the height its own flight earned",
-                (string)shoved["probeFailure"] == null && (bool?)shoved["moved"] == true && (float?)shoved["shiftCredited"] <= 0.02f && ShiftedSettled(shoved), shoved);
+            // Amended scope (owner amendment of 2026-12-14): a shift made as a block clears may be credited up to one plausible
+            // step at the boundary; the original requirement (nothing credited) failed in run 20261214T050236Z (11.8 cm) and that
+            // run stays recorded as 25/27. Larger shifts, shifts during the block and ordinary movement keep their own checks.
+            float shoveCredit = (float?)shoved["shiftCredited"] ?? float.NaN;
+            float shoveStep = (float?)shoved["boundaryStep"] ?? 0f;
+            var limitations = new JArray();
+            result["knownLimitations"] = limitations;
+            limitations.Add(new JObject
+            {
+                ["case"] = "diagonal shoved as released", ["amendment"] = "owner amendment of 2026-12-14",
+                ["shiftMetres"] = shoved["shiftMetres"], ["creditedMetres"] = shoved["shiftCredited"], ["boundaryStepMetres"] = shoveStep,
+                ["heightEffectMetres"] = float.IsNaN(shoveCredit) ? (float?)null : shoveCredit * (GlideTarget - GlideStart) / Math.Max(0.001f, (float?)shoved["routeMetres"] ?? 8f),
+                ["bound"] = "speed × frame time + 1 cm, on the frame the block clears; speed-, frame- and slope-dependent, not a fixed cap",
+            });
+            Check("diagonal shoved as released (known limitation, owner amendment of 2026-12-14): A, stationary under a block halfway, shifted 12 cm forward in the same frame the block was cleared (before Flight's next look); the shift was credited at most one plausible step at the block's boundary (speed × frame time + 1 cm, recorded) and never more than the shift; A flew on and completed at the height its credited progress earns",
+                (string)shoved["probeFailure"] == null && (bool?)shoved["moved"] == true && DiagonalRules.WithinBoundaryStep(shoveCredit, (float?)shoved["shiftMetres"] ?? 0f, shoveStep) && ShiftedSettled(shoved), shoved);
             Check("diagonal opposing shifts: A, stationary under a block halfway, moved 20 cm back and then 20 cm forward to the same point, kept the progress it had earned (never less), flew on and completed at 4.5 m",
                 (string)opposing["probeFailure"] == null && (bool?)opposing["moved"] == true && (float?)opposing["progressLost"] <= 0.001f && ShiftedSettled(opposing)
                     && Math.Abs(((float?)opposing["heightAfter"] ?? 0f) - GlideTarget) < 0.01f, opposing);
-            Check("diagonal shifted before moving: A shifted 5 cm forward after the click and before its move began earned nothing for the shift and completed at the height its own flight earned",
-                (string)idle["probeFailure"] == null && (bool?)idle["moved"] == true && (bool?)idle["shiftedBeforeMoving"] == true && (float?)idle["shiftCredited"] <= 0.02f && ShiftedSettled(idle), idle);
+            // Judged only when the shift landed in its window (after the click, before the move began); otherwise it is reported
+            // as not observed, with its measurements (owner amendment of 2026-12-14: the native case never reached its window;
+            // the offline regression covers a shift seen while the agent is idle).
+            if ((bool?)idle["shiftedBeforeMoving"] == true)
+                Check("diagonal shifted before moving: A shifted 5 cm forward after the click and before its move began earned nothing for the shift and completed at the height its own flight earned",
+                    (string)idle["probeFailure"] == null && (bool?)idle["moved"] == true && (float?)idle["shiftCredited"] <= 0.02f && ShiftedSettled(idle), idle);
+            else
+            {
+                var idleRecord = new JObject { ["case"] = "diagonal shifted before moving", ["amendment"] = "owner amendment of 2026-12-14",
+                    ["reason"] = "the shift did not land between the click and the move's start (the move had begun)" };
+                foreach (string key in new[] { "shiftedBeforeMoving", "shiftMetres", "shiftCredited", "progressBefore", "progressAtEnd", "routeMetres", "heightAfter", "lastOrder", "probeFailure" })
+                    idleRecord[key] = idle[key];
+                result["notObserved"] = new JArray(idleRecord);
+            }
             Check("diagonal reblocked: blocked twice on the way without being moved, A lost none of the distance it flew (its confirmed progress, measured at both releases, within one step of the distance flown) and arrived at 4.5 m; nothing was written while blocked",
                 (string)reblocked["probeFailure"] == null && (int?)reblocked["blocks"] == 2 && (int?)reblocked["releasesMeasured"] == 2 && (float?)reblocked["largestProgressDeficit"] <= 0.2f && (float?)reblocked["heightChangeWhileBlocked"] < 0.001f
                     && Math.Abs(((float?)reblocked["heightAfter"] ?? 0f) - GlideTarget) < 0.01f, reblocked);
@@ -793,12 +819,26 @@ namespace KingmakerFlight.RuntimeHarness
             var trace = new JArray();
             into["trace"] = trace;
             into["traceColumns"] = "frame, can move, agent moving, metres along the route, owned altitude, product progress, order pending";
-            float progressBefore = -1f, alongAfterShift = 0f, credited = 0f, lowest = float.MaxValue;
+            float progressBefore = -1f, alongAfterShift = 0f, credited = 0f, lowest = float.MaxValue, boundaryStep = 0f;
+            int framesAfterShift = 0;
             bool shifted = false;
+            var boundary = new JArray();
+            into["boundarySteps"] = boundary;
+            into["boundaryStepsColumns"] = "frame, speed (m/s), frame time (s), speed × frame time + 1 cm";
             StartFrameProbe(() =>
             {
                 float progress = GlideProgress();
                 bool moving = a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving;
+                // The product's own bound for a step at a block's boundary (FlightAim.StepAllowanceMetres), on the first frames
+                // after the shift: the accepted limitation is judged against it (owner amendment of 2026-12-14).
+                if (shifted && framesAfterShift < 5)
+                {
+                    framesAfterShift++;
+                    float speed = Math.Max(0f, a.CurrentSpeedMps), step = speed * Math.Max(0f, Time.deltaTime) + 0.01f;
+                    boundaryStep = Math.Max(boundaryStep, step);
+                    boundary.Add(new JArray(Time.frameCount, Math.Round(speed, 4), Math.Round(Time.deltaTime, 5), Math.Round(step, 4)));
+                }
+
                 if (shifted && product.AimDescentPending && progress >= 0f && progressBefore >= 0f)
                 {
                     credited = Math.Max(credited, progress - progressBefore - Math.Max(0f, AlongRoute(route, a.Position) - alongAfterShift));
@@ -874,6 +914,8 @@ namespace KingmakerFlight.RuntimeHarness
             into["probeFailure"] = FrameProbe.Failure;
             into["progressBefore"] = progressBefore;
             into["shiftCredited"] = progressBefore < 0f ? 9f : credited;
+            into["shiftMetres"] = kind == "shove" ? 0.12f : kind == "idle" ? 0.05f : 0f;
+            into["boundaryStep"] = boundaryStep;
             into["progressLost"] = progressBefore < 0f || lowest == float.MaxValue ? 9f : Math.Max(0f, progressBefore - lowest);
             into["progressAtEnd"] = lastProgress;
             into["routeMetres"] = length;

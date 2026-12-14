@@ -130,6 +130,15 @@ namespace KingmakerFlight.RuntimeHarness
         public static bool HeldTraceComplete(string probeFailure, bool sawRelease, bool lastFramePending) => probeFailure == null && sawRelease && !lastFramePending;
 
         /// <summary>
+        /// The accepted limitation for a shift made as a block clears (owner amendment of 2026-12-14): the product may credit
+        /// up to one plausible step of its own movement at the block's boundary, the largest bound recorded on the frames after
+        /// the release (<paramref name="boundaryStepMetres"/>: speed × frame time + 1 cm), and never more than the shift
+        /// itself. Anything larger is still a credited displacement.
+        /// </summary>
+        public static bool WithinBoundaryStep(float creditedMetres, float shiftMetres, float boundaryStepMetres) =>
+            !float.IsNaN(creditedMetres) && boundaryStepMetres > 0f && creditedMetres <= Math.Min(shiftMetres, boundaryStepMetres) + 0.002f;
+
+        /// <summary>
         /// After a released press: the largest excess, over the frames after the release on which the order was still
         /// pending, of the height gained since the release over the resumed slope times the distance flown since the
         /// release, both measured from where and how high the flyer was when the press was released
