@@ -693,3 +693,12 @@ On `2ae2a75`, the native gate for `20261214T211016Z-s08-diagonal-open` returned 
 - The separate deliberate 12 cm shove credited 12.0 cm against a measured 13.12 cm bound. The pre-start trigger missed its window. At the terrain corner, frame 1912 gave entity, triangle, footprint and model offsets of 0.192, 0.241, 0.737 and 0.192 m. That frame counted toward the 14.92 cm judged maximum. Frame 1917 met the common-surface check. The unfiltered maximum was 15.07 cm.
 
 Commit `446e1e9` uses the delta passed by the game to its movement agents for the one-step boundary check. The earlier code used the incoming Unity frame duration. The diagnostic now reports the allowance used by the product at release. The test also records the game and Unity clocks. The corner probe waits up to 25 seconds and retains its frames through completion. Its arrival, maximum frame change, common-surface and source requirements still apply.
+
+
+### 4.9 Steep screen-edge descent and the movement clock
+
+The integrated combat branch first ran the 31-check aim scenario on `f259908`. Run `20261214T215017Z` passed 30/31. The upper and lower screen edges both selected the right height and kept the pin and label in place. On the return from 9 m to 0.5 m over 2.963 m, the flyer stopped 3.52 cm from its ground target at 0.857 m. The outstanding 35.7 cm of height exceeded the 25 cm arrival limit.
+
+`33df9ef` followed a confirmed native step during the movement frame. It matched the unit, flight, game time, native starting position and trajectory anchor. Run `20261214T220003Z` then passed 31/31. The descent reached 0.5 m with a 1.4 cm arrival correction. The accompanying diagonal run `20261214T220344Z` remained **25/27**. Switching the sampling phase only at the end of an ordinary course produced a two-step display change after release. The straight held-press case measured 16.50 cm against 14.35 cm allowed, and the cornered one measured 26.77 cm against 20.12 cm allowed.
+
+`53b2715` chooses the sampling clock for the whole approved route. A steep exploration route uses verified movement ticks when its slope over the normal arrival radius exceeds the 25 cm correction limit. An ordinary held or released route keeps its original sampling throughout. The existing maximum correction, release-slope and on-screen frame-change checks continue to apply.
