@@ -107,9 +107,8 @@ namespace KingmakerFlight.RuntimeHarness
                         continue;
                     }
 
-                    yield return BudgetStart(a, turn, home, hop, pilot && !headingForward, c);
-                    yield return BudgetOrder(a, turn, several ? obstacle.Value : away, 13f, kind.EndsWith("pare", StringComparison.Ordinal) ? 1f : kind == "short" ? -0.1f : 0f, null, c);
-                    c["observed"] = true;
+                    float spare = kind.EndsWith("pare", StringComparison.Ordinal) ? 1f : kind == "short" ? -0.1f : 0f;
+                    yield return BudgetCase(a, home, hop, pilot && !headingForward, several ? obstacle.Value : away, spare, null, c);
                     headingForward = !several || (int?)c["committed"] != 1;
                 }
 
@@ -122,9 +121,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 var c = new JObject { ["feet"] = 30, ["kind"] = kind };
                 cases.Add(c);
-                yield return BudgetStart(a, turn, home, hop, pilot && !headingForward, c);
-                yield return BudgetOrder(a, turn, away, 13f, 1f, kind, c);
-                c["observed"] = true;
+                yield return BudgetCase(a, home, hop, pilot && !headingForward, away, 1f, kind, c);
                 headingForward = true;
             }
 
@@ -162,6 +159,23 @@ namespace KingmakerFlight.RuntimeHarness
                     && ((string)debit["settlement"] ?? "").Contains("outcome=") && (float)debit["spentMetres"] > (float)debit["displayedTotalMetres"] + 0.1f
                     && shape(speed, 30, false) && (int?)speed["committed"] == 1 && (bool?)speed["atPoint"] == true && (bool?)speed["atHeight"] == true
                     && ((string)speed["settlement"] ?? "").Contains("outcome=the speed changed"), new JArray(debit, speed));
+        }
+
+        // Spending an exact budget can end A's turn. Each independent case starts on A's acting turn.
+        private IEnumerator BudgetCase(UnitEntityData a, Vector3 home, Vector3 hop, bool resetHeading, Vector3 point, float spare, string during, JObject c)
+        {
+            TurnController turn = null;
+            yield return FlyerTurn(a, null, t => turn = t);
+            c["observed"] = false;
+            if (turn == null || !ReferenceEquals(turn, CurrentTurn) || turn.Unit != a)
+            {
+                c["why"] = "no acting turn of the flyer for this case";
+                yield break;
+            }
+
+            Select(a);
+            yield return BudgetStart(a, turn, home, hop, resetHeading, c);
+            yield return BudgetOrder(a, turn, point, 13f, spare, during, c);
         }
 
         /// <summary>
@@ -222,6 +236,14 @@ namespace KingmakerFlight.RuntimeHarness
             // An unexpected speed (not the case's own feet) is explained by what the flyer carries then.
             if (Math.Abs(speed / 0.1016f - (int)c["feet"]) >= 0.5f)
                 c["buffsAtUnexpectedSpeed"] = new JArray(a.Buffs.Enumerable.Select(bf => (object)(bf.Blueprint?.name ?? "?")).ToArray());
+            if (!ReferenceEquals(turn, CurrentTurn) || turn.Unit != a)
+            {
+                c["why"] = "the flyer's acting turn changed before confirmation";
+                yield return ReleaseAim();
+                yield break;
+            }
+
+            c["observed"] = true;
             float before = turn.GetRemainingTime();
             // The movement actually available as the order is confirmed: its displayed total plus the case's spare.
             c["spareMetres"] = spare;
