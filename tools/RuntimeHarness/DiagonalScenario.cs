@@ -787,7 +787,9 @@ namespace KingmakerFlight.RuntimeHarness
             float[] route = product.AimPreviewRoute;
             float length = RouteLength(route);
             Vector3 dir = new Vector3(to.x - from.x, 0f, to.z - from.z).normalized;
-            yield return CommitAim(a, to, GlideUpPixels, into);
+            // The idle case clicks by itself, so the shift can land between the order being given and the move beginning (the
+            // move began 12 to 16 frames after the click in the earlier runs).
+            if (kind != "idle") yield return CommitAim(a, to, GlideUpPixels, into);
             var trace = new JArray();
             into["trace"] = trace;
             into["traceColumns"] = "frame, can move, agent moving, metres along the route, owned altitude, product progress, order pending";
@@ -808,15 +810,23 @@ namespace KingmakerFlight.RuntimeHarness
             });
             if (kind == "idle")
             {
-                // Before the move begins: the first frames after the click, the agent not yet moving.
-                bool idleNow = !(a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving) && AlongRoute(route, a.Position) < 0.05f;
-                into["shiftedBeforeMoving"] = idleNow && product.AimDescentPending;
+                // Before the move begins: the first frame the order is pending while the flyer has not moved yet.
+                AimInjector.ConfirmOnce = true;
+                bool idleNow = false;
+                for (int k = 0; k < 30 && !idleNow; k++)
+                {
+                    yield return null;
+                    idleNow = product.AimDescentPending && !(a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving) && AlongRoute(route, a.Position) < 0.01f;
+                }
+
+                into["shiftedBeforeMoving"] = idleNow;
                 progressBefore = GlideProgress();
                 Vector3 p = a.Position + dir * 0.05f;
                 a.Position = new Vector3(p.x, a.Position.y, p.z);
                 alongAfterShift = AlongRoute(route, a.Position);
                 shifted = true;
                 into["moved"] = true;
+                yield return ReleaseAim();
             }
             else
             {
