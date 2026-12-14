@@ -261,12 +261,12 @@ namespace KingmakerFlight.RuntimeHarness
             float lastStepRise = (GlideTarget - GlideStart) / GlideLength * (speed * 0.1f + 0.05f) + 0.03f;
             displaced["speedMps"] = speed;
             displaced["largestRiseAllowed"] = lastStepRise;
-            Check("diagonal held press discarded: a press on A's Wings icon during a climb, released after the selection changed to B, was refused, and its hold on A's height ended with it (the climb went on from the height held to 4.5 m at its point, with no jump)",
+            Check("diagonal held press discarded: a press on A's Wings icon during a climb, released after the selection changed to B, was refused, and its hold on A's height ended with it (the climb went on from the height held to 4.5 m at its point, no frame changing it by more than the rest of the climb over the rest of the route allows)",
                 (bool?)discarded["pressed"] == true && (int?)discarded["selectionRefusals"] == 1 && (float?)discarded["heightChangeWhileHeld"] < 0.002f
-                    && (float?)discarded["largestFrameChangeAfter"] < 0.1f && Math.Abs(((float?)discarded["heightAfter"] ?? 0f) - GlideTarget) < 0.01f, discarded);
-            Check("diagonal held press corner: a press held across a corner of a cornered climb wrote no height while held, the corner included, and after its release without a click the climb went on to 4.5 m with no jump",
+                    && (float?)discarded["largestFrameChangeAfter"] <= (float?)discarded["largestFrameChangeAllowed"] && Math.Abs(((float?)discarded["heightAfter"] ?? 0f) - GlideTarget) < 0.01f, discarded);
+            Check("diagonal held press corner: a press held across a corner of a cornered climb wrote no height while held, the corner included, and after its release without a click the climb went on to 4.5 m, no frame changing it by more than the rest of the climb over the rest of the route allows",
                 (bool?)cornered["pressed"] == true && (bool?)cornered["passedCornerWhileHeld"] == true && (float?)cornered["heightChangeWhileHeld"] < 0.002f
-                    && (float?)cornered["largestFrameChangeAfter"] < 0.1f && Math.Abs(((float?)cornered["heightAfter"] ?? 0f) - GlideTarget) < 0.01f, cornered);
+                    && (float?)cornered["largestFrameChangeAfter"] <= (float?)cornered["largestFrameChangeAllowed"] && Math.Abs(((float?)cornered["heightAfter"] ?? 0f) - GlideTarget) < 0.01f, cornered);
             Check("diagonal held press arrival: a press held from halfway through the arrival kept A at the height of the press (nothing written on the way or at arrival), the order ended at that height, and the press's own click then decided (it landed A)",
                 (bool?)arrival["pressed"] == true && (bool?)arrival["orderEndedWhileHeld"] == true && (float?)arrival["heightChangeWhileHeld"] < 0.002f
                     && ((string)arrival["lastOrder"] ?? "").Contains("held the height") && (bool?)arrival["landedByClick"] == true, arrival);
@@ -346,6 +346,12 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(2);
             into["heightChangeWhileHeld"] = maxHeld;
             float releasedAt = product.OwnedAltitude(a) ?? -1f, last = releasedAt, largest = 0f, highest = releasedAt;
+            // After the release the rest of the change is spread over the rest of the route, so a frame may change the height
+            // by that slope times one frame's travel (15 cm, a long frame at the flyer's speed) and 3 cm; a jump is far more.
+            float restOfRoute = Math.Max(0.5f, RouteLength(route) - AlongRoute(route, a.Position));
+            float slopeAfter = Math.Abs(GlideTarget - releasedAt) / restOfRoute;
+            into["slopeAfterRelease"] = slopeAfter;
+            into["largestFrameChangeAllowed"] = slopeAfter * 0.15f + 0.03f;
             for (float w = 0f; w < 10f && (product.AimDescentPending || w < 0.5f); w += Time.unscaledDeltaTime)
             {
                 yield return null;
