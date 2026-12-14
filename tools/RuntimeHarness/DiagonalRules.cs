@@ -75,10 +75,37 @@ namespace KingmakerFlight.RuntimeHarness
         /// </summary>
         public static float? PlaneHeight(float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, float x, float z)
         {
+            // Only inside the triangle (its horizontal projection, 1 cm of slack): beside an edge the plane is extrapolated
+            // and supports nothing (review of S08-B on DESKTOP).
+            if (!InsideXZ(ax, az, bx, bz, cx, cz, x, z, 0.01f)) return null;
             float ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
             float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
             if (Math.Abs(ny) < 1e-6f) return null;
             return ay - (nx * (x - ax) + nz * (z - az)) / ny;
+        }
+
+        // Whether (x, z) lies in the triangle's horizontal projection, within slack metres of its edges.
+        private static bool InsideXZ(float ax, float az, float bx, float bz, float cx, float cz, float x, float z, float slack)
+        {
+            float area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+            if (Math.Abs(area) < 1e-8f) return false;
+            float s = ((bx - x) * (cz - z) - (cx - x) * (bz - z)) / area;
+            float t = ((cx - x) * (az - z) - (ax - x) * (cz - z)) / area;
+            float u = 1f - s - t;
+            float edge = (float)Math.Sqrt(Math.Abs(area));
+            float tol = slack / Math.Max(edge, 1e-3f);
+            return s >= -tol && t >= -tol && u >= -tol;
+        }
+
+        /// <summary>
+        /// A frame's placement for both what is judged: "ok", "step" (the navmesh surface explains both the entity's and the
+        /// model's offsets) or "placement" (either is unexplained); each measurement is less the carrier.
+        /// </summary>
+        public static string PlacementOfFrame(float entityLessCarrier, float modelLessCarrier, float physicsGround, float? navmeshSurface)
+        {
+            string entity = Placement(entityLessCarrier, physicsGround, navmeshSurface), model = Placement(modelLessCarrier, physicsGround, navmeshSurface);
+            if (entity == "placement" || model == "placement") return "placement";
+            return entity == "step" || model == "step" ? "step" : "ok";
         }
 
         /// <summary>
@@ -88,27 +115,27 @@ namespace KingmakerFlight.RuntimeHarness
         public static bool HeldTraceComplete(string probeFailure, bool sawRelease, bool lastFramePending) => probeFailure == null && sawRelease && !lastFramePending;
 
         /// <summary>
-        /// After a released press: the largest excess, over the frames the order was still pending, of the height gained since
-        /// the release over the resumed slope times the distance flown since the release (metres; at most 0 when the climb
-        /// stayed within its slope). The completion's own correction is judged apart.
+        /// After a released press: the largest excess, over the frames after the release on which the order was still
+        /// pending, of the height gained since the release over the resumed slope times the distance flown since the
+        /// release, both measured from where and how high the flyer was when the press was released
+        /// (<paramref name="originAlong"/>, <paramref name="originHeight"/>; review of S08-B on DESKTOP: the last held sample
+        /// could lie farther back). Metres, at most 0 within the slope; infinite when a height is missing. The completion's own
+        /// correction is judged apart.
         /// </summary>
-        public static float ResumedExcess(IList<bool> held, IList<bool> pending, IList<float> along, IList<float> altitude, float slope)
+        public static float ResumedExcess(IList<bool> held, IList<bool> pending, IList<float> along, IList<float> altitude, float originAlong, float originHeight, float slope)
         {
-            int release = -1;
-            for (int i = 1; i < held.Count; i++)
+            float excess = 0f;
+            bool released = false;
+            for (int i = 0; i < held.Count; i++)
             {
-                if (held[i - 1] && !held[i])
-                {
-                    release = i - 1;
-                    break;
-                }
+                if (held[i]) continue;
+                released = true;
+                if (!pending[i]) break;
+                if (altitude[i] < 0f) return float.PositiveInfinity;
+                excess = Math.Max(excess, Math.Abs(altitude[i] - originHeight) - slope * Math.Max(0f, along[i] - originAlong));
             }
 
-            if (release < 0) return float.PositiveInfinity;
-            float excess = float.NegativeInfinity;
-            for (int i = release + 1; i < held.Count && pending[i]; i++)
-                excess = Math.Max(excess, Math.Abs(altitude[i] - altitude[release]) - slope * Math.Max(0f, along[i] - along[release]));
-            return excess == float.NegativeInfinity ? 0f : excess;
+            return released ? excess : float.PositiveInfinity;
         }
 
         /// <summary>
@@ -123,7 +150,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>
         /// The largest height change between consecutive frames from the last frame the press was held (inclusive), so the
-        /// release's own frame counts; -1 when the trace has no frame after the release.
+        /// release's own frame counts, through the end of the trace (the completion included); -1 when the trace has no frame
+        /// after the release, infinite when a height is missing on the way (review of S08-B on DESKTOP: a missing height
+        /// once ended the measurement before a large completion write).
         /// </summary>
         public static float LargestChangeFromRelease(IList<bool> held, IList<float> altitude)
         {
@@ -141,7 +170,7 @@ namespace KingmakerFlight.RuntimeHarness
             float largest = 0f;
             for (int i = release; i < altitude.Count; i++)
             {
-                if (altitude[i] < 0f || altitude[i - 1] < 0f) break;
+                if (altitude[i] < 0f || altitude[i - 1] < 0f) return float.PositiveInfinity;
                 largest = Math.Max(largest, Math.Abs(altitude[i] - altitude[i - 1]));
             }
 
