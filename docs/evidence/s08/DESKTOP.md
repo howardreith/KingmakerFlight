@@ -178,9 +178,12 @@ failed; `c5efe9e` writes the counts field by field. Runs on `c5efe9e`, each with
 `s07-rules` was not observed with the check (review R6-F3). The other Sprint 07 scenarios run with it in the final matrix
 on #25. These runs do not show that earlier runs lacked Wings; they show that the runs now require the source.
 
-The comparison branch took `bd147b5`'s harness files (`claude/flight-s08-before-clip` at `0978841`, `tools/` identical to
-`bd147b5`, offline gate 449 / 7 / 79): run `20261214T182507Z` on the shipped 0.1.3 product, 8/12, the four aim checks
-failing as before and the name-based source check passing (1 takeoff).
+The comparison branch takes the same harness files. At `0978841` (`tools/` identical to `bd147b5`, offline gate
+449 / 7 / 79), run `20261214T182507Z` on the shipped 0.1.3 product gave 8/12: the four aim checks failed as before and the
+name-based source check passed (1 takeoff). At `f99b3a3` (`tools/` identical to `c5efe9e`, offline gate 452 / 7 / 79),
+run `20261214T192708Z` gave 8/12 again: the same four aim checks failed and the identity-based check passed (1 takeoff
+bound by identity, 3122 bound samples). Its parent `cf654bc` left the source rules' test link out and did not build; it
+was never run on its own.
 
 **Launch failures.** Three DESKTOP runs so far ended with no result because Unity could not load the copy's
 `steam_api64.dll` at start-up and the game quit by itself (`20261213T232132Z` on #25, `20261213T233143Z` and
