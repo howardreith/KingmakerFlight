@@ -1,14 +1,22 @@
 # Sprint 08 evidence: a steady target and one continuous flight
 
-**Input tiers.** Every native result below used injected gesture reads (Ctrl, the pointer's height and the pinned point
-are supplied to the product's own input read each frame), the game's own moves, and harness-fixed dice where an outcome
-was needed. One case also posted mouse-move messages to the game window: Unity's pointer did not move with them in this
-lab (range 0 px, run `20261213T065745Z`), so the game's own pointer and cursor path was **not** exercised natively. No
-physical mouse, keyboard or controller was used. Physical results belong to [PLAYTEST.md](PLAYTEST.md) and are open.
+The shipped base is v0.1.3 (`c04dd78`). The three changes are stacked in order of aim (#23), exploration flight (#24) and combat accounting (#25).
 
-Shipped base: release 0.1.3 (tag `v0.1.3` → `c04dd78`; DLL `6175ea8d…`). PRs: #23 (A) → #24 (B) → #25 (C).
+## DESKTOP visual evidence
 
-## A · Stop the red and green flashing
+| Gesture | Run | Observation |
+|---|---|---|
+| [Vertical aim on shipped 0.1.3](aim-vertical-before.gif) | `20261214T004824Z` on `cb2e308` | The marker turned red as the aim crossed the flyer's height. The full sweep had 29 refused frames among 239 drawn, with seven colour changes. |
+| [Vertical aim on #23](aim-vertical-after.gif) | `20261213T174145Z` | The same crossing showed the neutral current-height cue. Valid heights above and below stayed green. |
+| [Continuous climb on #24](diagonal-climb.gif) | `20261214T013424Z` | The flyer gained height along the route. The later diagonal checks and their measurements are recorded separately. |
+
+The recordings use injected gesture reads. DESKTOP posted 300 mouse-move messages and measured zero Unity pointer travel on both axes in runs `20261213T234936Z` and `20261213T235237Z`. DATA measured zero vertical travel and did not record horizontal travel in `20261213T065745Z`. The original physical flashing report remains open. [Physical checks](PLAYTEST.md) · [DESKTOP measurements and first attempts](DESKTOP.md)
+
+## DATA evidence on the earlier product
+
+The sections below preserve DATA's observations on `743eaba` and the intermediate builds they name. They used injected gesture reads, native game moves and fixed dice in cases requiring a particular roll.
+
+### A · Stop the red and green flashing
 
 **Measured on the shipped 0.1.3** (`s08-aim-steady-open`, run `20261213T044514Z`, product unchanged, Flight alone): every
 rendered frame of each sweep counted by what the product drew.
@@ -33,7 +41,7 @@ neutral frames and then green, the vertical aim was neutral only at the flyer's 
 navmesh triangle cut off, test setup) was red with "no route" on every answered frame, and the recovery was green at
 once. Runs on the final product `743eaba`: `20261213T125016Z` (Flight alone) and `20261213T141117Z` (with Call of the Wild 1.14.4c-2.1), 9/9 each, first attempt.
 
-## B · Fly the diagonal mechanically
+### B · Fly the diagonal mechanically
 
 `s08-diagonal-open` (run `20261213T060208Z` on B; on the final product `20261213T125315Z` and `20261213T141356Z` with Call of the Wild, 10/10 each, first attempt): on level ground, A flew 8 m forward from 0.5 m to
 4.5 m, back down, and around a natural obstacle; every rendered frame compared the expected altitude at the distance
@@ -51,7 +59,7 @@ stayed at 2.48 m for 3 s beyond every old completion delay; paused and blocked h
 and the flight then arrived at 4.5 m; stopped 15 cm short, it stayed at 4.35 m (no snap). A 46-frame clip of the climb
 was recorded with the run (kept with the lab evidence; not in the repository).
 
-## C · Quote and charge the actual flight once
+### C · Quote and charge the actual flight once
 
 `s08-combat-open` / `s08-combat-off-open` and the revised budget scenarios (final product `743eaba`: pilot on `20261213T125545Z` 10/10 and with Call of the Wild `20261213T141702Z` 10/10; pilot off `20261213T125750Z` 9/9 and `20261213T141950Z` 9/9; all first attempt).
 
@@ -79,10 +87,9 @@ leg). The three kinds, as the final matrix ran them:
 | Vertical | A's own point, +3 m (`s05-aim` "changed only the height") | `VerticalOnly` | V (pilot off), 2V up / V down (pilot on) | one height command (`FlightApi.ExecuteTo`), with its Fly check under the pilot |
 | Combined | 8 m forward, 0.5 m to 4.5 m (`s08-diagonal`, `s08-combat`) | `Diagonal` | H + V (pilot off), max(H, V) + V up or max(H, V) down (pilot on) | the native move with the height following the progress (`Trajectory`), the extra charged as earned in turn-based combat (`ProgressCharge`) |
 
-## The final matrix
+## DATA qualification matrix
 
-Product `743eaba` (DLL `0e15226208d1bd5b…`, the candidate's), injected input, each scenario once per stack, first
-attempts only (no rerun was needed):
+DATA recorded first-attempt passes for all 16 Flight-only scenarios and nine with Call of the Wild on `743eaba` (candidate 1 DLL `0e15226208d1bd5b…`).
 
 | Scenario | Flight alone | With Call of the Wild 1.14.4c-2.1 |
 |---|---|---|
@@ -95,13 +102,13 @@ attempts only (no rerun was needed):
 | s06-aim-handover | 32/32 `20261213T130557Z` | 32/32 `20261213T142935Z` |
 | s05-transition | 9/9 `20261213T130903Z` | 9/9 `20261213T143325Z` |
 | s06-exact-budget | 10/10 `20261213T131056Z` | 10/10 `20261213T143607Z` |
-| s07-budget | 10/10 `20261213T131257Z` | COTW_BUDGET |
-| s07-budget-off | 10/10 `20261213T131616Z` | COTW_BUDGETOFF |
-| s07-travel | 14/14 `20261213T131917Z` | COTW_TRAVEL |
-| s07-review | 23/23 `20261213T132104Z` | COTW_REVIEW |
-| s07-checks | 17/17 `20261213T140523Z` | COTW_CHECKS |
-| s07-pad | 10/10 `20261213T140708Z` | COTW_PAD |
-| s04-gamepad | 26/26 `20261213T140845Z` | COTW_GAMEPAD |
+| s07-budget | 10/10 `20261213T131257Z` | Not run on DATA |
+| s07-budget-off | 10/10 `20261213T131616Z` | Not run on DATA |
+| s07-travel | 14/14 `20261213T131917Z` | Not run on DATA |
+| s07-review | 23/23 `20261213T132104Z` | Not run on DATA |
+| s07-checks | 17/17 `20261213T140523Z` | Not run on DATA |
+| s07-pad | 10/10 `20261213T140708Z` | Not run on DATA |
+| s04-gamepad | 26/26 `20261213T140845Z` | Not run on DATA |
 
 Earlier first-attempt failures on intermediate heads, each corrected and rerun (details in the PR comments): the own-move
 test that never counted progress (`20261213T054303Z`, `054615Z`), a search taken over on the agent drawn as "no route"
