@@ -1851,6 +1851,7 @@ $script:RequiredChecks = @{
         'hover: the landing clip opens on the hover stance (applied, legs hanging, feet trailing and clear) and, after landing, the flyer is on the ground in the ordinary stance' = 1; 'hover: the review clips were recorded' = 1
     }
     's07-rules-open' = [ordered]@{
+        'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'rules readings: the Dexterity modifier the product reads for the Fly check is the attribute''s own bonus' = 1
@@ -1862,6 +1863,7 @@ $script:RequiredChecks = @{
         'rules turns: one normal move is the current effective speed over one move action' = 1
     }
     's07-travel-open' = [ordered]@{
+        'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'travel setup: the pilot switched on out of combat with everyone grounded' = 1
@@ -1876,6 +1878,7 @@ $script:RequiredChecks = @{
         'travel: every gesture frame was an injected read of the product''s own input' = 1
     }
     's07-checks-open' = [ordered]@{
+        'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'checks setup: the pilot on, native turn-based combat on A''s turn' = 1
@@ -1893,6 +1896,7 @@ $script:RequiredChecks = @{
         'checks: every die the cases depended on was fixed by the harness and used' = 1
     }
     's07-pilot-open' = [ordered]@{
+        'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'pilot option: a fresh profile loads with the pilot off' = 1
@@ -1905,6 +1909,7 @@ $script:RequiredChecks = @{
         'pilot: every gesture frame was an injected read' = 1
     }
     's07-review-open' = [ordered]@{
+        'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'review setup: the pilot on' = 1
@@ -1928,6 +1933,7 @@ $script:RequiredChecks = @{
         'review source loss:' = 1
     }
     's07-pad-open' = [ordered]@{
+        'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'pad setup:' = 1
@@ -1938,6 +1944,7 @@ $script:RequiredChecks = @{
         'pad native:' = 1
     }
     's07-budget-open' = [ordered]@{
+        'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'budget setup:' = 1
@@ -1948,6 +1955,7 @@ $script:RequiredChecks = @{
         'budget unrelated and speed:' = 1
     }
     's07-budget-off-open' = [ordered]@{
+        'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'budget setup:' = 1
@@ -1958,6 +1966,7 @@ $script:RequiredChecks = @{
         'budget unrelated and speed:' = 1
     }
     's08-aim-steady-open' = [ordered]@{
+        'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'aim steady setup:' = 1
