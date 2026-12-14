@@ -102,6 +102,27 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string SourcedFlightOf(UnitEntityData unit) => (string)Call("SourcedFlightOf", unit);
 
+        /// <summary>
+        /// The name of the source buff the unit's flight is bound to (its bound token resolved through the product's source
+        /// registry, read through reflection; test instrumentation), or null when the flight is bound to none or the token no
+        /// longer resolves.
+        /// </summary>
+        public string BoundFlightSource(UnitEntityData unit)
+        {
+            try
+            {
+                string token = SourcedFlightOf(unit);
+                if (token == null) return null;
+                Type registry = api.Assembly.GetType("KingmakerFlight.Native.FlightSourceRegistry");
+                object buff = registry?.GetMethod("BuffFor", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.Invoke(null, new object[] { token });
+                return (buff as Kingmaker.UnitLogic.Buffs.Buff)?.Blueprint?.name;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
         // --- Sprint 07: maneuverability readings, profiles and the turn lifecycle ---
         public string[] ActiveSourceNames(UnitEntityData unit) => (string[])Call("ActiveSourceNames", unit);
 
