@@ -133,7 +133,8 @@ namespace KingmakerFlight.RuntimeHarness
             for (int i = 0; i < units.Length; i++)
                 if (units[i] != null && staleSince[i].HasValue) CloseStale(i, !product.OwnedAltitude(units[i]).HasValue);
             record["probeFailure"] = SourceWatchProbe.Failure;
-            record["airborneSamples"] = JObject.FromObject(counts);
+            // (An explicit object: this Newtonsoft serializes a dictionary as an array; run 20261214T185534Z.)
+            record["airborneSamples"] = new JObject { ["bound"] = counts["bound"], ["stale"] = counts["stale"], ["foreign"] = counts["foreign"], ["unbound"] = counts["unbound"] };
             bool grantsOk = wingsGrants.Count >= 1 && wingsGrants.All(g => (bool?)g["failed"] == false);
             bool takeoffsOk = takeoffs.Count >= 1 && takeoffs.All(t => (bool?)t["bound"] == true && (bool?)t["otherFlyerActiveIsThisBinding"] == false);
             bool staleOk = staleStretches.All(s => (bool?)s["accepted"] == true);
