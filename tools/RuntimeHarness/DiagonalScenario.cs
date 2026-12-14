@@ -600,8 +600,8 @@ namespace KingmakerFlight.RuntimeHarness
             var trace = new JArray();
             into["trace"] = trace;
             into["traceColumns"] = "frame, agent moving, can move, metres along the route, owned altitude, product progress, order pending";
-            float highest = heightBlocked, blockedChange = 0f, blockedProgress = 0f;
-            bool blocked = true;
+            float highest = heightBlocked, blockedChange = 0f, blockedProgress = 0f, alongAfterShift = 0f, creditedAfter = 0f;
+            bool blocked = true, released = false;
             StartFrameProbe(() =>
             {
                 float owned = product.OwnedAltitude(a) ?? -1f, progress = GlideProgress();
@@ -613,6 +613,11 @@ namespace KingmakerFlight.RuntimeHarness
                     if (progress >= 0f && progressBlocked >= 0f) blockedProgress = Math.Max(blockedProgress, progress - progressBlocked);
                 }
 
+                // After the release, while the order is still pending: progress gained beyond the distance flown since the shift
+                // (the completion's own bounded step, within the arrival radius, is judged apart).
+                if (released && product.AimDescentPending && progress >= 0f && progressBlocked >= 0f)
+                    creditedAfter = Math.Max(creditedAfter, progress - progressBlocked - Math.Max(0f, AlongRoute(route, a.Position) - alongAfterShift));
+
                 bool moving = a.View?.MovementAgent != null && a.View.MovementAgent.IsReallyMoving;
                 if (trace.Count < 400) trace.Add(new JArray(Time.frameCount, moving, canMove, Math.Round(AlongRoute(route, a.Position), 3), Math.Round(owned, 4), Math.Round(progress, 4), product.AimDescentPending));
             });
@@ -623,7 +628,7 @@ namespace KingmakerFlight.RuntimeHarness
             into["pendingBeforeMove"] = product.AimDescentPending;
             into["shiftMetres"] = (new Vector3(near.x, 0f, near.z) - new Vector3(a.Position.x, 0f, a.Position.z)).magnitude;
             into["gradual"] = shift < 0f;
-            float alongBefore = AlongRoute(route, a.Position);
+            into["alongBeforeMove"] = AlongRoute(route, a.Position);
             if (shift < 0f)
             {
                 Vector3 start = a.Position;
@@ -637,9 +642,11 @@ namespace KingmakerFlight.RuntimeHarness
             else a.Position = new Vector3(near.x, a.Position.y, near.z);
             into["moved"] = (a.Position - near).To2D().magnitude < 0.05f;
             float alongAfter = AlongRoute(route, a.Position);
+            alongAfterShift = alongAfter;
             into["alongAfterMove"] = alongAfter;
             yield return Seconds(1f);
             blocked = false;
+            released = true;
             a.Descriptor.State.RemoveCondition(UnitCondition.CantMove);
             float lastAlong = alongAfter, lastProgress = GlideProgress();
             for (float w = 0f; w < 5f && (product.AimDescentPending || w < 0.5f); w += Time.unscaledDeltaTime)
@@ -652,8 +659,11 @@ namespace KingmakerFlight.RuntimeHarness
 
             yield return Seconds(0.5f);
             StopFrameProbe();
-            // Credited for the shift: the progress gained since the block beyond what the flyer flew after the shift.
-            into["shiftCredited"] = progressBlocked < 0f || lastProgress < 0f ? 9f : (lastProgress - progressBlocked) - Math.Max(0f, lastAlong - alongAfter) - Math.Max(0f, Math.Min(0.15f, alongBefore - progressBlocked));
+            // Credited for the shift: on the pending frames after the release, the progress gained since the block beyond the
+            // distance flown after the shift; the completion's bounded step at the arrival is recorded apart.
+            into["shiftCredited"] = progressBlocked < 0f ? 9f : creditedAfter;
+            into["progressAtEnd"] = lastProgress;
+            into["completionStep"] = lastProgress < 0f || progressBlocked < 0f ? (float?)null : (lastProgress - progressBlocked) - Math.Max(0f, lastAlong - alongAfter) - creditedAfter;
             into["probeFailure"] = FrameProbe.Failure;
             into["heightChangeWhileBlocked"] = blockedChange;
             into["progressWhileBlocked"] = blockedProgress;
