@@ -1,8 +1,10 @@
 # S08 owner check: a steady target and one continuous flight (physical mouse, keyboard and controller)
 
 **Injected, not physical.** The native runs drove the aim with injected gesture reads (Ctrl, the pointer's height, the
-pinned point), one case also moving the game's own pointer by mouse messages posted to the game window, and issued the
-game's own moves; no physical mouse, keyboard or controller was used. Every step below is **not observed** until you
+pinned point) and issued the game's own moves; no physical mouse, keyboard or controller was used. One case also posted
+mouse-move messages to the game window, but they did not move the game's own pointer: 0 px vertically on DATA and on
+DESKTOP (the only axis recorded in those runs), and 0 px on both axes in the DESKTOP runs that record both. The game's own
+pointer and cursor path was therefore **not** exercised natively; step 1 is the first test of it. Every step below is **not observed** until you
 mark it. Use the candidate build named in the S08 handoff with a **disposable profile and save** (land everyone before
 saving). Write "pass", "fail: what happened" or "not observed" for each step.
 
@@ -40,6 +42,10 @@ sections 1 and 2 (the default).
    flies on **level** to the point; the order's descent is not resumed.
 10. **Pause:** start a climb and pause the game (space) halfway: nothing moves or changes height while paused; unpaused,
     the flight goes on to its point and height.
+10a. **Holding the Wings icon during a climb:** start a long climb, then press and hold the Wings icon halfway: A flies on
+    at the height it had (no further climb while the button is down). Slide the pointer off the icon and let go: the climb
+    goes on from that height and still reaches the marker's height at the point, with no jump. Repeat, but let go on the
+    icon: the click decides (A lands).
 
 ## 4. Turn-based combat (pilot off, then on)
 
@@ -53,6 +59,9 @@ sections 1 and 2 (the default).
     about 26.2 ft, with a Fly check DC 20).
 14. **A real Shift step after Ctrl:** on a fresh turn, hold Ctrl to aim, release it, then hold Shift and take the game's
     five-foot step. The step is the game's (Flight takes nothing from Shift).
+15. **After that five-foot step:** hold Ctrl and aim again (also straight up or down at A's own spot). The label says
+    that after a five-foot step this turn A cannot move further, also up or down (landing is still possible); it does not
+    ask you to release the step mode.
 
 ## Notes
 
