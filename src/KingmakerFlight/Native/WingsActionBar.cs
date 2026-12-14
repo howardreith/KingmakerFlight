@@ -200,6 +200,9 @@ namespace KingmakerFlight.Native
             try
             {
                 if (eventData == null || eventData.button != PointerEventData.InputButton.Left || __instance == null) return;
+                // A new press replaces any earlier one still recorded: that one's hold on a flight's height ends with it.
+                Press earlier = press;
+                if (earlier != null && earlier.PressedOnWings) FlightAim.HoldGlide(earlier.Unit, false);
                 ActionBarSlot slot = __instance.GetComponentInParent<ActionBarSlot>();
                 // Every action bar press is recorded (Codex S05-2 round 3: a press on another ability can end on a Wings slot).
                 var wings = slot?.MechanicSlot as MechanicActionBarSlotActivableAbility;
@@ -261,6 +264,10 @@ namespace KingmakerFlight.Native
                 Press current = press;
                 if (current == null || __instance == null || eventData == null || !ReferenceEquals(__instance.gameObject, current.Button) || eventData.pointerId != current.PointerId) return true;
                 press = null;
+                // The press is over: its hold on the pressed character's flight height ends here, whatever this click then does
+                // (a refused or rebound click, another ability's dispatch, or the Wings click that decides; review of S08-B on
+                // DESKTOP: a refused changed-selection click once left the hold set after the release).
+                if (current.PressedOnWings) FlightAim.HoldGlide(current.Unit, false);
                 UnitEntityData shown = current.Slot?.MechanicSlot?.Unit;
                 // A press on a Wings action whose button now holds anything else (another ability of the same character
                 // included) is not that press's click either.

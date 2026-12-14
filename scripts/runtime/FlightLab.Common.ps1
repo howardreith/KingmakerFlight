@@ -2022,6 +2022,10 @@ $script:RequiredChecks = @{
         'diagonal stop:' = 1
         'diagonal pause:' = 1
         'diagonal blocked:' = 1
+        'diagonal held press discarded:' = 1
+        'diagonal held press corner:' = 1
+        'diagonal held press arrival:' = 1
+        'diagonal displaced into the end:' = 1
     }
     's08-combat-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

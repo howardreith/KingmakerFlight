@@ -24,6 +24,13 @@ namespace KingmakerFlight.Core
         private float lastX, lastZ;
         private bool observed;
 
+        // Where the flyer was at the last observation, whatever was credited (the anchor above may be held behind it).
+        private float seenX, seenZ;
+
+        // The altitude climbs (or descends) linearly from (baseProgress, baseAltitude) to the target at the route's end:
+        // (0, start) unless a held Wings press re-based it (Rebase).
+        private float baseProgress, baseAltitude;
+
         /// <param name="route">The approved route (world points, its first the flyer's own ground point); Y is ignored.</param>
         public Trajectory(IList<RoutePoint> route, float startAltitude, float targetAltitude)
         {
@@ -33,6 +40,7 @@ namespace KingmakerFlight.Core
             HorizontalMetres = points.Length < 2 ? 0f : cumulative[points.Length - 1];
             StartAltitude = startAltitude;
             TargetAltitude = targetAltitude;
+            baseAltitude = startAltitude;
         }
 
         /// <summary>The route's horizontal length H (metres).</summary>
@@ -48,7 +56,7 @@ namespace KingmakerFlight.Core
         /// <summary>The fraction p of the route flown (0 to 1; 1 for a route with no horizontal length).</summary>
         public float Fraction => HorizontalMetres > 0f ? Clamp01(ProgressMetres / HorizontalMetres) : 1f;
 
-        /// <summary>The altitude the trajectory has reached: start + p × (target − start).</summary>
+        /// <summary>The altitude the trajectory has reached: start + p × (target − start), or from the re-based point after a held press.</summary>
         public float Altitude => AltitudeAt(ProgressMetres);
 
         /// <summary>The route's points (as approved).</summary>
@@ -57,12 +65,63 @@ namespace KingmakerFlight.Core
         /// <summary>The distance along the route at which point <paramref name="index"/> lies (metres).</summary>
         public float AlongAt(int index) => points.Length == 0 ? 0f : cumulative[Math.Max(0, Math.Min(points.Length - 1, index))];
 
-        /// <summary>The altitude at a given progress along the route.</summary>
+        /// <summary>
+        /// The altitude at a given progress along the route: start + p × (target − start); after a held press was released
+        /// (<see cref="Rebase"/>), the height held at that point, then linearly to the target at the route's end.
+        /// </summary>
         public float AltitudeAt(float progressMetres)
         {
-            float p = HorizontalMetres > 0f ? Clamp01(progressMetres / HorizontalMetres) : 1f;
-            return StartAltitude + p * (TargetAltitude - StartAltitude);
+            float rest = HorizontalMetres - baseProgress;
+            if (rest <= 1e-5f) return progressMetres >= HorizontalMetres - 1e-5f ? TargetAltitude : baseAltitude;
+            float p = Clamp01((progressMetres - baseProgress) / rest);
+            return baseAltitude + p * (TargetAltitude - baseAltitude);
         }
+
+        /// <summary>
+        /// A press on the Wings action held the height while the flyer flew on: from where it is now (the progress
+        /// confirmed), the trajectory continues from <paramref name="heldAltitude"/>, the altitude actually held, and makes the
+        /// rest of the change over the rest of the route, so the release neither jumps to the height the distance flown
+        /// would have earned nor leaves the change unmade (independent review of S08-B on DESKTOP).
+        /// </summary>
+        public void Rebase(float heldAltitude)
+        {
+            baseProgress = ProgressMetres;
+            baseAltitude = heldAltitude;
+        }
+
+        /// <summary>
+        /// Whether the flyer's position is one plausible step of its own movement from where it was at the last observation
+        /// (not from a held anchor): no more than <paramref name="maxMetres"/> away; always true before the first observation.
+        /// A larger jump is a displacement (a teleport, a shove while it stood still), never its own movement, whatever the
+        /// engine reports for its move (independent review of S08-B on DESKTOP: a blocked flyer moved into the end of its
+        /// route once earned the rest of the climb); record it with <see cref="Displaced"/>.
+        /// </summary>
+        public bool PlausibleStep(float x, float z, float maxMetres)
+        {
+            if (!observed) return true;
+            float dx = x - seenX, dz = z - seenZ;
+            return dx * dx + dz * dz <= maxMetres * maxMetres;
+        }
+
+        /// <summary>
+        /// The flyer was displaced to (<paramref name="x"/>, <paramref name="z"/>): nothing is credited, and the next movement
+        /// counts from there (a held anchor is dropped, so the jump is never counted as the move's last step).
+        /// </summary>
+        public void Displaced(float x, float z)
+        {
+            lastX = seenX = x;
+            lastZ = seenZ = z;
+            observed = true;
+        }
+
+        /// <summary>
+        /// The arrival's correction: <see cref="FinalCorrection"/>, but none when the altitude the flyer actually holds,
+        /// <paramref name="heldAltitude"/>, has fallen behind the trajectory's by more than the largest correction (a write
+        /// that did not happen is never made up at once on arrival; independent review of S08-B on DESKTOP). The ordinary
+        /// lag of the frame's own write is far below that.
+        /// </summary>
+        public float? ArrivalCorrection(float heldAltitude, float boundMetres) =>
+            Math.Abs(Altitude - heldAltitude) <= MaxFinalCorrectionMetres ? FinalCorrection(boundMetres) : null;
 
         /// <summary>
         /// One observation of the flyer's horizontal position while it flies the piece that ends at route point
@@ -76,6 +135,8 @@ namespace KingmakerFlight.Core
         /// </summary>
         public float Observe(int pieceEnd, float x, float z, bool ownMovement, bool holdAnchor = false)
         {
+            seenX = x;
+            seenZ = z;
             if (!ownMovement && holdAnchor && observed) return 0f;
             float dx = observed ? x - lastX : 0f, dz = observed ? z - lastZ : 0f;
             lastX = x;
@@ -163,7 +224,7 @@ namespace KingmakerFlight.Core
         public float CorrectionBound(float unconfirmedHorizontalMetres)
         {
             if (HorizontalMetres <= 0f) return 0f;
-            float share = Math.Abs(TargetAltitude - StartAltitude) * Math.Max(0f, unconfirmedHorizontalMetres) / HorizontalMetres;
+            float share = Math.Abs(TargetAltitude - baseAltitude) * Math.Max(0f, unconfirmedHorizontalMetres) / Math.Max(1e-5f, HorizontalMetres - baseProgress);
             return Math.Min(share, MaxFinalCorrectionMetres);
         }
 
