@@ -121,6 +121,9 @@ namespace KingmakerFlight.Core
             return dx * dx + dz * dz <= maxMetres * maxMetres;
         }
 
+        /// <summary>On this approved slope the height over the normal arrival radius exceeds the final correction limit.</summary>
+        public bool NeedsMovementTick => Math.Abs(TargetAltitude - StartAltitude) * ArrivalRadiusMetres > MaxFinalCorrectionMetres * HorizontalMetres;
+
         /// <summary>Credit one native movement tick only when the engine started at the current progress anchor.</summary>
         public bool ObserveNativeStep(int piece, float fromX, float fromZ, float toX, float toZ, float allowance)
         {
