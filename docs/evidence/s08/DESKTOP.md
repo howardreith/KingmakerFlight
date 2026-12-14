@@ -693,3 +693,42 @@ On `2ae2a75`, the native gate for `20261214T211016Z-s08-diagonal-open` returned 
 - The separate deliberate 12 cm shove credited 12.0 cm against a measured 13.12 cm bound. The pre-start trigger missed its window. At the terrain corner, frame 1912 gave entity, triangle, footprint and model offsets of 0.192, 0.241, 0.737 and 0.192 m. That frame counted toward the 14.92 cm judged maximum. Frame 1917 met the common-surface check. The unfiltered maximum was 15.07 cm.
 
 Commit `446e1e9` uses the delta passed by the game to its movement agents for the one-step boundary check. The earlier code used the incoming Unity frame duration. The diagnostic now reports the allowance used by the product at release. The test also records the game and Unity clocks. The corner probe waits up to 25 seconds and retains its frames through completion. Its arrival, maximum frame change, common-surface and source requirements still apply.
+
+
+## 5. Continuous flight in combat on DESKTOP
+
+The full 8 m course rises from 0.5 m to 4.5 m. Its price is 12 m with either pilot setting. The combat harness computes the expected price from the measured route and height, and checks that it also matches the named course price. On the confirming click it records the active actor, turn identity, speed, displayed quote and available movement. It reads the remainder from that same turn and computes the spend from those two readings.
+
+During a held Wings press the native move continues and altitude stays fixed. After release, the pilot limits a routine ascent to its approved maneuver category. Accounting tracks confirmed horizontal progress and the fraction of height actually gained separately. The owner's offline example ends at 7 m forward and 2 m of ascent and spends 9 m. Commits `c293157`, `2bc5749`, `febb14f` and `072acc4` contain the accounting, climb limit and combat tests. The held case starts with 5 cm spare. The dedicated exact-budget cases start with their quote plus the setup's 0.2 mm rounding allowance.
+
+### 5.1 First focused combat runs
+
+On `2d8a771`, Flight alone passed 10/11 with the pilot off (`20261214T210604Z`) and 10/12 with it on (`20261214T210746Z`). Both runs passed the held-Wings case. The pilot-off flyer travelled 7.2103 m, gained 1.8156 m and spent 9.0260 m. The pilot-on flyer travelled 7.1779 m, gained 1.3926 m and spent 8.5705 m. Each had a 12 m quote and 12.05 m available at the click.
+
+The completed flights exposed an undercharge. The pilot-off flyer reached the exact point and height on the 12 m climb and spent 11.9875 m. Under the pilot, the 4 m exact ascent spent 3.9883 m, and the 6.15 m climb below 45 degrees spent 6.1206 m. The movement time charged by the game fell short of the distance covered. Flight had charged all the climb extra, so its existing cap left the confirmed walk partly unpaid.
+
+In `f6541bb`, successful arrival settles that difference using the confirmed travel recorded before the trajectory's arrival correction. The settlement records the amount as `arrivalWalk`. The regression covers a flyer still short of its point, a completed climb, a shallow descent, repeat settlement and a changed speed. Commit `96461e7` also requires the same native turn object at the confirming click and checks the actual press, release and Stop positions.
+
+### 5.2 Focused confirmation on 96461e7
+
+The Windows gate passed 534 unit tests, seven build-input checks and 85 runner tests. All three completed native runs below used Flight alone. The first launch, `20261214T211853Z`, produced no scenario result. Its player log names a failure to load the Steam library. The underlying cause remains open. The runner restored the copy before retrying.
+
+| Native scenario | Run (UTC) | Checks |
+|---|---|---:|
+| Combat, pilot off | `20261214T211942Z` | 11/11 |
+| Combat, pilot on | `20261214T212124Z` | 12/12 |
+| Dedicated exact-budget and overrun cases | `20261214T212322Z` | 10/10 |
+
+| Observed order | Pilot | Quote (m) | Available at click (m) | Spent (m) | Remainder (m) |
+|---|---|---:|---:|---:|---:|
+| Full climb | Off | 12.000 | 12.050 | 12.0000 | 0.0500 |
+| Held, released, stopped near 7 m | Off | 12.000 | 12.050 | 8.9992 | 3.0508 |
+| Exact ascent | Off | 4.000 | 4.0002 | 4.0000 | 0.0002 |
+| Exact descent | Off | 6.000 | 6.0002 | 6.0000 | 0.0002 |
+| Full climb | On | 12.000 | 12.050 | 12.0000 | 0.0500 |
+| Held, released, stopped near 7 m | On | 12.000 | 12.050 | 8.4155 | 3.6345 |
+| Exact ascent | On | 4.000 | 4.0002 | 4.0000 | 0.0002 |
+| Exact shallow descent | On | 4.000 | 4.0002 | 4.0000 | 0.0002 |
+| Steep climb, failed DC 20 roll | On | 6.000 | 7.000 | 0.0000 | 7.0000 |
+
+The full pilot-off climb settled 0.0395 m of confirmed travel beyond the native walk debit. The held-and-stopped flight settled zero arrival walk. Each accepted order had one matching settlement. The actor retained all 7 m after the failed steep climb and the repeat was refused. Each completed run recorded clean restoration, equal owner-state hashes and release of both the Flight lock and the shared reservation.

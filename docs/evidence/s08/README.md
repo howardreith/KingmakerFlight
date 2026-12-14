@@ -116,7 +116,7 @@ test that never counted progress (`20261213T054303Z`, `054615Z`), a search taken
 (an ended turn, a null settlement string, a fractional height after the key case, an over-strict exact-budget
 predicate), and launches without a runtime result (`054555Z`, `102858Z`: the game did not load `steam_api64`).
 
-## Review
+## DATA review history
 
 Three rounds of independent read-only review (Codex, pinned to gpt-6.2-astra, the model of the S07 reviews; the user's
 configured model was not available) on each PR; dispositions are on the PRs.
@@ -126,7 +126,10 @@ configured model was not available) on each PR; dispositions are on the PRs.
 - The game's own pointer and cursor were not exercised natively (posted moves did not move Unity's pointer).
 - Each glide write uses the engine's placement (`ForcePlaceAboveGround`); over a navmesh gap where the ground rays miss it
   could stack height. Orders follow walkable ground routes, so this was not met; it is not guarded.
-- A forward shove landing in a frame where the flyer is also moving can be counted as progress.
+- A shove during the single movement step as a block clears can count toward flight progress. The observed 11.82 cm
+  credit on `609dff0` fell within a measured 13.19 cm step. Speed, timing and slope determine the effect. The native
+  pre-start shift remains unobserved when its trigger misses. The terrain corner retains its common-surface checks,
+  raw placement measurements and 15 cm judged limit. [Diagonal evidence and scope amendment](DESKTOP.md#47-the-owners-amendment-of-2026-12-14)
 - Pressing the Wings action during a flight holds its height while the press lasts; the click then decides.
 - A move-only order publishes no account (as in 0.1.2, the game charges its walk).
 - A shallow pilot descent has no extra to absorb a walk overrun; at an exhausted budget the engine itself stops the

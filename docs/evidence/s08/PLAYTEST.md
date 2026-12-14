@@ -42,10 +42,9 @@ sections 1 and 2 (the default).
    flies on **level** to the point; the order's descent is not resumed.
 10. **Pause:** start a climb and pause the game (space) halfway: nothing moves or changes height while paused; unpaused,
     the flight goes on to its point and height.
-10a. **Holding the Wings icon during a climb:** start a long climb, then press and hold the Wings icon halfway: A flies on
-    at the height it had (no further climb while the button is down). Slide the pointer off the icon and let go: the climb
-    goes on from that height and still reaches the marker's height at the point, with no jump. Repeat, but let go on the
-    icon: the click decides (A lands).
+10a. **Hold the Wings icon during a climb.** A should continue forward at the height where the press began. Slide off the
+    icon and release. A should resume climbing smoothly. With little route left, A may finish below the ordered height.
+    Check that the arrival message gives the height reached. Repeat and release on the icon to land.
 
 ## 4. Turn-based combat (pilot off, then on)
 
@@ -62,6 +61,10 @@ sections 1 and 2 (the default).
 15. **After that five-foot step:** hold Ctrl and aim again (also straight up or down at A's own spot). The label says
     that after a five-foot step this turn A cannot move further, also up or down (landing is still possible); it does not
     ask you to release the step mode.
+16. **Hold, release and Stop on a climbing flight.** Aim roughly 8 m forward and 4 m up. Record the quote and movement
+    available at the click. Hold Wings around 2 m along, release off the icon near 6.5 m, then Stop near 7 m. Record
+    the distance travelled, rise, movement spent and remainder. With the pilot off, 7 m travelled plus 2 m gained
+    costs 9 m. With the pilot on, a climb approved below the steep-climb threshold should stay within 45 degrees after release.
 
 ## Notes
 
