@@ -322,12 +322,14 @@ namespace KingmakerFlight.RuntimeHarness
                     && (float?)late["resumedExcess"] <= 0.01f && (float?)late["completionChange"] <= 0.251f, late);
             Check("diagonal displaced into the end: a blocked A moved into the last 15 cm of its route without a new command earned no more than the last step's worth of height, and never the rest of the climb",
                 (string)displaced["probeFailure"] == null && (bool?)displaced["moved"] == true && (float?)displaced["largestRise"] <= lastStepRise && (float?)displaced["heightAfter"] < GlideTarget - 1f, displaced);
-            Check("diagonal nudged while blocked: A, stationary and unable to move 30 cm short of its point with the order pending, shifted 12 cm into the arrival radius without a new command, earned no progress and no height while blocked (under 1 mm), and the shift was never credited afterwards",
+            Check("diagonal nudged while blocked: A, stationary and unable to move 30 cm short of its point with the order pending, shifted 12 cm into the arrival radius without a new command, earned no progress and no height while blocked (under 1 mm), and the shift was never credited afterwards, the completion included (it added no more than the physical shortfall to the route's end)",
                 (string)nudged["probeFailure"] == null && (bool?)nudged["moved"] == true && (bool?)nudged["pendingBeforeMove"] == true && (bool?)nudged["stationaryBeforeMove"] == true
-                    && (float?)nudged["progressWhileBlocked"] < 0.001f && (float?)nudged["heightChangeWhileBlocked"] < 0.001f && (float?)nudged["shiftCredited"] <= 0.02f, nudged);
-            Check("diagonal drifted while blocked: the same 12 cm shift made gradually (150 steps of 0.8 mm while blocked) earned no progress and no height while blocked and was never credited afterwards",
+                    && (float?)nudged["progressWhileBlocked"] < 0.001f && (float?)nudged["heightChangeWhileBlocked"] < 0.001f && (float?)nudged["shiftCredited"] <= 0.02f
+                    && (float?)nudged["completionStep"] <= (float?)nudged["physicalShortfall"] + 0.02f, nudged);
+            Check("diagonal drifted while blocked: the same 12 cm shift made gradually (150 steps of 0.8 mm while blocked) earned no progress and no height while blocked and was never credited afterwards, the completion included",
                 (string)drifted["probeFailure"] == null && (bool?)drifted["moved"] == true && (bool?)drifted["stationaryBeforeMove"] == true
-                    && (float?)drifted["progressWhileBlocked"] < 0.001f && (float?)drifted["heightChangeWhileBlocked"] < 0.001f && (float?)drifted["shiftCredited"] <= 0.02f, drifted);
+                    && (float?)drifted["progressWhileBlocked"] < 0.001f && (float?)drifted["heightChangeWhileBlocked"] < 0.001f && (float?)drifted["shiftCredited"] <= 0.02f
+                    && (float?)drifted["completionStep"] <= (float?)drifted["physicalShortfall"] + 0.02f, drifted);
             Check("diagonal reblocked: blocked twice on the way without being moved, A lost none of the distance it flew (its confirmed progress, measured at both releases, within one step of the distance flown) and arrived at 4.5 m; nothing was written while blocked",
                 (string)reblocked["probeFailure"] == null && (int?)reblocked["blocks"] == 2 && (int?)reblocked["releasesMeasured"] == 2 && (float?)reblocked["largestProgressDeficit"] <= 0.2f && (float?)reblocked["heightChangeWhileBlocked"] < 0.001f
                     && Math.Abs(((float?)reblocked["heightAfter"] ?? 0f) - GlideTarget) < 0.01f, reblocked);
@@ -731,6 +733,9 @@ namespace KingmakerFlight.RuntimeHarness
             // distance flown after the shift; the completion's bounded step at the arrival is recorded apart.
             into["shiftCredited"] = progressBlocked < 0f ? 9f : creditedAfter;
             into["progressAtEnd"] = lastProgress;
+            // What the flyer physically fell short of the route's end when it stopped: the most the arrival's completion may
+            // add (review of S08-B on DESKTOP: the completed frame belongs in the displacement judgement).
+            into["physicalShortfall"] = Math.Max(0f, RouteLength(route) - lastAlong);
             into["completionStep"] = lastProgress < 0f || progressBlocked < 0f ? (float?)null : (lastProgress - progressBlocked) - Math.Max(0f, lastAlong - alongAfter) - creditedAfter;
             into["probeFailure"] = FrameProbe.Failure;
             into["heightChangeWhileBlocked"] = blockedChange;
