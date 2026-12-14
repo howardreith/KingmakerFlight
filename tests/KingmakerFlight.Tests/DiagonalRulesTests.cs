@@ -73,6 +73,9 @@ namespace KingmakerFlight.Tests
             Assert.True(DiagonalRules.PlaneHeight(0f, 0.77f, 0f, 1f, 1.27f, 0f, 0f, 0.77f, 1f, 1.5f, 0.3f) == null, "a point beside the triangle: its extrapolated plane supports nothing");
             Assert.Equal("placement", DiagonalRules.PlacementOfFrame(0.97f, 1.20f, 0.77f, 0.97f), "a step that explains the entity but not a model 23 cm off it");
             Assert.Equal("step", DiagonalRules.PlacementOfFrame(0.97f, 0.975f, 0.77f, 0.97f), "a step that explains both");
+            Assert.Equal("placement", DiagonalRules.PlacementOfFrame(0.98f, 1.50f, 0.77f, 0.97f, 1.50f), "the entity on the triangle, the model on the footprint height: no common surface");
+            Assert.True(DiagonalRules.PlaneHeight(0f, 0f, 0f, 10f, 0f, 0f, 0f, 0f, 0.1f, -0.08f, 0.05f) == null, "8 cm outside a long narrow triangle is outside");
+            Assert.True(DiagonalRules.PlaneHeight(0f, 0f, 0f, 10f, 0f, 0f, 0f, 0f, 0.1f, -0.005f, 0.05f).HasValue, "within 1 cm of its edge is accepted");
             Assert.Equal("step", DiagonalRules.Placement(1.0f, 0.77f, 0.77f, 0.99f), "the ground under the unit's footprint explains it where the navmesh does not");
             Assert.Equal("placement", DiagonalRules.Placement(1.0f, 0.77f, 0.77f, 0.77f), "neither surface explains it");
             Assert.True(DiagonalRules.PlaneHeight(0f, 0f, 0f, 1f, 1f, 0f, 2f, 2f, 0f, 0f, 0f) == null, "a degenerate triangle gives no height");
