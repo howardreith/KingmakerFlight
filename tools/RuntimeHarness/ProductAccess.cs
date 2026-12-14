@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Facts;
@@ -114,6 +115,10 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>The source buff the product's registry finds active on the unit (the buff itself, for identity), or null.</summary>
         public object ActiveSourceBuff(UnitEntityData unit) => unit == null ? null : SourceRegistry("ActiveSource", unit);
+
+        /// <summary>Every active, unsuppressed, verified recognized source buff on the unit, as the product's registry finds them (identity).</summary>
+        public IEnumerable<object> ActiveSourceBuffs(UnitEntityData unit) =>
+            unit == null ? Enumerable.Empty<object>() : ((System.Collections.IEnumerable)SourceRegistry("ActiveSources", unit)).Cast<object>();
 
         private object SourceRegistry(string method, object argument)
         {
