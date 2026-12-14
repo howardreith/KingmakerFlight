@@ -310,7 +310,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             if (scenario == "s08-combat" || scenario == "s08-combat-off")
             {
-                yield return CombatGlide(flyer, ally, scenario == "s08-combat");
+                yield return WithSourceWatch(CombatGlide(flyer, ally, scenario == "s08-combat"), flyer, ally);
                 yield break;
             }
 

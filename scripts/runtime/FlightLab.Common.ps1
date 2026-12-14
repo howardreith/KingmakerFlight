@@ -2049,6 +2049,7 @@ $script:RequiredChecks = @{
         'diagonal held press released while paused:' = 1
     }
     's08-combat-open' = [ordered]@{
+        'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'combat glide setup:' = 1
@@ -2060,6 +2061,7 @@ $script:RequiredChecks = @{
         'combat glide next actor:' = 1
     }
     's08-combat-off-open' = [ordered]@{
+        'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'combat glide setup:' = 1
