@@ -145,7 +145,7 @@ could pass without the source rule players depend on.
   variants). The fixture tool `s00-make-fixture` and the surveys `s02-survey` and `s02-open-survey`, which never take
   off, run without it, as does everything from Sprint 03 on (`bd147b5` had left it on for all of `s00-` to `s02-`;
   review R6-F2). Teardown restores the previous setting. `SourceRulesTests` holds the selection.
-- *The required check `flight source`* on every Sprint 07 and 08 scenario (`SourceWatch.cs`): the override off; every
+- *The first identity-based check on `c5efe9e`* (`SourceWatch.cs`): the override off; every
   Wings grant the scenario made succeeded; every takeoff bound to the very Wings buff the product's registry finds active
   on that flyer, owned by it and not the other flyer's active buff (by identity: two flyers' Red Wings are two buffs;
   `bd147b5` compared names, review R6-F1); every airborne sample bound to a buff of the flyer's own still on it. A sample
@@ -168,8 +168,8 @@ failed; `c5efe9e` writes the counts field by field. Runs on `c5efe9e`, each with
 
 | Run | Scenario | Checks | Takeoffs bound by identity | Airborne samples: bound / ended source / foreign / unbound | Source ended on purpose |
 |---|---|---|---|---|---|
-| `20261214T190725Z` | `s07-review-open` | 24/24 | 2: A and B, each with its own Red Wings, neither the other's | 5185 / 1 / 0 / 0 | B's Wings ended inside its turn: 1 sample (0.046 s), then landed |
-| `20261214T191831Z` | `s07-rules-open` | 12/12 | 1 | 21 / 1 / 0 / 0 | the chosen Red Wings ended: 1 sample (0.040 s), then landed |
+| `20261214T190725Z` | `s07-review-open` | 24/24 | 2: A and B, each with its own Red Wings, neither the other's | 5185 / 1 / 0 / 0 | B's Wings ended inside its turn. After 0.046 s the watch saw ownership end. |
+| `20261214T191831Z` | `s07-rules-open` (diagnostic) | 12/12 | 1 | 21 / 1 / 0 / 0 | The chosen Red Wings ended. After 0.040 s the watch saw ownership end. |
 | `20261214T191032Z` | `s08-aim-steady-open` | 12/12 | 1 | 3124 / 0 / 0 / 0 | none |
 | `20261214T191423Z` | `s08-aim-steady-open` with Call of the Wild | 12/12 | 1 | 3124 / 0 / 0 / 0 | none |
 
@@ -184,6 +184,41 @@ name-based source check passed (1 takeoff). At `f99b3a3` (`tools/` identical to 
 run `20261214T192708Z` gave 8/12 again: the same four aim checks failed and the identity-based check passed (1 takeoff
 bound by identity, 3122 bound samples). Its parent `cf654bc` left the source rules' test link out and did not build; it
 was never run on its own.
+
+**Round 7 and the deliberate-loss regression.** On `8b1b8a3`, the watch remembers the buff instance that powered
+takeoff. Each airborne sample must still resolve to that instance in the flyer's active, unsuppressed sources.
+The offline controls cover two flyers with Red Wings, suppression, substitution, an absent release, a pending
+placement and a landing outside five seconds. A sampled loss requires a new `(SourceLost)` release for that flyer
+and a ground measurement with no flight ownership. Run `20261214T191831Z` above remains diagnostic. Controller
+qualification of `s07-rules-open` is unobserved.
+
+| Tested commit | Permitted controller scenario | Run | Checks | Source observation |
+|---|---|---|---:|---|
+| `8b1b8a3` | `s07-review-open` | `20261214T195117Z` | 24/24 | 4,991 bound samples. One lost sample on B, then a new SourceLost release, zero flight height, zero entity height above the surface and no ownership within 0.049 s. |
+| `8b1b8a3` | `s08-aim-steady-open`, Flight alone | `20261214T195432Z` | 12/12 | 3,120 bound samples. |
+| `8b1b8a3` | `s08-aim-steady-open`, Call of the Wild 1.14.4c-2.1 | `20261214T195811Z` | 12/12 | 3,149 bound samples. |
+| `58e869c` | `s07-review-open` | `20261214T205026Z` | 24/24 | The turn-end hook removed B's bound Red Wings. The scenario observed B's completed release and grounded state 0.0355 s after removal. The frame watch independently measured 0.033 s from its first lost sample. |
+
+In the last run the developer override was off. A and B each received Red Wings, and each takeoff bound to its own
+active instance. The watch counted 5,710 bound, one lost, zero foreign, zero substituted and zero unbound samples.
+At release, B's flight height and entity height above the surface were both 0 m, with ownership false. The test reads
+the event cursor immediately before removing the buff so a missed trigger or a fast transition between frames
+cannot produce a pass without a release and a grounded flyer.
+
+The controller's native receipt for that run records candidate `58e869c6002d3a2b712de66fa644470984945512`,
+exit 0, a clean worktree and 167.6 s. The product DLL was `bb7035ec87f8b8a990b1d6565643746dd38b2bada45bba22a12dd536838dce8d`
+and the harness was `419850daee626c17b94b66c11a32b866db1b5b41c9a8603d09f4c5dfc0b26c9d`. All four runs restored
+the copy, matched the owner baseline and released the lock and reservation.
+
+On the shipped comparison `b476b78`, attempt `20261214T200323Z` ended at startup without a result. Its root cause
+is unestablished. A host-session restart interrupted retry `20261214T200841Z` after capture. Guarded recovery
+restored the copy and verified matching owner-state hashes. Both attempts are incomplete.
+
+The completed comparison used `a2da5b7`, with the same harness sources as `58e869c` and the product sources and
+manifest from v0.1.3. Its offline gate passed 453 unit, 7 build-input and 79 transaction tests. Run
+`20261214T205514Z` gave 8/12 on the shipped product. The valid-sweep, routine-refresh, vertical and invalid-target
+checks failed. Film, sampling and source checks passed. There were 3,151 bound samples and zero lost, foreign,
+substituted or unbound samples. The runner restored the copy and released the reservation.
 
 **Launch failures.** Three DESKTOP runs so far ended with no result because Unity could not load the copy's
 `steam_api64.dll` at start-up and the game quit by itself (`20261213T232132Z` on #25, `20261213T233143Z` and
