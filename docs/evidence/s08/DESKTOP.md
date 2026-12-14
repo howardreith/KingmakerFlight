@@ -230,6 +230,8 @@ Product on this branch, as built on DESKTOP:
 | `538315755c5a1285702ad92421c70a43864c5f9ab4ec4c66a3b55a079f017958` | from `350ca04`, after the second round's fix |
 | `9c018a60f2fc87fbd9ec2c5d28a4cbc0a018e875903491c3fba7ee59dbbe538d` | from `c0e4009`, after the third round's fix |
 | `fb6ab160486a68b8a8c844715cd9d7c2d30c8ab031f7026ff36decfd8bba91e2` | from `9b6c198`, after the fourth round's fix |
+| `9bbbf8c67539f1a473aaa7134608c0a309678290596e934edac5e3d5b0b69c73` | from `0a10ddf`, after the fifth round's fix |
+| `faa32a62996693336edcc9014c65c62a846325b8362abd4d036f83dc68a004c8` | from `2bc5749`, the owner's F2 (the pilot's approved climb after a release) |
 
 ### 4.1 Gates and pushes on #24
 
@@ -255,6 +257,9 @@ Totals are unit / build-input / runtime self-tests. Every gate exited 0.
 | `71217be` | controller receipt | 02:38:36 | 503 / 7 / 85 | pushed 02:38:41 |
 | `9b6c198`, `60400a8`, `30b5ad0` | controller receipts | 03:18:27, 03:36:34, 03:53:05 | 504 / 7 / 85 each | carried by the next head |
 | `0a923b3` | controller receipt | 04:05:12 | 504 / 7 / 85 | carried by the next head |
+| `08015dd` | controller receipt | 04:14:57 | 504 / 7 / 85 | pushed after its receipt (the head of the fifth DESKTOP review round) |
+| `0a10ddf` | controller receipt | 05:02:31 | 506 / 7 / 85 | pushed 05:10:12 (the head the owner's decision was asked on) |
+| `609dff0` (after the owner's amendment: merges of #23, F2, the amended checks, the documents) | controller receipt | 2026-12-14 19:37:25 | 512 / 7 / 85 | pushed 19:37:37 |
 
 The three earlier gates, as their records read. The first two are the offline gate logs: the lab's
 `gates/test-s08-diagonal-<head>-<time>.log`, with lines between the first and last left out. The third is the controller
@@ -313,6 +318,11 @@ claimed.
 | `20261214T034433Z` | scratch `8245665` | 18/24, failed as expected | The completion check on the round-2 product too: the drifted flight's arrival completed 18.9 cm of route. |
 | `20261214T035311Z` | `30b5ad0` | 24/24 | |
 | `20261214T040517Z` | `0a923b3` | 24/24 | The measurements in 4.4 and the clip in 4.5. |
+| `20261214T041508Z` | `08015dd` | 24/24 | The head of the fifth DESKTOP review round. |
+| `20261214T044401Z` | `460cf2b` | 25/27, failed | **Reproduction, round 5**: the round's cases on the round-4 product (4.3). |
+| `20261214T045318Z` | `cdaefa1` | 24/27, failed | The idle case's revised trigger, still on the round-4 product; the corner failed once under the common-surface rule (4.7). |
+| `20261214T050236Z` | `0a10ddf` | 25/27, failed | The fifth round's fix. The shove credited 11.8 cm and the idle shift missed its window: the owner's decision (4.7). Kept as 25/27. |
+| `20261214T193744Z` | `609dff0` | 27/27 | Under the owner's amended scope (4.7), with F2 and the flight-source check: the shove credited 11.8 cm within its recorded 13.2 cm step (known limitation); the idle shift reported as not observed. |
 
 Every run: game exit 0, owner state identical before and after, copy Mods empty, loader settings restored, Flight lock and
 reservation released.
@@ -591,8 +601,12 @@ requirements changed; every other diagonal check, and the ordinary-flight and re
 | `diagonal shifted before moving` | required | **not observed** when the shift does not land between the click and the move's start: reported under `notObserved` with its measurements, no longer required, and judged as before when the window is reached. The offline regression `AShiftWhileTheAgentIsIdleIsNotCompletedAtTheArrival` stays. |
 
 The bound is not a fixed cap. In run `20261214T050236Z` the flyer covered about 12.2 cm a frame (the trace's progress per
-frame after the release, at its speed and frame time), so one boundary step was about 13.2 cm, and the 11.8 cm credited is
-within it. On the 8 m course with a 4 m rise, 11.8 cm of route is about 5.9 cm of height. A faster flyer, a longer frame
+frame after the release), so one boundary step was about 13.2 cm, and the 11.8 cm credited is within it. Run
+`20261214T193744Z` on `609dff0` records the bound itself on the five frames after the shift: speed 3.048 m/s, frame time
+0.040 s, so 13.19 cm, and 11.82 cm credited (`knownLimitations`: height effect 5.9 cm). Its idle case again missed its
+window: the move had begun when the shift landed (`shiftedBeforeMoving` false). It is reported under `notObserved` with
+its raw record (`shiftCredited` 0.090 m, measured with the move already under way, so not a measurement of the idle
+case; arrived at 4.5 m). On the 8 m course with a 4 m rise, 11.8 cm of route is about 5.9 cm of height. A faster flyer, a longer frame
 or a steeper climb gives a larger bound and a larger effect. The cause inside the leg's resumption after a block is not
 established. Shifts larger than one step, shifts during a block, pauses, ordinary resumed travel and bounded completion
 keep their own required checks. `DiagonalRules.WithinBoundaryStep` holds the rule, with offline tests (the recorded
