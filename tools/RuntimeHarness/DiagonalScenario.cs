@@ -447,7 +447,8 @@ namespace KingmakerFlight.RuntimeHarness
             var samples = new JArray();
             flight["samples"] = samples;
             float worst = 0f, worstCarrier = 0f, worstEntity = 0f, worstView = 0f;
-            int probed = 0, travelling = 0, surfaceMissing = 0, firstFrame = -1, firstMovingFrame = -1;
+            int probed = 0, travelling = 0, surfaceMissing = 0, surfaceSteps = 0, firstFrame = -1, firstMovingFrame = -1;
+            var stepFrames = new JArray();
             float firstAlong = -1f, firstMovingAlong = -1f;
             float began = Time.realtimeSinceStartup;
             // Every rendered frame from the click on, after the product's own writes (review of S08-B on DESKTOP: sampling
@@ -469,12 +470,21 @@ namespace KingmakerFlight.RuntimeHarness
                     travelling++;
                     worst = Math.Max(worst, Math.Abs(owned - expected));
                     worstCarrier = Math.Max(worstCarrier, Math.Abs(carrier - owned));
-                    if (surface.HasValue)
+                    // The game places the entity on its own walking surface plus the carrier; where that surface departs from
+                    // the physics ground by more than 10 cm (a navmesh step at an obstacle's edge, as a walking unit would
+                    // meet it) the frame is counted and listed apart, not compared.
+                    float step = surface.HasValue ? a.Position.y - carrier - surface.Value : 0f;
+                    if (!surface.HasValue) surfaceMissing++;
+                    else if (Math.Abs(step) > 0.1f)
+                    {
+                        surfaceSteps++;
+                        if (stepFrames.Count < 20) stepFrames.Add(new JArray(Time.frameCount, Math.Round(s, 3), Math.Round(step, 3), Math.Round(entity, 3), Math.Round(expected, 3)));
+                    }
+                    else
                     {
                         worstEntity = Math.Max(worstEntity, Math.Abs(entity - expected));
                         worstView = Math.Max(worstView, Math.Abs(model - expected));
                     }
-                    else surfaceMissing++;
                 }
 
                 if (probed % 2 == 1 && samples.Count < 600)
@@ -514,6 +524,9 @@ namespace KingmakerFlight.RuntimeHarness
             flight["firstMovingAlong"] = firstMovingAlong;
             flight["travellingFrames"] = travelling;
             flight["groundMissingWhileTravelling"] = surfaceMissing;
+            flight["surfaceStepFrames"] = surfaceSteps;
+            flight["surfaceStepColumns"] = "frame, metres along the route, game surface minus physics ground, entity above physics ground, expected altitude";
+            flight["surfaceSteps"] = stepFrames;
             flight["routeMetres"] = length;
             flight["target"] = target;
             flight["worstErrorWhileTravelling"] = worst;
@@ -548,7 +561,8 @@ namespace KingmakerFlight.RuntimeHarness
             && (bool?)f["arrived"]?["atHeight"] == true
             && Math.Abs(((float?)f["heightAfter"] ?? -9f) - target) < 0.01f && (float?)f["worstErrorWhileTravelling"] <= 0.15f && (float?)f["worstCarrierMinusController"] < 0.002f
             && (float?)f["worstEntityAboveGroundMinusExpected"] <= 0.15f && (float?)f["worstModelAboveGroundMinusExpected"] <= 0.15f
-            && (int?)f["travellingFrames"] > 20 && (int?)f["groundMissingWhileTravelling"] <= 0.1f * (int)f["travellingFrames"] && (float?)f["firstProbeAlong"] < 0.05f
+            && (int?)f["travellingFrames"] > 20 && (int?)f["groundMissingWhileTravelling"] <= 0.1f * (int)f["travellingFrames"]
+            && (int?)f["surfaceStepFrames"] <= Math.Max(3, 0.05f * (int)f["travellingFrames"]) && (float?)f["firstProbeAlong"] < 0.05f
             && Math.Abs((float?)f["finalCorrection"] ?? 9f) <= 0.25f && (int?)f["trajectoryWrites"] > 10
             && ((JArray)f["atMarks"]).Skip(1).Take(3).All(m => Math.Abs((float)m["controller"] - (float)m["expected"]) <= 0.15f);
 
