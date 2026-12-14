@@ -118,43 +118,39 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>
-        /// The flyer was displaced to (<paramref name="x"/>, <paramref name="z"/>) while flying the piece that ends at
-        /// <paramref name="pieceEnd"/>: nothing is credited, the next movement counts from there (a held anchor is dropped, so
-        /// the jump is never counted as the move's last step), and the distance the displacement carried it forward along
-        /// the piece is remembered as excluded (<see cref="ExcludedMetres"/>), so the arrival never completes it either
-        /// (independent review of S08-B on DESKTOP: a 12 cm shift excluded during a block came back at the arrival).
+        /// The flyer was displaced to (<paramref name="x"/>, <paramref name="z"/>): nothing is credited, and the next movement
+        /// counts from there (a held anchor is dropped, so the jump is never counted as the move's last step).
         /// </summary>
-        public void Displaced(int pieceEnd, float x, float z)
+        public void Displaced(float x, float z)
         {
-            if (observed && points.Length >= 2 && pieceEnd >= 1 && pieceEnd < points.Length)
-                ExcludedMetres += Math.Max(0f, AlongPiece(pieceEnd, x, z) - AlongPiece(pieceEnd, seenX, seenZ));
             lastX = seenX = x;
             lastZ = seenZ = z;
             observed = true;
         }
 
-        /// <summary>The distance along the route that displacements carried the flyer forward (metres): never credited.</summary>
-        public float ExcludedMetres { get; private set; }
-
-        /// <summary>Where the route's credited distance ends: its length less what displacements carried the flyer (metres).</summary>
-        public float CreditableMetres => Math.Max(0f, HorizontalMetres - ExcludedMetres);
+        /// <summary>
+        /// How far the flyer at (<paramref name="x"/>, <paramref name="z"/>) physically is from the route's end, measured along
+        /// its last piece (<paramref name="pieceEnd"/>), in metres; 0 at or past the end.
+        /// </summary>
+        public float PhysicalShortfall(int pieceEnd, float x, float z) =>
+            points.Length < 2 || pieceEnd < 1 || pieceEnd >= points.Length ? 0f : Math.Max(0f, HorizontalMetres - AlongPiece(pieceEnd, x, z));
 
         /// <summary>
-        /// The height the order completes at: its target, or, after a displacement was excluded, the height the creditable
-        /// distance earns (the target less the excluded distance's share).
+        /// The progress the arrival completes to for a flyer at (<paramref name="x"/>, <paramref name="z"/>) on the last piece:
+        /// the confirmed progress plus the physical shortfall to the route's end and any corner shortfall still owed, never
+        /// beyond the route. Confirmed progress never exceeds the flyer's own position, so whatever a displacement carried it
+        /// is the gap between the two and is never completed, while progress earned before a displacement is never taken
+        /// back (independent review of S08-B on DESKTOP: an accumulated exclusion took back earned progress after opposing
+        /// shifts, and missed a shift while the agent was idle).
         /// </summary>
-        public float CompletionTarget => ExcludedMetres > 1e-5f ? AltitudeAt(CreditableMetres) : TargetAltitude;
+        public float ArrivalCompletion(int pieceEnd, float x, float z) =>
+            Math.Min(HorizontalMetres, Math.Max(ProgressMetres, ProgressMetres + PhysicalShortfall(pieceEnd, x, z) + cornerCredit));
 
-        /// <summary>
-        /// The arrival completes the route's credited distance when what is left of it is within <paramref name="radiusMetres"/>:
-        /// the physical shortfall and any genuine unwritten step, never the excluded distance. Returns the progress added.
-        /// </summary>
-        public float CompleteRoute(float radiusMetres)
+        /// <summary>Completes the route at <paramref name="completedMetres"/> (from <see cref="ArrivalCompletion"/>); the corner credit is spent.</summary>
+        public void CompleteRoute(float completedMetres)
         {
-            float end = CreditableMetres;
-            float added = Math.Max(0f, Math.Min(end - ProgressMetres, radiusMetres));
-            ProgressMetres = Math.Min(end, ProgressMetres + added);
-            return added;
+            ProgressMetres = Math.Max(ProgressMetres, Math.Min(HorizontalMetres, completedMetres));
+            cornerCredit = 0f;
         }
 
         // The distance along the route of a point's projection on the piece ending at pieceEnd (clamped to the piece).
@@ -169,16 +165,17 @@ namespace KingmakerFlight.Core
 
         /// <summary>
         /// The height change the arrival actually makes, from the altitude the flyer holds
-        /// (<paramref name="heldAltitude"/>) to the <see cref="CompletionTarget"/>, or null: made only when it is at most the largest correction
+        /// (<paramref name="heldAltitude"/>) to <paramref name="completionAltitude"/> (the height the completed progress earns), or
+        /// null: made only when it is at most the largest correction
         /// (25 cm) and no more than the trajectory's own slope (the order's, or a released press's resumed slope) over
         /// <paramref name="allowanceMetres"/> of its route (the arrival radius, any corner shortfall, and one step whose height
         /// is earned but not yet written). A bigger shortfall (a write that did not happen, a press held to the end) is never
         /// made up at once on arrival (independent review of S08-B on DESKTOP: the trajectory and the flyer were bounded apart,
         /// and a 40 cm write passed; a reachable resumed climb was measured at the order's shallower slope and refused).
         /// </summary>
-        public float? ArrivalCorrection(float heldAltitude, float allowanceMetres)
+        public float? ArrivalCorrection(float heldAltitude, float allowanceMetres, float completionAltitude)
         {
-            float change = CompletionTarget - heldAltitude;
+            float change = completionAltitude - heldAltitude;
             if (Math.Abs(change) > MaxFinalCorrectionMetres + 0.001f) return null;
             float distance = baseSlope < 1e-5f ? 0f : Math.Abs(change) / baseSlope;
             return distance <= Math.Max(0f, allowanceMetres) + 0.001f ? change : (float?)null;
