@@ -31,6 +31,8 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal sealed partial class ElevationScenario
     {
+        private const float HeldClimbSpareMetres = 0.05f;
+
         private IEnumerator CombatGlide(UnitEntityData a, UnitEntityData b, bool pilot)
         {
             var record = new JObject { ["pilot"] = pilot };
@@ -122,7 +124,7 @@ namespace KingmakerFlight.RuntimeHarness
             JObject held = null;
             yield return CombatHeldStop(a, wingsA, turn, Node(home + dir * GlideLength), cases, "heldThenStopped", c => held = c);
             Check("combat glide held press: the 8 m climb held at its height by the Wings button from 2 m to 6.5 m, the press abandoned and the flight stopped at 7 m: the height stayed while held, the resumed climb kept " + (pilot ? "the approved 45 degrees at most" : "2 m a metre at most") + ", and the turn was charged the route flown and the height made, settled once (" + (pilot ? "pilot on" : "pilot off") + ")",
-                held != null && Priced(held, pilot, 12f) && CommittedAsSet(held, null) && HeldThenStopped(held, pilot), held);
+                held != null && Priced(held, pilot, 12f) && CommittedAsSet(held, HeldClimbSpareMetres) && HeldThenStopped(held, pilot), held);
 
             // 3. Exactly the total: an ascent (3 m forward, 1 m up) and a shallow descent (4 m forward, 2 m down).
             yield return FlyerTurnNow(a, t => turn = t);
@@ -357,9 +359,10 @@ namespace KingmakerFlight.RuntimeHarness
             float start = product.OwnedAltitude(a) ?? -1f;
             c["startHeight"] = start;
             c["target"] = product.AimTarget;
-            SetRemainingMetres(a, turn, Math.Min(12.15f, quote + 0.05f));
+            float intendedAvailable = Math.Min(12.15f, quote + HeldClimbSpareMetres);
+            SetRemainingMetres(a, turn, intendedAvailable);
             yield return Frames(6);
-            c["intendedAvailable"] = Math.Min(12.15f, quote + 0.05f);
+            c["intendedAvailable"] = intendedAvailable;
             float speed = a.CurrentSpeedMps, before = LiveRemainingSeconds(a, turn);
             c["speedBefore"] = speed;
             int settlements = product.Settlements;
@@ -485,7 +488,8 @@ namespace KingmakerFlight.RuntimeHarness
         // and the height made (the walk's own overrun only as a recorded residual), settled once.
         private static bool HeldThenStopped(JObject c, bool pilot)
         {
-            if ((bool?)c["pressed"] != true || (bool?)c["released"] != true || (bool?)c["wingsOnAfter"] != true || c["spentMetres"] == null || (int?)c["settlements"] != 1) return false;
+            if ((int?)c["commit"]?["committed"] != 1 || (bool?)c["pendingAtStop"] != true || (bool?)c["pressed"] != true
+                || (bool?)c["released"] != true || (bool?)c["wingsOnAfter"] != true || c["spentMetres"] == null || (int?)c["settlements"] != 1) return false;
             float start = (float)c["startHeight"], along = (float)c["alongAfter"], height = (float?)c["heightAfter"] ?? -1f;
             float resumedRun = along - (float)c["alongAtRelease"], resumedRise = height - (float)c["heightAtRelease"];
             float made = along + (height - start), spent = (float)c["spentMetres"], residual = (float?)c["residualMetres"] ?? 0f;
