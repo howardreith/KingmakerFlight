@@ -1440,7 +1440,7 @@ namespace KingmakerFlight.Native
             /// <summary>Where the flyer stood on the last frame it was seen unable to move: the first resumed step counts from there.</summary>
             public Vector3 LastBlockedAt;
             public float? ReleaseStepMetres;
-            public int FinalMovementWrites;
+            public int NativeStepWrites;
 
             /// <summary>Whether its movement agent was moving at the last frame the order was followed (a block's entry step is its own only then).</summary>
             public bool WasAgentMoving;
@@ -2369,26 +2369,28 @@ namespace KingmakerFlight.Native
         // Update can run before Kingmaker's movement tick. On a steep approach one genuine last step can otherwise
         // remain unwritten until arrival, where the 25 cm correction limit must still apply to the whole correction.
         // Follow that step in its movement frame, using the engine's recorded start, end and tick time.
-        internal static void FollowLastMovementStep()
+        internal static void FollowSteepMovement()
         {
             if (legs.Count == 0 || GamePaused() || !FlightInput.InOrdinaryPlay() || FlightInput.CurrentCombatMode() != CombatMode.OutOfCombat) return;
             foreach (PendingLeg pending in legs.Values.ToList())
             {
                 UnitEntityData unit = pending.Unit;
                 Trajectory glide = pending.Glide;
-                if (pending.Mode != CombatMode.OutOfCombat || glide == null || pending.GlideHeld || pending.BlockedAt.HasValue || !pending.WasAgentMoving
+                if (pending.Mode != CombatMode.OutOfCombat || glide == null || !glide.NeedsMovementTick || pending.GlideHeld || pending.BlockedAt.HasValue
                     || pending.Cancelled != null || pending.Move == null || unit == null || unit.Destroyed || !CanMove(pending)
                     || unit.LastMoveTime != Game.Instance.TimeController.GameTime || !unit.HasMotionThisTick
                     || FlightApi.FlightSerialOf(unit) != pending.FlightSerial || !FlightApi.IsHeldAirborne(unit)) continue;
-                int lastPiece = glide.PointCount - 1;
-                if (lastPiece < 1 || (pending.Segmented && pending.SegmentIndex != lastPiece) || !NearPieceEnd(pending)) continue;
+                // Use one cadence over this entire course. Starting the extra sample only as an ordinary flight entered
+                // its last 20 cm combined two steps on one displayed frame after a Wings release (20261214T220344Z).
+                int piece = pending.Segmented ? pending.SegmentIndex : glide.PointCount - 1;
+                if (piece < 1 || (!pending.WasAgentMoving && (pending.Move.IsFinished || unit.View?.MovementAgent?.IsReallyMoving != true))) continue;
                 // A hold, displacement or earlier unwritten height must still go through the ordinary progress guards.
                 float? owned = FlightApi.OwnedAltitude(unit);
                 if (!owned.HasValue || Math.Abs(owned.Value - glide.Altitude) > Trajectory.WriteStepMetres) continue;
                 Vector3 from = unit.PreviousPosition, at = unit.Position;
-                if (!glide.ObserveNativeStep(lastPiece, from.x, from.z, at.x, at.z, StepAllowanceMetres(pending, true))) continue;
+                if (!glide.ObserveNativeStep(piece, from.x, from.z, at.x, at.z, StepAllowanceMetres(pending, true))) continue;
                 string refusal = WriteGlide(pending, glide.Altitude);
-                if (refusal == null) pending.FinalMovementWrites++;
+                if (refusal == null) pending.NativeStepWrites++;
                 else pending.Cancelled = refusal;
             }
         }
@@ -2405,7 +2407,7 @@ namespace KingmakerFlight.Native
                 + " altitude=" + glide.Altitude.ToString("0.000", c) + " owned=" + owned.Value.ToString("0.000", c) + " worst=" + pending.GlideWorstError.ToString("0.000", c)
                 + " correction=" + (pending.GlideFinalCorrection.HasValue ? pending.GlideFinalCorrection.Value.ToString("0.000", c) : "none")
                 + (pending.ReleaseStepMetres.HasValue ? " releaseStep=" + pending.ReleaseStepMetres.Value.ToString("0.00000", c) : "")
-                + " finalMovementWrites=" + pending.FinalMovementWrites;
+                + " nativeStepWrites=" + pending.NativeStepWrites;
         }
 
         /// <summary>Slack (metres) added to a frame's plausible movement: rounding, the engine's own small corrections.</summary>

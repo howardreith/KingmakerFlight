@@ -266,6 +266,9 @@ namespace KingmakerFlight.Tests
         public static void ASteepDescentWritesTheEarnedNativeStepBeforeTheBoundedArrival()
         {
             var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 3f) }, 9f, 0.5f);
+            Assert.True(t.NeedsMovementTick, "the steep edge descent follows each native step from the start");
+            var routine = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);
+            Assert.True(!routine.NeedsMovementTick, "the ordinary climb keeps its regular sampling throughout the course");
             t.Observe(1, 0f, 0f, false);
             Walk(t, 1, 0f, 0f, 0f, 2.875f, 25);
             float before = t.Altitude;
