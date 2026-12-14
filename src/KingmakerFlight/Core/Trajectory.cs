@@ -72,9 +72,12 @@ namespace KingmakerFlight.Core
         /// move is not what moved it: not started, queued, paused, displaced) records the position and adds nothing.
         /// <paramref name="holdAnchor"/> (with <paramref name="ownMovement"/> false): the flyer's own move is running but its
         /// movement is not confirmed yet in this frame (the engine's movement time has not grown yet); nothing is added and
-        /// the last position is kept, so the distance is counted once it is confirmed. Returns the progress added (metres).
+        /// the last position is kept, so the distance is counted once it is confirmed. <paramref name="maxStepMetres"/> caps the
+        /// movement this one observation may credit: a piece's or the route's last step is its own movement only as far as
+        /// the flyer could have moved since its last confirmed frame, and a flyer displaced into the end while it stood
+        /// still earns nothing more than that (independent review of S08-B on DESKTOP). Returns the progress added (metres).
         /// </summary>
-        public float Observe(int pieceEnd, float x, float z, bool ownMovement, bool holdAnchor = false)
+        public float Observe(int pieceEnd, float x, float z, bool ownMovement, bool holdAnchor = false, float maxStepMetres = float.PositiveInfinity)
         {
             if (!ownMovement && holdAnchor && observed) return 0f;
             float dx = observed ? x - lastX : 0f, dz = observed ? z - lastZ : 0f;
@@ -87,6 +90,7 @@ namespace KingmakerFlight.Core
             // Only the movement along the active piece counts (independent review: sideways or backward motion after an
             // excluded displacement earns nothing).
             float moved = length > 1e-5f ? Math.Max(0f, (dx * (b.X - a.X) + dz * (b.Z - a.Z)) / length) : 0f;
+            moved = Math.Min(moved, Math.Max(0f, maxStepMetres));
             float along = cumulative[pieceEnd - 1];
             if (length > 1e-5f)
             {
@@ -149,9 +153,18 @@ namespace KingmakerFlight.Core
         /// vertical share of the horizontal distance not yet confirmed, plus a millimetre); otherwise null (the order ends
         /// at the height reached).
         /// </summary>
-        public float? FinalCorrection(float boundMetres)
+        public float? FinalCorrection(float boundMetres) => FinalCorrectionFrom(Altitude, boundMetres);
+
+        /// <summary>
+        /// The height change still to make on arrival from the altitude the flyer actually holds,
+        /// <paramref name="actualAltitude"/>: the target less that altitude, made only when it is no more than
+        /// <paramref name="boundMetres"/> plus a millimetre; otherwise null (the order ends at the height reached). The
+        /// bound is on the change actually made, so an altitude held back (a held press, a write that did not happen) is
+        /// never made up at once on arrival (independent review of S08-B on DESKTOP).
+        /// </summary>
+        public float? FinalCorrectionFrom(float actualAltitude, float boundMetres)
         {
-            float remaining = TargetAltitude - Altitude;
+            float remaining = TargetAltitude - actualAltitude;
             return Math.Abs(remaining) <= boundMetres + 0.001f ? remaining : (float?)null;
         }
 
