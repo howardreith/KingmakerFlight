@@ -216,8 +216,9 @@ namespace KingmakerFlight.Native
                     // match the press (Sprint 08): its height is held where it is while the press lasts. The click then
                     // decides (a landing, or a refusal that is itself the newer height instruction); a press abandoned without
                     // a click lets the flight go on (review round 3: ending it at the press changed the order without a click).
-                    FlightAim.HoldGlide(wings.Unit, true);
-                    press.Shown = Snapshot(wings.Unit, wings.ActivatableAbility);
+                    UnitEntityData pressed = wings.Unit;
+                    ActivatableAbility ability = wings.ActivatableAbility;
+                    press.Shown = HeldPressCapture.Capture(() => FlightAim.HoldGlide(pressed, true), () => FlightAim.HoldGlide(pressed, false), () => Snapshot(pressed, ability));
                 }
             }
             catch (Exception)

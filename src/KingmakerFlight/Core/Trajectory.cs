@@ -27,9 +27,9 @@ namespace KingmakerFlight.Core
         // Where the flyer was at the last observation, whatever was credited (the anchor above may be held behind it).
         private float seenX, seenZ;
 
-        // The altitude climbs (or descends) linearly from (baseProgress, baseAltitude) to the target at the route's end:
-        // (0, start) unless a held Wings press re-based it (Rebase).
-        private float baseProgress, baseAltitude;
+        // The altitude climbs (or descends) linearly from (baseProgress, baseAltitude) towards the target, at baseSlope metres
+        // of height per metre of route: (0, start) at the route's own slope unless a held Wings press re-based it (Rebase).
+        private float baseProgress, baseAltitude, baseSlope;
 
         /// <param name="route">The approved route (world points, its first the flyer's own ground point); Y is ignored.</param>
         public Trajectory(IList<RoutePoint> route, float startAltitude, float targetAltitude)
@@ -41,7 +41,14 @@ namespace KingmakerFlight.Core
             StartAltitude = startAltitude;
             TargetAltitude = targetAltitude;
             baseAltitude = startAltitude;
+            baseSlope = HorizontalMetres > 0f ? Math.Abs(targetAltitude - startAltitude) / HorizontalMetres : 0f;
         }
+
+        /// <summary>
+        /// The steepest climb or descent a released press may resume at (metres of height per metre of route), unless the
+        /// order's own slope is steeper: as steep as the steep combined orders the planner approves (2 m forward, 4 m up).
+        /// </summary>
+        public const float MaxReleaseSlope = 2f;
 
         /// <summary>The route's horizontal length H (metres).</summary>
         public float HorizontalMetres { get; }
@@ -78,22 +85,29 @@ namespace KingmakerFlight.Core
         /// </summary>
         public float AltitudeAt(float progressMetres)
         {
-            float rest = HorizontalMetres - baseProgress;
-            if (rest <= 1e-5f) return progressMetres >= HorizontalMetres - 1e-5f ? TargetAltitude : baseAltitude;
-            float p = Clamp01((progressMetres - baseProgress) / rest);
-            return baseAltitude + p * (TargetAltitude - baseAltitude);
+            // A route with no horizontal length (never re-based) is at its target.
+            if (HorizontalMetres <= 1e-5f) return TargetAltitude;
+            float flown = Math.Max(0f, Math.Min(progressMetres, HorizontalMetres) - baseProgress);
+            float change = Math.Min(Math.Abs(TargetAltitude - baseAltitude), baseSlope * flown);
+            return baseAltitude + Math.Sign(TargetAltitude - baseAltitude) * change;
         }
 
         /// <summary>
         /// A press on the Wings action held the height while the flyer flew on: from where it is now (the progress
         /// confirmed), the trajectory continues from <paramref name="heldAltitude"/>, the altitude actually held, and makes the
-        /// rest of the change over the rest of the route, so the release neither jumps to the height the distance flown
-        /// would have earned nor leaves the change unmade (independent review of S08-B on DESKTOP).
+        /// rest of the change over the rest of the route, so the release never jumps to the height the distance flown would
+        /// have earned (independent review of S08-B on DESKTOP). The resumed slope is at most <see cref="MaxReleaseSlope"/>
+        /// (or the order's own slope, if steeper): a release too late to make the rest at that slope ends short of the
+        /// target, and a release at the route's end keeps the height held, the arrival correction aside.
         /// </summary>
         public void Rebase(float heldAltitude)
         {
-            baseProgress = ProgressMetres;
+            baseProgress = Math.Min(ProgressMetres, HorizontalMetres);
             baseAltitude = heldAltitude;
+            float rest = HorizontalMetres - baseProgress;
+            float own = HorizontalMetres > 0f ? Math.Abs(TargetAltitude - StartAltitude) / HorizontalMetres : 0f;
+            float needed = rest > 1e-5f ? Math.Abs(TargetAltitude - heldAltitude) / rest : float.PositiveInfinity;
+            baseSlope = Math.Min(needed, Math.Max(own, MaxReleaseSlope));
         }
 
         /// <summary>
@@ -122,13 +136,21 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>
-        /// The arrival's correction: <see cref="FinalCorrection"/>, but none when the altitude the flyer actually holds,
-        /// <paramref name="heldAltitude"/>, has fallen behind the trajectory's by more than the largest correction (a write
-        /// that did not happen is never made up at once on arrival; independent review of S08-B on DESKTOP). The ordinary
-        /// lag of the frame's own write is far below that.
+        /// The height change the arrival actually makes, from the altitude the flyer holds
+        /// (<paramref name="heldAltitude"/>) to the target, or null: made only when it is at most the largest correction
+        /// (25 cm) and no more than the order's own climb or descent over <paramref name="allowanceMetres"/> of its route (the
+        /// arrival radius, any corner shortfall, and one step whose height is earned but not yet written). A bigger
+        /// shortfall (a write that did not happen, a press held to the end) is never made up at once on arrival (independent
+        /// review of S08-B on DESKTOP: the trajectory and the flyer were bounded apart, and a 40 cm write passed).
         /// </summary>
-        public float? ArrivalCorrection(float heldAltitude, float boundMetres) =>
-            Math.Abs(Altitude - heldAltitude) <= MaxFinalCorrectionMetres ? FinalCorrection(boundMetres) : null;
+        public float? ArrivalCorrection(float heldAltitude, float allowanceMetres)
+        {
+            float change = TargetAltitude - heldAltitude;
+            if (Math.Abs(change) > MaxFinalCorrectionMetres + 0.001f) return null;
+            float rise = Math.Abs(TargetAltitude - StartAltitude);
+            float distance = rise < 1e-5f || HorizontalMetres <= 0f ? 0f : Math.Abs(change) / rise * HorizontalMetres;
+            return distance <= Math.Max(0f, allowanceMetres) + 0.001f ? change : (float?)null;
+        }
 
         /// <summary>
         /// One observation of the flyer's horizontal position while it flies the piece that ends at route point
