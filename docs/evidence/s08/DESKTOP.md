@@ -150,14 +150,18 @@ shipped product (runs `20261213T164754Z` and `20261213T175705Z`, the same camera
 with the marker and label red at the flyer's own height; its reduced copy and the two clips side by side are part of #25's consolidated
 evidence, as is the continuous-climb clip.
 
-**PR #23 description** (https://github.com/howardreith/KingmakerFlight/pull/23, corrected on DESKTOP before the first review round there). Its
-measured-causes list now reads, for the cursor line: "The game's own cursor stayed `NormalCursor` throughout, with no
-click-pointer decals. **Correction:** this was measured with Unity's pointer at rest. The posted mouse moves did not move
-Unity's pointer vertically: range 0 px on DATA (run `20261213T065745Z`) and 0 px on DESKTOP (runs `20261213T164234Z` and
-`20261213T164754Z`, 300 moves posted, game in the foreground; only the vertical axis was recorded in those runs). The
-game's own pointer and cursor path was therefore not exercised natively on either machine." It keeps: "The owner's original report was not reproduced beyond these causes, so
-it stays open for the physical check." The scenario's case list names the posted moves as "recorded; it counts only if
-Unity's pointer moved, which it did not".
+**PR #23 description** (https://github.com/howardreith/KingmakerFlight/pull/23, corrected on DESKTOP before the first
+review round there; its pointer wording again after the third and fourth). Its measured-causes list now reads, for the cursor line: "The game's own cursor stayed
+`NormalCursor` throughout, with no click-pointer decals. **Correction:** this was measured while Unity's pointer did not
+move vertically; its horizontal travel was not recorded then. The posted mouse moves did not move Unity's pointer
+vertically: range 0 px on DATA (run `20261213T065745Z`) and 0 px on DESKTOP (runs `20261213T164234Z` and
+`20261213T164754Z`, 300 moves posted, game in the foreground; only the vertical axis was recorded in those runs, its
+horizontal travel unmeasured). The DESKTOP runs that record both axes, `20261213T234936Z` and `20261213T235237Z`,
+measured 0 px on either axis. The game's own pointer and cursor path was therefore not exercised natively on either
+machine." It keeps: "The owner's original report was not reproduced beyond these causes, so it stays open for the
+physical check." The scenario's case list names the posted moves as "recorded; it counts only if Unity's pointer follows
+the posted points, which it did not: 0 px vertically in every recorded run, and 0 px on both axes in the DESKTOP runs
+that record both".
 
 **DATA's three review rounds on #23**, reconstructed from the commit messages, are posted as
 https://github.com/howardreith/KingmakerFlight/pull/23#issuecomment-7677056864: round 1 → `c9495f0`, round 2 → `458d801`
