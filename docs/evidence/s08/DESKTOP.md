@@ -179,6 +179,7 @@ Product on this branch, as built on DESKTOP:
 | `55982c01b56ec593eda497fc09e5f7ebf7e823bbd74848e8c7b318a6bd9885a4` | from `e24ced6`, after the first round's fix |
 | `538315755c5a1285702ad92421c70a43864c5f9ab4ec4c66a3b55a079f017958` | from `350ca04`, after the second round's fix |
 | `9c018a60f2fc87fbd9ec2c5d28a4cbc0a018e875903491c3fba7ee59dbbe538d` | from `c0e4009`, after the third round's fix |
+| `fb6ab160486a68b8a8c844715cd9d7c2d30c8ab031f7026ff36decfd8bba91e2` | from `9b6c198`, after the fourth round's fix |
 
 ### 4.1 Gates and pushes on #24
 
@@ -201,6 +202,9 @@ Totals are unit / build-input / runtime self-tests. Every gate exited 0.
 | `2302ebf` | controller receipt | 01:41:47 | 499 / 7 / 85 | pushed 01:41:52 |
 | `c0e4009` | controller receipt | 02:18:30 | 503 / 7 / 85 | not pushed (its native run failed, 4.2) |
 | `3099864` | controller receipt | 02:28:05 | 503 / 7 / 85 | carried by the next head |
+| `71217be` | controller receipt | 02:38:36 | 503 / 7 / 85 | pushed 02:38:41 |
+| `9b6c198`, `60400a8`, `30b5ad0` | controller receipts | 03:18:27, 03:36:34, 03:53:05 | 504 / 7 / 85 each | carried by the next head |
+| `0a923b3` | controller receipt | 04:05:12 | 504 / 7 / 85 | carried by the next head |
 
 The three earlier gates, as their records read. The first two are the offline gate logs: the lab's
 `gates/test-s08-diagonal-<head>-<time>.log`, with lines between the first and last left out. The third is the controller
@@ -250,7 +254,15 @@ claimed.
 | `20261214T014247Z` | `2302ebf` | 17/17 | The head of the third DESKTOP review round, after a launch failure (`014157Z`). |
 | `20261214T021130Z` | `e4a4373` | 19/21, failed | **Reproduction, round 3**: the new cases on the round-2 product (4.3), after a launch failure (`021041Z`). |
 | `20261214T021835Z` | `c0e4009` | 19/21, failed | The product right; the harness counted the arrival's bounded completion as credit for a shift (4.3). |
-| `20261214T022811Z` | `3099864` | 21/21 | The third round's fix; the measurements in 4.4 and the clip in 4.5. |
+| `20261214T022811Z` | `3099864` | 21/21 | The third round's fix. |
+| `20261214T024426Z` | `71217be` | 21/21 | The head of the fourth DESKTOP review round, after three launch failures (`023846Z`, `023935Z`, `024337Z`). |
+| `20261214T031011Z` | `b564f08` | 24/24 | **Reproduction, round 4**, on the round-3 product. Its checks passed, but its record shows the defect: the nudged flight's arrival completed 14.3 cm of route though the endpoint was 2 cm away. No check judged the completed frame then; `60400a8` adds that check. |
+| `20261214T031922Z` | `9b6c198` | 24/24 | The fourth round's fix. |
+| `20261214T032745Z` | scratch `c1c27bf` | 19/24, failed as expected | The round-4 harness on the round-2 product, before the completion guard (a local branch, never pushed): with the hold landing after the native move finished, the arrival was processed while held (5.3 cm paused, 2.7 cm blocked). |
+| `20261214T033639Z` | `60400a8` | 23/24, failed | The corner: at the obstacle's step the nearest navmesh triangle did not contain the point, and the frame counted as unexplained (16.1 cm). `30b5ad0` looks for a containing triangle. |
+| `20261214T034433Z` | scratch `8245665` | 18/24, failed as expected | The completion check on the round-2 product too: the drifted flight's arrival completed 18.9 cm of route. |
+| `20261214T035311Z` | `30b5ad0` | 24/24 | |
+| `20261214T040517Z` | `0a923b3` | 24/24 | The measurements in 4.4 and the clip in 4.5. |
 
 Every run: game exit 0, owner state identical before and after, copy Mods empty, loader settings restored, Flight lock and
 reservation released.
@@ -324,6 +336,26 @@ The first fix run (`20261214T021835Z`) failed two checks. The product was right;
 the arrival's own bounded completion of the last stretch (within the 15 cm radius). `3099864` measures the credit on the
 frames the order is still pending and records the completion's step apart.
 
+**Round 4.** Reproduced on `b564f08` (run `20261214T031011Z`, round-3 product) and, for the completion guard, on a local
+scratch branch with the round-2 product (runs `20261214T032745Z` and `034433Z`); fixed in `9b6c198`:
+- **An excluded shift came back at the arrival.** The arrival admitted the whole remaining distance against its 15 cm
+  radius, so the 12 cm a block had excluded was completed there (14.3 cm completed for a 2 cm physical shortfall).
+  - *Fix:* the trajectory remembers the distance displacements carried the flyer forward (`ExcludedMetres`). The arrival
+    completes only the credited distance's shortfall (`CompleteRoute`), and the order completes at the height the
+    credited distance earns (`CompletionTarget`). The nudged and drifted flights now arrive at 4.44 m, not 4.5 m.
+- **A block's boundaries could lose or misattribute a step.**
+  - *Fix:* a block's entry step counts as the move's own only when its agent was moving on the frame before.
+  - *Fix:* on the release, the net shift during the block (from its first to its last blocked frame) is excluded, and
+    the first resumed step counts from where the block left the flyer.
+- **A release during a pause used stale progress.**
+  - *Fix:* the release observes the travel flown under the hold also while paused (observing writes nothing).
+- **The completion-path guard had no regression that told the paths apart.** Reading the native move's finished state
+  directly (the leg's own `UnitMoveTo`, outside the product's tick), the harness now holds on a frame where the move has
+  finished with the order pending. Both finished-move cases fail on the round-2 product and pass on the fix.
+
+The commit message of `9b6c198` names its reproduction as on "6f0c3f3's parent harness"; that hash does not exist. The
+reproduction was `b564f08` on the round-3 product (run `20261214T031011Z`), as `60400a8`'s message also records.
+
 Regressions, offline:
 - `TrajectoryTests`:
   - a jump, and a jump while the anchor is held;
@@ -344,105 +376,110 @@ Regressions, native: six required checks for the presses and displacements:
   `diagonal held press late`;
 - `diagonal displaced into the end`, `diagonal nudged while blocked`, `diagonal drifted while blocked` and
   `diagonal reblocked`;
-- `diagonal paused at the arrival` and `diagonal blocked at the arrival`.
+- `diagonal paused near the arrival` and `diagonal blocked near the arrival` (within 20 cm of the end);
+- `diagonal paused after the move finished` and `diagonal blocked after the move finished` (the finished native move
+  required);
+- `diagonal held press released while paused`.
 
-### 4.4 What run `20261214T022811Z` measured
+### 4.4 What run `20261214T040517Z` measured
 
 Each flight is sampled on every rendered frame from the click on, after the product's writes. The entity and the
 rendered model are measured against the physics ground under them at that frame. The record keeps every second frame.
-A flight's trace must reach within 20 cm of the route's end, with no probe failure; each did:
+A flight's trace must reach within 20 cm of the route's end, with no probe failure; each did. The game rendered fewer
+frames per second in this run than in the earlier ones (95 frames probed on the climb, against 158).
 
 | Flight | Route | Frames probed | Last probe | Worst controller error | Entity / model above ground (unfiltered) | Arrival change |
 |---|---|---:|---:|---:|---:|---:|
-| Climb, 0.5 → 4.5 m | 8.00 m, 2 points | 158 | 7.97 m | 6.1 cm | 6.1 / 6.1 cm (6.1) | +5.9 cm |
-| Descent, 4.5 → 0.5 m | 7.97 m, 2 points | 106 | 7.97 m | 6.1 cm | 6.2 / 6.2 cm (6.2) | −3.2 cm |
-| Around an obstacle, 0.5 → 4.5 m | 7.29 m, 5 points | 106 | 7.27 m | 6.7 cm | 6.7 / 6.7 cm (19.6) | +4.8 cm |
+| Climb, 0.5 → 4.5 m | 8.00 m, 2 points | 95 | 7.95 m | 6.1 cm | 6.1 / 6.1 cm (6.1) | +7.1 cm |
+| Descent, 4.5 → 0.5 m | 7.95 m, 2 points | 93 | 7.95 m | 6.1 cm | 6.3 / 6.3 cm (6.3) | −2.6 cm |
+| Around an obstacle, 0.5 → 4.5 m | 7.29 m, 5 points | 93 | 7.29 m | 6.7 cm | 13.7 / 13.7 cm (13.7) | +3.5 cm |
 
-The arrival change is the change actually made at the arrival, from the altitude held. It includes the frame's own
-unwritten step.
+At the obstacle's step there are two frames to account for:
+- *Frame 1765, 4.99 m along:* set apart as a terrain step. The containing navmesh triangle's plane sits 0.205 m above the
+  physics ground, and the entity and the model less the carrier stand 0.183 m above it, within 3 cm.
+- *Frame 1761, 4.66 m along:* counted as an unexplained placement offset. The containing triangle there sits 0.239 m up,
+  5.6 cm from the entity's 0.183 m.
 
-Around the obstacle, two frames are set apart as terrain steps: frames 1957 and 1959, at 4.76 and 4.90 m along. On
-both, the plane of the navmesh triangle under the flyer, computed from that triangle's own vertices, sits 0.228 and
-0.214 m above the physics ground. The entity less the carrier stands 0.242 and 0.234 m above it, within 2 cm of that
-plane. The plane's height depends only on the vertices, never on the entity's height. The unfiltered worst, 19.6 cm, is
-on those frames. No frame had an unexplained placement error.
+The ground under the unit's footprint (a cast of its corpulence radius) caught the taller obstacle beside it on both
+frames (0.69 and 0.74 m) and explains neither. The judged worst, 13.7 cm, includes the unexplained frame and is within
+the 15 cm bound.
 
-Earlier runs judged their set-apart frames otherwise, so their cause is unverified there:
-- `20261214T003325Z`: from the residual alone.
-- `20261213T235637Z`, `20261214T012618Z` and `20261214T013424Z`: from the nearest node's clamped position, which keeps
-  the height it was asked at (`NATIVE-CONTRACT.md`). On those runs the excluded frames' offsets (up to 21 cm) are not
-  independently explained.
+The terrain judgement used for each earlier run:
+- `20261213T235637Z` (harness `a73db8a`): counted every ground-present frame (the corner failed).
+- `20261214T000622Z` to `20261214T005419Z` (harness `c814b85` and later, up to `3266191`): set frames apart from the
+  residual alone.
+- `20261214T012618Z`, `20261214T013424Z` and `20261214T014247Z` (harness `d29adc8`): set frames apart from the nearest
+  node's clamped position, which keeps the height it was asked at (`NATIVE-CONTRACT.md`).
 
-Climb, expected against the entity above the ground at about 0, 2, 4, 6 and 8 m: 0.50 / 0.50, 1.47 / 1.46, 2.49 / 2.47,
-3.49 / 3.43, 4.49 / 4.50 m. No ground was missing on any travelling frame.
+Frames set apart in those runs are not independently explained. From `e4a4373` on, only a triangle's own plane (from
+`b564f08`, only a triangle containing the point) or, from `0a923b3`, the footprint ground can set a frame apart.
+
+Climb, expected against the entity above the ground at about 0, 2, 4, 6 and 8 m: 0.50 / 0.50, 1.45 / 1.39, 2.51 / 2.45,
+3.45 / 3.39, 4.48 / 4.43 m. No ground was missing on any travelling frame.
 
 Pause and block are judged from the engine's own state on each traced frame:
-- Each took effect on the trigger's own frame (2656, 2993).
-- On every paused frame (44), and on every frame A could not move (44), the height did not change and A did not move.
-  The first held frame is included (0.01 and 0.02 mm).
-- After the release, both flights arrived at 4.5 m. The largest single-frame change after release was 6.2 cm and
-  6.1 cm, one write of the resumed flight.
+- Each took effect on the trigger's own frame (2355, 2637).
+- On every paused frame (34), and on every frame A could not move (34), the height did not change, the first held frame
+  included (under 0.04 mm).
+- Both flights then arrived at 4.5 m.
 
-Pause and block applied as the move finished, within 20 cm of the end (the one-frame "move finished" window was not
-caught): nothing was written while held, and the order stayed pending throughout. Released, both arrived at 4.5 m, with
-changes of +2.9 and +4.2 cm.
+Held as the move finished:
+- *On a frame the harness saw A's native move finished with the order pending:* nothing was written and the arrival was
+  not processed while held, paused or blocked. Released, both completed at 4.5 m.
+- *Within 20 cm of the end:* the same.
 
-The halfway Stop kept 2.45 m and the Stop short of arrival kept 4.34 m, with no change for 3 s.
+The halfway Stop kept 2.44 m and the Stop short of arrival kept 4.34 m, with no change for 3 s.
 
 Held press:
-- *Discarded by a change of selection:* nothing was written while held. From the release frame on, the climb went from
-  1.67 m to 4.5 m at slope 0.80, at most 9.7 cm a frame (15.0 cm allowed). On every pending frame the height gained since
-  the release stayed under the slope times the distance flown since (excess −9.7 cm). The completion changed it 5.1 cm.
-- *Across a corner of a six-point route:* nothing was written while held. After the release, 0.71 to 4.5 m at slope
-  1.12, at most 15.0 cm a frame (19.8 allowed), excess −8.1 cm, completion 15.0 cm.
-- *Held to the last 0.41 m and released there with the order pending, at 7.57 m along:* it resumed at slope 2 (excess
-  −24.4 cm). The completion changed the height by 13.7 cm, and the order ended at 3.27 m, "the flight ended 0.01 m short
-  of its course's end; the height reached stands (3.3 m)".
-- *Across the arrival:* A stayed at 2.48 m, and the click then landed A.
+- *Discarded:* nothing was written while held. From the pointer-up at 4.16 m along and 1.68 m, the climb stayed within
+  slope 0.74 on every pending frame (excess 0.0) and reached 4.5 m, with a completion of 6.6 cm.
+- *Across a corner:* the same at slope 1.18 (excess 0.4 mm), completion 7.4 cm.
+- *Released with 0.40 m left:* slope 2 (excess 0.0), completion 11.9 cm, ending at 3.28 m short.
+- *Released during a pause:* nothing was written while paused, and the climb after it stayed within its slope.
+- *Across the arrival:* A stayed at 2.47 m, and the click then landed A.
 
 Blocked and moved:
-- Blocked halfway and moved to 10 cm from the end: no progress and no height while blocked; nothing credited after.
-- Stationary under a block 30 cm short and shifted 12 cm at once, or in 150 steps of 0.8 mm: no progress and no height
-  while blocked, and no credit for the shift on any pending frame after the release. Both then arrived at 4.5 m within
-  the arrival radius; the arrival's own bounded completion of the last stretch was 12.1 and 12.2 cm of route.
-- Blocked twice on the way, at 3 and 5 m, without being moved: nothing written while blocked; at each release the
-  confirmed progress was within 11.4 cm (one step) of the distance flown; arrived at 4.5 m.
+- Blocked halfway and moved 3.9 m to 10 cm from the end: nothing was credited, and the order completed at the height its
+  credited distance earned (2.59 m).
+- Shifted 12 cm while blocked, at once or in 150 steps: no progress and no height while blocked, and no credit on any
+  pending frame. The completion added at most 0.3 mm beyond the physical shortfall. Both arrived at 4.44 m.
+- Blocked twice without being moved: confirmed progress within 12.2 cm of the distance flown at both releases, and
+  arrived at 4.5 m.
 
 ### 4.5 The continuous-climb clip
 
-[`diagonal-climb.gif`](diagonal-climb.gif) is the clip run `20261214T022811Z` wrote, unchanged. The source run, as its
+[`diagonal-climb.gif`](diagonal-climb.gif) is the clip run `20261214T040517Z` wrote, unchanged. The source run, as its
 own records read:
 
 ```
-gate-native-30998644878a-…-20261214T023247726380Z.json   (agent-review.gate-receipt.v1)
-candidate=30998644878aa6459c67d66dc44f7371296ea6f6 gate=native started=2026-12-14T02:28:06Z
-recorded_at=20261214T023247726380Z duration_s=281.0 exit_code=0 passed=true worktree_unchanged=true
-log tail: native gate: run=20261214T022811Z-s08-diagonal-open scenario=s08-diagonal-open verdict=True status=passed
-          leak=False reservation=released commit=30998644878aa6459c67d66dc44f7371296ea6f6
-          dll=9c018a60f2fc87fbd9ec2c5d28a4cbc0a018e875903491c3fba7ee59dbbe538d
+gate-native-0a923b3e2dbf-…-20261214T041106036018Z.json   (agent-review.gate-receipt.v1)
+candidate=0a923b3e2dbf6f155138df0979b3a36b826441bd gate=native started=2026-12-14T04:05:13Z
+recorded_at=20261214T041106036018Z duration_s=352.6 exit_code=0 passed=true worktree_unchanged=true
+log tail: native gate: run=20261214T040517Z-s08-diagonal-open scenario=s08-diagonal-open verdict=True status=passed
+          leak=False reservation=released commit=0a923b3e2dbf6f155138df0979b3a36b826441bd
+          dll=fb6ab160486a68b8a8c844715cd9d7c2d30c8ab031f7026ff36decfd8bba91e2
           fixture=FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks
           fixture_sha256=4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7 third_party_mods=[]
-          … "clip":{"frames":42,"steps":126,"every":3,"bytes":1411525,"failure":null} …
+          … "clip":{"frames":24,"steps":70,"every":3,"bytes":757009,"failure":null} …
           Native gate passed (s08-diagonal-open).
 
-evidence/native/20261214T022811Z-s08-diagonal-open/run-summary.json
-build_commit=30998644878aa6459c67d66dc44f7371296ea6f6 dirty=false harness_sha256=8de04b76…
+evidence/native/20261214T040517Z-s08-diagonal-open/run-summary.json
+build_commit=0a923b3e2dbf6f155138df0979b3a36b826441bd dirty=false harness_sha256=953827d7…
 restoration: clean=true leak=false owner_digest_before=owner_digest_after=8094d1bc… initial_differences={}
              remaining_differences=[] copy_mods_empty=true copy_params_restored=true
 release: flight_lock_released=true reservation=released
 
-clips/s08-diagonal-climb.gif   480×270, 42 frames, 1411525 bytes,
-sha256 51663d4162a477423574e4f81ac386c9ef6bb075d170b160a6f91acd2aec7344 (the committed file's bytes)
+clips/s08-diagonal-climb.gif   480×270, 24 frames, 757009 bytes,
+sha256 3a60025cea59f3454cf491d7f157c6728a36e86b72d5bf23b505a49282f32b88 (the committed file's bytes)
 ```
 
-The committed GIF has the same bytes as the run's own clip; the controller's receipt for this run is in the
-enrollment's state. Runs on later, documents-only heads write their own clips, which are not committed.
+The committed GIF has the same bytes as the run's own clip. Runs on later, documents-only heads write their own clips,
+which are not committed.
 
 The crop is centred, in the recorder's own units (fractions of the screen), on the flyer, the destination ring and its
-footprint together. Before `a73db8a` the caller passed pixels where the recorder takes fractions, which pushed the crop
-into the upper right corner.
+footprint together. This run's lower frame rate gave 24 frames, against about 42 before.
 
-Every fifth frame was looked at on a contact sheet:
+Every third frame was looked at on a contact sheet:
 - the ring stands whole at the top in the opening frames;
 - A gains height as it travels toward it rather than climbing first;
 - the ring, line and footprint stay in view, and A ends at the ring;
@@ -465,4 +502,7 @@ Limitations kept:
 - A forward shove smaller than one plausible step, in a frame where the flyer is also moving and allowed to move, can
   still count as progress.
 - A press released too late to make the rest of the change at slope 2 ends the order short of its height.
-- After a displacement into the last 15 cm, the arrival still completes the last stretch within its bounded correction.
+- After a displacement, the order completes at the height its credited distance earns, below its target by the
+  displaced distance's share.
+- At the corner's obstacle the game's placement sits on a surface the navmesh plane explains only within about 5 cm; one
+  such frame counted as unexplained in run `20261214T040517Z` (13.7 cm, within the 15 cm bound).
