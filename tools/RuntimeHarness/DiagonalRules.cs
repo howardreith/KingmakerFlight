@@ -85,28 +85,42 @@ namespace KingmakerFlight.RuntimeHarness
             return ay - (nx * (x - ax) + nz * (z - az)) / ny;
         }
 
-        // Whether (x, z) lies in the triangle's horizontal projection, within slack metres of its edges.
+        // Whether (x, z) lies in the triangle's horizontal projection or within slack metres of it (its distance to the
+        // nearest edge, a physical bound whatever the triangle's shape; review of S08-B on DESKTOP).
         private static bool InsideXZ(float ax, float az, float bx, float bz, float cx, float cz, float x, float z, float slack)
         {
             float area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
             if (Math.Abs(area) < 1e-8f) return false;
-            float s = ((bx - x) * (cz - z) - (cx - x) * (bz - z)) / area;
-            float t = ((cx - x) * (az - z) - (ax - x) * (cz - z)) / area;
-            float u = 1f - s - t;
-            float edge = (float)Math.Sqrt(Math.Abs(area));
-            float tol = slack / Math.Max(edge, 1e-3f);
-            return s >= -tol && t >= -tol && u >= -tol;
+            float d1 = Cross(ax, az, bx, bz, x, z), d2 = Cross(bx, bz, cx, cz, x, z), d3 = Cross(cx, cz, ax, az, x, z);
+            bool inside = area > 0f ? d1 >= 0f && d2 >= 0f && d3 >= 0f : d1 <= 0f && d2 <= 0f && d3 <= 0f;
+            if (inside) return true;
+            float nearest = Math.Min(SegmentDistance(ax, az, bx, bz, x, z), Math.Min(SegmentDistance(bx, bz, cx, cz, x, z), SegmentDistance(cx, cz, ax, az, x, z)));
+            return nearest <= slack;
+        }
+
+        private static float Cross(float ax, float az, float bx, float bz, float x, float z) => (bx - ax) * (z - az) - (bz - az) * (x - ax);
+
+        private static float SegmentDistance(float ax, float az, float bx, float bz, float x, float z)
+        {
+            float dx = bx - ax, dz = bz - az, length = dx * dx + dz * dz;
+            float t = length < 1e-12f ? 0f : Math.Max(0f, Math.Min(1f, ((x - ax) * dx + (z - az) * dz) / length));
+            float px = ax + t * dx - x, pz = az + t * dz - z;
+            return (float)Math.Sqrt(px * px + pz * pz);
         }
 
         /// <summary>
-        /// A frame's placement for both what is judged: "ok", "step" (the navmesh surface explains both the entity's and the
-        /// model's offsets) or "placement" (either is unexplained); each measurement is less the carrier.
+        /// A frame's placement for both what is judged: "ok" (the entity and the model, each less the carrier, both within
+        /// 10 cm of the physics ground), "step" (one surface observed on its own, the navmesh triangle or the footprint ground,
+        /// departs from the ground by more than 10 cm and holds both the entity and the model within 3 cm) or "placement"
+        /// (anything else: no common surface explains both; review of S08-B on DESKTOP).
         /// </summary>
         public static string PlacementOfFrame(float entityLessCarrier, float modelLessCarrier, float physicsGround, float? navmeshSurface, float? footprintGround = null)
         {
-            string entity = Placement(entityLessCarrier, physicsGround, navmeshSurface, footprintGround), model = Placement(modelLessCarrier, physicsGround, navmeshSurface, footprintGround);
-            if (entity == "placement" || model == "placement") return "placement";
-            return entity == "step" || model == "step" ? "step" : "ok";
+            if (Math.Abs(entityLessCarrier - physicsGround) <= SurfaceStepMetres && Math.Abs(modelLessCarrier - physicsGround) <= SurfaceStepMetres) return "ok";
+            foreach (float? surface in new[] { navmeshSurface, footprintGround })
+                if (surface.HasValue && Math.Abs(surface.Value - physicsGround) > SurfaceStepMetres
+                    && Math.Abs(entityLessCarrier - surface.Value) <= OnSurfaceMetres && Math.Abs(modelLessCarrier - surface.Value) <= OnSurfaceMetres) return "step";
+            return "placement";
         }
 
         /// <summary>
@@ -114,6 +128,15 @@ namespace KingmakerFlight.RuntimeHarness
         /// last frame one on which the order was no longer pending (so the completion write is among the frames judged).
         /// </summary>
         public static bool HeldTraceComplete(string probeFailure, bool sawRelease, bool lastFramePending) => probeFailure == null && sawRelease && !lastFramePending;
+
+        /// <summary>
+        /// The accepted limitation for a shift made as a block clears (owner amendment of 2026-12-14): the product may credit
+        /// up to one plausible step of its own movement at the block's boundary, the largest bound recorded on the frames after
+        /// the release (<paramref name="boundaryStepMetres"/>: speed × frame time + 1 cm), and never more than the shift
+        /// itself. Anything larger is still a credited displacement.
+        /// </summary>
+        public static bool WithinBoundaryStep(float creditedMetres, float shiftMetres, float boundaryStepMetres) =>
+            !float.IsNaN(creditedMetres) && boundaryStepMetres > 0f && creditedMetres <= Math.Min(shiftMetres, boundaryStepMetres) + 0.002f;
 
         /// <summary>
         /// After a released press: the largest excess, over the frames after the release on which the order was still

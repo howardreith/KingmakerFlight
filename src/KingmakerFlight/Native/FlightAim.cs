@@ -2088,7 +2088,12 @@ namespace KingmakerFlight.Native
                 // during a pause used stale progress). A block's entry already counted its step.
                 if (!pending.BlockedAt.HasValue)
                     ObserveLastStep(pending, pending.Segmented ? pending.SegmentIndex : Math.Max(1, pending.Glide.PointCount - 1), pending.Unit.Position);
-                pending.Glide.Rebase(FlightApi.OwnedAltitude(unit) ?? pending.Glide.Altitude);
+                float heldAt = FlightApi.OwnedAltitude(unit) ?? pending.Glide.Altitude;
+                // Under the pilot the resumed climb keeps the maneuver the order was approved as (owner amendment of
+                // 2026-12-14, F2); without the pilot there is no maneuver check to keep.
+                float? limit = pending.Pilot == null ? null
+                    : PilotRules.ResumedClimbLimit(true, pending.Pilot.Climb, pending.Glide.TargetAltitude > heldAt);
+                pending.Glide.Rebase(heldAt, limit);
             }
 
             pending.GlideHeld = hold;
@@ -2170,8 +2175,9 @@ namespace KingmakerFlight.Native
                 // first resumed step counts from where the block left the flyer (review of S08-B on DESKTOP).
                 if (!pending.BlockedAt.HasValue)
                 {
-                    if (running && pending.WasAgentMoving && glide.PlausibleStep(at.x, at.z, StepAllowanceMetres(pending))) glide.Observe(piece, at.x, at.z, true);
-                    else glide.Displaced(piece, at.x, at.z);
+                    // At the boundary only this frame's own travel can be the move's (a shove in the same frame is not).
+                    if (running && pending.WasAgentMoving && glide.PlausibleStep(at.x, at.z, StepAllowanceMetres(pending, true))) glide.Observe(piece, at.x, at.z, true);
+                    else glide.Displaced(at.x, at.z);
                     pending.BlockedAt = at;
                 }
 
@@ -2181,17 +2187,20 @@ namespace KingmakerFlight.Native
                 return null;
             }
 
-            if (pending.BlockedAt.HasValue)
+            // The first frame after a block is a boundary too: a shift made after the last blocked poll and before this one
+            // passes for the resumed command's step only within this frame's own travel (review of S08-B on DESKTOP).
+            bool boundary = pending.BlockedAt.HasValue;
+            if (boundary)
             {
                 Vector3 blockedAt = pending.BlockedAt.Value, left = pending.LastBlockedAt;
                 pending.BlockedAt = null;
-                if ((left - blockedAt).To2D().magnitude > 0.001f) glide.Displaced(piece, left.x, left.z);
+                if ((left - blockedAt).To2D().magnitude > 0.001f) glide.Displaced(left.x, left.z);
             }
 
             // A position that is not one plausible step from where the flyer was at the last frame is a displacement (review of
             // S08-B on DESKTOP: a blocked flyer moved into its piece's end had the anchor held there, and its next movement was
             // credited the whole jump): it is recorded, never credited, and the anchor is dropped there.
-            if (!glide.PlausibleStep(at.x, at.z, StepAllowanceMetres(pending))) glide.Displaced(piece, at.x, at.z);
+            if (!glide.PlausibleStep(at.x, at.z, StepAllowanceMetres(pending, boundary))) glide.Displaced(at.x, at.z);
             else glide.Observe(piece, at.x, at.z, own, hold);
             pending.WasAgentMoving = agentMoving;
             // A held Wings press writes no height (the progress is still recorded; the release re-bases the trajectory).
@@ -2361,7 +2370,7 @@ namespace KingmakerFlight.Native
         // the flyer was at the last observation (the anchor held near the end is then counted), otherwise a displacement.
         private static void ObserveLastStep(PendingLeg pending, int piece, Vector3 at)
         {
-            if (!CanMove(pending) || !pending.Glide.PlausibleStep(at.x, at.z, StepAllowanceMetres(pending))) pending.Glide.Displaced(piece, at.x, at.z);
+            if (!CanMove(pending) || !pending.Glide.PlausibleStep(at.x, at.z, StepAllowanceMetres(pending))) pending.Glide.Displaced(at.x, at.z);
             else pending.Glide.Observe(piece, at.x, at.z, true);
         }
 
@@ -2373,13 +2382,13 @@ namespace KingmakerFlight.Native
         }
 
         // The longest plausible step of the flyer's own movement since the last observation: its speed for this frame and one
-        // more (an observation can come a frame late), plus the slack.
-        private static float StepAllowanceMetres(PendingLeg pending)
+        // more (an observation can come a frame late), plus the slack; at a block's boundary only this frame's travel and 1 cm.
+        private static float StepAllowanceMetres(PendingLeg pending, bool boundary = false)
         {
             float speed = 0f;
             try { speed = Math.Max(0f, pending.Unit.CurrentSpeedMps); }
             catch (Exception) { speed = 0f; }
-            return speed * (Math.Max(0f, Time.deltaTime) + 1f / 30f) + StepSlackMetres;
+            return boundary ? speed * Math.Max(0f, Time.deltaTime) + 0.01f : speed * (Math.Max(0f, Time.deltaTime) + 1f / 30f) + StepSlackMetres;
         }
 
         // Whether the flyer stands within the arrival radius (and 5 cm) of the end of the piece it is flying.
@@ -2426,17 +2435,22 @@ namespace KingmakerFlight.Native
             {
                 // The move's last frame is its own movement (it arrived with nothing else run) when it is one plausible step
                 // from where the flyer was at the last observation; a displacement into the arrival is recorded, not credited.
-                ObserveLastStep(pending, pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1), pending.Unit.Position);
-                // Corner shortfalls still being credited back count as flown here (review round 3: several short corners). Distance a
-                // displacement carried the flyer is not flown and never completed (review of S08-B on DESKTOP).
-                float unconfirmed = Math.Max(0f, glide.CreditableMetres - glide.ProgressMetres - glide.CornerCredit);
+                int lastPiece = pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1);
+                Vector3 stood = pending.Unit.Position;
+                ObserveLastStep(pending, lastPiece, stood);
+                // The arrival completes the physical shortfall to the route's end and any corner shortfall still owed (review round
+                // 3: several short corners); whatever a displacement carried the flyer is the gap between its position and its
+                // confirmed progress and is never completed (review of S08-B on DESKTOP).
+                float unconfirmed = glide.PhysicalShortfall(lastPiece, stood.x, stood.z);
+                float completed = glide.ArrivalCompletion(lastPiece, stood.x, stood.z);
+                float completionAltitude = glide.AltitudeAt(completed);
                 // The change actually made, from the altitude the flyer holds: at most 25 cm, and no more than the order's own
                 // slope over the arrival radius, any corner shortfall (native run 20261213T101701Z) and one step whose height
                 // is earned but not written yet (review of S08-B on DESKTOP: the trajectory's own gap and the flyer's were
                 // bounded apart, and a 40 cm write passed).
                 float held = FlightApi.OwnedAltitude(pending.Unit) ?? glide.Altitude;
                 float? correction = unconfirmed <= Trajectory.ArrivalRadiusMetres + 0.001f
-                    ? glide.ArrivalCorrection(held, Trajectory.ArrivalRadiusMetres + glide.CornerCredit + StepAllowanceMetres(pending)) : null;
+                    ? glide.ArrivalCorrection(held, Trajectory.ArrivalRadiusMetres + glide.CornerCredit + StepAllowanceMetres(pending), completionAltitude) : null;
                 if (!correction.HasValue)
                 {
                     // The height the progress earned is still made (review round 2: it was dropped with the correction) and
@@ -2450,13 +2464,13 @@ namespace KingmakerFlight.Native
                 }
 
                 pending.GlideFinalCorrection = correction.Value;
-                glide.CompleteRoute(Trajectory.ArrivalRadiusMetres + glide.CornerCredit);
-                // The last of the extra the completed course has earned (within the arrival radius), with the correction:
-                // not enough movement for it ends the order at the height reached, nothing written or spent. After a
-                // displacement the course completes at the height its credited distance earns, and the extra is charged
-                // for that height only (the fraction of the change made).
+                glide.CompleteRoute(completed);
+                // The last of the extra the completed course has earned, with the correction: not enough movement for it ends
+                // the order at the height reached, nothing written or spent. After a displacement the course completes at the
+                // height its credited distance earns, and the extra is charged for that height only (the fraction of the
+                // change made).
                 if (pending.Charge != null) ObserveGlideWalk(pending, true);
-                string refusal = ChargeAndWrite(pending, glide.ChangeFraction, glide.CompletionTarget, true);
+                string refusal = ChargeAndWrite(pending, glide.ChangeFraction, completionAltitude, true);
                 if (refusal != null)
                 {
                     Report(pending.Unit, pending.Sequence, refusal + "; the height reached stands (" + (FlightApi.OwnedAltitude(pending.Unit) ?? 0f).ToString("0.0") + " m).");
@@ -2466,9 +2480,20 @@ namespace KingmakerFlight.Native
                 pending.GlideArrived = true;
                 if (pending.Charge != null) LastGlideResidual = pending.Charge.ResidualAt(glide.ChangeFraction, SpentWalkMetres(pending, pending.Charge));
 
-                WriteGlide(pending, glide.CompletionTarget); // the diagnostics as they stand after the correction
+                WriteGlide(pending, completionAltitude); // the diagnostics as they stand after the correction
                 LastGlideFinalCorrection = correction.Value;
                 LastGlideWorstError = pending.GlideWorstError;
+                // At its point but not at the ordered height (a press released too late to make the rest within the climb the
+                // order was approved as, or progress a displacement carried and was not credited): it says so (owner
+                // amendment of 2026-12-14, F2).
+                float reached = FlightApi.OwnedAltitude(pending.Unit) ?? completionAltitude;
+                if (Math.Abs(reached - glide.TargetAltitude) > ShortOfOrderedHeightMetres)
+                {
+                    System.Globalization.CultureInfo plain = System.Globalization.CultureInfo.InvariantCulture;
+                    Report(pending.Unit, pending.Sequence, "arrived at its point at " + reached.ToString("0.0", plain) + " m, " + (reached < glide.TargetAltitude ? "below" : "above")
+                        + " the " + glide.TargetAltitude.ToString("0.0", plain) + " m ordered; the height reached stands.");
+                    return false;
+                }
             }
 
             if (pending.HeightInstructed)
@@ -2483,6 +2508,9 @@ namespace KingmakerFlight.Native
 
             return false;
         }
+
+        /// <summary>How far from the ordered height an arrival is reported as not at it (metres).</summary>
+        internal const float ShortOfOrderedHeightMetres = 0.05f;
 
         /// <summary>The last combined order's final height correction and its worst trajectory error (metres; diagnostics).</summary>
         public static float? LastGlideFinalCorrection { get; private set; }
