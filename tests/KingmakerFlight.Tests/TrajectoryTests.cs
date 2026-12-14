@@ -270,6 +270,24 @@ namespace KingmakerFlight.Tests
             Near(0.5f, t.StartAltitude, 0.0001f, "the start is unchanged for the record");
         }
 
+        public static void TheExtraIsChargedByTheHeightMadeNotAheadOfItAfterAHeldPress()
+        {
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);
+            t.Observe(1, 0f, 0f, false);
+            Walk(t, 1, 0f, 0f, 0f, 4f, 40);
+            Near(t.Fraction, t.ChangeFraction, 0.0001f, "without a press the two fractions agree");
+            Walk(t, 1, 0f, 4f, 0f, 6f, 20);
+            t.Rebase(2.5f);
+            Near(0.75f, t.Fraction, 0.0001f, "three quarters of the route flown");
+            Near(0.5f, t.ChangeFraction, 0.0001f, "half the height change made: the extra is charged for half");
+            Walk(t, 1, 0f, 6f, 0f, 8f, 20);
+            Near(1f, t.ChangeFraction, 0.0001f, "all of it at the end");
+            var level = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 3f, 3f);
+            level.Observe(1, 0f, 0f, false);
+            Walk(level, 1, 0f, 0f, 0f, 2f, 20);
+            Near(0.25f, level.ChangeFraction, 0.0001f, "an order changing no height falls back to the route fraction");
+        }
+
         public static void AReleaseAtTheEndOfTheRouteLeavesTheArrivalToTheCorrection()
         {
             var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);

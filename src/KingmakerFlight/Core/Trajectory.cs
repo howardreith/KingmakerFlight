@@ -56,6 +56,13 @@ namespace KingmakerFlight.Core
         /// <summary>The fraction p of the route flown (0 to 1; 1 for a route with no horizontal length).</summary>
         public float Fraction => HorizontalMetres > 0f ? Clamp01(ProgressMetres / HorizontalMetres) : 1f;
 
+        /// <summary>
+        /// The fraction of the order's height change made so far: (altitude − start) / (target − start), or p when the order
+        /// changes no height. It equals p unless a held Wings press re-based the trajectory; after that it follows the height
+        /// actually being made, so the extra charged by it is never ahead of the height (integration of S08 B and C).
+        /// </summary>
+        public float ChangeFraction => Math.Abs(TargetAltitude - StartAltitude) < 1e-5f ? Fraction : Clamp01((Altitude - StartAltitude) / (TargetAltitude - StartAltitude));
+
         /// <summary>The altitude the trajectory has reached: start + p × (target − start), or from the re-based point after a held press.</summary>
         public float Altitude => AltitudeAt(ProgressMetres);
 

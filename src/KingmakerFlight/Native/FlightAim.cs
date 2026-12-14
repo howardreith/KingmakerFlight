@@ -1991,7 +1991,7 @@ namespace KingmakerFlight.Native
                     pending.Glide.CornerReached(pending.SegmentIndex, Trajectory.ArrivalRadiusMetres, end.x, end.z);
                     // The height at a corner is charged like any other frame's (review round 2: it was written unpaid).
                     if (pending.Charge != null) ObserveGlideWalk(pending, true);
-                    string glideRefusal = pending.GlideHeld ? null : ChargeAndWrite(pending, pending.Glide.Fraction, pending.Glide.Altitude);
+                    string glideRefusal = pending.GlideHeld ? null : ChargeAndWrite(pending, pending.Glide.ChangeFraction, pending.Glide.Altitude);
                     if (glideRefusal != null)
                     {
                         Report(pending.Unit, pending.Sequence, glideRefusal + "; " + Rest(pending) + ".");
@@ -2134,7 +2134,7 @@ namespace KingmakerFlight.Native
             else glide.Observe(piece, at.x, at.z, own, hold);
             // A held Wings press writes no height (the progress is still recorded; the release re-bases the trajectory).
             if (pending.GlideHeld) return null;
-            return ChargeAndWrite(pending, glide.Fraction, glide.Altitude);
+            return ChargeAndWrite(pending, glide.ChangeFraction, glide.Altitude);
         }
 
         // The order's own walk tick in this frame (the growth of the engine's movement time for the order's turn), observed
@@ -2357,7 +2357,7 @@ namespace KingmakerFlight.Native
                     // charged like any frame's (review round 3), but never more than the largest arrival correction away from
                     // the height the flyer holds.
                     if (pending.Charge != null) ObserveGlideWalk(pending, true);
-                    if (Math.Abs(glide.Altitude - held) <= Trajectory.MaxFinalCorrectionMetres) ChargeAndWrite(pending, glide.Fraction, glide.Altitude);
+                    if (Math.Abs(glide.Altitude - held) <= Trajectory.MaxFinalCorrectionMetres) ChargeAndWrite(pending, glide.ChangeFraction, glide.Altitude);
                     Report(pending.Unit, pending.Sequence, "the flight ended " + unconfirmed.ToString("0.00") + " m short of its course's end; the height reached stands ("
                         + (FlightApi.OwnedAltitude(pending.Unit) ?? 0f).ToString("0.0") + " m).");
                     return false;
@@ -2368,7 +2368,7 @@ namespace KingmakerFlight.Native
                 // The last of the extra the completed course has earned (within the arrival radius), with the correction:
                 // not enough movement for it ends the order at the height reached, nothing written or spent.
                 if (pending.Charge != null) ObserveGlideWalk(pending, true);
-                string refusal = ChargeAndWrite(pending, glide.Fraction, glide.TargetAltitude, true);
+                string refusal = ChargeAndWrite(pending, glide.ChangeFraction, glide.TargetAltitude, true);
                 if (refusal != null)
                 {
                     Report(pending.Unit, pending.Sequence, refusal + "; the height reached stands (" + (FlightApi.OwnedAltitude(pending.Unit) ?? 0f).ToString("0.0") + " m).");
