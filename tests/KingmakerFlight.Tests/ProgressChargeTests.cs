@@ -52,6 +52,22 @@ namespace KingmakerFlight.Tests
             Near(0f, charge.ResidualAt(1f, 1f), 0.0001f, "within the extra: no residual");
         }
 
+        public static void ALateWalkTickOnAMultiPieceClimbUsesTheRemainingHoldback()
+        {
+            // The 40 ft spare case in 20261214T233727Z spent 9.6027 m on a 9.5927 m quote.
+            // A walk surplus already visible near the end and another at the last tick share the 1 m climb extra.
+            const float route = 7.0687f, bend = 1.524f, speed = 4.064f;
+            var charge = new ProgressCharge(route + 1f, route, speed);
+            float firstWalk = route * 0.975f + 0.04f;
+            charge.ObserveWalk(firstWalk / speed, speed);
+            charge.Charged(charge.DueAt(0.975f, 0.975f));
+            Near(0.86f, charge.ChargedMetres, 0.0001f, "retain 10 cm from the 96 cm still available");
+            charge.ObserveWalk((7.1786f - firstWalk) / speed, speed);
+            charge.Charged(charge.DueAt(1f, 1f, true));
+            Near(route + 1f + bend, charge.WalkedMetres + charge.ChargedMetres + bend, 0.0001f, "spare movement stays with the actor");
+            Near(0f, charge.ResidualAt(1f, 1f), 0.0001f, "both observed walk debits absorbed once");
+        }
+
         public static void CompletingTheExactCoursePaysForConfirmedTravelMissingFromTheWalkDebit()
         {
             var charge = new ProgressCharge(12f, 8f, Speed);

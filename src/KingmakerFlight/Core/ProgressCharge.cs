@@ -74,7 +74,13 @@ namespace KingmakerFlight.Core
             // the progress by a frame, and its stopping overrun comes after the progress reached the end), so that an
             // overrun can still be absorbed then.
             float holdback = final ? 0f : Math.Min(ExtraMetres, HoldbackMetres);
-            float left = ExtraMetres - holdback - ChargedMetres;
+            // On a multi-piece route the walk can already have consumed some of the extra before the
+            // last tick. Reserve the holdback from the extra still available after that known overrun.
+            // The ending balance uses the actual walk and progress, including a Stop or a changed speed.
+            float walkedBeyondProgress = !final && !SpeedChanged
+                ? Math.Max(0f, WalkedMetres - RouteMetres * Clamp01(horizontal))
+                : 0f;
+            float left = ExtraMetres - walkedBeyondProgress - holdback - ChargedMetres;
             if (left <= 0f) return 0f;
             float due = SpeedChanged ? ExtraMetres * Clamp01(vertical) - ChargedMetres : EarnedAt(horizontal, vertical) - WalkedMetres - ChargedMetres;
             return due <= 0f ? 0f : Math.Min(due, left);
