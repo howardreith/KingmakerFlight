@@ -4,9 +4,10 @@ using System.Linq;
 namespace KingmakerFlight.RuntimeHarness
 {
     /// <summary>
-    /// The flight-source rules the scenarios are held to (owner amendment of 2026-12-14, F3; review R6 on PR #23): which
-    /// scenarios may use the product's developer override, and whether a flyer's flight is bound to its own active source.
-    /// Pure, so the offline tests can hold them (the game's buffs and units are compared as plain objects, by identity).
+    /// The flight-source rules the scenarios are held to (owner amendment of 2026-12-14, F3; reviews R6 and R7 on PR #23):
+    /// which scenarios may use the product's developer override, and whether a flyer's flight is still bound to the source
+    /// it took off on. Pure, so the offline tests can hold them (the game's buffs and units are compared as plain objects,
+    /// by identity).
     /// </summary>
     public static class SourceRules
     {
@@ -22,16 +23,19 @@ namespace KingmakerFlight.RuntimeHarness
             scenario != null && WinglessTakeoffScenarios.Any(prefix => scenario.StartsWith(prefix, StringComparison.Ordinal));
 
         /// <summary>
-        /// One airborne sample of a flyer's binding: "unbound" (its flight holds no source token), "stale" (the token no longer
-        /// resolves to a buff, or the buff is no longer on the flyer: its source ended), "foreign" (the buff belongs to another
-        /// unit) or "bound" (a buff of the flyer's own, still on it). Identity, never names: two flyers' Red Wings are two buffs.
+        /// One airborne sample of a flyer's binding, against the buff its flight took off on (<paramref name="takeoffBuff"/>;
+        /// null at the takeoff itself): "unbound" (its flight holds no source token), "foreign" (the bound buff belongs to
+        /// another unit), "substituted" (the token now resolves to another buff than the takeoff's), "lost" (the token no
+        /// longer resolves, or the buff is no longer one of the product's active, unsuppressed sources on the flyer: removed,
+        /// ended or suppressed) or "bound". Identity, never names: two Red Wings buffs are two buffs.
         /// </summary>
-        public static string Binding(object unit, bool hasToken, object boundBuff, object boundOwner, bool boundOnUnit)
+        public static string Binding(object unit, bool hasToken, object boundBuff, object takeoffBuff, object boundOwner, bool boundIsActiveSource)
         {
             if (!hasToken) return "unbound";
-            if (boundBuff == null) return "stale";
+            if (boundBuff == null) return "lost";
             if (unit == null || !ReferenceEquals(boundOwner, unit)) return "foreign";
-            return boundOnUnit ? "bound" : "stale";
+            if (takeoffBuff != null && !ReferenceEquals(boundBuff, takeoffBuff)) return "substituted";
+            return boundIsActiveSource ? "bound" : "lost";
         }
 
         /// <summary>
@@ -41,13 +45,14 @@ namespace KingmakerFlight.RuntimeHarness
         public static bool TakeoffBound(object unit, object activeBuff, object activeOwner, string binding, object boundBuff) =>
             binding == "bound" && activeBuff != null && ReferenceEquals(activeBuff, boundBuff) && unit != null && ReferenceEquals(activeOwner, unit);
 
-        /// <summary>The longest a flight may stay airborne on an ended source before its source-lost landing (seconds).</summary>
-        public const float StaleLandingSeconds = 5f;
+        /// <summary>The longest a lost source's flight may take to complete its landing (seconds).</summary>
+        public const float LossLandingSeconds = 5f;
 
         /// <summary>
-        /// A stretch of airborne samples on an ended source is the source-lost landing in progress: acceptable only when it
-        /// ended with the flyer landed, within <see cref="StaleLandingSeconds"/>.
+        /// A flight whose source was lost completed its landing: the product recorded a new completed SourceLost release of
+        /// this flyer and the flyer was measured grounded with nothing owned, within <see cref="LossLandingSeconds"/>. Flight
+        /// letting go of the altitude alone (a pending placement, a foreign writer) is not a landing (review R7-F1).
         /// </summary>
-        public static bool StaleStretchLanded(float seconds, bool endedLanded) => endedLanded && seconds <= StaleLandingSeconds;
+        public static bool LossCompleted(float seconds, bool releasedSourceLost, bool grounded) => releasedSourceLost && grounded && seconds <= LossLandingSeconds;
     }
 }
