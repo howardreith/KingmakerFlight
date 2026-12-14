@@ -683,3 +683,13 @@ requires `flight source`: the override off, A's and B's Wings grants succeeded, 
 active on that flyer, and every airborne frame bound to a buff of the flyer's own.
 - At the corner's obstacle the game's placement sits on a surface the navmesh plane explains only within about 5 cm; one
   such frame counted as unexplained in run `20261214T040517Z` (13.7 cm, within the 15 cm bound).
+
+### 4.8 Integrated source checks and two ordinary-flight regressions
+
+On `2ae2a75`, the native gate for `20261214T211016Z-s08-diagonal-open` returned **25/27**. The 8 m ascent and descent each stayed within 6.1 cm of the expected altitude. The source watch counted 8,014 bound samples. The isolated copy restored and released its reservation.
+
+- The Wings press across the six-point corner route held its altitude. The probe exhausted its ten-second observation window with the order still running. The last sampled position was 13.574 m along a 14.357 m route. Completion was unobserved and the check failed.
+- The flight blocked twice without a shove reached its destination at 4.378 m against the ordered 4.5 m. The trace shows 12.1 cm of genuine travel immediately before each block went uncredited. The largest observed deficit at the release checks was 36.5 cm, including the current unsampled step.
+- The separate deliberate 12 cm shove credited 12.0 cm against a measured 13.12 cm bound. The pre-start trigger missed its window. At the terrain corner, frame 1912 gave entity, triangle, footprint and model offsets of 0.192, 0.241, 0.737 and 0.192 m. That frame counted toward the 14.92 cm judged maximum. Frame 1917 met the common-surface check. The unfiltered maximum was 15.07 cm.
+
+Commit `446e1e9` uses the delta passed by the game to its movement agents for the one-step boundary check. The earlier code used the incoming Unity frame duration. The diagnostic now reports the allowance used by the product at release. The test also records the game and Unity clocks. The corner probe waits up to 25 seconds and retains its frames through completion. Its arrival, maximum frame change, common-surface and source requirements still apply.
