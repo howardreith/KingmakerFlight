@@ -135,6 +135,29 @@ that head.
 - the pointer is compared on both axes with the posted point: "300 mouse moves were posted to the game window and Unity's
   pointer did not move (0 px on either axis)", at the posted point on 0 of 300 frames.
 
+**The flight-source correction** (`bd147b5`, owner amendment of 2026-12-14, F3). The product's developer override
+`AllowUnsourcedFlight` had stayed on for every scenario outside Sprints 03 to 06 (the harness's exclusion list ended at
+`s06-`), so the Sprint 07 and 08 scenarios, this part's included, could pass without the source rule players depend on.
+It is now on only for the Sprint 00-02 scenarios, whose wingless test flyer needs it; teardown restores the previous
+setting. Every Sprint 07 and 08 scenario runs under a source watch and has the new required check `flight source`: the
+override off; every Wings grant the scenario made succeeded; every takeoff of its flyers had a recognized active Wings
+source with the flight bound to it (the bound token resolved to its buff through the product's registry); no airborne
+frame had a flight bound to no source. The scenarios that end a source on purpose (the source-lost landing in
+`s07-review` and `s07-rules`) keep passing: the requirement is on the takeoff and the binding. Product unchanged. Runs on
+`bd147b5`, each with clean restoration:
+
+| Run | Scenario | Checks | Takeoffs, each with `BuffWingsDraconicRed` active and bound | Airborne frames, unbound |
+|---|---|---|---|---|
+| `20261214T165935Z` | `s08-aim-steady-open` | 12/12 | 1 | 3150, 0 |
+| `20261214T170242Z` | `s07-review-open` | 24/24 | 2 (A and B) | 5763, 0 |
+| `20261214T170529Z` | `s07-budget-open` | 11/11 | 1 | 3489, 0 |
+| `20261214T170834Z` | `s08-aim-steady-open` with Call of the Wild | 12/12 | 1 | 3150, 0 |
+
+These runs do not show that earlier runs lacked Wings; they show that the runs now require the source. The comparison
+branch took the same harness files (`claude/flight-s08-before-clip` at `0978841`, `tools/` identical to `bd147b5`,
+offline gate 449 / 7 / 79): run `20261214T182507Z` on the shipped 0.1.3 product, 8/12, the four aim checks failing as
+before and the flight-source check passing (1 takeoff, active and bound).
+
 **Launch failures.** Three DESKTOP runs so far ended with no result because Unity could not load the copy's
 `steam_api64.dll` at start-up and the game quit by itself (`20261213T232132Z` on #25, `20261213T233143Z` and
 `20261213T234034Z` here). The file is present and unchanged (sha256 `2197363b…`); the cause is not established. Each such
