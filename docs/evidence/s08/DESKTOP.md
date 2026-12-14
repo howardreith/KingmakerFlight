@@ -135,28 +135,90 @@ that head.
 - the pointer is compared on both axes with the posted point: "300 mouse moves were posted to the game window and Unity's
   pointer did not move (0 px on either axis)", at the posted point on 0 of 300 frames.
 
-**The flight-source correction** (`bd147b5`, owner amendment of 2026-12-14, F3). The product's developer override
-`AllowUnsourcedFlight` had stayed on for every scenario outside Sprints 03 to 06 (the harness's exclusion list ended at
-`s06-`), so the Sprint 07 and 08 scenarios, this part's included, could pass without the source rule players depend on.
-It is now on only for the Sprint 00-02 scenarios, whose wingless test flyer needs it; teardown restores the previous
-setting. Every Sprint 07 and 08 scenario runs under a source watch and has the new required check `flight source`: the
-override off; every Wings grant the scenario made succeeded; every takeoff of its flyers had a recognized active Wings
-source with the flight bound to it (the bound token resolved to its buff through the product's registry); no airborne
-frame had a flight bound to no source. The scenarios that end a source on purpose (the source-lost landing in
-`s07-review` and `s07-rules`) keep passing: the requirement is on the takeoff and the binding. Product unchanged. Runs on
-`bd147b5`, each with clean restoration:
+**The flight-source correction** (owner amendment of 2026-12-14, F3; `bd147b5`, corrected in `485e548` and `c5efe9e`
+after review round 6). The product's developer override `AllowUnsourcedFlight` had stayed on for every scenario outside
+Sprints 03 to 06 (the harness's exclusion list ended at `s06-`), so the Sprint 07 and 08 scenarios, this part's included,
+could pass without the source rule players depend on.
 
-| Run | Scenario | Checks | Takeoffs, each with `BuffWingsDraconicRed` active and bound | Airborne frames, unbound |
+- *The override's selection* (`SourceRules.UsesUnsourcedFlight`, from `485e548`): on only for the legacy scenarios whose
+  wingless test flyer takes off: `s01a-*`, `s01b-*`, `s02-reach`, `s02-movement` and `s02-encounter` (and their `-open`
+  variants). The fixture tool `s00-make-fixture` and the surveys `s02-survey` and `s02-open-survey`, which never take
+  off, run without it, as does everything from Sprint 03 on (`bd147b5` had left it on for all of `s00-` to `s02-`;
+  review R6-F2). Teardown restores the previous setting. `SourceRulesTests` holds the selection.
+- *The first identity-based check on `c5efe9e`* (`SourceWatch.cs`): the override off; every
+  Wings grant the scenario made succeeded; every takeoff bound to the very Wings buff the product's registry finds active
+  on that flyer, owned by it and not the other flyer's active buff (by identity: two flyers' Red Wings are two buffs;
+  `bd147b5` compared names, review R6-F1); every airborne sample bound to a buff of the flyer's own still on it. A sample
+  on an ended source is accepted only in a stretch that ends with the flyer landed within 5 s (the source-lost landing);
+  a foreign or missing binding always fails. `SourceRulesTests` holds the identity rule with two distinct objects
+  standing for two Red Wings buffs.
+
+Runs on `bd147b5` (the name comparison; superseded, kept as recorded):
+
+| Run | Scenario | Checks | Takeoffs, `BuffWingsDraconicRed` active and bound by name | Airborne frames, unbound |
 |---|---|---|---|---|
 | `20261214T165935Z` | `s08-aim-steady-open` | 12/12 | 1 | 3150, 0 |
 | `20261214T170242Z` | `s07-review-open` | 24/24 | 2 (A and B) | 5763, 0 |
 | `20261214T170529Z` | `s07-budget-open` | 11/11 | 1 | 3489, 0 |
 | `20261214T170834Z` | `s08-aim-steady-open` with Call of the Wild | 12/12 | 1 | 3150, 0 |
 
-These runs do not show that earlier runs lacked Wings; they show that the runs now require the source. The comparison
-branch took the same harness files (`claude/flight-s08-before-clip` at `0978841`, `tools/` identical to `bd147b5`,
-offline gate 449 / 7 / 79): run `20261214T182507Z` on the shipped 0.1.3 product, 8/12, the four aim checks failing as
-before and the flight-source check passing (1 takeoff, active and bound).
+On `485e548` the three runs (`20261214T185231Z`, `185534Z`, `185925Z`) ended in a scenario error after the watch's last
+sample (a dictionary serialized as an array by the game's Newtonsoft), so their `flight source` check is missing and they
+failed; `c5efe9e` writes the counts field by field. Runs on `c5efe9e`, each with clean restoration:
+
+| Run | Scenario | Checks | Takeoffs bound by identity | Airborne samples: bound / ended source / foreign / unbound | Source ended on purpose |
+|---|---|---|---|---|---|
+| `20261214T190725Z` | `s07-review-open` | 24/24 | 2: A and B, each with its own Red Wings, neither the other's | 5185 / 1 / 0 / 0 | B's Wings ended inside its turn. After 0.046 s the watch saw ownership end. |
+| `20261214T191831Z` | `s07-rules-open` (diagnostic) | 12/12 | 1 | 21 / 1 / 0 / 0 | The chosen Red Wings ended. After 0.040 s the watch saw ownership end. |
+| `20261214T191032Z` | `s08-aim-steady-open` | 12/12 | 1 | 3124 / 0 / 0 / 0 | none |
+| `20261214T191423Z` | `s08-aim-steady-open` with Call of the Wild | 12/12 | 1 | 3124 / 0 / 0 / 0 | none |
+
+`s07-rules-open` is outside the controller's permitted native-gate scenarios, so its run was made with the lab's
+`Invoke-NativeScenario.ps1` (the same runner, lock and reservation) and has no controller receipt. Until that run,
+`s07-rules` was not observed with the check (review R6-F3). The other Sprint 07 scenarios run with it in the final matrix
+on #25. These runs do not show that earlier runs lacked Wings; they show that the runs now require the source.
+
+The comparison branch takes the same harness files. At `0978841` (`tools/` identical to `bd147b5`, offline gate
+449 / 7 / 79), run `20261214T182507Z` on the shipped 0.1.3 product gave 8/12: the four aim checks failed as before and the
+name-based source check passed (1 takeoff). At `f99b3a3` (`tools/` identical to `c5efe9e`, offline gate 452 / 7 / 79),
+run `20261214T192708Z` gave 8/12 again: the same four aim checks failed and the identity-based check passed (1 takeoff
+bound by identity, 3122 bound samples). Its parent `cf654bc` left the source rules' test link out and did not build; it
+was never run on its own.
+
+**Round 7 and the deliberate-loss regression.** On `8b1b8a3`, the watch remembers the buff instance that powered
+takeoff. Each airborne sample must still resolve to that instance in the flyer's active, unsuppressed sources.
+The offline controls cover two flyers with Red Wings, suppression, substitution, an absent release, a pending
+placement and a landing outside five seconds. A sampled loss requires a new `(SourceLost)` release for that flyer
+and a ground measurement with no flight ownership. Run `20261214T191831Z` above remains diagnostic. Controller
+qualification of `s07-rules-open` is unobserved.
+
+| Tested commit | Permitted controller scenario | Run | Checks | Source observation |
+|---|---|---|---:|---|
+| `8b1b8a3` | `s07-review-open` | `20261214T195117Z` | 24/24 | 4,991 bound samples. One lost sample on B, then a new SourceLost release, zero flight height, zero entity height above the surface and no ownership within 0.049 s. |
+| `8b1b8a3` | `s08-aim-steady-open`, Flight alone | `20261214T195432Z` | 12/12 | 3,120 bound samples. |
+| `8b1b8a3` | `s08-aim-steady-open`, Call of the Wild 1.14.4c-2.1 | `20261214T195811Z` | 12/12 | 3,149 bound samples. |
+| `58e869c` | `s07-review-open` | `20261214T205026Z` | 24/24 | The turn-end hook removed B's bound Red Wings. The scenario observed B's completed release and grounded state 0.0355 s after removal. The frame watch independently measured 0.033 s from its first lost sample. |
+
+In the last run the developer override was off. A and B each received Red Wings, and each takeoff bound to its own
+active instance. The watch counted 5,710 bound, one lost, zero foreign, zero substituted and zero unbound samples.
+At release, B's flight height and entity height above the surface were both 0 m, with ownership false. The test reads
+the event cursor immediately before removing the buff so a missed trigger or a fast transition between frames
+cannot produce a pass without a release and a grounded flyer.
+
+The controller's native receipt for that run records candidate `58e869c6002d3a2b712de66fa644470984945512`,
+exit 0, a clean worktree and 167.6 s. The product DLL was `bb7035ec87f8b8a990b1d6565643746dd38b2bada45bba22a12dd536838dce8d`
+and the harness was `419850daee626c17b94b66c11a32b866db1b5b41c9a8603d09f4c5dfc0b26c9d`. All four runs restored
+the copy, matched the owner baseline and released the lock and reservation.
+
+On the shipped comparison `b476b78`, attempt `20261214T200323Z` ended at startup without a result. Its root cause
+is unestablished. A host-session restart interrupted retry `20261214T200841Z` after capture. Guarded recovery
+restored the copy and verified matching owner-state hashes. Both attempts are incomplete.
+
+The completed comparison used `a2da5b7`, with the same harness sources as `58e869c` and the product sources and
+manifest from v0.1.3. Its offline gate passed 453 unit, 7 build-input and 79 transaction tests. Run
+`20261214T205514Z` gave 8/12 on the shipped product. The valid-sweep, routine-refresh, vertical and invalid-target
+checks failed. Film, sampling and source checks passed. There were 3,151 bound samples and zero lost, foreign,
+substituted or unbound samples. The runner restored the copy and released the reservation.
 
 **Launch failures.** Three DESKTOP runs so far ended with no result because Unity could not load the copy's
 `steam_api64.dll` at start-up and the game quit by itself (`20261213T232132Z` on #25, `20261213T233143Z` and
@@ -203,6 +265,8 @@ Product on this branch, as built on DESKTOP:
 | `538315755c5a1285702ad92421c70a43864c5f9ab4ec4c66a3b55a079f017958` | from `350ca04`, after the second round's fix |
 | `9c018a60f2fc87fbd9ec2c5d28a4cbc0a018e875903491c3fba7ee59dbbe538d` | from `c0e4009`, after the third round's fix |
 | `fb6ab160486a68b8a8c844715cd9d7c2d30c8ab031f7026ff36decfd8bba91e2` | from `9b6c198`, after the fourth round's fix |
+| `9bbbf8c67539f1a473aaa7134608c0a309678290596e934edac5e3d5b0b69c73` | from `0a10ddf`, after the fifth round's fix |
+| `faa32a62996693336edcc9014c65c62a846325b8362abd4d036f83dc68a004c8` | from `2bc5749`, the owner's F2 (the pilot's approved climb after a release) |
 
 ### 4.1 Gates and pushes on #24
 
@@ -228,6 +292,9 @@ Totals are unit / build-input / runtime self-tests. Every gate exited 0.
 | `71217be` | controller receipt | 02:38:36 | 503 / 7 / 85 | pushed 02:38:41 |
 | `9b6c198`, `60400a8`, `30b5ad0` | controller receipts | 03:18:27, 03:36:34, 03:53:05 | 504 / 7 / 85 each | carried by the next head |
 | `0a923b3` | controller receipt | 04:05:12 | 504 / 7 / 85 | carried by the next head |
+| `08015dd` | controller receipt | 04:14:57 | 504 / 7 / 85 | pushed after its receipt (the head of the fifth DESKTOP review round) |
+| `0a10ddf` | controller receipt | 05:02:31 | 506 / 7 / 85 | pushed 05:10:12 (the head the owner's decision was asked on) |
+| `609dff0` (after the owner's amendment: merges of #23, F2, the amended checks, the documents) | controller receipt | 2026-12-14 19:37:25 | 512 / 7 / 85 | pushed 19:37:37 |
 
 The three earlier gates, as their records read. The first two are the offline gate logs: the lab's
 `gates/test-s08-diagonal-<head>-<time>.log`, with lines between the first and last left out. The third is the controller
@@ -286,6 +353,11 @@ claimed.
 | `20261214T034433Z` | scratch `8245665` | 18/24, failed as expected | The completion check on the round-2 product too: the drifted flight's arrival completed 18.9 cm of route. |
 | `20261214T035311Z` | `30b5ad0` | 24/24 | |
 | `20261214T040517Z` | `0a923b3` | 24/24 | The measurements in 4.4 and the clip in 4.5. |
+| `20261214T041508Z` | `08015dd` | 24/24 | The head of the fifth DESKTOP review round. |
+| `20261214T044401Z` | `460cf2b` | 25/27, failed | **Reproduction, round 5**: the round's cases on the round-4 product (4.3). |
+| `20261214T045318Z` | `cdaefa1` | 24/27, failed | The idle case's revised trigger, still on the round-4 product; the corner failed once under the common-surface rule (4.7). |
+| `20261214T050236Z` | `0a10ddf` | 25/27, failed | The fifth round's fix. The shove credited 11.8 cm and the idle shift missed its window: the owner's decision (4.7). Kept as 25/27. |
+| `20261214T193744Z` | `609dff0` | 27/27 | Under the owner's amended scope (4.7), with F2 and the flight-source check: the shove credited 11.8 cm within its recorded 13.2 cm step (known limitation); the idle shift reported as not observed. |
 
 Every run: game exit 0, owner state identical before and after, copy Mods empty, loader settings restored, Flight lock and
 reservation released.
@@ -564,8 +636,12 @@ requirements changed; every other diagonal check, and the ordinary-flight and re
 | `diagonal shifted before moving` | required | **not observed** when the shift does not land between the click and the move's start: reported under `notObserved` with its measurements, no longer required, and judged as before when the window is reached. The offline regression `AShiftWhileTheAgentIsIdleIsNotCompletedAtTheArrival` stays. |
 
 The bound is not a fixed cap. In run `20261214T050236Z` the flyer covered about 12.2 cm a frame (the trace's progress per
-frame after the release, at its speed and frame time), so one boundary step was about 13.2 cm, and the 11.8 cm credited is
-within it. On the 8 m course with a 4 m rise, 11.8 cm of route is about 5.9 cm of height. A faster flyer, a longer frame
+frame after the release), so one boundary step was about 13.2 cm, and the 11.8 cm credited is within it. Run
+`20261214T193744Z` on `609dff0` records the bound itself on the five frames after the shift: speed 3.048 m/s, frame time
+0.040 s, so 13.19 cm, and 11.82 cm credited (`knownLimitations`: height effect 5.9 cm). Its idle case again missed its
+window: the move had begun when the shift landed (`shiftedBeforeMoving` false). It is reported under `notObserved` with
+its raw record (`shiftCredited` 0.090 m, measured with the move already under way, so not a measurement of the idle
+case; arrived at 4.5 m). On the 8 m course with a 4 m rise, 11.8 cm of route is about 5.9 cm of height. A faster flyer, a longer frame
 or a steeper climb gives a larger bound and a larger effect. The cause inside the leg's resumption after a block is not
 established. Shifts larger than one step, shifts during a block, pauses, ordinary resumed travel and bounded completion
 keep their own required checks. `DiagonalRules.WithinBoundaryStep` holds the rule, with offline tests (the recorded

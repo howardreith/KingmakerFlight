@@ -755,16 +755,50 @@ namespace KingmakerFlight.RuntimeHarness
             if (b2 != null && b2.Unit == b)
             {
                 yield return Seconds(0.5f);
-                SourceLossAtEnd.Target = b;
+                long lossCursor = 0;
+                float removedAt = 0f;
+                bool removed = false;
+                SourceLossAtEnd.Remove = actor =>
+                {
+                    if (actor != b || removed) return;
+                    var buff = product.BoundSourceBuff(b) as Kingmaker.UnitLogic.Buffs.Buff;
+                    if (buff == null || !product.OwnedAltitude(b).HasValue || !product.ActiveSourceBuffs(b).Any(s => ReferenceEquals(s, buff))) return;
+                    lossCursor = product.EventsRecorded;
+                    removedAt = Time.realtimeSinceStartup;
+                    loss["removedSource"] = buff.Blueprint.name;
+                    buff.Remove();
+                    wingsB.IsOn = false;
+                    removed = !product.ActiveSourceBuffs(b).Any(s => ReferenceEquals(s, buff));
+                };
                 MethodInfo end = typeof(TurnController).GetMethod("End", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
                 harmony.Patch(end, null, new Harmony12.HarmonyMethod(typeof(SourceLossAtEnd).GetMethod(nameof(SourceLossAtEnd.Postfix), BindingFlags.Static | BindingFlags.NonPublic)));
                 int[] sl0 = product.PilotCheckCounts;
                 string messageBefore = product.PilotLastCheck;
-                yield return EndTurn(b2);
-                for (float w = 0f; w < 8f && (product.OwnedAltitude(b).HasValue || product.PendingReleaseCount > 0); w += 0.1f) yield return Seconds(0.1f);
+                try
+                {
+                    yield return EndTurn(b2);
+                }
+                finally
+                {
+                    SourceLossAtEnd.Remove = null;
+                    harmony.Unpatch(end, Harmony12.HarmonyPatchType.Postfix, harmony.Id);
+                }
+                // The buff may disappear and Flight may release B between two LateUpdate samples.
+                // Use the event cursor taken immediately before removal and measure B on the ground.
+                string release = removed ? SourceLostReleaseSince(b, lossCursor) : null;
+                while (removed && Time.realtimeSinceStartup - removedAt < SourceRules.LossLandingSeconds && (release == null || !LandedUnit(b)))
+                {
+                    yield return null;
+                    release = SourceLostReleaseSince(b, lossCursor);
+                }
+                float elapsed = Time.realtimeSinceStartup - removedAt;
+                bool grounded = LandedUnit(b);
+                loss["wingsRemovedInEnd"] = removed;
+                loss["secondsSinceRemoval"] = removed ? (JToken)elapsed : null;
+                loss["sourceLostRelease"] = release;
+                loss["grounded"] = grounded;
+                loss["completed"] = removed && SourceRules.LossCompleted(elapsed, release != null, grounded);
                 yield return Seconds(0.5f);
-                harmony.Unpatch(end, Harmony12.HarmonyPatchType.Postfix, harmony.Id);
-                loss["wingsRemovedInEnd"] = SourceLossAtEnd.Removed;
                 loss["sustainChecks"] = product.PilotCheckCounts[3] - sl0[3];
                 loss["rolled"] = product.PilotCheckCounts[0] - sl0[0];
                 loss["landings"] = product.PilotCheckCounts[4] - sl0[4];
@@ -774,7 +808,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             Check("review source loss: B's Wings ended inside the end of its turn (stationary, so a hover check was due): no roll, no controlled landing, no pilot message; B came down by the source-lost release",
                 (bool)loss["found"] && (bool?)loss["wingsRemovedInEnd"] == true && (int?)loss["sustainChecks"] == 0 && (int?)loss["rolled"] == 0 && (int?)loss["landings"] == 0
-                    && (bool?)loss["lastCheckUnchanged"] == true && (bool?)loss["bAloft"] == false, loss);
+                    && (bool?)loss["lastCheckUnchanged"] == true && (bool?)loss["bAloft"] == false && (bool?)loss["completed"] == true, loss);
 
             record["forcedDice"] = new JArray(ForcedDice.Record.Cast<object>().ToArray());
             record["naturalRolls"] = ForcedDice.Natural;
@@ -847,20 +881,9 @@ namespace KingmakerFlight.RuntimeHarness
         /// <summary>Test instrumentation: removes the target's Wings buffs inside TurnController.End (its postfix), once.</summary>
         private static class SourceLossAtEnd
         {
-            public static UnitEntityData Target;
-            public static bool Removed;
+            public static Action<UnitEntityData> Remove;
 
-            internal static void Postfix(TurnController __instance)
-            {
-                if (Removed || Target == null || __instance?.Unit != Target) return;
-                foreach (Kingmaker.UnitLogic.Buffs.Buff buff in Target.Descriptor.Buffs.Enumerable.ToList())
-                {
-                    if (buff.Blueprint.name.StartsWith("BuffWings", StringComparison.Ordinal)) buff.Remove();
-                }
-
-                foreach (ActivatableAbility ability in Target.ActivatableAbilities.Enumerable.Where(x => x.IsOn && x.Blueprint.name.Contains("Wings")).ToList()) ability.IsOn = false;
-                Removed = true;
-            }
+            internal static void Postfix(TurnController __instance) => Remove?.Invoke(__instance?.Unit);
         }
     }
 }
