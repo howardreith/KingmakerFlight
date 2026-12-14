@@ -24,6 +24,9 @@ namespace KingmakerFlight.Core
         private float lastX, lastZ;
         private bool observed;
 
+        // Where the flyer was at the last observation, whatever was credited (the anchor above may be held behind it).
+        private float seenX, seenZ;
+
         // The altitude climbs (or descends) linearly from (baseProgress, baseAltitude) to the target at the route's end:
         // (0, start) unless a held Wings press re-based it (Rebase).
         private float baseProgress, baseAltitude;
@@ -87,18 +90,38 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>
-        /// Whether the flyer's position is one plausible step of its own movement from the last position observed: no more
-        /// than <paramref name="maxMetres"/> away (always true before the first observation). A larger jump is a displacement
-        /// (a teleport, a shove while it stood still), never its own movement, whatever the engine reports for its move
-        /// (independent review of S08-B on DESKTOP: a blocked flyer moved into the end of its route once earned the rest of
-        /// the climb).
+        /// Whether the flyer's position is one plausible step of its own movement from where it was at the last observation
+        /// (not from a held anchor): no more than <paramref name="maxMetres"/> away; always true before the first observation.
+        /// A larger jump is a displacement (a teleport, a shove while it stood still), never its own movement, whatever the
+        /// engine reports for its move (independent review of S08-B on DESKTOP: a blocked flyer moved into the end of its
+        /// route once earned the rest of the climb); record it with <see cref="Displaced"/>.
         /// </summary>
         public bool PlausibleStep(float x, float z, float maxMetres)
         {
             if (!observed) return true;
-            float dx = x - lastX, dz = z - lastZ;
+            float dx = x - seenX, dz = z - seenZ;
             return dx * dx + dz * dz <= maxMetres * maxMetres;
         }
+
+        /// <summary>
+        /// The flyer was displaced to (<paramref name="x"/>, <paramref name="z"/>): nothing is credited, and the next movement
+        /// counts from there (a held anchor is dropped, so the jump is never counted as the move's last step).
+        /// </summary>
+        public void Displaced(float x, float z)
+        {
+            lastX = seenX = x;
+            lastZ = seenZ = z;
+            observed = true;
+        }
+
+        /// <summary>
+        /// The arrival's correction: <see cref="FinalCorrection"/>, but none when the altitude the flyer actually holds,
+        /// <paramref name="heldAltitude"/>, has fallen behind the trajectory's by more than the largest correction (a write
+        /// that did not happen is never made up at once on arrival; independent review of S08-B on DESKTOP). The ordinary
+        /// lag of the frame's own write is far below that.
+        /// </summary>
+        public float? ArrivalCorrection(float heldAltitude, float boundMetres) =>
+            Math.Abs(Altitude - heldAltitude) <= MaxFinalCorrectionMetres ? FinalCorrection(boundMetres) : null;
 
         /// <summary>
         /// One observation of the flyer's horizontal position while it flies the piece that ends at route point
@@ -112,6 +135,8 @@ namespace KingmakerFlight.Core
         /// </summary>
         public float Observe(int pieceEnd, float x, float z, bool ownMovement, bool holdAnchor = false)
         {
+            seenX = x;
+            seenZ = z;
             if (!ownMovement && holdAnchor && observed) return 0f;
             float dx = observed ? x - lastX : 0f, dz = observed ? z - lastZ : 0f;
             lastX = x;
@@ -185,18 +210,9 @@ namespace KingmakerFlight.Core
         /// vertical share of the horizontal distance not yet confirmed, plus a millimetre); otherwise null (the order ends
         /// at the height reached).
         /// </summary>
-        public float? FinalCorrection(float boundMetres) => FinalCorrectionFrom(Altitude, boundMetres);
-
-        /// <summary>
-        /// The height change still to make on arrival from the altitude the flyer actually holds,
-        /// <paramref name="actualAltitude"/>: the target less that altitude, made only when it is no more than
-        /// <paramref name="boundMetres"/> plus a millimetre; otherwise null (the order ends at the height reached). The
-        /// bound is on the change actually made, so an altitude held back (a held press, a write that did not happen) is
-        /// never made up at once on arrival (independent review of S08-B on DESKTOP).
-        /// </summary>
-        public float? FinalCorrectionFrom(float actualAltitude, float boundMetres)
+        public float? FinalCorrection(float boundMetres)
         {
-            float remaining = TargetAltitude - actualAltitude;
+            float remaining = TargetAltitude - Altitude;
             return Math.Abs(remaining) <= boundMetres + 0.001f ? remaining : (float?)null;
         }
 
