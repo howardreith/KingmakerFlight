@@ -4,14 +4,17 @@ namespace KingmakerFlight.Core
 {
     /// <summary>
     /// A continuous order's movement in turn-based combat, charged as it is earned (Sprint 08). The game's own walk charges
-    /// the horizontal distance as the flyer covers it; Flight charges only the rest of the order's base cost, in step with
-    /// the progress actually flown: at progress p the order has earned <c>base × p</c>, and Flight's charge brings what was
-    /// spent up to that, never beyond the order's extra (<c>base − H</c>) and never ahead of the progress. A walk that ran
+    /// the horizontal distance as the flyer covers it; Flight charges only the rest of the order's base cost, the extra
+    /// (<c>base − H</c>), which the order's height change causes. Horizontal and vertical work are counted apart (owner
+    /// amendment of 2026-12-14, F1: a held Wings press stops the height while the route goes on, so one fraction for both
+    /// undercharged a released climb): with the fraction h of the route flown and the fraction v of the height change
+    /// actually made, the order has earned <c>H × h + extra × v</c>, and Flight's charge brings what was spent up to that,
+    /// never beyond the extra and never ahead of the progress. A walk that ran
     /// over is absorbed by a smaller extra charge, as far as the extra still to charge allows; whatever it cannot absorb (a
     /// shallow pilot descent has no extra at all) is the order's residual, recorded, never waived from anything else.
     /// Movement spent on anything else is not the walk (only the walk's own movement time is counted as walked), so it is
     /// never absorbed. A speed change during the order ends the reconciling: from then on the extra is charged in
-    /// proportion to the progress alone.
+    /// proportion to the height made alone.
     /// </summary>
     public sealed class ProgressCharge
     {
@@ -57,22 +60,27 @@ namespace KingmakerFlight.Core
         }
 
         /// <summary>
-        /// The extra due now for the order's progress fraction <paramref name="fraction"/> (0 to 1): what brings the walk
-        /// and Flight's charges up to base × p, within the extra still to charge. With the speed changed, extra × p less
-        /// what was charged.
+        /// The extra due now for the fraction <paramref name="horizontal"/> of the route flown and the fraction
+        /// <paramref name="vertical"/> of the height change made (each 0 to 1): what brings the walk and Flight's charges up
+        /// to <c>H × h + extra × v</c>, within the extra still to charge. With the speed changed, extra × v less what was
+        /// charged.
         /// </summary>
-        public float DueAt(float fraction, bool final = false)
+        public float DueAt(float horizontal, float vertical, bool final = false)
         {
-            float p = fraction < 0f ? 0f : fraction > 1f ? 1f : fraction;
             // The last few centimetres of the extra wait for the end (native run 20261213T070324Z: the walk's own ticks lag
             // the progress by a frame, and its stopping overrun comes after the progress reached the end), so that an
             // overrun can still be absorbed then.
             float holdback = final ? 0f : Math.Min(ExtraMetres, HoldbackMetres);
             float left = ExtraMetres - holdback - ChargedMetres;
             if (left <= 0f) return 0f;
-            float due = SpeedChanged ? ExtraMetres * p - ChargedMetres : BaseMetres * p - WalkedMetres - ChargedMetres;
+            float due = SpeedChanged ? ExtraMetres * Clamp01(vertical) - ChargedMetres : EarnedAt(horizontal, vertical) - WalkedMetres - ChargedMetres;
             return due <= 0f ? 0f : Math.Min(due, left);
         }
+
+        /// <summary>What the order has earned at these fractions: the route's share of the walk and the height's share of the extra (metres).</summary>
+        public float EarnedAt(float horizontal, float vertical) => RouteMetres * Clamp01(horizontal) + ExtraMetres * Clamp01(vertical);
+
+        private static float Clamp01(float value) => value < 0f ? 0f : value > 1f ? 1f : value;
 
         /// <summary>Flight charged this much of the extra (metres).</summary>
         public void Charged(float metres)
@@ -88,15 +96,15 @@ namespace KingmakerFlight.Core
         /// the progress reached. Positive only when the walk ran over by more than the extra could absorb.
         /// <paramref name="spentWalkMetres"/>, when known, is what the turn was actually charged for the walk (its drop in
         /// movement less Flight's own charges): the walk is never counted above it (the engine stops the turn's movement at
-        /// zero, while its movement time can count a little further), and the progress is taken as at least the share of
+        /// zero, while its movement time can count a little further), and the route flown is taken as at least the share of
         /// the route that walk covered (a flight stopped a frame after its last charge has no residual for that frame).
         /// </summary>
-        public float ResidualAt(float fraction, float? spentWalkMetres = null)
+        public float ResidualAt(float horizontal, float vertical, float? spentWalkMetres = null)
         {
-            float p = fraction < 0f ? 0f : fraction > 1f ? 1f : fraction;
+            float h = Clamp01(horizontal);
             float walked = spentWalkMetres.HasValue ? Math.Min(WalkedMetres, Math.Max(0f, spentWalkMetres.Value)) : WalkedMetres;
-            if (RouteMetres > 0f) p = Math.Max(p, Math.Min(1f, walked / RouteMetres));
-            return Math.Max(0f, walked + ChargedMetres - BaseMetres * p);
+            if (RouteMetres > 0f) h = Math.Max(h, Math.Min(1f, walked / RouteMetres));
+            return Math.Max(0f, walked + ChargedMetres - EarnedAt(h, vertical));
         }
     }
 }

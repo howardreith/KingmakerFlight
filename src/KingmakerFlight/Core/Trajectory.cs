@@ -68,7 +68,14 @@ namespace KingmakerFlight.Core
         /// changes no height. It equals p unless a held Wings press re-based the trajectory; after that it follows the height
         /// actually being made, so the extra charged by it is never ahead of the height (integration of S08 B and C).
         /// </summary>
-        public float ChangeFraction => Math.Abs(TargetAltitude - StartAltitude) < 1e-5f ? Fraction : Clamp01((Altitude - StartAltitude) / (TargetAltitude - StartAltitude));
+        public float ChangeFraction => ChangeFractionAt(Altitude);
+
+        /// <summary>
+        /// The fraction of the order's height change that <paramref name="altitude"/> represents: (altitude − start) /
+        /// (target − start), clamped to 0 to 1, or p when the order changes no height (the extra charged for the height
+        /// actually written; owner amendment of 2026-12-14, F1).
+        /// </summary>
+        public float ChangeFractionAt(float altitude) => Math.Abs(TargetAltitude - StartAltitude) < 1e-5f ? Fraction : Clamp01((altitude - StartAltitude) / (TargetAltitude - StartAltitude));
 
         /// <summary>The altitude the trajectory has reached: start + p × (target − start), or from the re-based point after a held press.</summary>
         public float Altitude => AltitudeAt(ProgressMetres);

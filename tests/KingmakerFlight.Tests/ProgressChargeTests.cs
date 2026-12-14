@@ -22,7 +22,7 @@ namespace KingmakerFlight.Tests
                 charge.ObserveWalk(step * charge.RouteMetres * overrunFactor / Speed, Speed);
                 // The last tick at the end of the course is the order's end: the kept-back extra is due then.
                 bool end = i == ticks && Math.Abs(toFraction - 1f) < 1e-6f;
-                charge.Charged(charge.DueAt(fromFraction + step * i, end));
+                charge.Charged(charge.DueAt(fromFraction + step * i, fromFraction + step * i, end));
             }
         }
 
@@ -40,8 +40,8 @@ namespace KingmakerFlight.Tests
             var charge = new ProgressCharge(8f, 2f, Speed); // 2 m forward, 4 m up, pilot on
             Fly(charge, 0f, 1f);
             Near(8f, charge.WalkedMetres + charge.ChargedMetres, 0.001f, "the base, once");
-            Near(0f, charge.DueAt(1f), 0.0001f, "nothing more at the end");
-            Near(0f, charge.ResidualAt(1f), 0.0001f, "no residual");
+            Near(0f, charge.DueAt(1f, 1f), 0.0001f, "nothing more at the end");
+            Near(0f, charge.ResidualAt(1f, 1f), 0.0001f, "no residual");
         }
 
         public static void AWalkThatRunsOverIsAbsorbedByTheExtra()
@@ -49,7 +49,7 @@ namespace KingmakerFlight.Tests
             var charge = new ProgressCharge(4f, 3f, Speed); // 3 m walk with a 1 m climb
             Fly(charge, 0f, 1f, 1f + 0.05f / 3f);
             Near(4f, charge.WalkedMetres + charge.ChargedMetres, 0.001f, "5 cm of overrun taken off the extra");
-            Near(0f, charge.ResidualAt(1f), 0.0001f, "within the extra: no residual");
+            Near(0f, charge.ResidualAt(1f, 1f), 0.0001f, "within the extra: no residual");
         }
 
         public static void AShallowPilotDescentHasNoExtraToAbsorbAnOverrun()
@@ -58,19 +58,19 @@ namespace KingmakerFlight.Tests
             Near(0f, charge.ExtraMetres, 0.0001f, "no extra beyond the walk");
             Fly(charge, 0f, 1f, 1f + 0.05f / 4f);
             Near(0f, charge.ChargedMetres, 0.0001f, "Flight charges nothing");
-            Near(0.05f, charge.ResidualAt(1f), 0.001f, "the 5 cm overrun stays as the order's residual");
+            Near(0.05f, charge.ResidualAt(1f, 1f), 0.001f, "the 5 cm overrun stays as the order's residual");
         }
 
         public static void NeverMoreThanTheExtraNorAheadOfTheProgress()
         {
             var charge = new ProgressCharge(6f, 4f, Speed);
-            Near(0f, charge.DueAt(0f), 0.0001f, "nothing before any progress");
+            Near(0f, charge.DueAt(0f, 0f), 0.0001f, "nothing before any progress");
             charge.ObserveWalk(1f / Speed, Speed);
-            Near(0.5f, charge.DueAt(0.25f), 0.0001f, "a quarter: 1.5 m earned, 1 m walked");
-            charge.Charged(charge.DueAt(0.25f));
-            Near(0f, charge.DueAt(0.25f), 0.0001f, "nothing twice");
-            Near(1.4f, charge.DueAt(5f), 0.0001f, "clamped progress, 10 cm of the extra kept back until the end");
-            Near(1.5f, charge.DueAt(5f, true), 0.0001f, "at the end, never past the extra: 2 m in all");
+            Near(0.5f, charge.DueAt(0.25f, 0.25f), 0.0001f, "a quarter: 1.5 m earned, 1 m walked");
+            charge.Charged(charge.DueAt(0.25f, 0.25f));
+            Near(0f, charge.DueAt(0.25f, 0.25f), 0.0001f, "nothing twice");
+            Near(1.4f, charge.DueAt(5f, 5f), 0.0001f, "clamped progress, 10 cm of the extra kept back until the end");
+            Near(1.5f, charge.DueAt(5f, 5f, true), 0.0001f, "at the end, never past the extra: 2 m in all");
         }
 
         public static void TheResidualCountsOnlyWhatTheTurnWasCharged()
@@ -79,13 +79,13 @@ namespace KingmakerFlight.Tests
             var charge = new ProgressCharge(4f, 3f, Speed);
             charge.ObserveWalk(3.0435f / Speed, Speed);
             charge.Charged(0.9804f);
-            Near(0.0239f, charge.ResidualAt(1f), 0.0005f, "by movement time alone");
-            Near(0f, charge.ResidualAt(1f, 3.0196f), 0.0005f, "by what the turn was charged: none");
+            Near(0.0239f, charge.ResidualAt(1f, 1f), 0.0005f, "by movement time alone");
+            Near(0f, charge.ResidualAt(1f, 1f, 3.0196f), 0.0005f, "by what the turn was charged: none");
             // Stopped a frame after its last charge: the walk's share of the route counts as progress.
             var stopped = new ProgressCharge(8f, 4f, Speed);
             stopped.ObserveWalk(2.0528f / Speed, Speed);
             stopped.Charged(1.9538f);
-            Near(0f, stopped.ResidualAt(0.4884f, 2.0528f), 0.0005f, "no residual for the last frame's walk");
+            Near(0f, stopped.ResidualAt(0.4884f, 0.4884f, 2.0528f), 0.0005f, "no residual for the last frame's walk");
         }
 
         public static void ASpeedChangeChargesTheExtraInProportionOnly()
@@ -93,7 +93,134 @@ namespace KingmakerFlight.Tests
             var charge = new ProgressCharge(6f, 4f, Speed);
             charge.ObserveWalk(1f / (Speed * 2f), Speed * 2f); // hasted: the walk no longer reconciles
             Assert.True(charge.SpeedChanged, "the speed changed");
-            Near(1f, charge.DueAt(0.5f), 0.0001f, "half the 2 m extra at halfway, whatever was walked");
+            Near(1f, charge.DueAt(0.5f, 0.5f), 0.0001f, "half the 2 m extra at halfway, whatever was walked");
+        }
+
+        // Owner amendment of 2026-12-14, F1: an 8 m course from 0.5 to 4.5 m, quoted 12 m with the pilot off (base H + V).
+        private static readonly RoutePoint[] EightMetres = { new RoutePoint(0f, 0f, 0f), new RoutePoint(8f, 0f, 0f) };
+
+        // Flies the trajectory in 10 cm ticks at 1 m/s (as in the owner's reproduction), from tick fromTick to toTick: the walk
+        // observed, and the extra charged for the route flown and the height made unless the height is held.
+        private static void FlyTicks(Trajectory t, ProgressCharge charge, int fromTick, int toTick, bool held)
+        {
+            for (int n = fromTick; n <= toTick; n++)
+            {
+                t.Observe(1, n * 0.1f, 0f, true);
+                charge.ObserveWalk(0.1f, 1f);
+                if (!held) charge.Charged(charge.DueAt(t.Fraction, t.ChangeFraction));
+            }
+        }
+
+        public static void AReleasedHoldThenStopPaysForTheHeightActuallyGained()
+        {
+            // The owner's reproduction: 2 m to 1.5 m, held at 1.5 m to 6.5 m, released (pilot off: the rest at up to 2 m a
+            // metre), stopped at 7 m and 2.5 m. 7 m of travel and 2 m of ascent: 9 m (it charged about 8 m before).
+            var trajectory = new Trajectory(EightMetres, 0.5f, 4.5f);
+            var charge = new ProgressCharge(12f, 8f, 1f);
+            trajectory.Observe(1, 0f, 0f, true);
+            FlyTicks(trajectory, charge, 1, 20, false);
+            float heldAltitude = trajectory.Altitude;
+            FlyTicks(trajectory, charge, 21, 65, true);
+            trajectory.Rebase(heldAltitude);
+            FlyTicks(trajectory, charge, 66, 70, false);
+            charge.Charged(charge.DueAt(trajectory.Fraction, trajectory.ChangeFraction, true));
+            Assert.Near(7f, trajectory.ProgressMetres, "horizontal travel");
+            Assert.Near(2.5f, trajectory.Altitude, "height reached");
+            Assert.Near(9f, charge.WalkedMetres + charge.ChargedMetres, "pilot off must charge 7 m of travel and 2 m of ascent");
+            Near(0f, charge.ResidualAt(trajectory.Fraction, trajectory.ChangeFraction), 0.0001f, "no residual");
+        }
+
+        public static void TheSameCourseFlownWithoutAPressCostsItsQuote()
+        {
+            var trajectory = new Trajectory(EightMetres, 0.5f, 4.5f);
+            var charge = new ProgressCharge(12f, 8f, 1f);
+            trajectory.Observe(1, 0f, 0f, true);
+            FlyTicks(trajectory, charge, 1, 80, false);
+            charge.Charged(charge.DueAt(trajectory.Fraction, trajectory.ChangeFraction, true));
+            Near(12f, charge.WalkedMetres + charge.ChargedMetres, 0.001f, "8 m and 4 m: the quoted 12 m");
+            // Stopped at 7 m instead: 7 m and 3.5 m.
+            var stopped = new ProgressCharge(12f, 8f, 1f);
+            var t2 = new Trajectory(EightMetres, 0.5f, 4.5f);
+            t2.Observe(1, 0f, 0f, true);
+            FlyTicks(t2, stopped, 1, 70, false);
+            stopped.Charged(stopped.DueAt(t2.Fraction, t2.ChangeFraction, true));
+            Near(10.5f, stopped.WalkedMetres + stopped.ChargedMetres, 0.001f, "a stop at 7 m: 7 m and 3.5 m");
+        }
+
+        public static void APressHeldThroughTheArrivalPaysForTheHeightHeld()
+        {
+            // Held at 1.5 m from 2 m to the end: 8 m of travel and 1 m of ascent.
+            var trajectory = new Trajectory(EightMetres, 0.5f, 4.5f);
+            var charge = new ProgressCharge(12f, 8f, 1f);
+            trajectory.Observe(1, 0f, 0f, true);
+            FlyTicks(trajectory, charge, 1, 20, false);
+            float heldAltitude = trajectory.Altitude;
+            FlyTicks(trajectory, charge, 21, 80, true);
+            charge.Charged(charge.DueAt(trajectory.Fraction, (heldAltitude - 0.5f) / 4f, true));
+            Near(9f, charge.WalkedMetres + charge.ChargedMetres, 0.001f, "8 m and 1 m");
+        }
+
+        public static void AReleasedDescentPaysForTheDescentMade()
+        {
+            // 8 m from 4.5 down to 0.5, pilot off (12 m): held at 3.5 m from 2 m to 6.5 m, released, stopped at 7 m at 2.5 m:
+            // 7 m of travel and 2 m of descent.
+            var trajectory = new Trajectory(EightMetres, 4.5f, 0.5f);
+            var charge = new ProgressCharge(12f, 8f, 1f);
+            trajectory.Observe(1, 0f, 0f, true);
+            FlyTicks(trajectory, charge, 1, 20, false);
+            float heldAltitude = trajectory.Altitude;
+            FlyTicks(trajectory, charge, 21, 65, true);
+            trajectory.Rebase(heldAltitude);
+            FlyTicks(trajectory, charge, 66, 70, false);
+            charge.Charged(charge.DueAt(trajectory.Fraction, trajectory.ChangeFraction, true));
+            Near(2.5f, trajectory.Altitude, 0.001f, "height reached");
+            Near(9f, charge.WalkedMetres + charge.ChargedMetres, 0.001f, "7 m and 2 m");
+        }
+
+        public static void UnderThePilotTheChargeFollowsTheCourseFlown()
+        {
+            // Pilot on, the shallow climb (base max(8, 4) + 4 = 12): released under the approved 45 degrees (F2), it reaches
+            // 2.0 m at 7 m: 7 m of travel and 1.5 m of ascent.
+            var trajectory = new Trajectory(EightMetres, 0.5f, 4.5f);
+            var charge = new ProgressCharge(12f, 8f, 1f);
+            trajectory.Observe(1, 0f, 0f, true);
+            FlyTicks(trajectory, charge, 1, 20, false);
+            float heldAltitude = trajectory.Altitude;
+            FlyTicks(trajectory, charge, 21, 65, true);
+            trajectory.Rebase(heldAltitude, PilotRules.ResumedClimbLimit(true, ClimbKind.Ascent, true));
+            FlyTicks(trajectory, charge, 66, 70, false);
+            charge.Charged(charge.DueAt(trajectory.Fraction, trajectory.ChangeFraction, true));
+            Near(2f, trajectory.Altitude, 0.001f, "45 degrees from 1.5 m over the last 0.5 m");
+            Near(8.5f, charge.WalkedMetres + charge.ChargedMetres, 0.001f, "7 m and 1.5 m");
+            // Pilot on, a descent of 4 m over 8 m costs max(8, 4) = 8: no extra; the same held and released descent costs the walk.
+            var down = new Trajectory(EightMetres, 4.5f, 0.5f);
+            var free = new ProgressCharge(8f, 8f, 1f);
+            down.Observe(1, 0f, 0f, true);
+            FlyTicks(down, free, 1, 20, false);
+            float downHeld = down.Altitude;
+            FlyTicks(down, free, 21, 65, true);
+            down.Rebase(downHeld, PilotRules.ResumedClimbLimit(true, ClimbKind.Descent, false));
+            FlyTicks(down, free, 66, 70, false);
+            free.Charged(free.DueAt(down.Fraction, down.ChangeFraction, true));
+            Near(7f, free.WalkedMetres + free.ChargedMetres, 0.001f, "pilot-on descent: the 7 m walked, no extra");
+            // Pilot on, a steep climb of 2 m forward and 4 m up (base max(2, 4) + 4 = 8), stopped halfway on its course: 4 m.
+            var steep = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(2f, 0f, 0f) }, 0.5f, 4.5f);
+            var steepCharge = new ProgressCharge(8f, 2f, 1f);
+            steep.Observe(1, 0f, 0f, true);
+            FlyTicks(steep, steepCharge, 1, 10, false);
+            steepCharge.Charged(steepCharge.DueAt(steep.Fraction, steep.ChangeFraction, true));
+            Near(4f, steepCharge.WalkedMetres + steepCharge.ChargedMetres, 0.001f, "half the steep climb: half its 8 m");
+        }
+
+        public static void AnOverrunDuringAHoldIsStillAbsorbedAndAResidualKept()
+        {
+            // 3 m forward with a 1 m climb (base 4): held at the start, 5 cm of walk overrun, released at the end: the extra
+            // for the height made absorbs it, and whatever it cannot absorb stays the order's residual.
+            var charge = new ProgressCharge(4f, 3f, 1f);
+            charge.ObserveWalk(3.05f, 1f);
+            Near(0.95f, charge.DueAt(1f, 1f, true), 0.0001f, "the climb made: its 1 m extra less the 5 cm overrun");
+            Near(0f, charge.DueAt(1f, 0f, true), 0.0001f, "no height made: nothing due");
+            Near(0.05f, charge.ResidualAt(1f, 0f), 0.0001f, "and the overrun is the residual");
         }
 
         public static void MovementSpentOnAnythingElseIsNotWalked()
