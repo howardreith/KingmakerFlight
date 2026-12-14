@@ -363,6 +363,9 @@ namespace KingmakerFlight.RuntimeHarness
             public static Vector3 Ground;
             public static bool ConfirmOnce;
             public static int ConfirmFrame = -1;
+
+            /// <summary>Run on the frame of the click, just before it is delivered (the state the click commits on).</summary>
+            public static Action OnConfirm;
             public static bool CancelOnce;
             public static bool OverUi;
             public static bool Running;
@@ -371,7 +374,14 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 if (!Running || Product == null) return;
                 bool confirm = ConfirmOnce, cancel = CancelOnce;
-                if (confirm) ConfirmFrame = Time.frameCount;
+                if (confirm)
+                {
+                    ConfirmFrame = Time.frameCount;
+                    Action atClick = OnConfirm;
+                    OnConfirm = null;
+                    atClick?.Invoke();
+                }
+
                 ConfirmOnce = false;
                 CancelOnce = false;
                 Product.AimInject(Modifier, AimPointerX, PointerY, confirm, confirm, cancel, OverUi, new[] { Ground.x, Ground.y, Ground.z });

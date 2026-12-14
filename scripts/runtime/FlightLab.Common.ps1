@@ -2054,6 +2054,7 @@ $script:RequiredChecks = @{
         'combat glide setup:' = 1
         'combat glide climb:' = 1
         'combat glide stop:' = 1
+        'combat glide held press:' = 1
         'combat glide exact:' = 1
         'combat glide 45:' = 1
         'combat glide next actor:' = 1
@@ -2064,6 +2065,7 @@ $script:RequiredChecks = @{
         'combat glide setup:' = 1
         'combat glide climb:' = 1
         'combat glide stop:' = 1
+        'combat glide held press:' = 1
         'combat glide exact:' = 1
         'combat glide next actor:' = 1
     }
