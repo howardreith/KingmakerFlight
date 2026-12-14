@@ -2022,6 +2022,7 @@ $script:RequiredChecks = @{
         'aim steady invalid:' = 1
     }
     's08-diagonal-open' = [ordered]@{
+        'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'diagonal setup:' = 1

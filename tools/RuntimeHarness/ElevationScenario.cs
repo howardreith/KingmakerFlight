@@ -310,7 +310,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             if (scenario == "s08-diagonal")
             {
-                yield return Diagonal(flyer, ally);
+                yield return WithSourceWatch(Diagonal(flyer, ally), flyer, ally);
                 yield break;
             }
 
