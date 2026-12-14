@@ -135,28 +135,52 @@ that head.
 - the pointer is compared on both axes with the posted point: "300 mouse moves were posted to the game window and Unity's
   pointer did not move (0 px on either axis)", at the posted point on 0 of 300 frames.
 
-**The flight-source correction** (`bd147b5`, owner amendment of 2026-12-14, F3). The product's developer override
-`AllowUnsourcedFlight` had stayed on for every scenario outside Sprints 03 to 06 (the harness's exclusion list ended at
-`s06-`), so the Sprint 07 and 08 scenarios, this part's included, could pass without the source rule players depend on.
-It is now on only for the Sprint 00-02 scenarios, whose wingless test flyer needs it; teardown restores the previous
-setting. Every Sprint 07 and 08 scenario runs under a source watch and has the new required check `flight source`: the
-override off; every Wings grant the scenario made succeeded; every takeoff of its flyers had a recognized active Wings
-source with the flight bound to it (the bound token resolved to its buff through the product's registry); no airborne
-frame had a flight bound to no source. The scenarios that end a source on purpose (the source-lost landing in
-`s07-review` and `s07-rules`) keep passing: the requirement is on the takeoff and the binding. Product unchanged. Runs on
-`bd147b5`, each with clean restoration:
+**The flight-source correction** (owner amendment of 2026-12-14, F3; `bd147b5`, corrected in `485e548` and `c5efe9e`
+after review round 6). The product's developer override `AllowUnsourcedFlight` had stayed on for every scenario outside
+Sprints 03 to 06 (the harness's exclusion list ended at `s06-`), so the Sprint 07 and 08 scenarios, this part's included,
+could pass without the source rule players depend on.
 
-| Run | Scenario | Checks | Takeoffs, each with `BuffWingsDraconicRed` active and bound | Airborne frames, unbound |
+- *The override's selection* (`SourceRules.UsesUnsourcedFlight`, from `485e548`): on only for the legacy scenarios whose
+  wingless test flyer takes off: `s01a-*`, `s01b-*`, `s02-reach`, `s02-movement` and `s02-encounter` (and their `-open`
+  variants). The fixture tool `s00-make-fixture` and the surveys `s02-survey` and `s02-open-survey`, which never take
+  off, run without it, as does everything from Sprint 03 on (`bd147b5` had left it on for all of `s00-` to `s02-`;
+  review R6-F2). Teardown restores the previous setting. `SourceRulesTests` holds the selection.
+- *The required check `flight source`* on every Sprint 07 and 08 scenario (`SourceWatch.cs`): the override off; every
+  Wings grant the scenario made succeeded; every takeoff bound to the very Wings buff the product's registry finds active
+  on that flyer, owned by it and not the other flyer's active buff (by identity: two flyers' Red Wings are two buffs;
+  `bd147b5` compared names, review R6-F1); every airborne sample bound to a buff of the flyer's own still on it. A sample
+  on an ended source is accepted only in a stretch that ends with the flyer landed within 5 s (the source-lost landing);
+  a foreign or missing binding always fails. `SourceRulesTests` holds the identity rule with two distinct objects
+  standing for two Red Wings buffs.
+
+Runs on `bd147b5` (the name comparison; superseded, kept as recorded):
+
+| Run | Scenario | Checks | Takeoffs, `BuffWingsDraconicRed` active and bound by name | Airborne frames, unbound |
 |---|---|---|---|---|
 | `20261214T165935Z` | `s08-aim-steady-open` | 12/12 | 1 | 3150, 0 |
 | `20261214T170242Z` | `s07-review-open` | 24/24 | 2 (A and B) | 5763, 0 |
 | `20261214T170529Z` | `s07-budget-open` | 11/11 | 1 | 3489, 0 |
 | `20261214T170834Z` | `s08-aim-steady-open` with Call of the Wild | 12/12 | 1 | 3150, 0 |
 
-These runs do not show that earlier runs lacked Wings; they show that the runs now require the source. The comparison
-branch took the same harness files (`claude/flight-s08-before-clip` at `0978841`, `tools/` identical to `bd147b5`,
-offline gate 449 / 7 / 79): run `20261214T182507Z` on the shipped 0.1.3 product, 8/12, the four aim checks failing as
-before and the flight-source check passing (1 takeoff, active and bound).
+On `485e548` the three runs (`20261214T185231Z`, `185534Z`, `185925Z`) ended in a scenario error after the watch's last
+sample (a dictionary serialized as an array by the game's Newtonsoft), so their `flight source` check is missing and they
+failed; `c5efe9e` writes the counts field by field. Runs on `c5efe9e`, each with clean restoration:
+
+| Run | Scenario | Checks | Takeoffs bound by identity | Airborne samples: bound / ended source / foreign / unbound | Source ended on purpose |
+|---|---|---|---|---|---|
+| `20261214T190725Z` | `s07-review-open` | 24/24 | 2: A and B, each with its own Red Wings, neither the other's | 5185 / 1 / 0 / 0 | B's Wings ended inside its turn: 1 sample (0.046 s), then landed |
+| `20261214T191831Z` | `s07-rules-open` | 12/12 | 1 | 21 / 1 / 0 / 0 | the chosen Red Wings ended: 1 sample (0.040 s), then landed |
+| `20261214T191032Z` | `s08-aim-steady-open` | 12/12 | 1 | 3124 / 0 / 0 / 0 | none |
+| `20261214T191423Z` | `s08-aim-steady-open` with Call of the Wild | 12/12 | 1 | 3124 / 0 / 0 / 0 | none |
+
+`s07-rules-open` is outside the controller's permitted native-gate scenarios, so its run was made with the lab's
+`Invoke-NativeScenario.ps1` (the same runner, lock and reservation) and has no controller receipt. Until that run,
+`s07-rules` was not observed with the check (review R6-F3). The other Sprint 07 scenarios run with it in the final matrix
+on #25. These runs do not show that earlier runs lacked Wings; they show that the runs now require the source.
+
+The comparison branch took `bd147b5`'s harness files (`claude/flight-s08-before-clip` at `0978841`, `tools/` identical to
+`bd147b5`, offline gate 449 / 7 / 79): run `20261214T182507Z` on the shipped 0.1.3 product, 8/12, the four aim checks
+failing as before and the name-based source check passing (1 takeoff).
 
 **Launch failures.** Three DESKTOP runs so far ended with no result because Unity could not load the copy's
 `steam_api64.dll` at start-up and the game quit by itself (`20261213T232132Z` on #25, `20261213T233143Z` and
