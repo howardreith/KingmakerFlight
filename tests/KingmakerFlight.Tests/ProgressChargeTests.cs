@@ -52,6 +52,25 @@ namespace KingmakerFlight.Tests
             Near(0f, charge.ResidualAt(1f, 1f), 0.0001f, "within the extra: no residual");
         }
 
+        public static void CompletingTheExactCoursePaysForConfirmedTravelMissingFromTheWalkDebit()
+        {
+            var charge = new ProgressCharge(12f, 8f, Speed);
+            charge.ObserveWalk(7.9875f / Speed, Speed);
+            float extra = charge.DueAt(1f, 1f, true);
+            Near(0f, charge.WalkDueOnArrival(7.9875f, 1f, extra), 0.0001f, "no debit for distance still to the point");
+            float walk = charge.WalkDueOnArrival(8f, 1f, extra);
+            charge.Charged(extra);
+            charge.ChargedArrivalWalk(walk);
+            Near(12f, charge.WalkedMetres + charge.ChargedMetres + charge.ArrivalWalkMetres, 0.0001f, "the full climb once");
+            Near(0f, charge.WalkDueOnArrival(8f, 1f, 0f), 0.0001f, "no second debit");
+
+            var descent = new ProgressCharge(4f, 4f, Speed);
+            descent.ObserveWalk(3.97f / Speed, Speed);
+            Near(0.03f, descent.WalkDueOnArrival(4f, 1f, 0f), 0.0001f, "a shallow descent still owes its completed walk");
+            descent.NoteSpeed(Speed * 2f);
+            Near(0f, descent.WalkDueOnArrival(4f, 1f, 0f), 0.0001f, "no reconciliation across speeds");
+        }
+
         public static void AShallowPilotDescentHasNoExtraToAbsorbAnOverrun()
         {
             var charge = new ProgressCharge(4f, 4f, Speed); // 4 m forward, 2 m down, pilot on: max(4, 2) = 4

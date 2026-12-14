@@ -42,6 +42,9 @@ namespace KingmakerFlight.Core
         /// <summary>Flight's extra charged so far (metres; bends are not part of it).</summary>
         public float ChargedMetres { get; private set; }
 
+        /// <summary>Confirmed horizontal travel left unpaid by the native walk and settled at arrival.</summary>
+        public float ArrivalWalkMetres { get; private set; }
+
         /// <summary>The speed changed during the order: no more reconciling against the walk.</summary>
         public bool SpeedChanged { get; private set; }
 
@@ -80,6 +83,22 @@ namespace KingmakerFlight.Core
         /// <summary>What the order has earned at these fractions: the route's share of the walk and the height's share of the extra (metres).</summary>
         public float EarnedAt(float horizontal, float vertical) => RouteMetres * Clamp01(horizontal) + ExtraMetres * Clamp01(vertical);
 
+        /// <summary>
+        /// On arrival the native move can reach the exact point while its turn debit covers slightly less distance.
+        /// Settle only confirmed travel, after accounting for the height charge due in the same write. A physical
+        /// shortfall completed only for the altitude calculation is excluded by the caller.
+        /// </summary>
+        public float WalkDueOnArrival(float confirmedMetres, float vertical, float extraDue)
+        {
+            if (SpeedChanged) return 0f;
+            float confirmed = Math.Min(RouteMetres, Math.Max(0f, confirmedMetres));
+            float missingWalk = confirmed - WalkedMetres - ArrivalWalkMetres;
+            float unpaid = missingWalk + ExtraMetres * Clamp01(vertical) - ChargedMetres - extraDue;
+            return Math.Max(0f, Math.Min(missingWalk, unpaid));
+        }
+
+        public void ChargedArrivalWalk(float metres) => ArrivalWalkMetres += Math.Max(0f, metres);
+
         private static float Clamp01(float value) => value < 0f ? 0f : value > 1f ? 1f : value;
 
         /// <summary>Flight charged this much of the extra (metres).</summary>
@@ -104,7 +123,7 @@ namespace KingmakerFlight.Core
             float h = Clamp01(horizontal);
             float walked = spentWalkMetres.HasValue ? Math.Min(WalkedMetres, Math.Max(0f, spentWalkMetres.Value)) : WalkedMetres;
             if (RouteMetres > 0f) h = Math.Max(h, Math.Min(1f, walked / RouteMetres));
-            return Math.Max(0f, walked + ChargedMetres - EarnedAt(h, vertical));
+            return Math.Max(0f, walked + ArrivalWalkMetres + ChargedMetres - EarnedAt(h, vertical));
         }
     }
 }
