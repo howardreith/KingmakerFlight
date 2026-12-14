@@ -404,6 +404,29 @@ Regressions, native: six required checks for the presses and displacements:
   required);
 - `diagonal held press released while paused`.
 
+**Round 5.** The round's cases were committed before the fix (`460cf2b`, `cdaefa1`) and run on the round-4 product (runs
+`20261214T044401Z`, 25/27, and `20261214T045318Z`, 24/27); fixed in `0a10ddf` (run `20261214T050236Z`, 25/27):
+- **The accumulated exclusion of `9b6c198` could take back earned progress.** Shifted back and then forward to the same
+  point while blocked, A lost progress it had flown.
+  - *Fix:* `Trajectory.ArrivalCompletion` completes the confirmed progress by the physical shortfall to the route's end
+    (and any corner shortfall still owed); progress never exceeds the flyer's position, so a displacement's distance stays
+    out without being accumulated, and earned progress is never taken back. `ExcludedMetres`, `CompleteRoute(radius)`
+    and `CompletionTarget` are removed.
+- **The corner's terrain rule could set a frame apart on two different surfaces.**
+  - *Fix:* a terrain step needs one common surface for the entity and the model, inside the triangle within a physical
+    1 cm tolerance.
+- **The shifted and released-while-paused checks did not require a completed order.**
+  - *Fix:* they require the order completed at the height its credited progress earns, with the completion within the
+    physical shortfall; a missed finished-move trigger starts no probe.
+- **Two cases stayed open** and stopped the round for an owner decision (run `20261214T050236Z`, recorded as 25/27):
+  - *shoved as released:* a 12 cm shift made in the frame a block clears was credited 11.8 cm, although the block's
+    boundary frames admit only one frame's travel and 1 cm;
+  - *shifted before moving:* the 5 cm shift never landed between the click and the move's start (the move had begun).
+  - The corner on `cdaefa1` (run `20261214T045318Z`) also failed once under the common-surface rule, on a frame Flight's
+    trajectory did not explain (4.7); it passed on `0a10ddf`.
+
+The owner's amendment of 2026-12-14 decided the scope of those two cases and the corner (4.7).
+
 ### 4.4 What run `20261214T040517Z` measured
 
 Each flight is sampled on every rendered frame from the click on, after the product's writes. The entity and the
@@ -521,11 +544,66 @@ The reviews' own texts are not on DESKTOP.
 
 Limitations kept:
 - Placement over a navmesh gap is not guarded.
-- The game's own placement over a navmesh step lifts the entity with it for a frame (4.4).
+- The game's own placement over a navmesh step can lift the entity for a frame (4.4, 4.7).
 - A forward shove smaller than one plausible step, in a frame where the flyer is also moving and allowed to move, can
-  still count as progress.
-- A press released too late to make the rest of the change at slope 2 ends the order short of its height.
+  still count as progress; at a block's boundary that step is speed × frame time + 1 cm (4.7, known limitation).
+- A press released too late to make the rest of the change within its slope (2 m a metre without the pilot, the
+  approved climb with it) ends the order below its height, and the order says so.
 - After a displacement, the order completes at the height its credited distance earns, below its target by the
-  displaced distance's share.
+  displaced distance's share, and says so.
+
+### 4.7 The owner's amendment of 2026-12-14
+
+The owner accepted a narrow version of option (b) (`missions/owner-amendments/` in the lab, applied to the three
+enrollments as revision 1). The failed run `20261214T050236Z` stays recorded as 25/27. Only these acceptance
+requirements changed; every other diagonal check, and the ordinary-flight and restoration checks, stay required:
+
+| Case | Before the amendment | Under the amendment (harness `e7a297f`) |
+|---|---|---|
+| `diagonal shoved as released` | nothing credited for the 12 cm shift (failed: 11.8 cm credited) | **known limitation**: the shift may be credited up to one plausible step at the block's boundary, the product's own bound recorded on the frames after the shift (speed × frame time + 1 cm), never more than the shift; the flight must still complete at the height its credited progress earns. The check is renamed `diagonal shoved as released (known limitation, owner amendment of 2026-12-14)`, and the run records the credit, the bound and the height effect under `knownLimitations`. |
+| `diagonal shifted before moving` | required | **not observed** when the shift does not land between the click and the move's start: reported under `notObserved` with its measurements, no longer required, and judged as before when the window is reached. The offline regression `AShiftWhileTheAgentIsIdleIsNotCompletedAtTheArrival` stays. |
+
+The bound is not a fixed cap. In run `20261214T050236Z` the flyer covered about 12.2 cm a frame (the trace's progress per
+frame after the release, at its speed and frame time), so one boundary step was about 13.2 cm, and the 11.8 cm credited is
+within it. On the 8 m course with a 4 m rise, 11.8 cm of route is about 5.9 cm of height. A faster flyer, a longer frame
+or a steeper climb gives a larger bound and a larger effect. The cause inside the leg's resumption after a block is not
+established. Shifts larger than one step, shifts during a block, pauses, ordinary resumed travel and bounded completion
+keep their own required checks. `DiagonalRules.WithinBoundaryStep` holds the rule, with offline tests (the recorded
+credit within 13.2 cm passes; the same credit against a 5 cm step, a larger shove, or a credit beyond the shift fails).
+
+**Uneven ground at the corner.** The placement uncertainty accepted is the one recorded at this obstacle, with its raw
+measurements; there is no blanket exemption. Columns: frame, metres along the route, then entity less carrier, navmesh
+triangle plane, footprint ground and model less carrier, each minus the physics ground (metres):
+
+| Run | Head | Frame | Along | Entity | Triangle plane | Footprint | Model | Judged |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| `20261214T040517Z` | `0a923b3` | 1761 | 4.655 | 0.183 | 0.239 | 0.735 | 0.183 | unexplained (5.6 cm off the plane), counted; worst 13.7 cm within the 15 cm bound |
+| `20261214T040517Z` | `0a923b3` | 1765 | 4.994 | 0.183 | 0.205 | 0.687 | not in a step row | a step (entity above ground 3.378 m, expected 3.242 m) |
+| `20261214T045318Z` | `cdaefa1` | 1751 | 4.668 | 0.207 | 0.239 | 0.735 | 0.207 | unexplained (3.2 cm off the plane); worst 16.1 cm, the corner failed |
+| `20261214T050236Z` | `0a10ddf` | 1749 | 4.665 | 0.224 | 0.238 | 0.734 | not in a step row | a step on the common surface (entity above ground 3.238 m, expected 3.060 m) |
+| `20261214T050236Z` | `0a10ddf` | 1753 | 5.000 | 0.192 | 0.204 | 0.686 | not in a step row | a step on the common surface (entity above ground 3.392 m, expected 3.245 m); unfiltered worst 17.8 cm, judged worst 6.7 cm |
+
+A step row records the entity above the physics ground and the expected altitude in place of the model; the rule that
+set it apart required the model on the same surface (`PlacementOfFrame`).
+
+The record keeps every second sampled frame, so frame 1751 of run `20261214T045318Z` has no sample row. On the kept frames
+either side, 1750 and 1752, the controller altitude rose from 2.963 to 3.055 m, so Flight was writing height through
+that stretch; the record does not show whether it wrote on frame 1751 itself. A frame without a Flight write would not
+establish that earlier Flight state made no contribution either. The current checks stay: one common surface for entity
+and model, the point inside the triangle within 1 cm, the footprint ground recorded, unfiltered maxima kept, and the
+15 cm bound on the judged worst.
+
+**F2 (owner amendment): the pilot's approved climb after a release** (`2bc5749`). Under the maneuverability pilot a
+released press resumed at up to 2 m a metre, so an order approved as an ordinary ascent could finish as a DC 20 steep
+climb without a roll. `Trajectory.Rebase` now takes the approved maneuver's limit (`PilotRules.ResumedClimbLimit`: 45
+degrees for an order approved as anything but a steep ascent); the order then ends below its height at its point and says
+"arrived at its point at 3.0 m, below the 4.5 m ordered; the height reached stands." An approved steep climb keeps its
+own slope; without the pilot nothing changed. Offline: the owner's example under the pilot ends at 3.0 m with the
+resumed course no steep climb and nothing made up at the arrival; an approved steep climb resumes at its own slope 2;
+pilot off reaches 4.5 m at slope 2; a descent has no limit. Its charge is #25's (F1).
+
+**F3 (owner amendment): the flight source** (merged from #23, section 3). `s08-diagonal` runs under the source watch and
+requires `flight source`: the override off, A's and B's Wings grants succeeded, every takeoff bound to the very Wings buff
+active on that flyer, and every airborne frame bound to a buff of the flyer's own.
 - At the corner's obstacle the game's placement sits on a surface the navmesh plane explains only within about 5 cm; one
   such frame counted as unexplained in run `20261214T040517Z` (13.7 cm, within the 15 cm bound).
