@@ -22,15 +22,16 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>
         /// One frame's placement: "ok" (the entity, less the carrier, stands on the physics ground within 10 cm), "step" (it
-        /// does not, but the game's navmesh surface there, observed on its own, departs from the ground by more than 10 cm and
-        /// the entity stands on that surface within 3 cm: a terrain step the game walks too), or "placement" (an error nothing
-        /// observed explains; it counts against the flight).
+        /// does not, but a surface observed on its own there, the game's navmesh triangle or the ground under the unit's own
+        /// footprint (a cast of its corpulence radius), departs from the ground by more than 10 cm and the entity stands on it
+        /// within 3 cm: a terrain step the game walks too), or "placement" (an error nothing observed explains; it counts
+        /// against the flight).
         /// </summary>
-        public static string Placement(float entityLessCarrier, float physicsGround, float? navmeshSurface)
+        public static string Placement(float entityLessCarrier, float physicsGround, float? navmeshSurface, float? footprintGround = null)
         {
             if (Math.Abs(entityLessCarrier - physicsGround) <= SurfaceStepMetres) return "ok";
-            if (navmeshSurface.HasValue && Math.Abs(navmeshSurface.Value - physicsGround) > SurfaceStepMetres
-                && Math.Abs(entityLessCarrier - navmeshSurface.Value) <= OnSurfaceMetres) return "step";
+            foreach (float? surface in new[] { navmeshSurface, footprintGround })
+                if (surface.HasValue && Math.Abs(surface.Value - physicsGround) > SurfaceStepMetres && Math.Abs(entityLessCarrier - surface.Value) <= OnSurfaceMetres) return "step";
             return "placement";
         }
 
@@ -101,9 +102,9 @@ namespace KingmakerFlight.RuntimeHarness
         /// A frame's placement for both what is judged: "ok", "step" (the navmesh surface explains both the entity's and the
         /// model's offsets) or "placement" (either is unexplained); each measurement is less the carrier.
         /// </summary>
-        public static string PlacementOfFrame(float entityLessCarrier, float modelLessCarrier, float physicsGround, float? navmeshSurface)
+        public static string PlacementOfFrame(float entityLessCarrier, float modelLessCarrier, float physicsGround, float? navmeshSurface, float? footprintGround = null)
         {
-            string entity = Placement(entityLessCarrier, physicsGround, navmeshSurface), model = Placement(modelLessCarrier, physicsGround, navmeshSurface);
+            string entity = Placement(entityLessCarrier, physicsGround, navmeshSurface, footprintGround), model = Placement(modelLessCarrier, physicsGround, navmeshSurface, footprintGround);
             if (entity == "placement" || model == "placement") return "placement";
             return entity == "step" || model == "step" ? "step" : "ok";
         }

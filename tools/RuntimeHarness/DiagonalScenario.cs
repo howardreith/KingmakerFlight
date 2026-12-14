@@ -789,6 +789,7 @@ namespace KingmakerFlight.RuntimeHarness
             float worst = 0f, worstCarrier = 0f, worstEntity = 0f, worstView = 0f, worstEntityAll = 0f, worstViewAll = 0f;
             int probed = 0, travelling = 0, surfaceMissing = 0, surfaceSteps = 0, placementErrors = 0, firstFrame = -1, firstMovingFrame = -1;
             var stepFrames = new JArray();
+            var placementFrames = new JArray();
             float firstAlong = -1f, firstMovingAlong = -1f, lastAlong = -1f;
             float began = Time.realtimeSinceStartup;
             // Every rendered frame from the click on, after the product's own writes (review of S08-B on DESKTOP: sampling
@@ -822,16 +823,24 @@ namespace KingmakerFlight.RuntimeHarness
                         worstViewAll = Math.Max(worstViewAll, Math.Abs(model - expected));
                         float lessCarrier = a.Position.y - carrier, modelLessCarrier = a.View.transform.position.y - carrier;
                         float? navmesh = NavmeshSurface(a.Position.x, a.Position.z, surface.Value);
-                        // A step exempts a frame only when the surface explains both the entity's and the model's offsets.
-                        string kind = DiagonalRules.PlacementOfFrame(lessCarrier, modelLessCarrier, surface.Value, navmesh);
+                        float? footprint = FootprintGround(a);
+                        // A step exempts a frame only when a surface explains both the entity's and the model's offsets.
+                        string kind = DiagonalRules.PlacementOfFrame(lessCarrier, modelLessCarrier, surface.Value, navmesh, footprint);
                         if (kind == "step")
                         {
                             surfaceSteps++;
-                            if (stepFrames.Count < 20) stepFrames.Add(new JArray(Time.frameCount, Math.Round(s, 3), Math.Round(lessCarrier - surface.Value, 3), navmesh.HasValue ? (JToken)Math.Round(navmesh.Value - surface.Value, 3) : JValue.CreateNull(), Math.Round(entity, 3), Math.Round(expected, 3)));
+                            if (stepFrames.Count < 20) stepFrames.Add(new JArray(Time.frameCount, Math.Round(s, 3), Math.Round(lessCarrier - surface.Value, 3), navmesh.HasValue ? (JToken)Math.Round(navmesh.Value - surface.Value, 3) : JValue.CreateNull(),
+                                footprint.HasValue ? (JToken)Math.Round(footprint.Value - surface.Value, 3) : JValue.CreateNull(), Math.Round(entity, 3), Math.Round(expected, 3)));
                         }
                         else
                         {
-                            if (kind == "placement") placementErrors++;
+                            if (kind == "placement")
+                            {
+                                placementErrors++;
+                                if (placementFrames.Count < 20) placementFrames.Add(new JArray(Time.frameCount, Math.Round(s, 3), Math.Round(lessCarrier - surface.Value, 3), navmesh.HasValue ? (JToken)Math.Round(navmesh.Value - surface.Value, 3) : JValue.CreateNull(),
+                                    footprint.HasValue ? (JToken)Math.Round(footprint.Value - surface.Value, 3) : JValue.CreateNull(), Math.Round(modelLessCarrier - surface.Value, 3)));
+                            }
+
                             worstEntity = Math.Max(worstEntity, Math.Abs(entity - expected));
                             worstView = Math.Max(worstView, Math.Abs(model - expected));
                         }
@@ -880,7 +889,9 @@ namespace KingmakerFlight.RuntimeHarness
             flight["groundMissingWhileTravelling"] = surfaceMissing;
             flight["surfaceStepFrames"] = surfaceSteps;
             flight["placementErrorFrames"] = placementErrors;
-            flight["surfaceStepColumns"] = "frame, metres along the route, entity less carrier minus physics ground, navmesh triangle plane minus physics ground, entity above physics ground, expected altitude";
+            flight["surfaceStepColumns"] = "frame, metres along the route, entity less carrier minus physics ground, navmesh triangle plane minus physics ground, footprint ground minus physics ground, entity above physics ground, expected altitude";
+            flight["placementErrors"] = placementFrames;
+            flight["placementErrorColumns"] = "frame, metres along the route, entity less carrier minus physics ground, navmesh triangle plane minus physics ground, footprint ground minus physics ground, model less carrier minus physics ground";
             flight["surfaceSteps"] = stepFrames;
             flight["routeMetres"] = length;
             flight["target"] = target;
@@ -898,6 +909,22 @@ namespace KingmakerFlight.RuntimeHarness
             flight["lastOrder"] = product.AimLastOrder;
             flight["arrived"] = Arrival(a, to, target);
             flight["heightAfter"] = product.OwnedAltitude(a);
+        }
+
+        // The highest ground under the unit's own footprint: a cast of its corpulence radius down from 2 m above it, on the same
+        // layers as the engine's placement raycast; the entity's height only sets where the cast starts. Null when nothing is
+        // hit.
+        private static float? FootprintGround(UnitEntityData unit)
+        {
+            try
+            {
+                float radius = Math.Max(0.05f, unit.View.Corpulence);
+                return Physics.SphereCast(unit.Position + Vector3.up * 2f, radius, Vector3.down, out RaycastHit hit, 100f, NativeProbe.GroundMask) ? hit.point.y : (float?)null;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         // The game's navmesh surface height at (x, z): the plane of the navmesh triangle nearest the physics ground there, from
