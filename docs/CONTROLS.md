@@ -110,8 +110,8 @@ height while paused, and unpaused the flight goes on to its point and height. A 
 flight is the newer instruction about height: the flight stops changing height there and goes on level to its point.
 Pressing the Wings icon holds the height for as long as the button is down (the character flies on at that height);
 its click then decides, and a press let go without a click lets the flight go on, making the rest of the climb or
-descent over the rest of the way from the height held (no steeper than 2 m up or down for each metre forward; let go
-too late for that, the flight ends below or above its marker). On arrival only
+descent over the rest of the way from the height held (no steeper than 2 m up or down for each metre forward, or the
+order's own slope if that is steeper; let go too late for that, the flight ends below or above its marker). On arrival only
 the last few centimetres of height may be made up, measured from the height the character actually has, never a large
 jump.
 

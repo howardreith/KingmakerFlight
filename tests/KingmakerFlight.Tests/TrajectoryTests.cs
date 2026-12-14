@@ -311,6 +311,20 @@ namespace KingmakerFlight.Tests
             Near(0.5f, t.StartAltitude, 0.0001f, "the start is unchanged for the record");
         }
 
+        public static void AReachableSteeperResumedClimbKeepsItsArrivalCorrection()
+        {
+            // Review of S08-B on DESKTOP: 8 m from 0.5 to 1.5 m; released at 0.75 m with 0.5 m left, a reachable slope of 1.5.
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 1.5f);
+            t.Observe(1, 0f, 0f, false);
+            Walk(t, 1, 0f, 0f, 0f, 7.5f, 75);
+            t.Rebase(0.75f);
+            Walk(t, 1, 0f, 7.5f, 0f, 7.9f, 8);
+            Near(1.35f, t.Altitude, 0.0005f, "10 cm short, at the resumed slope");
+            Near(0.15f, t.ArrivalCorrection(1.35f, Trajectory.ArrivalRadiusMetres + 0.2f).Value, 0.0005f, "the 15 cm correction is the last 10 cm at slope 1.5");
+            Assert.True(t.ArrivalCorrection(1.0f, Trajectory.ArrivalRadiusMetres + 0.2f) == null, "50 cm short is refused (over 25 cm)");
+            Assert.True(t.ArrivalCorrection(1.29f, 0.1f) == null, "21 cm is 14 cm of route at slope 1.5: within the 25 cm cap but beyond a 10 cm allowance");
+        }
+
         public static void ADiscardedPressReleasesTheHoldItTookWhenTheCaptureFails()
         {
             // Review of S08-B on DESKTOP: the press took the hold, then its snapshot threw; the press was cleared, the hold left.

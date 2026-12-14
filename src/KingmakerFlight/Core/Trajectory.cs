@@ -131,17 +131,17 @@ namespace KingmakerFlight.Core
         /// <summary>
         /// The height change the arrival actually makes, from the altitude the flyer holds
         /// (<paramref name="heldAltitude"/>) to the target, or null: made only when it is at most the largest correction
-        /// (25 cm) and no more than the order's own climb or descent over <paramref name="allowanceMetres"/> of its route (the
-        /// arrival radius, any corner shortfall, and one step whose height is earned but not yet written). A bigger
-        /// shortfall (a write that did not happen, a press held to the end) is never made up at once on arrival (independent
-        /// review of S08-B on DESKTOP: the trajectory and the flyer were bounded apart, and a 40 cm write passed).
+        /// (25 cm) and no more than the trajectory's own slope (the order's, or a released press's resumed slope) over
+        /// <paramref name="allowanceMetres"/> of its route (the arrival radius, any corner shortfall, and one step whose height
+        /// is earned but not yet written). A bigger shortfall (a write that did not happen, a press held to the end) is never
+        /// made up at once on arrival (independent review of S08-B on DESKTOP: the trajectory and the flyer were bounded apart,
+        /// and a 40 cm write passed; a reachable resumed climb was measured at the order's shallower slope and refused).
         /// </summary>
         public float? ArrivalCorrection(float heldAltitude, float allowanceMetres)
         {
             float change = TargetAltitude - heldAltitude;
             if (Math.Abs(change) > MaxFinalCorrectionMetres + 0.001f) return null;
-            float rise = Math.Abs(TargetAltitude - StartAltitude);
-            float distance = rise < 1e-5f || HorizontalMetres <= 0f ? 0f : Math.Abs(change) / rise * HorizontalMetres;
+            float distance = baseSlope < 1e-5f ? 0f : Math.Abs(change) / baseSlope;
             return distance <= Math.Max(0f, allowanceMetres) + 0.001f ? change : (float?)null;
         }
 
