@@ -60,6 +60,38 @@ namespace KingmakerFlight.Tests
             Near(3f, DiagonalRules.ReleaseSlope(0f, 9f, 1f, 3f), "an order steeper than the cap keeps its own slope");
         }
 
+        public static void TheNavmeshHeightComesFromTheTrianglesOwnPlane()
+        {
+            // A flat triangle at 0.77 m: the height at any point of it is 0.77 m, whatever height a lookup was asked at.
+            float? flat = DiagonalRules.PlaneHeight(0f, 0.77f, 0f, 2f, 0.77f, 0f, 0f, 0.77f, 2f, 0.5f, 0.5f);
+            Near(0.77f, flat.Value, "a flat triangle");
+            Assert.Equal("placement", DiagonalRules.Placement(1.01f, 0.77f, flat), "an entity 0.24 m above flat ground is a placement error");
+            // A triangle rising 0.5 m per metre in x: at x = 0.4 the plane is 0.2 m above its low edge.
+            float? sloped = DiagonalRules.PlaneHeight(0f, 0.77f, 0f, 1f, 1.27f, 0f, 0f, 0.77f, 1f, 0.4f, 0.3f);
+            Near(0.97f, sloped.Value, "a sloped triangle at the point");
+            Assert.True(DiagonalRules.PlaneHeight(0f, 0f, 0f, 1f, 1f, 0f, 2f, 2f, 0f, 0f, 0f) == null, "a degenerate triangle gives no height");
+        }
+
+        public static void AHeldTraceMustEndOnTheCompletedOrder()
+        {
+            Assert.True(!DiagonalRules.HeldTraceComplete(null, true, true), "the trace ended with the order still pending, before the completion write");
+            Assert.True(DiagonalRules.HeldTraceComplete(null, true, false), "the last frame after the completion");
+            Assert.True(!DiagonalRules.HeldTraceComplete(null, false, false), "no frame after the release");
+            Assert.True(!DiagonalRules.HeldTraceComplete("frame 3: x", true, false), "a probe failure");
+        }
+
+        public static void TheResumedClimbIsJudgedAgainstTheDistanceFlownSinceTheRelease()
+        {
+            // Review of S08-B on DESKTOP: released at 7.518 m and 2.4947 m; at 7.834 m (0.316 m flown) it was at 3.2254 m.
+            bool[] held = { true, false, false, false };
+            bool[] pending = { true, true, true, false };
+            float[] along = { 7.518f, 7.6f, 7.834f, 7.99f };
+            float[] height = { 2.4947f, 2.66f, 3.2254f, 3.5f };
+            Assert.True(DiagonalRules.ResumedExcess(held, pending, along, height, 2f) > 0.09f, "0.731 m for 0.316 m flown is 0.099 m over slope 2");
+            float[] steady = { 2.4947f, 2.6587f, 3.1267f, 3.5f };
+            Assert.True(DiagonalRules.ResumedExcess(held, pending, along, steady, 2f) <= 0.0001f, "within the slope on every pending frame (the completion apart)");
+        }
+
         private static void Near(float expected, float actual, string message)
         {
             if (System.Math.Abs(expected - actual) > 0.0005f) throw new System.Exception(message + ": expected " + expected + " but was " + actual);

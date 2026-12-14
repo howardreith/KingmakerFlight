@@ -2028,6 +2028,10 @@ $script:RequiredChecks = @{
         'diagonal displaced into the end:' = 1
         'diagonal held press late:' = 1
         'diagonal nudged while blocked:' = 1
+        'diagonal drifted while blocked:' = 1
+        'diagonal reblocked:' = 1
+        'diagonal paused at the arrival:' = 1
+        'diagonal blocked at the arrival:' = 1
     }
     's06-key-cost-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

@@ -69,6 +69,49 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
+        /// The height at (<paramref name="x"/>, <paramref name="z"/>) of the plane through a navmesh triangle's three vertices,
+        /// or null for a vertical or degenerate triangle. It depends on the vertices only, never on the height a lookup was
+        /// asked at (review of S08-B on DESKTOP: the nearest node's clamped position kept the query's own height).
+        /// </summary>
+        public static float? PlaneHeight(float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, float x, float z)
+        {
+            float ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
+            float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+            if (Math.Abs(ny) < 1e-6f) return null;
+            return ay - (nx * (x - ax) + nz * (z - az)) / ny;
+        }
+
+        /// <summary>
+        /// Whether a held press's trace ran to the order's completion: no probe failure, a frame after the release, and its
+        /// last frame one on which the order was no longer pending (so the completion write is among the frames judged).
+        /// </summary>
+        public static bool HeldTraceComplete(string probeFailure, bool sawRelease, bool lastFramePending) => probeFailure == null && sawRelease && !lastFramePending;
+
+        /// <summary>
+        /// After a released press: the largest excess, over the frames the order was still pending, of the height gained since
+        /// the release over the resumed slope times the distance flown since the release (metres; at most 0 when the climb
+        /// stayed within its slope). The completion's own correction is judged apart.
+        /// </summary>
+        public static float ResumedExcess(IList<bool> held, IList<bool> pending, IList<float> along, IList<float> altitude, float slope)
+        {
+            int release = -1;
+            for (int i = 1; i < held.Count; i++)
+            {
+                if (held[i - 1] && !held[i])
+                {
+                    release = i - 1;
+                    break;
+                }
+            }
+
+            if (release < 0) return float.PositiveInfinity;
+            float excess = float.NegativeInfinity;
+            for (int i = release + 1; i < held.Count && pending[i]; i++)
+                excess = Math.Max(excess, Math.Abs(altitude[i] - altitude[release]) - slope * Math.Max(0f, along[i] - along[release]));
+            return excess == float.NegativeInfinity ? 0f : excess;
+        }
+
+        /// <summary>
         /// The slope a released press resumes at: the rest of the change over the rest of the route, at most the limit or
         /// the order's own slope if steeper (metres of height per metre of route).
         /// </summary>
