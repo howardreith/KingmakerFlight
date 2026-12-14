@@ -521,6 +521,27 @@ namespace KingmakerFlight.RuntimeHarness
             }
         }
 
+        /// <summary>
+        /// Whether the native move of the unit's pending Flight order has finished (its UnitMoveTo command), read through
+        /// reflection as the harness sees it, outside the product's own frame; null when there is no pending order or move.
+        /// </summary>
+        public bool? AimMoveFinished(Kingmaker.EntitySystem.Entities.UnitEntityData unit)
+        {
+            try
+            {
+                Type aim = api.Assembly.GetType("KingmakerFlight.Native.FlightAim");
+                var legs = aim?.GetField("legs", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) as System.Collections.IDictionary;
+                if (legs == null || unit == null || !legs.Contains(unit.UniqueId)) return null;
+                object leg = legs[unit.UniqueId];
+                object move = leg.GetType().GetField("Move", BindingFlags.Public | BindingFlags.Instance)?.GetValue(leg);
+                return move == null ? (bool?)null : (bool)move.GetType().GetProperty("IsFinished").GetValue(move, null);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
         /// <summary>The endpoint ring's renderer as read at one moment.</summary>
         public sealed class RingReading
         {

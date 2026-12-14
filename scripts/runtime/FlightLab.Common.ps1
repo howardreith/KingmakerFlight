@@ -2028,6 +2028,13 @@ $script:RequiredChecks = @{
         'diagonal displaced into the end:' = 1
         'diagonal held press late:' = 1
         'diagonal nudged while blocked:' = 1
+        'diagonal drifted while blocked:' = 1
+        'diagonal reblocked:' = 1
+        'diagonal paused near the arrival:' = 1
+        'diagonal blocked near the arrival:' = 1
+        'diagonal paused after the move finished:' = 1
+        'diagonal blocked after the move finished:' = 1
+        'diagonal held press released while paused:' = 1
     }
     's08-combat-open' = [ordered]@{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1

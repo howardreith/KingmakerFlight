@@ -22,15 +22,16 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>
         /// One frame's placement: "ok" (the entity, less the carrier, stands on the physics ground within 10 cm), "step" (it
-        /// does not, but the game's navmesh surface there, observed on its own, departs from the ground by more than 10 cm and
-        /// the entity stands on that surface within 3 cm: a terrain step the game walks too), or "placement" (an error nothing
-        /// observed explains; it counts against the flight).
+        /// does not, but a surface observed on its own there, the game's navmesh triangle or the ground under the unit's own
+        /// footprint (a cast of its corpulence radius), departs from the ground by more than 10 cm and the entity stands on it
+        /// within 3 cm: a terrain step the game walks too), or "placement" (an error nothing observed explains; it counts
+        /// against the flight).
         /// </summary>
-        public static string Placement(float entityLessCarrier, float physicsGround, float? navmeshSurface)
+        public static string Placement(float entityLessCarrier, float physicsGround, float? navmeshSurface, float? footprintGround = null)
         {
             if (Math.Abs(entityLessCarrier - physicsGround) <= SurfaceStepMetres) return "ok";
-            if (navmeshSurface.HasValue && Math.Abs(navmeshSurface.Value - physicsGround) > SurfaceStepMetres
-                && Math.Abs(entityLessCarrier - navmeshSurface.Value) <= OnSurfaceMetres) return "step";
+            foreach (float? surface in new[] { navmeshSurface, footprintGround })
+                if (surface.HasValue && Math.Abs(surface.Value - physicsGround) > SurfaceStepMetres && Math.Abs(entityLessCarrier - surface.Value) <= OnSurfaceMetres) return "step";
             return "placement";
         }
 
@@ -69,6 +70,76 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>
+        /// The height at (<paramref name="x"/>, <paramref name="z"/>) of the plane through a navmesh triangle's three vertices,
+        /// or null for a vertical or degenerate triangle. It depends on the vertices only, never on the height a lookup was
+        /// asked at (review of S08-B on DESKTOP: the nearest node's clamped position kept the query's own height).
+        /// </summary>
+        public static float? PlaneHeight(float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, float x, float z)
+        {
+            // Only inside the triangle (its horizontal projection, 1 cm of slack): beside an edge the plane is extrapolated
+            // and supports nothing (review of S08-B on DESKTOP).
+            if (!InsideXZ(ax, az, bx, bz, cx, cz, x, z, 0.01f)) return null;
+            float ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
+            float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+            if (Math.Abs(ny) < 1e-6f) return null;
+            return ay - (nx * (x - ax) + nz * (z - az)) / ny;
+        }
+
+        // Whether (x, z) lies in the triangle's horizontal projection, within slack metres of its edges.
+        private static bool InsideXZ(float ax, float az, float bx, float bz, float cx, float cz, float x, float z, float slack)
+        {
+            float area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+            if (Math.Abs(area) < 1e-8f) return false;
+            float s = ((bx - x) * (cz - z) - (cx - x) * (bz - z)) / area;
+            float t = ((cx - x) * (az - z) - (ax - x) * (cz - z)) / area;
+            float u = 1f - s - t;
+            float edge = (float)Math.Sqrt(Math.Abs(area));
+            float tol = slack / Math.Max(edge, 1e-3f);
+            return s >= -tol && t >= -tol && u >= -tol;
+        }
+
+        /// <summary>
+        /// A frame's placement for both what is judged: "ok", "step" (the navmesh surface explains both the entity's and the
+        /// model's offsets) or "placement" (either is unexplained); each measurement is less the carrier.
+        /// </summary>
+        public static string PlacementOfFrame(float entityLessCarrier, float modelLessCarrier, float physicsGround, float? navmeshSurface, float? footprintGround = null)
+        {
+            string entity = Placement(entityLessCarrier, physicsGround, navmeshSurface, footprintGround), model = Placement(modelLessCarrier, physicsGround, navmeshSurface, footprintGround);
+            if (entity == "placement" || model == "placement") return "placement";
+            return entity == "step" || model == "step" ? "step" : "ok";
+        }
+
+        /// <summary>
+        /// Whether a held press's trace ran to the order's completion: no probe failure, a frame after the release, and its
+        /// last frame one on which the order was no longer pending (so the completion write is among the frames judged).
+        /// </summary>
+        public static bool HeldTraceComplete(string probeFailure, bool sawRelease, bool lastFramePending) => probeFailure == null && sawRelease && !lastFramePending;
+
+        /// <summary>
+        /// After a released press: the largest excess, over the frames after the release on which the order was still
+        /// pending, of the height gained since the release over the resumed slope times the distance flown since the
+        /// release, both measured from where and how high the flyer was when the press was released
+        /// (<paramref name="originAlong"/>, <paramref name="originHeight"/>; review of S08-B on DESKTOP: the last held sample
+        /// could lie farther back). Metres, at most 0 within the slope; infinite when a height is missing. The completion's own
+        /// correction is judged apart.
+        /// </summary>
+        public static float ResumedExcess(IList<bool> held, IList<bool> pending, IList<float> along, IList<float> altitude, float originAlong, float originHeight, float slope)
+        {
+            float excess = 0f;
+            bool released = false;
+            for (int i = 0; i < held.Count; i++)
+            {
+                if (held[i]) continue;
+                released = true;
+                if (!pending[i]) break;
+                if (altitude[i] < 0f) return float.PositiveInfinity;
+                excess = Math.Max(excess, Math.Abs(altitude[i] - originHeight) - slope * Math.Max(0f, along[i] - originAlong));
+            }
+
+            return released ? excess : float.PositiveInfinity;
+        }
+
+        /// <summary>
         /// The slope a released press resumes at: the rest of the change over the rest of the route, at most the limit or
         /// the order's own slope if steeper (metres of height per metre of route).
         /// </summary>
@@ -80,7 +151,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         /// <summary>
         /// The largest height change between consecutive frames from the last frame the press was held (inclusive), so the
-        /// release's own frame counts; -1 when the trace has no frame after the release.
+        /// release's own frame counts, through the end of the trace (the completion included); -1 when the trace has no frame
+        /// after the release, infinite when a height is missing on the way (review of S08-B on DESKTOP: a missing height
+        /// once ended the measurement before a large completion write).
         /// </summary>
         public static float LargestChangeFromRelease(IList<bool> held, IList<float> altitude)
         {
@@ -98,7 +171,7 @@ namespace KingmakerFlight.RuntimeHarness
             float largest = 0f;
             for (int i = release; i < altitude.Count; i++)
             {
-                if (altitude[i] < 0f || altitude[i - 1] < 0f) break;
+                if (altitude[i] < 0f || altitude[i - 1] < 0f) return float.PositiveInfinity;
                 largest = Math.Max(largest, Math.Abs(altitude[i] - altitude[i - 1]));
             }
 

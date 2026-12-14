@@ -191,7 +191,7 @@ namespace KingmakerFlight.Tests
             Assert.True(t.PlausibleStep(0f, 4.1f, 0.2f), "one frame's flight");
             Assert.True(!t.PlausibleStep(0f, 7.9f, 0.2f), "the 3.9 m jump");
             // The jump is recorded without credit; the flyer's own last 10 cm after it count.
-            t.Displaced(0f, 7.9f);
+            t.Displaced(1, 0f, 7.9f);
             Near(4f, t.ProgressMetres, 0.0005f, "the displacement earns nothing");
             Assert.True(t.PlausibleStep(0f, 8f, 0.2f), "the next step counts from where it was put");
             Near(0.1f, t.Observe(1, 0f, 8f, true), 0.0005f, "its own last 10 cm");
@@ -205,7 +205,7 @@ namespace KingmakerFlight.Tests
             t.Observe(1, 0f, 0f, false);
             Walk(t, 1, 0f, 0f, 0f, 4f, 40);
             Assert.True(!t.PlausibleStep(0f, 7.95f, 0.2f), "the jump is seen as one");
-            t.Displaced(0f, 7.95f);
+            t.Displaced(1, 0f, 7.95f);
             Near(0f, t.Observe(1, 0f, 7.95f, false, true), 0.0001f, "held there: nothing");
             Near(0.05f, t.Observe(1, 0f, 8f, true), 0.0005f, "the arrival counts only the 5 cm flown after the jump");
         }
@@ -327,6 +327,42 @@ namespace KingmakerFlight.Tests
             level.Observe(1, 0f, 0f, false);
             Walk(level, 1, 0f, 0f, 0f, 2f, 20);
             Near(0.25f, level.ChangeFraction, 0.0001f, "an order changing no height falls back to the route fraction");
+        }
+
+        public static void AReachableSteeperResumedClimbKeepsItsArrivalCorrection()
+        {
+            // Review of S08-B on DESKTOP: 8 m from 0.5 to 1.5 m; released at 0.75 m with 0.5 m left, a reachable slope of 1.5.
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 1.5f);
+            t.Observe(1, 0f, 0f, false);
+            Walk(t, 1, 0f, 0f, 0f, 7.5f, 75);
+            t.Rebase(0.75f);
+            Walk(t, 1, 0f, 7.5f, 0f, 7.9f, 8);
+            Near(1.35f, t.Altitude, 0.0005f, "10 cm short, at the resumed slope");
+            Near(0.15f, t.ArrivalCorrection(1.35f, Trajectory.ArrivalRadiusMetres + 0.2f).Value, 0.0005f, "the 15 cm correction is the last 10 cm at slope 1.5");
+            Assert.True(t.ArrivalCorrection(1.0f, Trajectory.ArrivalRadiusMetres + 0.2f) == null, "50 cm short is refused (over 25 cm)");
+            Assert.True(t.ArrivalCorrection(1.29f, 0.1f) == null, "21 cm is 14 cm of route at slope 1.5: within the 25 cm cap but beyond a 10 cm allowance");
+        }
+
+        public static void AnExcludedShiftStaysExcludedThroughTheArrival()
+        {
+            // Review of S08-B on DESKTOP: progress 7.774 m, a 12 cm shift while blocked, 8 cm flown after it to 7.974 m of 8 m.
+            var shifted = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);
+            shifted.Observe(1, 0f, 0f, false);
+            Walk(shifted, 1, 0f, 0f, 0f, 7.774f, 80);
+            shifted.Displaced(1, 0f, 7.894f);
+            Near(0.12f, shifted.ExcludedMetres, 0.0005f, "the shift is remembered as excluded");
+            Walk(shifted, 1, 0f, 7.894f, 0f, 7.974f, 4);
+            Near(7.854f, shifted.ProgressMetres, 0.0005f, "progress: 7.774 m and the 8 cm flown");
+            Near(0.026f, shifted.CompleteRoute(Trajectory.ArrivalRadiusMetres), 0.0005f, "the arrival completes the 2.6 cm short of the credited end, not the 12 cm");
+            Near(7.88f, shifted.ProgressMetres, 0.0005f, "the credited end");
+            Near(4.44f, shifted.CompletionTarget, 0.0005f, "it completes at the height the credited distance earns");
+            // The same physical endpoint, no shift.
+            var plain = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);
+            plain.Observe(1, 0f, 0f, false);
+            Walk(plain, 1, 0f, 0f, 0f, 7.974f, 80);
+            Near(0.026f, plain.CompleteRoute(Trajectory.ArrivalRadiusMetres), 0.0005f, "the physical shortfall");
+            Near(4.5f, plain.CompletionTarget, 0.0001f, "and the target");
+            Near(0.06f, shifted.ArrivalCorrection(4.38f, Trajectory.ArrivalRadiusMetres + 0.2f).Value, 0.0005f, "the shifted correction is measured to 4.44 m");
         }
 
         public static void ADiscardedPressReleasesTheHoldItTookWhenTheCaptureFails()

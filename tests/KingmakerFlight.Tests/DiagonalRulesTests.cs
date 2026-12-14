@@ -50,6 +50,7 @@ namespace KingmakerFlight.Tests
             Assert.True(DiagonalRules.LargestChangeFromRelease(held, new[] { 2.5f, 2.5f, 4.5f, 4.5f, 4.5f }) > 1.9f, "the jump on the release frame is caught");
             Near(0.05f, DiagonalRules.LargestChangeFromRelease(held, new[] { 2.5f, 2.5f, 2.55f, 2.6f, 2.65f }), "steady steps");
             Near(-1f, DiagonalRules.LargestChangeFromRelease(new[] { true, true }, new[] { 2.5f, 2.5f }), "no frame after the release");
+            Assert.True(float.IsPositiveInfinity(DiagonalRules.LargestChangeFromRelease(held, new[] { 2.5f, 2.5f, 2.55f, -1f, 4.5f })), "a missing height before a large completion write fails");
         }
 
         public static void AReleasedPressResumesNoSteeperThanTheProductsLimit()
@@ -58,6 +59,45 @@ namespace KingmakerFlight.Tests
             Near(0.5f, DiagonalRules.ReleaseSlope(2.5f, 4.5f, 4f, 0.5f), "2 m over 4 m");
             Near(2f, DiagonalRules.ReleaseSlope(2.5f, 4.5f, 0.5f, 0.5f), "2 m over 0.5 m is capped at 2");
             Near(3f, DiagonalRules.ReleaseSlope(0f, 9f, 1f, 3f), "an order steeper than the cap keeps its own slope");
+        }
+
+        public static void TheNavmeshHeightComesFromTheTrianglesOwnPlane()
+        {
+            // A flat triangle at 0.77 m: the height at any point of it is 0.77 m, whatever height a lookup was asked at.
+            float? flat = DiagonalRules.PlaneHeight(0f, 0.77f, 0f, 2f, 0.77f, 0f, 0f, 0.77f, 2f, 0.5f, 0.5f);
+            Near(0.77f, flat.Value, "a flat triangle");
+            Assert.Equal("placement", DiagonalRules.Placement(1.01f, 0.77f, flat), "an entity 0.24 m above flat ground is a placement error");
+            // A triangle rising 0.5 m per metre in x: at x = 0.4 the plane is 0.2 m above its low edge.
+            float? sloped = DiagonalRules.PlaneHeight(0f, 0.77f, 0f, 1f, 1.27f, 0f, 0f, 0.77f, 1f, 0.4f, 0.3f);
+            Near(0.97f, sloped.Value, "a sloped triangle at the point");
+            Assert.True(DiagonalRules.PlaneHeight(0f, 0.77f, 0f, 1f, 1.27f, 0f, 0f, 0.77f, 1f, 1.5f, 0.3f) == null, "a point beside the triangle: its extrapolated plane supports nothing");
+            Assert.Equal("placement", DiagonalRules.PlacementOfFrame(0.97f, 1.20f, 0.77f, 0.97f), "a step that explains the entity but not a model 23 cm off it");
+            Assert.Equal("step", DiagonalRules.PlacementOfFrame(0.97f, 0.975f, 0.77f, 0.97f), "a step that explains both");
+            Assert.Equal("step", DiagonalRules.Placement(1.0f, 0.77f, 0.77f, 0.99f), "the ground under the unit's footprint explains it where the navmesh does not");
+            Assert.Equal("placement", DiagonalRules.Placement(1.0f, 0.77f, 0.77f, 0.77f), "neither surface explains it");
+            Assert.True(DiagonalRules.PlaneHeight(0f, 0f, 0f, 1f, 1f, 0f, 2f, 2f, 0f, 0f, 0f) == null, "a degenerate triangle gives no height");
+        }
+
+        public static void AHeldTraceMustEndOnTheCompletedOrder()
+        {
+            Assert.True(!DiagonalRules.HeldTraceComplete(null, true, true), "the trace ended with the order still pending, before the completion write");
+            Assert.True(DiagonalRules.HeldTraceComplete(null, true, false), "the last frame after the completion");
+            Assert.True(!DiagonalRules.HeldTraceComplete(null, false, false), "no frame after the release");
+            Assert.True(!DiagonalRules.HeldTraceComplete("frame 3: x", true, false), "a probe failure");
+        }
+
+        public static void TheResumedClimbIsJudgedAgainstTheDistanceFlownSinceTheRelease()
+        {
+            // Review of S08-B on DESKTOP: released at 7.518 m and 2.4947 m; at 7.834 m (0.316 m flown) it was at 3.2254 m.
+            bool[] held = { true, false, false, false };
+            bool[] pending = { true, true, true, false };
+            float[] along = { 7.452f, 7.6f, 7.834f, 7.99f };
+            float[] height = { 2.4947f, 2.66f, 3.2254f, 3.5f };
+            // Measured from the pointer-up at 7.518 m, though the last held sample was at 7.452 m.
+            Assert.True(DiagonalRules.ResumedExcess(held, pending, along, height, 7.518f, 2.4947f, 2f) > 0.09f, "0.731 m for 0.316 m flown is 0.099 m over slope 2");
+            float[] steady = { 2.4947f, 2.6587f, 3.1267f, 3.5f };
+            Assert.True(DiagonalRules.ResumedExcess(held, pending, along, steady, 7.518f, 2.4947f, 2f) <= 0.0001f, "within the slope on every pending frame (the completion apart)");
+            Assert.True(float.IsPositiveInfinity(DiagonalRules.ResumedExcess(held, pending, along, new[] { 2.4947f, -1f, 3.1f, 3.5f }, 7.518f, 2.4947f, 2f)), "a missing height is no measurement");
         }
 
         private static void Near(float expected, float actual, string message)
