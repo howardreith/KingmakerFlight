@@ -190,7 +190,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("aim steady routine refresh: the colour does not alternate in a valid sweep (at most one change, from the neutral cue to allowed, per search)",
                 valid.All(n => sweeps[n] != null && (int)sweeps[n]["allowedToOther"] <= (int)sweeps[n]["routeSearches"] && (int)sweeps[n]["refusedFrames"] == 0), Pick(sweeps, valid));
             JToken vertical = sweeps["vertical"];
-            Check("aim steady vertical: an aim above the flyer that passes through its own height is never drawn refused for it (the marker drawn on all but the press's first frames; the current-height cue on every neutral frame, at the flyer's own altitude with the marker at its measured height; allowed above and below the flyer with the marker on the aimed side)",
+            Check("aim steady vertical: an aim above the flyer that passes through its own height is never drawn refused for it (the marker missing on at most two frames across the sweep; the current-height cue on every neutral frame, at the flyer's own altitude with the marker at its measured height; allowed above and below the flyer with the marker on the aimed side)",
                 vertical != null && AimSteadyRules.VerticalHolds((int)vertical["refusedFrames"], (int)vertical["allowedAbove"], (int)vertical["allowedBelow"], (int)vertical["allowedMisplaced"],
                     (int)vertical["neutralFrames"], (int)vertical["neutralAtOwnHeight"], (int)vertical["undrawnFrames"]), vertical);
             // Filming is judged apart from what the aim showed (the 0.1.3 comparison fails the aim checks and still films).
