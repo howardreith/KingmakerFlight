@@ -491,6 +491,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1.5f);
             bottom["arrived"] = Arrival(a, home, 0.5f);
             bottom["lastOrder"] = product.AimLastOrder;
+            bottom["finalGlideState"] = product.AimGlideState;
             Check("aim edges: a point pinned 80 px under the screen's top edge still reached 9.0 m, and one pinned 60 px over the bottom edge reached 0.5 m, by pushing against the edge; the pin never moved, the label stayed on screen, and both orders arrived",
                 ((float?)top["targetAfterTravel"] ?? 0f) < 9f && (float?)top["targetAtEdge"] == 9f && (bool)top["pinUnchanged"] && (bool)top["label"]["whollyOnScreen"]
                 && ((string)top["label"]["label"] ?? "").StartsWith("9.0 m") && (bool)top["arrived"]["atPoint"] && (bool)top["arrived"]["atHeight"]

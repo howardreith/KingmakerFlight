@@ -263,6 +263,21 @@ namespace KingmakerFlight.Tests
             Near(0.2f, t.ArrivalCorrection(4.3f, Trajectory.ArrivalRadiusMetres + 0.2f, t.TargetAltitude).Value, 0.0005f, "from 4.30 m the 20 cm change (the last 10 cm at slope 2) is made");
         }
 
+        public static void ASteepDescentWritesTheEarnedNativeStepBeforeTheBoundedArrival()
+        {
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 3f) }, 9f, 0.5f);
+            t.Observe(1, 0f, 0f, false);
+            Walk(t, 1, 0f, 0f, 0f, 2.875f, 25);
+            float before = t.Altitude;
+            Assert.True(t.ArrivalCorrection(before, 0.3f, t.TargetAltitude) == null, "the whole remaining drop exceeds 25 cm");
+            Assert.True(!t.ObserveNativeStep(1, 0f, 2.8f, 0f, 2.965f, 0.14f), "a step from a different anchor is not credited");
+            Assert.True(!t.ObserveNativeStep(1, 0f, 2.875f, 0f, 2.965f, 0.06f), "the native tick must cover the step");
+            Assert.True(t.ObserveNativeStep(1, 0f, 2.875f, 0f, 2.965f, 0.14f), "follow the actual 9 cm of travel during movement");
+            Assert.True(!t.ObserveNativeStep(1, 0f, 2.875f, 0f, 2.965f, 0.14f), "do not credit the same step twice");
+            float? correction = t.ArrivalCorrection(t.Altitude, 0.15f, t.TargetAltitude);
+            Assert.True(correction.HasValue && Math.Abs(correction.Value) < 0.10f, "the remaining physical shortfall needs less than 10 cm of height");
+        }
+
         public static void AReleaseAtTheRouteEndKeepsTheHeightHeld()
         {
             // Review of S08-B on DESKTOP: a press held at 2.5 m to the end of the route, released before the leg closes. The

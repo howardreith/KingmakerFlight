@@ -1402,6 +1402,13 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Flight aim failed: " + exception.Message); FlightAim.Clear(null); }
             }
 
+            private void LateUpdate()
+            {
+                if (!Active) return;
+                try { FlightAim.FollowLastMovementStep(); }
+                catch (Exception exception) { Main.Log("Flight could not follow the final movement step: " + exception.Message); }
+            }
+
             private void OnDestroy()
             {
                 try { GamepadFlightInput.Close("Flight's host was destroyed"); }
