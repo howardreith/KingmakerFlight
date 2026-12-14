@@ -41,6 +41,9 @@ namespace KingmakerFlight.RuntimeHarness
             }
         }
 
+        private string SourceLostReleaseSince(UnitEntityData flyer, long cursor) =>
+            NewEvents(cursor).FirstOrDefault(e => e.Contains(" released " + flyer.UniqueId + " ") && e.EndsWith("(SourceLost)", StringComparison.Ordinal));
+
         /// <summary>Runs <paramref name="body"/> with the flight-source watch on its flyers and adds the required "flight source" check.</summary>
         private IEnumerator WithSourceWatch(IEnumerator body, UnitEntityData a, UnitEntityData b)
         {
@@ -78,7 +81,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 UnitEntityData unit = units[i];
                 float seconds = Time.realtimeSinceStartup - lossSince[i].Value;
-                string release = NewEvents(lossCursor[i]).FirstOrDefault(e => e.Contains(" released " + unit.UniqueId + " ") && e.EndsWith("(SourceLost)", StringComparison.Ordinal));
+                string release = SourceLostReleaseSince(unit, lossCursor[i]);
                 bool grounded = LandedUnit(unit);
                 if (!(release != null && grounded) && !final && seconds <= SourceRules.LossLandingSeconds) return;
                 JObject probe = NativeProbe.Unit(unit, product);
