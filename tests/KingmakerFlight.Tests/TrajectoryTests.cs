@@ -240,16 +240,57 @@ namespace KingmakerFlight.Tests
             Near(4.5f, t.Altitude, 0.0005f, "at the target");
         }
 
-        public static void TheArrivalCorrectionIsRefusedWhenTheHeldAltitudeFellBehind()
+        public static void TheArrivalChangeIsBoundedFromTheAltitudeTheFlyerHolds()
         {
-            // The trajectory reached 4.48 m; the flyer holds 4.44 m (this frame's write not made yet), or only 2.5 m.
+            // 8 m, 0.5 m to 4.5 m: the flyer holds 4.44 m at the arrival (this frame's write not made yet), or only 2.5 m.
             var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);
             t.Observe(1, 0f, 0f, false);
             Walk(t, 1, 0f, 0f, 0f, 7.96f, 80);
-            float bound = t.CorrectionBound(t.HorizontalMetres - t.ProgressMetres);
-            Near(4.48f, t.Altitude, 0.0005f, "the trajectory's altitude");
-            Near(0.02f, t.ArrivalCorrection(4.44f, bound).Value, 0.0005f, "the ordinary lag of the frame's write: the last 2 cm");
-            Assert.True(t.ArrivalCorrection(2.5f, bound) == null, "2 m behind: no correction makes it up at once");
+            float allowance = Trajectory.ArrivalRadiusMetres + 0.2f;
+            Near(0.06f, t.ArrivalCorrection(4.44f, allowance).Value, 0.0005f, "the change actually made: 6 cm, the last 12 cm of the route's climb");
+            Assert.True(t.ArrivalCorrection(2.5f, allowance) == null, "2 m behind: no correction makes it up at once");
+        }
+
+        public static void ASteepArrivalWithAnUnwrittenStepIsBoundedOnTheWholeWrite()
+        {
+            // Review of S08-B on DESKTOP: a 2 m route rising 4 m (0.5 to 4.5 m) ends 10 cm short, its last 10 cm step earned but
+            // not written: the flyer holds 4.10 m, the trajectory 4.30 m. The write would be 40 cm, not the 20 cm it recorded.
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 2f) }, 0.5f, 4.5f);
+            t.Observe(1, 0f, 0f, false);
+            Walk(t, 1, 0f, 0f, 0f, 1.9f, 19);
+            Near(4.3f, t.Altitude, 0.0005f, "the trajectory's altitude");
+            Assert.True(t.ArrivalCorrection(4.1f, Trajectory.ArrivalRadiusMetres + 0.2f) == null, "a 40 cm write from the flyer's 4.10 m is refused");
+            Near(0.2f, t.ArrivalCorrection(4.3f, Trajectory.ArrivalRadiusMetres + 0.2f).Value, 0.0005f, "from 4.30 m the 20 cm change (the last 10 cm at slope 2) is made");
+        }
+
+        public static void AReleaseAtTheRouteEndKeepsTheHeightHeld()
+        {
+            // Review of S08-B on DESKTOP: a press held at 2.5 m to the end of the route, released before the leg closes. The
+            // per-frame writer once wrote the 4.5 m target at once.
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);
+            t.Observe(1, 0f, 0f, false);
+            Walk(t, 1, 0f, 0f, 0f, 8f, 80);
+            t.Rebase(2.5f);
+            Near(2.5f, t.Altitude, 0.0005f, "the height held stands");
+            Near(0.5f, (t.Altitude - t.StartAltitude) / (t.TargetAltitude - t.StartAltitude), 0.0005f, "half the change made");
+            Assert.True(t.ArrivalCorrection(2.5f, Trajectory.ArrivalRadiusMetres + 0.2f) == null, "and no correction makes up the 2 m");
+            t.Rebase(4.4f);
+            Near(0.1f, t.ArrivalCorrection(4.4f, Trajectory.ArrivalRadiusMetres + 0.2f).Value, 0.0005f, "10 cm short is a small correction");
+        }
+
+        public static void ALateReleaseResumesNoSteeperThanTheLimitAndEndsShort()
+        {
+            // Released at 2.5 m with 0.5 m of the 8 m route left: 2 m in 0.5 m would be slope 4; it resumes at slope 2.
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);
+            t.Observe(1, 0f, 0f, false);
+            Walk(t, 1, 0f, 0f, 0f, 7.5f, 75);
+            t.Rebase(2.5f);
+            Walk(t, 1, 0f, 7.5f, 0f, 7.75f, 5);
+            Near(3f, t.Altitude, 0.0005f, "0.25 m flown, 0.5 m of height (slope 2)");
+            Walk(t, 1, 0f, 7.75f, 0f, 8f, 5);
+            Near(3.5f, t.Altitude, 0.0005f, "it ends a metre short of the target");
+            Assert.True(t.ArrivalCorrection(3.5f, Trajectory.ArrivalRadiusMetres + 0.2f) == null, "and the arrival does not make the metre up");
+            Near(2f, Trajectory.MaxReleaseSlope, 0f, "the limit");
         }
 
         public static void AfterAHeldPressTheRestOfTheChangeIsSpreadOverTheRestOfTheRoute()
@@ -270,14 +311,24 @@ namespace KingmakerFlight.Tests
             Near(0.5f, t.StartAltitude, 0.0001f, "the start is unchanged for the record");
         }
 
-        public static void AReleaseAtTheEndOfTheRouteLeavesTheArrivalToTheCorrection()
+        public static void ADiscardedPressReleasesTheHoldItTookWhenTheCaptureFails()
         {
-            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);
-            t.Observe(1, 0f, 0f, false);
-            Walk(t, 1, 0f, 0f, 0f, 8f, 80);
-            t.Rebase(2.5f);
-            Near(4.5f, t.Altitude, 0.0005f, "at the route's end the target stands");
-            Assert.True(t.ArrivalCorrection(2.5f, t.CorrectionBound(0f)) == null, "but the 2 m from the height held is no correction");
+            // Review of S08-B on DESKTOP: the press took the hold, then its snapshot threw; the press was cleared, the hold left.
+            int held = 0;
+            bool threw = false;
+            try
+            {
+                HeldPressCapture.Capture<int>(() => held++, () => held--, () => throw new InvalidOperationException("snapshot failed"));
+            }
+            catch (InvalidOperationException)
+            {
+                threw = true;
+            }
+
+            Assert.True(threw, "the failure still reaches the press handler (which discards the press)");
+            Assert.Equal(0, held, "and the hold it took is released");
+            Assert.Equal(7, HeldPressCapture.Capture(() => held++, () => held--, () => 7), "a capture that works returns what it captured");
+            Assert.Equal(1, held, "and keeps the hold for the press");
         }
     }
 }

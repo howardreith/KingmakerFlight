@@ -1,3 +1,4 @@
+using KingmakerFlight.Core;
 using KingmakerFlight.RuntimeHarness;
 
 namespace KingmakerFlight.Tests
@@ -53,6 +54,7 @@ namespace KingmakerFlight.Tests
 
         public static void AReleasedPressResumesNoSteeperThanTheProductsLimit()
         {
+            Near(Trajectory.MaxReleaseSlope, DiagonalRules.ReleaseSlopeLimit, "the harness and the product agree");
             Near(0.5f, DiagonalRules.ReleaseSlope(2.5f, 4.5f, 4f, 0.5f), "2 m over 4 m");
             Near(2f, DiagonalRules.ReleaseSlope(2.5f, 4.5f, 0.5f, 0.5f), "2 m over 0.5 m is capped at 2");
             Near(3f, DiagonalRules.ReleaseSlope(0f, 9f, 1f, 3f), "an order steeper than the cap keeps its own slope");
