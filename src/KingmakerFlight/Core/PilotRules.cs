@@ -526,6 +526,16 @@ namespace KingmakerFlight.Core
             return true;
         }
 
+        /// <summary>
+        /// The steepest slope (metres of height per metre of route) a climb resumed after a held Wings press may take without
+        /// changing the maneuver the order was approved as (owner amendment of 2026-12-14, F2): under the pilot, an order
+        /// approved as an ordinary ascent resumes no steeper than 45 degrees (the steep-climb boundary, DC 20), so the release
+        /// neither adds a harder check nor bypasses one. Null (no maneuver limit) with the pilot off, for a descent or level
+        /// order, and for an order already approved as a steep ascent.
+        /// </summary>
+        public static float? ResumedClimbLimit(bool pilotOn, ClimbKind approved, bool climbing) =>
+            pilotOn && climbing && approved != ClimbKind.SteepAscent ? 1f : (float?)null;
+
         /// <summary>The climb classification: rise against the accepted horizontal route length.</summary>
         public static ClimbKind Climb(float fromHeight, float toHeight, float horizontalMetres)
         {

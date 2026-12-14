@@ -2133,7 +2133,12 @@ namespace KingmakerFlight.Native
                 // during a pause used stale progress). A block's entry already counted its step.
                 if (!pending.BlockedAt.HasValue)
                     ObserveLastStep(pending, pending.Segmented ? pending.SegmentIndex : Math.Max(1, pending.Glide.PointCount - 1), pending.Unit.Position);
-                pending.Glide.Rebase(FlightApi.OwnedAltitude(unit) ?? pending.Glide.Altitude);
+                float heldAt = FlightApi.OwnedAltitude(unit) ?? pending.Glide.Altitude;
+                // Under the pilot the resumed climb keeps the maneuver the order was approved as (owner amendment of
+                // 2026-12-14, F2); without the pilot there is no maneuver check to keep.
+                float? limit = pending.Pilot == null ? null
+                    : PilotRules.ResumedClimbLimit(true, pending.Pilot.Climb, pending.Glide.TargetAltitude > heldAt);
+                pending.Glide.Rebase(heldAt, limit);
             }
 
             pending.GlideHeld = hold;
@@ -2348,6 +2353,17 @@ namespace KingmakerFlight.Native
                 WriteGlide(pending, completionAltitude); // the diagnostics as they stand after the correction
                 LastGlideFinalCorrection = correction.Value;
                 LastGlideWorstError = pending.GlideWorstError;
+                // At its point but not at the ordered height (a press released too late to make the rest within the climb the
+                // order was approved as, or progress a displacement carried and was not credited): it says so (owner
+                // amendment of 2026-12-14, F2).
+                float reached = FlightApi.OwnedAltitude(pending.Unit) ?? completionAltitude;
+                if (Math.Abs(reached - glide.TargetAltitude) > ShortOfOrderedHeightMetres)
+                {
+                    System.Globalization.CultureInfo plain = System.Globalization.CultureInfo.InvariantCulture;
+                    Report(pending.Unit, pending.Sequence, "arrived at its point at " + reached.ToString("0.0", plain) + " m, " + (reached < glide.TargetAltitude ? "below" : "above")
+                        + " the " + glide.TargetAltitude.ToString("0.0", plain) + " m ordered; the height reached stands.");
+                    return false;
+                }
             }
 
             if (pending.HeightInstructed)
@@ -2362,6 +2378,9 @@ namespace KingmakerFlight.Native
 
             return false;
         }
+
+        /// <summary>How far from the ordered height an arrival is reported as not at it (metres).</summary>
+        internal const float ShortOfOrderedHeightMetres = 0.05f;
 
         /// <summary>The last combined order's final height correction and its worst trajectory error (metres; diagnostics).</summary>
         public static float? LastGlideFinalCorrection { get; private set; }

@@ -379,6 +379,43 @@ namespace KingmakerFlight.Tests
             Near(7.95f, t.ArrivalCompletion(1, 0f, 7.98f), 0.0005f, "and the arrival completes only the 2 cm physically left");
         }
 
+        public static void UnderThePilotAReleasedShallowClimbStaysAShallowClimb()
+        {
+            // Owner amendment of 2026-12-14, F2: 8 m from 0.5 to 4.5 m (approved as an ordinary ascent); held at 1.5 m from 2 m
+            // to 6.5 m; released with 1.5 m of route left and 3 m to climb (slope 2, a DC 20 steep climb).
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(8f, 0f, 0f) }, 0.5f, 4.5f);
+            t.Observe(1, 0f, 0f, false);
+            Walk(t, 1, 0f, 0f, 6.5f, 0f, 65);
+            float? limit = PilotRules.ResumedClimbLimit(true, PilotRules.Climb(0.5f, 4.5f, 8f), true);
+            Near(1f, limit.Value, 0f, "the ordinary ascent's limit: 45 degrees");
+            t.Rebase(1.5f, limit);
+            Walk(t, 1, 6.5f, 0f, 8f, 0f, 15);
+            Near(3f, t.Altitude, 0.0005f, "1.5 m more over the last 1.5 m: it ends at 3 m, short of 4.5 m");
+            Assert.True(PilotRules.Climb(1.5f, t.Altitude, 1.5f) != ClimbKind.SteepAscent, "the resumed course is no steep climb");
+            Assert.True(t.ArrivalCorrection(t.Altitude, Trajectory.ArrivalRadiusMetres + 0.2f, t.TargetAltitude) == null, "and the arrival does not make up the 1.5 m");
+        }
+
+        public static void AnApprovedSteepClimbAndAFlightWithoutThePilotKeepTheirLimit()
+        {
+            // An order approved as a steep ascent (2 m forward, 4 m up): its own slope stands.
+            Assert.True(PilotRules.ResumedClimbLimit(true, PilotRules.Climb(0.5f, 4.5f, 2f), true) == null, "approved steep: no further limit");
+            var steep = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(2f, 0f, 0f) }, 0.5f, 4.5f);
+            steep.Observe(1, 0f, 0f, false);
+            Walk(steep, 1, 0f, 0f, 1f, 0f, 10);
+            steep.Rebase(1.5f, null);
+            Walk(steep, 1, 1f, 0f, 2f, 0f, 10);
+            Near(3.5f, steep.Altitude, 0.0005f, "slope 2 resumed (its own): 1.5 m to 3.5 m over the last metre");
+            // Without the pilot there is no maneuver check: the release keeps the 2 m a metre limit.
+            Assert.True(PilotRules.ResumedClimbLimit(false, ClimbKind.Ascent, true) == null, "pilot off: no maneuver limit");
+            var off = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(8f, 0f, 0f) }, 0.5f, 4.5f);
+            off.Observe(1, 0f, 0f, false);
+            Walk(off, 1, 0f, 0f, 6.5f, 0f, 65);
+            off.Rebase(1.5f, null);
+            Walk(off, 1, 6.5f, 0f, 8f, 0f, 15);
+            Near(4.5f, off.Altitude, 0.0005f, "slope 2 reaches 4.5 m over the last 1.5 m");
+            Assert.True(PilotRules.ResumedClimbLimit(true, ClimbKind.Descent, false) == null, "a descent keeps its limit");
+        }
+
         public static void ADiscardedPressReleasesTheHoldItTookWhenTheCaptureFails()
         {
             // Review of S08-B on DESKTOP: the press took the hold, then its snapshot threw; the press was cleared, the hold left.

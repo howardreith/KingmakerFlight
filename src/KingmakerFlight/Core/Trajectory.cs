@@ -93,14 +93,18 @@ namespace KingmakerFlight.Core
         /// (or the order's own slope, if steeper): a release too late to make the rest at that slope ends short of the
         /// target, and a release at the route's end keeps the height held, the arrival correction aside.
         /// </summary>
-        public void Rebase(float heldAltitude)
+        public void Rebase(float heldAltitude, float? approvedSlopeLimit = null)
         {
             baseProgress = Math.Min(ProgressMetres, HorizontalMetres);
             baseAltitude = heldAltitude;
             float rest = HorizontalMetres - baseProgress;
             float own = HorizontalMetres > 0f ? Math.Abs(TargetAltitude - StartAltitude) / HorizontalMetres : 0f;
             float needed = rest > 1e-5f ? Math.Abs(TargetAltitude - heldAltitude) / rest : float.PositiveInfinity;
-            baseSlope = Math.Min(needed, Math.Max(own, MaxReleaseSlope));
+            float limit = Math.Max(own, MaxReleaseSlope);
+            // Under the maneuverability pilot the resumed climb stays within the maneuver the order was approved as (owner
+            // amendment of 2026-12-14, F2): a release never turns an approved climb into a steeper one needing another check.
+            if (approvedSlopeLimit.HasValue) limit = Math.Min(limit, Math.Max(own, approvedSlopeLimit.Value));
+            baseSlope = Math.Min(needed, limit);
         }
 
         /// <summary>
