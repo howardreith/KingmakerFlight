@@ -261,12 +261,12 @@ namespace KingmakerFlight.RuntimeHarness
             float lastStepRise = (GlideTarget - GlideStart) / GlideLength * (speed * 0.1f + 0.05f) + 0.03f;
             displaced["speedMps"] = speed;
             displaced["largestRiseAllowed"] = lastStepRise;
-            Check("diagonal held press discarded: a press on A's Wings icon during a climb, released after the selection changed to B, was refused, and its hold on A's height ended with it (the height followed the flight again, with no jump)",
+            Check("diagonal held press discarded: a press on A's Wings icon during a climb, released after the selection changed to B, was refused, and its hold on A's height ended with it (the climb went on from the height held to 4.5 m at its point, with no jump)",
                 (bool?)discarded["pressed"] == true && (int?)discarded["selectionRefusals"] == 1 && (float?)discarded["heightChangeWhileHeld"] < 0.002f
-                    && (float?)discarded["riseAfterRelease"] > 0.05f && (float?)discarded["largestFrameChangeAfter"] < 0.1f, discarded);
-            Check("diagonal held press corner: a press held across a corner of a cornered climb wrote no height while held, the corner included, and after its release without a click the height went on with no jump",
+                    && (float?)discarded["largestFrameChangeAfter"] < 0.1f && Math.Abs(((float?)discarded["heightAfter"] ?? 0f) - GlideTarget) < 0.01f, discarded);
+            Check("diagonal held press corner: a press held across a corner of a cornered climb wrote no height while held, the corner included, and after its release without a click the climb went on to 4.5 m with no jump",
                 (bool?)cornered["pressed"] == true && (bool?)cornered["passedCornerWhileHeld"] == true && (float?)cornered["heightChangeWhileHeld"] < 0.002f
-                    && (float?)cornered["largestFrameChangeAfter"] < 0.1f, cornered);
+                    && (float?)cornered["largestFrameChangeAfter"] < 0.1f && Math.Abs(((float?)cornered["heightAfter"] ?? 0f) - GlideTarget) < 0.01f, cornered);
             Check("diagonal held press arrival: a press held from halfway through the arrival kept A at the height of the press (nothing written on the way or at arrival), the order ended at that height, and the press's own click then decided (it landed A)",
                 (bool?)arrival["pressed"] == true && (bool?)arrival["orderEndedWhileHeld"] == true && (float?)arrival["heightChangeWhileHeld"] < 0.002f
                     && ((string)arrival["lastOrder"] ?? "").Contains("held the height") && (bool?)arrival["landedByClick"] == true, arrival);
@@ -318,6 +318,7 @@ namespace KingmakerFlight.RuntimeHarness
                 Game.Instance.UI.SelectionManager.UnselectUnit(a);
                 yield return Seconds(0.3f);
                 into["slotShowsAtRelease"] = SlotState(slot);
+                holding = false;
                 into["released"] = SlotRelease(slot, press);
             }
             else if (kind == "corner")
@@ -327,6 +328,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Frames(10);
                 // The pointer leaves the button: up without a click (the press is then released on the next frame).
                 GameObject target = slot?.Button?.gameObject;
+                holding = false;
                 if (target != null && press != null) ExecuteEvents.Execute(target, press, ExecuteEvents.pointerUpHandler);
                 into["released"] = press != null;
             }
@@ -337,11 +339,11 @@ namespace KingmakerFlight.RuntimeHarness
                 into["lastOrder"] = product.AimLastOrder;
                 yield return Frames(5);
                 into["heightBeforeClick"] = product.OwnedAltitude(a);
+                holding = false;
                 into["released"] = SlotRelease(slot, press);
             }
 
             yield return Frames(2);
-            holding = false;
             into["heightChangeWhileHeld"] = maxHeld;
             float releasedAt = product.OwnedAltitude(a) ?? -1f, last = releasedAt, largest = 0f, highest = releasedAt;
             for (float w = 0f; w < 10f && (product.AimDescentPending || w < 0.5f); w += Time.unscaledDeltaTime)

@@ -181,28 +181,32 @@ namespace KingmakerFlight.Tests
             Near(0.15f, t.CompletePiece(2, Trajectory.ArrivalRadiusMetres), 0.0005f, "a piece not flown is not completed beyond the radius");
         }
 
-        public static void ADisplacementIntoTheEndWhileStandingStillEarnsOnlyTheLastStepsWorth()
+        public static void AJumpIsNotAPlausibleStepOfTheFlyersOwnMovement()
         {
-            // Review of S08-B on DESKTOP: blocked at 4.0 m of the 8 m climb, the flyer is moved to 7.9 m without a new command;
-            // the arrival's observation once credited the whole 3.9 m (and the rest of the climb with it).
+            // Review of S08-B on DESKTOP: blocked at 4.0 m of the 8 m climb, the flyer is moved to 7.9 m without a new command.
             var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);
+            Assert.True(t.PlausibleStep(0f, 7.9f, 0.2f), "before the first observation any position is a start");
             t.Observe(1, 0f, 0f, false);
             Walk(t, 1, 0f, 0f, 0f, 4f, 40);
-            Near(4f, t.ProgressMetres, 0.0005f, "4 m flown");
-            float added = t.Observe(1, 0f, 7.9f, true, false, 0.35f);
-            Near(0.35f, added, 0.0005f, "only the last step's worth is credited");
-            Near(4.35f, t.ProgressMetres, 0.0005f, "progress stays near where the flyer stood");
-            Near(0.5f + 4f * 4.35f / 8f, t.Altitude, 0.0005f, "and so does the height");
+            Assert.True(t.PlausibleStep(0f, 4.1f, 0.2f), "one frame's flight");
+            Assert.True(!t.PlausibleStep(0f, 7.9f, 0.2f), "the 3.9 m jump");
+            // The jump is recorded without credit; the flyer's own last 10 cm after it count.
+            Near(0f, t.Observe(1, 0f, 7.9f, t.PlausibleStep(0f, 7.9f, 0.2f)), 0.0001f, "the displacement earns nothing");
+            Near(4f, t.ProgressMetres, 0.0005f, "progress stays where the flyer flew to");
+            Near(0.1f, t.Observe(1, 0f, 8f, t.PlausibleStep(0f, 8f, 0.2f)), 0.0005f, "its own last 10 cm");
             Assert.True(t.FinalCorrection(t.CorrectionBound(Math.Min(t.HorizontalMetres - t.ProgressMetres, Trajectory.ArrivalRadiusMetres))) == null, "no arrival correction makes up the rest");
         }
 
-        public static void AGenuineLastStepThatFinishedBetweenTwoPollsStillCountsOnce()
+        public static void AGenuineLastStepHeldOverAFrameStillCountsOnce()
         {
+            // The move stopped at its end between two polls: the anchor is held one frame and the arrival counts the step.
             var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);
             t.Observe(1, 0f, 0f, false);
-            Walk(t, 1, 0f, 0f, 0f, 7.8f, 78);
-            Near(0.2f, t.Observe(1, 0f, 8f, true, false, 0.35f), 0.0005f, "the last 20 cm, within the step's worth");
-            Near(0f, t.Observe(1, 0f, 8f, true, false, 0.35f), 0.0001f, "and only once");
+            Walk(t, 1, 0f, 0f, 0f, 7.9f, 79);
+            Near(0f, t.Observe(1, 0f, 8f, false, true), 0.0001f, "held: nothing yet");
+            Assert.True(t.PlausibleStep(0f, 8f, 0.2f), "10 cm from the anchor is one plausible step");
+            Near(0.1f, t.Observe(1, 0f, 8f, true), 0.0005f, "the arrival counts it");
+            Near(0f, t.Observe(1, 0f, 8f, true), 0.0001f, "and only once");
             Near(4.5f, t.Altitude, 0.0005f, "at the target");
         }
 
@@ -219,16 +223,32 @@ namespace KingmakerFlight.Tests
             Near(0.02f, t.FinalCorrectionFrom(4.48f, bound).Value, 0.0005f, "from 4.48 m actually held it is the last 2 cm");
         }
 
-        public static void MovementDuringAHeldPressIsNeverCreditedAfterTheRelease()
+        public static void AfterAHeldPressTheRestOfTheChangeIsSpreadOverTheRestOfTheRoute()
         {
-            // A held Wings press: the flyer's positions are recorded without credit; after the release only new movement counts.
+            // Held at 2.5 m from 4 m along; the flyer flies on to 6 m (where 3.5 m would be earned); then released.
             var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);
             t.Observe(1, 0f, 0f, false);
             Walk(t, 1, 0f, 0f, 0f, 4f, 40);
-            for (int i = 1; i <= 20; i++) t.Observe(1, 0f, 4f + i * 0.1f, false);
-            Near(4f, t.ProgressMetres, 0.0005f, "nothing credited during the press");
-            Walk(t, 1, 0f, 6f, 0f, 6.5f, 5);
-            Near(4.5f, t.ProgressMetres, 0.0005f, "after it, the 0.5 m flown since, and none of the 2 m flown during it");
+            Near(2.5f, t.Altitude, 0.0005f, "at the press");
+            Walk(t, 1, 0f, 4f, 0f, 6f, 20);
+            Near(3.5f, t.Altitude, 0.0005f, "what the distance flown would earn");
+            t.Rebase(2.5f);
+            Near(2.5f, t.Altitude, 0.0005f, "released: no jump");
+            Walk(t, 1, 0f, 6f, 0f, 7f, 10);
+            Near(3.5f, t.Altitude, 0.0005f, "half the rest of the route, half the rest of the climb");
+            Walk(t, 1, 0f, 7f, 0f, 8f, 10);
+            Near(4.5f, t.Altitude, 0.0005f, "at the target at the route's end");
+            Near(0.5f, t.StartAltitude, 0.0001f, "the start is unchanged for the record");
+        }
+
+        public static void AReleaseAtTheEndOfTheRouteLeavesTheArrivalToTheCorrection()
+        {
+            var t = new Trajectory(new[] { new RoutePoint(0f, 0f, 0f), new RoutePoint(0f, 0f, 8f) }, 0.5f, 4.5f);
+            t.Observe(1, 0f, 0f, false);
+            Walk(t, 1, 0f, 0f, 0f, 8f, 80);
+            t.Rebase(2.5f);
+            Near(4.5f, t.Altitude, 0.0005f, "at the route's end the target stands");
+            Assert.True(t.FinalCorrectionFrom(2.5f, t.CorrectionBound(0f)) == null, "but the 2 m from the height held is no correction");
         }
     }
 }

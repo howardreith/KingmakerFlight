@@ -109,7 +109,8 @@ nothing more of the climb or descent is made afterwards. Pausing the game only h
 height while paused, and unpaused the flight goes on to its point and height. A height key (or the panel) during the
 flight is the newer instruction about height: the flight stops changing height there and goes on level to its point.
 Pressing the Wings icon holds the height for as long as the button is down (the character flies on at that height);
-its click then decides, and a press let go without a click lets the flight go on from the height held. On arrival only
+its click then decides, and a press let go without a click lets the flight go on, making the rest of the climb or
+descent over the rest of the way from the height held. On arrival only
 the last few centimetres of height may be made up, measured from the height the character actually has, never a large
 jump.
 
