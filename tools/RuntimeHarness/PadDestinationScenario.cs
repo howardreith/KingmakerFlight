@@ -50,7 +50,7 @@ namespace KingmakerFlight.RuntimeHarness
         private const int PadUp = (int)RewiredActionType.DPadUp;
         private const int PadDown = (int)RewiredActionType.DPadDown;
 
-        private IEnumerator PadDestinationRun(UnitEntityData a, UnitEntityData b)
+        private IEnumerator PadDestinationRun(UnitEntityData a, UnitEntityData b, bool probe, bool pilot)
         {
             var record = new JObject();
             stages.Add(new JObject { ["label"] = "pad-destinations", ["pad"] = record });
@@ -77,9 +77,17 @@ namespace KingmakerFlight.RuntimeHarness
                 && !product.DestinationControls && !product.PilotEnabled;
             Check("pad destination setup: gamepad mode loaded, original defaults and input available", ready, record);
             if (!ready) yield break;
-            Outcome(a, "ascend", record, "takeoff");
-            yield return Seconds(1f);
-            yield return PadProbePair(a, false);
+            if (probe)
+            {
+                Outcome(a, "ascend", record, "takeoff");
+                yield return Seconds(1f);
+                yield return PadProbePair(a, false);
+            }
+            else
+            {
+                record["pilot"] = pilot ? product.SetPilot(true) ?? "ok" : "off";
+                yield return PadExploration(a);
+            }
             Game.Instance.UI.SelectionManager.Stop();
             yield return Seconds(1f);
             Focus(a);
@@ -104,12 +112,13 @@ namespace KingmakerFlight.RuntimeHarness
             }
             TurnController turn = null;
             yield return FlyerTurnNow(a, t => turn = t);
-            Check("pad destination turn: active flyer in native turn-based combat", TurnBasedReady() && turn?.Unit == a && ReachedStep(a, 0.5f), record);
+            Check("pad destination turn: active flyer in native turn-based combat", TurnBasedReady() && turn?.Unit == a && ReachedStep(a, 0.5f) && product.PilotEnabled == pilot, record);
             if (turn?.Unit != a) yield break;
             Select(a);
             Focus(a);
             yield return Seconds(1f);
-            yield return PadProbePair(a, true);
+            if (probe) yield return PadProbePair(a, true);
+            else yield return PadCombatOrders(a, turn, pilot);
         }
 
         // The in-game layer consumes axis events, not GetButton reads. Supply the vector at
