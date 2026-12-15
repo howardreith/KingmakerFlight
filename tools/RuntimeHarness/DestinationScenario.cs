@@ -256,8 +256,17 @@ namespace KingmakerFlight.RuntimeHarness
             int committed = product.AimOrdersCommitted;
             var detail = new JObject();
             record["nativeHandover"] = detail;
-            Vector3 stepPoint = Node(home + dir * 1.2f);
-            Vector3 screen = Game.GetCamera().WorldToScreenPoint(stepPoint);
+            Vector3 stepPoint = home, screen = Vector3.zero;
+            foreach (Vector3 direction in Directions(dir))
+            {
+                Vector3 candidate = Node(home + direction * 1.4f);
+                Vector3 projected = Game.GetCamera().WorldToScreenPoint(candidate);
+                Game.Instance.ClickEventsController.SelectClickObject(projected, out var surface, out var hitPoint, out var hitHandler);
+                if (!(hitHandler is ClickGroundHandler) || (hitPoint - home).To2D().magnitude > 1.53f) continue;
+                stepPoint = candidate;
+                screen = projected;
+                break;
+            }
             sample.ResolveScreenHit = true;
             sample.Ui = false;
             sample.X = screen.x; sample.Y = screen.y;
