@@ -920,7 +920,9 @@ namespace KingmakerFlight.Core
 
         private static string PluralKey(string key) => key == "sharp turn" ? "sharp turns" : key == "reversal" ? "reversals" : key == "steep climb" ? "steep climbs" : key;
 
-        public static string Label(AimQuote quote, bool destination = false)
+        public static string Label(AimQuote quote) => Label(quote, false);
+
+        public static string Label(AimQuote quote, bool destination)
         {
             string height = quote.ToHeight.ToString("0.0") + " m";
             if (quote.Unsettled)

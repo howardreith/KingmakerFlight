@@ -230,9 +230,40 @@ namespace KingmakerFlight.RuntimeHarness
                 && product.HandledKeys == handled + 1 && ReachedStep(a, 0.5f), keys);
             sample.Escape = true;
             yield return Frames(4);
+            yield return DestinationFallback(a, sample);
             a.Position = new Vector3(origin.x, a.Position.y, origin.z);
             Focus(a);
             yield return Seconds(0.5f);
+        }
+
+        private IEnumerator DestinationFallback(UnitEntityData a, DestinationSample sample)
+        {
+            // Simulate a failed aim installation on this isolated product instance. Keep the
+            // saved option on and the installed input bindings in place for both key edges.
+            var state = product.Assembly.GetType("KingmakerFlight.Native.FlightAim", true)
+                .GetField("lifecycle", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            var ready = state.GetType().GetProperty("Ready");
+            bool original = (bool)ready.GetValue(state, null);
+            var detail = new JObject { ["enabledBefore"] = product.DestinationControls };
+            int commands = product.HandledKeys;
+            try
+            {
+                ready.SetValue(state, false, null);
+                detail["effectiveWithAimUnavailable"] = product.DestinationControls;
+                sample.Page = 1;
+                yield return Seconds(1f);
+                detail["up"] = product.OwnedAltitude(a);
+                sample.Page = -1;
+                yield return Seconds(1f);
+                detail["down"] = product.OwnedAltitude(a);
+                detail["commands"] = product.HandledKeys - commands;
+            }
+            finally { ready.SetValue(state, original, null); }
+            detail["enabledAfter"] = product.DestinationControls;
+            Check("destination fallback: the original Page keys still work when aim readiness fails",
+                original && (bool)detail["enabledBefore"] && !(bool)detail["effectiveWithAimUnavailable"]
+                && (int)detail["commands"] == 2 && (float?)detail["up"] == 1.5f && (float?)detail["down"] == 0.5f
+                && (bool)detail["enabledAfter"] && !product.DestinationExplicit, detail);
         }
 
         private IEnumerator FirstWheelEdit(UnitEntityData a, TurnController turn, Vector3 home, Vector3 dir, DestinationSample sample)
@@ -266,6 +297,8 @@ namespace KingmakerFlight.RuntimeHarness
             sample.Ground = previous;
             sample.X += 20f;
             yield return Seconds(0.6f);
+            var film = new ClipRecorder(800, 1f);
+            yield return film.Record(0.7f);
             long old = product.DestinationGeneration;
             Delegate previousAnswer = RouteReplay.Callback;
             edit["hoverGeneration"] = old;
@@ -280,6 +313,9 @@ namespace KingmakerFlight.RuntimeHarness
             float[] pinned = product.AimGround;
             long next = product.DestinationGeneration;
             edit["wheelGeneration"] = next;
+            edit["detentFrame"] = film.FrameCount;
+            yield return film.Record(0.5f);
+            edit["releaseFrame"] = film.FrameCount;
             sample.Ctrl = false;
             yield return Seconds(0.8f);
             var discarded = product.Assembly.GetType("KingmakerFlight.Native.FlightAim", true)
@@ -297,14 +333,20 @@ namespace KingmakerFlight.RuntimeHarness
             edit["far"] = new JArray(far.x, far.y, far.z);
             bool shown = product.DestinationExplicit && product.AimAllowed && SameDestination(pinned, product.AimGround)
                 && SameDestination(pinned, new[] { far.x, far.y, far.z }) && next == product.DestinationGeneration;
+            yield return film.Record(0.8f);
+            edit["enterFrame"] = film.FrameCount;
             sample.Enter = true;
-            yield return Seconds(4.2f);
+            yield return film.Record(3.6f);
+            yield return Seconds(0.8f);
+            edit["frames"] = film.FrameCount;
+            edit["bytes"] = film.Save(Path.Combine(evidence.Directory, "clips", "s09-moving-wheel.gif"));
             edit["endpointError"] = (GroundOf(a) - far).To2D().magnitude;
             edit["spent"] = budget - turn.GetRemainingTime() * a.CurrentSpeedMps;
             edit["orders"] = product.AimOrdersCommitted - committed;
             edit["moves"] = MoveOrderCounter.Count - moves;
             Check("destination first wheel: the moving detent replaces the near or 4 m hover with a newly approved 6 m route",
-                nearMoved && hovered && old > 0 && next > old && shown && (bool)edit["discardedOldAnswer"]
+                film.Failure == null && film.FrameCount >= 10 && (long)edit["bytes"] > 0
+                && nearMoved && hovered && old > 0 && next > old && shown && (bool)edit["discardedOldAnswer"]
                 && sameQuote && (string)edit["sequence"] == "Diagonal"
                 && Math.Abs(((float?)edit["hoverQuote"] ?? 0f) - 4f) < 0.05f && Math.Abs(((float?)edit["quote"] ?? 0f) - 7f) < 0.05f
                 && Math.Abs((float)edit["spent"] - 7f) < 0.05f && (int)edit["orders"] == 1 && (int)edit["moves"] == 1

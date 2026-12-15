@@ -1791,6 +1791,7 @@ $destinationChecks = [ordered]@{
     'destination takeoff:' = 1
     'destination exploration:' = 1
     'destination height hint:' = 1
+    'destination fallback:' = 1
     'destination first wheel:' = 1
     'destination level:' = 1
     'destination vertical:' = 1

@@ -182,13 +182,16 @@ namespace KingmakerFlight.Native
             bool wheel = DestinationPlan.HeightWheel(input.ModifierHeld, input.WheelSteps, input.Ground.HasValue, input.OverUi, input.Shift);
             int steps = input.PageSteps != 0 ? input.PageSteps : wheel ? input.WheelSteps : 0;
             bool startHere = plan.StartOverFlyer(input.PageSteps != 0);
+            bool firstWheel = wheel && !plan.Explicit;
             bool edit = steps != 0;
             bool track = plan.TrackPointer(world, input.Pointer.x, input.Pointer.y, edit);
             if (edit) plan.EditHeight(height, steps, Main.Limits);
             if (!world && !plan.Explicit) { Clear(null); return false; }
 
             Vector3? point = startHere ? flyer.Position - Vector3.up * height : world ? input.Ground : null;
-            bool newColumn = aim == null || startHere || (track && point.HasValue && (aim.DestinationPoint - point.Value).To2D().magnitude > 0.02f);
+            // The first detent pins this hit even inside the passive hover's 2 cm tolerance.
+            bool newColumn = aim == null || startHere || (track && point.HasValue
+                && (firstWheel || (aim.DestinationPoint - point.Value).To2D().magnitude > 0.02f));
             if (newColumn)
             {
                 if (!point.HasValue) return false;
