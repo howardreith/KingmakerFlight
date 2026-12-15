@@ -1,0 +1,141 @@
+using Kingmaker;
+using Kingmaker.Assets.Console.GamepadInput;
+using Kingmaker.Blueprints.Console;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UI._ConsoleUI;
+using Kingmaker.UI._ConsoleUI.InputLayers.InGameLayer;
+using KingmakerFlight.Core;
+using UnityEngine;
+
+namespace KingmakerFlight.Native
+{
+    internal static partial class FlightAim
+    {
+        private static readonly PadDestinationInput pad = new PadDestinationInput();
+        private static UnitEntityData padUnit;
+        private static DestinationPlan padSession;
+        private static CombatMode padCombat;
+        private static DestinationPlan offFloorPlan;
+        private static bool OffFloor => offFloorPlan != null;
+        internal static bool PadPlan => aim?.Pad == true || OffFloor;
+
+        internal static void EndPadAim()
+        {
+            if (aim?.Pad == true) Clear(null);
+            pad.Reset();
+            padUnit = null;
+            padSession = null;
+            offFloorPlan = null;
+        }
+
+        private static void BeginPadAim(UnitEntityData flyer, float height)
+        {
+            EndPadAim();
+            padUnit = flyer;
+            padCombat = FlightInput.CurrentCombatMode();
+            padSession = new DestinationPlan(height, FlightApi.FlightSerialOf(flyer), FlightApi.SourcedFlightOf(flyer), CurrentTurn());
+        }
+
+        // The controller cursor's normal confirm also feeds PointerController independently
+        // of the layer stack. Leave its click channel disabled. Move the native cursor and
+        // ask the normal hit dispatcher for the floor only on deliberate left stick input.
+        private static Vector3? MovePadCursor(UnitEntityData flyer, Vector2 stick, float height)
+        {
+            var cursor = RewiredCursorController.Instance;
+            var camera = Game.GetCamera();
+            if (pad.BeginsAim && !OffFloor)
+            {
+                Vector3 point = aim?.Ground ?? flyer.Position - Vector3.up * height;
+                Vector3 projected = camera.WorldToScreenPoint(point);
+                if (projected.z > 0 && camera.pixelRect.Contains(projected))
+                    cursor.SetCursorPosition(projected);
+                else cursor.SetToCenter();
+            }
+            float strength = Mathf.InverseLerp(PadDestinationInput.DeadZone, 1f, stick.magnitude);
+            cursor.MoveCameraAndCursor(stick.normalized * (strength * Screen.height * 0.6f * Mathf.Min(Time.unscaledDeltaTime, 0.05f)), true);
+            return MovementGroundAt(RewiredCursorController.CursorPos);
+        }
+
+        private static bool PreparePad(ref AimInput input)
+        {
+            input = default(AimInput);
+            var flyer = DestinationFlyer();
+            if (flyer == null || !PointerModeDefault() || !FlightInput.InOrdinaryPlay() || !Application.isFocused
+                || ModManagerWindowOpen() || FlightInput.TextFieldFocused() || GamePad.Instance.CursorEnabled)
+            {
+                EndPadAim();
+                return false;
+            }
+
+            float height = FlightApi.OwnedAltitude(flyer).Value;
+            if (aim != null && !aim.Pad) Clear(null);
+            if (!ReferenceEquals(flyer, padUnit) || padCombat != FlightInput.CurrentCombatMode()
+                || !padSession.Matches(FlightApi.FlightSerialOf(flyer), FlightApi.SourcedFlightOf(flyer), CurrentTurn()))
+                BeginPadAim(flyer, height);
+
+            var player = GamePad.Instance.Player;
+            bool Down(RewiredActionType action) => player.GetButtonDown((int)action);
+            bool Held(RewiredActionType action) => player.GetButton((int)action);
+            Vector2 left = player.GetAxis2D((int)RewiredActionType.LeftStickX, (int)RewiredActionType.LeftStickY);
+            Vector2 right = player.GetAxis2D((int)RewiredActionType.RightStickX, (int)RewiredActionType.RightStickY);
+            bool held = Held(RewiredActionType.DPadUp) || Held(RewiredActionType.DPadDown) || Held(RewiredActionType.Confirm)
+                || Held(RewiredActionType.Decline) || Held(RewiredActionType.Func02);
+            if (!pad.Sample(left.magnitude, held, Down(RewiredActionType.DPadUp), Down(RewiredActionType.DPadDown),
+                Down(RewiredActionType.Confirm), aim != null && aim.QuoteShown && aim.Quote.Allowed, CommitPending)) return false;
+
+            if (Down(RewiredActionType.Decline))
+            {
+                if (PadPlan) EndPadAim();
+                else GamepadFlightInput.Handle(PadButton.Decline, "gamepad");
+                return false;
+            }
+            if (Down(RewiredActionType.Func02))
+            {
+                EndPadAim();
+                GamepadFlightInput.Handle(PadButton.Land, "gamepad");
+                return false;
+            }
+            if (right.magnitude > PadDestinationInput.DeadZone)
+                InGameInputLayer.OnMoveCamera(default(Rewired.InputActionEventData), right);
+            if (CommitPending) return true;
+
+            DestinationPlan plan = aim?.Destination ?? offFloorPlan ?? new DestinationPlan(height, FlightApi.FlightSerialOf(flyer),
+                FlightApi.SourcedFlightOf(flyer), CurrentTurn());
+            if (pad.Retarget)
+            {
+                Vector3? hit = MovePadCursor(flyer, left, height);
+                if (!hit.HasValue)
+                {
+                    offFloorPlan = plan;
+                    Clear(null);
+                    return false;
+                }
+                offFloorPlan = null;
+                if (aim == null || (aim.DestinationPoint - hit.Value).sqrMagnitude > 0.0001f)
+                    Start(flyer, hit.Value, 0f, plan);
+            }
+            if (pad.HeightSteps != 0)
+            {
+                if (aim == null)
+                {
+                    offFloorPlan = null;
+                    Start(flyer, flyer.Position - Vector3.up * height, 0f, plan, true);
+                }
+                plan.EditHeight(height, pad.HeightSteps, Main.Limits);
+                aim.QuoteShown = false;
+            }
+            if (aim == null) return false;
+            aim.Pad = true;
+            aim.Target = plan.Explicit ? plan.Height : height;
+            input.ConfirmPressed = pad.Confirm;
+            return true;
+        }
+
+        private static void DrawPadCursor()
+        {
+            if (!OffFloor) return;
+            Vector2 point = RewiredCursorController.CursorPos;
+            GUI.Box(new Rect(point.x - 10, Screen.height - point.y - 10, 20, 20), "+");
+        }
+    }
+}

@@ -120,7 +120,7 @@ namespace KingmakerFlight
                 Log("Diagnostic flight panel " + (shown ? "shown" : "hidden") + " (mod manager option).");
             }
 
-            bool destinations = UnityEngine.GUILayout.Toggle(Settings.DestinationControls, " Experimental destination controls (mouse and keyboard)");
+            bool destinations = UnityEngine.GUILayout.Toggle(Settings.DestinationControls, " Experimental destination controls (mouse, keyboard and gamepad)");
             if (destinations != Settings.DestinationControls) SetDestinationControls(destinations);
             if (!FlightAim.DestinationReady)
                 UnityEngine.GUILayout.Label("Destination controls unavailable. PageUp and PageDown use the original altitude controls.");

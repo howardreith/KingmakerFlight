@@ -497,6 +497,7 @@ namespace KingmakerFlight.Native
 
         internal sealed class AimState
         {
+            public bool Pad;
             public DestinationPlan Destination;
             public long DestinationGeneration;
             public Vector3 DestinationPoint;
@@ -598,6 +599,8 @@ namespace KingmakerFlight.Native
         // The label: the order's quote and, under the pilot, what the end of the turn would need after it.
         private static string LabelText(AimState state)
         {
+            if (state.Pad && state.Quote.Refusal == AimPlan.NothingToDo)
+                return state.Target.ToString("0.0") + " m · current height · D-pad up/down to adjust";
             string projection = AimPlan.ProjectionText(state.Quote);
             return AimPlan.Label(state.Quote, state.Destination != null) + (projection == null ? "" : "\n" + projection);
         }
@@ -634,7 +637,7 @@ namespace KingmakerFlight.Native
 
         private static object CurrentTurn() => Game.Instance?.TurnBasedCombatController?.CurrentTurn;
 
-        /// <summary>Per frame (mouse mode only): later legs, then starts, updates, commits or discards the aim.</summary>
+        /// <summary>Tick movement once, then adapt one input device into the shared approval path.</summary>
         internal static void Poll(bool pageHandled)
         {
             issued.RemoveAll(m => m == null || m.IsFinished);
@@ -646,7 +649,16 @@ namespace KingmakerFlight.Native
             bool destination = DestinationMode;
             if (pageHandled) input.PageSteps = 0;
             ReadOwnedEdges(ref input);
-            if (destination && !PrepareDestination(ref input)) return;
+            bool padFrame = GamepadFlightInput.DestinationFrame == Time.frameCount && GamepadFlightInput.DestinationLayer;
+            if (padFrame)
+            {
+                if (!PreparePad(ref input)) return;
+            }
+            else
+            {
+                EndPadAim();
+                if (destination && !PrepareDestination(ref input)) return;
+            }
             bool modifierDown = !destination && input.ModifierHeld && !lastModifier;
             lastModifier = input.ModifierHeld;
             if (!input.ModifierHeld)
@@ -662,7 +674,7 @@ namespace KingmakerFlight.Native
             // taking input: ability targeting (its click is the game's target click), a window, dialogue or the menu,
             // the gamepad. Ctrl still down afterwards is then no longer Flight's.
             if (heldAfterConfirm && (!ordinary || !PointerModeDefault() || !Ready || !FlightApi.Active || GamepadMode())) heldAfterConfirm = false;
-            if (!Ready || !FlightApi.Active || GamepadMode())
+            if (!Ready || !FlightApi.Active || (GamepadMode() && !padFrame))
             {
                 Clear(null);
                 return;
@@ -1765,7 +1777,7 @@ namespace KingmakerFlight.Native
             }
 
             OrdersCommitted++;
-            if (state.Destination != null)
+            if (state.Destination != null && !state.Pad)
             {
                 // Keep the confirmation alone until the player actually aims again.
                 waitForIntent = true;
@@ -2712,6 +2724,7 @@ namespace KingmakerFlight.Native
             issued.Clear();
 
             legs.Clear();
+            EndPadAim();
             ResetDestinationInput();
             holdUntilRelease = false;
             admitted = false;
@@ -2954,6 +2967,7 @@ namespace KingmakerFlight.Native
             public UnitEntityData Unit;
             public Vector3 Ground;
             public float Height;
+            public bool Pad;
             public bool HadLaterLeg;
             public float ShownAt;
             public string Selection;
@@ -2968,7 +2982,7 @@ namespace KingmakerFlight.Native
             RememberCommands(unit);
             orderMarker = new OrderMarker
             {
-                Unit = unit, Ground = ground, Height = height, HadLaterLeg = hasLaterLeg, ShownAt = Time.realtimeSinceStartup,
+                Pad = GamepadMode(), Unit = unit, Ground = ground, Height = height, HadLaterLeg = hasLaterLeg, ShownAt = Time.realtimeSinceStartup,
                 Selection = SelectionKey(), Mode = FlightInput.CurrentCombatMode(), FlightSerial = FlightApi.FlightSerialOf(unit),
             };
             EnsurePreview();
@@ -2984,7 +2998,7 @@ namespace KingmakerFlight.Native
             if (marker == null) return;
             bool sameFlight = marker.Unit != null && !marker.Unit.Destroyed && FlightApi.IsHeldAirborne(marker.Unit) && FlightApi.FlightSerialOf(marker.Unit) == marker.FlightSerial;
             string ends = AimPreview.MarkerEnds(marker.HadLaterLeg, sameFlight && legs.ContainsKey(marker.Unit.UniqueId), Time.realtimeSinceStartup - marker.ShownAt,
-                SelectionKey() == marker.Selection, FlightInput.CurrentCombatMode() == marker.Mode, FlightInput.InOrdinaryPlay(), sameFlight, !GamepadMode());
+                SelectionKey() == marker.Selection, FlightInput.CurrentCombatMode() == marker.Mode, FlightInput.InOrdinaryPlay(), sameFlight, marker.Pad == GamepadMode());
             if (ends != null) ClearOrderMarker(ends);
         }
 
@@ -3086,6 +3100,7 @@ namespace KingmakerFlight.Native
         /// <summary>The endpoint label (IMGUI).</summary>
         internal static void DrawGui()
         {
+            DrawPadCursor();
             if (labelStyle == null) labelStyle = new GUIStyle(GUI.skin.box) { fontSize = 15, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             if (!FlightInput.InOrdinaryPlay()) return;
             AimState state = aim;

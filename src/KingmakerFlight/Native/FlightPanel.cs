@@ -171,6 +171,8 @@ namespace KingmakerFlight.Native
 
         /// <summary>The planned altitude, or null when nothing is planned.</summary>
         internal static float? PlannedAltitude => plan?.Target;
+        internal static string PadStatus => state?.text;
+        internal static string PadLanding => landCost?.text;
 
         internal static bool Visible => root != null && root.activeSelf;
 
@@ -229,6 +231,7 @@ namespace KingmakerFlight.Native
                 foreach (HeldPress press in Presses.Values) press.View = null;
             }
 
+            if (GamepadFlightInput.DestinationLayer) plan.Cancel();
             plan.Follow(shown.UniqueId, owned);
             // A plan belongs to the acting turn it was made in: at another turn (also with the same character selected
             // through an enemy's turn) it is dropped (correction-round review).
@@ -247,6 +250,9 @@ namespace KingmakerFlight.Native
             Vector2 position = GamepadFlightInput.Available ? GamepadPosition : MousePosition;
             if (background != null && background.anchoredPosition != position) background.anchoredPosition = position;
             if (!root.activeSelf) root.SetActive(true);
+            // Keep the original landing price and validation live. The large height
+            // panel must not obscure ground targets in destination mode.
+            background.gameObject.SetActive(!GamepadFlightInput.DestinationLayer);
             Render(owned);
         }
 
