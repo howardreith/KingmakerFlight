@@ -1,0 +1,70 @@
+using System;
+
+namespace KingmakerFlight.Core
+{
+    /// <summary>Height and pointer ownership of one mouse/keyboard destination preview.</summary>
+    public sealed class DestinationPlan
+    {
+        public const float RetargetPixels = 6f;
+        private bool sampled;
+        private float pointerX, pointerY;
+        public bool Explicit { get; private set; }
+        public float Height { get; private set; }
+
+        private readonly long flight;
+        private readonly string source;
+        private readonly object turn;
+
+        public DestinationPlan(float height, long flight = -1, string source = null, object turn = null)
+        {
+            Height = height;
+            this.flight = flight;
+            this.source = source;
+            this.turn = turn;
+        }
+
+        public bool Matches(long currentFlight, string currentSource, object currentTurn) =>
+            flight == currentFlight && source == currentSource && ReferenceEquals(turn, currentTurn);
+
+        /// <summary>A Page key with no explicit plan always starts at the flyer's column.</summary>
+        public bool StartOverFlyer(bool pageKey) => pageKey && !Explicit;
+
+        public void EditHeight(float current, int steps, AltitudeLimits limits)
+        {
+            if (steps == 0) return;
+            Height = Math.Max(limits.Minimum, Math.Min(limits.Maximum,
+                (Explicit ? Height : current) + steps * FlightDefaults.Step));
+            Explicit = true;
+        }
+
+        /// <summary>Whether a world-position sample should update the endpoint. UI gaps have no displacement.</summary>
+        public bool TrackPointer(bool world, float x, float y, bool editing)
+        {
+            if (!world)
+            {
+                sampled = false;
+                return false;
+            }
+
+            bool follow = !Explicit;
+            if (sampled && Explicit && !editing)
+            {
+                float dx = x - pointerX, dy = y - pointerY;
+                follow = dx * dx + dy * dy > RetargetPixels * RetargetPixels;
+            }
+            if (!sampled || follow || editing)
+            {
+                pointerX = x;
+                pointerY = y;
+                sampled = true;
+            }
+            return follow && !editing;
+        }
+
+        public static bool WorldMove(bool floor, bool ui, bool shift, bool nativeStep) =>
+            floor && !ui && !shift && !nativeStep;
+
+        public bool OwnsCancel(bool pending) => Explicit || pending;
+        public bool AcceptsEnter(bool shownAllowed, bool editedThisPoll) => Explicit && shownAllowed && !editedThisPoll;
+    }
+}

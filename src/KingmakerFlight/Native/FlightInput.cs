@@ -36,6 +36,7 @@ namespace KingmakerFlight.Native
                 : Input.GetKeyDown(LandKey) ? FlightCommand.Land
                 : (FlightCommand?)null;
             if (!command.HasValue) return;
+            if (command != FlightCommand.Land && FlightAim.DestinationMode && FlightAim.DestinationFlyer() != null && !GamepadFlightInput.Available && !Game.Instance.IsControllerGamepad) return;
             HandledKeys++;
             Issue(command.Value);
         }
@@ -79,12 +80,17 @@ namespace KingmakerFlight.Native
                 // The mouse gesture is named in the line of the character it would aim for, and while aiming the readout
                 // says how to finish or cancel. (These hints were drawn above the game's bar and lay across its
                 // turn-based movement and action bar: owner review of Sprint 06.)
-                if (altitude.HasValue) lines.Add(unit.CharacterName + " flying at " + altitude.Value.ToString("0.0") + " m  " + AimGesture.ReadoutKeys(FlightAim.AimsFor(unit)));
+                if (altitude.HasValue) lines.Add(unit.CharacterName + " flying at " + altitude.Value.ToString("0.0") + " m  " + (keyHints && FlightAim.DestinationMode && FlightAim.AimsFor(unit)
+                    ? "(PgUp/PgDn preview · Ctrl + wheel height · End land)" : AimGesture.ReadoutKeys(FlightAim.AimsFor(unit))));
             }
 
             if (keyHints && FlightAim.AwaitingRoute)
             {
                 lines.Add(AimGesture.HintWaiting);
+            }
+            else if (keyHints && FlightAim.DestinationMode && FlightAim.Aiming)
+            {
+                lines.Add(FlightAim.DestinationExplicit ? "Click or Enter to fly · Esc to cancel" : "Click to fly · Ctrl + wheel to set height");
             }
             else if (keyHints && FlightAim.Aiming)
             {
@@ -181,7 +187,7 @@ namespace KingmakerFlight.Native
         private static readonly PropertyInfo SelectedObject = EventSystemCurrent?.PropertyType.GetProperty("currentSelectedGameObject", BindingFlags.Public | BindingFlags.Instance);
 
         /// <summary>A UI text field (UGUI or TextMeshPro) or an IMGUI control such as the loader's window has the keyboard.</summary>
-        private static bool TextFieldFocused()
+        internal static bool TextFieldFocused()
         {
             if (GUIUtility.keyboardControl != 0) return true;
             object system = EventSystemCurrent?.GetValue(null, null);

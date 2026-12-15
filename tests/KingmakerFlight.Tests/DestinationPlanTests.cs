@@ -1,0 +1,79 @@
+using KingmakerFlight.Core;
+
+namespace KingmakerFlight.Tests
+{
+    public static class DestinationPlanTests
+    {
+        public static void APageKeyOverTheToolbarStartsAtTheFlyerAndEnterNeedsTheShownPlan()
+        {
+            var plan = new DestinationPlan(0.5f);
+            Assert.True(plan.StartOverFlyer(true), "the first Page key uses the flyer's own point");
+            Assert.True(!plan.AcceptsEnter(true, false) && !plan.OwnsCancel(false), "hover does not own Enter or Escape");
+            plan.TrackPointer(false, 80f, 60f, true);
+            plan.EditHeight(0.5f, 1, FlightDefaults.Limits);
+            Assert.Near(1.5f, plan.Height, "the existing one-metre step");
+            Assert.True(!plan.StartOverFlyer(true) && plan.OwnsCancel(false), "further keys edit this explicit plan");
+            Assert.True(!plan.AcceptsEnter(true, true) && !plan.AcceptsEnter(false, false), "no unseen or unavailable order");
+            Assert.True(plan.AcceptsEnter(true, false), "Enter on a later poll can confirm a displayed allowed plan");
+        }
+
+        public static void ReleasingCtrlJitterCameraAndUICrossingsKeepTheLatchedColumn()
+        {
+            var plan = new DestinationPlan(1.5f);
+            Assert.True(plan.TrackPointer(true, 100f, 100f, false), "level feedback follows a ground point");
+            plan.EditHeight(1.5f, 2, FlightDefaults.Limits);
+            Assert.True(!plan.TrackPointer(true, 100f, 100f, true), "the edit latches");
+            Assert.True(!plan.TrackPointer(true, 100f, 100f, false), "Ctrl release or camera motion without pointer travel");
+            Assert.True(!plan.TrackPointer(true, 104f, 104f, false), "less than six pixels");
+            Assert.True(plan.TrackPointer(true, 107f, 100f, false), "deliberate ground motion");
+            Assert.Near(3.5f, plan.Height, "retargeting retains the chosen altitude");
+            plan.TrackPointer(false, 400f, 300f, false);
+            Assert.True(!plan.TrackPointer(true, 700f, 100f, false), "first sample back over ground anchors again");
+            Assert.True(plan.TrackPointer(true, 709f, 100f, false), "fresh deliberate motion after UI");
+        }
+
+        public static void ReplacingTheTurnFlightOrSourceInvalidatesTheExplicitPlan()
+        {
+            var turn = new object();
+            var plan = new DestinationPlan(2f, 10, "wings instance A", turn);
+            plan.EditHeight(2f, 1, FlightDefaults.Limits);
+            Assert.True(plan.Matches(10, "wings instance A", turn), "same flight, source and turn");
+            Assert.True(!plan.Matches(11, "wings instance A", turn), "new flight");
+            Assert.True(!plan.Matches(10, "wings instance B", turn), "new source instance");
+            Assert.True(!plan.Matches(10, "wings instance A", new object()), "even the same actor on a different turn");
+        }
+
+        public static void DestinationHeightsUseTheExistingLevelVerticalAndCombinedQuotes()
+        {
+            var plan = new DestinationPlan(0.5f);
+            var level = AimPlan.Quote(0.5f, plan.Height, 8f, null, CombatMode.TurnBased, true, 12f);
+            Assert.True(level.Sequence == AimSequence.MoveOnly && level.Allowed, "ordinary level move");
+            Assert.Near(8f, level.CostMetres, "level price");
+            plan.EditHeight(0.5f, 1, FlightDefaults.Limits);
+            var up = AimPlan.Quote(0.5f, plan.Height, 0f, null, CombatMode.TurnBased, true, 12f);
+            var combined = AimPlan.Quote(0.5f, plan.Height, 8f, null, CombatMode.TurnBased, true, 12f);
+            Assert.True(up.Sequence == AimSequence.VerticalOnly && combined.Sequence == AimSequence.Diagonal, "planner chooses the order");
+            Assert.Near(1f, up.CostMetres, "only ascent");
+            Assert.Near(9f, combined.CostMetres, "same travel and ascent price");
+        }
+
+        public static void OnlyNativeGroundMovementCanConfirmADestinationClick()
+        {
+            Assert.True(DestinationPlan.WorldMove(true, false, false, false), "ground movement");
+            Assert.True(!DestinationPlan.WorldMove(false, false, false, false), "native attack or interaction");
+            Assert.True(!DestinationPlan.WorldMove(true, true, false, false), "UI retains click");
+            Assert.True(!DestinationPlan.WorldMove(true, false, true, false), "Shift selection and step");
+            Assert.True(!DestinationPlan.WorldMove(true, false, false, true), "step mode without Shift");
+        }
+
+        public static void DestinationEditsStayWithinTheExistingFlightLimits()
+        {
+            var plan = new DestinationPlan(0.5f);
+            plan.EditHeight(0.5f, -1, FlightDefaults.Limits);
+            Assert.Near(FlightDefaults.Limits.Minimum, plan.Height, "preview cannot land a flyer");
+            plan.EditHeight(0.5f, 40, FlightDefaults.Limits);
+            Assert.Near(FlightDefaults.Limits.Maximum, plan.Height, "maximum height from current limits");
+            Assert.True(new DestinationPlan(0.5f).OwnsCancel(true), "an automatic click waiting for its route can be canceled");
+        }
+    }
+}

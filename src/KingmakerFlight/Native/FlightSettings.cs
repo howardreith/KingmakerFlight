@@ -16,6 +16,9 @@ namespace KingmakerFlight.Native
         /// </summary>
         public bool ManeuverabilityPilot;
 
+        /// <summary>Experimental destination previews for one airborne mouse/keyboard flyer.</summary>
+        public bool DestinationControls;
+
         public override void Save(UnityModManager.ModEntry modEntry) => Save(this, modEntry);
     }
 }
