@@ -122,7 +122,8 @@ namespace KingmakerFlight
 
             bool destinations = UnityEngine.GUILayout.Toggle(Settings.DestinationControls, " Experimental destination controls (mouse and keyboard)");
             if (destinations != Settings.DestinationControls) SetDestinationControls(destinations);
-            if (!DestinationBindings.Ready) UnityEngine.GUILayout.Label("Destination input bindings are unavailable.");
+            if (!FlightAim.DestinationReady)
+                UnityEngine.GUILayout.Label("Destination controls unavailable. PageUp and PageDown use the original altitude controls.");
 
             bool pilot = UnityEngine.GUILayout.Toggle(FlightApi.PilotEnabled, " " + PilotOptionLabel);
             if (pilot != FlightApi.PilotEnabled) SetPilotOption(pilot);
@@ -132,7 +133,7 @@ namespace KingmakerFlight
         internal static void SetDestinationControls(bool enabled)
         {
             FlightAim.ChangeDestinationMode();
-            Settings.DestinationControls = enabled && DestinationBindings.Ready;
+            Settings.DestinationControls = enabled;
             SaveSettings();
         }
 

@@ -28,17 +28,21 @@ namespace KingmakerFlight.Native
         /// <summary>Total key commands handled (diagnostics for native tests).</summary>
         internal static int HandledKeys { get; private set; }
 
-        internal static void Poll()
+        // True when the original controls took this Page edge. Takeoff can make the
+        // selected unit airborne before the destination reader runs in the same update.
+        internal static bool Poll()
         {
-            if (!InOrdinaryPlay() || TextFieldFocused()) return;
+            if (!InOrdinaryPlay() || TextFieldFocused()) return false;
             FlightCommand? command = Input.GetKeyDown(AscendKey) ? FlightCommand.Ascend
                 : Input.GetKeyDown(DescendKey) ? FlightCommand.Descend
                 : Input.GetKeyDown(LandKey) ? FlightCommand.Land
                 : (FlightCommand?)null;
-            if (!command.HasValue) return;
-            if (command != FlightCommand.Land && FlightAim.DestinationMode && FlightAim.DestinationFlyer() != null && !GamepadFlightInput.Available && !Game.Instance.IsControllerGamepad) return;
+            if (!command.HasValue) return false;
+            bool page = command != FlightCommand.Land;
+            if (page && FlightAim.DestinationMode && FlightAim.DestinationFlyer() != null && !GamepadFlightInput.Available && !Game.Instance.IsControllerGamepad) return false;
             HandledKeys++;
             Issue(command.Value);
+            return page;
         }
 
         /// <summary>

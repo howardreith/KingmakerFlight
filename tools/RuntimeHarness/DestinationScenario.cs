@@ -85,16 +85,42 @@ namespace KingmakerFlight.RuntimeHarness
             }
         }
 
+        // Keep a copy of the actual completion delegate passed to FindPath. The original
+        // request runs normally. A synthetic duplicate answer arrives after B is approved.
+        private static class RouteReplay
+        {
+            public static Delegate Callback;
+            public static void Remember(Delegate callback) => Callback = callback;
+
+            public static IEnumerable<Harmony12.CodeInstruction> Observe(IEnumerable<Harmony12.CodeInstruction> instructions)
+            {
+                foreach (var instruction in instructions)
+                {
+                    yield return instruction;
+                    if (instruction.operand is ConstructorInfo ctor && typeof(Delegate).IsAssignableFrom(ctor.DeclaringType))
+                    {
+                        yield return new Harmony12.CodeInstruction(System.Reflection.Emit.OpCodes.Dup);
+                        yield return new Harmony12.CodeInstruction(System.Reflection.Emit.OpCodes.Call, typeof(RouteReplay).GetMethod(nameof(Remember)));
+                    }
+                }
+            }
+        }
+
         private void StartDestinationInput()
         {
             StartInjector();
             var poll = product.Assembly.GetType("KingmakerFlight.Native.FlightInput", true)
                 .GetMethod("Poll", BindingFlags.Static | BindingFlags.NonPublic);
             harmony.Patch(poll, null, null, new Harmony12.HarmonyMethod(typeof(PageKeys).GetMethod(nameof(PageKeys.UseSample))));
+            var requestRoute = product.Assembly.GetType("KingmakerFlight.Native.FlightAim", true)
+                .GetMethod("RequestRoute", BindingFlags.Static | BindingFlags.NonPublic);
+            harmony.Patch(requestRoute, null, null, new Harmony12.HarmonyMethod(typeof(RouteReplay).GetMethod(nameof(RouteReplay.Observe))));
             bool previouslyEnabled = product.DestinationControls;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreDestinationInput", () =>
             {
                 harmony.Unpatch(poll, Harmony12.HarmonyPatchType.Transpiler, harmony.Id);
+                harmony.Unpatch(requestRoute, Harmony12.HarmonyPatchType.Transpiler, harmony.Id);
+                RouteReplay.Callback = null;
                 AimInjector.Destination = null;
                 product.SetDestinationControls(previouslyEnabled);
             }));
@@ -175,6 +201,9 @@ namespace KingmakerFlight.RuntimeHarness
             sample.Ui = true;
             sample.Ground = null;
             yield return film.Record(2.5f);
+            for (int i = 0; i < 120 && (product.AimOrderMarker != null || a.View.MovementAgent.IsReallyMoving); i++)
+                yield return Seconds(0.1f);
+            move["markerEnd"] = product.AimLastOrderMarkerEnd;
             move["error"] = (GroundOf(a) - floor).To2D().magnitude;
             move["altitude"] = product.OwnedAltitude(a);
             move["orders"] = product.AimOrdersCommitted - commits;
@@ -233,10 +262,12 @@ namespace KingmakerFlight.RuntimeHarness
             int committed = product.AimOrdersCommitted, moves = MoveOrderCounter.Count;
             float budget = turn.GetRemainingTime() * a.CurrentSpeedMps;
             Vector3 previous = Node(home + dir * 4f);
+            RouteReplay.Callback = null;
             sample.Ground = previous;
             sample.X += 20f;
             yield return Seconds(0.6f);
             long old = product.DestinationGeneration;
+            Delegate previousAnswer = RouteReplay.Callback;
             edit["hoverGeneration"] = old;
             edit["hoverQuote"] = product.AimCostMetres;
             bool hovered = product.AimAllowed && product.AimSequenceName == "MoveOnly"
@@ -251,6 +282,14 @@ namespace KingmakerFlight.RuntimeHarness
             edit["wheelGeneration"] = next;
             sample.Ctrl = false;
             yield return Seconds(0.8f);
+            var discarded = product.Assembly.GetType("KingmakerFlight.Native.FlightAim", true)
+                .GetField("routeCallbacksDiscarded", BindingFlags.NonPublic | BindingFlags.Static);
+            int before = (int)discarded.GetValue(null);
+            float? approved = product.AimAllowed ? product.AimCostMetres : null;
+            previousAnswer?.DynamicInvoke(new Pathfinding.ForcedPath(new List<Vector3> { a.Position, previous }));
+            edit["discardedOldAnswer"] = (int)discarded.GetValue(null) == before + 1;
+            yield return Frames(2);
+            bool sameQuote = approved.HasValue && approved == product.AimCostMetres;
             edit["sequence"] = product.AimSequenceName;
             edit["quote"] = product.AimCostMetres;
             edit["target"] = product.AimTarget;
@@ -265,7 +304,8 @@ namespace KingmakerFlight.RuntimeHarness
             edit["orders"] = product.AimOrdersCommitted - committed;
             edit["moves"] = MoveOrderCounter.Count - moves;
             Check("destination first wheel: the moving detent replaces the near or 4 m hover with a newly approved 6 m route",
-                nearMoved && hovered && old > 0 && next > old && shown && (string)edit["sequence"] == "Diagonal"
+                nearMoved && hovered && old > 0 && next > old && shown && (bool)edit["discardedOldAnswer"]
+                && sameQuote && (string)edit["sequence"] == "Diagonal"
                 && Math.Abs(((float?)edit["hoverQuote"] ?? 0f) - 4f) < 0.05f && Math.Abs(((float?)edit["quote"] ?? 0f) - 7f) < 0.05f
                 && Math.Abs((float)edit["spent"] - 7f) < 0.05f && (int)edit["orders"] == 1 && (int)edit["moves"] == 1
                 && (float)edit["endpointError"] < 0.15f && ReachedStep(a, 1.5f), edit);

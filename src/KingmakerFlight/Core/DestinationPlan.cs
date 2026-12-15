@@ -6,6 +6,8 @@ namespace KingmakerFlight.Core
     public sealed class DestinationPlan
     {
         public const float RetargetPixels = 6f;
+
+        public static bool Available(bool aimReady, bool bindingsReady) => aimReady && bindingsReady;
         private bool sampled;
         private float pointerX, pointerY;
         public bool Explicit { get; private set; }
@@ -58,7 +60,9 @@ namespace KingmakerFlight.Core
                 pointerY = y;
                 sampled = true;
             }
-            return follow && !editing;
+            // Passive hover follows the current floor hit even on the first detent.
+            // Once explicit, edits only update the screen baseline and the height.
+            return follow;
         }
 
         public static bool WorldMove(bool floor, bool ui, bool shift, bool nativeStep) =>

@@ -599,7 +599,7 @@ namespace KingmakerFlight.Native
         private static string LabelText(AimState state)
         {
             string projection = AimPlan.ProjectionText(state.Quote);
-            return AimPlan.Label(state.Quote) + (projection == null ? "" : "\n" + projection);
+            return AimPlan.Label(state.Quote, state.Destination != null) + (projection == null ? "" : "\n" + projection);
         }
 
         /// <summary>The widest the endpoint label is drawn (pixels); longer text wraps within it and the screen.</summary>
@@ -635,7 +635,7 @@ namespace KingmakerFlight.Native
         private static object CurrentTurn() => Game.Instance?.TurnBasedCombatController?.CurrentTurn;
 
         /// <summary>Per frame (mouse mode only): later legs, then starts, updates, commits or discards the aim.</summary>
-        internal static void Poll()
+        internal static void Poll(bool pageHandled)
         {
             issued.RemoveAll(m => m == null || m.IsFinished);
             RefreshOwnCommands();
@@ -644,6 +644,7 @@ namespace KingmakerFlight.Native
             AimInput input = Read();
             bool ordinary = FlightInput.InOrdinaryPlay();
             bool destination = DestinationMode;
+            if (pageHandled) input.PageSteps = 0;
             ReadOwnedEdges(ref input);
             if (destination && !PrepareDestination(ref input)) return;
             bool modifierDown = !destination && input.ModifierHeld && !lastModifier;
@@ -802,7 +803,7 @@ namespace KingmakerFlight.Native
                 AimState clicked = aim;
                 aim.Route = aim.ShownRoute;
                 FollowFlyer(aim);
-                Commit();
+                Commit(input.Pointer);
                 if (ReferenceEquals(aim, clicked))
                 {
                     // Refused with the preview kept (a cost that rose, movement that no longer covers it). From here on
@@ -867,7 +868,7 @@ namespace KingmakerFlight.Native
                 // decided at once, without asking for the route again.
                 if (aim.VerticalOnly || !aim.Quote.Allowed || aim.Route == null || aim.Approval?.ShownRefusal != null || routeOnScreen == null)
                 {
-                    Commit();
+                    Commit(input.Pointer);
                     return;
                 }
 
@@ -1646,7 +1647,7 @@ namespace KingmakerFlight.Native
         /// <summary>Two-point segments ordered since load (turn-based routes are walked in them).</summary>
         public static int SegmentsIssued { get; private set; }
 
-        private static void Commit()
+        private static void Commit(Vector2 pointer)
         {
             AimState state = aim;
             UnitEntityData unit = state.Unit;
@@ -1764,6 +1765,12 @@ namespace KingmakerFlight.Native
             }
 
             OrdersCommitted++;
+            if (state.Destination != null)
+            {
+                // Keep the confirmation alone until the player actually aims again.
+                waitForIntent = true;
+                recoveryPointer = pointer;
+            }
             // The click was Flight's and was acted on: the press of Ctrl it was made with, if it has been down ever since,
             // is Flight's until it is released. A click confirmed after Ctrl came up holds nothing, and neither does a
             // Ctrl pressed anew while the route was checked (that press was never admitted as a gesture).

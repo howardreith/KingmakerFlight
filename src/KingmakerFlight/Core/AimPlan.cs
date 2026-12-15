@@ -920,10 +920,14 @@ namespace KingmakerFlight.Core
 
         private static string PluralKey(string key) => key == "sharp turn" ? "sharp turns" : key == "reversal" ? "reversals" : key == "steep climb" ? "steep climbs" : key;
 
-        public static string Label(AimQuote quote)
+        public static string Label(AimQuote quote, bool destination = false)
         {
             string height = quote.ToHeight.ToString("0.0") + " m";
-            if (quote.Unsettled) return height + " · " + (quote.Refusal == NothingToDo ? CurrentHeightHint : quote.Refusal);
+            if (quote.Unsettled)
+            {
+                string hint = destination ? "current height · PageUp / PageDown or Ctrl + wheel to adjust" : CurrentHeightHint;
+                return height + " · " + (quote.Refusal == NothingToDo ? hint : quote.Refusal);
+            }
             if (!quote.Allowed) return height + " · refused: " + quote.Refusal;
             if (quote.Mode == CombatMode.OutOfCombat) return height + " · free out of combat";
             if (!quote.Charged) return height + " · no movement cost";

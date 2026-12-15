@@ -10,7 +10,8 @@ namespace KingmakerFlight.Native
 {
     internal static partial class FlightAim
     {
-        internal static bool DestinationMode => Main.Settings.DestinationControls && DestinationBindings.Ready;
+        internal static bool DestinationReady => DestinationPlan.Available(Ready, DestinationBindings.Ready);
+        internal static bool DestinationMode => Main.Settings.DestinationControls && DestinationReady;
         internal static bool DestinationExplicit => aim?.Destination?.Explicit == true;
         private static long nextDestinationGeneration;
         private static bool needNeutral;
@@ -31,7 +32,7 @@ namespace KingmakerFlight.Native
         }
 
         private static bool DestinationContext(AimInput input) =>
-            DestinationMode && Ready && FlightApi.Active && input.Focused && !GamepadMode() && PointerModeDefault()
+            DestinationMode && FlightApi.Active && input.Focused && !GamepadMode() && PointerModeDefault()
             && FlightInput.InOrdinaryPlay() && !FlightInput.TextFieldFocused() && !ModManagerWindowOpen();
 
         private static bool MatchesDestination(UnitEntityData unit) =>

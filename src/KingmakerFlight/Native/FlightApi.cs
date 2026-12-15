@@ -1430,7 +1430,8 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Flight travel accounting failed: " + exception.Message); }
                 try { FlightPilot.Tick(); }
                 catch (Exception exception) { Main.Log("Pilot landing failed: " + exception.Message); }
-                try { FlightInput.Poll(); }
+                bool pageHandled = true;
+                try { pageHandled = FlightInput.Poll(); }
                 catch (Exception exception) { Main.Log("Flight controls failed: " + exception); }
                 try { FlightPanel.Refresh(); }
                 catch (Exception exception) { FlightPanel.Fail(exception); }
@@ -1438,7 +1439,7 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Gamepad flight controls failed: " + exception.Message); }
                 try { WingsActionBar.Tick(); }
                 catch (Exception exception) { Main.Log("Wings action failed: " + exception.Message); }
-                try { FlightAim.Poll(); }
+                try { FlightAim.Poll(pageHandled); }
                 catch (Exception exception) { Main.Log("Flight aim failed: " + exception.Message); FlightAim.Clear(null); }
             }
 

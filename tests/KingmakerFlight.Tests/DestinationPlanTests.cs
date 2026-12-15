@@ -4,6 +4,33 @@ namespace KingmakerFlight.Tests
 {
     public static class DestinationPlanTests
     {
+        public static void TheFirstDetentFollowsTheCurrentHitAndLaterEditsPreserveIt()
+        {
+            var plan = new DestinationPlan(0.5f);
+            Assert.True(plan.TrackPointer(true, 100f, 100f, false), "hover A");
+            Assert.True(plan.TrackPointer(true, 120f, 100f, true), "pin B in the first edit sample");
+            plan.EditHeight(0.5f, 1, FlightDefaults.Limits);
+            Assert.True(!plan.TrackPointer(true, 120f, 100f, false), "Ctrl release keeps B");
+            Assert.True(!plan.TrackPointer(true, 140f, 100f, true), "further wheel input only edits height");
+            Assert.True(!plan.TrackPointer(true, 146f, 100f, false), "six pixels of jitter");
+            Assert.True(plan.TrackPointer(true, 147f, 100f, false), "deliberate retarget");
+        }
+
+        public static void DestinationControlsRequireBothHookSets()
+        {
+            Assert.True(!DestinationPlan.Available(false, true), "missing aim hooks leave altitude keys with the original reader");
+            Assert.True(!DestinationPlan.Available(true, false), "missing bindings leave altitude keys with the original reader");
+            Assert.True(DestinationPlan.Available(true, true), "both dependencies available");
+        }
+
+        public static void NeutralHeightHintsNameOnlyTheActiveControls()
+        {
+            var here = AimPlan.Quote(0.5f, 0.5f, 0f, null, CombatMode.OutOfCombat, false, 0f);
+            Assert.True(AimPlan.Label(here).Contains(AimPlan.CurrentHeightHint), "legacy drag hint");
+            string hint = AimPlan.Label(here, true);
+            Assert.True(hint.Contains("PageUp") && hint.Contains("Ctrl + wheel") && !hint.Contains("mouse up"), "destination height edits");
+        }
+
         public static void APageKeyOverTheToolbarStartsAtTheFlyerAndEnterNeedsTheShownPlan()
         {
             var plan = new DestinationPlan(0.5f);
