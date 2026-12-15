@@ -66,6 +66,30 @@ namespace KingmakerFlight.Tests
             Assert.True(!DestinationPlan.WorldMove(true, false, false, true), "step mode without Shift");
         }
 
+        public static void PlainWheelAndUIWheelKeepTheirOriginalOwner()
+        {
+            Assert.True(DestinationPlan.HeightWheel(true, -1, true, false, false), "Ctrl wheel on a ground destination");
+            Assert.True(!DestinationPlan.HeightWheel(false, 1, true, false, false), "plain wheel zoom");
+            Assert.True(!DestinationPlan.HeightWheel(true, 1, true, true, false), "toolbar scrolling");
+            Assert.True(!DestinationPlan.HeightWheel(true, 1, false, false, false), "non-movement target");
+            Assert.True(!DestinationPlan.HeightWheel(true, 1, true, false, true), "Shift retains its native meaning");
+        }
+
+        public static void ADestinationClickRequiresTheQuoteDisplayedBeforeIt()
+        {
+            var original = AimPlan.Quote(1f, 2f, 8f, null, CombatMode.TurnBased, true, 14f);
+            var cheaper = AimPlan.Quote(1f, 2f, 7f, null, CombatMode.TurnBased, true, 14f);
+            var approval = AimApproval.Of(original);
+            Assert.True(approval.Refusal(cheaper, 1f, false) == null, "legacy approval still accepts a lower cost");
+            Assert.True(approval.Refusal(cheaper, 1f, false, true) != null, "explicit destination needs the changed quote shown");
+            Assert.True(approval.Refusal(original, 1f, false, true) == null, "the displayed plan still commits");
+            original.ProjectedSustain = SustainKind.Hover;
+            original.ProjectedChance = 50f;
+            approval = AimApproval.Of(original);
+            original.ProjectedChance = 65f;
+            Assert.True(approval.Refusal(original, 1f, false, true) != null, "a materially changed displayed end-turn risk needs fresh confirmation");
+        }
+
         public static void DestinationEditsStayWithinTheExistingFlightLimits()
         {
             var plan = new DestinationPlan(0.5f);

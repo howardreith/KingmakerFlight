@@ -41,6 +41,8 @@ namespace KingmakerFlight.Native
             if (method == null) throw new MissingMethodException(type.Name, name);
             installed.Add(method);
             harmony.Patch(method, new HarmonyMethod(typeof(DestinationBindings).GetMethod(prefix, BindingFlags.NonPublic | BindingFlags.Static)), null, null);
+            if (harmony.GetPatchInfo(method)?.Prefixes.Any(p => p.owner == harmony.Id) != true)
+                throw new InvalidOperationException("Input hook missing at " + type.Name + "." + name);
         }
 
         internal static bool Remove()

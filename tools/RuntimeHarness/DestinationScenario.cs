@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using Kingmaker;
+using Kingmaker.Controllers.Clicks;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Utility;
 using Newtonsoft.Json.Linq;
@@ -21,11 +23,12 @@ namespace KingmakerFlight.RuntimeHarness
             public bool Ctrl, Shift, Ui, Focused = true, Mouse, Enter, Escape, MouseHeld, EnterHeld, EscapeHeld;
             public int Wheel, Page;
             public bool MouseWasCaptured;
+            public int ClicksSent;
             public void Send(ProductAccess product)
             {
                 product.DestinationInject(X, Y, Ground.HasValue ? new[] { Ground.Value.x, Ground.Value.y, Ground.Value.z } : null,
                     Wheel, Page, Ctrl, Shift, Ui, Focused, Mouse, Mouse || MouseHeld, Enter, Enter || EnterHeld, Escape, Escape || EscapeHeld);
-                if (Mouse) MouseWasCaptured = product.AimCapturing;
+                if (Mouse) { ClicksSent++; MouseWasCaptured = product.AimCapturing; }
                 Wheel = Page = 0;
                 Mouse = Enter = Escape = false;
             }
@@ -119,7 +122,7 @@ namespace KingmakerFlight.RuntimeHarness
             stable &= SameDestination(pinned, product.AimGround);
             sample.X += 12f; yield return Seconds(0.8f);
             var combined = new JObject { ["target"] = product.AimTarget, ["quote"] = product.AimCostMetres, ["sequence"] = product.AimSequenceName,
-                ["latchedAcrossCameraJitterAndUi"] = stable, ["available"] = budget, ["previewSpend"] = budget - available() };
+                ["latchedAcrossInjectedGroundChangeJitterAndUi"] = stable, ["available"] = budget, ["previewSpend"] = budget - available() };
             bool display = product.AimAllowed && product.DestinationExplicit && !SameDestination(pinned, product.AimGround);
             yield return film.Record(0.5f);
             int settlements = product.Settlements; moves = MoveOrderCounter.Count;
@@ -161,6 +164,7 @@ namespace KingmakerFlight.RuntimeHarness
                 && (int)ownership["rolls"] == 0 && Math.Abs(available() - 12f) < 0.002f, ownership);
             sample.Ui = false; sample.Ground = floor; sample.X += 20f;
             yield return Frames(4);
+            int clicks = sample.ClicksSent;
             sample.Shift = true; sample.Mouse = true; yield return Frames(3);
             bool stepPassed = !sample.MouseWasCaptured;
             sample.Shift = false; sample.Ui = true; sample.Mouse = true; yield return Frames(3);
@@ -168,8 +172,45 @@ namespace KingmakerFlight.RuntimeHarness
             sample.Ui = false; sample.Ground = null; sample.Mouse = true; yield return Frames(3);
             bool otherPassed = !sample.MouseWasCaptured;
             Check("destination other input: Flight left Shift, UI and non-movement hits unclaimed",
-                stepPassed && uiPassed && otherPassed && product.AimOrdersCommitted == committed,
+                stepPassed && uiPassed && otherPassed && sample.ClicksSent - clicks == 3 && product.AimOrdersCommitted == committed,
                 new JObject { ["shiftPassed"] = stepPassed, ["uiPassed"] = uiPassed, ["otherHitPassed"] = otherPassed });
+            bool delayInstalled = InstallRouteAnswerDelay();
+            var cancellations = new JArray();
+            foreach (string transition in new[] { "Escape", "selection", "inventory", "ability targeting" })
+            {
+                var receipt = new JObject { ["transition"] = transition };
+                cancellations.Add(receipt);
+                Select(a);
+                sample.Ui = false; sample.Ground = floor; sample.X += 25f;
+                yield return Seconds(0.8f);
+                long generation = product.DestinationGeneration;
+                bool allowed = product.AimAllowed;
+                int ordersBefore = product.AimOrdersCommitted, movesBefore = MoveOrderCounter.Count;
+                int answers = RouteAnswer.Calls;
+                RouteAnswer.Withheld = true;
+                sample.Mouse = true;
+                for (int i = 0; i < 30 && !(product.AimCommitPending && RouteAnswer.Calls > answers); i++) yield return null;
+                bool waiting = product.AimCommitPending && product.DestinationGeneration == generation && RouteAnswer.Calls > answers;
+                if (transition == "Escape") sample.Escape = true;
+                else if (transition == "selection") Select(b);
+                else if (transition == "inventory") yield return OpenInventory(receipt, "opened");
+                else Game.Instance.ClickEventsController.SetPointerMode(PointerMode.Ability);
+                yield return Frames(5);
+                receipt["cleared"] = !product.AimCommitPending && product.DestinationGeneration != generation;
+                RouteAnswer.Withheld = false;
+                if (transition == "selection") Select(a);
+                if (transition == "inventory") yield return CloseInventory(receipt, "closed");
+                if (transition == "ability targeting") Game.Instance.ClickEventsController.ClearPointerMode();
+                yield return Frames(10);
+                receipt["wasAllowed"] = allowed; receipt["observedDelayedRequest"] = waiting;
+                receipt["generation"] = generation; receipt["afterGeneration"] = product.DestinationGeneration;
+                receipt["commits"] = product.AimOrdersCommitted - ordersBefore; receipt["moves"] = MoveOrderCounter.Count - movesBefore;
+                receipt["passed"] = delayInstalled && generation > 0 && waiting && allowed && (bool)receipt["cleared"]
+                    && product.DestinationGeneration != generation && (int)receipt["commits"] == 0 && (int)receipt["moves"] == 0
+                    && (transition != "inventory" || (string)receipt["openedMode"] == "FullScreenUi");
+            }
+            Check("destination delayed routes: Escape, selection, inventory and ability targeting retired each waiting generation",
+                cancellations.Count == 4 && System.Linq.Enumerable.All(cancellations, row => (bool)row["passed"]), cancellations);
             record["injectedReads"] = product.AimInjectedFrames - injected; record["gameReads"] = product.AimGameFrames - game;
             Check("destination input tier: delivered at the product input boundary on each frame", (int)record["injectedReads"] > 50 && (int)record["gameReads"] == 0, record);
         }

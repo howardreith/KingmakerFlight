@@ -413,7 +413,10 @@ namespace KingmakerFlight.Core
         /// </list>
         /// A cost that fell is still the approved order.
         /// </summary>
-        public string Refusal(AimQuote now, float? heightNow, bool heightInstructedSince)
+        public string Refusal(AimQuote now, float? heightNow, bool heightInstructedSince) =>
+            Refusal(now, heightNow, heightInstructedSince, false);
+
+        public string Refusal(AimQuote now, float? heightNow, bool heightInstructedSince, bool matchDisplayedQuote)
         {
             if (heightInstructedSince) return HeightInstructed;
             if (!heightNow.HasValue || Math.Abs(heightNow.Value - FromHeight) > 0.001f) return HeightChanged;
@@ -444,6 +447,15 @@ namespace KingmakerFlight.Core
                 if (added != null) return "a failure would now also block " + added + "s for the rest of this turn, which was not shown: check it again";
             }
 
+            if (matchDisplayedQuote)
+            {
+                AimApproval current = Of(now);
+                if (Charged != current.Charged || Math.Abs(CostMetres - current.CostMetres) > CostRounding
+                    || CheckDc != current.CheckDc || CheckModifier != current.CheckModifier || ShownSustain != current.ShownSustain
+                    || ShownSustainChance != current.ShownSustainChance
+                    || !new HashSet<string>(CheckKeys ?? new string[0]).SetEquals(current.CheckKeys ?? new string[0]))
+                    return OrderChanged;
+            }
             return null;
         }
     }

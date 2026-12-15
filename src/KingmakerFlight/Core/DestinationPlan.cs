@@ -64,6 +64,9 @@ namespace KingmakerFlight.Core
         public static bool WorldMove(bool floor, bool ui, bool shift, bool nativeStep) =>
             floor && !ui && !shift && !nativeStep;
 
+        public static bool HeightWheel(bool ctrl, int steps, bool floor, bool ui, bool shift) =>
+            ctrl && steps != 0 && floor && !ui && !shift;
+
         public bool OwnsCancel(bool pending) => Explicit || pending;
         public bool AcceptsEnter(bool shownAllowed, bool editedThisPoll) => Explicit && shownAllowed && !editedThisPoll;
     }

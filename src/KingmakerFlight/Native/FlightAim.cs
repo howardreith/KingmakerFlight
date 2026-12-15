@@ -283,7 +283,7 @@ namespace KingmakerFlight.Native
             bool explicitPreview = waiting?.Destination?.Explicit == true && !waiting.CommitRequested && IsOwnList(waiting.Unit, commands);
             if (!click && !explicitPreview && legs.Count == 0 && !confirmed) return;
             if (command != null && issued.Any(m => ReferenceEquals(m, command))) return;
-            if (explicitPreview) RecoverDestination(Peek().Pointer);
+            if (explicitPreview) RecoverDestination(Peek());
             // The confirmation of that character's order ends with it, here and not a frame later, also when the order
             // was a height change already complete (nothing else of it is left to end).
             if (confirmed) ClearOrderMarker(AimPreview.MarkerStopped(what));
@@ -493,6 +493,7 @@ namespace KingmakerFlight.Native
         internal sealed class AimState
         {
             public DestinationPlan Destination;
+            public long DestinationGeneration;
             public Vector3 DestinationPoint;
             public UnitEntityData Unit;
             public Vector3 Ground;
@@ -942,6 +943,7 @@ namespace KingmakerFlight.Native
                 GroundNode = ownColumn ? null : nearest.node,
                 DestinationPoint = ground,
                 Destination = destination,
+                DestinationGeneration = destination == null ? 0 : ++nextDestinationGeneration,
                 StartHeight = height,
                 LastPointerY = pointerY,
                 Target = height,
@@ -976,6 +978,9 @@ namespace KingmakerFlight.Native
             state.RequestedFrame = Time.frameCount;
             if (state.Destination != null && (legs.ContainsKey(state.Unit.UniqueId) || !state.Unit.Commands.Empty))
             {
+                state.RouteRequest++;
+                state.Pending = null;
+                state.Waiting = false;
                 state.RouteProblem = AimRoute.AgentBusy;
                 return;
             }
@@ -1652,7 +1657,7 @@ namespace KingmakerFlight.Native
             state.Quote = quote;
             // The order as it would be made now must be the one the click approved: from the same height with no height
             // command since, the same legs, and no dearer than the label said (AimApproval).
-            string changed = quote.Allowed && state.Approval.HasValue ? state.Approval.Value.Refusal(quote, from, state.HeightInstructed) : null;
+            string changed = quote.Allowed && state.Approval.HasValue ? state.Approval.Value.Refusal(quote, from, state.HeightInstructed, state.Destination != null) : null;
             state.Approval = null; // one click, one decision: whatever follows needs a new click
             if (changed != null && AimApproval.Cancels(changed))
             {

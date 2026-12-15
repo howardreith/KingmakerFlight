@@ -76,20 +76,11 @@ namespace KingmakerFlight.RuntimeHarness
                 if (seen != null) turn = seen;
             }
 
-            MethodInfo accept = product.ApiType.Assembly.GetType("KingmakerFlight.Native.FlightAim")?.GetMethod("Accept", BindingFlags.Static | BindingFlags.NonPublic);
-            setup["routeAnswerEntryFound"] = accept != null;
-            if (accept != null)
-            {
-                harmony.Patch(accept, new Harmony12.HarmonyMethod(typeof(RouteAnswer).GetMethod("Before", BindingFlags.Static | BindingFlags.NonPublic)), null);
-                scenarioCleanups.Add(new KeyValuePair<string, Action>("removeRouteAnswerDelay", () =>
-                {
-                    RouteAnswer.Withheld = false;
-                    harmony.Unpatch(accept, Harmony12.HarmonyPatchType.Prefix, harmony.Id);
-                }));
-            }
+            bool delayInstalled = InstallRouteAnswerDelay();
+            setup["routeAnswerEntryFound"] = delayInstalled;
 
-            Check(setupName, TurnBasedReady() && turn?.Unit == a && ReachedStep(a, 3f) && product.AimReady && accept != null, setup);
-            if (turn?.Unit != a || accept == null) yield break;
+            Check(setupName, TurnBasedReady() && turn?.Unit == a && ReachedStep(a, 3f) && product.AimReady && delayInstalled, setup);
+            if (turn?.Unit != a || !delayInstalled) yield break;
             Select(a);
             yield return Seconds(1f);
 
@@ -1252,6 +1243,22 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         /// <summary>Test only: withholds the product's acceptance of a finished route search while the scenario says so.</summary>
+        private bool InstallRouteAnswerDelay()
+        {
+            MethodInfo accept = product.ApiType.Assembly.GetType("KingmakerFlight.Native.FlightAim")?.GetMethod("Accept", BindingFlags.Static | BindingFlags.NonPublic);
+            if (accept != null)
+            {
+                harmony.Patch(accept, new Harmony12.HarmonyMethod(typeof(RouteAnswer).GetMethod("Before", BindingFlags.Static | BindingFlags.NonPublic)), null);
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("removeRouteAnswerDelay", () =>
+                {
+                    RouteAnswer.Withheld = false;
+                    harmony.Unpatch(accept, Harmony12.HarmonyPatchType.Prefix, harmony.Id);
+                }));
+            }
+
+            return accept != null;
+        }
+
         private static class RouteAnswer
         {
             public static bool Withheld;

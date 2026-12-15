@@ -316,6 +316,8 @@ namespace KingmakerFlight.Native
 
         public static bool DestinationExplicit => FlightAim.DestinationExplicit;
 
+        public static long DestinationGeneration => FlightAim.Current?.DestinationGeneration ?? 0;
+
         public static int AimInjectedFrames => FlightAim.InjectedFrames;
 
         public static int AimGameFrames => FlightAim.GameFrames;

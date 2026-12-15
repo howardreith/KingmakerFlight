@@ -12,6 +12,7 @@ namespace KingmakerFlight.Native
     {
         internal static bool DestinationMode => Main.Settings.DestinationControls && DestinationBindings.Ready;
         internal static bool DestinationExplicit => aim?.Destination?.Explicit == true;
+        private static long nextDestinationGeneration;
         private static bool needNeutral;
         private static bool waitForIntent;
         private static Vector2 recoveryPointer;
@@ -48,7 +49,7 @@ namespace KingmakerFlight.Native
             input.OtherClick = Input.GetMouseButtonDown(1);
             input.WheelSteps = Mathf.RoundToInt(Input.mouseScrollDelta.y);
             input.Ground = null;
-            if (!input.OverUi && DestinationContext(input) && DestinationFlyer() != null)
+            if (!input.OverUi && DestinationContext(input) && DestinationFlyer() != null && Game.Instance?.ClickEventsController != null && Game.GetCamera() != null)
             {
                 Game.Instance.ClickEventsController.SelectClickObject(input.Pointer, out var hit, out var at, out var handler);
                 if (handler is ClickGroundHandler) input.Ground = at;
@@ -63,34 +64,37 @@ namespace KingmakerFlight.Native
             if (!held) owned = false;
         }
 
+        private static bool HasInjectedFrame => injected.HasValue || Time.frameCount - lastInjectedFrame <= 1;
+
         internal static bool OwnsDestinationKey(KeyCode key)
         {
             if (key != KeyCode.Escape && key != KeyCode.Return && key != KeyCode.KeypadEnter) return false;
             bool escape = key == KeyCode.Escape;
             if (escape ? escapeOwned || escapeOwnedFrame == Time.frameCount : enterOwned || enterOwnedFrame == Time.frameCount) return true;
-            if (!DestinationMode) return false;
+            if (!DestinationMode || (!HasInjectedFrame && !Input.GetKeyDown(key))) return false;
             AimInput input = Peek();
             if (!(escape ? input.CancelPressed : input.EnterDown) || !DestinationContext(input) || needNeutral
                 || !MatchesDestination(DestinationFlyer())) return false;
             return escape ? aim.Destination.OwnsCancel(aim.CommitRequested) : aim.Destination.Explicit;
         }
 
-        internal static bool OwnsDestinationSubmit() => OwnsDestinationKey(KeyCode.Return) || OwnsDestinationKey(KeyCode.Escape);
+        internal static bool OwnsDestinationSubmit() => OwnsDestinationKey(KeyCode.Return) || OwnsDestinationKey(KeyCode.KeypadEnter) || OwnsDestinationKey(KeyCode.Escape);
 
         internal static bool OwnsDestinationWheel()
         {
-            if (!DestinationMode) return false;
+            if (!DestinationMode || (!HasInjectedFrame && Input.mouseScrollDelta.y == 0f)) return false;
             var input = Peek();
-            return input.ModifierHeld && !input.Shift && !needNeutral && input.WheelSteps != 0 && input.Ground.HasValue
-                && !input.OverUi && DestinationContext(input) && DestinationFlyer() != null;
+            return !needNeutral && DestinationPlan.HeightWheel(input.ModifierHeld, input.WheelSteps, input.Ground.HasValue, input.OverUi, input.Shift)
+                && DestinationContext(input) && DestinationFlyer() != null;
         }
 
         private static bool DestinationCapturesMouse()
         {
             if (mouseOwned || mouseOwnedFrame == Time.frameCount) return true;
+            if (!HasInjectedFrame && !Input.GetMouseButtonDown(0)) return false;
             AimInput input = Peek();
             return input.ConfirmPressed && DestinationPlan.WorldMove(input.Ground.HasValue, input.OverUi, input.Shift, NativeStepSelected())
-                && !needNeutral && DestinationContext(input) && DestinationFlyer() != null;
+                && DestinationContext(input) && DestinationFlyer() != null;
         }
 
         private static bool NativeStepSelected() => Game.Instance?.TurnBasedCombatController?.CurrentTurn?.EnabledFiveFootStep == true;
@@ -111,11 +115,14 @@ namespace KingmakerFlight.Native
             mouseOwnedFrame = enterOwnedFrame = escapeOwnedFrame = -1;
         }
 
-        private static void RecoverDestination(Vector2 pointer)
+        private static bool GestureHeld(AimInput input) =>
+            input.ModifierHeld || input.ConfirmHeld || input.EnterHeld || input.EscapeHeld || input.PageHeld;
+
+        private static void RecoverDestination(AimInput input)
         {
-            needNeutral = true;
+            needNeutral = GestureHeld(input);
             waitForIntent = true;
-            recoveryPointer = pointer;
+            recoveryPointer = input.Pointer;
             Clear(null);
         }
 
@@ -129,14 +136,17 @@ namespace KingmakerFlight.Native
             if (repeatMouse) input.ConfirmPressed = false;
             if (repeatEnter) input.EnterDown = false;
             UnitEntityData flyer = DestinationContext(input) ? DestinationFlyer() : null;
+            bool movementClick = flyer != null && input.ConfirmPressed
+                && DestinationPlan.WorldMove(input.Ground.HasValue, input.OverUi, input.Shift, NativeStepSelected());
+            if (movementClick) { mouseOwned = true; mouseOwnedFrame = Time.frameCount; }
             if (flyer == null || (aim != null && !MatchesDestination(flyer)))
             {
-                RecoverDestination(input.Pointer);
+                RecoverDestination(input);
                 return false;
             }
             if (needNeutral)
             {
-                if (input.ModifierHeld || input.ConfirmHeld || input.EnterHeld || input.EscapeHeld || input.PageHeld) return false;
+                if (GestureHeld(input)) return false;
                 needNeutral = false;
             }
             if (waitForIntent)
@@ -156,17 +166,17 @@ namespace KingmakerFlight.Native
             {
                 escapeOwned = true;
                 escapeOwnedFrame = Time.frameCount;
-                RecoverDestination(input.Pointer);
+                RecoverDestination(input);
                 return false;
             }
             if (input.CancelPressed) { Clear(null); return false; }
-            if (input.ConfirmPressed && world) { mouseOwned = true; mouseOwnedFrame = Time.frameCount; }
             if (input.EnterDown && aim?.Destination?.Explicit == true) { enterOwned = true; enterOwnedFrame = Time.frameCount; }
             if (aim?.CommitRequested == true) return true;
 
             float height = FlightApi.OwnedAltitude(flyer).Value;
             DestinationPlan plan = aim?.Destination ?? new DestinationPlan(height, FlightApi.FlightSerialOf(flyer), FlightApi.SourcedFlightOf(flyer), CurrentTurn());
-            int steps = input.PageSteps != 0 ? input.PageSteps : input.ModifierHeld && world ? input.WheelSteps : 0;
+            bool wheel = DestinationPlan.HeightWheel(input.ModifierHeld, input.WheelSteps, input.Ground.HasValue, input.OverUi, input.Shift);
+            int steps = input.PageSteps != 0 ? input.PageSteps : wheel ? input.WheelSteps : 0;
             bool startHere = plan.StartOverFlyer(input.PageSteps != 0);
             bool edit = steps != 0;
             bool track = plan.TrackPointer(world, input.Pointer.x, input.Pointer.y, edit);

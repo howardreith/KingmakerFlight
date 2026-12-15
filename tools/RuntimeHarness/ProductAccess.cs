@@ -393,6 +393,7 @@ namespace KingmakerFlight.RuntimeHarness
             Call("AimInject", modifier, x, y, confirmPressed, confirmHeld, cancel, overUi, ground);
 
         public bool DestinationControls => (bool)api.GetProperty("DestinationControlsEnabled").GetValue(null, null);
+        public long DestinationGeneration => (long)api.GetProperty("DestinationGeneration").GetValue(null, null);
         public bool DestinationExplicit => (bool)api.GetProperty("DestinationExplicit").GetValue(null, null);
         public void SetDestinationControls(bool enabled) => Call("SetDestinationControls", enabled);
         public void DestinationInject(float x, float y, float[] ground, int wheel, int pages, bool ctrl, bool shift, bool ui, bool focused,

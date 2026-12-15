@@ -7,6 +7,14 @@ height while it moves along its ordinary ground route, change height and land. W
 mutagen's lifetime and a Fly spell are not qualified. In turn-based combat every height change costs movement. A flying
 humanoid holds a hover stance (see `HOVER-POSE.md`).
 
+## Experimental mouse and keyboard destinations
+
+Enable **Experimental destination controls (mouse and keyboard)** in the mod manager to try this scheme with one selected airborne party flyer. The option defaults to off. With it off, Ctrl + drag and the altitude keys below keep their usual behavior.
+
+Hover empty ground to preview level flight. Click a green destination to fly. Ctrl + wheel edits its altitude in one-metre steps. Let go of Ctrl to keep the preview, or move the pointer more than six pixels over the world to retarget at that altitude. PageUp or PageDown starts a straight-up or straight-down preview at the flyer when there is no explicit plan. This works over the action bar. Enter confirms an explicit plan and Escape cancels it. A pending click can also be canceled with Escape. Inspect the height, price and any Fly check in the preview before confirming.
+
+Grounded PageUp still takes off. Use End or the Wings icon to land. Shift steps, plain wheel zoom, tactical pause and gamepad controls keep their existing bindings. [Design and physical playtest](DESIGN-S09-DESTINATION-CONTROLS.md)
+
 ## The Wings icon
 
 The quickest way to fly is the character's own **Wings** ability on the action bar. The game places it there when the
