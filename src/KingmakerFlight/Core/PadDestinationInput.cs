@@ -7,6 +7,9 @@ namespace KingmakerFlight.Core
         public const float DeadZone = 0.22f;
         private bool armed;
         private bool moving;
+        private bool cancelled;
+        public bool Closing { get; private set; }
+        public bool CanLand => armed && !Closing && !cancelled;
         public bool BeginsAim { get; private set; }
         public bool Retarget { get; private set; }
         public int HeightSteps { get; private set; }
@@ -14,7 +17,7 @@ namespace KingmakerFlight.Core
 
         public void Reset()
         {
-            armed = moving = BeginsAim = Retarget = Confirm = false;
+            armed = cancelled = Closing = moving = BeginsAim = Retarget = Confirm = false;
             HeightSteps = 0;
         }
 
@@ -29,6 +32,13 @@ namespace KingmakerFlight.Core
                 return false;
             }
 
+            // Cancel retires the plan, not the input context. A fresh Back is still
+            // owned even if the same stick gesture has not reached neutral yet.
+            if (cancelled || Closing)
+            {
+                if (!stick && !held) cancelled = false;
+                return true;
+            }
             if (waiting) { moving = false; return true; }
             BeginsAim = stick && !moving;
             Retarget = moving = stick;
@@ -37,12 +47,36 @@ namespace KingmakerFlight.Core
             return true;
         }
 
-        public static string Hint(PadStyle style, bool plan, bool waiting)
+        // Keep the layer until the stick is neutral. Releasing it while deflected
+        // would immediately feed the game's ordinary exploration walk.
+        public bool Back(bool pressed, bool plan, float magnitude)
         {
+            if (Closing) return magnitude <= DeadZone;
+            if (!pressed || !armed) return false;
+            moving = false;
+            if (plan)
+            {
+                cancelled = true;
+                return false;
+            }
+
+            Closing = magnitude > DeadZone;
+            return !Closing;
+        }
+
+        public static bool SameLanding(FlightQuote shown, FlightQuote current) =>
+            shown.Allowed && current.Allowed && shown.From.HasValue && shown.From == current.From
+            && !shown.To.HasValue && !current.To.HasValue && shown.Mode == current.Mode
+            && shown.Charged == current.Charged && shown.CostSeconds == current.CostSeconds
+            && shown.SpeedMetresPerSecond == current.SpeedMetresPerSecond;
+
+        public static string Hint(PadStyle style, bool plan, bool waiting, bool actionable = false, bool closing = false)
+        {
+            if (closing) return "Closing Flight · release the left stick";
             string ok = GamepadHints.Name(style, PadButton.Confirm, "");
             string back = GamepadHints.Name(style, PadButton.Decline, "");
             string land = GamepadHints.Name(style, PadButton.Land, "");
-            return (waiting ? "Checking route" : plan ? ok + " fly" : "Left stick to aim")
+            return (waiting ? "Checking route" : !plan ? "Left stick to aim" : actionable ? ok + " fly" : "Choose a valid destination")
                 + "   " + back + (plan ? " cancel" : " close") + "   " + land + " land";
         }
     }

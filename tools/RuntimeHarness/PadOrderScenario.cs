@@ -170,6 +170,16 @@ namespace KingmakerFlight.RuntimeHarness
         {
             int commits = product.AimOrdersCommitted, moves = PadMoves.Count;
             bool installed = InstallRouteAnswerDelay();
+            RouteAnswer.Withheld = true;
+            PadAxes.Left = Vector2.right * 0.7f;
+            yield return Frames(12);
+            PadAxes.Left = Vector2.zero;
+            yield return Frames(2);
+            string hint = PadLines();
+            bool neutral = product.AimDrawnState == "neutral" && !product.AimAllowed && hint.Contains("B cancel") && !hint.Contains("A fly");
+            RouteAnswer.Withheld = false;
+            yield return VirtualPad.Press(PadBack);
+            yield return Frames(5);
             yield return AimWithStick(a, 2.5f);
             bool first = product.AimAllowed;
             long generation = product.DestinationGeneration;
@@ -196,9 +206,9 @@ namespace KingmakerFlight.RuntimeHarness
             finally { RouteAnswer.Withheld = false; }
             yield return Frames(5);
             Check("pad pending: retarget plus confirm is preview only and B cancels an actual route wait",
-                installed && first && changed && level && waiting && !product.AimActive && product.GamepadModeOpen
+                installed && neutral && first && changed && level && waiting && !product.AimActive && product.GamepadModeOpen
                 && commits == product.AimOrdersCommitted && moves == PadMoves.Count && ReachedStep(a, 0.5f),
-                new JObject { ["first"] = first, ["changed"] = changed, ["level"] = level, ["waiting"] = waiting,
+                new JObject { ["neutral"] = neutral, ["hint"] = hint, ["first"] = first, ["changed"] = changed, ["level"] = level, ["waiting"] = waiting,
                     ["commits"] = product.AimOrdersCommitted - commits, ["moves"] = PadMoves.Count - moves });
         }
 
@@ -238,8 +248,10 @@ namespace KingmakerFlight.RuntimeHarness
             SetRemainingMetres(a, turn, 0.1f);
             yield return VirtualPad.Press(PadOk);
             yield return Frames(4);
-            bool refused = product.AimDrawnRefused && !product.AimAllowed && Math.Abs(balance() - 0.1f) < 0.001f;
-            var detail = new JObject { ["simultaneous"] = simultaneous, ["refused"] = refused, ["reason"] = product.AimLabel, ["focused"] = Application.isFocused };
+            string redHint = PadLines();
+            bool refused = product.AimDrawnRefused && !product.AimAllowed && !redHint.Contains("A fly") && redHint.Contains("B cancel")
+                && Math.Abs(balance() - 0.1f) < 0.001f;
+            var detail = new JObject { ["simultaneous"] = simultaneous, ["redHint"] = redHint, ["refused"] = refused, ["reason"] = product.AimLabel, ["focused"] = Application.isFocused };
             SetRemainingMetres(a, turn, 12f);
             yield return Frames(6);
             bool recovered = product.AimAllowed && product.AimTarget == 1.5f;

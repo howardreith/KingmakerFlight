@@ -207,11 +207,12 @@ namespace KingmakerFlight.RuntimeHarness
             yield return VirtualPad.Press(PadOk);
             for (int i = 0; i < 200 && (a.Position - start).To2D().magnitude < distance * 0.38f; i++) yield return null;
             float shown = -1f;
-            int atPress = -1;
+            int atPress = -1, walksAtPress = -1;
             PadEdges.Sample = () =>
             {
                 shown = product.OwnedAltitude(a) ?? -1f;
                 atPress = PadEdges.Writes;
+                walksAtPress = PadMoves.Count;
                 data["line"] = PadEdges.LandingLine(product);
                 data["yBudget"] = Balance(turn);
                 data["distanceAtY"] = (a.Position - start).To2D().magnitude;
@@ -241,13 +242,14 @@ namespace KingmakerFlight.RuntimeHarness
             data["settlements"] = product.Settlements - settled;
             data["account"] = product.LastSettlement;
             data["commands"] = PadMoves.Count - moves;
+            data["commandsAtY"] = walksAtPress - moves;
             data["sameTurn"] = ReferenceEquals(turn, CurrentTurn);
             Check("pad moving land: " + (rising ? "ascent" : "descent"), (bool)data["sameTurn"] && initial > 11.99f
                 && distance > 4f && travel > 1f && travel < distance - 0.5f && atPress > writes && PadEdges.Writes == atPress
                 && (rising ? shown > from + 0.1f : shown < from - 0.1f) && Math.Abs(shown - PadEdges.Height) < 0.001f
                 && (string)data["line"] == PadEdges.Line && Math.Abs(PadEdges.PricePaid - shown) < 0.002f
                 && landed && LandedState(a) && PadEdges.Lands == lands + 1 && product.Settlements == settled + 1
-                && product.AimOrdersCommitted == orders + 1 && product.PilotCheckCounts[0] == rolls && PadMoves.Count == moves + 1
+                && product.AimOrdersCommitted == orders + 1 && product.PilotCheckCounts[0] == rolls && walksAtPress > moves && PadMoves.Count == walksAtPress
                 && !a.View.MovementAgent.IsReallyMoving && (float)data["laterMotion"] < 0.01f && Math.Abs(expected - spend) < 0.15f, data);
             // Restore a failed trial to the same initial state for the next observation.
             if (!LandedState(a))
@@ -267,8 +269,10 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(5);
             int lands = PadEdges.Lands;
             string refusal = PadEdges.LandingLine(product);
+            int reads = VirtualPad.ReadsAnswered.TryGetValue(PadLand, out int before) ? before : 0;
             yield return VirtualPad.Press(PadLand);
-            Check("pad short land: refusal retained height and budget", ReachedStep(a, 0.5f) && PadEdges.Lands == lands + 1
+            Check("pad short land: refusal retained height and budget", ReachedStep(a, 0.5f) && PadEdges.Lands == lands
+                && VirtualPad.ReadsAnswered[PadLand] > reads && (product.PlayerMessage ?? "").Contains("not enough")
                 && Math.Abs(Balance(turn) - 0.1f) < 0.002f && ReferenceEquals(turn, CurrentTurn) && refusal.Contains("refused"),
                 new JObject { ["line"] = refusal, ["balance"] = Balance(turn), ["height"] = product.OwnedAltitude(a) });
             yield return PadMovingLanding(a, turn, true);
@@ -279,6 +283,7 @@ namespace KingmakerFlight.RuntimeHarness
 
         private IEnumerator PadStepCases(UnitEntityData a, TurnController turn)
         {
+            InstallPadEdges(a);
             var log = new JArray();
             bool ok = true;
             foreach (string phase in new[] { "selected", "pending", "taken" })
@@ -339,6 +344,14 @@ namespace KingmakerFlight.RuntimeHarness
                         changed = turn.EnabledFiveFootStep;
                     };
                     int reads = VirtualPad.ReadsAnswered.TryGetValue(PadOk, out int prior) ? prior : 0;
+                    PadEdges.Sample = () =>
+                    {
+                        row["aBudget"] = Balance(turn);
+                        row["aSameTurn"] = ReferenceEquals(CurrentTurn, turn);
+                        row["aStep"] = turn.EnabledFiveFootStep;
+                        row["aStepMetres"] = turn.MetersMovedByFiveFootStep;
+                        row["aStepTime"] = turn.TimeMovedByFiveFootStep;
+                    };
                     yield return VirtualPad.Press(PadOk);
                     yield return Seconds(0.8f);
                     RouteAnswer.AtAnswer = null;
@@ -356,7 +369,8 @@ namespace KingmakerFlight.RuntimeHarness
                     row["stepAfter"] = turn.MetersMovedByFiveFootStep;
                     bool expected = phase == "taken" ? travel > 0.5f && (float)row["stepMetres"] > 0.001f && label.Contains("after a five-foot step")
                         : (phase == "pending" ? changed && wasAllowed : (bool)row["enabled"]) && label.Contains("five-foot step mode");
-                    bool pass = expected && (int)row["aReads"] > 0 && (bool)row["sameTurn"] && !product.AimAllowed
+                    bool pass = expected && (bool?)row["aSameTurn"] == true && Math.Abs((float)row["aBudget"] - 12f) < 0.002f
+                        && Math.Abs((float)row["aStepMetres"] - turn.MetersMovedByFiveFootStep) < 0.001f && (int)row["aReads"] > 0 && (bool)row["sameTurn"] && !product.AimAllowed
                         && (phase == "pending" || !wasAllowed && !((string)row["hint"]).Contains("A fly"))
                         && Math.Abs(ordinary - 12f) < 0.002f && (float)row["distance"] > 2f && height.HasValue
                         && product.AimTarget == height + (combined ? 1f : 0f)

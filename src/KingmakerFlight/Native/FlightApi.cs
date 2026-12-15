@@ -1446,7 +1446,7 @@ namespace KingmakerFlight.Native
             private void LateUpdate()
             {
                 if (!Active) return;
-                try { FlightAim.FollowSteepMovement(); }
+                try { FlightAim.FollowSteepMovement(); FlightPanel.SyncPadLanding(); }
                 catch (Exception exception) { Main.Log("Flight could not follow the native movement step: " + exception.Message); }
             }
 

@@ -115,7 +115,7 @@ namespace KingmakerFlight.Native
             {
                 lines.Add(FlightPanel.PadStatus);
                 lines.Add("Left stick aim · D-pad up/down height · Right stick camera");
-                lines.Add(PadDestinationInput.Hint(GamepadFlightInput.Style, FlightAim.PadPlan, FlightAim.CommitPending));
+                lines.Add(FlightAim.PadHint(GamepadFlightInput.Style));
                 lines.Add(FlightPanel.PadLanding);
             }
             if (message != null && Time.realtimeSinceStartup < messageUntil) lines.Add(message);

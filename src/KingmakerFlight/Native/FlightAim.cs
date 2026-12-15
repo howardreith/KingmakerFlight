@@ -243,6 +243,7 @@ namespace KingmakerFlight.Native
         {
             ownCommands.Clear();
             if (aim != null) RememberCommands(aim.Unit);
+            if (OffFloor) RememberCommands(padUnit);
             foreach (PendingLeg pending in legs.Values) RememberCommands(pending.Unit);
             if (orderMarker != null) RememberCommands(orderMarker.Unit);
         }
@@ -281,9 +282,10 @@ namespace KingmakerFlight.Native
             OrderMarker marker = orderMarker;
             bool confirmed = marker != null && IsOwnList(marker.Unit, commands);
             bool explicitPreview = (waiting?.Pad == true || waiting?.Destination?.Explicit == true) && !waiting.CommitRequested && IsOwnList(waiting.Unit, commands);
-            if (!click && !explicitPreview && legs.Count == 0 && !confirmed) return;
+            bool cross = OffFloor && IsOwnList(padUnit, commands);
+            if (!click && !explicitPreview && !cross && legs.Count == 0 && !confirmed) return;
             if (command != null && issued.Any(m => ReferenceEquals(m, command))) return;
-            if (explicitPreview && waiting.Pad) EndPadAim();
+            if (cross || (explicitPreview && waiting.Pad)) EndPadAim();
             else if (explicitPreview) RecoverDestination(Peek());
             // The confirmation of that character's order ends with it, here and not a frame later, also when the order
             // was a height change already complete (nothing else of it is left to end).
@@ -643,14 +645,27 @@ namespace KingmakerFlight.Native
         {
             issued.RemoveAll(m => m == null || m.IsFinished);
             RefreshOwnCommands();
-            TickPendingLegs();
+            // Y acts on the last displayed altitude. Sample before the glide can
+            // write a new height, account for this frame's walk, then land once.
+            bool padFrame = GamepadFlightInput.DestinationFrame == Time.frameCount && GamepadFlightInput.DestinationLayer;
+            UnitEntityData landing = null;
+            bool landPressed = padFrame && ReadPadLanding(out landing);
+            TickPendingLegs(landing);
             TickOrderMarker();
+            if (landPressed)
+            {
+                if (landing != null && GamepadFlightInput.DestinationLayer && PadContextMatches(landing))
+                {
+                    EndPadAim();
+                    GamepadFlightInput.Handle(PadButton.Land, "gamepad");
+                }
+                return;
+            }
             AimInput input = Read();
             bool ordinary = FlightInput.InOrdinaryPlay();
             bool destination = DestinationMode;
             if (pageHandled) input.PageSteps = 0;
             ReadOwnedEdges(ref input);
-            bool padFrame = GamepadFlightInput.DestinationFrame == Time.frameCount && GamepadFlightInput.DestinationLayer;
             if (padFrame)
             {
                 if (!PreparePad(ref input)) return;
@@ -1417,9 +1432,10 @@ namespace KingmakerFlight.Native
                 : !state.VerticalOnly && state.Route != null && (state.Unit.Position - state.RouteFrom).To2D().magnitude > 0.1f ? "the character has moved since the route was found; aim again"
                 : null;
             ManeuverCost pilot = PilotCost(state, from, mode, ownTurn);
-            // After a five-foot step (or in its mode) the game allows no other movement this turn: under the pilot every
-            // order is refused before the click, vertical ones included (owner review of candidate 2).
-            if (other == null && pilot != null) other = FlightPilot.StepRefusal(state.Unit);
+            // The same admission check runs for the preview, a fresh approval and
+            // the returned route immediately before any roll or first dispatch.
+            if (other == null && PilotRules.CheckStep(pilot != null, state.Destination != null, state.VerticalOnly))
+                other = FlightPilot.StepRefusal(state.Unit);
             AimQuote quote = AimPlan.Quote(from, state.Target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other, pilot,
                 pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null);
             // The turn's end the order leads to, part of what the click approves (owner review of candidate 2).
@@ -1865,7 +1881,7 @@ namespace KingmakerFlight.Native
             return move;
         }
 
-        private static void TickPendingLegs()
+        private static void TickPendingLegs(UnitEntityData landing)
         {
             if (legs.Count == 0) return;
             foreach (KeyValuePair<string, PendingLeg> entry in legs.ToList())
@@ -1873,7 +1889,7 @@ namespace KingmakerFlight.Native
                 bool keep;
                 try
                 {
-                    keep = TickLeg(entry.Value);
+                    keep = TickLeg(entry.Value, landing != null && ReferenceEquals(landing, entry.Value.Unit));
                 }
                 catch (Exception exception)
                 {
@@ -1917,7 +1933,7 @@ namespace KingmakerFlight.Native
             : "the rest of the move was not made";
 
         /// <summary>One frame of a later leg: false when the order is over (carried out, ended early or abandoned).</summary>
-        private static bool TickLeg(PendingLeg pending)
+        private static bool TickLeg(PendingLeg pending, bool landing)
         {
             // The order is the player's current instruction only until something else is asked of the character (the game's
             // Stop or Hold, any interruption, any command Flight did not issue): then nothing more of it is dispatched, at
@@ -1948,6 +1964,9 @@ namespace KingmakerFlight.Native
             }
 
             // A combined order's height follows the flight's own progress, every frame it is carried out (Sprint 08).
+            // A validated landing ends height control before this tick. The same
+            // travel tracker still accounts for genuine movement up to the press.
+            if (landing && sameFlight) pending.Travel?.EndHeightControl();
             string glideEnded = FollowGlide(pending, sameFlight);
             if (glideEnded != null)
             {
@@ -1959,7 +1978,7 @@ namespace KingmakerFlight.Native
             // While the game is paused or the flyer cannot move, nothing of a combined order is completed either: no corner
             // and no arrival is processed, so no height is written there (review of S08-B on DESKTOP: a move that finished just
             // before the hold reached the corner or arrival writer on a held frame). They are processed once it resumes.
-            if (pending.TrackedTravel != null && (GamePaused() || !CanMove(pending))) return true;
+            if (pending.TrackedTravel != null && (GamePaused() || !CanMove(pending))) return !landing;
 
             // The charges at the route's start (a turn against the incoming heading, an earlier bend settled) are made once
             // the flyer has actually started moving: a move that stays queued, is rejected or is cancelled before it begins
@@ -1981,6 +2000,10 @@ namespace KingmakerFlight.Native
                     return false;
                 }
             }
+
+            // Abandon settles and stops the move before the landing debit.
+            // In particular no queued retry, corner or arrival can run later.
+            if (landing) return false;
 
             // In turn-based combat a move Flight ordered can stay queued without starting (runs 20261209T013856Z-021400Z),
             // while the same order run again over it starts (the harness's control walk): with no motion after 0.3 s it is

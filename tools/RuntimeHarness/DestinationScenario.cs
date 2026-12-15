@@ -659,6 +659,30 @@ namespace KingmakerFlight.RuntimeHarness
                 sample.Escape = true; yield return Frames(3);
                 sample.Ui = false; sample.ResolveScreenHit = true;
             }
+            // An edited horizontal order can also be confirmed with Enter.
+            // Even with pilot pricing off, the completed native step owns this turn.
+            sample.Ui = false; sample.ResolveScreenHit = false;
+            sample.X += 36f;
+            sample.Ground = Node(GroundOf(a) + dir * 3f);
+            sample.Ctrl = true; sample.Wheel = 1;
+            yield return Frames(5);
+            sample.Ctrl = false;
+            yield return Frames(4);
+            float left = turn.GetRemainingTime();
+            int rolled = product.PilotCheckCounts[0];
+            float? atStep = product.OwnedAltitude(a);
+            Vector3 afterStep = a.Position;
+            detail["editedAfterStep"] = product.AimLabel;
+            detail["editedDistance"] = PadDistance(a, product.AimGround);
+            bool blocked = product.DestinationExplicit && !product.AimAllowed && (float)detail["editedDistance"] > 1f
+                && (product.AimLabel ?? "").Contains("after a five-foot step");
+            sample.Enter = true;
+            yield return Frames(6);
+            restricted &= blocked && ReferenceEquals(CurrentTurn, turn) && product.AimOrdersCommitted == committed
+                && Math.Abs(turn.GetRemainingTime() - left) < 0.001f && product.PilotCheckCounts[0] == rolled
+                && product.OwnedAltitude(a) == atStep && (a.Position - afterStep).To2D().magnitude < 0.01f;
+            sample.Escape = true; yield return Frames(4);
+            sample.Ground = null; sample.ResolveScreenHit = true;
             detail["afterStepRestrictionHeld"] = restricted;
             previousTurn = turn;
             yield return EndTurn(previousTurn);

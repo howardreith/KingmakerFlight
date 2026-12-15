@@ -256,6 +256,11 @@ namespace KingmakerFlight.Core
         public static string StepRefusal(bool stepTakenThisTurn, bool stepModeOn) =>
             stepTakenThisTurn ? AfterFiveFootStep : stepModeOn ? FiveFootStepModeOn : null;
 
+        // Native steps own horizontal travel. Keep legacy controls and the
+        // pilot's stricter vertical rule independent of the destination adapter.
+        public static bool CheckStep(bool pilot, bool destination, bool verticalOnly) =>
+            pilot || (destination && !verticalOnly);
+
         /// <summary>5 ft in metres: an ordinary or sharp bend's charge.</summary>
         public const float BendFeeMetres = 5f * FlightPanelText.MetresPerFoot;
 
