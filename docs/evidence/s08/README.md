@@ -2,6 +2,10 @@
 
 The shipped base is v0.1.3 (`c04dd78`). The three changes are stacked in order of aim (#23), exploration flight (#24) and combat accounting (#25).
 
+## Candidate 3 held-Wings settlement
+
+Native-tested `a941967` qualifies the Stop-while-held, held-arrival and uninterrupted cases on Flight alone and with Call of the Wild. The exact Stop regression charges 8.75 m for 7.8 m of travel and 0.95 m of ascent. The complete sixteen-scenario matrix below belongs to candidate 2. [Measured costs, focused receipts and local archive hashes](DESKTOP.md#candidate-3-held-wings-settlement)
+
 ## DESKTOP visual evidence
 
 | Gesture | Run | Observation |

@@ -802,3 +802,53 @@ The table below retains every frame identified by the common-surface test on eit
 The first final-product modded corner run, `20261215T004850Z`, passed 26/27. On frame 1911 at 4.648 m, the entity, triangle, footprint and model offsets above the physics ground (with the carrier removed from the entity and model) were 0.183, 0.244, 0.740 and 0.183 m. On frame 1916 at 5.109 m they were 0.161, 0.198, 0.687 and 0.161 m. Neither frame met the common-surface rule. Both counted in the judged maximum of 16.47 cm, exceeding 15 cm. The controller tracked expected altitude within 6.65 cm. The run reached 4.5 m with a 4.70 cm correction. The failing frame region overlaps the earlier 16.1 cm miss in section 4.7. The cause of the intermittent placement error remains unresolved. The same-build repeat, `20261215T005553Z`, passed 27/27 under the same checks. It measured 6.63 cm judged and 22.11 cm unfiltered. Both receipts are in the matrix.
 
 **Input observation.** The final steady-aim runs used injected gestures. Flight (`20261215T002153Z`) posted 300 window messages and measured Unity pointer travel of 0 px horizontally and 0 px vertically. Flight + Call of the Wild (`20261215T002455Z`) posted 300 window messages and measured Unity pointer travel of 0 px horizontally and 0 px vertically. All physical checklist cases and the original flashing report remain open. [Owner playtest](PLAYTEST.md)
+
+## Candidate 3 held-Wings settlement
+
+On native-tested `a9419679cb1fb875a717d9644beb2b6426d17ae3`, settlement reads verified horizontal travel from the trajectory and altitude change from its last successful height write. A held Wings press can advance the former while keeping the latter fixed. The regression uses the same cached state and final debit entry point as the game. On an 8 m route with a 1 m climb it flies to 7.6 m, holds at 1.45 m, and stops at 7.8 m. The charge is 8.750 m, including 0.950 m of ascent. Candidate 2 charged 8.699995 m in the executable reproduction. Holding a 4 m climb through arrival at 3.95 m of actual gain costs 11.950 m. The uninterrupted control costs 12.000 m.
+
+### Focused native results
+
+Travel and rise are in metres. Available movement is read on the committing click. Spent and left are read on the same turn. For Stop, travel is measured when the game receives Stop. A subsequent native walk debit and an independently measured unabsorbable walking overrun appear in separate columns. The test requires the full measured cost within 0.001 m and a single settlement while Wings is still held.
+
+| Stack | Pilot | Run (UTC) | Ending | Quote | Available | Travel | Rise | Native debit after Stop | Walking residual | Spent | Left | Settlements |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Flight | off | `20261215T024249Z` | Stop while held | 9.0000 | 9.0500 | 7.8061 | 0.9331 | 0.1076 | 0.0000 | 8.8468 | 0.2032 | 1 |
+| Flight | off | `20261215T024249Z` | Arrive while held | 12.0000 | 12.0500 | 8.0000 | 3.7297 | 0.0000 | 0.0111 | 11.7408 | 0.3092 | 1 |
+| Flight | off | `20261215T024249Z` | Uninterrupted | 12.0000 | 12.0500 | 8.0000 | 4.0000 | 0.0000 | 0.0000 | 12.0000 | 0.0500 | 1 |
+| Flight + Call of the Wild | off | `20261215T024459Z` | Stop while held | 9.0000 | 9.0500 | 7.8123 | 0.9329 | 0.1058 | 0.0000 | 8.8511 | 0.1989 | 1 |
+| Flight + Call of the Wild | off | `20261215T024459Z` | Arrive while held | 12.0000 | 12.0500 | 8.0000 | 3.7558 | 0.0000 | 0.0000 | 11.7558 | 0.2942 | 1 |
+| Flight + Call of the Wild | off | `20261215T024459Z` | Uninterrupted | 12.0000 | 12.0500 | 8.0000 | 4.0000 | 0.0000 | 0.0000 | 12.0000 | 0.0500 | 1 |
+| Flight + Call of the Wild | on | `20261215T024731Z` | Stop while held | 9.0000 | 9.0500 | 7.7518 | 0.9394 | 0.1014 | 0.0000 | 8.7926 | 0.2574 | 1 |
+| Flight + Call of the Wild | on | `20261215T024731Z` | Arrive while held | 12.0000 | 12.0500 | 8.0000 | 3.7583 | 0.0000 | 0.0371 | 11.7954 | 0.2546 | 1 |
+| Flight + Call of the Wild | on | `20261215T024731Z` | Uninterrupted | 12.0000 | 12.0500 | 8.0000 | 4.0000 | 0.0000 | 0.0000 | 12.0000 | 0.0500 | 1 |
+| Flight | on | `20261215T025019Z` | Stop while held | 9.0000 | 9.0500 | 7.8080 | 0.9345 | 0.1219 | 0.0000 | 8.8644 | 0.1856 | 1 |
+| Flight | on | `20261215T025019Z` | Arrive while held | 12.0000 | 12.0500 | 8.0000 | 3.7664 | 0.0000 | 0.0000 | 11.7664 | 0.2836 | 1 |
+| Flight | on | `20261215T025019Z` | Uninterrupted | 12.0000 | 12.0500 | 8.0000 | 4.0000 | 0.0000 | 0.0000 | 12.0000 | 0.0500 | 1 |
+
+| Run | Stack | Result |
+|---|---|---|
+| `20261215T024249Z-s08-combat-off-open` | Flight | passed 13/13 |
+| `20261215T024459Z-s08-combat-off-open` | Flight + Call of the Wild | passed 13/13 |
+| `20261215T024731Z-s08-combat-open` | Flight + Call of the Wild | passed 14/14 |
+| `20261215T025019Z-s08-combat-open` | Flight | passed 14/14 |
+| `20261215T025240Z-s06-aim-handover-open` | Flight | passed 32/32 |
+| `20261215T025540Z-s06-exact-budget-open` | Flight | passed 10/10 |
+| `20261215T025727Z-s07-budget-open` | Flight | passed 11/11 |
+
+The focused runs cover both pilot settings and both mod stacks. The two Flight-only Sprint 06 cases exercise a superseding height command and exact-budget arrival. The Flight-only Sprint 07 budget case checks a speed change and an unrelated movement debit, since the interrupt now closes the native walk account at Stop. Each qualifying controller receipt binds the loaded DLL and harness to this build, verifies the requested stack, and records the restored disposable copy, unchanged protected-owner digest and released reservation.
+
+Candidate 2's full matrix applies to `472aae5`. All 32 scenario/stack pairs eventually passed in 37 attempts, including four incomplete launches and one retained corner failure. The same-build corner repeat met the judged limit. The accepted single-step displacement and uneven-ground limitations, the unobserved pre-start shift, and the pending physical-input checks carry forward. Pro closed F2 through F4 on candidate 2. The follow-up settlement correction awaits owner review.
+
+| Local archive or component | SHA-256 |
+|---|---|
+| Candidate 3 ZIP | `91df3911b8536558ffe935cc0beedcf5bb4f38c85afe0d5503f40ea0870eae75` |
+| KingmakerFlight.dll | `ff907745fa4be1ac37e92b2d314d51165559e0d20388786cbf0c67e88ca2f77a` |
+| Runtime harness | `136cd85df6556de0778475a5c33918de79c76df305dd73b3be9bad4d47201f0e` |
+| Info.json (0.1.3) | `e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7` |
+
+### Earlier focused attempts
+
+| Run | Revision | Checks |
+|---|---|---:|
+| `20261215T023413Z-s08-combat-off-open` | `075ceb4` | 11/13 |
