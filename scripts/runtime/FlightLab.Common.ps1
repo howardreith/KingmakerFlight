@@ -1820,6 +1820,7 @@ $padChecks = [ordered]@{
     'pad order MoveOnly:' = 1
     'pad order Diagonal:' = 1
     'pad film:' = 1
+    'pad landing:' = 1
     'pad exit:' = 1
 }
 $script:RequiredChecks = @{

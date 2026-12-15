@@ -320,6 +320,18 @@ namespace KingmakerFlight.RuntimeHarness
             long bytes = film.Save(Path.Combine(evidence.Directory, "clips", "s09-pad.gif"));
             Check("pad film: three native orders captured", film.Failure == null && film.FrameCount > 15 && bytes > 0,
                 new JObject { ["frames"] = film.FrameCount, ["bytes"] = bytes });
+            // Give this separate landing case room to pay even after a long final step.
+            SetRemainingMetres(a, turn, 6f);
+            yield return Frames(4);
+            float beforeLanding = balance();
+            float from = product.OwnedAltitude(a) ?? -1f;
+            int ordersBeforeLanding = product.AimOrdersCommitted;
+            yield return VirtualPad.Press((int)RewiredActionType.Func02);
+            yield return Seconds(1f);
+            Check("pad landing: explicit Land returned the flyer to ground without a destination order",
+                ReferenceEquals(turn, CurrentTurn) && from > 0f && LandedState(a) && product.AimOrdersCommitted == ordersBeforeLanding
+                && !product.AimActive && balance() < beforeLanding && product.GamepadModeOpen,
+                new JObject { ["from"] = from, ["budget"] = beforeLanding, ["after"] = balance(), ["message"] = product.PlayerMessage });
             yield return VirtualPad.Press(PadBack);
             yield return Frames(6);
             Check("pad exit: native input returned", !product.GamepadModeOpen && !product.GamepadLayerHeld

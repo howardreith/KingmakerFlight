@@ -111,9 +111,16 @@ namespace KingmakerFlight.RuntimeHarness
                     confirms.Add(GameBinds.Invoke(top, PadOk, "ButtonJustPressed"));
             }
             TurnController turn = null;
-            yield return FlyerTurnNow(a, t => turn = t);
-            Check("pad destination turn: active flyer in native turn-based combat", TurnBasedReady() && turn?.Unit == a && ReachedStep(a, 0.5f) && product.PilotEnabled == pilot, record);
-            if (turn?.Unit != a) yield break;
+            // Observe the current actor too. Skipping the first non-flyer without
+            // ending its turn can stall the fixture when the flyer loses initiative.
+            record["firstActor"] = CurrentTurn?.Unit?.CharacterName;
+            record["turnBasedWait"] = wait;
+            yield return FlyerTurn(a, null, t => turn = t);
+            record["acting"] = CurrentTurn?.Unit?.CharacterName;
+            bool active = TurnBasedReady() && turn?.Unit == a && ReferenceEquals(CurrentTurn, turn)
+                && ReachedStep(a, 0.5f) && product.PilotEnabled == pilot;
+            Check("pad destination turn: active flyer in native turn-based combat", active, record);
+            if (!active) yield break;
             Select(a);
             Focus(a);
             yield return Seconds(1f);
