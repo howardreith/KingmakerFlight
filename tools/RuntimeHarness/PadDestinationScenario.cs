@@ -64,6 +64,11 @@ namespace KingmakerFlight.RuntimeHarness
             scenarioCleanups.Add(new KeyValuePair<string, Action>("padLanding", () => { LandIfHeld(a, b); product.SetPilot(false); }));
             yield return Seconds(1f);
             Unarmour(a, record);
+            // In console exploration the current character can still be linked to the party.
+            var selection = Kingmaker.UI._ConsoleUI.Models.UnitSelectionManager.Instance;
+            bool linked = selection.IsLinked(a);
+            record["linkedBefore"] = linked;
+            if (linked) selection.UnlinkUnit(a);
             Select(a);
             Focus(a);
             yield return Seconds(0.6f);
@@ -78,6 +83,7 @@ namespace KingmakerFlight.RuntimeHarness
             Game.Instance.UI.SelectionManager.Stop();
             yield return Seconds(1f);
             Focus(a);
+            if (linked) selection.LinkUnit(a);
             EnableTurnBased();
             UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, a.Position - AwayFromCamera(a) * 8f);
             if (enemy == null) yield break;
