@@ -215,21 +215,24 @@ its route or its drop); perfect maneuverability adds +8 to Fly checks and gives 
 own descent benefits are not modelled (this build has no Fly spell). The aim label shows the breakdown, the check and
 its chance before the click.
 
-**Charged as it is earned (turn-based combat, pilot on and off).** One confirmed order owns its validated quote. The
-game's own walk charges the route as the flyer covers it; Flight charges the rest of the base cost in step with the
-progress actually flown (`ProgressCharge`): at progress p the order has earned base × p, and Flight's charge brings the
-walk and its own charges up to that, never ahead of the progress and never beyond the order's extra (base − H). Bend
-fees are charged as each bend is reached, an unreached bend is never charged, and the order's one roll is the one at the
-click (no reroll at a waypoint or on arrival). So a flight stopped halfway costs about half its base (about 4 m before
-bends for 4 m forward and 4 m up with the pilot on), with no prepayment for the rest, no duplicate walk, no arrival debit
-and no credit against another action.
+**Charging a continuous order in turn-based combat.** The confirming click fixes the route and its quote. Let H be the
+route length, h the fraction of it travelled, and v the fraction of the requested height change made. Before bend fees,
+the cost earned so far is H × h + (base − H) × v. Holding Wings pauses the height change while the native walk continues.
+With the pilot off, a flyer that travels 7 m and gains 2 m on the 8 m climb earns 9 m of its 12 m quote.
+
+The game charges the walk as it happens. Flight charges the height component as it is earned and keeps up to 10 cm of
+the extra for settlement so it can absorb a late walk overrun. At a successful arrival the game's movement timer can
+also show slightly less travel than the flyer actually covered. Flight settles that confirmed, unpaid distance once and
+records it separately as `arrivalWalk`. Distance used only to finish the altitude calculation is excluded. Stopping
+early leaves the flyer at the height reached. Bend fees apply as each bend is reached, using the roll made at the click.
+
 - The walk is counted by the engine's own movement time for the order's turn (`TurnController.TimeMoved`): movement spent
   on anything else (another action, an unrelated debit) is never part of it and never absorbed.
 - A walk that runs over is absorbed by a smaller extra charge, as far as the extra still to charge allows. A shallow pilot
   descent has no extra (max(H, V) = H): an overrun there is the order's **residual**, recorded with its account
   (`FlightApi.LastSettlement`: walked, route, base, extra, charged, bends, progress, residual, outcome), never waived from
   anything else. This is the engine limit the claim is scoped to: the order costs its quote plus any such residual.
-- A speed change during the order ends the reconciling: the extra is then charged in proportion to the progress alone.
+- A speed change during the order ends the reconciling: the extra is then charged in proportion to the height change made, and arrival adds no walk settlement.
 - Not enough movement left for the extra just earned (something else spent the movement meanwhile) ends the order where
   the flyer is, at the height reached.
 

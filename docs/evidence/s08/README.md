@@ -12,6 +12,42 @@ The shipped base is v0.1.3 (`c04dd78`). The three changes are stacked in order o
 
 The recordings use injected gesture reads. DESKTOP posted 300 mouse-move messages and measured zero Unity pointer travel on both axes in runs `20261213T234936Z` and `20261213T235237Z`. DATA measured zero vertical travel and did not record horizontal travel in `20261213T065745Z`. The original physical flashing report remains open. [Physical checks](PLAYTEST.md) · [DESKTOP measurements and first attempts](DESKTOP.md)
 
+## DESKTOP qualification matrix
+
+The integrated product at `472aae52fb0b7a8bbf0b5055ccf96169e8f9ed3d` passed all 16 scenarios on Flight alone and with Call of the Wild 1.14.4c-2.1. Its offline gate passed 536 unit tests, seven build-input checks and 85 runner tests. Each native cell gives the check count and UTC run ID. The modded diagonal case recorded a 26/27 placement failure at the documented obstacle as well as its repeat. Each attempt retains its own verdict. Earlier receipts remain in the DESKTOP record.
+
+| Scenario | Flight | Flight + Call of the Wild 1.14.4c-2.1 |
+|---|---|---|
+| s04-gamepad | passed 26/26 `20261215T010208Z` | passed 26/26 `20261215T010426Z` |
+| s05-aim | passed 31/31 `20261215T003422Z` | passed 31/31 `20261215T003809Z` |
+| s05-transition | passed 9/9 `20261215T010703Z` | passed 9/9 `20261215T010847Z` |
+| s06-aim-marker | incomplete no scenario result `20261215T011052Z`; passed 15/15 `20261215T011141Z` | passed 15/15 `20261215T011336Z` |
+| s06-aim-handover | passed 32/32 `20261215T011553Z` | passed 32/32 `20261215T011848Z` |
+| s06-exact-budget | passed 10/10 `20261215T000515Z` | passed 10/10 `20261215T000659Z` |
+| s07-budget | passed 11/11 `20261214T234800Z` | passed 11/11 `20261214T234433Z` |
+| s07-budget-off | passed 11/11 `20261214T235106Z` | passed 11/11 `20261214T235356Z` |
+| s07-travel | passed 15/15 `20261215T000907Z` | passed 15/15 `20261215T001038Z` |
+| s07-review | passed 24/24 `20261215T002820Z` | passed 24/24 `20261215T003111Z` |
+| s07-checks | incomplete no scenario result `20261215T001230Z`; passed 18/18 `20261215T001319Z` | passed 18/18 `20261215T001502Z` |
+| s07-pad | passed 11/11 `20261215T001706Z` | passed 11/11 `20261215T001836Z` |
+| s08-aim-steady | incomplete no scenario result `20261215T002028Z`; incomplete no scenario result `20261215T002117Z`; passed 12/12 `20261215T002153Z` | passed 12/12 `20261215T002455Z` |
+| s08-diagonal | passed 27/27 `20261215T004216Z` | failed 26/27 (result, receipt) `20261215T004850Z`; passed 27/27 `20261215T005553Z` |
+| s08-combat | passed 12/12 `20261215T000052Z` | passed 12/12 `20261215T000250Z` |
+| s08-combat-off | passed 11/11 `20261214T235707Z` | passed 11/11 `20261214T235849Z` |
+
+The native runner verified the loaded product, requested mod stack, isolated `KMFlightTest` profile and fixture `FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks`. After each qualifying run the owner digests matched, the disposable Mods directory was empty, the settings were restored, and the Flight lock and shared reservation were released.
+
+| DESKTOP qualification artifact | SHA-256 |
+|---|---|
+| Local candidate 2 ZIP, version 0.1.3 | `9e2064e0bd6e24813b3480935c8bb2ab9339ae7e5acdacd599ca250208ee19b7` |
+| Packaged and loaded Flight DLL | `34148930d373073eec11613fbf2a5e30342fc98ae1bf435991d8b2a0bcdffa0c` |
+| Final runtime harness | `78ab906b7ef8944b7f9fff54a6ba2547507f37e149a8daae1d2015123abbacc1` |
+| Packaged Info.json | `e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7` |
+| Disposable fixture | `4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7` |
+| Call of the Wild DLL loaded on modded runs | `4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915` |
+
+The local candidate ZIP contains the Flight DLL and manifest. The manifest matches v0.1.3. Compared with DATA's tested `743eaba`, eight product source files changed, including trajectory timing, Wings input and combat accounting. The earlier same-source compiler comparison is in section 1.7 of the DESKTOP record. DATA reported candidate 1 ZIP `b977b7ee629bce6d2404f2553e14affd4c95d9f2211d80aca078fcb537e54e2d` and DLL `0e15226208d1bd5b96feccb838eeaa47e78e3fbeee1470bf121d7b9cf3e40dc2`. Its archive was unavailable on DESKTOP. [Combat, source and terrain measurements](DESKTOP.md#53-final-combined-build) · [Owner playtest](PLAYTEST.md)
+
 ## DATA evidence on the earlier product
 
 The sections below preserve DATA's observations on `743eaba` and the intermediate builds they name. They used injected gesture reads, native game moves and fixed dice in cases requiring a particular roll.
@@ -134,3 +170,4 @@ configured model was not available) on each PR; dispositions are on the PRs.
 - A move-only order publishes no account (as in 0.1.2, the game charges its walk).
 - A shallow pilot descent has no extra to absorb a walk overrun; at an exhausted budget the engine itself stops the
   turn's movement at zero.
+- A combined order can hold back up to 10 cm of its extra until settlement. Allow for millimetre-scale rounding when comparing the displayed quote with the final balance.

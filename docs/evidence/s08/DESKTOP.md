@@ -748,3 +748,57 @@ The Windows gate passed 534 unit tests, seven build-input checks and 85 runner t
 | Steep climb, failed DC 20 roll | On | 6.000 | 7.000 | 0.0000 | 7.0000 |
 
 The full pilot-off climb settled 0.0395 m of confirmed travel beyond the native walk debit. The held-and-stopped flight settled zero arrival walk. Each accepted order had one matching settlement. The actor retained all 7 m after the failed steep climb and the repeat was refused. Each completed run recorded clean restoration, equal owner-state hashes and release of both the Flight lock and the shared reservation.
+
+### 5.3 Final combined build
+
+On `472aae52fb0b7a8bbf0b5055ccf96169e8f9ed3d`, all 32 stack/scenario pairs qualified with the same Release DLL and harness.
+
+The earlier product at `436c5c3` passed 20 pairs before a budget fixture reused an expired turn. Its harness repair was tested at `4bac986`. That product's first modded pilot-on budget test passed 10/11 (`20261214T233727Z`). The 40 ft two-piece spare case spent 9.602672 m on a 9.592679 m quote. The walk charged 7.1786 m against 7.0687 m of travel, Flight had already charged 0.90 m of the 1 m extra, and bend fees were 1.524 m. Commit `472aae5` computes the remaining extra after walk overrun already observed, then preserves the existing 10 cm settlement allowance.
+
+The focused modded retest `20261214T234433Z` passed 11/11. At 40 ft the walk on the spare case measured 7.1936 m for a 7.0687 m route. Flight charged 0.8750 m of the 1 m climb extra, with 1.5240 m of bend fees. The resulting 9.592723 m spend matched the 9.592679 m quote within 0.05 mm. The exact case also reconciled with a zero residual. Its regression and the original native assertions remain in the suite. The full table identifies each controller-backed native receipt, with any incomplete launches listed separately. [DESKTOP qualification matrix](README.md#desktop-qualification-matrix)
+
+**Held Wings in combat.** The test reads the actor, turn instance, speed, quote and available movement on the confirming click. For the approved 8 m route rising 4 m, the independently computed price was 12 m. The held case adds 5 cm of available movement at setup. The harness pressed Wings near 2 m of travel, released the press near 6.5 m and stopped the flyer near 7 m. Altitude stayed fixed during the press. Travel and rise below are measured from the start. Spending is the click budget less the remainder on the same turn. Each completed order produced one settlement.
+
+| Stack | Pilot | Run (UTC) | Quote (m) | Available at click (m) | Travel (m) | Rise (m) | Spent (m) | Remainder (m) |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| Flight | Off | `20261214T235707Z` | 12.000 | 12.050 | 7.1950 | 1.9112 | 9.1061 | 2.9439 |
+| Flight + Call of the Wild | Off | `20261214T235849Z` | 12.000 | 12.050 | 7.1353 | 1.7370 | 8.8723 | 3.1777 |
+| Flight | On | `20261215T000052Z` | 12.000 | 12.050 | 7.1868 | 1.4179 | 8.6047 | 3.4453 |
+| Flight + Call of the Wild | On | `20261215T000250Z` | 12.000 | 12.050 | 7.2071 | 1.4222 | 8.6293 | 3.4207 |
+
+The earlier pilot-on budget run `20261214T232525Z` passed 9/11. After the 40 ft exact flight reached its target, the exhausted turn ended. The following 40 ft spare, unrelated-debit and speed-change setups kept the old turn. Correction `b31e759` requires a live acting turn for each case. The retained checks on `20261214T233419Z` passed 11/11. The 40 ft spare flight spent 9.5927 m against a 9.5927 m quote with 10.5929 m available. The unrelated 0.20 m debit remained visible in the 4.2000 m total spend on the 4.0000 m flight. The speed-change flight reached its point and height and recorded the speed change in its settlement.
+
+Both stacks also passed the dedicated exact-budget suite and the exact-cost cases within the two combat scenarios. Those combat cases start at the quoted cost plus 0.0002 m. The trigger at a failed steep climb and the subsequent same-turn refusal retain their own assertions.
+
+**Deliberate loss at turn end.** The hook identifies B's own active, bound Wings before removing them, takes an event cursor, and checks for both B's new `SourceLost` release and the measured grounded state with no owned height. If either observation is missing the case fails. The independent frame watch can miss a transition between samples.
+
+| Stack | Source-loss run (UTC) | Seconds from removal to confirmed landing | Bound airborne samples | Lost frame samples |
+|---|---|---:|---:|---:|
+| Flight | `20261215T002820Z` | 0.0411 | 5,651 | 1 |
+| Flight + Call of the Wild | `20261215T003111Z` | 0.0365 | 5,624 | 1 |
+
+**Diagonal scope.** Both runs observed two genuine block releases, no height change during either block, and arrival at 4.5 m. The separate injected shove is judged against the game’s measured boundary step. Each native receipt retains the credited distance, step bound, height effect and trigger status. The earlier missed pre-start triggers remain explicitly unobserved.
+
+| Stack | Maximum progress deficit at ordinary block release | Height from the separate shove | Corner error after the common-surface check | Unfiltered corner error |
+|---|---:|---:|---:|---:|
+| Flight | 12.21 cm | 5.92 cm | 6.64 cm | 20.36 cm |
+| Flight + Call of the Wild | 11.85 cm | 6.03 cm | 6.63 cm | 22.11 cm |
+
+| Stack | Shove credit | Measured boundary step | Pre-start shift | Common-surface step frames | Frames with placement errors | Model error judged / unfiltered |
+|---|---:|---:|---|---:|---:|---:|
+| Flight | 11.82 cm | 12.94 cm | Unobserved. Movement began before the shift. | 2 | 0 | 6.64 / 20.36 cm |
+| Flight + Call of the Wild | 12.00 cm | 13.19 cm | Unobserved. Movement began before the shift. | 3 | 0 | 6.63 / 22.11 cm |
+
+The table below retains every frame identified by the common-surface test on either stack. The raw values are metres. At this corner the physics ground point, the navmesh triangle and the footprint can give different elevations. A frame is counted as a surface step only when both entity and model fit the same admissible surface. Other frames still count toward the 15 cm judged placement limit. The per-step records give the entity height and the surface offsets. The model maxima above are measured over the full trace.
+
+| Stack | Frame | Along route | Entity less carrier above physics ground | Triangle above physics ground | Footprint above physics ground | Entity above physics ground | Expected altitude |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Flight | 1910 | 4.69 | 0.248 | 0.238 | 0.734 | 3.265 | 3.061 |
+| Flight | 1914 | 5.024 | 0.225 | 0.205 | 0.687 | 3.405 | 3.244 |
+| Flight + Call of the Wild | 1953 | 4.708 | 0.21 | 0.234 | 0.73 | 3.243 | 3.08 |
+| Flight + Call of the Wild | 1954 | 4.761 | 0.25 | 0.229 | 0.725 | 3.33 | 3.109 |
+| Flight + Call of the Wild | 1957 | 4.978 | 0.186 | 0.208 | 0.689 | 3.368 | 3.228 |
+
+The first final-product modded corner run, `20261215T004850Z`, passed 26/27. On frame 1911 at 4.648 m, the entity, triangle, footprint and model offsets above the physics ground (with the carrier removed from the entity and model) were 0.183, 0.244, 0.740 and 0.183 m. On frame 1916 at 5.109 m they were 0.161, 0.198, 0.687 and 0.161 m. Neither frame met the common-surface rule. Both counted in the judged maximum of 16.47 cm, exceeding 15 cm. The controller tracked expected altitude within 6.65 cm. The run reached 4.5 m with a 4.70 cm correction. The failing frame region overlaps the earlier 16.1 cm miss in section 4.7. The cause of the intermittent placement error remains unresolved. The same-build repeat, `20261215T005553Z`, passed 27/27 under the same checks. It measured 6.63 cm judged and 22.11 cm unfiltered. Both receipts are in the matrix.
+
+**Input observation.** The final steady-aim runs used injected gestures. Flight (`20261215T002153Z`) posted 300 window messages and measured Unity pointer travel of 0 px horizontally and 0 px vertically. Flight + Call of the Wild (`20261215T002455Z`) posted 300 window messages and measured Unity pointer travel of 0 px horizontally and 0 px vertically. All physical checklist cases and the original flashing report remain open. [Owner playtest](PLAYTEST.md)
