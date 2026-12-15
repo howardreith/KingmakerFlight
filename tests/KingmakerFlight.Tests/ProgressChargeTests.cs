@@ -146,6 +146,54 @@ namespace KingmakerFlight.Tests
             }
         }
 
+        // Exercise the same two stored observations and final debit used by the native order.
+        private static void TerminateAt(int endTick, int lastWrite, float rise, float expected)
+        {
+            var route = new Trajectory(EightMetres, 0.5f, 0.5f + rise);
+            var charge = new ProgressCharge(8f + rise, 8f, 1f);
+            route.Observe(1, 0f, 0f, true);
+            for (int tick = 1; tick <= endTick; tick++)
+            {
+                route.Observe(1, tick * 0.1f, 0f, true);
+                charge.ObserveWalk(0.1f, 1f);
+                if (tick <= lastWrite)
+                {
+                    charge.Charged(charge.DueAt(route.Fraction, route.ChangeFraction));
+                    route.RecordWrittenAltitude(route.Altitude);
+                }
+            }
+
+            Near(endTick * 0.1f, route.ConfirmedMetres, 0.0001f, "all verified travel through termination");
+            Near(lastWrite / 80f, route.WrittenChangeFraction, 0.0001f, "height fraction stays at the last write");
+            charge.Charged(charge.DueAtEnd(route));
+            Near(expected, charge.WalkedMetres + charge.ChargedMetres, 0.0001f, "settled cost");
+            Near(0f, charge.DueAtEnd(route), 0.0001f, "nothing owed twice");
+        }
+
+        public static void StopWithWingsStillHeldChargesVerifiedTravelAndTheLastHeightWrite() =>
+            TerminateAt(78, 76, 1f, 8.75f);
+
+        public static void ArrivalWithWingsStillHeldChargesVerifiedTravelAndTheLastHeightWrite() =>
+            TerminateAt(80, 79, 4f, 11.95f);
+
+        public static void UninterruptedClimbSettlesTheFullTwelveMetres() =>
+            TerminateAt(80, 80, 4f, 12f);
+
+        public static void SettlementExcludesDisplacementAndHeightOnlyCompletion()
+        {
+            var route = new Trajectory(EightMetres, 0.5f, 1.5f);
+            var charge = new ProgressCharge(9f, 8f, 1f);
+            route.Observe(1, 0f, 0f, true);
+            route.Observe(1, 6f, 0f, true);
+            route.RecordWrittenAltitude(route.Altitude);
+            charge.ObserveWalk(6f, 1f);
+            route.Displaced(7.9f, 0f);
+            route.CompleteRoute(route.ArrivalCompletion(1, 7.9f, 0f));
+            Near(6.1f, route.ProgressMetres, 0.0001f, "bounded arrival completion for altitude");
+            Near(6f, route.ConfirmedMetres, 0.0001f, "neither the displacement nor the unflown shortfall is travel");
+            Near(0.75f, charge.DueAtEnd(route), 0.0001f, "only the last written height earns the extra");
+        }
+
         public static void AReleasedHoldThenStopPaysForTheHeightActuallyGained()
         {
             // The owner's reproduction: 2 m to 1.5 m, held at 1.5 m to 6.5 m, released (pilot off: the rest at up to 2 m a

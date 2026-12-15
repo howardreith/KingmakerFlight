@@ -57,7 +57,16 @@ namespace KingmakerFlight.Core
 
         public float TargetAltitude { get; }
 
-        /// <summary>The confirmed progress s along the route (metres, 0 to H).</summary>
+        /// <summary>Travel credited by Observe, excluding endpoint completion used only for altitude.</summary>
+        public float ConfirmedMetres { get; private set; }
+        public float ConfirmedFraction => HorizontalMetres > 0f ? Clamp01(ConfirmedMetres / HorizontalMetres) : 0f;
+
+        /// <summary>The fraction of the approved height change actually written during the order.</summary>
+        public float WrittenChangeFraction { get; private set; }
+
+        public void RecordWrittenAltitude(float altitude) => WrittenChangeFraction = ChangeFractionAt(altitude);
+
+        /// <summary>Progress used for altitude, including any bounded completion at arrival.</summary>
         public float ProgressMetres { get; private set; }
 
         /// <summary>The fraction p of the route flown (0 to 1; 1 for a route with no horizontal length).</summary>
@@ -251,6 +260,7 @@ namespace KingmakerFlight.Core
             float added = Math.Max(0f, Math.Min(target - ProgressMetres, moved + catchUp));
             cornerCredit = Math.Max(0f, cornerCredit - Math.Max(0f, added - moved));
             ProgressMetres = Math.Min(HorizontalMetres, ProgressMetres + added);
+            ConfirmedMetres = Math.Min(HorizontalMetres, ConfirmedMetres + added);
             return added;
         }
 

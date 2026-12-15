@@ -122,9 +122,23 @@ namespace KingmakerFlight.RuntimeHarness
             yield return FlyerTurnNow(a, t => turn = t);
             yield return CombatPosition(a, turn, home, GlideStart);
             JObject held = null;
-            yield return CombatHeldStop(a, wingsA, turn, Node(home + dir * GlideLength), cases, "heldThenStopped", c => held = c);
+            yield return CombatHeldOrder(a, wingsA, turn, Node(home + dir * GlideLength), cases, HeldEnd.ReleaseThenStop, c => held = c);
             Check("combat glide held press: the 8 m climb held at its height by the Wings button from 2 m to 6.5 m, the press abandoned and the flight stopped at 7 m: the height stayed while held, the resumed climb kept " + (pilot ? "the approved 45 degrees at most" : "2 m a metre at most") + ", and the turn was charged the route flown and the height made, settled once (" + (pilot ? "pilot on" : "pilot off") + ")",
                 held != null && Priced(held, pilot, 12f) && CommittedAsSet(held, HeldClimbSpareMetres) && HeldThenStopped(held, pilot), held);
+
+            // Termination while the press remains down, on both pilot settings.
+            foreach (HeldEnd ending in new[] { HeldEnd.Stop, HeldEnd.Arrival })
+            {
+                yield return FlyerTurnNow(a, t => turn = t);
+                yield return CombatPosition(a, turn, home, GlideStart);
+                JObject measured = null;
+                yield return CombatHeldOrder(a, wingsA, turn, Node(home + dir * GlideLength), cases, ending, c => measured = c);
+                bool stop = ending == HeldEnd.Stop;
+                Check((stop ? "combat glide stop while held:" : "combat glide arrive while held:")
+                    + " the press spans settlement, the same turn pays verified travel and only the height made",
+                    measured != null && Priced(measured, pilot, stop ? 9f : 12f) && CommittedAsSet(measured, HeldClimbSpareMetres)
+                    && SettledWhileHeld(measured, stop), measured);
+            }
 
             // 3. Exactly the total: an ascent (3 m forward, 1 m up) and a shallow descent (4 m forward, 2 m down).
             yield return FlyerTurnNow(a, t => turn = t);
@@ -286,6 +300,7 @@ namespace KingmakerFlight.RuntimeHarness
             // A null string is a string-typed JValue in this Newtonsoft version (review round 2): test the text itself.
             c["residualMetres"] = string.IsNullOrEmpty((string)c["settlement"]) ? 0f : Field((string)c["settlement"], "residual=");
             c["lastOrder"] = product.AimLastOrder;
+            c["heightAfter"] = product.OwnedAltitude(a);
             JObject arrival = Arrival(a, point, target);
             c["atPoint"] = arrival["atPoint"];
             c["atHeight"] = arrival["atHeight"];
@@ -339,20 +354,21 @@ namespace KingmakerFlight.RuntimeHarness
             done(c);
         }
 
-        /// <summary>
-        /// The 8 m climb with the Wings button held at its height from 2 m to 6.5 m along the route (in-process pointer events
-        /// on the action bar slot, as in s08-diagonal), the press then abandoned (pointer up, no click: the Wings stay on and
-        /// the climb resumes), and the order stopped by the game's Stop at 7 m (owner amendment of 2026-12-14, F1 and F2).
-        /// </summary>
-        private IEnumerator CombatHeldStop(UnitEntityData a, ActivatableAbility wingsA, TurnController turn, Vector3 point, JObject into, string name, Action<JObject> done)
+        private enum HeldEnd { ReleaseThenStop, Stop, Arrival }
+
+        // All three held cases use the same button, click budget and turn. Only the gesture after the press differs.
+        private IEnumerator CombatHeldOrder(UnitEntityData a, ActivatableAbility wingsA, TurnController turn, Vector3 point, JObject into, HeldEnd ending, Action<JObject> done)
         {
             var c = new JObject();
-            into[name] = c;
+            into[ending == HeldEnd.ReleaseThenStop ? "heldThenStopped" : ending == HeldEnd.Stop ? "stopWhileHeld" : "arriveWhileHeld"] = c;
+            bool releaseFirst = ending == HeldEnd.ReleaseThenStop;
+            float pressAt = releaseFirst ? 2f : 7.6f;
+            float pixels = ending == HeldEnd.Stop ? 13f : GlideUpPixels;
             ActionBarSlot slot = WingsSlot(a, wingsA);
             c["slotFound"] = slot != null;
             SetRemainingMetres(a, turn, 12f);
             yield return Seconds(0.2f);
-            yield return AimTo(a, point, GlideUpPixels, c, "probe");
+            yield return AimTo(a, point, pixels, c, "probe");
             float quote = product.AimCostMetres ?? 0f;
             c["quote"] = quote;
             float[] route = product.AimPreviewRoute;
@@ -369,34 +385,52 @@ namespace KingmakerFlight.RuntimeHarness
             int settlements = product.Settlements;
             TurnController atClick = null;
             AtClick(a, turn, c, t => atClick = t);
-            yield return CommitAim(a, point, GlideUpPixels, c);
+            yield return CommitAim(a, point, pixels, c);
             AimInjector.OnConfirm = null;
-            for (float w = 0f; w < 15f && product.AimDescentPending && AlongRoute(route, a.Position) < 2f; w += Time.unscaledDeltaTime) yield return null;
+            for (float w = 0f; w < 15f && product.AimDescentPending && AlongRoute(route, a.Position) < pressAt; w += Time.unscaledDeltaTime) yield return null;
             PointerEventData press = slot == null ? null : SlotDown(slot);
             c["pressed"] = press != null;
             float heightAtPress = product.OwnedAltitude(a) ?? -1f;
             c["alongAtPress"] = AlongRoute(route, a.Position);
             c["heightAtPress"] = heightAtPress;
-            float heldChange = 0f;
-            for (float w = 0f; w < 15f && product.AimDescentPending && AlongRoute(route, a.Position) < 6.5f; w += Time.unscaledDeltaTime)
-            {
-                yield return null;
-                heldChange = Math.Max(heldChange, Math.Abs((product.OwnedAltitude(a) ?? -1f) - heightAtPress));
-            }
-
-            c["heightChangeWhileHeld"] = heldChange;
-            c["alongAtRelease"] = AlongRoute(route, a.Position);
-            float heightAtRelease = product.OwnedAltitude(a) ?? -1f;
-            c["heightAtRelease"] = heightAtRelease;
             GameObject target = slot?.Button?.gameObject;
-            if (target != null && press != null) ExecuteEvents.Execute(target, press, ExecuteEvents.pointerUpHandler);
-            c["released"] = target != null && press != null;
-            c["wingsOnAfterRelease"] = wingsA.IsOn;
-            for (float w = 0f; w < 10f && product.AimDescentPending && AlongRoute(route, a.Position) < 7f; w += Time.unscaledDeltaTime) yield return null;
-            c["pendingAtStop"] = product.AimDescentPending;
-            c["alongAtStop"] = AlongRoute(route, a.Position);
-            Game.Instance.UI.SelectionManager.Stop();
-            yield return Seconds(3f);
+            float heldChange = 0f;
+            try
+            {
+                float threshold = releaseFirst ? 6.5f : 7.8f;
+                for (float w = 0f; w < 15f && product.AimDescentPending
+                    && (ending == HeldEnd.Arrival || AlongRoute(route, a.Position) < threshold); w += Time.unscaledDeltaTime)
+                {
+                    yield return null;
+                    heldChange = Math.Max(heldChange, Math.Abs((product.OwnedAltitude(a) ?? -1f) - heightAtPress));
+                }
+
+                if (releaseFirst)
+                {
+                    c["alongAtRelease"] = AlongRoute(route, a.Position);
+                    c["heightAtRelease"] = product.OwnedAltitude(a);
+                    if (target != null && press != null) ExecuteEvents.Execute(target, press, ExecuteEvents.pointerUpHandler);
+                    c["released"] = target != null && press != null;
+                    press = null;
+                    c["wingsOnAfterRelease"] = wingsA.IsOn;
+                    for (float w = 0f; w < 10f && product.AimDescentPending && AlongRoute(route, a.Position) < 7f; w += Time.unscaledDeltaTime) yield return null;
+                }
+
+                if (ending != HeldEnd.Arrival)
+                {
+                    c["pendingAtStop"] = product.AimDescentPending;
+                    c["alongAtStop"] = AlongRoute(route, a.Position);
+                    Game.Instance.UI.SelectionManager.Stop();
+                }
+                yield return Seconds(3f);
+                c["settledBeforeRelease"] = press != null && !product.AimDescentPending && product.Settlements == settlements + 1;
+                if (!releaseFirst) heldChange = Math.Max(heldChange, Math.Abs((product.OwnedAltitude(a) ?? -1f) - heightAtPress));
+                c["heightChangeWhileHeld"] = heldChange;
+            }
+            finally
+            {
+                if (target != null && press != null) ExecuteEvents.Execute(target, press, ExecuteEvents.pointerUpHandler);
+            }
             c["alongAfter"] = AlongRoute(route, a.Position);
             c["heightAfter"] = product.OwnedAltitude(a);
             c["wingsOnAfter"] = wingsA.IsOn;
@@ -503,6 +537,25 @@ namespace KingmakerFlight.RuntimeHarness
                 && Math.Abs((float)c["alongAtPress"] - 2f) <= 0.3f && Math.Abs((float)c["alongAtRelease"] - 6.5f) <= 0.3f && Math.Abs((float)c["alongAtStop"] - 7f) <= 0.3f
                 && resumedRise >= 0.1f && resumedRise <= (pilot ? 1f : 2f) * Math.Max(0f, resumedRun) + 0.03f && along < (float)c["routeMetres"] - 0.3f
                 && spent >= made - 0.05f && spent <= made + residual + 0.05f && ((string)c["lastOrder"] ?? "").Contains("stopped");
+        }
+
+        private static bool SettledWhileHeld(JObject c, bool stop)
+        {
+            if ((bool?)c["settledBeforeRelease"] != true || (bool?)c["wingsOnAfter"] != true
+                || (int?)c["commit"]?["committed"] != 1 || (int?)c["moveOrders"] != 1 || (float?)c["heightAfter"] == null) return false;
+            float along = (float)c["alongAfter"], rise = (float)c["heightAfter"] - (float)c["startHeight"];
+            float length = (float)c["routeMetres"], press = (float)c["alongAtPress"], spent = (float)c["spentMetres"];
+            float confirmed = Field((string)c["settlement"], "p=") * length;
+            c["settledTravelMetres"] = confirmed;
+            c["actualRiseMetres"] = rise;
+            c["expectedSpendMetres"] = along + rise;
+            string last = (string)c["lastOrder"] ?? "";
+            return Math.Abs(press - 7.6f) <= 0.15f && along > press + 0.04f && rise > 0f
+                && (float)c["heightChangeWhileHeld"] <= 0.001f && Math.Abs(confirmed - along) <= 0.001f
+                && Math.Abs(spent - (along + rise)) <= 0.001f
+                && (stop ? (bool?)c["pendingAtStop"] == true && Math.Abs((float)c["alongAtStop"] - 7.8f) < 0.15f
+                    && along < length - 0.02f && last.Contains("stopped")
+                    : length - along <= 0.15f && last.Contains("arrived while a press"));
         }
 
         // The movement left on the unit's live turn, in seconds (the kept turn object may have been replaced).

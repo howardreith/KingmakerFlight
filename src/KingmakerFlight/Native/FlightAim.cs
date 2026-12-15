@@ -1315,6 +1315,7 @@ namespace KingmakerFlight.Native
                 if (pending.Glide != null)
                 {
                     GlidesSuperseded++;
+                    pending.DetachedGlide = pending.Glide;
                     pending.Glide = null;
                     // What was earned so far stays charged; the rest is level travel, which the walk itself pays for.
                     pending.SettledCharge = pending.Charge;
@@ -1420,11 +1421,8 @@ namespace KingmakerFlight.Native
             /// <summary>The order arrived and its final charge was made (nothing more is owed at its end).</summary>
             public bool GlideArrived;
 
-            /// <summary>The progress fraction last charged for, and whether the account was published.</summary>
-            public float GlideFractionAtEnd;
-
-            /// <summary>The fraction of the order's height change written and paid for (owner amendment of 2026-12-14, F1).</summary>
-            public float GlideChangeAtEnd;
+            /// <summary>The frozen trajectory when a newer height command leaves the native walk running.</summary>
+            public Trajectory DetachedGlide;
             public bool GlideSettled;
 
             /// <summary>
@@ -2256,7 +2254,8 @@ namespace KingmakerFlight.Native
             pending.GlideSettled = true;
             // The walk's last tick since the last poll is still the order's (it ended in between: a Stop, a release).
             ObserveGlideWalk(pending, true);
-            float p = pending.GlideFractionAtEnd, v = pending.GlideChangeAtEnd;
+            Trajectory flown = pending.Glide ?? pending.DetachedGlide;
+            float p = flown.ConfirmedFraction, v = flown.WrittenChangeFraction;
             // An order that ended before its end still owes the extra kept back for the progress it made (no free part of
             // a climb), on its own turn and as far as the movement left covers it.
             // (Also at full progress before the arrival settled, and after a height key: review round 3.)
@@ -2264,7 +2263,7 @@ namespace KingmakerFlight.Native
             {
                 var budget = new TurnBudget();
                 string id = pending.Unit.UniqueId;
-                float owed = charge.DueAt(p, v, true), speed = budget.SpeedMetresPerSecond(id);
+                float owed = charge.DueAtEnd(flown), speed = budget.SpeedMetresPerSecond(id);
                 float left = Math.Max(0f, budget.RemainingSeconds(id)) * speed;
                 if (owed > 0f && speed > 0f && budget.IsActing(id))
                 {
@@ -2343,9 +2342,6 @@ namespace KingmakerFlight.Native
 
             string refused = WriteGlide(pending, altitude);
             if (refused != null || charge == null) return refused;
-            // The progress the account is settled at: only what was written and paid for (review round 2).
-            pending.GlideFractionAtEnd = Math.Max(pending.GlideFractionAtEnd, fraction);
-            pending.GlideChangeAtEnd = Math.Max(pending.GlideChangeAtEnd, change);
             if (due > 0f)
             {
                 float paid = Math.Min(due, left);
@@ -2457,9 +2453,15 @@ namespace KingmakerFlight.Native
             if (glide != null) pending.GlideWorstError = Math.Max(pending.GlideWorstError, Math.Abs(owned.Value - glide.Altitude));
             NoteGlideState(pending);
 
-            if (Math.Abs(altitude - owned.Value) < Trajectory.WriteStepMetres) return null;
-            string refusal = FlightApi.FollowTrajectory(pending.Unit, altitude);
-            return refusal == null ? null : "the height could not follow the flight (" + refusal + ")";
+            if (Math.Abs(altitude - owned.Value) < Trajectory.WriteStepMetres) altitude = owned.Value;
+            else
+            {
+                string refusal = FlightApi.FollowTrajectory(pending.Unit, altitude);
+                if (refusal != null) return "the height could not follow the flight (" + refusal + ")";
+            }
+
+            if (pending.Charge != null) glide.RecordWrittenAltitude(altitude);
+            return null;
         }
 
         // The combined order has arrived at its point (within the arrival radius, nothing else run): the last piece is
@@ -2514,7 +2516,7 @@ namespace KingmakerFlight.Native
                 }
 
                 pending.GlideFinalCorrection = correction.Value;
-                float confirmedTravel = glide.ProgressMetres;
+                float confirmedTravel = glide.ConfirmedMetres;
                 glide.CompleteRoute(completed);
                 // The last of the extra the completed course has earned, with the correction: not enough movement for it ends
                 // the order at the height reached, nothing written or spent. The extra is charged for the height actually
@@ -2528,7 +2530,7 @@ namespace KingmakerFlight.Native
                 }
 
                 pending.GlideArrived = true;
-                if (pending.Charge != null) LastGlideResidual = pending.Charge.ResidualAt(glide.Fraction, glide.ChangeFractionAt(completionAltitude), SpentWalkMetres(pending, pending.Charge));
+                if (pending.Charge != null) LastGlideResidual = pending.Charge.ResidualAt(glide.ConfirmedFraction, glide.WrittenChangeFraction, SpentWalkMetres(pending, pending.Charge));
 
                 WriteGlide(pending, completionAltitude); // the diagnostics as they stand after the correction
                 LastGlideFinalCorrection = correction.Value;

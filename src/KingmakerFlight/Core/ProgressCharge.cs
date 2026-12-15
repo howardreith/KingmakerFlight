@@ -86,6 +86,9 @@ namespace KingmakerFlight.Core
             return due <= 0f ? 0f : Math.Min(due, left);
         }
 
+        /// <summary>Final extra using the route's verified movement and its last successful altitude write.</summary>
+        public float DueAtEnd(Trajectory route) => DueAt(route.ConfirmedFraction, route.WrittenChangeFraction, true);
+
         /// <summary>What the order has earned at these fractions: the route's share of the walk and the height's share of the extra (metres).</summary>
         public float EarnedAt(float horizontal, float vertical) => RouteMetres * Clamp01(horizontal) + ExtraMetres * Clamp01(vertical);
 
