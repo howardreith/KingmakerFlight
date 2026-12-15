@@ -362,7 +362,7 @@ namespace KingmakerFlight.RuntimeHarness
             var c = new JObject();
             into[ending == HeldEnd.ReleaseThenStop ? "heldThenStopped" : ending == HeldEnd.Stop ? "stopWhileHeld" : "arriveWhileHeld"] = c;
             bool releaseFirst = ending == HeldEnd.ReleaseThenStop;
-            float pressAt = releaseFirst ? 2f : 7.6f;
+            float pressAt = releaseFirst ? 2f : 7.55f;
             float pixels = ending == HeldEnd.Stop ? 13f : GlideUpPixels;
             ActionBarSlot slot = WingsSlot(a, wingsA);
             c["slotFound"] = slot != null;
@@ -393,11 +393,12 @@ namespace KingmakerFlight.RuntimeHarness
             float heightAtPress = product.OwnedAltitude(a) ?? -1f;
             c["alongAtPress"] = AlongRoute(route, a.Position);
             c["heightAtPress"] = heightAtPress;
+            c["chargeAtPress"] = product.AimGlideChargeState;
             GameObject target = slot?.Button?.gameObject;
             float heldChange = 0f;
             try
             {
-                float threshold = releaseFirst ? 6.5f : 7.8f;
+                float threshold = releaseFirst ? 6.5f : 7.75f;
                 for (float w = 0f; w < 15f && product.AimDescentPending
                     && (ending == HeldEnd.Arrival || AlongRoute(route, a.Position) < threshold); w += Time.unscaledDeltaTime)
                 {
@@ -420,6 +421,7 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     c["pendingAtStop"] = product.AimDescentPending;
                     c["alongAtStop"] = AlongRoute(route, a.Position);
+                    c["timeMovedAtStop"] = turn.TimeMoved;
                     Game.Instance.UI.SelectionManager.Stop();
                 }
                 yield return Seconds(3f);
@@ -434,6 +436,7 @@ namespace KingmakerFlight.RuntimeHarness
             c["alongAfter"] = AlongRoute(route, a.Position);
             c["heightAfter"] = product.OwnedAltitude(a);
             c["wingsOnAfter"] = wingsA.IsOn;
+            c["timeMovedAfter"] = turn.TimeMoved;
             Spent(c, atClick, a, turn, before, speed);
             c["settlements"] = product.Settlements - settlements;
             c["settlement"] = product.Settlements > settlements ? product.LastSettlement : null;
@@ -455,7 +458,7 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     ["frame"] = Time.frameCount, ["actor"] = live?.Unit?.CharacterName, ["actorIsFlyer"] = live != null && live.Unit == a,
                     ["sameTurn"] = live != null && ReferenceEquals(live, intendedTurn),
-                    ["speed"] = speed, ["quote"] = product.AimCostMetres, ["allowed"] = product.AimAllowed,
+                    ["speed"] = speed, ["timeMoved"] = live?.TimeMoved, ["quote"] = product.AimCostMetres, ["allowed"] = product.AimAllowed,
                     ["availableMetres"] = live == null ? (float?)null : live.GetRemainingTime() * speed,
                 };
             };
@@ -548,13 +551,27 @@ namespace KingmakerFlight.RuntimeHarness
             float confirmed = Field((string)c["settlement"], "p=") * length;
             c["settledTravelMetres"] = confirmed;
             c["actualRiseMetres"] = rise;
-            c["expectedSpendMetres"] = along + rise;
+            // Stop ends Flight's order synchronously. Kingmaker can coast one more movement tick
+            // afterward. Measure that debit on the same native turn, independently of Flight.
+            float end = stop ? (float)c["alongAtStop"] : along;
+            float speed = (float)c["atClick"]["speed"];
+            float clickTime = (float)c["atClick"]["timeMoved"], after = (float)c["timeMovedAfter"];
+            float endTime = stop ? (float)c["timeMovedAtStop"] : after;
+            float coast = (after - endTime) * speed, nativeWalk = (endTime - clickTime) * speed;
+            float precharged = Field((string)c["chargeAtPress"], "charged=");
+            float overrun = Math.Max(0f, nativeWalk + precharged - end - rise);
+            c["orderTravelMetres"] = end;
+            c["postStopNativeDebitMetres"] = coast;
+            c["nativeWalkAtEndMetres"] = nativeWalk;
+            c["expectedResidualMetres"] = overrun;
+            c["expectedSpendMetres"] = end + rise + overrun + coast;
             string last = (string)c["lastOrder"] ?? "";
-            return Math.Abs(press - 7.6f) <= 0.15f && along > press + 0.04f && rise > 0f
-                && (float)c["heightChangeWhileHeld"] <= 0.001f && Math.Abs(confirmed - along) <= 0.001f
-                && Math.Abs(spent - (along + rise)) <= 0.001f
+            return Math.Abs(press - 7.6f) <= 0.15f && end > press + 0.04f && rise > 0f
+                && (float)c["heightChangeWhileHeld"] <= 0.001f && Math.Abs(confirmed - end) <= 0.001f
+                && Math.Abs((float)c["residualMetres"] - overrun) <= 0.001f
+                && Math.Abs(spent - (float)c["expectedSpendMetres"]) <= 0.001f
                 && (stop ? (bool?)c["pendingAtStop"] == true && Math.Abs((float)c["alongAtStop"] - 7.8f) < 0.15f
-                    && along < length - 0.02f && last.Contains("stopped")
+                    && end < length - 0.02f && last.Contains("stopped")
                     : length - along <= 0.15f && last.Contains("arrived while a press"));
         }
 

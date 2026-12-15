@@ -295,10 +295,30 @@ namespace KingmakerFlight.Native
             foreach (PendingLeg pending in legs.Values)
             {
                 if (pending.Cancelled != null || !IsOwnList(pending.Unit, commands)) continue;
+                if (pending.GlideHeld && pending.Charge != null && pending.Glide != null)
+                    ObserveHeldInterrupt(pending);
                 pending.Cancelled = what;
                 OrdersSuperseded++;
                 LastSuperseded = what + "|" + (command?.GetType().Name ?? "interrupt") + " from " + Caller();
             }
+        }
+
+        // Stop can precede the next Flight poll. Close the held order's walk account before the
+        // interrupt, while its own move, turn and latest engine step can still be identified.
+        private static void ObserveHeldInterrupt(PendingLeg pending)
+        {
+            UnitEntityData unit = pending.Unit;
+            if (unit == null || unit.Destroyed || pending.Move == null || !ReferenceEquals(CurrentTurn(), pending.Turn)
+                || !FlightInput.InOrdinaryPlay() || GamePaused() || pending.BlockedAt.HasValue || !CanMove(pending)
+                || !FlightApi.IsHeldAirborne(unit) || FlightApi.FlightSerialOf(unit) != pending.FlightSerial) return;
+
+            bool moving = unit.View?.MovementAgent?.IsReallyMoving == true || pending.Move.IsRunning || pending.WasAgentMoving;
+            bool walked = ObserveGlideWalk(pending, moving);
+            pending.HeldWalkClosed = true;
+            if (!walked || !moving || !unit.HasMotionThisTick || unit.LastMoveTime != Game.Instance.TimeController.GameTime) return;
+            int piece = pending.Segmented ? pending.SegmentIndex : pending.Glide.PointCount - 1;
+            Vector3 from = unit.PreviousPosition, at = unit.Position;
+            pending.Glide.ObserveNativeStep(piece, from.x, from.z, at.x, at.z, StepAllowanceMetres(pending, true));
         }
 
         // The game code that asked (diagnostics; computed only when an order of Flight's is ended by it).
@@ -1424,6 +1444,7 @@ namespace KingmakerFlight.Native
             /// <summary>The frozen trajectory when a newer height command leaves the native walk running.</summary>
             public Trajectory DetachedGlide;
             public bool GlideSettled;
+            public bool HeldWalkClosed;
 
             /// <summary>
             /// The height is held where it is while a press on the Wings action lasts: progress is still recorded, but no
@@ -2253,7 +2274,7 @@ namespace KingmakerFlight.Native
             if (charge == null || pending.GlideSettled) return;
             pending.GlideSettled = true;
             // The walk's last tick since the last poll is still the order's (it ended in between: a Stop, a release).
-            ObserveGlideWalk(pending, true);
+            if (!pending.HeldWalkClosed) ObserveGlideWalk(pending, true);
             Trajectory flown = pending.Glide ?? pending.DetachedGlide;
             float p = flown.ConfirmedFraction, v = flown.WrittenChangeFraction;
             // An order that ended before its end still owes the extra kept back for the progress it made (no free part of
@@ -2263,13 +2284,20 @@ namespace KingmakerFlight.Native
             {
                 var budget = new TurnBudget();
                 string id = pending.Unit.UniqueId;
-                float owed = charge.DueAtEnd(flown), speed = budget.SpeedMetresPerSecond(id);
+                float speed = budget.SpeedMetresPerSecond(id);
+                charge.NoteSpeed(speed);
+                float extra = charge.DueAtEnd(flown);
+                float owed = extra;
+                if (pending.GlideHeld && pending.Glide != null)
+                    owed += charge.WalkDueOnArrival(flown.ConfirmedMetres, v, extra);
                 float left = Math.Max(0f, budget.RemainingSeconds(id)) * speed;
                 if (owed > 0f && speed > 0f && budget.IsActing(id))
                 {
                     float paid = Math.Min(owed, left);
                     budget.Spend(id, paid / speed);
-                    charge.Charged(paid);
+                    float extraPaid = Math.Min(paid, extra);
+                    charge.Charged(extraPaid);
+                    charge.ChargedArrivalWalk(paid - extraPaid);
                     pending.GlideOwnSpentSince += paid;
                     GlideChargedMetres += paid;
                 }
