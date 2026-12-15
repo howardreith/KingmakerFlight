@@ -82,6 +82,7 @@ namespace KingmakerFlight.RuntimeHarness
             float start = product.OwnedAltitude(a) ?? -1f;
             Func<float> available = () => turn.GetRemainingTime() * a.CurrentSpeedMps;
             float budget = available();
+            float movementTime = turn.TimeMoved;
             int committed = product.AimOrdersCommitted, moves = MoveOrderCounter.Count, rolls = product.PilotCheckCounts[0];
             var level = new JObject { ["quote"] = product.AimCostMetres, ["shown"] = product.AimAllowed, ["sequence"] = product.AimSequenceName };
             sample.Enter = true; // automatic feedback must not take a keyboard confirm
@@ -94,7 +95,9 @@ namespace KingmakerFlight.RuntimeHarness
             sample.MouseHeld = false;
             yield return film.Record(2.4f);
             yield return Seconds(1f);
+            level["available"] = budget;
             level["spent"] = budget - available();
+            level["nativeWalkDebit"] = (turn.TimeMoved - movementTime) * a.CurrentSpeedMps;
             level["travel"] = (GroundOf(a) - home).To2D().magnitude;
             level["remaining"] = available();
             level["committed"] = product.AimOrdersCommitted - committed;
@@ -102,7 +105,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("destination level: one displayed ground move at the current height, hover Enter ignored by Flight",
                 product.DestinationControls && hoverIgnoredEnter && (bool)level["shown"] && (string)level["sequence"] == "MoveOnly"
                 && Math.Abs(((float?)level["quote"] ?? -1f) - 4f) < 0.05f && Math.Abs((float)level["travel"] - 4f) < 0.15f
-                && Math.Abs((float)level["spent"] - 4f) < 0.15f && Math.Abs((product.OwnedAltitude(a) ?? -1f) - start) < 0.001f
+                && Math.Abs((float)level["spent"] - (float)level["nativeWalkDebit"]) < 0.002f && Math.Abs((float)level["spent"] - 4f) < 0.15f && Math.Abs((product.OwnedAltitude(a) ?? -1f) - start) < 0.001f
                 && (int)level["moves"] == 1 && (int)level["committed"] == 1 && product.PilotCheckCounts[0] == rolls, level);
 
             yield return FlyerTurnNow(a, t => turn = t);
@@ -275,17 +278,24 @@ namespace KingmakerFlight.RuntimeHarness
             int committed = product.AimOrdersCommitted;
             var detail = new JObject();
             record["nativeHandover"] = detail;
-            Vector3 stepPoint = home, screen = Vector3.zero;
+            Vector3 stepOrigin = GroundOf(a);
+            Vector3 stepPoint = stepOrigin, screen = Vector3.zero;
+            bool floorFound = false;
             foreach (Vector3 direction in Directions(dir))
             {
-                Vector3 candidate = Node(home + direction * 1.4f);
+                Vector3 candidate = Node(stepOrigin + direction * 1.4f);
                 Vector3 projected = Game.GetCamera().WorldToScreenPoint(candidate);
                 Game.Instance.ClickEventsController.SelectClickObject(projected, out var surface, out var hitPoint, out var hitHandler);
-                if (!(hitHandler is ClickGroundHandler) || (hitPoint - home).To2D().magnitude > 1.53f) continue;
-                stepPoint = candidate;
+                float distance = (hitPoint - stepOrigin).To2D().magnitude;
+                if (!(hitHandler is ClickGroundHandler) || distance < 0.8f || distance > TurnController.MetersOfFiveFootStep) continue;
+                floorFound = true;
+                stepPoint = hitPoint;
                 screen = projected;
                 break;
             }
+            detail["floorFound"] = floorFound;
+            detail["requestedStepMetres"] = (stepPoint - stepOrigin).To2D().magnitude;
+            detail["engineStepLimitMetres"] = TurnController.MetersOfFiveFootStep;
             sample.ResolveScreenHit = true;
             sample.Ui = false;
             sample.X = screen.x; sample.Y = screen.y;
@@ -305,12 +315,13 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Frames(3);
                 detail["sameTurnOnClick"] = ReferenceEquals(turn, sample.TurnOnClick);
                 detail["stepModeOnClick"] = sample.StepModeOnClick;
-                stepPassed = stepMode && sample.StepModeOnClick && ReferenceEquals(turn, sample.TurnOnClick)
+                stepPassed = floorFound && stepMode && sample.StepModeOnClick && ReferenceEquals(turn, sample.TurnOnClick)
                     && handler is ClickGroundHandler && !sample.MouseWasCaptured;
                 Vector3 from = a.Position;
                 if (stepPassed) a.Commands.Run(new UnitMoveTo(stepPoint, 0.3f));
                 yield return Seconds(2f);
                 travel = (a.Position - from).To2D().magnitude;
+                detail["metresFromStepPoint"] = (a.Position - stepPoint).To2D().magnitude;
             }
             finally { turn.ModifyMovementLimit(previousModifier); }
             detail["nativeStepMode"] = stepMode;
@@ -363,7 +374,9 @@ namespace KingmakerFlight.RuntimeHarness
             detail["attackCommand"] = hasAttack;
             detail["flightCommits"] = product.AimOrdersCommitted - committed;
             Check("destination native handover: native five-foot movement and the world enemy click retained game ownership",
-                (bool)detail["stepAvailableAtStart"] && stepPassed && travel > 0.5f && travel <= 1.53f && stepMetres > 0.5f && restricted && explicitAtAttack && passed && handled && hasAttack
+                (bool)detail["stepAvailableAtStart"] && stepPassed && travel > 0.5f
+                && travel <= TurnController.MetersOfFiveFootStep + 0.02f && Math.Abs(travel - stepMetres) < 0.15f
+                && (float)detail["metresFromStepPoint"] <= 0.35f && restricted && explicitAtAttack && passed && handled && hasAttack
                 && product.AimOrdersCommitted == committed, detail);
             sample.ResolveScreenHit = false;
         }
