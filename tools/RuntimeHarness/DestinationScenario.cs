@@ -28,6 +28,8 @@ namespace KingmakerFlight.RuntimeHarness
             public int Wheel, Page;
             public bool MouseWasCaptured, ResolveScreenHit;
             public int ClicksSent;
+            public TurnController TurnOnClick;
+            public bool StepModeOnClick;
             public bool CameraAcceptedWheel, UiAcceptedSubmit;
 
             // Read the actual predicates installed on the game camera and UI module while this
@@ -41,7 +43,13 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 product.DestinationInject(X, Y, ResolveScreenHit ? Array.Empty<float>() : Ground.HasValue ? new[] { Ground.Value.x, Ground.Value.y, Ground.Value.z } : null,
                     Wheel, Page, Ctrl, Shift, Ui, Focused, Mouse, Mouse || MouseHeld, Enter, Enter || EnterHeld, Escape, Escape || EscapeHeld);
-                if (Mouse) { ClicksSent++; MouseWasCaptured = product.AimCapturing; }
+                if (Mouse)
+                {
+                    ClicksSent++;
+                    TurnOnClick = CurrentTurn;
+                    StepModeOnClick = TurnOnClick?.EnabledFiveFootStep == true;
+                    MouseWasCaptured = product.AimCapturing;
+                }
                 if (Wheel != 0) CameraAcceptedWheel = GameHookAllows(product, "ZoomPrefix");
                 if (Enter || Escape) UiAcceptedSubmit = GameHookAllows(product, "SubmitPrefix");
                 Wheel = Page = 0;
@@ -237,19 +245,30 @@ namespace KingmakerFlight.RuntimeHarness
             }
             Check("destination delayed routes: Escape, selection, inventory and ability targeting retired each waiting generation",
                 cancellations.Count == 4 && System.Linq.Enumerable.All(cancellations, row => (bool)row["passed"]), cancellations);
-            yield return NativeDestinationHandover(a, enemy, home, dir, sample, record);
+            yield return NativeDestinationHandover(a, enemy, home, dir, pilot, sample, record);
             record["injectedReads"] = product.AimInjectedFrames - injected; record["gameReads"] = product.AimGameFrames - game;
             Check("destination input tier: delivered at the product input boundary on each frame", (int)record["injectedReads"] > 50 && (int)record["gameReads"] == 0, record);
         }
 
         // Screen samples use the actual game raycast. The step command and the enemy handler
         // are dispatched explicitly because product-level input injection does not drive Unity's mouse.
-        private IEnumerator NativeDestinationHandover(UnitEntityData a, UnitEntityData enemy, Vector3 home, Vector3 dir,
+        private IEnumerator NativeDestinationHandover(UnitEntityData a, UnitEntityData enemy, Vector3 home, Vector3 dir, bool pilot,
             DestinationSample sample, JObject record)
         {
             TurnController turn = null;
             yield return FlyerTurnNow(a, t => turn = t);
             yield return CombatPosition(a, turn, home, GlideStart);
+            // Previous cases have moved on this turn. Start the step on a genuinely fresh
+            // turn, then use the same public movement modifier the game binds to Shift.
+            TurnController previousTurn = turn;
+            yield return EndTurn(previousTurn);
+            turn = null;
+            yield return FlyerTurn(a, previousTurn, t => turn = t);
+            if (turn == null || !ReferenceEquals(turn, CurrentTurn))
+            {
+                Check("destination native handover: a fresh flyer turn was observed", false, record);
+                yield break;
+            }
             Select(a);
             Focus(a);
             yield return Seconds(0.5f);
@@ -270,30 +289,53 @@ namespace KingmakerFlight.RuntimeHarness
             sample.ResolveScreenHit = true;
             sample.Ui = false;
             sample.X = screen.x; sample.Y = screen.y;
-            var field = typeof(TurnController).GetField("m_MovementLimit", BindingFlags.Instance | BindingFlags.NonPublic);
-            object previous = field?.GetValue(turn);
+            bool previousModifier = turn.ModifyMovementLimitValue;
+            detail["stepAvailableAtStart"] = turn.HasFiveFootStep();
+            float stepBefore = turn.MetersMovedByFiveFootStep;
             bool stepMode = false, stepPassed = false;
             float travel = 0f;
             try
             {
-                if (field != null) field.SetValue(turn, Enum.ToObject(field.FieldType, 1));
+                turn.ModifyMovementLimit(true);
                 stepMode = turn.EnabledFiveFootStep;
                 yield return Frames(4);
                 Game.Instance.ClickEventsController.SelectClickObject(screen, out var target, out var at, out var handler);
                 detail["stepHandler"] = handler?.GetType().Name;
                 sample.Mouse = true;
                 yield return Frames(3);
-                stepPassed = stepMode && handler is ClickGroundHandler && !sample.MouseWasCaptured;
+                detail["sameTurnOnClick"] = ReferenceEquals(turn, sample.TurnOnClick);
+                detail["stepModeOnClick"] = sample.StepModeOnClick;
+                stepPassed = stepMode && sample.StepModeOnClick && ReferenceEquals(turn, sample.TurnOnClick)
+                    && handler is ClickGroundHandler && !sample.MouseWasCaptured;
                 Vector3 from = a.Position;
                 if (stepPassed) a.Commands.Run(new UnitMoveTo(stepPoint, 0.3f));
                 yield return Seconds(2f);
                 travel = (a.Position - from).To2D().magnitude;
             }
-            finally { if (field != null && previous != null) field.SetValue(turn, previous); }
+            finally { turn.ModifyMovementLimit(previousModifier); }
             detail["nativeStepMode"] = stepMode;
             detail["stepPassed"] = stepPassed;
             detail["stepTravel"] = travel;
-            yield return FlyerTurnNow(a, t => turn = t);
+            float stepMetres = turn.MetersMovedByFiveFootStep - stepBefore;
+            detail["nativeStepMetres"] = stepMetres;
+            bool restricted = true;
+            if (pilot)
+            {
+                sample.ResolveScreenHit = false;
+                sample.Ui = true; sample.Ground = null; sample.Page = 1;
+                yield return Frames(5);
+                float beforeEnter = turn.GetRemainingTime();
+                detail["afterStepLabel"] = product.AimLabel;
+                restricted = product.DestinationExplicit && !product.AimAllowed && (product.AimLabel ?? "").Contains("five-foot step");
+                sample.Enter = true; yield return Frames(4);
+                restricted &= Math.Abs(turn.GetRemainingTime() - beforeEnter) < 0.001f && product.AimOrdersCommitted == committed;
+                sample.Escape = true; yield return Frames(3);
+                sample.Ui = false; sample.ResolveScreenHit = true;
+            }
+            detail["afterStepRestrictionHeld"] = restricted;
+            previousTurn = turn;
+            yield return EndTurn(previousTurn);
+            yield return FlyerTurn(a, previousTurn, t => turn = t);
             Select(a); Focus(enemy);
             yield return Seconds(1f);
             // Find the enemy's own collider using the game's normal click priority.
@@ -321,7 +363,7 @@ namespace KingmakerFlight.RuntimeHarness
             detail["attackCommand"] = hasAttack;
             detail["flightCommits"] = product.AimOrdersCommitted - committed;
             Check("destination native handover: native five-foot movement and the world enemy click retained game ownership",
-                stepPassed && travel > 0.5f && travel <= 1.53f && explicitAtAttack && passed && handled && hasAttack
+                (bool)detail["stepAvailableAtStart"] && stepPassed && travel > 0.5f && travel <= 1.53f && stepMetres > 0.5f && restricted && explicitAtAttack && passed && handled && hasAttack
                 && product.AimOrdersCommitted == committed, detail);
             sample.ResolveScreenHit = false;
         }
