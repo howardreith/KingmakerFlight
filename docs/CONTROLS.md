@@ -254,14 +254,16 @@ Hold D-pad right for half a second to open Flight. On the ground use D-pad up an
 | D-pad up or down | Edit the target height in one-metre steps, within the usual limits. Without a chosen point the mark starts directly above the flyer. |
 | Right stick | Move the camera. An existing mark stays at its world position. |
 | A / Cross | With the left stick at rest, confirm the previously displayed green quote. Editing and confirming together only updates the preview. Check the new quote and press again. |
-| B / Circle | Cancel the preview or waiting route for free. With nothing planned, close Flight and return input to the game. |
-| Y / Triangle | Request landing at the displayed price. |
+| B / Circle | Cancel the preview or waiting route for free. Press again to close. If the left stick is still deflected, the closing prompt stays up until you release it. No third press is needed. |
+| Y / Triangle | Land at the displayed price, including during a climb or descent. If the price changes, check it again before pressing Y. |
 
-The vertical cue links the ground footprint to the aerial endpoint. A small cross over a non-floor hit cannot be confirmed. Keep aiming until a floor mark appears. Neutral means no order is ready. Red explains the refusal. The route line appears only in turn-based combat. A pending move still owns its route. Canceling a preview leaves an executing order alone. Close Flight for the game's normal actions, movement controls, attacks and interactions.
+The vertical cue links the ground footprint to the aerial endpoint. A small cross means the stick is off the floor. Height edits still count. Move back onto floor to see the updated destination or cancel with B / Circle. Stop or a new command clears the edit. The fly prompt appears only when the displayed order is ready to confirm. Neutral means no order is ready. Red explains the refusal. The route line appears only in turn-based combat. A pending move still owns its route. Canceling a preview leaves an executing order alone. Close Flight for the game's normal actions, movement controls, attacks and interactions.
 
 A new selection, turn, device or input context discards the old plan. Losing the active Wings also ends the plan. If a window interrupts the hold that opened Flight, Flight keeps the release. A short tap without the hold stays with the game.
 
-[Gamepad qualification and physical checks](evidence/s09b/DESKTOP.md)
+In turn-based play a selected five-foot step reserves horizontal movement for the step. Switch step mode off before confirming ordinary travel. After taking a step, wait until your next turn to fly horizontally. A landing remains available if you can pay for it.
+
+[Candidate 2 measurements and physical checks](evidence/s09b/CANDIDATE-2.md) · [Original gamepad qualification](evidence/s09b/DESKTOP.md)
 
 ### Original gamepad controls
 
