@@ -93,6 +93,11 @@ namespace KingmakerFlight.RuntimeHarness
             product = ProductAccess.Find();
             WriterTrace.Install(harmony);
             result["product"] = new JObject { ["version"] = product.Version, ["assemblySha256"] = Evidence.Sha256(product.Assembly.Location), ["active"] = product.Active };
+            if (scenario.StartsWith("s09-destinations", StringComparison.Ordinal) || scenario == "s06-aim-handover-open" || scenario == "s08-combat-off-open")
+            {
+                result["product"]["destinationControlsAtLoad"] = product.DestinationControls;
+                result["product"]["pilotAtLoad"] = product.PilotEnabled;
+            }
             Check("product loaded and enabled", product.Active, null);
             result["product"]["carrierHook"] = new JObject { ["ready"] = product.CarrierHookReady, ["status"] = product.CarrierHookStatus };
             Check("product carrier write hook ready: setter prefix and store gate installed with inlining disabled", product.CarrierHookReady, result["product"]["carrierHook"]);

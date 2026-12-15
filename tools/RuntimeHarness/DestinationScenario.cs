@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.UnitLogic.Commands;
+using Kingmaker.TurnBasedMode;
 using Kingmaker;
 using Kingmaker.Controllers.Clicks;
 using Kingmaker.EntitySystem.Entities;
@@ -148,9 +149,19 @@ namespace KingmakerFlight.RuntimeHarness
             bool heightWheelOwned = !sample.CameraAcceptedWheel && product.DestinationExplicit;
             float[] pinned = product.AimGround;
             yield return film.Record(0.45f);
-            sample.Ctrl = false; sample.X += 2f; sample.Ground = Node(home + dir * 6f);
+            sample.Ctrl = false;
+            sample.ResolveScreenHit = true;
+            var camera = Game.GetCamera();
+            Vector3 screenBeforePan = camera.WorldToScreenPoint(a.Position);
+            Game.Instance.UI.GetCameraRig().ScrollToImmediately(home + dir * 2f);
+            yield return Frames(6);
+            float panPixels = (camera.WorldToScreenPoint(a.Position) - screenBeforePan).magnitude;
+            bool pinnedDuringPan = panPixels > 2f && SameDestination(pinned, product.AimGround);
+            Focus(a); yield return Frames(4);
+            sample.ResolveScreenHit = false;
+            sample.X += 2f; sample.Ground = Node(home + dir * 6f);
             yield return Frames(5);
-            bool stable = SameDestination(pinned, product.AimGround);
+            bool stable = pinnedDuringPan && SameDestination(pinned, product.AimGround);
             yield return film.Record(0.45f);
             sample.Ui = true; sample.X += 100f; sample.Ground = null; yield return Frames(3);
             sample.Ui = false; sample.X += 40f; sample.Ground = Node(home + dir * 6f); yield return Frames(3);
@@ -158,6 +169,8 @@ namespace KingmakerFlight.RuntimeHarness
             sample.X += 12f; yield return Seconds(0.8f);
             var combined = new JObject { ["target"] = product.AimTarget, ["quote"] = product.AimCostMetres, ["sequence"] = product.AimSequenceName,
                 ["latchedAcrossInjectedGroundChangeJitterAndUi"] = stable, ["available"] = budget, ["previewSpend"] = budget - available() };
+            combined["actualCameraPanPixels"] = panPixels;
+            combined["columnRetainedDuringCameraPan"] = pinnedDuringPan;
             combined["nativeZoomAllowedPlainWheel"] = plainWheelPassed;
             combined["nativeZoomBlockedCtrlWheel"] = heightWheelOwned;
             bool display = product.AimAllowed && product.DestinationExplicit && !SameDestination(pinned, product.AimGround);
@@ -253,7 +266,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("destination input tier: delivered at the product input boundary on each frame", (int)record["injectedReads"] > 50 && (int)record["gameReads"] == 0, record);
         }
 
-        // Screen samples use the actual game raycast. The step command and the enemy handler
+        // Screen samples use the actual game raycast. The ground step and enemy click handlers
         // are dispatched explicitly because product-level input injection does not drive Unity's mouse.
         private IEnumerator NativeDestinationHandover(UnitEntityData a, UnitEntityData enemy, Vector3 home, Vector3 dir, bool pilot,
             DestinationSample sample, JObject record)
@@ -318,7 +331,20 @@ namespace KingmakerFlight.RuntimeHarness
                 stepPassed = floorFound && stepMode && sample.StepModeOnClick && ReferenceEquals(turn, sample.TurnOnClick)
                     && handler is ClickGroundHandler && !sample.MouseWasCaptured;
                 Vector3 from = a.Position;
-                if (stepPassed) a.Commands.Run(new UnitMoveTo(stepPoint, 0.3f));
+                // Kingmaker's turn-based ground handler consumes its cached cursor path. Prime that
+                // native prediction from our sampled floor point in the same call as the native click.
+                // The desktop hardware pointer has not moved to the injected screen coordinate.
+                if (stepPassed)
+                {
+                    turn.ActionsStates.ApproachRadius = 0f;
+                    turn.ActionsStates.ApproachPoint = stepPoint;
+                    PathVisualizer.Instance.CalculatePathForCommand(turn.ActionsStates, true, true);
+                    var predicted = PathVisualizer.Instance.CurrentPathForUnit(a.View);
+                    bool hasPath = predicted?.vectorPath != null && predicted.vectorPath.Count > 0;
+                    float error = hasPath ? (predicted.vectorPath.Last() - stepPoint).To2D().magnitude : -1f;
+                    detail["nativePredictionError"] = error;
+                    stepPassed = hasPath && error >= 0f && error < 0.15f && handler.OnClick(target, at, 0, false, false);
+                }
                 yield return Seconds(2f);
                 travel = (a.Position - from).To2D().magnitude;
                 detail["metresFromStepPoint"] = (a.Position - stepPoint).To2D().magnitude;
