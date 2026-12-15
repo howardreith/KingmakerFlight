@@ -212,7 +212,7 @@ namespace KingmakerFlight.RuntimeHarness
         {
             // A feedback loop stops holding the axis when the preview is far enough.
             // The product alone chooses the hit and path from the native screen cursor.
-            PadAxes.Left = Vector2.right * 0.72f;
+            PadAxes.Left = (Game.Instance.Player.IsInCombat ? Vector2.up : Vector2.right) * 0.72f;
             for (int i = 0; i < 100; i++)
             {
                 yield return null;
@@ -269,13 +269,19 @@ namespace KingmakerFlight.RuntimeHarness
                 }
                 float[] goal = product.AimGround;
                 float distance = PadDistance(a, goal);
-                float expected = vertical ? (pilot ? 2f : 1f) : distance + (combined ? 1f : 0f);
+                // The pathfinder may bend around an obstacle. Price every displayed
+                // ground segment independently of the endpoint displacement and quote.
+                float[] route = product.AimPreviewRoute;
+                int shownLegs = vertical ? 0 : (route?.Length ?? 0) / 3 - 1;
+                float path = RouteLength(route);
+                float expected = vertical ? (pilot ? 2f : 1f) : path + (combined ? 1f : 0f);
                 float target = kind == "MoveOnly" ? height : height + 1f;
                 float quote = product.AimCostMetres ?? -1f;
                 bool shown = product.AimPreviewDrawn && product.AimAllowed && product.AimSequenceName == kind
                     && (vertical || product.AimRouteLinePoints >= 2) && Math.Abs((product.AimTarget ?? -1f) - target) < 0.001f;
                 var order = new JObject { ["kind"] = kind, ["pilot"] = pilot, ["allowed"] = product.AimAllowed, ["label"] = product.AimLabel,
-                    ["shown"] = shown, ["routePoints"] = product.AimRouteLinePoints, ["expected"] = expected, ["quote"] = quote, ["start"] = height,
+                    ["shown"] = shown, ["routePoints"] = product.AimRouteLinePoints, ["path"] = path, ["shownLegs"] = shownLegs,
+                    ["expected"] = expected, ["quote"] = quote, ["start"] = height,
                     ["target"] = target, ["distance"] = distance, ["frame"] = film.FrameCount, ["available"] = budget,
                     ["actorScreen"] = Game.GetCamera().WorldToScreenPoint(a.Position).ToString(),
                     ["cursor"] = RewiredCursorController.CursorPos.ToString(), ["hit"] = goal == null ? null : new JArray(goal),
@@ -313,7 +319,8 @@ namespace KingmakerFlight.RuntimeHarness
                     shown && marker && (bool)order["sameTurn"] && Math.Abs((float)order["beforeConfirm"] - budget) < 0.002f
                     && (int)order["previewRolls"] == 0 && (int)order["previewMoves"] == 0 && Math.Abs(quote - expected) < 0.05f
                     && Math.Abs(spend - quote) < (kind == "MoveOnly" ? 0.15f : 0.01f) && (int)order["orders"] == 1
-                    && commands == legs && (vertical ? commands == 0 : commands > 0 && distance > 2f) && error >= 0f && error < 0.15f
+                    && commands == legs && legs == shownLegs && (vertical ? commands == 0 : commands > 0 && distance > 2f && path >= distance - 0.01f)
+                    && error >= 0f && error < 0.15f
                     && (int)order["rolls"] == (vertical && pilot ? 1 : 0) && ReachedStep(a, target)
                     && (int)order["settlements"] == (combined ? 1 : 0), order);
             }
