@@ -14,7 +14,7 @@ This experimental mouse and keyboard option gives one selected, player-controlle
 
 ### Preview and input ownership
 
-An explicit plan keeps its altitude when the destination moves. Retargeting requires more than **6 screen pixels** of intentional movement from the latched sample. Camera motion with a stationary pointer preserves a latched world column. On return from UI the first world sample establishes a new pointer baseline. An input-mode change clears the plan. Plain wheel zoom, tactical pause, Shift step/selection, native contextual clicks and gamepad controls use their existing paths.
+An explicit plan keeps its altitude when the destination moves. Retargeting requires more than **6 screen pixels** of intentional movement from the latched sample. Camera motion with a stationary pointer preserves a latched world column. On return from UI the first world sample establishes a new pointer baseline. An input-mode change clears the plan. Plain wheel zoom, tactical pause, Shift step/selection, and native contextual clicks use their existing paths. The gamepad followed the original path in 09A.
 
 Use the game's selected click handler to distinguish a real ground move from an attack, interaction or ability. Only a Flight confirmation owns the mouse through release. The game’s pointer tick continues to run during passive feedback. Keyboard ownership is limited to an explicit plan or pending confirmation. Text fields and modal screens retain normal key handling. Observing a canceled plan’s key-up prevents the same press from confirming another game action.
 
@@ -34,7 +34,7 @@ The [DESKTOP qualification record](evidence/s09a/DESKTOP.md) reports the measure
 
 ### Research decisions
 
-Ctrl is the owner's chosen height modifier. Enter completes toolbar-to-vertical keyboard operation. This slice retains ground-relative height, existing units and increments, ordinary camera controls, supported game modes and explicit landing. Five-foot height increments, a world-space level across ravines, falls, ceilings, choosing stacked surfaces and free-air routes are deferred. Group movement, enemy flight, persistent flight, new sources and comprehensive maneuverability changes are also outside this slice. Sprint 09B controller destination orders would be a separately reviewed follow-on.
+Ctrl is the owner's chosen height modifier. Enter completes toolbar-to-vertical keyboard operation. This slice retains ground-relative height, existing units and increments, ordinary camera controls, supported game modes and explicit landing. Five-foot height increments, a world-space level across ravines, falls, ceilings, choosing stacked surfaces and free-air routes are deferred. Group movement, enemy flight, persistent flight, new sources and comprehensive maneuverability changes are also outside this slice. The [09B follow-on](evidence/s09b/DESKTOP.md) covers gamepad destinations separately.
 
 ## Ten-minute owner playtest
 

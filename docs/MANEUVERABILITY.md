@@ -105,10 +105,7 @@ four straight routes, the record within 5 cm of the harness's own displacement m
 refused only for the player's own orders: a flyer that is not under direct control (frightened, panicked, confused)
 moves as the game makes it, its compulsory flight from fear included (`s07-review-open`), and its flight is not counted as its own travel and does not set its heading. The game's click prediction (a
 temporary command list) and every move Flight issued (also one queued and run later) are never touched; the acting
-flyer's own command list is taken as its turn starts. With the mouse the player is
-told to fly with Ctrl and the mouse; on a controller, that the pilot supports height and landing there and horizontal
-flight is ordered with the mouse (**pilot** limit: no controller-only horizontal flight under the pilot; the safe
-fallback is to land with the controller and move on foot). Nothing is moved or spent by a refused order. Native:
+flyer's own command list is taken as its turn starts. With experimental destinations enabled, one selected airborne flyer can aim an approved route with either mouse or gamepad. The gamepad uses the same priced route and pilot checks. With that option off, the original gamepad scheme supports height and landing and the mouse uses Ctrl for horizontal flight. Nothing is moved or spent by a refused order. Native:
 `s07-review-open` (three game move orders on a fresh stationary turn: no movement, no charge, no travel, no heading, still
 a hover check), `s07-pad-open` (the controller's message, nothing moved). A **five-foot step** (the turn's own step mode)
 goes through: it is the game's legal step, counts as flight (`s07-review-open`: the turn's end then needs slow flight),
@@ -242,7 +239,7 @@ Out of combat nothing is charged and no routine check is made.
 
 - **One roll per order, at commitment**, against its highest DC, with the game's own d20 (`RuleRollD20` through the
   Rulebook): an aimed order at the click; a climb by key at the confirming press; a climb from the flight panel or the
-  gamepad at the panel's confirmation. The order's own flight (its height following the route included) is never rolled again. A roll is
+  original gamepad scheme at the panel's confirmation. A gamepad destination confirms the displayed aim with A / Cross. The order's own flight (its height following the route included) is never rolled again. A roll is
   never spent on an order refused for another reason (out of range, not affordable, outdated).
 - **The click approves the risk it was shown**: the eligibility, the Fly modifier, the DC, the maneuvers a failure would
   block and the projected turn end after the order (its kind and chance; a worse forecast needs a fresh click, a cheaper

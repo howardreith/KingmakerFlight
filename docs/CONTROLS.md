@@ -9,11 +9,11 @@ humanoid holds a hover stance (see `HOVER-POSE.md`).
 
 ## Experimental mouse and keyboard destinations
 
-Enable **Experimental destination controls (mouse and keyboard)** in the mod manager to try this scheme with one selected airborne party flyer. The option defaults to off. With it off, Ctrl + drag and the altitude keys below keep their usual behavior.
+Enable **Experimental destination controls (mouse, keyboard and gamepad)** in the mod manager to try this scheme with one selected airborne party flyer. The option defaults to off. With it off, Ctrl + drag and the altitude keys below keep their usual behavior.
 
 Hover empty ground to preview level flight. Click a green destination to fly. The first Ctrl + wheel detent uses the floor under the pointer at that instant. Further detents edit altitude in one-metre steps. Let go of Ctrl to keep the preview, or move the pointer more than six pixels over the world to retarget at that altitude. PageUp or PageDown starts a straight-up or straight-down preview at the flyer when there is no explicit plan. This works over the action bar. Enter confirms an explicit plan and Escape cancels it. A pending click can also be canceled with Escape. Inspect the height, price and any Fly check in the preview before confirming.
 
-Grounded PageUp takes off to 0.5 m. Press it again to preview a climb. After a successful click, the confirmation stays visible during movement. Aim again to preview another order. Use End or the Wings icon to land. Shift steps, plain wheel zoom, tactical pause and gamepad controls keep their existing bindings. [Design and physical playtest](DESIGN-S09-DESTINATION-CONTROLS.md)
+Grounded PageUp takes off to 0.5 m. Press it again to preview a climb. After a successful click, the confirmation stays visible during movement. Aim again to preview another order. Use End or the Wings icon to land. Shift steps, plain wheel zoom and tactical pause keep their existing bindings. See [Gamepad](#gamepad) for stick input. [Design and physical playtest](DESIGN-S09-DESTINATION-CONTROLS.md)
 
 ## The Wings icon
 
@@ -212,8 +212,7 @@ The panel of earlier builds is still there for diagnosis. Open the mod manager (
 tick **Show the diagnostic flight panel with mouse and keyboard**. Untick it to hide the panel again. Showing or hiding it
 changes no flight: a hidden panel only drops the height it was planning. The panel is not built unless this option, or
 an open gamepad flight mode, first asks for it; once hidden it is inactive (its objects stay in the scene, switched
-off, until Flight unloads). On a controller the panel does not need this option: it is shown while flight mode is open,
-and only then (see Gamepad).
+off, until Flight unloads). Gamepad Flight mode uses the panel for takeoff and original controls. Experimental airborne destinations use a compact readout (see Gamepad).
 
 With the option on, select a party character with active Wings. A **Flight** panel appears at the left of the screen and names the character
 and its Wings by the toggle's name (for Red Draconic Wings the game calls it "Wings": "Wings: can fly."). When several
@@ -243,8 +242,30 @@ to that path.
 
 ## Gamepad
 
-In the game's own gamepad mode (the game's controller setting), flight works from the controller alone. The flight
-panel is flight mode's own overlay: it is on screen while flight mode is open, and at no other time.
+### Experimental gamepad destinations
+
+Enable **Experimental destination controls (mouse, keyboard and gamepad)** in the mod manager. This setting and the maneuverability pilot are separate and both default to off. Select **one unlinked flyer** with active Wings. Kingmaker can keep a party linked during exploration even when a single portrait is highlighted. Unlink the flyer using the game's party controls first.
+
+Hold D-pad right for half a second to open Flight. On the ground use D-pad up and A / Cross to take off to 0.5 m. In the air a compact readout replaces the height panel. Release the sticks and buttons before aiming.
+
+| Control | While airborne in Flight |
+|---|---|
+| Left stick | Aim at bare floor. Release to hold the proposed point. The first aim starts below the flyer. A later aim starts from the existing mark. |
+| D-pad up or down | Edit the target height in one-metre steps, within the usual limits. Without a chosen point the mark starts directly above the flyer. |
+| Right stick | Move the camera. An existing mark stays at its world position. |
+| A / Cross | With the left stick at rest, confirm the previously displayed green quote. Editing and confirming together only updates the preview. Check the new quote and press again. |
+| B / Circle | Cancel the preview or waiting route for free. With nothing planned, close Flight and return input to the game. |
+| Y / Triangle | Request landing at the displayed price. |
+
+The vertical cue links the ground footprint to the aerial endpoint. A small cross over a non-floor hit cannot be confirmed. Keep aiming until a floor mark appears. Neutral means no order is ready. Red explains the refusal. The route line appears only in turn-based combat. A pending move still owns its route. Canceling a preview leaves an executing order alone. Close Flight for the game's normal actions, movement controls, attacks and interactions.
+
+A new selection, turn, device or input context discards the old plan. Losing the active Wings also ends the plan. If a window interrupts the hold that opened Flight, Flight keeps the release. A short tap without the hold stays with the game.
+
+[Gamepad qualification and physical checks](evidence/s09b/DESKTOP.md)
+
+### Original gamepad controls
+
+With destination controls off, or when the selection does not qualify for a single destination, the original height panel remains available.
 
 1. **Select the flyer** with the game's own gamepad controls. No panel appears. One line near the upper left, beside
    the party portraits, says who can fly and how to open flight mode: "Valerie: Hold D-pad right for Flight", or, in the air, "Valerie flying at 3.0 m
@@ -275,7 +296,7 @@ takes it off, changes its height and lands it.
 
 ## Keys
 
-The keys reach the same controls directly, without a plan:
+With experimental destinations disabled, keys reach the controls directly.
 
 | Key | Effect |
 |---|---|
@@ -301,12 +322,8 @@ the game's turn-based combat, on the flyer's own turn:
   its route or its drop, whichever is more. It also
   shows any Fly check the order needs, with its chance. The check is rolled when you click; on a failure the order is not
   carried out, nothing is spent, and that maneuver cannot be tried again this turn.
-- Page Up from the air is a vertical climb, which needs a Fly check: the first press shows the check and changes nothing;
-  press again within 5 s to roll it. Page Down needs no check.
-- A normal click-to-move while airborne is refused before the character moves (nothing is spent): fly with Ctrl and the
-  mouse, where each order is priced and checked. A five-foot step (Shift) still works, and after it no other movement is
-  possible this turn, as in the game. On a controller the pilot supports height and landing; horizontal flight under the
-  pilot needs the mouse (land with the controller to move on foot).
+- An airborne vertical climb needs a Fly check. The original Page Up key shows the check first and requires another press within five seconds. With experimental destinations enabled, confirm the shown price and risk with Enter, a click or A / Cross as appropriate.
+- Native unpriced movement remains restricted. Use an approved flight order. With experimental destinations enabled, both mouse and gamepad can aim and confirm priced horizontal travel. With the option off, use Ctrl and the mouse for pilot horizontal orders. The original gamepad scheme can change height and land. The native five-foot step still works and prevents further flight movement that turn.
 - The readout shows the acting flyer's end-of-turn risk at all times, for example "Valerie · Hover · DC 15 · 40% to stay
   up · failure lands here", and the Ctrl label shows what the turn's end would need after the order.
 - At the end of the flyer's turn, a flyer that did not move must make a hover check (DC 15), and one that flew half a move
