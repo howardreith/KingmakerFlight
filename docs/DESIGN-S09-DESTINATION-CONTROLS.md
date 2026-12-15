@@ -28,6 +28,8 @@ A plan belongs to its selection, actor, active flight, turn and input context. R
 
 Keep physical acceptance separate from controller-side input injection. Inspect native receipts for option and pilot state, actual game commands, movement and balances, mod stack, loaded hashes and restoration. Record whether Unity actually receives a posted desktop input message. Physical acceptance requires the owner to use their mouse and keyboard.
 
+The [DESKTOP qualification record](evidence/s09a/DESKTOP.md) reports the measured orders, input ownership, pilot settings and retained failures on both mod stacks.
+
 ### Research decisions
 
 Ctrl is the owner's chosen height modifier. Enter completes toolbar-to-vertical keyboard operation. This slice retains ground-relative height, existing units and increments, ordinary camera controls, supported game modes and explicit landing. Five-foot height increments, a world-space level across ravines, falls, ceilings, choosing stacked surfaces and free-air routes are deferred. Group movement, enemy flight, persistent flight, new sources and comprehensive maneuverability changes are also outside this slice. Sprint 09B controller destination orders would be a separately reviewed follow-on.
