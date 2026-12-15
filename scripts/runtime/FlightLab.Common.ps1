@@ -1794,6 +1794,7 @@ $destinationChecks = [ordered]@{
     'destination film:' = 1
     'destination ownership:' = 1
     'destination other input:' = 1
+    'destination native handover:' = 1
     'destination delayed routes:' = 1
     'destination input tier:' = 1
 }

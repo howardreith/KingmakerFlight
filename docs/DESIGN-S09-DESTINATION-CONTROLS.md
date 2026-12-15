@@ -26,7 +26,7 @@ The destination adapter supplies the world point and target height to Flight's e
 
 A plan belongs to its selection, actor, active flight, turn and input context. Replace its route generation on retarget or invalidation. Late callbacks compare the state and request identity before publishing a route. When an order is busy, display its refusal without starting another search on its movement agent. Subsequent real nonflight commands retain cancellation authority.
 
-Keep physical acceptance separate from controller-side input injection. Inspect native receipts for option and pilot state, actual game commands, movement and balances, mod stack, loaded hashes and restoration. A posted desktop input message is evidence of hardware behavior only if Unity actually receives the input and responds as expected.
+Keep physical acceptance separate from controller-side input injection. Inspect native receipts for option and pilot state, actual game commands, movement and balances, mod stack, loaded hashes and restoration. Record whether Unity actually receives a posted desktop input message. Physical acceptance requires the owner to use their mouse and keyboard.
 
 ### Research decisions
 

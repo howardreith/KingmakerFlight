@@ -50,11 +50,17 @@ namespace KingmakerFlight.Native
             input.OtherClick = Input.GetMouseButtonDown(1);
             input.WheelSteps = DestinationPlan.WheelSteps(Input.mouseScrollDelta.y);
             input.Ground = null;
-            if (!input.OverUi && DestinationContext(input) && DestinationFlyer() != null && Game.Instance?.ClickEventsController != null && Game.GetCamera() != null)
-            {
-                Game.Instance.ClickEventsController.SelectClickObject(input.Pointer, out var hit, out var at, out var handler);
-                if (handler is ClickGroundHandler) input.Ground = at;
-            }
+            if (!input.OverUi && DestinationContext(input) && DestinationFlyer() != null)
+                input.Ground = MovementGroundAt(input.Pointer);
+        }
+
+        // Ask the same controller that will dispatch the click. Unit and map-object handlers
+        // keep the click even if a piece of walkable floor lies behind their collider.
+        internal static Vector3? MovementGroundAt(Vector2 pointer)
+        {
+            if (Game.Instance?.ClickEventsController == null || Game.GetCamera() == null) return null;
+            Game.Instance.ClickEventsController.SelectClickObject(pointer, out var hit, out var at, out var handler);
+            return handler is ClickGroundHandler ? at : (Vector3?)null;
         }
 
         private static void ReadOwnedEdges(ref AimInput input)

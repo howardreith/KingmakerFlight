@@ -2,6 +2,10 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Reflection;
+using Kingmaker.Controllers.Clicks.Handlers;
+using Kingmaker.UnitLogic.Commands;
 using Kingmaker;
 using Kingmaker.Controllers.Clicks;
 using Kingmaker.EntitySystem.Entities;
@@ -22,19 +26,30 @@ namespace KingmakerFlight.RuntimeHarness
             public float X = 160f, Y = 150f;
             public bool Ctrl, Shift, Ui, Focused = true, Mouse, Enter, Escape, MouseHeld, EnterHeld, EscapeHeld;
             public int Wheel, Page;
-            public bool MouseWasCaptured;
+            public bool MouseWasCaptured, ResolveScreenHit;
             public int ClicksSent;
+            public bool CameraAcceptedWheel, UiAcceptedSubmit;
+
+            // Read the actual predicates installed on the game camera and UI module while this
+            // sample is pending. This witnesses ownership at the hook, not hardware delivery.
+            private static bool GameHookAllows(ProductAccess product, string method)
+            {
+                var bindings = product.Assembly.GetType("KingmakerFlight.Native.DestinationBindings", true);
+                return (bool)bindings.GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
+            }
             public void Send(ProductAccess product)
             {
-                product.DestinationInject(X, Y, Ground.HasValue ? new[] { Ground.Value.x, Ground.Value.y, Ground.Value.z } : null,
+                product.DestinationInject(X, Y, ResolveScreenHit ? Array.Empty<float>() : Ground.HasValue ? new[] { Ground.Value.x, Ground.Value.y, Ground.Value.z } : null,
                     Wheel, Page, Ctrl, Shift, Ui, Focused, Mouse, Mouse || MouseHeld, Enter, Enter || EnterHeld, Escape, Escape || EscapeHeld);
                 if (Mouse) { ClicksSent++; MouseWasCaptured = product.AimCapturing; }
+                if (Wheel != 0) CameraAcceptedWheel = GameHookAllows(product, "ZoomPrefix");
+                if (Enter || Escape) UiAcceptedSubmit = GameHookAllows(product, "SubmitPrefix");
                 Wheel = Page = 0;
                 Mouse = Enter = Escape = false;
             }
         }
 
-        private IEnumerator DestinationCases(UnitEntityData a, UnitEntityData b, TurnController turn, Vector3 home, Vector3 dir, bool pilot, JObject record)
+        private IEnumerator DestinationCases(UnitEntityData a, UnitEntityData b, UnitEntityData enemy, TurnController turn, Vector3 home, Vector3 dir, bool pilot, JObject record)
         {
             var sample = new DestinationSample();
             AimInjector.Destination = sample;
@@ -54,6 +69,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return CombatPosition(a, turn, home, GlideStart);
             Vector3 floor = Node(home + dir * 4f);
             sample.Ground = floor;
+            sample.X += 20f; // the user aims after the new turn and fixture positioning
             yield return Seconds(1f);
             float start = product.OwnedAltitude(a) ?? -1f;
             Func<float> available = () => turn.GetRemainingTime() * a.CurrentSpeedMps;
@@ -62,7 +78,8 @@ namespace KingmakerFlight.RuntimeHarness
             var level = new JObject { ["quote"] = product.AimCostMetres, ["shown"] = product.AimAllowed, ["sequence"] = product.AimSequenceName };
             sample.Enter = true; // automatic feedback must not take a keyboard confirm
             yield return Frames(4);
-            bool hoverIgnoredEnter = product.AimOrdersCommitted == committed && !product.DestinationExplicit;
+            bool hoverIgnoredEnter = product.AimOrdersCommitted == committed && !product.DestinationExplicit && sample.UiAcceptedSubmit;
+            level["nativeSubmitAllowedOnHover"] = sample.UiAcceptedSubmit;
             yield return film.Record(0.45f);
             sample.Mouse = sample.MouseHeld = true;
             yield return Frames(6);
@@ -95,12 +112,13 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(5);
             sample.EnterHeld = false;
             yield return film.Record(0.8f);
+            vertical["flightOwnedSubmit"] = !sample.UiAcceptedSubmit;
             vertical["spent"] = budget - available(); vertical["remaining"] = available();
             vertical["rolled"] = product.PilotCheckCounts[0] - rolls;
             vertical["moves"] = MoveOrderCounter.Count - moves; vertical["committed"] = product.AimOrdersCommitted - committed;
             float verticalPrice = pilot ? 2f : 1f;
             Check("destination vertical: PageUp over the toolbar, then Enter, used only the displayed vertical approval",
-                shown && (string)vertical["sequence"] == "VerticalOnly" && Math.Abs(((float?)vertical["quote"] ?? -1f) - verticalPrice) < 0.01f
+                shown && !sample.UiAcceptedSubmit && (string)vertical["sequence"] == "VerticalOnly" && Math.Abs(((float?)vertical["quote"] ?? -1f) - verticalPrice) < 0.01f
                 && Math.Abs((float)vertical["previewSpend"]) < 0.001f && (int)vertical["previewRolls"] == 0
                 && (int)vertical["committed"] == 1 && (int)vertical["moves"] == 0 && (int)vertical["rolled"] == (pilot ? 1 : 0)
                 && Math.Abs((float)vertical["spent"] - verticalPrice) < 0.002f && Math.Abs((product.OwnedAltitude(a) ?? -1f) - start - 1f) < 0.001f, vertical);
@@ -110,8 +128,12 @@ namespace KingmakerFlight.RuntimeHarness
             sample.Ui = false; sample.Ground = floor; sample.X += 20f;
             yield return Seconds(0.6f);
             budget = available(); rolls = product.PilotCheckCounts[0]; committed = product.AimOrdersCommitted;
+            sample.Wheel = 1;
+            yield return Frames(3);
+            bool plainWheelPassed = sample.CameraAcceptedWheel && !product.DestinationExplicit;
             sample.Ctrl = true; sample.Wheel = 1;
             yield return Frames(4);
+            bool heightWheelOwned = !sample.CameraAcceptedWheel && product.DestinationExplicit;
             float[] pinned = product.AimGround;
             sample.Ctrl = false; sample.X += 2f; sample.Ground = Node(home + dir * 6f);
             yield return Frames(5);
@@ -123,6 +145,8 @@ namespace KingmakerFlight.RuntimeHarness
             sample.X += 12f; yield return Seconds(0.8f);
             var combined = new JObject { ["target"] = product.AimTarget, ["quote"] = product.AimCostMetres, ["sequence"] = product.AimSequenceName,
                 ["latchedAcrossInjectedGroundChangeJitterAndUi"] = stable, ["available"] = budget, ["previewSpend"] = budget - available() };
+            combined["nativeZoomAllowedPlainWheel"] = plainWheelPassed;
+            combined["nativeZoomBlockedCtrlWheel"] = heightWheelOwned;
             bool display = product.AimAllowed && product.DestinationExplicit && !SameDestination(pinned, product.AimGround);
             yield return film.Record(0.5f);
             int settlements = product.Settlements; moves = MoveOrderCounter.Count;
@@ -132,7 +156,7 @@ namespace KingmakerFlight.RuntimeHarness
             combined["committed"] = product.AimOrdersCommitted - committed; combined["moves"] = MoveOrderCounter.Count - moves;
             combined["settled"] = product.Settlements - settlements; combined["receipt"] = product.LastSettlement;
             Check("destination combined: the latched column survived release, jitter and UI, retargeted at height and flew once",
-                stable && display && (string)combined["sequence"] == "Diagonal" && Math.Abs(((float?)combined["quote"] ?? -1f) - 7f) < 0.06f
+                stable && display && plainWheelPassed && heightWheelOwned && (string)combined["sequence"] == "Diagonal" && Math.Abs(((float?)combined["quote"] ?? -1f) - 7f) < 0.06f
                 && Math.Abs((float)combined["previewSpend"]) < 0.001f && Math.Abs((float)combined["spent"] - 7f) < 0.05f
                 && (int)combined["committed"] == 1 && (int)combined["moves"] == 1 && (int)combined["settled"] == 1 && product.PilotCheckCounts[0] == rolls
                 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < 0.01f && (GroundOf(a) - sample.Ground.Value).To2D().magnitude < 0.15f, combined);
@@ -211,8 +235,84 @@ namespace KingmakerFlight.RuntimeHarness
             }
             Check("destination delayed routes: Escape, selection, inventory and ability targeting retired each waiting generation",
                 cancellations.Count == 4 && System.Linq.Enumerable.All(cancellations, row => (bool)row["passed"]), cancellations);
+            yield return NativeDestinationHandover(a, enemy, home, dir, sample, record);
             record["injectedReads"] = product.AimInjectedFrames - injected; record["gameReads"] = product.AimGameFrames - game;
             Check("destination input tier: delivered at the product input boundary on each frame", (int)record["injectedReads"] > 50 && (int)record["gameReads"] == 0, record);
+        }
+
+        // Screen samples use the actual game raycast. The step command and the enemy handler
+        // are dispatched explicitly because product-level input injection does not drive Unity's mouse.
+        private IEnumerator NativeDestinationHandover(UnitEntityData a, UnitEntityData enemy, Vector3 home, Vector3 dir,
+            DestinationSample sample, JObject record)
+        {
+            TurnController turn = null;
+            yield return FlyerTurnNow(a, t => turn = t);
+            yield return CombatPosition(a, turn, home, GlideStart);
+            Select(a);
+            Focus(a);
+            yield return Seconds(0.5f);
+            int committed = product.AimOrdersCommitted;
+            var detail = new JObject();
+            record["nativeHandover"] = detail;
+            Vector3 stepPoint = Node(home + dir * 1.2f);
+            Vector3 screen = Game.GetCamera().WorldToScreenPoint(stepPoint);
+            sample.ResolveScreenHit = true;
+            sample.Ui = false;
+            sample.X = screen.x; sample.Y = screen.y;
+            var field = typeof(TurnController).GetField("m_MovementLimit", BindingFlags.Instance | BindingFlags.NonPublic);
+            object previous = field?.GetValue(turn);
+            bool stepMode = false, stepPassed = false;
+            float travel = 0f;
+            try
+            {
+                if (field != null) field.SetValue(turn, Enum.ToObject(field.FieldType, 1));
+                stepMode = turn.EnabledFiveFootStep;
+                yield return Frames(4);
+                Game.Instance.ClickEventsController.SelectClickObject(screen, out var target, out var at, out var handler);
+                detail["stepHandler"] = handler?.GetType().Name;
+                sample.Mouse = true;
+                yield return Frames(3);
+                stepPassed = stepMode && handler is ClickGroundHandler && !sample.MouseWasCaptured;
+                Vector3 from = a.Position;
+                if (stepPassed) a.Commands.Run(new UnitMoveTo(stepPoint, 0.3f));
+                yield return Seconds(2f);
+                travel = (a.Position - from).To2D().magnitude;
+            }
+            finally { if (field != null && previous != null) field.SetValue(turn, previous); }
+            detail["nativeStepMode"] = stepMode;
+            detail["stepPassed"] = stepPassed;
+            detail["stepTravel"] = travel;
+            yield return FlyerTurnNow(a, t => turn = t);
+            Select(a); Focus(enemy);
+            yield return Seconds(1f);
+            // Find the enemy's own collider using the game's normal click priority.
+            IClickEventHandler chosen = null;
+            GameObject hit = null;
+            Vector3 atEnemy = Vector3.zero;
+            foreach (float up in new[] { 0.6f, 1f, 0.3f, 1.4f })
+            {
+                screen = Game.GetCamera().WorldToScreenPoint(enemy.View.transform.position + Vector3.up * up);
+                Game.Instance.ClickEventsController.SelectClickObject(screen, out hit, out atEnemy, out chosen);
+                if (chosen is ClickUnitHandler && hit != null && hit.GetComponent<Kingmaker.View.UnitEntityView>()?.EntityData == enemy) break;
+                chosen = null;
+            }
+            sample.X = screen.x; sample.Y = screen.y;
+            sample.Page = 1; yield return Frames(4);
+            bool explicitAtAttack = product.DestinationExplicit;
+            sample.Mouse = true; yield return Frames(2);
+            bool passed = !sample.MouseWasCaptured && !product.DestinationExplicit;
+            bool handled = passed && chosen != null && chosen.OnClick(hit, atEnemy, 0, false, false);
+            bool hasAttack = a.Commands.Raw.Any(cmd => cmd is UnitAttack || (cmd != null && cmd.GetType().Name == "UnitUseAbility"));
+            detail["enemyHandler"] = chosen?.GetType().Name;
+            detail["explicitAtAttack"] = explicitAtAttack;
+            detail["attackPassed"] = passed;
+            detail["nativeHandled"] = handled;
+            detail["attackCommand"] = hasAttack;
+            detail["flightCommits"] = product.AimOrdersCommitted - committed;
+            Check("destination native handover: native five-foot movement and the world enemy click retained game ownership",
+                stepPassed && travel > 0.5f && travel <= 1.53f && explicitAtAttack && passed && handled && hasAttack
+                && product.AimOrdersCommitted == committed, detail);
+            sample.ResolveScreenHit = false;
         }
 
         private static bool SameDestination(float[] first, float[] second) =>

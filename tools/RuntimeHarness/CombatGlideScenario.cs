@@ -97,7 +97,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             if (destinations)
             {
-                yield return DestinationCases(a, b, turn, home, dir, pilot, record);
+                yield return DestinationCases(a, b, enemy, turn, home, dir, pilot, record);
                 yield break;
             }
             var cases = new JObject();
