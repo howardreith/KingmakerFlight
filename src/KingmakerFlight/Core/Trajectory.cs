@@ -64,7 +64,16 @@ namespace KingmakerFlight.Core
         /// <summary>The fraction of the approved height change actually written during the order.</summary>
         public float WrittenChangeFraction { get; private set; }
 
-        public void RecordWrittenAltitude(float altitude) => WrittenChangeFraction = ChangeFractionAt(altitude);
+        // A newer height instruction ends this order's vertical work. Its native walk still owns
+        // the remaining horizontal travel and continues through the same movement guards.
+        public bool ControlsHeight { get; private set; } = true;
+
+        public void EndHeightControl() => ControlsHeight = false;
+
+        public void RecordWrittenAltitude(float altitude)
+        {
+            if (ControlsHeight) WrittenChangeFraction = ChangeFractionAt(altitude);
+        }
 
         /// <summary>Progress used for altitude, including any bounded completion at arrival.</summary>
         public float ProgressMetres { get; private set; }

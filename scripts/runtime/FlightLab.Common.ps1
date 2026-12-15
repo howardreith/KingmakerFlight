@@ -2082,6 +2082,8 @@ $script:RequiredChecks = @{
         'combat glide next actor:' = 1
     }
     's08-combat-off-open' = [ordered]@{
+        'combat glide accepted late key:' = 1
+        'combat glide refused late key:' = 1
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

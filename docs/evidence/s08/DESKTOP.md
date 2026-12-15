@@ -852,3 +852,22 @@ Candidate 2's full matrix applies to `472aae5`. All 32 scenario/stack pairs even
 | Run | Revision | Checks |
 |---|---|---:|
 | `20261215T023413Z-s08-combat-off-open` | `075ceb4` | 11/13 |
+
+## Candidate 4 — late Page Up during a climb
+
+The pilot-off order starts at 0.5 m, travels 8 m and requests 1 m of ascent. An accepted or refused Page Up ends the old climb. Its native move keeps reporting verified travel to settlement. The height written before the key stays fixed in the original account. The key keeps its own price and message.
+
+In the deterministic 0.1 m replay, a key at 7.8 m follows 0.975 m of ascent. The refused case spends 8.975 m of 9.05 m. The accepted case spends 9.975 m of 11 m, including the new 1 m climb. Candidate 3 spent 8.900 and 9.900 m. The held-Wings control spends 8.975 m and the earlier accepted key at 4 m spends 9.500 m.
+
+In Kingmaker the key fell on different movement ticks. Each passing case below observed an outstanding ascent charge, continued level travel, a separately measured key debit and exactly one settlement on the committing turn. The expected total accounts for any independently measured native walking overrun the ascent could no longer absorb. Units are metres.
+
+| Run (UTC) and stack | Key | Available on click | Travel at key | Ascent before key | Key cost | Actual travel | Native walk debit | Expected spend | Measured spend | Remaining |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 20261215T050121Z Flight | refused | 9.0500 | 7.7574 | 0.9544 | 0.0000 | 8.0000 | 8.0013 | 8.9544 | 8.9545 | 0.0955 |
+| 20261215T050121Z Flight | accepted | 11.0000 | 7.8164 | 0.9618 | 1.0000 | 8.0000 | 8.0602 | 9.9618 | 9.9618 | 1.0382 |
+| 20261215T050725Z Flight + Call of the Wild | refused | 9.0500 | 7.8008 | 0.9599 | 0.0000 | 8.0000 | 8.0141 | 8.9599 | 8.9599 | 0.0901 |
+| 20261215T050725Z Flight + Call of the Wild | accepted | 11.0000 | 7.7704 | 0.9590 | 1.0000 | 8.0000 | 7.9931 | 9.9590 | 9.9590 | 1.0410 |
+
+The harness-only predecessor `77a7fd0` loaded the exact candidate 3 DLL `ff907745fa4be1ac37e92b2d314d51165559e0d20388786cbf0c67e88ca2f77a`. Its 13/15 run `20261215T045846Z-s08-combat-off-open` retained the two witnessed failures. The refused key spent 8.8688 m against 8.9506 m expected. The accepted key spent 9.9254 m against 9.9602 m expected.
+
+On product and harness commit `32a6348aa1929334f5f30c01a8d5c1080d5b849f`, 15/15 checks passed on Flight alone and 15/15 passed with Call of the Wild. Both runs include held Stop, held arrival and an uninterrupted climb. The tested DLL is `fc5c6fc5e2e117c976da38797d1dc6eb108ddaa46fd476f21835b7fb191c111b` and the harness is `8c1a631673bd97c5a77a8e144257b3bd6f25ca2ae9bf06d1bb23dd11cb199ccc`. The first modded attempt at this same head, `20261215T050350Z-s08-combat-off-open`, passed 12/15. The accepted-key window was unobserved because the order ended at 5.840 m after a speed change. Its exact-budget and next-actor checks also failed. The unchanged repeat passed. All four attempts verified restoration and released the reservation. The key command was delivered through the product handler. Hardware acceptance, including real-mouse flashing, remains open. Earlier matrix and corner receipts retain their original product identities.
