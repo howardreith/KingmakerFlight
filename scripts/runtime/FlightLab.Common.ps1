@@ -1804,6 +1804,19 @@ $destinationChecks = [ordered]@{
     'destination input tier:' = 1
 }
 $script:RequiredChecks = @{
+    's09-pad-probe-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1
+        'product loaded and enabled' = 1
+        'fixture is inside the isolated profile' = 1
+        'pad destination setup:' = 1
+        'pad destination turn:' = 1
+        'pad axis probe: exploration open' = 2
+        'pad axis probe: exploration closed' = 2
+        'pad axis probe: combat open' = 2
+        'pad axis probe: combat closed' = 2
+    }
     's09-destinations-open' = $destinationChecks
     's09-destinations-pilot-open' = $destinationChecks
     's01a-elevation' = [ordered]@{
@@ -2620,7 +2633,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open')) {
+        elseif ($Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).
