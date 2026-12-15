@@ -491,7 +491,7 @@ namespace KingmakerFlight.Native
             realList = unit?.Commands;
         }
 
-        /// <summary>Why the game's own move is not made: with the mouse, fly with Ctrl; on a controller, the pilot supports height and landing only.</summary>
+        /// <summary>Explain the priced order path for the current device and control setting.</summary>
         internal static string NativeMoveRefusal() => Game.Instance != null && Game.Instance.IsControllerGamepad
             ? (FlightAim.DestinationMode
                 ? "select one unlinked flyer and hold D-pad right to aim and confirm a priced flight"

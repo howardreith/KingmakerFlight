@@ -280,10 +280,11 @@ namespace KingmakerFlight.Native
             bool click = waiting != null && waiting.CommitRequested && waiting.Superseded == null && IsOwnList(waiting.Unit, commands);
             OrderMarker marker = orderMarker;
             bool confirmed = marker != null && IsOwnList(marker.Unit, commands);
-            bool explicitPreview = waiting?.Destination?.Explicit == true && !waiting.CommitRequested && IsOwnList(waiting.Unit, commands);
+            bool explicitPreview = (waiting?.Pad == true || waiting?.Destination?.Explicit == true) && !waiting.CommitRequested && IsOwnList(waiting.Unit, commands);
             if (!click && !explicitPreview && legs.Count == 0 && !confirmed) return;
             if (command != null && issued.Any(m => ReferenceEquals(m, command))) return;
-            if (explicitPreview) RecoverDestination(Peek());
+            if (explicitPreview && waiting.Pad) EndPadAim();
+            else if (explicitPreview) RecoverDestination(Peek());
             // The confirmation of that character's order ends with it, here and not a frame later, also when the order
             // was a height change already complete (nothing else of it is left to end).
             if (confirmed) ClearOrderMarker(AimPreview.MarkerStopped(what));

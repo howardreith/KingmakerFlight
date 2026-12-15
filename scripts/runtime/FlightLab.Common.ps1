@@ -1814,6 +1814,7 @@ $padChecks = [ordered]@{
     'pad entry:' = 1
     'pad cursor:' = 1
     'pad forced close:' = 1
+    'pad pending:' = 1
     'pad approval:' = 1
     'pad order VerticalOnly:' = 1
     'pad order MoveOnly:' = 1

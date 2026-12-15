@@ -16,6 +16,7 @@ namespace KingmakerFlight.Native
         private static DestinationPlan padSession;
         private static CombatMode padCombat;
         private static DestinationPlan offFloorPlan;
+        private static Vector2 padPointer;
         private static bool OffFloor => offFloorPlan != null;
         internal static bool PadPlan => aim?.Pad == true || OffFloor;
 
@@ -47,12 +48,16 @@ namespace KingmakerFlight.Native
             {
                 Vector3 point = aim?.Ground ?? flyer.Position - Vector3.up * height;
                 Vector3 projected = camera.WorldToScreenPoint(point);
-                if (projected.z > 0 && camera.pixelRect.Contains(projected))
-                    cursor.SetCursorPosition(projected);
-                else cursor.SetToCenter();
+                padPointer = projected.z > 0 && camera.pixelRect.Contains(projected)
+                    ? (Vector2)projected : camera.pixelRect.center;
             }
             float strength = Mathf.InverseLerp(PadDestinationInput.DeadZone, 1f, stick.magnitude);
-            cursor.MoveCameraAndCursor(stick.normalized * (strength * Screen.height * 0.6f * Mathf.Min(Time.unscaledDeltaTime, 0.05f)), true);
+            // MoveCameraAndCursor integrates from the Rewired mouse even when its
+            // click channel is disabled. Keep the last stick position instead.
+            padPointer += stick.normalized * (strength * Screen.height * 0.6f * Mathf.Min(Time.unscaledDeltaTime, 0.05f));
+            padPointer.x = Mathf.Clamp(padPointer.x, 1f, Screen.width - 1f);
+            padPointer.y = Mathf.Clamp(padPointer.y, 1f, Screen.height - 1f);
+            cursor.SetCursorPosition(padPointer);
             return MovementGroundAt(RewiredCursorController.CursorPos);
         }
 
@@ -63,7 +68,7 @@ namespace KingmakerFlight.Native
             if (flyer == null || !PointerModeDefault() || !FlightInput.InOrdinaryPlay() || !Application.isFocused
                 || ModManagerWindowOpen() || FlightInput.TextFieldFocused() || GamePad.Instance.CursorEnabled)
             {
-                EndPadAim();
+                GamepadFlightInput.Close("destination input left ordinary play", finishRelease: true);
                 return false;
             }
 
@@ -98,6 +103,7 @@ namespace KingmakerFlight.Native
             if (right.magnitude > PadDestinationInput.DeadZone)
                 InGameInputLayer.OnMoveCamera(default(Rewired.InputActionEventData), right);
             if (CommitPending) return true;
+            if (aim == null && !OffFloor && !pad.Retarget && pad.HeightSteps == 0) return false;
 
             DestinationPlan plan = aim?.Destination ?? offFloorPlan ?? new DestinationPlan(height, FlightApi.FlightSerialOf(flyer),
                 FlightApi.SourcedFlightOf(flyer), CurrentTurn());
@@ -134,7 +140,7 @@ namespace KingmakerFlight.Native
         private static void DrawPadCursor()
         {
             if (!OffFloor) return;
-            Vector2 point = RewiredCursorController.CursorPos;
+            Vector2 point = padPointer;
             GUI.Box(new Rect(point.x - 10, Screen.height - point.y - 10, 20, 20), "+");
         }
     }

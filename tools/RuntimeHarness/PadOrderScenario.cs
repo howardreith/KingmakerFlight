@@ -142,6 +142,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("pad cursor: exploration aim, retarget, camera, stale answer and free cancel", drift && valid && stable && stale
                 && pan > 0.1f && PadAxes.RightReads > 0 && PadAxes.LeftReads > 6 && product.GamepadModeOpen && !product.AimActive
                 && moves == PadMoves.Count && orders == product.AimOrdersCommitted && (float)trial["movement"] < 0.01f, trial);
+            yield return PadPendingCancel(a);
             if (product.GamepadModeOpen) yield return VirtualPad.Press(PadBack);
             yield return Frames(5);
             bool closed = !product.GamepadModeOpen && !product.GamepadLayerHeld;
@@ -163,6 +164,42 @@ namespace KingmakerFlight.RuntimeHarness
             Check("pad forced close: overlay retires flight and protects the held release", closed && vertical && retired
                 && !product.GamepadLayerHeld && !product.GamepadModeOpen && !product.AimActive && product.AimOrdersCommitted == orders,
                 new JObject { ["closed"] = closed, ["vertical"] = vertical, ["retired"] = retired, ["layer"] = GamePad.Instance.CurrentInputLayer?.ContextName });
+        }
+
+        private IEnumerator PadPendingCancel(UnitEntityData a)
+        {
+            int commits = product.AimOrdersCommitted, moves = PadMoves.Count;
+            bool installed = InstallRouteAnswerDelay();
+            yield return AimWithStick(a, 2.5f);
+            bool first = product.AimAllowed;
+            long generation = product.DestinationGeneration;
+            PadAxes.Left = Vector2.right * 0.8f;
+            yield return VirtualPad.Press(PadOk);
+            PadAxes.Left = Vector2.zero;
+            yield return Seconds(0.5f);
+            bool changed = product.AimAllowed && generation != product.DestinationGeneration && !product.AimCommitPending
+                && commits == product.AimOrdersCommitted;
+            yield return VirtualPad.Press(PadUp);
+            yield return VirtualPad.Press(PadDown);
+            yield return Frames(4);
+            bool level = product.AimAllowed && product.AimSequenceName == "MoveOnly" && product.AimTarget == 0.5f;
+            int answers = RouteAnswer.Calls;
+            RouteAnswer.Withheld = true;
+            bool waiting;
+            try
+            {
+                yield return VirtualPad.Press(PadOk);
+                for (int i = 0; i < 15 && RouteAnswer.Calls == answers; i++) yield return null;
+                waiting = product.AimCommitPending && RouteAnswer.Calls > answers;
+                yield return VirtualPad.Press(PadBack);
+            }
+            finally { RouteAnswer.Withheld = false; }
+            yield return Frames(5);
+            Check("pad pending: retarget plus confirm is preview only and B cancels an actual route wait",
+                installed && first && changed && level && waiting && !product.AimActive && product.GamepadModeOpen
+                && commits == product.AimOrdersCommitted && moves == PadMoves.Count && ReachedStep(a, 0.5f),
+                new JObject { ["first"] = first, ["changed"] = changed, ["level"] = level, ["waiting"] = waiting,
+                    ["commits"] = product.AimOrdersCommitted - commits, ["moves"] = PadMoves.Count - moves });
         }
 
         private static float PadDistance(UnitEntityData actor, float[] ground)
@@ -240,6 +277,8 @@ namespace KingmakerFlight.RuntimeHarness
                 var order = new JObject { ["kind"] = kind, ["pilot"] = pilot, ["allowed"] = product.AimAllowed, ["label"] = product.AimLabel,
                     ["shown"] = shown, ["routePoints"] = product.AimRouteLinePoints, ["expected"] = expected, ["quote"] = quote, ["start"] = height,
                     ["target"] = target, ["distance"] = distance, ["frame"] = film.FrameCount, ["available"] = budget,
+                    ["actorScreen"] = Game.GetCamera().WorldToScreenPoint(a.Position).ToString(),
+                    ["cursor"] = RewiredCursorController.CursorPos.ToString(), ["hit"] = goal == null ? null : new JArray(goal),
                     ["tier"] = VirtualPad.Tier, ["padLayer"] = GamePad.Instance.CurrentInputLayer?.ContextName };
                 yield return film.Record(0.7f);
                 order["beforeConfirm"] = balance();
