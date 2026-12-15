@@ -93,7 +93,7 @@ namespace KingmakerFlight.RuntimeHarness
             product = ProductAccess.Find();
             WriterTrace.Install(harmony);
             result["product"] = new JObject { ["version"] = product.Version, ["assemblySha256"] = Evidence.Sha256(product.Assembly.Location), ["active"] = product.Active };
-            if (scenario.StartsWith("s09-destinations", StringComparison.Ordinal) || scenario == "s06-aim-handover-open" || scenario == "s08-combat-off-open")
+            if (request.Scenario.StartsWith("s09-destinations", StringComparison.Ordinal) || request.Scenario == "s06-aim-handover-open" || request.Scenario == "s08-combat-off-open")
             {
                 result["product"]["destinationControlsAtLoad"] = product.DestinationControls;
                 result["product"]["pilotAtLoad"] = product.PilotEnabled;
