@@ -50,8 +50,17 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             Focus(a);
             yield return Seconds(0.5f);
-            CommandOutcome takeoff = Outcome(a, "ascend", record, "takeoff");
-            StartInjector();
+            bool tookOff;
+            if (destinations)
+            {
+                yield return DestinationExploration(a);
+                tookOff = ReachedStep(a, PlayerTakeoffAltitude);
+            }
+            else
+            {
+                tookOff = Outcome(a, "ascend", record, "takeoff")?.Accepted == true;
+                StartInjector();
+            }
             yield return Seconds(2f);
             var setup = new JObject { ["aimReady"] = product.AimReady };
             yield return ClimbToStageAltitude(a, setup);
@@ -70,7 +79,7 @@ namespace KingmakerFlight.RuntimeHarness
             EnableTurnBased();
             UnitEntityData enemy = dir == Vector3.zero ? null : SpawnEnemy(MeleeEnemyName, home - Vector3.Cross(Vector3.up, dir).normalized * 8f);
             string setupName = "combat glide setup: the pilot " + (pilot ? "on" : "off") + ", A unarmoured on its Wings with an open straight course, native turn-based combat on A's turn";
-            if (enemy == null || takeoff == null || !takeoff.Accepted || !ClimbedToStageAltitude(setup) || (pilot && (string)record["pilotSwitch"] != "ok"))
+            if (enemy == null || !tookOff || !ClimbedToStageAltitude(setup) || (pilot && (string)record["pilotSwitch"] != "ok"))
             {
                 Check(setupName, false, record);
                 yield break;

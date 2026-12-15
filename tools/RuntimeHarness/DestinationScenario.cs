@@ -42,6 +42,7 @@ namespace KingmakerFlight.RuntimeHarness
             }
             public void Send(ProductAccess product)
             {
+                PageKeys.Steps = Page;
                 product.DestinationInject(X, Y, ResolveScreenHit ? Array.Empty<float>() : Ground.HasValue ? new[] { Ground.Value.x, Ground.Value.y, Ground.Value.z } : null,
                     Wheel, Page, Ctrl, Shift, Ui, Focused, Mouse, Mouse || MouseHeld, Enter, Enter || EnterHeld, Escape, Escape || EscapeHeld);
                 if (Mouse)
@@ -58,17 +59,222 @@ namespace KingmakerFlight.RuntimeHarness
             }
         }
 
+        // Substitute only the Unity key-down read in the first reader. Both readers run in
+        // the normal host Update, including the synchronous takeoff between them.
+        private static class PageKeys
+        {
+            public static int Steps;
+            public static int Reads;
+
+            public static bool KeyDown(KeyCode key)
+            {
+                if (key != KeyCode.PageUp && key != KeyCode.PageDown) return Input.GetKeyDown(key);
+                bool down = Steps == (key == KeyCode.PageUp ? 1 : -1);
+                if (down) Reads++;
+                return down;
+            }
+
+            public static IEnumerable<Harmony12.CodeInstruction> UseSample(IEnumerable<Harmony12.CodeInstruction> instructions)
+            {
+                var read = typeof(Input).GetMethod("GetKeyDown", new[] { typeof(KeyCode) });
+                foreach (var instruction in instructions)
+                {
+                    if (Equals(instruction.operand, read)) instruction.operand = typeof(PageKeys).GetMethod(nameof(KeyDown));
+                    yield return instruction;
+                }
+            }
+        }
+
+        private void StartDestinationInput()
+        {
+            StartInjector();
+            var poll = product.Assembly.GetType("KingmakerFlight.Native.FlightInput", true)
+                .GetMethod("Poll", BindingFlags.Static | BindingFlags.NonPublic);
+            harmony.Patch(poll, null, null, new Harmony12.HarmonyMethod(typeof(PageKeys).GetMethod(nameof(PageKeys.UseSample))));
+            bool previouslyEnabled = product.DestinationControls;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreDestinationInput", () =>
+            {
+                harmony.Unpatch(poll, Harmony12.HarmonyPatchType.Transpiler, harmony.Id);
+                AimInjector.Destination = null;
+                product.SetDestinationControls(previouslyEnabled);
+            }));
+            product.SetDestinationControls(true);
+        }
+
+        private IEnumerator DestinationExploration(UnitEntityData a)
+        {
+            StartDestinationInput();
+            var sample = new DestinationSample { Ui = true };
+            AimInjector.Destination = sample;
+            var film = new ClipRecorder(800, 1f);
+            ClipRecorder.CloseHoverTooltips();
+            yield return Frames(8);
+            int handled = product.HandledKeys, commits = product.AimOrdersCommitted, rolls = product.PilotCheckCounts[0];
+            var key = new JObject { ["grounded"] = LandedState(a), ["ordinaryExploration"] = !Game.Instance.Player.IsInCombat };
+            sample.Page = 1;
+            yield return Seconds(1f);
+            key["firstReaderEdges"] = PageKeys.Reads;
+            key["handled"] = product.HandledKeys - handled;
+            key["altitude"] = product.OwnedAltitude(a);
+            key["explicitAfterRelease"] = product.DestinationExplicit;
+            key["targetAfterRelease"] = product.AimTarget;
+            bool single = ReachedStep(a, 0.5f) && !product.DestinationExplicit && !product.AimCommitPending;
+            yield return film.Record(0.5f);
+            sample.Enter = true;
+            yield return Seconds(1f);
+            key["enterFree"] = sample.UiAcceptedSubmit;
+            key["ordersAfterEnter"] = product.AimOrdersCommitted - commits;
+            key["rolls"] = product.PilotCheckCounts[0] - rolls;
+            sample.Escape = true;
+            yield return Frames(4);
+            key["escapeFree"] = sample.UiAcceptedSubmit;
+            Check("destination takeoff: one ground PageUp, one key command, no extra plan, roll or submit claim",
+                (bool)key["grounded"] && (bool)key["ordinaryExploration"] && single && (int)key["firstReaderEdges"] == 1
+                && (int)key["handled"] == 1 && (bool)key["enterFree"] && (bool)key["escapeFree"]
+                && (int)key["ordersAfterEnter"] == 0 && (int)key["rolls"] == 0 && ReachedStep(a, 0.5f), key);
+
+            // Isolate the next measurement if the unintended Enter actually climbed.
+            if (!ReachedStep(a, 0.5f))
+            {
+                product.TrySetAltitude(a, 0.5f);
+                yield return Seconds(1f);
+            }
+            Vector3 origin = GroundOf(a);
+            Vector3 floor = Node(origin + AwayFromCamera(a) * 6f);
+            sample.Ui = false;
+            sample.Ground = floor;
+            sample.X += 20f;
+            yield return Seconds(0.8f);
+            var move = new JObject { ["level"] = product.AimSequenceName, ["start"] = product.OwnedAltitude(a),
+                ["allowed"] = product.AimAllowed, ["height"] = product.AimTarget, ["routeLine"] = product.AimRouteLinePoints };
+            yield return film.Record(0.4f);
+            commits = product.AimOrdersCommitted;
+            int moves = MoveOrderCounter.Count;
+            sample.Mouse = true;
+            for (int i = 0; i < 70 && product.AimOrdersCommitted == commits; i++) yield return null;
+            int frame = Time.frameCount;
+            move["confirmation"] = product.AimOrderMarker != null;
+            yield return null;
+            move["frameDelta"] = Time.frameCount - frame;
+            move["nextPreview"] = product.AimDrawnState;
+            move["nextLabel"] = product.AimLabel;
+            move["nextConfirmation"] = product.AimOrderMarker != null;
+            bool quiet = !product.AimActive && !product.AimPreviewDrawn;
+            for (int i = 0; i < 4; i++)
+            {
+                yield return film.Capture();
+                quiet &= !product.AimActive && !product.AimPreviewDrawn;
+            }
+            move["quiet"] = quiet;
+            sample.X += 18f;
+            sample.Ground = Node(origin + AwayFromCamera(a) * 4f);
+            yield return Frames(3);
+            move["deliberatePreview"] = product.AimDrawnState;
+            move["deliberateLabel"] = product.AimLabel;
+            bool busy = product.AimDrawnRefused && (product.AimLabel ?? "").Contains("previous flight order");
+            sample.Ui = true;
+            sample.Ground = null;
+            yield return film.Record(2.5f);
+            move["error"] = (GroundOf(a) - floor).To2D().magnitude;
+            move["altitude"] = product.OwnedAltitude(a);
+            move["orders"] = product.AimOrdersCommitted - commits;
+            move["moves"] = MoveOrderCounter.Count - moves;
+            move["frames"] = film.FrameCount;
+            move["bytes"] = film.Save(Path.Combine(evidence.Directory, "clips", "s09-exploration.gif"));
+            Check("destination exploration: the accepted level order shows only confirmation until deliberate intent",
+                (bool)move["allowed"] && (string)move["level"] == "MoveOnly" && (int)move["routeLine"] == 0
+                && (bool)move["confirmation"] && (bool)move["nextConfirmation"] && (int)move["frameDelta"] == 1 && quiet && busy
+                && (int)move["orders"] == 1 && (int)move["moves"] == 1 && (float)move["error"] < 0.15f
+                && ReachedStep(a, 0.5f) && film.FrameCount > 8 && film.Failure == null && (long)move["bytes"] > 0, move);
+
+            sample.Page = 1;
+            yield return Frames(5);
+            var keys = new JObject { ["freshTarget"] = product.AimTarget, ["sequence"] = product.AimSequenceName };
+            bool fresh = product.DestinationExplicit && product.AimAllowed && product.AimSequenceName == "VerticalOnly"
+                && Math.Abs((product.AimTarget ?? 0f) - 1.5f) < 0.01f;
+            sample.Page = -1;
+            yield return Frames(4);
+            keys["neutral"] = product.AimDrawnState;
+            keys["hint"] = product.AimLabel;
+            Check("destination height hint: airborne PageUp previews over the flyer and minimum PageDown names the active controls",
+                fresh && product.AimDrawnState == "neutral" && (product.AimLabel ?? "").Contains("Page")
+                && product.HandledKeys == handled + 1 && ReachedStep(a, 0.5f), keys);
+            sample.Escape = true;
+            yield return Frames(4);
+            a.Position = new Vector3(origin.x, a.Position.y, origin.z);
+            Focus(a);
+            yield return Seconds(0.5f);
+        }
+
+        private IEnumerator FirstWheelEdit(UnitEntityData a, TurnController turn, Vector3 home, Vector3 dir, DestinationSample sample)
+        {
+            yield return CombatPosition(a, turn, home, GlideStart);
+            Vector3 far = Node(home + dir * 6f);
+            sample.Ui = false;
+            sample.Ground = home;
+            sample.X += 20f;
+            yield return Frames(6);
+            long near = product.DestinationGeneration;
+            var edit = new JObject { ["nearHover"] = product.AimDrawnState, ["nearGeneration"] = near };
+            sample.Ground = far;
+            sample.X += 20f;
+            sample.Ctrl = true;
+            sample.Wheel = 1;
+            yield return Frames(3);
+            sample.Ctrl = false;
+            yield return Seconds(0.6f);
+            edit["nearEditSequence"] = product.AimSequenceName;
+            edit["nearEditGeneration"] = product.DestinationGeneration;
+            bool nearMoved = near > 0 && near != product.DestinationGeneration && product.AimSequenceName == "Diagonal"
+                && product.AimAllowed && SameDestination(product.AimGround, new[] { far.x, far.y, far.z });
+            sample.Escape = true;
+            yield return Frames(4);
+
+            int committed = product.AimOrdersCommitted, moves = MoveOrderCounter.Count;
+            float budget = turn.GetRemainingTime() * a.CurrentSpeedMps;
+            Vector3 previous = Node(home + dir * 4f);
+            sample.Ground = previous;
+            sample.X += 20f;
+            yield return Seconds(0.6f);
+            long old = product.DestinationGeneration;
+            edit["hoverGeneration"] = old;
+            edit["hoverQuote"] = product.AimCostMetres;
+            bool hovered = product.AimAllowed && product.AimSequenceName == "MoveOnly"
+                && SameDestination(product.AimGround, new[] { previous.x, previous.y, previous.z });
+            sample.Ground = far;
+            sample.X += 20f;
+            sample.Ctrl = true;
+            sample.Wheel = 1;
+            yield return Frames(2);
+            float[] pinned = product.AimGround;
+            long next = product.DestinationGeneration;
+            edit["wheelGeneration"] = next;
+            sample.Ctrl = false;
+            yield return Seconds(0.8f);
+            edit["sequence"] = product.AimSequenceName;
+            edit["quote"] = product.AimCostMetres;
+            edit["target"] = product.AimTarget;
+            edit["pinned"] = pinned == null ? null : new JArray(pinned);
+            edit["far"] = new JArray(far.x, far.y, far.z);
+            bool shown = product.DestinationExplicit && product.AimAllowed && SameDestination(pinned, product.AimGround)
+                && SameDestination(pinned, new[] { far.x, far.y, far.z }) && next == product.DestinationGeneration;
+            sample.Enter = true;
+            yield return Seconds(4.2f);
+            edit["endpointError"] = (GroundOf(a) - far).To2D().magnitude;
+            edit["spent"] = budget - turn.GetRemainingTime() * a.CurrentSpeedMps;
+            edit["orders"] = product.AimOrdersCommitted - committed;
+            edit["moves"] = MoveOrderCounter.Count - moves;
+            Check("destination first wheel: the moving detent replaces the near or 4 m hover with a newly approved 6 m route",
+                nearMoved && hovered && old > 0 && next > old && shown && (string)edit["sequence"] == "Diagonal"
+                && Math.Abs(((float?)edit["hoverQuote"] ?? 0f) - 4f) < 0.05f && Math.Abs(((float?)edit["quote"] ?? 0f) - 7f) < 0.05f
+                && Math.Abs((float)edit["spent"] - 7f) < 0.05f && (int)edit["orders"] == 1 && (int)edit["moves"] == 1
+                && (float)edit["endpointError"] < 0.15f && ReachedStep(a, 1.5f), edit);
+        }
+
         private IEnumerator DestinationCases(UnitEntityData a, UnitEntityData b, UnitEntityData enemy, TurnController turn, Vector3 home, Vector3 dir, bool pilot, JObject record)
         {
             var sample = new DestinationSample();
             AimInjector.Destination = sample;
-            bool previouslyEnabled = product.DestinationControls;
-            product.SetDestinationControls(true);
-            scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreDestinationInput", () =>
-            {
-                AimInjector.Destination = null;
-                product.SetDestinationControls(previouslyEnabled);
-            }));
             record["destinationControls"] = product.DestinationControls;
             record["inputTier"] = "product input injection; native movement and real turn debits; physical input unobserved";
             int injected = product.AimInjectedFrames, game = product.AimGameFrames;
@@ -136,6 +342,8 @@ namespace KingmakerFlight.RuntimeHarness
                 && Math.Abs((float)vertical["spent"] - verticalPrice) < 0.002f && Math.Abs((product.OwnedAltitude(a) ?? -1f) - start - 1f) < 0.001f, vertical);
 
             yield return FlyerTurnNow(a, t => turn = t);
+            yield return CombatPosition(a, turn, home, GlideStart);
+            yield return FirstWheelEdit(a, turn, home, dir, sample);
             yield return CombatPosition(a, turn, home, GlideStart);
             sample.Ui = false; sample.Ground = floor; sample.X += 20f;
             yield return Seconds(0.6f);
