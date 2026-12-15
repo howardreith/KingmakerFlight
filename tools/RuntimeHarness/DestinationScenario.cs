@@ -63,7 +63,7 @@ namespace KingmakerFlight.RuntimeHarness
             record["destinationControls"] = product.DestinationControls;
             record["inputTier"] = "product input injection; native movement and real turn debits; physical input unobserved";
             int injected = product.AimInjectedFrames, game = product.AimGameFrames;
-            var film = new ClipRecorder(640, 0.9f);
+            var film = new ClipRecorder(800, 1f);
             ClipRecorder.CloseHoverTooltips();
             yield return FlyerTurnNow(a, t => turn = t);
             yield return CombatPosition(a, turn, home, GlideStart);
@@ -131,10 +131,12 @@ namespace KingmakerFlight.RuntimeHarness
             sample.Wheel = 1;
             yield return Frames(3);
             bool plainWheelPassed = sample.CameraAcceptedWheel && !product.DestinationExplicit;
+            yield return film.Record(0.4f);
             sample.Ctrl = true; sample.Wheel = 1;
             yield return Frames(4);
             bool heightWheelOwned = !sample.CameraAcceptedWheel && product.DestinationExplicit;
             float[] pinned = product.AimGround;
+            yield return film.Record(0.45f);
             sample.Ctrl = false; sample.X += 2f; sample.Ground = Node(home + dir * 6f);
             yield return Frames(5);
             bool stable = SameDestination(pinned, product.AimGround);
