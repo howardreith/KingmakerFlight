@@ -179,6 +179,45 @@ namespace KingmakerFlight.Tests
         public static void UninterruptedClimbSettlesTheFullTwelveMetres() =>
             TerminateAt(80, 80, 4f, 12f);
 
+        private static void HeightHandoff(int keyTick, float budget, bool accepted, float expected, float balance)
+        {
+            var route = new Trajectory(EightMetres, 0.5f, 1.5f);
+            var charge = new ProgressCharge(9f, 8f, 1f);
+            route.Observe(1, 0f, 0f, false);
+            float keyCost = 0f;
+            for (int tick = 1; tick <= 80; tick++)
+            {
+                route.Observe(1, tick / 10f, 0f, true);
+                charge.ObserveWalk(0.1f, 1f);
+                if (route.ControlsHeight)
+                {
+                    charge.Charged(charge.DueAt(route.Fraction, route.ChangeFraction));
+                    route.RecordWrittenAltitude(route.Altitude);
+                }
+                if (tick == keyTick)
+                {
+                    Assert.True((budget - charge.WalkedMetres - charge.ChargedMetres >= 1f) == accepted, "key budget");
+                    if (keyTick == 78) Near(0.9f, charge.ChargedMetres, 0.0001f, "outstanding ascent at the key");
+                    keyCost = accepted ? 1f : 0f;
+                    route.EndHeightControl();
+                }
+            }
+
+            Near(8f, route.ConfirmedMetres, 0.0001f, "original move completed level");
+            Near(keyTick / 80f, route.WrittenChangeFraction, 0.0001f, "new instruction ended the original height");
+            float due = charge.DueAtEnd(route);
+            charge.Charged(due);
+            float spent = charge.WalkedMetres + charge.ChargedMetres + keyCost;
+            Near(expected, spent, 0.0001f, "native walk plus delivered ascent plus separate key cost");
+            Near(balance, budget - spent, 0.0001f, "same-turn balance");
+            Near(0f, charge.DueAtEnd(route), 0.0001f, "fully settled");
+        }
+
+        public static void LateRefusedHeightInstructionStillPaysTheEarnedAscent() => HeightHandoff(78, 9.05f, false, 8.975f, 0.075f);
+        public static void LateAcceptedHeightInstructionHasItsOwnDebit() => HeightHandoff(78, 11f, true, 9.975f, 1.025f);
+        public static void EarlyHeightInstructionContinuesLevel() => HeightHandoff(40, 11f, true, 9.5f, 1.5f);
+        public static void WingsHeldAtTheLateHeightInstructionPoint() => TerminateAt(80, 78, 1f, 8.975f);
+
         public static void SettlementExcludesDisplacementAndHeightOnlyCompletion()
         {
             var route = new Trajectory(EightMetres, 0.5f, 1.5f);
