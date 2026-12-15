@@ -313,9 +313,9 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            if (scenario == "s09-pad-probe" || scenario == "s09-pad-flight" || scenario == "s09-pad-pilot")
+            if (scenario == "s09-pad-probe" || scenario == "s09-pad-flight" || scenario == "s09-pad-pilot" || scenario == "s09-pad-edges" || scenario == "s09-pad-step")
             {
-                yield return WithSourceWatch(PadDestinationRun(flyer, ally, scenario == "s09-pad-probe", scenario == "s09-pad-pilot"), flyer, ally);
+                yield return WithSourceWatch(PadDestinationRun(flyer, ally, scenario == "s09-pad-probe", scenario == "s09-pad-pilot", scenario), flyer, ally);
                 yield break;
             }
 

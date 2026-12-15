@@ -23,6 +23,7 @@ namespace KingmakerFlight.RuntimeHarness
         private static bool installed;
         private static int pressedAction = -1;
         private static int pressedFrame = -1;
+        internal static bool InjectedThisFrame => Time.frameCount == pressedFrame;
 
         // A second button pressed in the same frame (two buttons in one poll), or -1.
         private static int pressedAlso = -1;

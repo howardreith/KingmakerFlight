@@ -50,7 +50,7 @@ namespace KingmakerFlight.RuntimeHarness
         private const int PadUp = (int)RewiredActionType.DPadUp;
         private const int PadDown = (int)RewiredActionType.DPadDown;
 
-        private IEnumerator PadDestinationRun(UnitEntityData a, UnitEntityData b, bool probe, bool pilot)
+        private IEnumerator PadDestinationRun(UnitEntityData a, UnitEntityData b, bool probe, bool pilot, string scenario)
         {
             var record = new JObject();
             stages.Add(new JObject { ["label"] = "pad-destinations", ["pad"] = record });
@@ -87,6 +87,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 record["pilot"] = pilot ? product.SetPilot(true) ?? "ok" : "off";
                 yield return PadExploration(a);
+                if (scenario == "s09-pad-edges") yield return PadEdgeExploration(a);
             }
             Game.Instance.UI.SelectionManager.Stop();
             yield return Seconds(1f);
@@ -125,6 +126,8 @@ namespace KingmakerFlight.RuntimeHarness
             Focus(a);
             yield return Seconds(1f);
             if (probe) yield return PadProbePair(a, true);
+            else if (scenario == "s09-pad-edges") yield return PadLandingCases(a, turn);
+            else if (scenario == "s09-pad-step") yield return PadStepCases(a, turn);
             else yield return PadCombatOrders(a, turn, pilot);
         }
 
