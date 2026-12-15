@@ -140,6 +140,16 @@ namespace KingmakerFlight.RuntimeHarness
                     && SettledWhileHeld(measured, stop), measured);
             }
 
+            if (!pilot)
+            {
+                foreach (bool accept in new[] { false, true })
+                {
+                    yield return FlyerTurnNow(a, t => turn = t);
+                    yield return CombatPosition(a, turn, home, GlideStart);
+                    yield return LateHeightCommand(a, turn, Node(home + dir * GlideLength), accept, cases);
+                }
+            }
+
             // 3. Exactly the total: an ascent (3 m forward, 1 m up) and a shallow descent (4 m forward, 2 m down).
             yield return FlyerTurnNow(a, t => turn = t);
             yield return CombatPosition(a, turn, home, 3f);
@@ -352,6 +362,78 @@ namespace KingmakerFlight.RuntimeHarness
             c["settlement"] = product.LastSettlement;
             c["lastOrder"] = product.AimLastOrder;
             done(c);
+        }
+
+        // Send a real height command after a measurable part of the old ascent remains unpaid.
+        // Measure travel, key cost and native walk independently of the final settlement.
+        private IEnumerator LateHeightCommand(UnitEntityData a, TurnController turn, Vector3 point, bool accept, JObject cases)
+        {
+            var c = new JObject();
+            cases[accept ? "lateKeyAccepted" : "lateKeyRefused"] = c;
+            float budget = accept ? 11f : 9.05f;
+            SetRemainingMetres(a, turn, budget);
+            yield return Seconds(0.2f);
+            yield return AimTo(a, point, 13f, c, "probe");
+            float[] route = product.AimPreviewRoute;
+            c["quote"] = product.AimCostMetres;
+            c["routeMetres"] = RouteLength(route);
+            c["target"] = product.AimTarget;
+            c["startHeight"] = product.OwnedAltitude(a);
+            c["intendedAvailable"] = budget;
+            float speed = a.CurrentSpeedMps, before = LiveRemainingSeconds(a, turn);
+            c["speedBefore"] = speed;
+            int settlements = product.Settlements, orders = MoveOrderCounter.Count;
+            float chargedBefore = product.AimGlideChargedMetres;
+            TurnController atClick = null;
+            AtClick(a, turn, c, captured => atClick = captured);
+            yield return CommitAim(a, point, 13f, c);
+            AimInjector.OnConfirm = null;
+            for (float w = 0f; w < 15f && product.AimDescentPending && AlongRoute(route, a.Position) < 7.72f; w += Time.unscaledDeltaTime) yield return null;
+            bool running = product.AimDescentPending;
+            float atKey = AlongRoute(route, a.Position), rise = (product.OwnedAltitude(a) ?? -1f) - (float)c["startHeight"];
+            float paid = product.AimGlideChargedMetres - chargedBefore;
+            float keyBudget = turn.GetRemainingTime() * speed;
+            JObject key = PressHeightKey(a, "ascend");
+            float keyCost = keyBudget - turn.GetRemainingTime() * speed;
+            c["key"] = key;
+            c["atKeyMetres"] = atKey;
+            c["ascentBeforeKey"] = rise;
+            c["ascentPaidBeforeKey"] = paid;
+            c["availableAtKey"] = keyBudget;
+            c["keyCost"] = keyCost;
+            c["pendingAtKey"] = running;
+            float maxHeightChange = 0f;
+            for (float w = 0f; w < 15f && product.AimDescentPending; w += Time.unscaledDeltaTime)
+            {
+                yield return null;
+                maxHeightChange = Math.Max(maxHeightChange, Math.Abs((product.OwnedAltitude(a) ?? -1f) - (float)key["heightAfter"]));
+            }
+            Spent(c, atClick, a, turn, before, speed);
+            c["settlements"] = product.Settlements - settlements;
+            c["settlement"] = product.LastSettlement;
+            float along = AlongRoute(route, a.Position);
+            float walk = (turn.TimeMoved - ((float?)c["atClick"]?["timeMoved"] ?? turn.TimeMoved)) * speed;
+            float residual = Math.Max(0f, walk + paid - along - rise);
+            float expected = along + rise + keyCost + residual;
+            c["alongAfter"] = along;
+            c["nativeWalk"] = walk;
+            c["expectedResidual"] = residual;
+            c["expectedSpend"] = expected;
+            c["heightChangeAfterKey"] = maxHeightChange;
+            c["lastOrder"] = product.AimLastOrder;
+            c["playerMessage"] = product.PlayerMessage;
+            string message = (string)key["messageAtOnce"] ?? "";
+            bool witnessed = running && atKey >= 7.65f && atKey < 7.93f && rise - paid > 0.015f && along - atKey > 0.04f;
+            c["lateWindowObserved"] = witnessed;
+            Check((accept ? "combat glide accepted late key:" : "combat glide refused late key:")
+                + " the native turn paid for verified level travel, the delivered ascent and the key once",
+                Priced(c, false, 9f) && CommittedAsSet(c, budget - 9f) && witnessed && (bool?)key["byTheKeysOwnHandler"] == true
+                && (bool?)key["accepted"] == accept && Math.Abs(keyCost - (accept ? 1f : 0f)) < 0.001f
+                && Math.Abs((float)key["heightAfter"] - (float)key["heightBefore"] - (accept ? 1f : 0f)) < 0.001f
+                && maxHeightChange < 0.001f && Math.Abs(along - 8f) < 0.03f && MoveOrderCounter.Count == orders + 1
+                && !product.AimDescentPending && (product.AimLastOrder ?? "").Contains("arrived")
+                && message.Length > 0 && (product.PlayerMessage ?? "").Contains(message)
+                && Math.Abs(((float?)c["spentMetres"] ?? -1f) - expected) < 0.0015f, c);
         }
 
         private enum HeldEnd { ReleaseThenStop, Stop, Arrival }
