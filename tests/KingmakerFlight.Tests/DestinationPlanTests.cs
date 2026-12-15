@@ -68,11 +68,23 @@ namespace KingmakerFlight.Tests
 
         public static void PlainWheelAndUIWheelKeepTheirOriginalOwner()
         {
+            Assert.True(DestinationPlan.WheelSteps(0.25f) == 1 && DestinationPlan.WheelSteps(-0.25f) == -1 && DestinationPlan.WheelSteps(2f) == 2, "fractional wheel input and batched detents");
             Assert.True(DestinationPlan.HeightWheel(true, -1, true, false, false), "Ctrl wheel on a ground destination");
             Assert.True(!DestinationPlan.HeightWheel(false, 1, true, false, false), "plain wheel zoom");
             Assert.True(!DestinationPlan.HeightWheel(true, 1, true, true, false), "toolbar scrolling");
             Assert.True(!DestinationPlan.HeightWheel(true, 1, false, false, false), "non-movement target");
             Assert.True(!DestinationPlan.HeightWheel(true, 1, true, false, true), "Shift retains its native meaning");
+        }
+
+        public static void AConsumedPressSurvivesPlanTeardownUntilItsReleaseFrameEnds()
+        {
+            var press = new DestinationPress();
+            Assert.True(press.FreshDown(10, true, true), "fresh edge");
+            press.Claim(10);
+            Assert.True(!press.FreshDown(11, true, true) && press.Owns(11), "repeat cannot confirm a second order");
+            Assert.True(!press.FreshDown(12, false, true) && press.Owns(12), "still held after the plan closes");
+            Assert.True(!press.FreshDown(13, false, false) && press.Owns(13), "late game listeners cannot receive the release");
+            Assert.True(!press.Owns(14) && press.FreshDown(14, true, true), "a fresh press belongs to the new context");
         }
 
         public static void ADestinationClickRequiresTheQuoteDisplayedBeforeIt()

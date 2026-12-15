@@ -64,10 +64,41 @@ namespace KingmakerFlight.Core
         public static bool WorldMove(bool floor, bool ui, bool shift, bool nativeStep) =>
             floor && !ui && !shift && !nativeStep;
 
+        public static int WheelSteps(float delta) => delta == 0f ? 0 :
+            Math.Sign(delta) * Math.Max(1, (int)Math.Round(Math.Abs(delta), MidpointRounding.AwayFromZero));
+
         public static bool HeightWheel(bool ctrl, int steps, bool floor, bool ui, bool shift) =>
             ctrl && steps != 0 && floor && !ui && !shift;
 
         public bool OwnsCancel(bool pending) => Explicit || pending;
         public bool AcceptsEnter(bool shownAllowed, bool editedThisPoll) => Explicit && shownAllowed && !editedThisPoll;
+    }
+
+    /// <summary>A press claimed by Flight belongs to it until the end of its release frame.</summary>
+    public sealed class DestinationPress
+    {
+        private int lastFrame = -1;
+        public bool Held { get; private set; }
+        public bool Owns(int frame) => Held || frame == lastFrame;
+
+        public void Claim(int frame)
+        {
+            Held = true;
+            lastFrame = frame;
+        }
+
+        public bool FreshDown(int frame, bool down, bool held)
+        {
+            if (!Held) return down;
+            lastFrame = frame;
+            Held = held || down;
+            return false;
+        }
+
+        public void Reset()
+        {
+            Held = false;
+            lastFrame = -1;
+        }
     }
 }

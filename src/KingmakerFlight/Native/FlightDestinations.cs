@@ -16,8 +16,9 @@ namespace KingmakerFlight.Native
         private static bool needNeutral;
         private static bool waitForIntent;
         private static Vector2 recoveryPointer;
-        private static int enterOwnedFrame = -1, escapeOwnedFrame = -1, mouseOwnedFrame = -1;
-        private static bool enterOwned, escapeOwned, mouseOwned;
+        private static readonly DestinationPress enterPress = new DestinationPress();
+        private static readonly DestinationPress escapePress = new DestinationPress();
+        private static readonly DestinationPress mousePress = new DestinationPress();
 
         internal static UnitEntityData DestinationFlyer()
         {
@@ -47,7 +48,7 @@ namespace KingmakerFlight.Native
             input.PageHeld = Input.GetKey(FlightInput.AscendKey) || Input.GetKey(FlightInput.DescendKey);
             input.Shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             input.OtherClick = Input.GetMouseButtonDown(1);
-            input.WheelSteps = Mathf.RoundToInt(Input.mouseScrollDelta.y);
+            input.WheelSteps = DestinationPlan.WheelSteps(Input.mouseScrollDelta.y);
             input.Ground = null;
             if (!input.OverUi && DestinationContext(input) && DestinationFlyer() != null && Game.Instance?.ClickEventsController != null && Game.GetCamera() != null)
             {
@@ -56,12 +57,12 @@ namespace KingmakerFlight.Native
             }
         }
 
-        // Keep a consumed edge through the release frame, regardless of whether the game's tick or Flight's runs first.
-        private static void UpdateOwned(ref bool owned, ref int frame, bool held)
+        private static void ReadOwnedEdges(ref AimInput input)
         {
-            if (!owned) return;
-            frame = Time.frameCount;
-            if (!held) owned = false;
+            int frame = Time.frameCount;
+            input.ConfirmPressed = mousePress.FreshDown(frame, input.ConfirmPressed, input.ConfirmHeld);
+            input.EnterDown = enterPress.FreshDown(frame, input.EnterDown, input.EnterHeld);
+            input.CancelPressed = escapePress.FreshDown(frame, input.CancelPressed, input.EscapeHeld);
         }
 
         private static bool HasInjectedFrame => injected.HasValue || Time.frameCount - lastInjectedFrame <= 1;
@@ -70,7 +71,7 @@ namespace KingmakerFlight.Native
         {
             if (key != KeyCode.Escape && key != KeyCode.Return && key != KeyCode.KeypadEnter) return false;
             bool escape = key == KeyCode.Escape;
-            if (escape ? escapeOwned || escapeOwnedFrame == Time.frameCount : enterOwned || enterOwnedFrame == Time.frameCount) return true;
+            if ((escape ? escapePress : enterPress).Owns(Time.frameCount)) return true;
             if (!DestinationMode || (!HasInjectedFrame && !Input.GetKeyDown(key))) return false;
             AimInput input = Peek();
             if (!(escape ? input.CancelPressed : input.EnterDown) || !DestinationContext(input) || needNeutral
@@ -90,7 +91,6 @@ namespace KingmakerFlight.Native
 
         private static bool DestinationCapturesMouse()
         {
-            if (mouseOwned || mouseOwnedFrame == Time.frameCount) return true;
             if (!HasInjectedFrame && !Input.GetMouseButtonDown(0)) return false;
             AimInput input = Peek();
             return input.ConfirmPressed && DestinationPlan.WorldMove(input.Ground.HasValue, input.OverUi, input.Shift, NativeStepSelected())
@@ -102,7 +102,10 @@ namespace KingmakerFlight.Native
         internal static void ChangeDestinationMode()
         {
             Clear(null);
-            ResetDestinationInput();
+            // Changing the option invalidates the plan. An already-consumed physical key or button
+            // stays ours through release even if the owner switches back to the legacy scheme.
+            needNeutral = true;
+            waitForIntent = false;
             lastModifier = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
             heldAfterConfirm = admitted = false;
         }
@@ -111,8 +114,9 @@ namespace KingmakerFlight.Native
         {
             needNeutral = true;
             waitForIntent = false;
-            mouseOwned = enterOwned = escapeOwned = false;
-            mouseOwnedFrame = enterOwnedFrame = escapeOwnedFrame = -1;
+            mousePress.Reset();
+            enterPress.Reset();
+            escapePress.Reset();
         }
 
         private static bool GestureHeld(AimInput input) =>
@@ -129,16 +133,10 @@ namespace KingmakerFlight.Native
         // Supplies only the endpoint, height and confirmation to the existing aim/approval pipeline.
         private static bool PrepareDestination(ref AimInput input)
         {
-            bool repeatMouse = mouseOwned && input.ConfirmPressed, repeatEnter = enterOwned && input.EnterDown;
-            UpdateOwned(ref mouseOwned, ref mouseOwnedFrame, input.ConfirmHeld || input.ConfirmPressed);
-            UpdateOwned(ref enterOwned, ref enterOwnedFrame, input.EnterHeld || input.EnterDown);
-            UpdateOwned(ref escapeOwned, ref escapeOwnedFrame, input.EscapeHeld || input.CancelPressed);
-            if (repeatMouse) input.ConfirmPressed = false;
-            if (repeatEnter) input.EnterDown = false;
             UnitEntityData flyer = DestinationContext(input) ? DestinationFlyer() : null;
             bool movementClick = flyer != null && input.ConfirmPressed
                 && DestinationPlan.WorldMove(input.Ground.HasValue, input.OverUi, input.Shift, NativeStepSelected());
-            if (movementClick) { mouseOwned = true; mouseOwnedFrame = Time.frameCount; }
+            if (movementClick) mousePress.Claim(Time.frameCount);
             if (flyer == null || (aim != null && !MatchesDestination(flyer)))
             {
                 RecoverDestination(input);
@@ -164,13 +162,12 @@ namespace KingmakerFlight.Native
             bool world = !input.OverUi && input.Ground.HasValue;
             if (aim != null && input.CancelPressed && aim.Destination.OwnsCancel(aim.CommitRequested))
             {
-                escapeOwned = true;
-                escapeOwnedFrame = Time.frameCount;
+                escapePress.Claim(Time.frameCount);
                 RecoverDestination(input);
                 return false;
             }
             if (input.CancelPressed) { Clear(null); return false; }
-            if (input.EnterDown && aim?.Destination?.Explicit == true) { enterOwned = true; enterOwnedFrame = Time.frameCount; }
+            if (input.EnterDown && aim?.Destination?.Explicit == true) enterPress.Claim(Time.frameCount);
             if (aim?.CommitRequested == true) return true;
 
             float height = FlightApi.OwnedAltitude(flyer).Value;

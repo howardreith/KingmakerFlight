@@ -372,7 +372,7 @@ namespace KingmakerFlight.Native
             {
                 // A confirm click Flight consumed keeps the pointer until its button comes up, whatever the game does then;
                 // everything else needs ordinary play (never dialogue, a full-screen window, the menu or a cutscene).
-                if (holdUntilRelease) return true;
+                if (holdUntilRelease || mousePress.Owns(Time.frameCount)) return true;
                 if (DestinationMode) return DestinationCapturesMouse();
                 if (!FlightInput.InOrdinaryPlay()) return false;
                 // An aim being shaped is Flight's. A click waiting for its route check is not, by itself: with its
@@ -460,6 +460,11 @@ namespace KingmakerFlight.Native
                 Ground = Game.Instance?.ClickEventsController?.WorldPosition,
             };
             if (DestinationMode) ReadDestinationInput(ref input);
+            else if (enterPress.Held || escapePress.Held)
+            {
+                input.EnterHeld = Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.KeypadEnter);
+                input.EscapeHeld = Input.GetKey(KeyCode.Escape);
+            }
             return input;
         }
 
@@ -639,6 +644,7 @@ namespace KingmakerFlight.Native
             AimInput input = Read();
             bool ordinary = FlightInput.InOrdinaryPlay();
             bool destination = DestinationMode;
+            ReadOwnedEdges(ref input);
             if (destination && !PrepareDestination(ref input)) return;
             bool modifierDown = !destination && input.ModifierHeld && !lastModifier;
             lastModifier = input.ModifierHeld;
