@@ -1781,7 +1781,24 @@ function Get-SourceSurveyProblems($Result) {
 }
 
 # Checks each scenario must record as passed (name prefix -> how many entries at least). Absence fails like failure.
+$destinationChecks = [ordered]@{
+    'flight source:' = 1
+    'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+    'product carrier write hook ready' = 1
+    'product loaded and enabled' = 1
+    'fixture is inside the isolated profile' = 1
+    'combat glide setup:' = 1
+    'destination level:' = 1
+    'destination vertical:' = 1
+    'destination combined:' = 1
+    'destination film:' = 1
+    'destination ownership:' = 1
+    'destination other input:' = 1
+    'destination input tier:' = 1
+}
 $script:RequiredChecks = @{
+    's09-destinations-open' = $destinationChecks
+    's09-destinations-pilot-open' = $destinationChecks
     's01a-elevation' = [ordered]@{
         'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'baseline: flyer is grounded' = 1
         'baseline: ally is within native melee reach' = 1; 'raised: takeoff accepted' = 1; 'raised: rendered model lifted' = 1

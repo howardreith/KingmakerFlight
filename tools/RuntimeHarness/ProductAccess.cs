@@ -392,6 +392,13 @@ namespace KingmakerFlight.RuntimeHarness
         public void AimInject(bool modifier, float x, float y, bool confirmPressed, bool confirmHeld, bool cancel, bool overUi, float[] ground) =>
             Call("AimInject", modifier, x, y, confirmPressed, confirmHeld, cancel, overUi, ground);
 
+        public bool DestinationControls => (bool)api.GetProperty("DestinationControlsEnabled").GetValue(null, null);
+        public bool DestinationExplicit => (bool)api.GetProperty("DestinationExplicit").GetValue(null, null);
+        public void SetDestinationControls(bool enabled) => Call("SetDestinationControls", enabled);
+        public void DestinationInject(float x, float y, float[] ground, int wheel, int pages, bool ctrl, bool shift, bool ui, bool focused,
+            bool click, bool mouseHeld, bool enter, bool enterHeld, bool escape, bool escapeHeld) =>
+            Call("DestinationInject", x, y, ground, wheel, pages, ctrl, shift, ui, focused, click, mouseHeld, enter, enterHeld, escape, escapeHeld, false);
+
         public int AimInjectedFrames => (int)api.GetProperty("AimInjectedFrames").GetValue(null, null);
 
         public int AimGameFrames => (int)api.GetProperty("AimGameFrames").GetValue(null, null);

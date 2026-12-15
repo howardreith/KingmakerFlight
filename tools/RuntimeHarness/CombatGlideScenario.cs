@@ -33,7 +33,7 @@ namespace KingmakerFlight.RuntimeHarness
     {
         private const float HeldClimbSpareMetres = 0.05f;
 
-        private IEnumerator CombatGlide(UnitEntityData a, UnitEntityData b, bool pilot)
+        private IEnumerator CombatGlide(UnitEntityData a, UnitEntityData b, bool pilot, bool destinations = false)
         {
             var record = new JObject { ["pilot"] = pilot };
             stages.Add(new JObject { ["label"] = "combat-glide", ["combatGlide"] = record });
@@ -95,6 +95,11 @@ namespace KingmakerFlight.RuntimeHarness
             if (turn?.Unit != a) yield break;
             Select(a);
             yield return Seconds(1f);
+            if (destinations)
+            {
+                yield return DestinationCases(a, b, turn, home, dir, pilot, record);
+                yield break;
+            }
             var cases = new JObject();
             record["cases"] = cases;
             float speed = a.CurrentSpeedMps;

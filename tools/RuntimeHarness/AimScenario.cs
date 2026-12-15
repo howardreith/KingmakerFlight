@@ -358,6 +358,7 @@ namespace KingmakerFlight.RuntimeHarness
         private sealed class AimInjector : MonoBehaviour
         {
             public static ProductAccess Product;
+            public static DestinationSample Destination;
             public static bool Modifier;
             public static float PointerY = AimPointerY;
             public static Vector3 Ground;
@@ -373,6 +374,7 @@ namespace KingmakerFlight.RuntimeHarness
             private void Update()
             {
                 if (!Running || Product == null) return;
+                if (Destination != null) { Destination.Send(Product); return; }
                 bool confirm = ConfirmOnce, cancel = CancelOnce;
                 if (confirm)
                 {
