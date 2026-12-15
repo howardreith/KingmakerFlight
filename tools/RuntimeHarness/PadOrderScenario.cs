@@ -249,6 +249,12 @@ namespace KingmakerFlight.RuntimeHarness
 
             foreach (string kind in new[] { "VerticalOnly", "MoveOnly", "Diagonal" })
             {
+                // Separate budget fixtures. Never adjust the balance during an order.
+                if (kind != "VerticalOnly")
+                {
+                    SetRemainingMetres(a, turn, 12f);
+                    yield return Frames(5);
+                }
                 float height = product.OwnedAltitude(a) ?? -1f;
                 float budget = balance();
                 baseline = product.AimOrdersCommitted;
@@ -296,13 +302,17 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return null;
                 marker &= product.AimOrderMarker != null;
                 yield return film.Record(vertical ? 1f : 2.5f);
+                for (int i = 0; i < 90 && (product.AimOrderMarker != null || a.View.MovementAgent.IsReallyMoving); i++)
+                    yield return Seconds(0.1f);
                 yield return Seconds(0.4f);
+                bool complete = product.AimOrderMarker == null && !product.AimCommitPending && !a.View.MovementAgent.IsReallyMoving;
                 float travel = (a.Position - origin).To2D().magnitude;
                 float spend = budget - balance();
                 float error = vertical ? travel : PadDistance(a, goal);
                 int commands = PadMoves.Count - moves;
                 int legs = product.AimSegmentsIssued - segments;
                 order["markers"] = marker;
+                order["complete"] = complete;
                 order["end"] = product.OwnedAltitude(a);
                 order["travel"] = travel;
                 order["error"] = error;
@@ -316,13 +326,15 @@ namespace KingmakerFlight.RuntimeHarness
                 order["sameTurn"] = ReferenceEquals(CurrentTurn, turn);
                 order["message"] = product.PlayerMessage;
                 Check("pad order " + kind + ": one displayed approval and matching native execution",
-                    shown && marker && (bool)order["sameTurn"] && Math.Abs((float)order["beforeConfirm"] - budget) < 0.002f
+                    shown && marker && complete && (bool)order["sameTurn"] && Math.Abs(budget - 12f) < 0.002f
+                    && Math.Abs((float)order["beforeConfirm"] - budget) < 0.002f
                     && (int)order["previewRolls"] == 0 && (int)order["previewMoves"] == 0 && Math.Abs(quote - expected) < 0.05f
                     && Math.Abs(spend - quote) < (kind == "MoveOnly" ? 0.15f : 0.01f) && (int)order["orders"] == 1
                     && commands == legs && legs == shownLegs && (vertical ? commands == 0 : commands > 0 && distance > 2f && path >= distance - 0.01f)
                     && error >= 0f && error < 0.15f
                     && (int)order["rolls"] == (vertical && pilot ? 1 : 0) && ReachedStep(a, target)
                     && (int)order["settlements"] == (combined ? 1 : 0), order);
+                if (!complete) yield break;
             }
             long bytes = film.Save(Path.Combine(evidence.Directory, "clips", "s09-pad.gif"));
             Check("pad film: three native orders captured", film.Failure == null && film.FrameCount > 15 && bytes > 0,
