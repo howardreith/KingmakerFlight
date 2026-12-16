@@ -235,6 +235,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s09-destinations-reach")
+            {
+                yield return WithSourceWatch(Reach(flyer, ally, true), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s02-reach")
             {
                 yield return Reach(flyer, ally);
@@ -313,9 +319,27 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            if (scenario == "s09-pad-probe" || scenario == "s09-pad-flight" || scenario == "s09-pad-pilot" || scenario == "s09-pad-edges" || scenario == "s09-pad-step" || scenario == "s09-pad-supersede" || scenario == "s09-pad-fee")
+            if (scenario == "s09-pad-probe" || scenario == "s09-pad-flight" || scenario == "s09-pad-pilot" || scenario == "s09-pad-edges" || scenario == "s09-pad-step" || scenario == "s09-pad-supersede" || scenario == "s09-pad-fee" || scenario == "s09-pad-preview")
             {
                 yield return WithSourceWatch(PadDestinationRun(flyer, ally, scenario == "s09-pad-probe", scenario == "s09-pad-pilot" || scenario == "s09-pad-fee", scenario), flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s09-destinations-loss")
+            {
+                yield return WithSourceWatch(CombatGlide(flyer, ally, false, loss: true), flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s09-destinations-corner" || scenario == "s09-destinations-corner-pilot")
+            {
+                yield return WithSourceWatch(CombatGlide(flyer, ally, scenario == "s09-destinations-corner-pilot", corner: true), flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s09-destinations-preview")
+            {
+                yield return WithSourceWatch(CombatGlide(flyer, ally, false, preview: true), flyer, ally);
                 yield break;
             }
 

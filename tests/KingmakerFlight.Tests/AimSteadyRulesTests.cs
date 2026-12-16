@@ -13,6 +13,31 @@ namespace KingmakerFlight.Tests
     /// </summary>
     public static class AimSteadyRulesTests
     {
+        public static void EachCaptionPhaseRequiresAUsableFreshRepaint()
+        {
+            var coverage = new CaptionCoverage();
+            float[] valid = { 10, 10, 100, 20 };
+            Assert.True(!coverage.Passed, "missing phase");
+            coverage.Observe(30, 20, valid, 800, 400, true);
+            Assert.True(!coverage.Passed, "a previous gesture is not evidence");
+            coverage.Observe(31, 30, valid, 800, 400, false);
+            Assert.True(coverage.Passed && coverage.Fresh == 1, "newly painted");
+            coverage.Observe(33, 30, valid, 800, 400, false);
+            Assert.True(!coverage.Passed, "stale during a visible phase");
+        }
+
+        public static void AValidCaptionCannotHideAnInvalidOne()
+        {
+            foreach (float[] bad in new[] { null, new float[0], new float[4],
+                new float[] { 10, 390, 100, 20 }, new float[] { 710, 10, 100, 20 }, new float[] { 1, -1, 1, 1 } })
+            {
+                var coverage = new CaptionCoverage();
+                coverage.Observe(10, 10, new float[] { 10, 10, 100, 20 }, 800, 400, true);
+                coverage.Observe(11, 11, bad, 800, 400, false);
+                Assert.True(!coverage.Passed && coverage.Invalid == 1, "missing, empty or outside the safe area");
+            }
+        }
+
         public static void AProductThatReportsNoDrawnStateHasDrawnNothing()
         {
             // The preview holder is active, but the endpoint ring has no live points: the product reports no state.

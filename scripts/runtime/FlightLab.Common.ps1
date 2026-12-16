@@ -1801,6 +1801,7 @@ $destinationChecks = [ordered]@{
     'destination other input:' = 1
     'destination native handover:' = 1
     'destination delayed routes:' = 1
+    'destination delayed refusal:' = 1
     'destination input tier:' = 1
 }
 $padSetup = [ordered]@{
@@ -1818,6 +1819,7 @@ $padSetup = [ordered]@{
 }
 $padChecks = $padSetup + [ordered]@{
     'pad approval:' = 1
+    'pad fresh vertical:' = 1
     'pad order VerticalOnly:' = 1
     'pad order MoveOnly:' = 1
     'pad order Diagonal:' = 1
@@ -1825,9 +1827,20 @@ $padChecks = $padSetup + [ordered]@{
     'pad landing:' = 1
     'pad exit:' = 1
 }
+$reachChecks = [ordered]@{
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'product attack reach guard ready' = 1; 'reach setup: kobold melee warrior and ranged fighter spawned' = 1
+        'reach setup: native turn-based combat started with the flyer still airborne at 3 m' = 1
+        'reach: the flyer at 3 m makes its melee attack' = 1; 'reach: the grounded warrior makes its melee attack on the flyer at 3 m' = 1
+        'reach: the ranged fighter makes its ranged attack on the flyer at 3 m' = 1; 'reach: the climb to 5 m on the flyer''s own turn' = 1
+        'reach: the flyer''s melee attack from 5 m is refused' = 1; 'reach: the grounded warrior''s melee attack on the flyer at 5 m is refused' = 1
+        'reach: the ranged fighter''s ranged attack on the flyer at 5 m is made' = 1; 'reach: the flyer stayed airborne' = 1
+        'reach: the player''s display tells why the party flyer''s melee attack stopped' = 1; 'reach: the enemy''s refused attack is not shown to the player' = 1
+    }
 $script:RequiredChecks = @{
     's09-pad-flight-open' = $padChecks
-    's09-pad-pilot-open' = $padChecks + [ordered]@{ 'pad bend:' = 1 }
+    's09-pad-pilot-open' = $padChecks + [ordered]@{ 'pad bend:' = 1; 'pad held failure:' = 1 }
     's09-pad-edges-open' = $padSetup + [ordered]@{
         'pad cross:' = 1
         'pad close:' = 1
@@ -1836,6 +1849,51 @@ $script:RequiredChecks = @{
     }
     's09-pad-supersede-open' = $padSetup + [ordered]@{ 'pad neutral:' = 1; 'pad waiting:' = 3; 'pad moving refusal:' = 1 }
     's09-pad-fee-open' = $padSetup + [ordered]@{ 'pad incoming:' = 1; 'pad earned fee:' = 2 }
+    's09-pad-preview-open' = $padSetup + [ordered]@{ 'preview sweep:' = 2 }
+    's09-destinations-preview-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1
+        'product loaded and enabled' = 1
+        'fixture is inside the isolated profile' = 1
+        'combat glide setup:' = 1
+        'preview sweep:' = 4
+        'first wheel after travel:' = 4
+        'ordinary click after travel:' = 4
+    }
+    's09-destinations-reach-open' = $reachChecks + [ordered]@{ 'flight source:' = 1; 'destination reach:' = 1 }
+    's09-destinations-corner-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1
+        'product loaded and enabled' = 1
+        'fixture is inside the isolated profile' = 1
+        'combat glide setup:' = 1
+        'destination corner setup:' = 1
+        'destination corner display:' = 6
+        'destination corner execution:' = 6
+    }
+    's09-destinations-loss-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1
+        'product loaded and enabled' = 1
+        'fixture is inside the isolated profile' = 1
+        'combat glide setup:' = 1
+        'destination pause:' = 1
+        'destination loss:' = 1
+    }
+    's09-destinations-corner-pilot-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1
+        'product loaded and enabled' = 1
+        'fixture is inside the isolated profile' = 1
+        'combat glide setup:' = 1
+        'destination corner setup:' = 1
+        'destination corner display:' = 1
+        'destination corner execution:' = 1
+    }
     's09-pad-step-open' = $padSetup + [ordered]@{ 'pad step:' = 1 }
     's09-pad-probe-open' = [ordered]@{
         'flight source:' = 1
@@ -1930,17 +1988,7 @@ $script:RequiredChecks = @{
         'encounter: landing by the controls command restored the ground' = 1; 'encounter: after landing, a turn-based move order on a forced path arrives on the ground in combat' = 1; 'encounter: after landing, once combat ended, an ordinary move order arrives' = 1
         'encounter: at 5 m, on its own turn, the flyer travelled horizontally with its displayed and mechanical heights at 5 m throughout' = 1
     }
-    's02-reach-open' = [ordered]@{
-        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
-        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
-        'product attack reach guard ready' = 1; 'reach setup: kobold melee warrior and ranged fighter spawned' = 1
-        'reach setup: native turn-based combat started with the flyer still airborne at 3 m' = 1
-        'reach: the flyer at 3 m makes its melee attack' = 1; 'reach: the grounded warrior makes its melee attack on the flyer at 3 m' = 1
-        'reach: the ranged fighter makes its ranged attack on the flyer at 3 m' = 1; 'reach: the climb to 5 m on the flyer''s own turn' = 1
-        'reach: the flyer''s melee attack from 5 m is refused' = 1; 'reach: the grounded warrior''s melee attack on the flyer at 5 m is refused' = 1
-        'reach: the ranged fighter''s ranged attack on the flyer at 5 m is made' = 1; 'reach: the flyer stayed airborne' = 1
-        'reach: the player''s display tells why the party flyer''s melee attack stopped' = 1; 'reach: the enemy''s refused attack is not shown to the player' = 1
-    }
+    's02-reach-open' = $reachChecks
     's03-hover' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'hover setup: Wings active and recognized, the stance enabled' = 1
@@ -2666,7 +2714,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-step-open')) {
+        elseif ($Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).

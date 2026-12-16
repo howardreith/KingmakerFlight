@@ -486,6 +486,23 @@ namespace KingmakerFlight.Core
     /// </summary>
     public static class AimPreview
     {
+        public static void PlaceLabel(float screenWidth, float screenHeight, bool combat, bool pad, float left,
+            float width, float height, float[] status, ref float x, ref float y)
+        {
+            const float gap = 6f;
+            float top = combat && !pad ? screenHeight * 0.11f : 4f;
+            float bottom = screenHeight * (combat ? 0.70f : 0.76f);
+            float right = screenWidth - width - 4f;
+            x = Math.Max(left, Math.Min(right, x));
+            y = Math.Max(top, Math.Min(bottom - height, y));
+            if (status == null || status.Length < 4) return;
+            float beside = status[0] + status[2] + gap, below = status[1] + status[3] + gap;
+            if (x >= beside || x + width <= status[0] || y >= below || y + height <= status[1]) return;
+            if (beside <= right) x = beside;
+            else if (below + height <= bottom) y = below;
+            else if (status[1] - height - gap >= top) y = status[1] - height - gap;
+        }
+
         /// <summary>The opacity of the footprint ring and of the vertical cue relative to the endpoint marker (1).</summary>
         public const float FootprintOpacity = 0.45f;
 
@@ -933,13 +950,19 @@ namespace KingmakerFlight.Core
             if (!quote.Allowed) return height + " · refused: " + quote.Refusal;
             if (quote.Mode == CombatMode.OutOfCombat) return height + " · free out of combat";
             if (!quote.Charged) return height + " · no movement cost";
-            string cost = height + " · costs " + FlightPanelText.Feet(quote.CostMetres) + " of " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
+            // Subtract in metres before formatting. Only horizontal travel
+            // has a native final step whose length can differ from the quote.
+            string cost = destination
+                ? height + " · Cost " + FlightPanelText.Feet(quote.CostMetres)
+                    + (quote.Sequence == AimSequence.VerticalOnly ? " · Left " : " · Est. left ")
+                    + FlightPanelText.Feet(Math.Max(0f, quote.RemainingMetres - quote.CostMetres))
+                : height + " · costs " + FlightPanelText.Feet(quote.CostMetres) + " of " + FlightPanelText.Feet(quote.RemainingMetres) + " left";
             if (quote.Pilot == null) return cost;
             // The pilot's breakdown, and its check (the order's one roll) when it needs one.
-            return cost + " (" + quote.Pilot.Breakdown() + ")" + (quote.Pilot.CheckDc.HasValue
+            return cost + (destination ? "\n(" : " (") + quote.Pilot.Breakdown() + ")" + (quote.Pilot.CheckDc.HasValue
                 ? " · Fly check DC " + quote.Pilot.CheckDc.Value + " (" + string.Join(", ", quote.Pilot.Reasons.Select(r => r.What).ToArray()) + ")"
                     + (quote.PilotChance.HasValue ? ": Fly " + FlyCheckText.Signed(quote.PilotModifier.Total) + ", " + FlyCheckText.Percent(quote.PilotChance.Value) + " to succeed; on a failure the order is not carried out"
-                        + " and " + string.Join(" and ", quote.Pilot.Reasons.Select(r => PluralKey(r.Key)).Distinct().ToArray()) + " are blocked for the rest of this turn" : "")
+                        + " and " + string.Join(" and ", quote.Pilot.Reasons.Select(r => PluralKey(r.Key)).Distinct().ToArray()) + " are blocked for the rest of this turn" : " · chance unavailable")
                 : "");
         }
     }

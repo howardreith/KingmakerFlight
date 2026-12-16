@@ -15,6 +15,12 @@ Hover empty ground to preview level flight. Click a green destination to fly. Th
 
 Grounded PageUp takes off to 0.5 m. Press it again to preview a climb. After a successful click, the confirmation stays visible during movement. Aim again to preview another order. Use End or the Wings icon to land. Shift steps, plain wheel zoom and tactical pause keep their existing bindings. See [Gamepad](#gamepad) for stick input. [Design and physical playtest](DESIGN-S09-DESTINATION-CONTROLS.md)
 
+### Reading a destination
+
+The aerial mark is the destination. The faint footprint and vertical cue tie it to the floor. During a turn the caption gives the target altitude in metres and movement in feet. **Cost** is the current quote. **Est. left** estimates the balance after travel, since the game's last walking tick can vary. A purely vertical order shows **Left**. The balance uses unrounded values, so adding the two displayed numbers can differ by a tenth of a foot. A Fly check and projected risk appear when applicable.
+
+Green means a current allowed quote. Neutral means no change or a pending result. Red includes a refusal reason. The first wheel change uses the ground currently under the pointer. Editing height at an identical spot reuses the route, and the price is still recalculated. Editing and clicking together only previews. Confirm on a fresh press.
+
 ## The Wings icon
 
 The quickest way to fly is the character's own **Wings** ability on the action bar. The game places it there when the

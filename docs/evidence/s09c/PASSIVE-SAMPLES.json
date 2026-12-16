@@ -1,0 +1,4834 @@
+[
+  {
+    "run": "20261216T213839Z-s09-destinations-preview-open",
+    "gesture": "ordinary click after travel",
+    "mode": "exploration leave radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": false,
+    "ready": false,
+    "sent": true,
+    "outboundBudget": -1.0,
+    "orders": 0,
+    "walks": 0,
+    "budget": -1.0,
+    "remaining": -1.0,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 3.41614532,
+    "actual": 0.5,
+    "confirmationSearches": 0,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 1881,
+      "hit": [
+        -11.0198994,
+        0.8441558,
+        1.033364
+      ],
+      "pin": [
+        -11.0150433,
+        0.843325853,
+        1.19987345
+      ],
+      "height": 0.5,
+      "generation": 7,
+      "searches": 10,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 1,
+      "pending": false,
+      "origin": [
+        -11.0086031,
+        0.842512369,
+        1.11564517
+      ],
+      "snapped": [
+        -11.0198994,
+        0.8441558,
+        1.033364
+      ],
+      "distance": 0.08305292,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "passive": {
+      "frame": 1959,
+      "hit": [
+        -11.0198994,
+        0.8441558,
+        1.033364
+      ],
+      "pin": [
+        -11.0150433,
+        0.843325853,
+        1.19987345
+      ],
+      "height": 0.5,
+      "generation": 7,
+      "searches": 10,
+      "allowed": false,
+      "label": "0.5 m · refused: the character has moved off that point; aim again",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 1,
+      "pending": false,
+      "origin": [
+        -10.6784325,
+        0.7503531,
+        -2.36567259
+      ],
+      "snapped": [
+        -11.0198994,
+        0.8441558,
+        1.033364
+      ],
+      "distance": 3.41614532,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "shown": {
+      "frame": 1971,
+      "hit": [
+        -11.0198994,
+        0.8441558,
+        1.033364
+      ],
+      "pin": [
+        -11.0150433,
+        0.843325853,
+        1.19987345
+      ],
+      "height": 0.5,
+      "generation": 7,
+      "searches": 10,
+      "allowed": false,
+      "label": "0.5 m · refused: the character has moved off that point; aim again",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 1,
+      "pending": false,
+      "origin": [
+        -10.6784325,
+        0.7503531,
+        -2.36567259
+      ],
+      "snapped": [
+        -11.0198994,
+        0.8441558,
+        1.033364
+      ],
+      "distance": 3.41614532,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": [],
+      "balance": -1.0
+    }
+  },
+  {
+    "run": "20261216T213839Z-s09-destinations-preview-open",
+    "gesture": "ordinary click after travel",
+    "mode": "exploration enter radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": false,
+    "ready": false,
+    "sent": true,
+    "outboundBudget": -1.0,
+    "orders": 1,
+    "walks": 1,
+    "budget": -1.0,
+    "remaining": -1.0,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.456408232,
+    "actual": 0.5,
+    "confirmationSearches": 1,
+    "sameAsFresh": false,
+    "moving": {
+      "frame": 2105,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 9,
+      "searches": 12,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 2,
+      "pending": false,
+      "origin": [
+        -10.6666965,
+        0.8420179,
+        0.928591132
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 3.35089421,
+      "vertical": false,
+      "sequence": "VerticalOnly",
+      "path": null
+    },
+    "passive": {
+      "frame": 2184,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 9,
+      "searches": 13,
+      "allowed": true,
+      "label": "0.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 2,
+      "pending": false,
+      "origin": [
+        -10.6763811,
+        0.750512,
+        -2.36017346
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.480790079,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.6763811,
+        1.250512,
+        -2.36017346,
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ]
+    },
+    "shown": {
+      "frame": 2196,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 9,
+      "searches": 13,
+      "allowed": true,
+      "label": "0.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 2,
+      "pending": false,
+      "origin": [
+        -10.6763811,
+        0.750512,
+        -2.36017346
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.480790079,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.6763811,
+        1.250512,
+        -2.36017346,
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "balance": -1.0
+    },
+    "fresh": {
+      "frame": 2289,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.1294374,
+        0.759768248,
+        -2.4153862
+      ],
+      "height": 0.5,
+      "generation": 10,
+      "searches": 14,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 3,
+      "pending": false,
+      "origin": [
+        -11.1294374,
+        0.759768248,
+        -2.4153862
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.039688237,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    }
+  },
+  {
+    "run": "20261216T213839Z-s09-destinations-preview-open",
+    "gesture": "ordinary click after travel",
+    "mode": "turn leave radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": false,
+    "ready": false,
+    "sent": true,
+    "outboundBudget": 12.0,
+    "orders": 0,
+    "walks": 0,
+    "budget": 8.020372,
+    "remaining": 8.020372,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 3.218285,
+    "rolls": 0,
+    "miss": 3.218285,
+    "actual": 0.5,
+    "confirmationSearches": 0,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 3881,
+      "hit": [
+        -10.67646,
+        0.845015168,
+        0.831967
+      ],
+      "pin": [
+        -10.67646,
+        0.8425832,
+        0.960047
+      ],
+      "height": 0.5,
+      "generation": 22,
+      "searches": 31,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 8,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.840777636,
+        0.86953783
+      ],
+      "snapped": [
+        -10.67646,
+        0.845015168,
+        0.831967
+      ],
+      "distance": 0.0375708342,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "passive": {
+      "frame": 3963,
+      "hit": [
+        -10.67646,
+        0.845015168,
+        0.831967
+      ],
+      "pin": [
+        -10.67646,
+        0.8425832,
+        0.960047
+      ],
+      "height": 0.5,
+      "generation": 22,
+      "searches": 31,
+      "allowed": false,
+      "label": "0.5 m · refused: the character has moved off that point; aim again",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 8,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -10.67646,
+        0.845015168,
+        0.831967
+      ],
+      "distance": 3.218285,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "shown": {
+      "frame": 3975,
+      "hit": [
+        -10.67646,
+        0.845015168,
+        0.831967
+      ],
+      "pin": [
+        -10.67646,
+        0.8425832,
+        0.960047
+      ],
+      "height": 0.5,
+      "generation": 22,
+      "searches": 31,
+      "allowed": false,
+      "label": "0.5 m · refused: the character has moved off that point; aim again",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 8,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -10.67646,
+        0.845015168,
+        0.831967
+      ],
+      "distance": 3.218285,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": [],
+      "balance": 8.020372
+    }
+  },
+  {
+    "run": "20261216T213839Z-s09-destinations-preview-open",
+    "gesture": "ordinary click after travel",
+    "mode": "turn enter radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": false,
+    "ready": false,
+    "sent": true,
+    "outboundBudget": 12.0,
+    "orders": 1,
+    "walks": 1,
+    "budget": 7.98153257,
+    "remaining": 7.528013,
+    "spent": 0.453519344,
+    "walkDebit": 0.453519583,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.479999542,
+    "actual": 0.5,
+    "confirmationSearches": 1,
+    "sameAsFresh": false,
+    "moving": {
+      "frame": 4119,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 24,
+      "searches": 34,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 9,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.8421186,
+        0.9367664
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 3.357572,
+      "vertical": false,
+      "sequence": "VerticalOnly",
+      "path": null
+    },
+    "passive": {
+      "frame": 4198,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 24,
+      "searches": 35,
+      "allowed": true,
+      "label": "0.5 m · Cost 1.6 ft · Est. left 24.6 ft",
+      "quote": 0.479999542,
+      "marker": "allowed",
+      "orders": 9,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.67646,
+        1.24951339,
+        -2.38631821,
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ]
+    },
+    "shown": {
+      "frame": 4210,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 24,
+      "searches": 35,
+      "allowed": true,
+      "label": "0.5 m · Cost 1.6 ft · Est. left 24.6 ft",
+      "quote": 0.479999542,
+      "marker": "allowed",
+      "orders": 9,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.67646,
+        1.24951339,
+        -2.38631821,
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "balance": 7.98153257
+    },
+    "fresh": {
+      "frame": 4304,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.7615588,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 25,
+      "searches": 36,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 10,
+      "pending": false,
+      "origin": [
+        -11.15646,
+        0.7615588,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.0,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    }
+  },
+  {
+    "run": "20261216T214218Z-s09-destinations-preview-open",
+    "gesture": "ordinary click after travel",
+    "mode": "exploration leave radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": false,
+    "ready": false,
+    "sent": true,
+    "outboundBudget": -1.0,
+    "orders": 0,
+    "walks": 0,
+    "budget": -1.0,
+    "remaining": -1.0,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 3.38828,
+    "actual": 0.5,
+    "confirmationSearches": 0,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 1899,
+      "hit": [
+        -11.0161219,
+        0.844151735,
+        1.0275501
+      ],
+      "pin": [
+        -11.0113144,
+        0.84332,
+        1.19398439
+      ],
+      "height": 0.5,
+      "generation": 7,
+      "searches": 10,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 1,
+      "pending": false,
+      "origin": [
+        -11.0089207,
+        0.843014,
+        1.16235507
+      ],
+      "snapped": [
+        -11.0161219,
+        0.844151735,
+        1.0275501
+      ],
+      "distance": 0.134997174,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "passive": {
+      "frame": 1979,
+      "hit": [
+        -11.0161219,
+        0.844151735,
+        1.0275501
+      ],
+      "pin": [
+        -11.0113144,
+        0.84332,
+        1.19398439
+      ],
+      "height": 0.5,
+      "generation": 7,
+      "searches": 10,
+      "allowed": false,
+      "label": "0.5 m · refused: the character has moved off that point; aim again",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 1,
+      "pending": false,
+      "origin": [
+        -10.6804361,
+        0.7512305,
+        -2.34406018
+      ],
+      "snapped": [
+        -11.0161219,
+        0.844151735,
+        1.0275501
+      ],
+      "distance": 3.38828,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "shown": {
+      "frame": 1991,
+      "hit": [
+        -11.0161219,
+        0.844151735,
+        1.0275501
+      ],
+      "pin": [
+        -11.0113144,
+        0.84332,
+        1.19398439
+      ],
+      "height": 0.5,
+      "generation": 7,
+      "searches": 10,
+      "allowed": false,
+      "label": "0.5 m · refused: the character has moved off that point; aim again",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 1,
+      "pending": false,
+      "origin": [
+        -10.6804361,
+        0.7512305,
+        -2.34406018
+      ],
+      "snapped": [
+        -11.0161219,
+        0.844151735,
+        1.0275501
+      ],
+      "distance": 3.38828,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": [],
+      "balance": -1.0
+    }
+  },
+  {
+    "run": "20261216T214218Z-s09-destinations-preview-open",
+    "gesture": "ordinary click after travel",
+    "mode": "exploration enter radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": false,
+    "ready": false,
+    "sent": true,
+    "outboundBudget": -1.0,
+    "orders": 1,
+    "walks": 1,
+    "budget": -1.0,
+    "remaining": -1.0,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.463402539,
+    "actual": 0.5,
+    "confirmationSearches": 1,
+    "sameAsFresh": false,
+    "moving": {
+      "frame": 2131,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 9,
+      "searches": 12,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 2,
+      "pending": false,
+      "origin": [
+        -10.6668787,
+        0.842306,
+        0.943084359
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 3.365206,
+      "vertical": false,
+      "sequence": "VerticalOnly",
+      "path": null
+    },
+    "passive": {
+      "frame": 2212,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 9,
+      "searches": 13,
+      "allowed": true,
+      "label": "0.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 2,
+      "pending": false,
+      "origin": [
+        -10.676403,
+        0.7502599,
+        -2.36677551
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.4804544,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.676403,
+        1.25025988,
+        -2.36677551,
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ]
+    },
+    "shown": {
+      "frame": 2224,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 9,
+      "searches": 13,
+      "allowed": true,
+      "label": "0.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 2,
+      "pending": false,
+      "origin": [
+        -10.676403,
+        0.7502599,
+        -2.36677551
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.4804544,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.676403,
+        1.25025988,
+        -2.36677551,
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "balance": -1.0
+    },
+    "fresh": {
+      "frame": 2316,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.1378689,
+        0.7602205,
+        -2.409098
+      ],
+      "height": 0.5,
+      "generation": 10,
+      "searches": 14,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 3,
+      "pending": false,
+      "origin": [
+        -11.1378689,
+        0.7602205,
+        -2.409098
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.0294030178,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    }
+  },
+  {
+    "run": "20261216T214218Z-s09-destinations-preview-open",
+    "gesture": "ordinary click after travel",
+    "mode": "turn leave radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": false,
+    "ready": false,
+    "sent": true,
+    "outboundBudget": 12.0,
+    "orders": 0,
+    "walks": 0,
+    "budget": 7.96987629,
+    "remaining": 7.96987629,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 3.26554775,
+    "rolls": 0,
+    "miss": 3.26554775,
+    "actual": 0.5,
+    "confirmationSearches": 0,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 3918,
+      "hit": [
+        -10.67646,
+        0.845957756,
+        0.8792294
+      ],
+      "pin": [
+        -10.67646,
+        0.8437805,
+        1.020083
+      ],
+      "height": 0.5,
+      "generation": 22,
+      "searches": 31,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 8,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.841408253,
+        0.9011497
+      ],
+      "snapped": [
+        -10.67646,
+        0.845957756,
+        0.8792294
+      ],
+      "distance": 0.0219202638,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "passive": {
+      "frame": 4002,
+      "hit": [
+        -10.67646,
+        0.845957756,
+        0.8792294
+      ],
+      "pin": [
+        -10.67646,
+        0.8437805,
+        1.020083
+      ],
+      "height": 0.5,
+      "generation": 22,
+      "searches": 31,
+      "allowed": false,
+      "label": "0.5 m · refused: the character has moved off that point; aim again",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 8,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -10.67646,
+        0.845957756,
+        0.8792294
+      ],
+      "distance": 3.26554775,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "shown": {
+      "frame": 4014,
+      "hit": [
+        -10.67646,
+        0.845957756,
+        0.8792294
+      ],
+      "pin": [
+        -10.67646,
+        0.8437805,
+        1.020083
+      ],
+      "height": 0.5,
+      "generation": 22,
+      "searches": 31,
+      "allowed": false,
+      "label": "0.5 m · refused: the character has moved off that point; aim again",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 8,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -10.67646,
+        0.845957756,
+        0.8792294
+      ],
+      "distance": 3.26554775,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": [],
+      "balance": 7.96987629
+    }
+  },
+  {
+    "run": "20261216T214218Z-s09-destinations-preview-open",
+    "gesture": "ordinary click after travel",
+    "mode": "turn enter radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": false,
+    "ready": false,
+    "sent": true,
+    "outboundBudget": 12.0,
+    "orders": 1,
+    "walks": 1,
+    "budget": 7.989297,
+    "remaining": 7.506939,
+    "spent": 0.482357979,
+    "walkDebit": 0.482357919,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.479999542,
+    "actual": 0.5,
+    "confirmationSearches": 1,
+    "sameAsFresh": false,
+    "moving": {
+      "frame": 4160,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 24,
+      "searches": 34,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 9,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.840824842,
+        0.871905744
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 3.29339075,
+      "vertical": false,
+      "sequence": "VerticalOnly",
+      "path": null
+    },
+    "passive": {
+      "frame": 4242,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 24,
+      "searches": 35,
+      "allowed": true,
+      "label": "0.5 m · Cost 1.6 ft · Est. left 24.6 ft",
+      "quote": 0.479999542,
+      "marker": "allowed",
+      "orders": 9,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.67646,
+        1.24951339,
+        -2.38631821,
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ]
+    },
+    "shown": {
+      "frame": 4254,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 24,
+      "searches": 35,
+      "allowed": true,
+      "label": "0.5 m · Cost 1.6 ft · Est. left 24.6 ft",
+      "quote": 0.479999542,
+      "marker": "allowed",
+      "orders": 9,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.67646,
+        1.24951339,
+        -2.38631821,
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "balance": 7.989297
+    },
+    "fresh": {
+      "frame": 4348,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.7615588,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 25,
+      "searches": 36,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 10,
+      "pending": false,
+      "origin": [
+        -11.15646,
+        0.7615588,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.0,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    }
+  },
+  {
+    "run": "20261216T213839Z-s09-destinations-preview-open",
+    "gesture": "first wheel after travel",
+    "mode": "exploration leave radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": false,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": -1.0,
+    "orders": 1,
+    "walks": 1,
+    "budget": -1.0,
+    "remaining": -1.0,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.0289531425,
+    "actual": 1.5,
+    "confirmationSearches": 2,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 2348,
+      "hit": [
+        -10.9734688,
+        0.8441365,
+        0.964880347
+      ],
+      "pin": [
+        -10.9691553,
+        0.843413,
+        1.14199138
+      ],
+      "height": 0.5,
+      "generation": 12,
+      "searches": 16,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 4,
+      "pending": false,
+      "origin": [
+        -10.9605656,
+        0.841902256,
+        1.0212574
+      ],
+      "snapped": [
+        -10.9734688,
+        0.8441365,
+        0.964880347
+      ],
+      "distance": 0.0578348078,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "passive": {
+      "frame": 2428,
+      "hit": [
+        -10.9734688,
+        0.8441365,
+        0.964880347
+      ],
+      "pin": [
+        -10.9691553,
+        0.843413,
+        1.14199138
+      ],
+      "height": 0.5,
+      "generation": 12,
+      "searches": 16,
+      "allowed": false,
+      "label": "0.5 m · refused: the character has moved off that point; aim again",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 4,
+      "pending": false,
+      "origin": [
+        -10.680479,
+        0.7514508,
+        -2.33832932
+      ],
+      "snapped": [
+        -10.9734688,
+        0.8441365,
+        0.964880347
+      ],
+      "distance": 3.31617832,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "shown": {
+      "frame": 2461,
+      "hit": [
+        -10.9734688,
+        0.8441365,
+        0.964880347
+      ],
+      "pin": [
+        -10.9734688,
+        0.8441365,
+        0.964880347
+      ],
+      "height": 1.5,
+      "generation": 13,
+      "searches": 17,
+      "allowed": true,
+      "label": "1.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 4,
+      "pending": false,
+      "origin": [
+        -10.680479,
+        0.7514508,
+        -2.33832932
+      ],
+      "snapped": [
+        -10.9734688,
+        0.8441365,
+        0.964880347
+      ],
+      "distance": 3.31617832,
+      "vertical": false,
+      "sequence": "Diagonal",
+      "path": [
+        -10.680479,
+        1.25145078,
+        -2.33832932,
+        -10.9734688,
+        0.8441365,
+        0.964880347
+      ],
+      "balance": -1.0
+    }
+  },
+  {
+    "run": "20261216T213839Z-s09-destinations-preview-open",
+    "gesture": "first wheel after travel",
+    "mode": "exploration enter radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": false,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": -1.0,
+    "orders": 1,
+    "walks": 0,
+    "budget": -1.0,
+    "remaining": -1.0,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 1.5,
+    "confirmationSearches": 0,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 2634,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 15,
+      "searches": 20,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 6,
+      "pending": false,
+      "origin": [
+        -10.3429127,
+        0.8507792,
+        1.08996749
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 3.570213,
+      "vertical": false,
+      "sequence": "VerticalOnly",
+      "path": null
+    },
+    "passive": {
+      "frame": 2713,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 15,
+      "searches": 21,
+      "allowed": true,
+      "label": "0.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 6,
+      "pending": false,
+      "origin": [
+        -10.6739731,
+        0.7504389,
+        -2.360502
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.483176917,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.6739731,
+        1.25043893,
+        -2.360502,
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ]
+    },
+    "shown": {
+      "frame": 2747,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.6739731,
+        0.7504389,
+        -2.360502
+      ],
+      "height": 1.5,
+      "generation": 16,
+      "searches": 21,
+      "allowed": true,
+      "label": "1.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 6,
+      "pending": false,
+      "origin": [
+        -10.6739731,
+        0.7504389,
+        -2.360502
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.483176917,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": [],
+      "balance": -1.0
+    }
+  },
+  {
+    "run": "20261216T213839Z-s09-destinations-preview-open",
+    "gesture": "first wheel after travel",
+    "mode": "turn leave radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": false,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": 12.0,
+    "orders": 1,
+    "walks": 1,
+    "budget": 8.036532,
+    "remaining": 3.79447484,
+    "spent": 4.242058,
+    "walkDebit": 3.29213047,
+    "expected": 4.242053,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 1.5,
+    "confirmationSearches": 2,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 4362,
+      "hit": [
+        -10.67646,
+        0.845489144,
+        0.855735064
+      ],
+      "pin": [
+        -10.67646,
+        0.8440809,
+        1.035132
+      ],
+      "height": 0.5,
+      "generation": 27,
+      "searches": 39,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 11,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.8420781,
+        0.934731841
+      ],
+      "snapped": [
+        -10.67646,
+        0.845489144,
+        0.855735064
+      ],
+      "distance": 0.07899678,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "passive": {
+      "frame": 4442,
+      "hit": [
+        -10.67646,
+        0.845489144,
+        0.855735064
+      ],
+      "pin": [
+        -10.67646,
+        0.8440809,
+        1.035132
+      ],
+      "height": 0.5,
+      "generation": 27,
+      "searches": 39,
+      "allowed": false,
+      "label": "0.5 m · refused: the character has moved off that point; aim again",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 11,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -10.67646,
+        0.845489144,
+        0.855735064
+      ],
+      "distance": 3.24205327,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "shown": {
+      "frame": 4477,
+      "hit": [
+        -10.67646,
+        0.845489144,
+        0.855735064
+      ],
+      "pin": [
+        -10.67646,
+        0.845489144,
+        0.855735064
+      ],
+      "height": 1.5,
+      "generation": 28,
+      "searches": 40,
+      "allowed": true,
+      "label": "1.5 m · Cost 13.9 ft · Est. left 12.4 ft",
+      "quote": 4.242053,
+      "marker": "allowed",
+      "orders": 11,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -10.67646,
+        0.845489144,
+        0.855735064
+      ],
+      "distance": 3.24205327,
+      "vertical": false,
+      "sequence": "Diagonal",
+      "path": [
+        -10.67646,
+        1.24951339,
+        -2.38631821,
+        -10.67646,
+        0.845489144,
+        0.855735064
+      ],
+      "balance": 8.036532
+    }
+  },
+  {
+    "run": "20261216T213839Z-s09-destinations-preview-open",
+    "gesture": "first wheel after travel",
+    "mode": "turn enter radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": false,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": 12.0,
+    "orders": 1,
+    "walks": 0,
+    "budget": 7.96051645,
+    "remaining": 6.96051645,
+    "spent": 1.0,
+    "walkDebit": 0.0,
+    "expected": 1.0,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 1.5,
+    "confirmationSearches": 0,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 4654,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 30,
+      "searches": 44,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 13,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.840491056,
+        0.8551749
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 3.27683949,
+      "vertical": false,
+      "sequence": "VerticalOnly",
+      "path": null
+    },
+    "passive": {
+      "frame": 4735,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 30,
+      "searches": 45,
+      "allowed": true,
+      "label": "0.5 m · Cost 1.6 ft · Est. left 24.5 ft",
+      "quote": 0.479999542,
+      "marker": "allowed",
+      "orders": 13,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.67646,
+        1.24951339,
+        -2.38631821,
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ]
+    },
+    "shown": {
+      "frame": 4770,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "height": 1.5,
+      "generation": 31,
+      "searches": 45,
+      "allowed": true,
+      "label": "1.5 m · Cost 3.3 ft · Left 22.8 ft",
+      "quote": 1.0,
+      "marker": "allowed",
+      "orders": 13,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": [],
+      "balance": 7.96051645
+    }
+  },
+  {
+    "run": "20261216T214218Z-s09-destinations-preview-open",
+    "gesture": "first wheel after travel",
+    "mode": "exploration leave radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": false,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": -1.0,
+    "orders": 1,
+    "walks": 1,
+    "budget": -1.0,
+    "remaining": -1.0,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.0122302026,
+    "actual": 1.5,
+    "confirmationSearches": 2,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 2375,
+      "hit": [
+        -10.9766369,
+        0.8445034,
+        1.00324559
+      ],
+      "pin": [
+        -10.9725523,
+        0.843665361,
+        1.17013144
+      ],
+      "height": 0.5,
+      "generation": 12,
+      "searches": 16,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 4,
+      "pending": false,
+      "origin": [
+        -10.966958,
+        0.8428377,
+        1.08580577
+      ],
+      "snapped": [
+        -10.9766369,
+        0.8445034,
+        1.00324559
+      ],
+      "distance": 0.08312559,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "passive": {
+      "frame": 2454,
+      "hit": [
+        -10.9766369,
+        0.8445034,
+        1.00324559
+      ],
+      "pin": [
+        -10.9725523,
+        0.843665361,
+        1.17013144
+      ],
+      "height": 0.5,
+      "generation": 12,
+      "searches": 16,
+      "allowed": false,
+      "label": "0.5 m · refused: the character has moved off that point; aim again",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 4,
+      "pending": false,
+      "origin": [
+        -10.6763935,
+        0.74948144,
+        -2.38711023
+      ],
+      "snapped": [
+        -10.9766369,
+        0.8445034,
+        1.00324559
+      ],
+      "distance": 3.4036243,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "shown": {
+      "frame": 2488,
+      "hit": [
+        -10.9766369,
+        0.8445034,
+        1.00324559
+      ],
+      "pin": [
+        -10.9766369,
+        0.8445034,
+        1.00324559
+      ],
+      "height": 1.5,
+      "generation": 13,
+      "searches": 17,
+      "allowed": true,
+      "label": "1.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 4,
+      "pending": false,
+      "origin": [
+        -10.6763935,
+        0.74948144,
+        -2.38711023
+      ],
+      "snapped": [
+        -10.9766369,
+        0.8445034,
+        1.00324559
+      ],
+      "distance": 3.4036243,
+      "vertical": false,
+      "sequence": "Diagonal",
+      "path": [
+        -10.6763935,
+        1.24948144,
+        -2.38711023,
+        -10.9766369,
+        0.8445034,
+        1.00324559
+      ],
+      "balance": -1.0
+    }
+  },
+  {
+    "run": "20261216T214218Z-s09-destinations-preview-open",
+    "gesture": "first wheel after travel",
+    "mode": "exploration enter radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": false,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": -1.0,
+    "orders": 1,
+    "walks": 0,
+    "budget": -1.0,
+    "remaining": -1.0,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 1.5,
+    "confirmationSearches": 0,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 2664,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 15,
+      "searches": 20,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 6,
+      "pending": false,
+      "origin": [
+        -10.3427286,
+        0.8504666,
+        1.07407558
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 3.55478334,
+      "vertical": false,
+      "sequence": "VerticalOnly",
+      "path": null
+    },
+    "passive": {
+      "frame": 2745,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 15,
+      "searches": 21,
+      "allowed": true,
+      "label": "0.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 6,
+      "pending": false,
+      "origin": [
+        -10.6763849,
+        0.7495413,
+        -2.38553858
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.4800755,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.6763849,
+        1.24954128,
+        -2.38553858,
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ]
+    },
+    "shown": {
+      "frame": 2781,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.6763849,
+        0.7495413,
+        -2.38553858
+      ],
+      "height": 1.5,
+      "generation": 16,
+      "searches": 21,
+      "allowed": true,
+      "label": "1.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 6,
+      "pending": false,
+      "origin": [
+        -10.6763849,
+        0.7495413,
+        -2.38553858
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.4800755,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": [],
+      "balance": -1.0
+    }
+  },
+  {
+    "run": "20261216T214218Z-s09-destinations-preview-open",
+    "gesture": "first wheel after travel",
+    "mode": "turn leave radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": false,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": 12.0,
+    "orders": 1,
+    "walks": 1,
+    "budget": 7.995544,
+    "remaining": 3.78365874,
+    "spent": 4.21188545,
+    "walkDebit": 3.23191047,
+    "expected": 4.21188164,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 1.5,
+    "confirmationSearches": 2,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 4408,
+      "hit": [
+        -10.67646,
+        0.844887257,
+        0.82556355
+      ],
+      "pin": [
+        -10.67646,
+        0.8424969,
+        0.955731452
+      ],
+      "height": 0.5,
+      "generation": 27,
+      "searches": 39,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 11,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.8405695,
+        0.8591062
+      ],
+      "snapped": [
+        -10.67646,
+        0.844887257,
+        0.82556355
+      ],
+      "distance": 0.0335426331,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "passive": {
+      "frame": 4490,
+      "hit": [
+        -10.67646,
+        0.844887257,
+        0.82556355
+      ],
+      "pin": [
+        -10.67646,
+        0.8424969,
+        0.955731452
+      ],
+      "height": 0.5,
+      "generation": 27,
+      "searches": 39,
+      "allowed": false,
+      "label": "0.5 m · refused: the character has moved off that point; aim again",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 11,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -10.67646,
+        0.844887257,
+        0.82556355
+      ],
+      "distance": 3.21188164,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "shown": {
+      "frame": 4525,
+      "hit": [
+        -10.67646,
+        0.844887257,
+        0.82556355
+      ],
+      "pin": [
+        -10.67646,
+        0.844887257,
+        0.82556355
+      ],
+      "height": 1.5,
+      "generation": 28,
+      "searches": 40,
+      "allowed": true,
+      "label": "1.5 m · Cost 13.8 ft · Est. left 12.4 ft",
+      "quote": 4.21188164,
+      "marker": "allowed",
+      "orders": 11,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -10.67646,
+        0.844887257,
+        0.82556355
+      ],
+      "distance": 3.21188164,
+      "vertical": false,
+      "sequence": "Diagonal",
+      "path": [
+        -10.67646,
+        1.24951339,
+        -2.38631821,
+        -10.67646,
+        0.844887257,
+        0.82556355
+      ],
+      "balance": 7.995544
+    }
+  },
+  {
+    "run": "20261216T214218Z-s09-destinations-preview-open",
+    "gesture": "first wheel after travel",
+    "mode": "turn enter radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": false,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": 12.0,
+    "orders": 1,
+    "walks": 0,
+    "budget": 8.04989,
+    "remaining": 7.04988956,
+    "spent": 1.0,
+    "walkDebit": 0.0,
+    "expected": 1.0,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 1.5,
+    "confirmationSearches": 0,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 4702,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 30,
+      "searches": 44,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 13,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.841605067,
+        0.911018252
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 3.33209062,
+      "vertical": false,
+      "sequence": "VerticalOnly",
+      "path": null
+    },
+    "passive": {
+      "frame": 4785,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 30,
+      "searches": 50,
+      "allowed": true,
+      "label": "0.5 m · Cost 1.6 ft · Est. left 24.8 ft",
+      "quote": 0.479999542,
+      "marker": "allowed",
+      "orders": 13,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.67646,
+        1.24951339,
+        -2.38631821,
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ]
+    },
+    "shown": {
+      "frame": 4821,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "height": 1.5,
+      "generation": 31,
+      "searches": 50,
+      "allowed": true,
+      "label": "1.5 m · Cost 3.3 ft · Left 23.1 ft",
+      "quote": 1.0,
+      "marker": "allowed",
+      "orders": 13,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": [],
+      "balance": 8.04989
+    }
+  },
+  {
+    "run": "20261216T214808Z-s09-destinations-preview-open",
+    "gesture": "ordinary click after travel",
+    "mode": "exploration leave radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": true,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": -1.0,
+    "orders": 1,
+    "walks": 1,
+    "budget": -1.0,
+    "remaining": -1.0,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.01589695,
+    "actual": 0.5,
+    "confirmationSearches": 1,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 1872,
+      "hit": [
+        -11.0133295,
+        0.84434104,
+        1.040994
+      ],
+      "pin": [
+        -11.0084639,
+        0.843510866,
+        1.20748115
+      ],
+      "height": 0.5,
+      "generation": 7,
+      "searches": 10,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 1,
+      "pending": false,
+      "origin": [
+        -11.0021057,
+        0.842695951,
+        1.12323356
+      ],
+      "snapped": [
+        -11.0133295,
+        0.84434104,
+        1.040994
+      ],
+      "distance": 0.08300187,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "passive": {
+      "frame": 1947,
+      "hit": [
+        -11.0133295,
+        0.84434104,
+        1.040994
+      ],
+      "pin": [
+        -11.0133295,
+        0.84434104,
+        1.040994
+      ],
+      "height": 0.5,
+      "generation": 8,
+      "searches": 11,
+      "allowed": true,
+      "label": "0.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 1,
+      "pending": false,
+      "origin": [
+        -10.67925,
+        0.750726938,
+        -2.35643959
+      ],
+      "snapped": [
+        -11.0133295,
+        0.84434104,
+        1.040994
+      ],
+      "distance": 3.41381979,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.67925,
+        1.25072694,
+        -2.35643959,
+        -11.0133295,
+        0.84434104,
+        1.040994
+      ]
+    },
+    "shown": {
+      "frame": 1959,
+      "hit": [
+        -11.0133295,
+        0.84434104,
+        1.040994
+      ],
+      "pin": [
+        -11.0133295,
+        0.84434104,
+        1.040994
+      ],
+      "height": 0.5,
+      "generation": 8,
+      "searches": 11,
+      "allowed": true,
+      "label": "0.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 1,
+      "pending": false,
+      "origin": [
+        -10.67925,
+        0.750726938,
+        -2.35643959
+      ],
+      "snapped": [
+        -11.0133295,
+        0.84434104,
+        1.040994
+      ],
+      "distance": 3.41381979,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.67925,
+        1.25072694,
+        -2.35643959,
+        -11.0133295,
+        0.84434104,
+        1.040994
+      ],
+      "balance": -1.0
+    }
+  },
+  {
+    "run": "20261216T214808Z-s09-destinations-preview-open",
+    "gesture": "ordinary click after travel",
+    "mode": "exploration enter radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": true,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": -1.0,
+    "orders": 0,
+    "walks": 0,
+    "budget": -1.0,
+    "remaining": -1.0,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 0.5,
+    "confirmationSearches": 0,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 2102,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 10,
+      "searches": 14,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 3,
+      "pending": false,
+      "origin": [
+        -10.3444252,
+        0.8504176,
+        1.07398033
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 3.55430245,
+      "vertical": false,
+      "sequence": "VerticalOnly",
+      "path": null
+    },
+    "passive": {
+      "frame": 2177,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.6721411,
+        0.7511213,
+        -2.34147573
+      ],
+      "height": 0.5,
+      "generation": 11,
+      "searches": 14,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 3,
+      "pending": false,
+      "origin": [
+        -10.6721411,
+        0.7511213,
+        -2.34147573
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.486390263,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "shown": {
+      "frame": 2189,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.6721411,
+        0.7511213,
+        -2.34147573
+      ],
+      "height": 0.5,
+      "generation": 11,
+      "searches": 14,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 3,
+      "pending": false,
+      "origin": [
+        -10.6721411,
+        0.7511213,
+        -2.34147573
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.486390263,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": [],
+      "balance": -1.0
+    },
+    "fresh": {
+      "frame": 2277,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.6721411,
+        0.7511213,
+        -2.34147573
+      ],
+      "height": 0.5,
+      "generation": 12,
+      "searches": 14,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 3,
+      "pending": false,
+      "origin": [
+        -10.6721411,
+        0.7511213,
+        -2.34147573
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.486390263,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    }
+  },
+  {
+    "run": "20261216T214808Z-s09-destinations-preview-open",
+    "gesture": "ordinary click after travel",
+    "mode": "turn leave radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": true,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": 12.0,
+    "orders": 1,
+    "walks": 1,
+    "budget": 8.047109,
+    "remaining": 4.718068,
+    "spent": 3.32904053,
+    "walkDebit": 3.32903957,
+    "expected": 3.288655,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 0.5,
+    "confirmationSearches": 1,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 3813,
+      "hit": [
+        -10.67646,
+        0.846418738,
+        0.902336836
+      ],
+      "pin": [
+        -10.67646,
+        0.843986869,
+        1.03041685
+      ],
+      "height": 0.5,
+      "generation": 24,
+      "searches": 30,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 8,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.8418523,
+        0.92340827
+      ],
+      "snapped": [
+        -10.67646,
+        0.846418738,
+        0.902336836
+      ],
+      "distance": 0.021071434,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "passive": {
+      "frame": 3889,
+      "hit": [
+        -10.67646,
+        0.846418738,
+        0.902336836
+      ],
+      "pin": [
+        -10.67646,
+        0.846418738,
+        0.902336836
+      ],
+      "height": 0.5,
+      "generation": 25,
+      "searches": 36,
+      "allowed": true,
+      "label": "0.5 m · Cost 10.8 ft · Est. left 15.6 ft",
+      "quote": 3.288655,
+      "marker": "allowed",
+      "orders": 8,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -10.67646,
+        0.846418738,
+        0.902336836
+      ],
+      "distance": 3.288655,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.67646,
+        1.24951339,
+        -2.38631821,
+        -10.67646,
+        0.846418738,
+        0.902336836
+      ]
+    },
+    "shown": {
+      "frame": 3901,
+      "hit": [
+        -10.67646,
+        0.846418738,
+        0.902336836
+      ],
+      "pin": [
+        -10.67646,
+        0.846418738,
+        0.902336836
+      ],
+      "height": 0.5,
+      "generation": 25,
+      "searches": 36,
+      "allowed": true,
+      "label": "0.5 m · Cost 10.8 ft · Est. left 15.6 ft",
+      "quote": 3.288655,
+      "marker": "allowed",
+      "orders": 8,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -10.67646,
+        0.846418738,
+        0.902336836
+      ],
+      "distance": 3.288655,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.67646,
+        1.24951339,
+        -2.38631821,
+        -10.67646,
+        0.846418738,
+        0.902336836
+      ],
+      "balance": 8.047109
+    }
+  },
+  {
+    "run": "20261216T214808Z-s09-destinations-preview-open",
+    "gesture": "ordinary click after travel",
+    "mode": "turn enter radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": true,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": 12.0,
+    "orders": 0,
+    "walks": 0,
+    "budget": 8.013737,
+    "remaining": 8.013737,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 0.5,
+    "confirmationSearches": 0,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 4038,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 27,
+      "searches": 40,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 10,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.840304136,
+        0.8457937
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 3.26755977,
+      "vertical": false,
+      "sequence": "VerticalOnly",
+      "path": null
+    },
+    "passive": {
+      "frame": 4115,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 28,
+      "searches": 40,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 10,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "shown": {
+      "frame": 4127,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 28,
+      "searches": 40,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 10,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": [],
+      "balance": 8.013737
+    },
+    "fresh": {
+      "frame": 4216,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 29,
+      "searches": 40,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 10,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    }
+  },
+  {
+    "run": "20261216T215140Z-s09-destinations-preview-open",
+    "gesture": "ordinary click after travel",
+    "mode": "exploration leave radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": true,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": -1.0,
+    "orders": 1,
+    "walks": 1,
+    "budget": -1.0,
+    "remaining": -1.0,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.0299009848,
+    "actual": 0.5,
+    "confirmationSearches": 1,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 1878,
+      "hit": [
+        -11.0188665,
+        0.8440547,
+        1.02255511
+      ],
+      "pin": [
+        -11.0139694,
+        0.843243837,
+        1.190782
+      ],
+      "height": 0.5,
+      "generation": 7,
+      "searches": 10,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 1,
+      "pending": false,
+      "origin": [
+        -11.0094709,
+        0.842682362,
+        1.13255942
+      ],
+      "snapped": [
+        -11.0188665,
+        0.8440547,
+        1.02255511
+      ],
+      "distance": 0.110404819,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "passive": {
+      "frame": 1954,
+      "hit": [
+        -11.0188665,
+        0.8440547,
+        1.02255511
+      ],
+      "pin": [
+        -11.0188665,
+        0.8440547,
+        1.02255511
+      ],
+      "height": 0.5,
+      "generation": 8,
+      "searches": 11,
+      "allowed": true,
+      "label": "0.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 1,
+      "pending": false,
+      "origin": [
+        -10.6770868,
+        0.749781132,
+        -2.37973452
+      ],
+      "snapped": [
+        -11.0188665,
+        0.8440547,
+        1.02255511
+      ],
+      "distance": 3.41941357,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.6770868,
+        1.24978113,
+        -2.37973452,
+        -11.0188665,
+        0.8440547,
+        1.02255511
+      ]
+    },
+    "shown": {
+      "frame": 1966,
+      "hit": [
+        -11.0188665,
+        0.8440547,
+        1.02255511
+      ],
+      "pin": [
+        -11.0188665,
+        0.8440547,
+        1.02255511
+      ],
+      "height": 0.5,
+      "generation": 8,
+      "searches": 11,
+      "allowed": true,
+      "label": "0.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 1,
+      "pending": false,
+      "origin": [
+        -10.6770868,
+        0.749781132,
+        -2.37973452
+      ],
+      "snapped": [
+        -11.0188665,
+        0.8440547,
+        1.02255511
+      ],
+      "distance": 3.41941357,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.6770868,
+        1.24978113,
+        -2.37973452,
+        -11.0188665,
+        0.8440547,
+        1.02255511
+      ],
+      "balance": -1.0
+    }
+  },
+  {
+    "run": "20261216T215140Z-s09-destinations-preview-open",
+    "gesture": "ordinary click after travel",
+    "mode": "exploration enter radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": true,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": -1.0,
+    "orders": 0,
+    "walks": 0,
+    "budget": -1.0,
+    "remaining": -1.0,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 0.5,
+    "confirmationSearches": 0,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 2113,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 10,
+      "searches": 14,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 3,
+      "pending": false,
+      "origin": [
+        -10.3374329,
+        0.8517829,
+        1.13258171
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 3.61295748,
+      "vertical": false,
+      "sequence": "VerticalOnly",
+      "path": null
+    },
+    "passive": {
+      "frame": 2192,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.6742239,
+        0.7503414,
+        -2.363213
+      ],
+      "height": 0.5,
+      "generation": 11,
+      "searches": 14,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 3,
+      "pending": false,
+      "origin": [
+        -10.6742239,
+        0.7503414,
+        -2.363213
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.4827891,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "shown": {
+      "frame": 2204,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.6742239,
+        0.7503414,
+        -2.363213
+      ],
+      "height": 0.5,
+      "generation": 11,
+      "searches": 14,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 3,
+      "pending": false,
+      "origin": [
+        -10.6742239,
+        0.7503414,
+        -2.363213
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.4827891,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": [],
+      "balance": -1.0
+    },
+    "fresh": {
+      "frame": 2296,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.6742239,
+        0.7503414,
+        -2.363213
+      ],
+      "height": 0.5,
+      "generation": 12,
+      "searches": 14,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 3,
+      "pending": false,
+      "origin": [
+        -10.6742239,
+        0.7503414,
+        -2.363213
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.4827891,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    }
+  },
+  {
+    "run": "20261216T215140Z-s09-destinations-preview-open",
+    "gesture": "ordinary click after travel",
+    "mode": "turn leave radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": true,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": 12.0,
+    "orders": 1,
+    "walks": 1,
+    "budget": 7.976684,
+    "remaining": 4.76855659,
+    "spent": 3.2081275,
+    "walkDebit": 3.20812774,
+    "expected": 3.21461248,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 0.5,
+    "confirmationSearches": 1,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 3873,
+      "hit": [
+        -10.67646,
+        0.844941854,
+        0.828294158
+      ],
+      "pin": [
+        -10.67646,
+        0.842509747,
+        0.956374168
+      ],
+      "height": 0.5,
+      "generation": 24,
+      "searches": 30,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 8,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.8404677,
+        0.853997946
+      ],
+      "snapped": [
+        -10.67646,
+        0.844941854,
+        0.828294158
+      ],
+      "distance": 0.0257037878,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "passive": {
+      "frame": 3954,
+      "hit": [
+        -10.67646,
+        0.844941854,
+        0.828294158
+      ],
+      "pin": [
+        -10.67646,
+        0.844941854,
+        0.828294158
+      ],
+      "height": 0.5,
+      "generation": 25,
+      "searches": 31,
+      "allowed": true,
+      "label": "0.5 m · Cost 10.5 ft · Est. left 15.6 ft",
+      "quote": 3.21461248,
+      "marker": "allowed",
+      "orders": 8,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -10.67646,
+        0.844941854,
+        0.828294158
+      ],
+      "distance": 3.21461248,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.67646,
+        1.24951339,
+        -2.38631821,
+        -10.67646,
+        0.844941854,
+        0.828294158
+      ]
+    },
+    "shown": {
+      "frame": 3966,
+      "hit": [
+        -10.67646,
+        0.844941854,
+        0.828294158
+      ],
+      "pin": [
+        -10.67646,
+        0.844941854,
+        0.828294158
+      ],
+      "height": 0.5,
+      "generation": 25,
+      "searches": 31,
+      "allowed": true,
+      "label": "0.5 m · Cost 10.5 ft · Est. left 15.6 ft",
+      "quote": 3.21461248,
+      "marker": "allowed",
+      "orders": 8,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -10.67646,
+        0.844941854,
+        0.828294158
+      ],
+      "distance": 3.21461248,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.67646,
+        1.24951339,
+        -2.38631821,
+        -10.67646,
+        0.844941854,
+        0.828294158
+      ],
+      "balance": 7.976684
+    }
+  },
+  {
+    "run": "20261216T215140Z-s09-destinations-preview-open",
+    "gesture": "ordinary click after travel",
+    "mode": "turn enter radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": true,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": 12.0,
+    "orders": 0,
+    "walks": 0,
+    "budget": 8.041699,
+    "remaining": 8.041699,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 0.5,
+    "confirmationSearches": 0,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 4106,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 27,
+      "searches": 35,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 10,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.8413911,
+        0.9002898
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 3.32147431,
+      "vertical": false,
+      "sequence": "VerticalOnly",
+      "path": null
+    },
+    "passive": {
+      "frame": 4186,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 28,
+      "searches": 35,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 10,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "shown": {
+      "frame": 4198,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 28,
+      "searches": 35,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 10,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": [],
+      "balance": 8.041699
+    },
+    "fresh": {
+      "frame": 4290,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 29,
+      "searches": 35,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 10,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    }
+  },
+  {
+    "run": "20261216T214808Z-s09-destinations-preview-open",
+    "gesture": "first wheel after travel",
+    "mode": "exploration leave radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": true,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": -1.0,
+    "orders": 1,
+    "walks": 1,
+    "budget": -1.0,
+    "remaining": -1.0,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.0186639763,
+    "actual": 1.5,
+    "confirmationSearches": 1,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 2328,
+      "hit": [
+        -10.6868105,
+        0.84600234,
+        0.884776354
+      ],
+      "pin": [
+        -10.6868668,
+        0.843622446,
+        1.01548767
+      ],
+      "height": 0.5,
+      "generation": 14,
+      "searches": 16,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 4,
+      "pending": false,
+      "origin": [
+        -10.6867466,
+        0.841768742,
+        0.922517657
+      ],
+      "snapped": [
+        -10.6868105,
+        0.84600234,
+        0.884776354
+      ],
+      "distance": 0.0377413556,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "passive": {
+      "frame": 2402,
+      "hit": [
+        -10.6868105,
+        0.84600234,
+        0.884776354
+      ],
+      "pin": [
+        -10.6868105,
+        0.84600234,
+        0.884776354
+      ],
+      "height": 0.5,
+      "generation": 15,
+      "searches": 17,
+      "allowed": true,
+      "label": "0.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 4,
+      "pending": false,
+      "origin": [
+        -10.6766,
+        0.751204252,
+        -2.34222746
+      ],
+      "snapped": [
+        -10.6868105,
+        0.84600234,
+        0.884776354
+      ],
+      "distance": 3.22702,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.6766,
+        1.25120425,
+        -2.34222746,
+        -10.6868105,
+        0.84600234,
+        0.884776354
+      ]
+    },
+    "shown": {
+      "frame": 2435,
+      "hit": [
+        -10.6868105,
+        0.84600234,
+        0.884776354
+      ],
+      "pin": [
+        -10.6868105,
+        0.84600234,
+        0.884776354
+      ],
+      "height": 1.5,
+      "generation": 15,
+      "searches": 17,
+      "allowed": true,
+      "label": "1.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 4,
+      "pending": false,
+      "origin": [
+        -10.6766,
+        0.751204252,
+        -2.34222746
+      ],
+      "snapped": [
+        -10.6868105,
+        0.84600234,
+        0.884776354
+      ],
+      "distance": 3.22702,
+      "vertical": false,
+      "sequence": "Diagonal",
+      "path": [
+        -10.6766,
+        1.25120425,
+        -2.34222746,
+        -10.6868105,
+        0.84600234,
+        0.884776354
+      ],
+      "balance": -1.0
+    }
+  },
+  {
+    "run": "20261216T214808Z-s09-destinations-preview-open",
+    "gesture": "first wheel after travel",
+    "mode": "exploration enter radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": true,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": -1.0,
+    "orders": 1,
+    "walks": 0,
+    "budget": -1.0,
+    "remaining": -1.0,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 1.5,
+    "confirmationSearches": 0,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 2600,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 17,
+      "searches": 20,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 6,
+      "pending": false,
+      "origin": [
+        -11.0138931,
+        0.842937946,
+        1.16246557
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 3.55164647,
+      "vertical": false,
+      "sequence": "VerticalOnly",
+      "path": null
+    },
+    "passive": {
+      "frame": 2674,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.6764126,
+        0.7494931,
+        -2.386818
+      ],
+      "height": 0.5,
+      "generation": 18,
+      "searches": 20,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 6,
+      "pending": false,
+      "origin": [
+        -10.6764126,
+        0.7494931,
+        -2.386818
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.4800475,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "shown": {
+      "frame": 2707,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.6764126,
+        0.7494931,
+        -2.386818
+      ],
+      "height": 1.5,
+      "generation": 18,
+      "searches": 20,
+      "allowed": true,
+      "label": "1.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 6,
+      "pending": false,
+      "origin": [
+        -10.6764126,
+        0.7494931,
+        -2.386818
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.4800475,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": [],
+      "balance": -1.0
+    }
+  },
+  {
+    "run": "20261216T214808Z-s09-destinations-preview-open",
+    "gesture": "first wheel after travel",
+    "mode": "turn leave radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": true,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": 12.0,
+    "orders": 1,
+    "walks": 1,
+    "budget": 8.02449,
+    "remaining": 3.83121252,
+    "spent": 4.193278,
+    "walkDebit": 3.21710753,
+    "expected": 4.193267,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 1.49999988,
+    "confirmationSearches": 1,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 4272,
+      "hit": [
+        -10.67646,
+        0.844516039,
+        0.8069484
+      ],
+      "pin": [
+        -10.67646,
+        0.8430815,
+        0.985033
+      ],
+      "height": 0.5,
+      "generation": 31,
+      "searches": 43,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 11,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.840649366,
+        0.863113
+      ],
+      "snapped": [
+        -10.67646,
+        0.844516039,
+        0.8069484
+      ],
+      "distance": 0.0561645627,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "passive": {
+      "frame": 4348,
+      "hit": [
+        -10.67646,
+        0.844516039,
+        0.8069484
+      ],
+      "pin": [
+        -10.67646,
+        0.844516039,
+        0.8069484
+      ],
+      "height": 0.5,
+      "generation": 32,
+      "searches": 49,
+      "allowed": true,
+      "label": "0.5 m · Cost 10.5 ft · Est. left 15.9 ft",
+      "quote": 3.19326663,
+      "marker": "allowed",
+      "orders": 11,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -10.67646,
+        0.844516039,
+        0.8069484
+      ],
+      "distance": 3.19326663,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.67646,
+        1.24951339,
+        -2.38631821,
+        -10.67646,
+        0.844516039,
+        0.8069484
+      ]
+    },
+    "shown": {
+      "frame": 4382,
+      "hit": [
+        -10.67646,
+        0.844516039,
+        0.8069484
+      ],
+      "pin": [
+        -10.67646,
+        0.844516039,
+        0.8069484
+      ],
+      "height": 1.5,
+      "generation": 32,
+      "searches": 49,
+      "allowed": true,
+      "label": "1.5 m · Cost 13.8 ft · Est. left 12.6 ft",
+      "quote": 4.193267,
+      "marker": "allowed",
+      "orders": 11,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -10.67646,
+        0.844516039,
+        0.8069484
+      ],
+      "distance": 3.19326663,
+      "vertical": false,
+      "sequence": "Diagonal",
+      "path": [
+        -10.67646,
+        1.24951339,
+        -2.38631821,
+        -10.67646,
+        0.844516039,
+        0.8069484
+      ],
+      "balance": 8.02449
+    }
+  },
+  {
+    "run": "20261216T214808Z-s09-destinations-preview-open",
+    "gesture": "first wheel after travel",
+    "mode": "turn enter radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": true,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": 12.0,
+    "orders": 1,
+    "walks": 0,
+    "budget": 7.97759676,
+    "remaining": 6.97759676,
+    "spent": 1.0,
+    "walkDebit": 0.0,
+    "expected": 1.0,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 1.5,
+    "confirmationSearches": 0,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 4548,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 34,
+      "searches": 53,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 13,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.8412304,
+        0.8922297
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 3.313499,
+      "vertical": false,
+      "sequence": "VerticalOnly",
+      "path": null
+    },
+    "passive": {
+      "frame": 4625,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 35,
+      "searches": 53,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 13,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "shown": {
+      "frame": 4658,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "height": 1.5,
+      "generation": 35,
+      "searches": 53,
+      "allowed": true,
+      "label": "1.5 m · Cost 3.3 ft · Left 22.9 ft",
+      "quote": 1.0,
+      "marker": "allowed",
+      "orders": 13,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": [],
+      "balance": 7.97759676
+    }
+  },
+  {
+    "run": "20261216T215140Z-s09-destinations-preview-open",
+    "gesture": "first wheel after travel",
+    "mode": "exploration leave radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": true,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": -1.0,
+    "orders": 1,
+    "walks": 1,
+    "budget": -1.0,
+    "remaining": -1.0,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.000875053171,
+    "actual": 1.5,
+    "confirmationSearches": 1,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 2349,
+      "hit": [
+        -10.6865368,
+        0.8442018,
+        0.7944263
+      ],
+      "pin": [
+        -10.6864319,
+        0.8424367,
+        0.955899656
+      ],
+      "height": 0.5,
+      "generation": 14,
+      "searches": 16,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 4,
+      "pending": false,
+      "origin": [
+        -10.6861782,
+        0.8400065,
+        0.8339846
+      ],
+      "snapped": [
+        -10.6865368,
+        0.8442018,
+        0.7944263
+      ],
+      "distance": 0.0395599157,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "passive": {
+      "frame": 2425,
+      "hit": [
+        -10.6865368,
+        0.8442018,
+        0.7944263
+      ],
+      "pin": [
+        -10.6865368,
+        0.8442018,
+        0.7944263
+      ],
+      "height": 0.5,
+      "generation": 15,
+      "searches": 17,
+      "allowed": true,
+      "label": "0.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 4,
+      "pending": false,
+      "origin": [
+        -10.6764765,
+        0.749708533,
+        -2.38122916
+      ],
+      "snapped": [
+        -10.6865368,
+        0.8442018,
+        0.7944263
+      ],
+      "distance": 3.17567134,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.6764765,
+        1.24970853,
+        -2.38122916,
+        -10.6865368,
+        0.8442018,
+        0.7944263
+      ]
+    },
+    "shown": {
+      "frame": 2459,
+      "hit": [
+        -10.6865368,
+        0.8442018,
+        0.7944263
+      ],
+      "pin": [
+        -10.6865368,
+        0.8442018,
+        0.7944263
+      ],
+      "height": 1.5,
+      "generation": 15,
+      "searches": 17,
+      "allowed": true,
+      "label": "1.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 4,
+      "pending": false,
+      "origin": [
+        -10.6764765,
+        0.749708533,
+        -2.38122916
+      ],
+      "snapped": [
+        -10.6865368,
+        0.8442018,
+        0.7944263
+      ],
+      "distance": 3.17567134,
+      "vertical": false,
+      "sequence": "Diagonal",
+      "path": [
+        -10.6764765,
+        1.24970853,
+        -2.38122916,
+        -10.6865368,
+        0.8442018,
+        0.7944263
+      ],
+      "balance": -1.0
+    }
+  },
+  {
+    "run": "20261216T215140Z-s09-destinations-preview-open",
+    "gesture": "first wheel after travel",
+    "mode": "exploration enter radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": true,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": -1.0,
+    "orders": 1,
+    "walks": 0,
+    "budget": -1.0,
+    "remaining": -1.0,
+    "spent": 0.0,
+    "walkDebit": 0.0,
+    "expected": 0.0,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 1.5,
+    "confirmationSearches": 0,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 2628,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 17,
+      "searches": 20,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 6,
+      "pending": false,
+      "origin": [
+        -10.3337488,
+        0.852638841,
+        1.17029226
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 3.65052485,
+      "vertical": false,
+      "sequence": "VerticalOnly",
+      "path": null
+    },
+    "passive": {
+      "frame": 2707,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.6728649,
+        0.7508403,
+        -2.34928918
+      ],
+      "height": 0.5,
+      "generation": 18,
+      "searches": 20,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 6,
+      "pending": false,
+      "origin": [
+        -10.6728649,
+        0.7508403,
+        -2.34928918
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.485010475,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "shown": {
+      "frame": 2741,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.6728649,
+        0.7508403,
+        -2.34928918
+      ],
+      "height": 1.5,
+      "generation": 18,
+      "searches": 20,
+      "allowed": true,
+      "label": "1.5 m · free out of combat",
+      "quote": 0.0,
+      "marker": "allowed",
+      "orders": 6,
+      "pending": false,
+      "origin": [
+        -10.6728649,
+        0.7508403,
+        -2.34928918
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.485010475,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": [],
+      "balance": -1.0
+    }
+  },
+  {
+    "run": "20261216T215140Z-s09-destinations-preview-open",
+    "gesture": "first wheel after travel",
+    "mode": "turn leave radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": true,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": 12.0,
+    "orders": 1,
+    "walks": 1,
+    "budget": 8.007807,
+    "remaining": 3.78514123,
+    "spent": 4.222666,
+    "walkDebit": 3.17556643,
+    "expected": 4.22266054,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 1.5,
+    "confirmationSearches": 1,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 4349,
+      "hit": [
+        -10.67646,
+        0.8451023,
+        0.836342454
+      ],
+      "pin": [
+        -10.67646,
+        0.842777252,
+        0.969786942
+      ],
+      "height": 0.5,
+      "generation": 31,
+      "searches": 38,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 11,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.8403454,
+        0.847866952
+      ],
+      "snapped": [
+        -10.67646,
+        0.8451023,
+        0.836342454
+      ],
+      "distance": 0.0115244985,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "passive": {
+      "frame": 4430,
+      "hit": [
+        -10.67646,
+        0.8451023,
+        0.836342454
+      ],
+      "pin": [
+        -10.67646,
+        0.8451023,
+        0.836342454
+      ],
+      "height": 0.5,
+      "generation": 32,
+      "searches": 44,
+      "allowed": true,
+      "label": "0.5 m · Cost 10.6 ft · Est. left 15.7 ft",
+      "quote": 3.22266054,
+      "marker": "allowed",
+      "orders": 11,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -10.67646,
+        0.8451023,
+        0.836342454
+      ],
+      "distance": 3.22266054,
+      "vertical": false,
+      "sequence": "MoveOnly",
+      "path": [
+        -10.67646,
+        1.24951339,
+        -2.38631821,
+        -10.67646,
+        0.8451023,
+        0.836342454
+      ]
+    },
+    "shown": {
+      "frame": 4464,
+      "hit": [
+        -10.67646,
+        0.8451023,
+        0.836342454
+      ],
+      "pin": [
+        -10.67646,
+        0.8451023,
+        0.836342454
+      ],
+      "height": 1.5,
+      "generation": 32,
+      "searches": 44,
+      "allowed": true,
+      "label": "1.5 m · Cost 13.9 ft · Est. left 12.4 ft",
+      "quote": 4.22266054,
+      "marker": "allowed",
+      "orders": 11,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -10.67646,
+        0.8451023,
+        0.836342454
+      ],
+      "distance": 3.22266054,
+      "vertical": false,
+      "sequence": "Diagonal",
+      "path": [
+        -10.67646,
+        1.24951339,
+        -2.38631821,
+        -10.67646,
+        0.8451023,
+        0.836342454
+      ],
+      "balance": 8.007807
+    }
+  },
+  {
+    "run": "20261216T215140Z-s09-destinations-preview-open",
+    "gesture": "first wheel after travel",
+    "mode": "turn enter radius",
+    "initial": true,
+    "quiet": true,
+    "obsoleteDiscarded": true,
+    "stable": true,
+    "inspectionSpend": 0.0,
+    "visible": true,
+    "ready": true,
+    "sent": true,
+    "outboundBudget": 12.0,
+    "orders": 1,
+    "walks": 0,
+    "budget": 8.026458,
+    "remaining": 7.026458,
+    "spent": 1.0,
+    "walkDebit": 0.0,
+    "expected": 1.0,
+    "rolls": 0,
+    "miss": 0.0,
+    "actual": 1.5,
+    "confirmationSearches": 0,
+    "sameAsFresh": true,
+    "moving": {
+      "frame": 4639,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 34,
+      "searches": 48,
+      "allowed": false,
+      "label": "0.5 m · refused: the previous flight order is still being carried out; wait for it, or stop the character first",
+      "quote": 0.0,
+      "marker": "refused",
+      "orders": 13,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.8400707,
+        0.8340976
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 3.255991,
+      "vertical": false,
+      "sequence": "VerticalOnly",
+      "path": null
+    },
+    "passive": {
+      "frame": 4718,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "height": 0.5,
+      "generation": 35,
+      "searches": 48,
+      "allowed": false,
+      "label": "0.5 m · current height · PageUp / PageDown or Ctrl + wheel to adjust",
+      "quote": 0.0,
+      "marker": "neutral",
+      "orders": 13,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": []
+    },
+    "shown": {
+      "frame": 4753,
+      "hit": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "pin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "height": 1.5,
+      "generation": 35,
+      "searches": 48,
+      "allowed": true,
+      "label": "1.5 m · Cost 3.3 ft · Left 23.1 ft",
+      "quote": 1.0,
+      "marker": "allowed",
+      "orders": 13,
+      "pending": false,
+      "origin": [
+        -10.67646,
+        0.7495134,
+        -2.38631821
+      ],
+      "snapped": [
+        -11.15646,
+        0.852642059,
+        -2.38631821
+      ],
+      "distance": 0.479999542,
+      "vertical": true,
+      "sequence": "VerticalOnly",
+      "path": [],
+      "balance": 8.026458
+    }
+  }
+]

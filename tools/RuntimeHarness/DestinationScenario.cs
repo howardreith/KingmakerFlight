@@ -359,6 +359,8 @@ namespace KingmakerFlight.RuntimeHarness
             AimInjector.Destination = sample;
             record["destinationControls"] = product.DestinationControls;
             record["inputTier"] = "product input injection; native movement and real turn debits; physical input unobserved";
+            PadMoves.Watch(a, harmony);
+            int actorMoves = PadMoves.Count;
             int injected = product.AimInjectedFrames, game = product.AimGameFrames;
             var film = new ClipRecorder(800, 1f);
             ClipRecorder.CloseHoverTooltips();
@@ -374,14 +376,22 @@ namespace KingmakerFlight.RuntimeHarness
             float movementTime = turn.TimeMoved;
             int committed = product.AimOrdersCommitted, moves = MoveOrderCounter.Count, rolls = product.PilotCheckCounts[0];
             var level = new JObject { ["quote"] = product.AimCostMetres, ["shown"] = product.AimAllowed, ["sequence"] = product.AimSequenceName };
+            bool levelForecast = Forecast(level, budget, product.AimCostMetres ?? -1f, false);
             sample.Enter = true; // automatic feedback must not take a keyboard confirm
             yield return Frames(4);
             bool hoverIgnoredEnter = product.AimOrdersCommitted == committed && !product.DestinationExplicit && sample.UiAcceptedSubmit;
             level["nativeSubmitAllowedOnHover"] = sample.UiAcceptedSubmit;
             yield return film.Record(0.45f);
             sample.Mouse = sample.MouseHeld = true;
-            yield return Frames(6);
+            yield return Frames(2);
             sample.MouseHeld = false;
+            yield return Frames(2);
+            sample.Mouse = true;
+            yield return Frames(2);
+            level["doubleClick"] = true;
+            sample.Shift = true;
+            yield return Frames(2);
+            sample.Shift = false;
             yield return film.Record(2.4f);
             yield return Seconds(1f);
             level["available"] = budget;
@@ -392,7 +402,7 @@ namespace KingmakerFlight.RuntimeHarness
             level["committed"] = product.AimOrdersCommitted - committed;
             level["moves"] = MoveOrderCounter.Count - moves;
             Check("destination level: one displayed ground move at the current height, hover Enter ignored by Flight",
-                product.DestinationControls && hoverIgnoredEnter && (bool)level["shown"] && (string)level["sequence"] == "MoveOnly"
+                levelForecast && PadMoves.Count - actorMoves == 1 && product.DestinationControls && hoverIgnoredEnter && (bool)level["shown"] && (string)level["sequence"] == "MoveOnly"
                 && Math.Abs(((float?)level["quote"] ?? -1f) - 4f) < 0.05f && Math.Abs((float)level["travel"] - 4f) < 0.15f
                 && Math.Abs((float)level["spent"] - (float)level["nativeWalkDebit"]) < 0.002f && Math.Abs((float)level["spent"] - 4f) < 0.15f && Math.Abs((product.OwnedAltitude(a) ?? -1f) - start) < 0.001f
                 && (int)level["moves"] == 1 && (int)level["committed"] == 1 && product.PilotCheckCounts[0] == rolls, level);
@@ -403,15 +413,26 @@ namespace KingmakerFlight.RuntimeHarness
             budget = available();
             committed = product.AimOrdersCommitted; moves = MoveOrderCounter.Count; rolls = product.PilotCheckCounts[0];
             sample.Ui = true; sample.Ground = null; sample.Page = 1;
+            actorMoves = PadMoves.Count;
+            yield return Frames(5);
+            bool cancelledVertical = product.DestinationExplicit && product.AimAllowed;
+            sample.Escape = true;
+            yield return Frames(5);
+            cancelledVertical &= !product.AimActive && !sample.UiAcceptedSubmit && committed == product.AimOrdersCommitted
+                && Math.Abs(budget - available()) < 0.002f && product.PilotCheckCounts[0] == rolls;
+            sample.Page = 1;
             yield return Frames(5);
             var vertical = new JObject { ["sequence"] = product.AimSequenceName, ["target"] = product.AimTarget, ["quote"] = product.AimCostMetres,
                 ["available"] = budget, ["previewSpend"] = budget - available(), ["previewRolls"] = product.PilotCheckCounts[0] - rolls };
-            bool shown = product.AimAllowed && product.DestinationExplicit && Math.Abs((product.OwnedAltitude(a) ?? -1f) - start) < 0.001f;
+            vertical["cancelledFirst"] = cancelledVertical;
+            bool shown = cancelledVertical && Forecast(vertical, budget, product.AimCostMetres ?? -1f, true)
+                && product.AimAllowed && product.DestinationExplicit && Math.Abs((product.OwnedAltitude(a) ?? -1f) - start) < 0.001f;
             yield return film.Record(0.5f);
             sample.Enter = sample.EnterHeld = true;
             yield return Frames(5);
             sample.EnterHeld = false;
             yield return film.Record(0.8f);
+            shown &= PadMoves.Count == actorMoves;
             vertical["flightOwnedSubmit"] = !sample.UiAcceptedSubmit;
             vertical["spent"] = budget - available(); vertical["remaining"] = available();
             vertical["rolled"] = product.PilotCheckCounts[0] - rolls;
@@ -456,6 +477,10 @@ namespace KingmakerFlight.RuntimeHarness
             sample.Ui = true; sample.X += 100f; sample.Ground = null; yield return Frames(3);
             sample.Ui = false; sample.X += 40f; sample.Ground = Node(home + dir * 6f); yield return Frames(3);
             stable &= SameDestination(pinned, product.AimGround);
+            sample.Ctrl = true;
+            yield return Frames(3);
+            sample.Ctrl = false;
+            stable &= SameDestination(pinned, product.AimGround);
             sample.X += 12f; yield return Seconds(0.8f);
             var combined = new JObject { ["target"] = product.AimTarget, ["quote"] = product.AimCostMetres, ["sequence"] = product.AimSequenceName,
                 ["latchedAcrossInjectedGroundChangeJitterAndUi"] = stable, ["available"] = budget, ["previewSpend"] = budget - available() };
@@ -463,7 +488,9 @@ namespace KingmakerFlight.RuntimeHarness
             combined["columnRetainedDuringCameraPan"] = pinnedDuringPan;
             combined["nativeZoomAllowedPlainWheel"] = plainWheelPassed;
             combined["nativeZoomBlockedCtrlWheel"] = heightWheelOwned;
-            bool display = product.AimAllowed && product.DestinationExplicit && !SameDestination(pinned, product.AimGround);
+            actorMoves = PadMoves.Count;
+            bool display = Forecast(combined, budget, product.AimCostMetres ?? -1f, false)
+                && product.AimAllowed && product.DestinationExplicit && !SameDestination(pinned, product.AimGround);
             yield return film.Record(0.5f);
             int settlements = product.Settlements; moves = MoveOrderCounter.Count;
             sample.Mouse = sample.MouseHeld = true; yield return Frames(5); sample.MouseHeld = false;
@@ -472,7 +499,7 @@ namespace KingmakerFlight.RuntimeHarness
             combined["committed"] = product.AimOrdersCommitted - committed; combined["moves"] = MoveOrderCounter.Count - moves;
             combined["settled"] = product.Settlements - settlements; combined["receipt"] = product.LastSettlement;
             Check("destination combined: the latched column survived release, jitter and UI, retargeted at height and flew once",
-                stable && display && plainWheelPassed && heightWheelOwned && (string)combined["sequence"] == "Diagonal" && Math.Abs(((float?)combined["quote"] ?? -1f) - 7f) < 0.06f
+                PadMoves.Count - actorMoves == 1 && stable && display && plainWheelPassed && heightWheelOwned && (string)combined["sequence"] == "Diagonal" && Math.Abs(((float?)combined["quote"] ?? -1f) - 7f) < 0.06f
                 && Math.Abs((float)combined["previewSpend"]) < 0.001f && Math.Abs((float)combined["spent"] - 7f) < 0.05f
                 && (int)combined["committed"] == 1 && (int)combined["moves"] == 1 && (int)combined["settled"] == 1 && product.PilotCheckCounts[0] == rolls
                 && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 1.5f) < 0.01f && (GroundOf(a) - sample.Ground.Value).To2D().magnitude < 0.15f, combined);
@@ -515,6 +542,7 @@ namespace KingmakerFlight.RuntimeHarness
                 stepPassed && uiPassed && otherPassed && sample.ClicksSent - clicks == 3 && product.AimOrdersCommitted == committed,
                 new JObject { ["shiftPassed"] = stepPassed, ["uiPassed"] = uiPassed, ["otherHitPassed"] = otherPassed });
             bool delayInstalled = InstallRouteAnswerDelay();
+            yield return DelayedRefusal(a, turn, sample, floor);
             var cancellations = new JArray();
             foreach (string transition in new[] { "Escape", "selection", "inventory", "ability targeting" })
             {

@@ -146,6 +146,100 @@ namespace KingmakerFlight.Tests
             }
         }
 
+        public static void OrdinaryStopBetweenPollsCountsVerifiedTravelWithoutWritingMoreHeight()
+        {
+            // 031806Z. Same distances along a straightened section of the
+            // corner. The last native walk advanced before Stop, with no
+            // matching altitude write. Its turn debit included 4.6 mm of
+            // extra walk. Preserve the older height and reconcile once.
+            var route = new Trajectory(new[] { new RoutePoint(0, 0, 0), new RoutePoint(5.0044f, 0, 0) }, 0.5f, 2.5f);
+            var charge = new ProgressCharge(7.0044f, 5.0044f, 1f);
+            route.Observe(1, 0, 0, true);
+            route.Observe(1, 2.49348f, 0, true);
+            route.RecordWrittenAltitude(1.49651f);
+            charge.Charged(0.9535f);
+            charge.ObserveWalk(2.6584f, 1f);
+            Near(0f, charge.DueAtEnd(route), 0.0001f, "the stale sample hides part of the earned cost");
+            Assert.True(route.ObserveInterruptedStep(1, 2.49348f, 0f, 2.6538f, 0f, false, 0.17f, 0.31f), "the engine step started at the movement anchor");
+            Near(0.99651f, route.WrittenChangeFraction * 2f, 0.0001f, "no climb after Stop");
+            charge.Charged(charge.DueAtEnd(route));
+            Near(3.65031f, charge.WalkedMetres + charge.ChargedMetres, 0.0001f, "walk plus delivered ascent");
+            Near(0f, charge.DueAtEnd(route), 0.0001f, "one charge");
+        }
+
+        private static void InterruptedPrice(float length, float from, float target, float prior, float corner,
+            float written, float walk, float previous, float expected, bool pilot)
+        {
+            var path = new[] { new RoutePoint(0, 0, 0), new RoutePoint(corner, 0, 0), new RoutePoint(corner, 0, length - corner) };
+            float price = pilot ? ManeuverCost.Of(length, from, target, Array.Empty<RouteBend>()).TotalMetres
+                : length + Math.Abs(target - from);
+            // In each case the interrupted tick moved horizontally but never
+            // wrote another height. Supersession also relinquishes the writer.
+            foreach (bool superseded in new[] { false, true })
+            {
+                var route = new Trajectory(path, from, target);
+                route.Observe(1, 0, 0, true);
+                route.Observe(1, prior, 0, true);
+                route.RecordWrittenAltitude(written);
+                if (superseded) route.EndHeightControl();
+                var charge = new ProgressCharge(price, length, Speed);
+                charge.ObserveWalk(walk / Speed, Speed);
+                charge.Charged(previous);
+                Assert.True(!route.ObserveInterruptedStep(1, prior, 0, corner, 0, false, 0.1319f, 0.25f), "no moving shortcut");
+                Assert.True(route.ObserveInterruptedStep(1, prior, 0, corner, 0, true, 0.1319f, 0.25f), "verified waypoint");
+                Near(corner, route.ConfirmedMetres, 0.00001f, "verified step");
+                Near(written, from + (target - from) * route.WrittenChangeFraction, 0.00001f, "no height credit");
+                // Wings ownership is deliberately absent from this decision.
+                float due = charge.DueOnInterruption(route, out float extra);
+                charge.Charged(extra);
+                charge.ChargedArrivalWalk(due - extra);
+                Near(expected, charge.WalkedMetres + charge.ChargedMetres + charge.ArrivalWalkMetres, 0.00001f, "earned base only");
+                Near(0, charge.DueOnInterruption(route, out _), 0.00001f, "no second debit");
+            }
+        }
+
+        public static void InterruptedShallowPilotDescentPaysItsVerifiedWalk() =>
+            InterruptedPrice(5.0044f, 2.5f, 0.5f, 2.4900f, 2.6538f, 1.5049f, 2.5693f, 0, 2.6538f, true);
+
+        public static void InterruptedLateClimbPaysTheUncoveredStepAfterTheLastExtra() =>
+            InterruptedPrice(10, 0.5f, 1.5f, 9.5362f, 9.7f, 1.45362f, 9.6155f, 0.9f, 10.65362f, false);
+
+        public static void InterruptedWalkAlreadyCoveredOrAtAnotherSpeedIsNeverCollectedAgain()
+        {
+            var route = new Trajectory(EightMetres, 2.5f, 0.5f);
+            route.Observe(1, 0, 0, true);
+            route.Observe(1, 2, 0, true);
+            var cost = new ProgressCharge(8, 8, Speed);
+            cost.ObserveWalk(2.05f / Speed, Speed);
+            Near(0, cost.DueOnInterruption(route, out _), 0.00001f, "overrun");
+            var changed = new ProgressCharge(8, 8, Speed);
+            changed.NoteSpeed(Speed * 2);
+            Near(0, changed.DueOnInterruption(route, out _), 0.00001f, "different speed");
+        }
+
+        public static void StopExactlyAtAnInteriorWaypointUsesTheCompletedLegGuard()
+        {
+            // 041625Z, shortened to one approach and one departing leg.
+            var path = new[] { new RoutePoint(0, 0, 0), new RoutePoint(2.6537962f, 0, 0), new RoutePoint(2.6537962f, 0, 2.350618f) };
+            var t = new Trajectory(path, 0.5f, 2.5f);
+            t.Observe(1, 0f, 0f, true);
+            t.Observe(1, 2.5220516f, 0f, true);
+            t.RecordWrittenAltitude(1.507931f);
+            var cost = new ProgressCharge(7.004414f, 5.004414f, 1f);
+            cost.ObserveWalk(2.6489f, 1f);
+            cost.Charged(0.9935f);
+            bool Step(float from, float to, bool stopped, float lastBound = 0.24f) =>
+                t.ObserveInterruptedStep(1, from, 0f, to, 0f, stopped, 0.122386f, lastBound);
+            Assert.True(!Step(2.5220516f, 2.6537962f, false), "still moving uses one tick");
+            Assert.True(!Step(2.5220516f, 2.651f, true), "merely near the corner is insufficient");
+            Assert.True(!Step(2.51f, 2.6537962f, true), "a displaced anchor is refused");
+            Assert.True(!Step(2.5220516f, 2.6537962f, true, 0.13f), "a step beyond the leg-end bound is refused");
+            Assert.True(Step(2.5220516f, 2.6537962f, true), "an actual last step to the exact waypoint");
+            Assert.True(!Step(2.5220516f, 2.6537962f, true), "never twice");
+            cost.Charged(cost.DueAtEnd(t));
+            Near(3.661727f, cost.WalkedMetres + cost.ChargedMetres, 0.0001f, "verified travel and only the written ascent");
+        }
+
         // Exercise the same two stored observations and final debit used by the native order.
         private static void TerminateAt(int endTick, int lastWrite, float rise, float expected)
         {

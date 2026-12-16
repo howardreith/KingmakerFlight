@@ -4,6 +4,42 @@ namespace KingmakerFlight.Tests
 {
     public static class DestinationPlanTests
     {
+        public static void AnUnchangedHoverOnlyNeedsANewPlanWhenTheFlyerCrossesTheColumn()
+        {
+            var plan = new DestinationPlan(0.5f);
+            Assert.True(plan.TrackPointer(true, 150, 200, false), "initial hover");
+            Assert.True(!plan.NeedsColumnRefresh(true, 0.5f), "still vertical at the boundary");
+            Assert.True(plan.TrackPointer(true, 150, 200, false), "same screen point");
+            Assert.True(plan.NeedsColumnRefresh(true, 0.5001f), "offer travel without a detent");
+            Assert.True(!plan.NeedsColumnRefresh(false, 3.1947f), "reuse a horizontal route");
+            Assert.True(plan.NeedsColumnRefresh(false, 0.5f), "the boundary belongs to the flyer");
+            Assert.True(plan.NeedsColumnRefresh(false, 0.48f), "retire the short walk");
+            Assert.True(!plan.NeedsColumnRefresh(true, 0.48f), "no repeated refresh");
+        }
+
+        public static void MotionDoesNotReclassifyAnExplicitDestination()
+        {
+            var plan = new DestinationPlan(0.5f);
+            plan.EditHeight(0.5f, 1, FlightDefaults.Limits);
+            Assert.True(!plan.NeedsColumnRefresh(true, 3.2435f), "a vertical pin stays vertical");
+            Assert.True(!plan.NeedsColumnRefresh(false, 0.48f), "a horizontal pin keeps its target");
+        }
+
+        public static void TheFirstDetentUsesTheCurrentDistanceToTheSnappedColumn()
+        {
+            foreach (float prior in new[] { 0.4999f, 0.5001f })
+            {
+                var plan = new DestinationPlan(0.5f);
+                Assert.True(plan.TrackPointer(true, 100, 100, false), "passive hit");
+                bool vertical = DestinationPlan.InOwnColumn(prior);
+                Assert.True(plan.TrackPointer(true, 100, 100, true), "resolve the identical hit again");
+                Assert.True(DestinationPlan.InOwnColumn(1f - prior) != vertical, "flyer crossed the boundary");
+                plan.EditHeight(0.5f, 1, FlightDefaults.Limits);
+                Assert.True(!plan.TrackPointer(true, 100, 100, true), "later edit stays pinned");
+            }
+            Assert.True(DestinationPlan.InOwnColumn(0.5f), "boundary belongs to the vertical column");
+        }
+
         public static void TheFirstDetentFollowsTheCurrentHitAndLaterEditsPreserveIt()
         {
             var plan = new DestinationPlan(0.5f);

@@ -74,6 +74,12 @@ namespace KingmakerFlight.RuntimeHarness
             pressedFrame = -1;
         }
 
+        public static void NextPoll(int actionId)
+        {
+            pressedAction = actionId;
+            pressedFrame = Time.frameCount + 1;
+        }
+
         public static void ThisPoll(int actionId)
         {
             pressedAction = actionId;

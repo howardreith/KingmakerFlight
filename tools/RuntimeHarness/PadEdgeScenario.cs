@@ -41,8 +41,20 @@ namespace KingmakerFlight.RuntimeHarness
             public static UnitEntityData Flyer;
             public static ProductAccess Access;
 
-            public static bool Hit()
+            public static Vector3? InvalidHit, LastHit;
+
+            // Only the disconnected triangle and a miss are supplied. Reachable
+            // targets use the controller cursor and the native hit dispatcher.
+            public static int HitFrame;
+            public static void Observed(Vector3? __result)
             {
+                LastHit = __result;
+                HitFrame = Time.frameCount;
+            }
+
+            public static bool Hit(ref Vector3? __result)
+            {
+                if (InvalidHit.HasValue) { __result = InvalidHit; return false; }
                 if (!Miss) return true;
                 Misses++;
                 return false;
@@ -81,12 +93,13 @@ namespace KingmakerFlight.RuntimeHarness
             var write = product.ApiType.GetMethod("FollowTrajectory", flags);
             HarmonyMethod Hook(string name) => new HarmonyMethod(typeof(PadEdges).GetMethod(name));
             harmony.Patch(poll, Hook(nameof(PadEdges.Poll)), null);
-            harmony.Patch(hit, Hook(nameof(PadEdges.Hit)), null);
+            harmony.Patch(hit, Hook(nameof(PadEdges.Hit)), Hook(nameof(PadEdges.Observed)));
             harmony.Patch(write, null, Hook(nameof(PadEdges.Wrote)));
             harmony.Patch(land, Hook(nameof(PadEdges.Landing)), Hook(nameof(PadEdges.Landed)));
             scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("padEdges", () =>
             {
                 PadEdges.Miss = false;
+                PadEdges.InvalidHit = null;
                 RouteAnswer.AtAnswer = PadEdges.Watch = PadEdges.Sample = null;
                 foreach (var method in new[] { hit, land, write, poll }) harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
             }));
@@ -443,6 +456,8 @@ namespace KingmakerFlight.RuntimeHarness
             bool allowed = product.AimAllowed && product.AimPreviewDrawn && heading != null && parts != null
                 && Math.Abs(parts[3] - 1.524f) < 0.002f && parts[5] == 15f && parts[6] == 1f && Math.Abs(parts[7] - 90f) < 8f
                 && Math.Abs(price - path - 1.524f) < 0.01f && Math.Abs(Balance(turn) - budget) < 0.002f && product.PilotCheckCounts[0] == rolls;
+            allowed &= Forecast(row, budget, price, false);
+            evidence.Shot("pilot-bend");
             if (allowed) yield return VirtualPad.Press(PadOk);
             else if (product.AimActive) yield return VirtualPad.Press(PadBack);
             yield return Seconds(3f);

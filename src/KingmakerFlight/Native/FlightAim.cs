@@ -300,17 +300,17 @@ namespace KingmakerFlight.Native
             foreach (PendingLeg pending in legs.Values)
             {
                 if (pending.Cancelled != null || !IsOwnList(pending.Unit, commands)) continue;
-                if (pending.Charge != null && (pending.GlideHeld || pending.Travel?.ControlsHeight == false))
-                    ObserveHeldInterrupt(pending);
+                if (pending.Charge != null && pending.Travel != null)
+                    ObserveInterrupt(pending);
                 pending.Cancelled = what;
                 OrdersSuperseded++;
                 LastSuperseded = what + "|" + (command?.GetType().Name ?? "interrupt") + " from " + Caller();
             }
         }
 
-        // Stop can precede the next Flight poll. Close the held order's walk account before the
+        // Stop can precede the next Flight poll, even during an ordinary climb. Close the walk account before the
         // interrupt, while its own move, turn and latest engine step can still be identified.
-        private static void ObserveHeldInterrupt(PendingLeg pending)
+        private static void ObserveInterrupt(PendingLeg pending)
         {
             UnitEntityData unit = pending.Unit;
             if (unit == null || unit.Destroyed || pending.Move == null || !ReferenceEquals(CurrentTurn(), pending.Turn)
@@ -319,11 +319,13 @@ namespace KingmakerFlight.Native
 
             bool moving = unit.View?.MovementAgent?.IsReallyMoving == true || pending.Move.IsRunning || pending.WasAgentMoving;
             bool walked = ObserveGlideWalk(pending, moving);
-            pending.HeldWalkClosed = true;
+            pending.WalkClosedAtInterrupt = true;
             if (!walked || !moving || !unit.HasMotionThisTick || unit.LastMoveTime != Game.Instance.TimeController.GameTime) return;
             int piece = pending.Segmented ? pending.SegmentIndex : pending.Travel.PointCount - 1;
             Vector3 from = unit.PreviousPosition, at = unit.Position;
-            pending.Travel.ObserveNativeStep(piece, from.x, from.z, at.x, at.z, StepAllowanceMetres(pending, true));
+            bool stoppedAtLeg = pending.Segmented && unit.View?.MovementAgent?.IsReallyMoving == false;
+            pending.Travel.ObserveInterruptedStep(piece, from.x, from.z, at.x, at.z, stoppedAtLeg,
+                StepAllowanceMetres(pending, true), StepAllowanceMetres(pending));
         }
 
         // The game code that asked (diagnostics; computed only when an order of Flight's is ended by it).
@@ -504,6 +506,9 @@ namespace KingmakerFlight.Native
             public DestinationPlan Destination;
             public long DestinationGeneration;
             public Vector3 DestinationPoint;
+            // Ground follows the flyer for a vertical hover. Keep the actual
+            // floor hit so a moving flyer can leave that column again.
+            public Vector3 SnappedPoint;
             public UnitEntityData Unit;
             public Vector3 Ground;
 
@@ -958,7 +963,7 @@ namespace KingmakerFlight.Native
             if (aim != null && aim.Destination == null && (!input.ModifierHeld || aim.CtrlReleasedSinceClick)) Clear(null);
         }
 
-        private static void Start(UnitEntityData flyer, Vector3 ground, float pointerY, DestinationPlan destination = null, bool ownColumn = false)
+        private static void Start(UnitEntityData flyer, Vector3 ground, float pointerY, DestinationPlan destination = null, bool ownColumn = false, bool firstWheel = false)
         {
             // The pointer's point is snapped to one navmesh node, once: that node is the destination's own, and the region
             // check judges it and no other.
@@ -967,12 +972,22 @@ namespace KingmakerFlight.Native
             // The flyer's own ground point: its position less its carrier height (a planar navmesh keeps a raised query's Y).
             Vector3 anchor = flyer.Position - Vector3.up * (FlightApi.OwnedAltitude(flyer) ?? 0f);
             float height = FlightApi.OwnedAltitude(flyer) ?? Main.TakeoffAltitude;
+            bool vertical = ownColumn || DestinationPlan.InOwnColumn((snapped - anchor).To2D().magnitude);
+            Vector3 endpoint = vertical ? anchor : snapped;
+            // The same passive hit can now mean a different column. Reuse a
+            // search only for the same resolved endpoint and region. Ordinary
+            // route-origin validation and fresh confirmation still apply.
+            if (firstWheel && aim != null && aim.DestinationPoint.Equals(ground)
+                && aim.VerticalOnly == vertical && aim.Ground.Equals(endpoint)
+                && (vertical || ReferenceEquals(aim.GroundNode, nearest.node))) return;
+
             aim = new AimState
             {
                 Unit = flyer,
-                Ground = snapped,
+                Ground = endpoint,
                 GroundNode = ownColumn ? null : nearest.node,
                 DestinationPoint = ground,
+                SnappedPoint = snapped,
                 Destination = destination,
                 DestinationGeneration = destination == null ? 0 : ++nextDestinationGeneration,
                 StartHeight = height,
@@ -983,13 +998,12 @@ namespace KingmakerFlight.Native
                 Mode = FlightInput.CurrentCombatMode(),
             };
             if (destination != null) RememberCommands(flyer);
-            aim.VerticalOnly = ownColumn || (snapped - anchor).To2D().magnitude <= AimPlan.VerticalOnlyRadius;
+            aim.VerticalOnly = vertical;
             lastShown = null;
             lastShownReason = null;
             AimTraceNote(aim, "aim started at " + (snapped - anchor).To2D().magnitude.ToString("0.00") + " m" + (aim.VerticalOnly ? " (straight up or down)" : "") + " from " + height.ToString("0.0") + " m");
             if (aim.VerticalOnly)
             {
-                aim.Ground = anchor;
                 aim.Route = new List<Vector3>();
                 aim.RouteMetres = 0f;
                 aim.RouteProblem = null;
@@ -1510,7 +1524,7 @@ namespace KingmakerFlight.Native
             public bool GlideArrived;
 
             public bool GlideSettled;
-            public bool HeldWalkClosed;
+            public bool WalkClosedAtInterrupt;
 
             /// <summary>
             /// The height is held where it is while a press on the Wings action lasts: progress is still recorded, but no
@@ -2354,7 +2368,7 @@ namespace KingmakerFlight.Native
             if (charge == null || pending.GlideSettled) return;
             pending.GlideSettled = true;
             // The walk's last tick since the last poll is still the order's (it ended in between: a Stop, a release).
-            if (!pending.HeldWalkClosed) ObserveGlideWalk(pending, true);
+            if (!pending.WalkClosedAtInterrupt) ObserveGlideWalk(pending, true);
             Trajectory flown = pending.Travel;
             float p = flown.ConfirmedFraction, v = flown.WrittenChangeFraction;
             // An order that ended before its end still owes the extra kept back for the progress it made (no free part of
@@ -2366,10 +2380,7 @@ namespace KingmakerFlight.Native
                 string id = pending.Unit.UniqueId;
                 float speed = budget.SpeedMetresPerSecond(id);
                 charge.NoteSpeed(speed);
-                float extra = charge.DueAtEnd(flown);
-                float owed = extra;
-                if (pending.GlideHeld || !flown.ControlsHeight)
-                    owed += charge.WalkDueOnArrival(flown.ConfirmedMetres, v, extra);
+                float owed = charge.DueOnInterruption(flown, out float extra);
                 float left = Math.Max(0f, budget.RemainingSeconds(id)) * speed;
                 if (owed > 0f && speed > 0f && budget.IsActing(id))
                 {
@@ -3150,14 +3161,20 @@ namespace KingmakerFlight.Native
             // Wrapped within a fixed width and the screen (the pilot's breakdown and projection are long).
             labelStyle.wordWrap = false;
             Vector2 natural = labelStyle.CalcSize(label);
-            float width = Mathf.Min(natural.x + 12f, Mathf.Min(LabelMaxWidth, Screen.width - 8f));
+            float left = state.Pad ? Screen.height * FlightInput.GamepadReadoutLeft : 4f;
+            float width = Mathf.Min(natural.x + 12f, Mathf.Min(LabelMaxWidth, Screen.width - left - 4f));
             labelStyle.wordWrap = true;
             float height = labelStyle.CalcHeight(label, width - 12f) + 6f;
             // At the elevated endpoint; kept wholly on screen when the endpoint projects beyond the view (a high target
             // near the top, a point near a side), and under the top edge's middle when it is behind the camera.
             float x = screen.z > 0f ? screen.x - width / 2f : (Screen.width - width) / 2f;
             float y = screen.z > 0f ? Screen.height - screen.y - height : 40f;
-            var rect = new Rect(Mathf.Clamp(x, 4f, Math.Max(4f, Screen.width - width - 4f)), Mathf.Clamp(y, 4f, Math.Max(4f, Screen.height - height - 4f)), width, height);
+            // The endpoint can project behind the initiative portraits or
+            // action bar. Move only the caption. Never move the world target.
+            float[] readout = FlightInput.LastDrawnFrame == Time.frameCount ? FlightInput.LastDrawnRect : null;
+            AimPreview.PlaceLabel(Screen.width, Screen.height, state.Mode == CombatMode.TurnBased, state.Pad,
+                left, width, height, readout, ref x, ref y);
+            var rect = new Rect(x, y, width, height);
             GUI.Box(rect, label, labelStyle);
             if (Event.current != null && Event.current.type == EventType.Repaint)
             {
