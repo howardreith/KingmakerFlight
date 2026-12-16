@@ -206,6 +206,15 @@ namespace KingmakerFlight.RuntimeHarness
             float distance = PadDistance(a, product.AimGround), initial = Balance(turn);
             var data = new JObject { ["start"] = from, ["distance"] = distance, ["quote"] = product.AimCostMetres,
                 ["budget"] = initial, ["target"] = product.AimTarget, ["label"] = product.AimLabel };
+            // A bent path can be longer than the chord to the interruption.
+            // Sample the actual horizontal path independently of the turn debit.
+            Vector3 previous = start;
+            float travelled = 0f;
+            PadEdges.Watch = () =>
+            {
+                travelled += (a.Position - previous).To2D().magnitude;
+                previous = a.Position;
+            };
             yield return VirtualPad.Press(PadOk);
             for (int i = 0; i < 200 && (a.Position - start).To2D().magnitude < distance * 0.38f; i++) yield return null;
             float shown = -1f;
@@ -226,7 +235,9 @@ namespace KingmakerFlight.RuntimeHarness
             data["action"] = product.PanelActions.LastOrDefault();
             yield return Seconds(1.2f);
             float travel = (a.Position - start).To2D().magnitude;
-            float spend = initial - Balance(turn), expected = travel + Math.Abs(shown - from) + shown;
+            PadEdges.Watch = null;
+            data["sampledWalk"] = travelled;
+            float spend = initial - Balance(turn), expected = travelled + Math.Abs(shown - from) + shown;
             data["shown"] = shown;
             data["atPanel"] = PadEdges.Height;
             data["chargedLanding"] = PadEdges.PricePaid;
