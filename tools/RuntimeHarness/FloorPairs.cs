@@ -121,7 +121,36 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return FloorLeg(a, id + "-travel", start, target.Value, high);
                 yield return FloorLeg(a, id + "-induced", start, start, high, induced: true);
             }
-            yield return FloorLeg(a, id + "-low", start, target.Value, 0.5f, walkAway: true);
+            // Keep the original high leg. Also qualify a low strip from
+            // the very same point where the swept sphere can follow the floor.
+            Vector3 lowEnd = id == "VT6" ? LowRoute(start) ?? target.Value : target.Value;
+            yield return FloorLeg(a, id + "-low", start, lowEnd, 0.5f, walkAway: true);
+        }
+
+        private static Vector3? LowRoute(Vector3 start)
+        {
+            for (int i = 0; i < 32; i++)
+            {
+                Vector3 dir = Quaternion.Euler(0, i * 11.25f, 0) * Vector3.forward;
+                bool clear = true;
+                for (int j = 0; j <= 80; ++j)
+                {
+                    Vector3 p = start + dir * (j * 0.025f);
+                    if ((Node(p) - p).To2D().magnitude > 0.05f || !LowHit(p, out RaycastHit hit)
+                        || Mathf.Abs(hit.point.y - start.y) > 0.4f
+                        || !Physics.Raycast(p + Vector3.up * 7f, Vector3.down, 2f, NativeProbe.GroundMask)
+                        || !Physics.SphereCast(hit.point + Vector3.up * 0.65f, 0.4f, Vector3.down, out RaycastHit rim, 1f, NativeProbe.GroundMask)
+                        || rim.distance < 0.21f)
+                    {
+                        clear = false;
+                        break;
+                    }
+                }
+
+                if (clear) return start + dir * 2f;
+            }
+
+            return null;
         }
 
         private IEnumerator MatchedLegs(UnitEntityData a, string name, Vector3 start, Vector3 end)
@@ -131,6 +160,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return FloorLeg(a, name + "-ground", start, end, 0f, report: ground);
             yield return FloorLeg(a, name + "-air", start, end, 9f, report: air);
             Check("floor pair: " + name, (bool?)ground["completed"] == true && (bool?)air["completed"] == true
+                && Near((float)ground["heading"], (float)air["heading"], 0.001f)
                 && Near((float)ground["speed"], (float)air["speed"], 0.001f)
                 && Mathf.Abs((float)ground["x0"] - (float)air["x0"]) < 0.002f
                 && Mathf.Abs((float)ground["z0"] - (float)air["z0"]) < 0.002f
@@ -233,6 +263,11 @@ namespace KingmakerFlight.RuntimeHarness
             if (walk && seen)
             {
                 PlacementProbe.Phase = "travel";
+                // Native steering inherits facing from the last trial unless
+                // we put both runs on the same incoming bearing.
+                a.Orientation = Quaternion.LookRotation(target - start).eulerAngles.y;
+                data["heading"] = a.Orientation;
+                data["speed"] = a.CurrentSpeedMps;
                 var move = new UnitMoveTo(target, 0f) { ForcedPath = new ForcedPath(new List<Vector3> { start, target }) };
                 a.Commands.Run(move);
                 float deadline = Time.realtimeSinceStartup + 4f;
@@ -277,7 +312,8 @@ namespace KingmakerFlight.RuntimeHarness
             if (walkAway && completed && (bool)data["released"])
             {
                 PlacementProbe.Phase = "walkAway";
-                a.Commands.Run(new UnitMoveTo(start, 0f));
+                a.Orientation = Quaternion.LookRotation(start - target).eulerAngles.y;
+                a.Commands.Run(new UnitMoveTo(start, 0f) { ForcedPath = new ForcedPath(new List<Vector3> { a.Position, start }) });
                 yield return Seconds(2f);
                 Sample("walkAway", 0f);
                 data["walkBackMiss"] = (a.Position - start).To2D().magnitude;
