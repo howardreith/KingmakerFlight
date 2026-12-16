@@ -14,7 +14,7 @@ namespace KingmakerFlight.Native
     internal static class FloorProbe
     {
         internal const int Ground = 2097409;
-        private const int Solid = ~((1 << 4) | (1 << 18) | (1 << 22));
+        private const int Solid = ~((1 << 4) | (1 << 9) | (1 << 10) | (1 << 15) | (1 << 17) | (1 << 18) | (1 << 22));
         private static readonly Collider[] overlaps = new Collider[32];
         private static readonly RaycastHit[] sweep = new RaycastHit[32];
 
@@ -38,7 +38,17 @@ namespace KingmakerFlight.Native
             return FloorSafety.Support(floor.y, floor.y, ray.point.y, lift);
         }
 
-        private static bool Obstacle(Collider c) => c != null && c.GetComponentInParent<UnitEntityView>() == null;
+        private static bool Obstacle(Collider c)
+        {
+            if (c == null || c.GetComponentInParent<UnitEntityView>() != null) return false;
+            if (c != lastContact)
+            {
+                lastContact = c;
+                Main.Log("Airspace contact: " + c.name + " layer " + c.gameObject.layer + " bounds " + c.bounds);
+            }
+            return true;
+        }
+        private static Collider lastContact;
 
         private static bool Obstructed(Vector3 previous, Vector3 feet, float radius, float height)
         {
@@ -84,6 +94,7 @@ namespace KingmakerFlight.Native
                 float along = 0f;
                 Vector3 previous = start.point + Vector3.up * Mathf.Max(0.5f, from);
                 // Include both ends of a vertical sweep, even on a takeoff.
+                string unverified = null;
                 string Inspect(Vector3 floor, float altitude)
                 {
                     float high = Mathf.Max(previous.y, floor.y + altitude) + 2f;
@@ -93,11 +104,14 @@ namespace KingmakerFlight.Native
                     string refusal = FloorSafety.Body(Outdoor(floor), altitude + lift + height,
                         Obstructed(previous, feet, radius, height));
                     previous = feet;
+                    // Prefer a specific measured hazard further along the
+                    // segment over the generic unverified-interior warning.
+                    if (refusal == FloorSafety.Unknown) { unverified = refusal; return null; }
                     return refusal;
                 }
 
                 string refusalAtStart = Inspect(start.point, total > 0.001f ? from : target);
-                if (refusalAtStart != null || total <= 0.001f) return refusalAtStart;
+                if (refusalAtStart != null || total <= 0.001f) return refusalAtStart ?? unverified;
                 last = start.point;
                 floorY = start.point.y;
                 for (int i = first; i < count; i++)
@@ -120,7 +134,7 @@ namespace KingmakerFlight.Native
                     last = end;
                 }
 
-                return null;
+                return unverified;
             }
             catch (Exception e)
             {
