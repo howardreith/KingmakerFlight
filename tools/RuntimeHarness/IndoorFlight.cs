@@ -101,8 +101,10 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3? target = walk ? TwoMetreTarget(start, point.Id == "VT6") : null;
             if (target.HasValue) data["target"] = NativeProbe.V(target.Value);
             a.Commands.InterruptAll();
+            // Let the game's view follow the entity in ordinary play.
+            // Forcing placement immediately while paused would copy the
+            // old transform back to the entity (054508Z).
             a.Position = start;
-            a.View.ForcePlaceAboveGround();
             WriterTrace.Trace(a.View);
             Select(a);
             Focus(a);
@@ -113,8 +115,9 @@ namespace KingmakerFlight.RuntimeHarness
             data["combat"] = Game.Instance.Player.IsInCombat;
             data["modeAtTakeoff"] = Game.Instance.CurrentMode.ToString();
             data["before"] = NativeProbe.V(a.Position);
+            data["viewBefore"] = NativeProbe.V(a.View.transform.position);
             if (Game.Instance.Player.IsInCombat || Game.Instance.IsPaused || product.OwnedAltitude(a).HasValue
-                || (a.Position - start).magnitude > 0.05f) yield break;
+                || (a.Position - start).magnitude > 0.05f || (a.View.transform.position - start).magnitude > 0.05f) yield break;
 
             var samples = new JArray();
             var trace = new JArray();
