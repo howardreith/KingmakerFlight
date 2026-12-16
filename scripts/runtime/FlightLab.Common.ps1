@@ -1896,6 +1896,7 @@ $script:RequiredChecks = @{
         'floor turn: fresh' = 1
         'floor turn: travel' = 1
         'floor turn: stop' = 1
+        'floor loss balance:' = 1
     }
     's09-destinations-corner-pilot-open' = [ordered]@{
         'flight source:' = 1

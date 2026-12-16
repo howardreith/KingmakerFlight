@@ -109,6 +109,9 @@ namespace KingmakerFlight.RuntimeHarness
                 ["height"] = product.OwnedAltitude(a), ["before"] = Balance(turn), ["budget"] = budget, ["quote"] = quote };
             long cursor = product.EventsRecorded;
             float removedAt = Time.realtimeSinceStartup;
+            float timeOnLoss = turn.TimeMoved, speedOnLoss = a.CurrentSpeedMps;
+            int writesOnLoss = product.TrajectoryWrites;
+            Vector3 atLoss = a.Position;
             if (triggered)
             {
                 bound.Remove();
@@ -124,6 +127,8 @@ namespace KingmakerFlight.RuntimeHarness
             data["release"] = SourceLostReleaseSince(a, cursor);
             data["seconds"] = delay;
             data["landed"] = LandedUnit(a);
+            data["releaseDistance"] = (a.Position - home).To2D().magnitude;
+            data["releaseLeft"] = Balance(turn);
             data["writesToRelease"] = writes - firstWrite;
             yield return Seconds(3f);
             data["lateWrites"] = product.TrajectoryWrites - writes;
@@ -132,6 +137,29 @@ namespace KingmakerFlight.RuntimeHarness
             data["last"] = product.AimLastOrder;
             data["orders"] = product.AimOrdersCommitted - orders;
             data["moves"] = PadMoves.Count - moves;
+            if (request.Scenario == "s10-floor-turn-open")
+            {
+                float finalDistance = (a.Position - home).To2D().magnitude;
+                float extra = (a.Position - atLoss).To2D().magnitude;
+                float native = (turn.TimeMoved - timeOnLoss) * speedOnLoss;
+                float spent = budget - Balance(turn);
+                float earned = finalDistance + ((float?)data["height"] ?? -1f) - 0.5f;
+                data["finalDistance"] = finalDistance;
+                data["extraTravel"] = extra;
+                data["extraWalkDebit"] = native;
+                data["speed"] = speedOnLoss;
+                data["extraSpent"] = (float)data["before"] - Balance(turn);
+                data["paid"] = spent;
+                data["earned"] = earned;
+                data["writesAfterLoss"] = product.TrajectoryWrites - writesOnLoss;
+                data["inputClear"] = !product.AimCapturing && !product.AimActive && !product.AimCommitPending;
+                Check("floor loss balance: delivered climb plus all actual travel, one settlement", triggered && removed
+                    && ReferenceEquals(CurrentTurn, turn) && Near(a.CurrentSpeedMps, speedOnLoss) && Near(spent, earned)
+                    && Near(extra, native) && Near(native, (float)data["extraSpent"])
+                    && Near(finalDistance, distance + extra) && (int)data["settled"] == 1 && extra < 0.15f
+                    && (int)data["writesAfterLoss"] == 0 && (bool)data["inputClear"], data);
+            }
+
             Check("destination loss: own Wings removed in motion, grounded, no late climb", displayed && removed && delay <= 5f
                 && (string)data["release"] != null && (bool)data["landed"] && LandedUnit(a)
                 && product.TrajectoryWrites == writes && !product.AimDescentPending && !product.AimCommitPending
