@@ -4,6 +4,21 @@
 
 This is harness and measurement work only, based on [09C candidate 1](https://github.com/howardreith/KingmakerFlight/tree/d014665d136ad0b999a878e880e94155470640cf) on [#28](https://github.com/howardreith/KingmakerFlight/pull/28). All tested research builds have the same product SHA-256 as that ZIP. No ceilings, airspace data, movement changes, entitlement changes or installation. Pro review pending under the owner's standing exception.
 
+## Tester warning and offline review
+
+**Avoid VT6 during playtesting, even with both experimental options off.** The native movement casts changed the flyer's actual support surface on the 09C candidate 1 DLL. A separate induced standing placement preceded the recorded release at VT6 and TR2. These runs leave natural landing recovery after the jump unanswered. They do not test candidate 2.
+
+The offline reader now checks this specific receipt's point observations, per-point verdicts, ordered phases, continuity, and induced samples separately from the passive measurements. TR2's passive hold passed. VT6 and the adjacent SL1 control were observed and failed. The named SL1 move missed its endpoint and its observation flag remains false. VT6 has 32 travel frames with actual paired plane hits. Each must explain the measured height using ray Y and sphere contact distance. The first stationary travel frame and passive holds legitimately lack fresh casts.
+
+| Independently altered copy | Reader at 020df6b | Revised reader |
+|---|---|---|
+| Unchanged record | exit 0 | exit 0 |
+| Remove VT6 after hold and recompute summary | exit 0 | rejected |
+| Clear VT6 columns 10 through 13 | exit 0 | rejected |
+| Mark TR2 unobserved | exit 0 | rejected |
+
+The original record is unchanged. Offline success means the reader preserves the failed **10/14** game result. Eleven invalid variants are also exercised inside the script. No new game run or gameplay changes for this review.
+
 ## Flying-unit observation
 
 [Sanitized samples](../evidence/r01/placement.json) · `20261216T060244Z-r01-airborne-floor` at `4e7a6f69051046a1e74b85f871b4222da1aaae26`. **10/14, failed.** The flight source check required the flyer's own active, bound Wings on takeoff and through flight. The isolated lab used the fast-start fixture without other gameplay mods, no unsourced override, both experiments off. The harness loaded each area without saving, placed the grounded actor, waited for its view and checked both positions against the sample.
@@ -61,7 +76,7 @@ Both inactive 5 m quads passed in every area, each from only the expected side. 
 
 ## Decision and smallest next experiment
 
-Do not infer safe height from dormant geometry alone. A guard against adopting an overhead surface is needed before a production indoor trial. For the next diagnostic, pair native grounded and airborne traversal along the same measured centreline and record support across the full placement-sphere footprint, including lateral drift. Test the SL1 seam and a continuous slab. A clean control must meet the original ±0.05 m across the whole movement. Retain VT6 as the positive hazard and TR2 as a distinct standing-placement case. Review the PA3 doorway manually before any limit is authored.
+Do not infer safe height from dormant geometry alone. A guard against adopting an overhead surface is needed before a production indoor trial. For the next diagnostic, pair native grounded and airborne traversal along the same measured centreline and record support across the full placement-sphere footprint, including lateral drift. Use a wide continuous open-sky slab clear of seams across the entire swept width. Match grounded and airborne start, target, speed and direction. Compare each footprint and endpoint against a low reference ray before repeating the pair at the SL1 seam. A clean control must meet the original ±0.05 m across the whole movement. Retain VT6 as the positive hazard and TR2 as a distinct standing-placement case. Review the PA3 doorway manually before any limit is authored.
 
 ## Reproduction and receipts
 
