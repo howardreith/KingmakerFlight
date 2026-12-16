@@ -1868,8 +1868,8 @@ $script:RequiredChecks = @{
         'fixture is inside the isolated profile' = 1
         'combat glide setup:' = 1
         'destination corner setup:' = 1
-        'destination corner display:' = 3
-        'destination corner execution:' = 3
+        'destination corner display:' = 4
+        'destination corner execution:' = 4
     }
     's09-destinations-loss-open' = [ordered]@{
         'flight source:' = 1

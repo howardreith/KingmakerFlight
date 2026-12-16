@@ -47,9 +47,16 @@ namespace KingmakerFlight.RuntimeHarness
 
             Check("destination corner setup: a native detour with room for two vertical metres", corner.HasValue, attempts);
             if (!corner.HasValue) yield break;
-            foreach (string kind in new[] { "up", "down", "stop" })
+            foreach (string kind in new[] { "up", "down", "stop", "waypoint" })
             {
-                bool stop = kind == "stop", down = kind == "down";
+                bool waypoint = kind == "waypoint";
+                bool stop = kind == "stop" || waypoint, down = kind == "down";
+                if (waypoint)
+                {
+                    // The previous independent Stop was already settled and
+                    // measured. Restore the start before an exact leg-end Stop.
+                    yield return CombatPosition(a, turn, corner.Value.Key, 0.5f);
+                }
                 float from = down ? 2.5f : 0.5f, to = down ? 0.5f : 2.5f;
                 Vector3 end = down ? corner.Value.Key : corner.Value.Value;
                 int orders = product.AimOrdersCommitted, moves = PadMoves.Count, legs = product.AimSegmentsIssued;
@@ -83,6 +90,14 @@ namespace KingmakerFlight.RuntimeHarness
                 evidence.Shot("corner-" + kind);
                 yield return Frames(4);
 
+                // The middle leg can finish between the movement tick and
+                // the poll. Aim for the exact interior point nearest halfway.
+                float threshold = length * 0.5f;
+                if (waypoint)
+                    threshold = Enumerable.Range(1, points - 2)
+                        .Select(i => RouteLength(path.Take((i + 1) * 3).ToArray()))
+                        .OrderBy(s => Math.Abs(s - length * 0.5f)).First();
+                data["threshold"] = threshold;
                 Vector3 prev = a.Position;
                 float travel = 0f, worst = 0f, last = from, change = 0f, stopHeight = -1f;
                 bool continuous = true;
@@ -102,7 +117,7 @@ namespace KingmakerFlight.RuntimeHarness
                     continuous &= (height - last) * (to - from) >= -0.001f && Near(a.FlyHeight, height);
                     last = height;
                     frames.Add(new JArray(Time.frameCount, along, travel, height, Balance(turn), PadMoves.Count - moves));
-                    if (stop && stopHeight < 0f && along >= length * 0.5f && product.AimDescentPending)
+                    if (stop && stopHeight < 0f && along >= threshold - 0.0001f && product.AimDescentPending)
                     {
                         stopHeight = height;
                         interrupt["engineStep"] = a.HasMotionThisTick && a.LastMoveTime == Game.Instance.TimeController.GameTime;
@@ -148,7 +163,8 @@ namespace KingmakerFlight.RuntimeHarness
                 }
                 bool reached = stop
                     ? stopHeight > from && stopHeight < to && (float)interrupt["delta"] >= -0.002f && Near(actual, stopHeight, 0.01f) && miss > 1f
-                        && Near(alongEnd, length * 0.5f, 0.3f) && Near(spend, alongEnd + Mathf.Abs(actual - from), 0.15f)
+                        && Near(alongEnd, threshold, waypoint ? 0.002f : 0.3f)
+                        && (!waypoint || (bool)interrupt["engineStep"]) && Near(spend, alongEnd + Mathf.Abs(actual - from), 0.15f)
                         && spend < quote && ((string)summary["last"] ?? "").Contains("stopped")
                     : miss < 0.15f && Near(actual, to, 0.01f) && Near(spend, quote, 0.01f) && issued == points - 1;
                 bool ok = reached && continuous && worst <= 0.15f && change <= 0.15f && issued > 0 && issued <= points - 1
