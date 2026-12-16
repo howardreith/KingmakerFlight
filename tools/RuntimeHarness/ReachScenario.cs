@@ -46,8 +46,18 @@ namespace KingmakerFlight.RuntimeHarness
 
             Vector3 side = flyer.View.transform.right;
             Vector3 forward = flyer.View.transform.forward;
-            UnitEntityData melee = SpawnEnemy(MeleeEnemyName, flyer.Position + side * 1.2f);
-            UnitEntityData ranged = SpawnEnemy(RangedEnemyName, flyer.Position + forward * 9f);
+            Vector3 ground = flyer.Position;
+            // The nearby opponents can trigger combat on spawn. Finish the
+            // sourced setup before introducing them, at the original floor.
+            string takeoff = null;
+            if (destination)
+            {
+                takeoff = product.TryTakeOff(flyer, ReachAltitudeIn);
+                yield return Seconds(1f);
+                EnableTurnBased();
+            }
+            UnitEntityData melee = SpawnEnemy(MeleeEnemyName, ground + side * 1.2f);
+            UnitEntityData ranged = SpawnEnemy(RangedEnemyName, ground + forward * 9f);
             setup["melee"] = melee == null ? null : EncounterUnit(melee);
             setup["ranged"] = ranged == null ? null : EncounterUnit(ranged);
             bool spawned = melee != null && ranged != null;
@@ -64,10 +74,13 @@ namespace KingmakerFlight.RuntimeHarness
             attackLog = new AttackLog();
             EventBus.Subscribe(attackLog);
 
-            string takeoff = product.TryTakeOff(flyer, ReachAltitudeIn);
-            yield return Seconds(1f);
+            if (!destination)
+            {
+                takeoff = product.TryTakeOff(flyer, ReachAltitudeIn);
+                yield return Seconds(1f);
+                EnableTurnBased();
+            }
             setup["takeoffRefusal"] = takeoff;
-            EnableTurnBased();
             StartCombat(melee, flyer);
             StartCombat(ranged, flyer);
             var wait = new JArray();
