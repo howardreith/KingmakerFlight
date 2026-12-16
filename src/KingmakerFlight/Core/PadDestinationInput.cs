@@ -9,6 +9,7 @@ namespace KingmakerFlight.Core
         private bool moving;
         private bool cancelled;
         public bool Closing { get; private set; }
+        public bool NeedsNeutral => !armed;
         public bool CanLand => armed && !Closing && !cancelled;
         public bool BeginsAim { get; private set; }
         public bool Retarget { get; private set; }
@@ -70,8 +71,9 @@ namespace KingmakerFlight.Core
             && shown.Charged == current.Charged && shown.CostSeconds == current.CostSeconds
             && shown.SpeedMetresPerSecond == current.SpeedMetresPerSecond;
 
-        public static string Hint(PadStyle style, bool plan, bool waiting, bool actionable = false, bool closing = false)
+        public static string Hint(PadStyle style, bool plan, bool waiting, bool actionable = false, bool closing = false, bool needsNeutral = false)
         {
+            if (needsNeutral) return "Flight open · release the left stick and buttons";
             if (closing) return "Closing Flight · release the left stick";
             string ok = GamepadHints.Name(style, PadButton.Confirm, "");
             string back = GamepadHints.Name(style, PadButton.Decline, "");

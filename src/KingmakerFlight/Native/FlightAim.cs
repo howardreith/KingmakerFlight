@@ -650,7 +650,7 @@ namespace KingmakerFlight.Native
             bool padFrame = GamepadFlightInput.DestinationFrame == Time.frameCount && GamepadFlightInput.DestinationLayer;
             UnitEntityData landing = null;
             bool landPressed = padFrame && ReadPadLanding(out landing);
-            TickPendingLegs(landing);
+            TickPendingLegs(ref landing);
             TickOrderMarker();
             if (landPressed)
             {
@@ -733,11 +733,7 @@ namespace KingmakerFlight.Native
                     // command's own message (what it cost, or why it was refused) stays; a neutral line is added to it.
                     // (First of these checks: an Escape in the same frame does not replace that message either.) A
                     // command that showed no message of its own (the API) gets a line that names the character.
-                    string name = aim.Unit.CharacterName;
-                    LastOrder = name + "|" + aim.Quote.Sequence + "|flight order cancelled: " + AimApproval.HeightInstructed + ".";
-                    admitted = false;
-                    Clear(null);
-                    FlightInput.AppendToFresh(AimApproval.PendingCancelled, name + ": pending flight order cancelled: " + AimApproval.HeightInstructed + ".");
+                    CancelSupersededApproval();
                     return;
                 }
 
@@ -1353,6 +1349,15 @@ namespace KingmakerFlight.Native
             }
         }
 
+        private static void CancelSupersededApproval()
+        {
+            string name = aim.Unit.CharacterName;
+            LastOrder = name + "|" + aim.Quote.Sequence + "|flight order cancelled: " + AimApproval.HeightInstructed + ".";
+            admitted = false;
+            Clear(null);
+            FlightInput.AppendToFresh(AimApproval.PendingCancelled, name + ": pending flight order cancelled: " + AimApproval.HeightInstructed + ".");
+        }
+
         /// <summary>Orders whose click or whose height change on arrival was ended by a newer height command, since load.</summary>
         public static int HeightSupersessions { get; private set; }
 
@@ -1881,7 +1886,7 @@ namespace KingmakerFlight.Native
             return move;
         }
 
-        private static void TickPendingLegs(UnitEntityData landing)
+        private static void TickPendingLegs(ref UnitEntityData landing)
         {
             if (legs.Count == 0) return;
             foreach (KeyValuePair<string, PendingLeg> entry in legs.ToList())
@@ -1889,7 +1894,7 @@ namespace KingmakerFlight.Native
                 bool keep;
                 try
                 {
-                    keep = TickLeg(entry.Value, landing != null && ReferenceEquals(landing, entry.Value.Unit));
+                    keep = TickLeg(entry.Value, ref landing);
                 }
                 catch (Exception exception)
                 {
@@ -1933,8 +1938,9 @@ namespace KingmakerFlight.Native
             : "the rest of the move was not made";
 
         /// <summary>One frame of a later leg: false when the order is over (carried out, ended early or abandoned).</summary>
-        private static bool TickLeg(PendingLeg pending, bool landing)
+        private static bool TickLeg(PendingLeg pending, ref UnitEntityData landingUnit)
         {
+            bool landing = landingUnit != null && ReferenceEquals(landingUnit, pending.Unit);
             // The order is the player's current instruction only until something else is asked of the character (the game's
             // Stop or Hold, any interruption, any command Flight did not issue): then nothing more of it is dispatched, at
             // any stage (the delayed move, a retry, the next segment, the height change on arrival), and its own move, if
@@ -2001,9 +2007,16 @@ namespace KingmakerFlight.Native
                 }
             }
 
-            // Abandon settles and stops the move before the landing debit.
-            // In particular no queued retry, corner or arrival can run later.
-            if (landing) return false;
+            // A turn at the start can become payable on this very poll. Check
+            // the displayed landing again before stopping an otherwise legal
+            // walk. A refusal still supersedes the planned change of height.
+            if (landing)
+            {
+                FlightQuote live = FlightApi.Quote(landingUnit, null);
+                if (FlightPanel.PadLandingMatches(landingUnit, live)) return false;
+                RefusePadLanding(landingUnit, live);
+                landingUnit = null;
+            }
 
             // In turn-based combat a move Flight ordered can stay queued without starting (runs 20261209T013856Z-021400Z),
             // while the same order run again over it starts (the harness's control walk): with no motion after 0.3 s it is

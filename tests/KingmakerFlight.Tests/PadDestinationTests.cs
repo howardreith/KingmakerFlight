@@ -22,6 +22,16 @@ namespace KingmakerFlight.Tests
             Assert.True(pad.Sample(0f, true, true, false, false, false, false) && pad.HeightSteps == 1, "fresh upward edit");
         }
 
+        public static void DeflectedOpenerShowsOnlyTheReleaseThatCanArmIt()
+        {
+            var pad = new PadDestinationInput();
+            pad.Sample(0.7f, true, false, false, false, false, false);
+            string text = PadDestinationInput.Hint(PadStyle.Xbox, false, false, needsNeutral: pad.NeedsNeutral);
+            Assert.True(text.Contains("release") && !text.Contains("B close") && !pad.CanLand, "no premature actions");
+            pad.Sample(0f, false, false, false, false, false, false);
+            Assert.True(!pad.NeedsNeutral && pad.CanLand && pad.Back(true, false, 0f), "fresh close after release");
+        }
+
         public static void DriftDoesNotRecreateACancelledPlan()
         {
             var pad = Ready();
