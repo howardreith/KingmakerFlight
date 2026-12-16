@@ -588,16 +588,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         // ---------- survey ----------
 
-        private IEnumerator SurveyLoadedArea(string group, JArray surveyed)
+        private static Dictionary<(int, int, int), Vector3> SurveyBins(JObject areaRecord)
         {
-            string areaName = Game.Instance.CurrentlyLoadedArea?.name ?? "unknown";
-            Game.Instance.IsPaused = true;
-            var areaRecord = new JObject { ["group"] = group, ["area"] = areaName, ["status"] = "sampling", ["scenes"] = LoadedScenes(), ["localMapAreas"] = LocalMapAreas(), ["navGraphs"] = PhysicsEnvironment()["navGraphsAtFixture"] };
-            surveyed.Add(areaRecord);
-            var census = new JObject();
-            List<Dormant> dormant = DormantGeometry(census);
-            areaRecord["dormantGeometry"] = census;
-
             // Navmesh nodes, binned by 2 m columns and 1.5 m levels so stacked floors stay separate.
             var nodes = new List<Vector3>();
             if (AstarPath.active != null)
@@ -619,6 +611,20 @@ namespace KingmakerFlight.RuntimeHarness
                 if (!bins.ContainsKey(key)) bins[key] = n;
             }
 
+            return bins;
+        }
+
+        private IEnumerator SurveyLoadedArea(string group, JArray surveyed)
+        {
+            string areaName = Game.Instance.CurrentlyLoadedArea?.name ?? "unknown";
+            Game.Instance.IsPaused = true;
+            var areaRecord = new JObject { ["group"] = group, ["area"] = areaName, ["status"] = "sampling", ["scenes"] = LoadedScenes(), ["localMapAreas"] = LocalMapAreas(), ["navGraphs"] = PhysicsEnvironment()["navGraphsAtFixture"] };
+            surveyed.Add(areaRecord);
+            var census = new JObject();
+            List<Dormant> dormant = DormantGeometry(census);
+            areaRecord["dormantGeometry"] = census;
+
+            var bins = SurveyBins(areaRecord);
             var names = new List<string>();
             var grid = new JArray();
             int i = 0;
@@ -1012,6 +1018,8 @@ namespace KingmakerFlight.RuntimeHarness
             public int Layer;
             public bool IsCollider, InactiveObject, ActiveSelf, ComponentEnabled, HasConvexOrTrigger, UnitAttached;
             public Bounds World;
+            public Transform Source;
+            public Mesh Shape;
             public Vector3 EngineBoundsSize;
             // Survey statistics: grid columns this object overlaps and its underside height above those floors.
             public int Cells;
@@ -1033,6 +1041,7 @@ namespace KingmakerFlight.RuntimeHarness
                 if (!local.HasValue) { Tally(unmeasured, c.GetType().Name); continue; }
                 list.Add(new Dormant
                 {
+                    Source = c.transform, Shape = (c as MeshCollider)?.sharedMesh,
                     Name = c.name, Path = PathOf(c.transform), Scene = c.gameObject.scene.name, Kind = c.GetType().Name, Layer = c.gameObject.layer, IsCollider = true,
                     InactiveObject = !c.gameObject.activeInHierarchy, World = ToWorld(c.transform, local.Value), EngineBoundsSize = engine,
                     ActiveSelf = c.gameObject.activeSelf, ComponentEnabled = c.enabled, HasConvexOrTrigger = c.isTrigger, UnitAttached = UnderUnitView(c.transform),
@@ -1049,6 +1058,7 @@ namespace KingmakerFlight.RuntimeHarness
                 if (mesh == null) { Tally(unmeasured, r.GetType().Name); continue; }
                 list.Add(new Dormant
                 {
+                    Source = r.transform, Shape = mesh,
                     Name = r.name, Path = PathOf(r.transform), Scene = r.gameObject.scene.name, Kind = r.GetType().Name, Layer = r.gameObject.layer, IsCollider = false,
                     InactiveObject = !r.gameObject.activeInHierarchy, World = ToWorld(r.transform, mesh.bounds), EngineBoundsSize = r.bounds.size,
                     ActiveSelf = r.gameObject.activeSelf, ComponentEnabled = r.enabled, UnitAttached = UnderUnitView(r.transform),

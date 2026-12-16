@@ -148,7 +148,9 @@ namespace KingmakerFlight.RuntimeHarness
 
             if (request.Scenario.StartsWith("r01-", StringComparison.Ordinal))
             {
-                yield return CeilingResearch(flyer);
+                if (request.Scenario == "r01-airborne-floor") yield return IndoorFlight(flyer, ally);
+                else if (request.Scenario == "r01-mesh-points") yield return MeshPoints();
+                else yield return CeilingResearch(flyer);
                 yield break;
             }
 
