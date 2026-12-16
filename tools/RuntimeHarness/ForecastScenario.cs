@@ -3,6 +3,7 @@ using System.Collections;
 using Kingmaker.EntitySystem.Entities;
 using Newtonsoft.Json.Linq;
 using TurnBased.Controllers;
+using UnityEngine;
 
 namespace KingmakerFlight.RuntimeHarness
 {
