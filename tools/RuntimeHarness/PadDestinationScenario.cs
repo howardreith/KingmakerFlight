@@ -127,6 +127,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1f);
             if (probe) yield return PadProbePair(a, true);
             else if (scenario == "s09-pad-edges") yield return PadLandingCases(a, turn);
+            else if (scenario == "s09-pad-supersede") yield return PadSupersession(a, turn);
             else if (scenario == "s09-pad-step") yield return PadStepCases(a, turn);
             else yield return PadCombatOrders(a, turn, pilot);
         }

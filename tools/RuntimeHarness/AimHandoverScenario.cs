@@ -1266,8 +1266,11 @@ namespace KingmakerFlight.RuntimeHarness
 
             public static int Calls;
 
-            private static bool Before()
+            public static Action<Pathfinding.Path> Capture;
+
+            private static bool Before(Pathfinding.Path path)
             {
+                Capture?.Invoke(path);
                 AtAnswer?.Invoke();
                 if (!Withheld) return true;
                 Calls++;
