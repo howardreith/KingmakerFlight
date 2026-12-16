@@ -30,8 +30,16 @@ namespace KingmakerFlight.RuntimeHarness
         private const float ReachAltitudeIn = 3f;
         private const float ReachAltitudeOut = 5f;
 
-        private IEnumerator Reach(UnitEntityData flyer, UnitEntityData ally)
+        private IEnumerator Reach(UnitEntityData flyer, UnitEntityData ally, bool destination = false)
         {
+            if (destination)
+            {
+                var wings = GrantWingsAbility(flyer, DiagnoseWings[0][2], "A");
+                if (wings != null && !wings.IsOn) wings.IsOn = true;
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("reachLanding", () => LandIfHeld(flyer, ally)));
+                PadMoves.Watch(flyer, harmony);
+                yield return Seconds(1f);
+            }
             var setup = new JObject();
             setup["reachGuard"] = new JObject { ["ready"] = product.ReachGuardReady, ["status"] = product.ReachGuardStatus };
             Check("product attack reach guard ready", product.ReachGuardReady, setup["reachGuard"]);
@@ -93,7 +101,38 @@ namespace KingmakerFlight.RuntimeHarness
                 ReachRole role = unit == flyer ? ReachRole.Flyer : unit == melee ? ReachRole.Warrior : unit == ranged ? ReachRole.Ranged : ReachRole.Other;
                 if (progress.ClimbDue(role))
                 {
-                    string refusal = product.TrySetAltitude(flyer, ReachAltitudeOut);
+                    string refusal = null;
+                    if (destination)
+                    {
+                        Select(flyer);
+                        Focus(flyer);
+                        StartDestinationInput();
+                        var sample = new DestinationSample { Ui = true };
+                        AimInjector.Destination = sample;
+                        yield return Frames(10);
+                        int orders = product.AimOrdersCommitted, moves = PadMoves.Count;
+                        float balance = Balance(turn);
+                        sample.Page = 1;
+                        yield return Frames(4);
+                        sample.Page = 1;
+                        yield return Frames(6);
+                        var detail = new JObject { ["height"] = product.OwnedAltitude(flyer), ["budget"] = balance,
+                            ["quote"] = product.AimCostMetres, ["sequence"] = product.AimSequenceName, ["target"] = product.AimTarget };
+                        bool shown = product.AimAllowed && product.AimSequenceName == "VerticalOnly" && product.AimTarget == ReachAltitudeOut
+                            && product.OwnedAltitude(flyer) == ReachAltitudeIn && Math.Abs(Balance(turn) - balance) < 0.002f
+                            && Math.Abs((product.AimCostMetres ?? -1f) - 2f) < 0.002f && Forecast(detail, balance, 2f, true);
+                        evidence.Shot("reach-vertical");
+                        sample.Enter = true;
+                        yield return Frames(10);
+                        detail["after"] = Balance(turn);
+                        detail["end"] = product.OwnedAltitude(flyer);
+                        detail["orders"] = product.AimOrdersCommitted - orders;
+                        detail["moves"] = PadMoves.Count - moves;
+                        Check("destination reach: one priced ascent in the same encounter", shown && ReferenceEquals(turn, CurrentTurn)
+                            && Math.Abs(balance - Balance(turn) - 2f) < 0.002f && moves == PadMoves.Count
+                            && orders + 1 == product.AimOrdersCommitted && product.OwnedAltitude(flyer) == ReachAltitudeOut, detail);
+                    }
+                    else refusal = product.TrySetAltitude(flyer, ReachAltitudeOut);
                     yield return Seconds(1f);
                     JObject measured = NativeProbe.Unit(flyer, product);
                     climb = new JObject { ["refusal"] = refusal, ["ownedAltitude"] = product.OwnedAltitude(flyer), ["flyer"] = measured };

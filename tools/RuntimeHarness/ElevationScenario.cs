@@ -235,6 +235,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s09-destinations-reach")
+            {
+                yield return WithSourceWatch(Reach(flyer, ally, true), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s02-reach")
             {
                 yield return Reach(flyer, ally);
