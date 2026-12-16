@@ -53,7 +53,7 @@ namespace KingmakerFlight.RuntimeHarness
             if (product.AimActive) yield return VirtualPad.Press(PadBack);
         }
 
-// Withhold the real route, change the available movement after the
+        // Withhold the real route, change the available movement after the
         // click, then deliver the exact answer before timeout. No reapproval
         // or rebudgeting until the refusal has been measured.
         private IEnumerator DelayedRefusal(UnitEntityData a, TurnController turn, DestinationSample sample, Vector3 floor)

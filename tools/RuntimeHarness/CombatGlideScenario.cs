@@ -33,7 +33,7 @@ namespace KingmakerFlight.RuntimeHarness
     {
         private const float HeldClimbSpareMetres = 0.05f;
 
-        private IEnumerator CombatGlide(UnitEntityData a, UnitEntityData b, bool pilot, bool destinations = false, bool preview = false)
+        private IEnumerator CombatGlide(UnitEntityData a, UnitEntityData b, bool pilot, bool destinations = false, bool preview = false, bool corner = false, bool loss = false)
         {
             var record = new JObject { ["pilot"] = pilot };
             stages.Add(new JObject { ["label"] = "combat-glide", ["combatGlide"] = record });
@@ -60,7 +60,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 tookOff = Outcome(a, "ascend", record, "takeoff")?.Accepted == true;
                 if (preview) yield return MousePreview(a, null);
-                else StartInjector();
+                else if (!corner && !loss) StartInjector();
             }
             yield return Seconds(2f);
             var setup = new JObject { ["aimReady"] = product.AimReady };
@@ -115,6 +115,18 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return DestinationCases(a, b, enemy, turn, home, dir, pilot, record);
                 yield break;
             }
+            if (loss)
+            {
+                yield return InterruptedDestination(a, wingsA, turn, home, dir);
+                yield break;
+            }
+
+            if (corner)
+            {
+                yield return TurnCorner(a, turn, record);
+                yield break;
+            }
+
             var cases = new JObject();
             record["cases"] = cases;
             float speed = a.CurrentSpeedMps;

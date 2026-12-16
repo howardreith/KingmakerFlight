@@ -172,7 +172,7 @@ namespace KingmakerFlight.RuntimeHarness
                 }
             }
 
-if (pad)
+            if (pad)
             {
                 PadAxes.Left = Vector2.zero;
                 yield return VirtualPad.Press(PadBack);
