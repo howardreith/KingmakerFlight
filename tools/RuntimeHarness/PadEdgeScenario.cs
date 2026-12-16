@@ -41,8 +41,15 @@ namespace KingmakerFlight.RuntimeHarness
             public static UnitEntityData Flyer;
             public static ProductAccess Access;
 
-            public static bool Hit()
+            public static Vector3? InvalidHit, LastHit;
+
+            // Only the disconnected triangle and a miss are supplied. Reachable
+            // targets use the controller cursor and the native hit dispatcher.
+            public static void Observed(Vector3? __result) => LastHit = __result;
+
+            public static bool Hit(ref Vector3? __result)
             {
+                if (InvalidHit.HasValue) { __result = InvalidHit; return false; }
                 if (!Miss) return true;
                 Misses++;
                 return false;
@@ -81,12 +88,13 @@ namespace KingmakerFlight.RuntimeHarness
             var write = product.ApiType.GetMethod("FollowTrajectory", flags);
             HarmonyMethod Hook(string name) => new HarmonyMethod(typeof(PadEdges).GetMethod(name));
             harmony.Patch(poll, Hook(nameof(PadEdges.Poll)), null);
-            harmony.Patch(hit, Hook(nameof(PadEdges.Hit)), null);
+            harmony.Patch(hit, Hook(nameof(PadEdges.Hit)), Hook(nameof(PadEdges.Observed)));
             harmony.Patch(write, null, Hook(nameof(PadEdges.Wrote)));
             harmony.Patch(land, Hook(nameof(PadEdges.Landing)), Hook(nameof(PadEdges.Landed)));
             scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("padEdges", () =>
             {
                 PadEdges.Miss = false;
+                PadEdges.InvalidHit = null;
                 RouteAnswer.AtAnswer = PadEdges.Watch = PadEdges.Sample = null;
                 foreach (var method in new[] { hit, land, write, poll }) harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
             }));

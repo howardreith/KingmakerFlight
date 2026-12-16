@@ -1836,6 +1836,16 @@ $script:RequiredChecks = @{
     }
     's09-pad-supersede-open' = $padSetup + [ordered]@{ 'pad neutral:' = 1; 'pad waiting:' = 3; 'pad moving refusal:' = 1 }
     's09-pad-fee-open' = $padSetup + [ordered]@{ 'pad incoming:' = 1; 'pad earned fee:' = 2 }
+    's09-pad-preview-open' = $padSetup + [ordered]@{ 'preview sweep:' = 2 }
+    's09-destinations-preview-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1
+        'product loaded and enabled' = 1
+        'fixture is inside the isolated profile' = 1
+        'combat glide setup:' = 1
+        'preview sweep:' = 4
+    }
     's09-pad-step-open' = $padSetup + [ordered]@{ 'pad step:' = 1 }
     's09-pad-probe-open' = [ordered]@{
         'flight source:' = 1
@@ -2666,7 +2676,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-step-open')) {
+        elseif ($Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).
