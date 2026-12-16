@@ -64,13 +64,19 @@ namespace KingmakerFlight.RuntimeHarness
         // evidence of what the movement writer selected.
         private static Vector3? TwoMetreTarget(Vector3 start, bool underPlane)
         {
+            // Open sky is a height control. Prefer the most level
+            // straight strip, avoiding floor seams before taking off.
+            float best = float.MaxValue;
+            Vector3? chosen = null;
             for (int i = 0; i < 32; ++i)
             {
                 Vector3 direction = Quaternion.Euler(0, i * 11.25f, 0) * Vector3.forward;
                 bool clear = true;
-                for (int j = 0; j <= 8; ++j)
+                float relief = 0f;
+                int samples = underPlane ? 8 : 40;
+                for (int j = 0; j <= samples; ++j)
                 {
-                    Vector3 p = start + direction * (0.25f * j);
+                    Vector3 p = start + direction * (2f * j / samples);
                     if ((Node(p) - p).To2D().magnitude > 0.05f
                         || !Physics.Raycast(p + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 5f, NativeProbe.GroundMask)
                         || Mathf.Abs(hit.point.y - p.y) > 0.3f
@@ -80,12 +86,20 @@ namespace KingmakerFlight.RuntimeHarness
                         clear = false;
                         break;
                     }
+
+                    relief = Mathf.Max(relief, Mathf.Abs(hit.point.y - start.y));
                 }
 
-                if (clear) return start + direction * 2f;
+                if (!clear) continue;
+                if (underPlane) return start + direction * 2f;
+                if (relief < best)
+                {
+                    chosen = start + direction * 2f;
+                    best = relief;
+                }
             }
 
-            return null;
+            return chosen;
         }
 
         private IEnumerator FlightAtPoint(UnitEntityData a, CeilingPoint point, JObject data)
@@ -100,6 +114,21 @@ namespace KingmakerFlight.RuntimeHarness
             data["requested"] = height;
             Vector3? target = walk ? TwoMetreTarget(start, point.Id == "VT6") : null;
             if (target.HasValue) data["target"] = NativeProbe.V(target.Value);
+            if (point.Id == "SL1")
+            {
+                // The alarm entrance can start combat even while walking
+                // the courtyard. Use the lab's reversible bystander list.
+                // No AI, placement or combat hooks are changed.
+                foreach (UnitEntityData unit in LivingUnits().Where(u => u.IsPlayersEnemy
+                    && !Game.Instance.Player.Party.Contains(u)).ToList())
+                {
+                    clearedBystanders.Add(unit);
+                    unit.IsInGame = false;
+                }
+
+                data["hostilesSetAside"] = clearedBystanders.Count;
+            }
+
             a.Commands.InterruptAll();
             // Let the game's view follow the entity in ordinary play.
             // Forcing placement immediately while paused would copy the
@@ -144,6 +173,7 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     ["frame"] = Time.frameCount, ["phase"] = PlacementProbe.Phase, ["entityY"] = pos.y,
                     ["viewY"] = a.View.transform.position.y, ["x"] = pos.x, ["z"] = pos.z,
+                    ["combat"] = Game.Instance.Player.IsInCombat, ["paused"] = Game.Instance.IsPaused,
                     ["owned"] = owned, ["carrier"] = a.FlyHeight, ["error"] = error,
                     ["floor"] = found ? (float?)floor.point.y : null, ["name"] = found ? floor.collider.name : null,
                     ["casts"] = trace.Count,
@@ -202,6 +232,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(4);
             data["released"] = !product.OwnedAltitude(a).HasValue && Near(a.FlyHeight, 0f);
             data["releasePosition"] = NativeProbe.V(a.Position);
+            data["observed"] = (bool)data["observed"] && (bool)data["released"];
             PlacementProbe.Watch = null;
             PlacementProbe.Trace = null;
         }
