@@ -1781,7 +1781,31 @@ function Get-SourceSurveyProblems($Result) {
 }
 
 # Checks each scenario must record as passed (name prefix -> how many entries at least). Absence fails like failure.
+$destinationChecks = [ordered]@{
+    'flight source:' = 1
+    'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+    'product carrier write hook ready' = 1
+    'product loaded and enabled' = 1
+    'fixture is inside the isolated profile' = 1
+    'combat glide setup:' = 1
+    'destination takeoff:' = 1
+    'destination exploration:' = 1
+    'destination height hint:' = 1
+    'destination fallback:' = 1
+    'destination first wheel:' = 1
+    'destination level:' = 1
+    'destination vertical:' = 1
+    'destination combined:' = 1
+    'destination film:' = 1
+    'destination ownership:' = 1
+    'destination other input:' = 1
+    'destination native handover:' = 1
+    'destination delayed routes:' = 1
+    'destination input tier:' = 1
+}
 $script:RequiredChecks = @{
+    's09-destinations-open' = $destinationChecks
+    's09-destinations-pilot-open' = $destinationChecks
     's01a-elevation' = [ordered]@{
         'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1; 'baseline: flyer is grounded' = 1
         'baseline: ally is within native melee reach' = 1; 'raised: takeoff accepted' = 1; 'raised: rendered model lifted' = 1
@@ -2596,7 +2620,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*') {
+        elseif ($Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).

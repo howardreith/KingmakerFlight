@@ -93,6 +93,11 @@ namespace KingmakerFlight.RuntimeHarness
             product = ProductAccess.Find();
             WriterTrace.Install(harmony);
             result["product"] = new JObject { ["version"] = product.Version, ["assemblySha256"] = Evidence.Sha256(product.Assembly.Location), ["active"] = product.Active };
+            if (request.Scenario.StartsWith("s09-destinations", StringComparison.Ordinal) || request.Scenario == "s06-aim-handover-open" || request.Scenario == "s08-combat-off-open")
+            {
+                result["product"]["destinationControlsAtLoad"] = product.DestinationControls;
+                result["product"]["pilotAtLoad"] = product.PilotEnabled;
+            }
             Check("product loaded and enabled", product.Active, null);
             result["product"]["carrierHook"] = new JObject { ["ready"] = product.CarrierHookReady, ["status"] = product.CarrierHookStatus };
             Check("product carrier write hook ready: setter prefix and store gate installed with inlining disabled", product.CarrierHookReady, result["product"]["carrierHook"]);
@@ -305,6 +310,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s06-aim-handover")
             {
                 yield return AimHandover(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s09-destinations" || scenario == "s09-destinations-pilot")
+            {
+                yield return WithSourceWatch(CombatGlide(flyer, ally, scenario == "s09-destinations-pilot", true), flyer, ally);
                 yield break;
             }
 

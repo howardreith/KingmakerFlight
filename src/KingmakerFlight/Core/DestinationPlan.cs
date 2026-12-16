@@ -1,0 +1,108 @@
+using System;
+
+namespace KingmakerFlight.Core
+{
+    /// <summary>Height and pointer ownership of one mouse/keyboard destination preview.</summary>
+    public sealed class DestinationPlan
+    {
+        public const float RetargetPixels = 6f;
+
+        public static bool Available(bool aimReady, bool bindingsReady) => aimReady && bindingsReady;
+        private bool sampled;
+        private float pointerX, pointerY;
+        public bool Explicit { get; private set; }
+        public float Height { get; private set; }
+
+        private readonly long flight;
+        private readonly string source;
+        private readonly object turn;
+
+        public DestinationPlan(float height, long flight = -1, string source = null, object turn = null)
+        {
+            Height = height;
+            this.flight = flight;
+            this.source = source;
+            this.turn = turn;
+        }
+
+        public bool Matches(long currentFlight, string currentSource, object currentTurn) =>
+            flight == currentFlight && source == currentSource && ReferenceEquals(turn, currentTurn);
+
+        /// <summary>A Page key with no explicit plan always starts at the flyer's column.</summary>
+        public bool StartOverFlyer(bool pageKey) => pageKey && !Explicit;
+
+        public void EditHeight(float current, int steps, AltitudeLimits limits)
+        {
+            if (steps == 0) return;
+            Height = Math.Max(limits.Minimum, Math.Min(limits.Maximum,
+                (Explicit ? Height : current) + steps * FlightDefaults.Step));
+            Explicit = true;
+        }
+
+        /// <summary>Whether a world-position sample should update the endpoint. UI gaps have no displacement.</summary>
+        public bool TrackPointer(bool world, float x, float y, bool editing)
+        {
+            if (!world)
+            {
+                sampled = false;
+                return false;
+            }
+
+            bool follow = !Explicit;
+            if (sampled && Explicit && !editing)
+            {
+                float dx = x - pointerX, dy = y - pointerY;
+                follow = dx * dx + dy * dy > RetargetPixels * RetargetPixels;
+            }
+            if (!sampled || follow || editing)
+            {
+                pointerX = x;
+                pointerY = y;
+                sampled = true;
+            }
+            // Passive hover follows the current floor hit even on the first detent.
+            // Once explicit, edits only update the screen baseline and the height.
+            return follow;
+        }
+
+        public static bool WorldMove(bool floor, bool ui, bool shift, bool nativeStep) =>
+            floor && !ui && !shift && !nativeStep;
+
+        public static int WheelSteps(float delta) => delta == 0f ? 0 :
+            Math.Sign(delta) * Math.Max(1, (int)Math.Round(Math.Abs(delta), MidpointRounding.AwayFromZero));
+
+        public static bool HeightWheel(bool ctrl, int steps, bool floor, bool ui, bool shift) =>
+            ctrl && steps != 0 && floor && !ui && !shift;
+
+        public bool OwnsCancel(bool pending) => Explicit || pending;
+        public bool AcceptsEnter(bool shownAllowed, bool editedThisPoll) => Explicit && shownAllowed && !editedThisPoll;
+    }
+
+    /// <summary>A press claimed by Flight belongs to it until the end of its release frame.</summary>
+    public sealed class DestinationPress
+    {
+        private int lastFrame = -1;
+        public bool Held { get; private set; }
+        public bool Owns(int frame) => Held || frame == lastFrame;
+
+        public void Claim(int frame)
+        {
+            Held = true;
+            lastFrame = frame;
+        }
+
+        public bool FreshDown(int frame, bool down, bool held)
+        {
+            if (!Held) return down;
+            lastFrame = frame;
+            Held = held || down;
+            return false;
+        }
+
+        public void Reset()
+        {
+            Held = false;
+            lastFrame = -1;
+        }
+    }
+}

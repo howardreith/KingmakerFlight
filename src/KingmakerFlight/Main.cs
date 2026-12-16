@@ -41,6 +41,7 @@ namespace KingmakerFlight
             WingsActionBar.Install(modEntry.Info.Id);
             Log("Wings action: " + WingsActionBar.Status + ".");
             FlightAim.Install(modEntry.Info.Id);
+            DestinationBindings.Install(modEntry.Info.Id);
             Log("Flight aim: " + FlightAim.Status + ".");
             TurnLifecycle.Install(modEntry.Info.Id);
             Log("Turn lifecycle: " + TurnLifecycle.Status + ".");
@@ -119,9 +120,21 @@ namespace KingmakerFlight
                 Log("Diagnostic flight panel " + (shown ? "shown" : "hidden") + " (mod manager option).");
             }
 
+            bool destinations = UnityEngine.GUILayout.Toggle(Settings.DestinationControls, " Experimental destination controls (mouse and keyboard)");
+            if (destinations != Settings.DestinationControls) SetDestinationControls(destinations);
+            if (!FlightAim.DestinationReady)
+                UnityEngine.GUILayout.Label("Destination controls unavailable. PageUp and PageDown use the original altitude controls.");
+
             bool pilot = UnityEngine.GUILayout.Toggle(FlightApi.PilotEnabled, " " + PilotOptionLabel);
             if (pilot != FlightApi.PilotEnabled) SetPilotOption(pilot);
             if (pilotOptionRefusal != null) UnityEngine.GUILayout.Label("    Not changed: " + pilotOptionRefusal + ".");
+        }
+
+        internal static void SetDestinationControls(bool enabled)
+        {
+            FlightAim.ChangeDestinationMode();
+            Settings.DestinationControls = enabled;
+            SaveSettings();
         }
 
         internal const string PilotOptionLabel = "Maneuverability pilot (experimental): Fly checks, half-speed climbs and turn costs for Wings in turn-based combat. "
@@ -181,7 +194,7 @@ namespace KingmakerFlight
                     Log((hazardRemoved ? "Ground hazard guard " : "Unload refused: ground hazard guard ") + GroundHazardGuard.Status + ".");
                     bool wingsRemoved = WingsActionBar.Remove();
                     Log((wingsRemoved ? "Wings action " : "Unload refused: Wings action ") + WingsActionBar.Status + ".");
-                    bool aimRemoved = FlightAim.Remove();
+                    bool aimRemoved = FlightAim.Remove() & DestinationBindings.Remove();
                     Log((aimRemoved ? "Flight aim " : "Unload refused: Flight aim ") + FlightAim.Status + ".");
                     bool turnsRemoved = TurnLifecycle.Remove();
                     Log((turnsRemoved ? "Turn lifecycle " : "Unload refused: turn lifecycle ") + TurnLifecycle.Status + ".");

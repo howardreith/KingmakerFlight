@@ -297,6 +297,28 @@ namespace KingmakerFlight.Native
                 CancelPressed = cancelPressed, OverUi = overUi, Ground = ground == null ? (Vector3?)null : new Vector3(ground[0], ground[1], ground[2]),
             });
 
+        public static bool DestinationControlsEnabled => FlightAim.DestinationMode;
+
+        public static void SetDestinationControls(bool enabled) => Main.SetDestinationControls(enabled);
+
+        /// <summary>Inject one labeled mouse/keyboard input sample. A null point is a non-movement target. An empty array resolves the screen sample through the native hit test.</summary>
+        public static void DestinationInject(float x, float y, float[] ground, int wheel, int pages, bool ctrl, bool shift,
+            bool ui, bool focused, bool click, bool mouseHeld, bool enter, bool enterHeld, bool escape, bool escapeHeld, bool otherClick)
+        {
+            FlightAim.Inject(new FlightAim.AimInput
+            {
+                Pointer = new Vector2(x, y),
+                Ground = ground == null ? (Vector3?)null : ground.Length == 0 ? FlightAim.MovementGroundAt(new Vector2(x, y)) : new Vector3(ground[0], ground[1], ground[2]),
+                WheelSteps = wheel, PageSteps = pages, PageHeld = pages != 0, ModifierHeld = ctrl, Shift = shift, OverUi = ui, Focused = focused,
+                ConfirmPressed = click, ConfirmHeld = mouseHeld, EnterDown = enter, EnterHeld = enterHeld,
+                CancelPressed = escape, EscapeHeld = escapeHeld, OtherClick = otherClick,
+            });
+        }
+
+        public static bool DestinationExplicit => FlightAim.DestinationExplicit;
+
+        public static long DestinationGeneration => FlightAim.Current?.DestinationGeneration ?? 0;
+
         public static int AimInjectedFrames => FlightAim.InjectedFrames;
 
         public static int AimGameFrames => FlightAim.GameFrames;
@@ -1408,7 +1430,8 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Flight travel accounting failed: " + exception.Message); }
                 try { FlightPilot.Tick(); }
                 catch (Exception exception) { Main.Log("Pilot landing failed: " + exception.Message); }
-                try { FlightInput.Poll(); }
+                bool pageHandled = true;
+                try { pageHandled = FlightInput.Poll(); }
                 catch (Exception exception) { Main.Log("Flight controls failed: " + exception); }
                 try { FlightPanel.Refresh(); }
                 catch (Exception exception) { FlightPanel.Fail(exception); }
@@ -1416,7 +1439,7 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Gamepad flight controls failed: " + exception.Message); }
                 try { WingsActionBar.Tick(); }
                 catch (Exception exception) { Main.Log("Wings action failed: " + exception.Message); }
-                try { FlightAim.Poll(); }
+                try { FlightAim.Poll(pageHandled); }
                 catch (Exception exception) { Main.Log("Flight aim failed: " + exception.Message); FlightAim.Clear(null); }
             }
 
