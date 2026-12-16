@@ -259,16 +259,16 @@ namespace KingmakerFlight.RuntimeHarness
                     && (product.AimLabel ?? "").Contains("floor");
                 yield return VirtualPad.Press(PadOk);
                 yield return Frames(8);
-                bool refused = product.AimDrawnRefused && product.AimOrdersCommitted == baseline;
+                bool roofRefused = product.AimDrawnRefused && product.AimOrdersCommitted == baseline;
                 yield return VirtualPad.Press(PadBack);
                 yield return Frames(6);
                 roof.SetActive(false);
                 UnityEngine.Object.Destroy(roof);
                 blocked["remaining"] = balance();
                 blocked["opened"] = product.GamepadModeOpen;
-                blocked["refused"] = refused;
+                blocked["roofRefused"] = roofRefused;
                 blocked["orders"] = product.AimOrdersCommitted - baseline;
-                Check("floor pad: refused roof, cancel, same mode", red && refused && product.GamepadModeOpen
+                Check("floor pad: refused roof, cancel, same mode", red && roofRefused && product.GamepadModeOpen
                     && !product.AimActive && !product.AimCommitPending && !product.AimDescentPending && Near(balance(), 12f)
                     && ReachedStep(a, 0.5f) && baseline == product.AimOrdersCommitted && moves == PadMoves.Count
                     && settled == product.Settlements && writes == product.TrajectoryWrites && rolls == product.PilotCheckCounts[0], blocked);
