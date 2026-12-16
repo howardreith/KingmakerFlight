@@ -25,10 +25,11 @@ namespace KingmakerFlight.RuntimeHarness
         private static class PadEdges
         {
             public static bool Miss;
-            public static Action Sample;
+            public static Action Sample, Watch;
 
             public static void Poll()
             {
+                Watch?.Invoke();
                 if (Sample == null || !VirtualPad.InjectedThisFrame) return;
                 Action read = Sample;
                 Sample = null;
@@ -86,7 +87,7 @@ namespace KingmakerFlight.RuntimeHarness
             scenarioCleanups.Add(new System.Collections.Generic.KeyValuePair<string, Action>("padEdges", () =>
             {
                 PadEdges.Miss = false;
-                RouteAnswer.AtAnswer = null;
+                RouteAnswer.AtAnswer = PadEdges.Watch = PadEdges.Sample = null;
                 foreach (var method in new[] { hit, land, write, poll }) harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
             }));
         }
@@ -193,6 +194,7 @@ namespace KingmakerFlight.RuntimeHarness
             Focus(a);
             SetRemainingMetres(a, turn, 12f);
             yield return Seconds(0.6f);
+            float moved = turn.TimeMoved, speed = a.CurrentSpeedMps;
             float from = product.OwnedAltitude(a) ?? -1f;
             Vector3 start = a.Position;
             int orders = product.AimOrdersCommitted, moves = PadMoves.Count, rolls = product.PilotCheckCounts[0];
@@ -228,6 +230,12 @@ namespace KingmakerFlight.RuntimeHarness
             data["shown"] = shown;
             data["atPanel"] = PadEdges.Height;
             data["chargedLanding"] = PadEdges.PricePaid;
+            float delayed = PadEdges.Before - PadEdges.PricePaid - Balance(turn);
+            float native = (turn.TimeMoved - moved) * speed;
+            data["nativeWalk"] = native;
+            data["afterPanel"] = delayed;
+            data["verticalPaid"] = spend - native - PadEdges.PricePaid;
+            data["reconciled"] = native + Math.Abs(shown - from) + PadEdges.PricePaid;
             data["beforePanel"] = PadEdges.Before;
             data["panelLine"] = PadEdges.Line;
             data["landed"] = landed;
@@ -250,7 +258,8 @@ namespace KingmakerFlight.RuntimeHarness
                 && (string)data["line"] == PadEdges.Line && Math.Abs(PadEdges.PricePaid - shown) < 0.002f
                 && landed && LandedState(a) && PadEdges.Lands == lands + 1 && product.Settlements == settled + 1
                 && product.AimOrdersCommitted == orders + 1 && product.PilotCheckCounts[0] == rolls && walksAtPress > moves && PadMoves.Count == walksAtPress
-                && !a.View.MovementAgent.IsReallyMoving && (float)data["laterMotion"] < 0.01f && Math.Abs(expected - spend) < 0.15f, data);
+                && !a.View.MovementAgent.IsReallyMoving && (float)data["laterMotion"] < 0.01f && Math.Abs(expected - spend) < 0.15f
+                && Math.Abs((float)data["reconciled"] - spend) < 0.002f, data);
             // Restore a failed trial to the same initial state for the next observation.
             if (!LandedState(a))
             {
