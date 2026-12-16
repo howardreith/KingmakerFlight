@@ -331,9 +331,9 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            if (scenario == "s09-destinations-corner")
+            if (scenario == "s09-destinations-corner" || scenario == "s09-destinations-corner-pilot")
             {
-                yield return WithSourceWatch(CombatGlide(flyer, ally, false, corner: true), flyer, ally);
+                yield return WithSourceWatch(CombatGlide(flyer, ally, scenario == "s09-destinations-corner-pilot", corner: true), flyer, ally);
                 yield break;
             }
 
