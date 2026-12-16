@@ -442,6 +442,7 @@ namespace KingmakerFlight.RuntimeHarness
             ActivatableAbility existing = unit.Descriptor.ActivatableAbilities.Enumerable.FirstOrDefault(x => x.Blueprint.AssetGuid == abilityGuid);
             if (existing != null)
             {
+                wingsGrants.Add(new JObject { ["tag"] = tag, ["unit"] = unit.CharacterName, ["ability"] = abilityGuid, ["alreadyThere"] = true, ["failed"] = false });
                 bool wasOn = existing.IsOn;
                 scenarioCleanups.Add(new KeyValuePair<string, Action>("restoreWings" + tag, () => { if (unit.Descriptor.ActivatableAbilities.Enumerable.Contains(existing)) existing.IsOn = wasOn; }));
                 return existing;
@@ -449,6 +450,7 @@ namespace KingmakerFlight.RuntimeHarness
             BlueprintFeature feature = GrantingFeature(abilityGuid);
             Feature granted = feature == null ? null : unit.Descriptor.Progression.Features.AddFeature(feature, null);
             ActivatableAbility ability = granted == null ? null : unit.Descriptor.ActivatableAbilities.Enumerable.FirstOrDefault(x => x.Blueprint.AssetGuid == abilityGuid);
+            wingsGrants.Add(new JObject { ["tag"] = tag, ["unit"] = unit.CharacterName, ["ability"] = abilityGuid, ["alreadyThere"] = false, ["failed"] = ability == null });
             if (granted != null)
             {
                 scenarioCleanups.Add(new KeyValuePair<string, Action>("removeWings" + tag, () =>

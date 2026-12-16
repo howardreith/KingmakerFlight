@@ -29,14 +29,18 @@ Kingmaker Flight distinguishes seven kinds of evidence and never relabels one as
   recovery, linked or
   hard-linked paths, misdirected profiles, exact registry/file inventory comparison, owner changes preserved under a
   valid reservation (changed bytes survive, incident persists, run fails, clean control), stale
-  runtime identity, and verdicts for early errors and forced termination).
+  runtime identity, verdicts for early errors and forced termination, the two third-party mod sources with their
+  refusals, fixture file names and the physical location of a fixture master, the loaded mod stack against the staging
+  receipt, and the gate's and the runner's refusals before any build or reservation).
 
 ## Native scenarios
 
 `scripts/runtime/Invoke-NativeScenario.ps1 -Scenario <name>` runs one scenario as an owned transaction; the controller
-gate `native` (`scripts/runtime/Invoke-NativeGate.ps1 -Scenario <name>`) builds the candidate, runs it and prints a
-compact review-evidence record (stage observations, writer trace, hold, reach sweep, stills, input, teardown, runtime
-identity, restoration) into the gate log.
+gate `native` (`scripts/runtime/Invoke-NativeGate.ps1 -Scenario <name> [-Fixture <file name>] [-WithMods CallOfTheWild]`)
+builds the candidate, runs it and prints a compact review-evidence record (stage observations, writer trace, hold,
+reach sweep, stills, input, teardown, runtime identity, restoration) into the gate log. The gate runs any scenario the
+verdict has required checks for, except the supervised fixture tool, and fails a run that did not load the requested
+fixture or did not stage exactly the requested third-party mods.
 
 - **Target:** only the disposable full game copy at `<lab>\game-copy\PathfinderKingmaker`, prepared by
   `scripts/runtime/Initialize-GameCopy.ps1`, launched directly (never through Steam, which would start the owner's
@@ -51,12 +55,18 @@ identity, restoration) into the gate log.
   the owner's profile. Scenario runs never save; only the supervised fixture tool (`s00-make-fixture`, below) writes
   one save, and only into its own run profile. (Sprint 1 found the `app.info` log path the hard way: one early run overwrote the
   owner's player log before it was stopped; see `docs/evidence/S01-A-NATIVE.md`.)
-- **Third-party mods (Sprint 05):** `-WithMods CallOfTheWild` copies the owner's installed mod folder into the copy's Mods
-  beside Flight. The owner's folder is only read: no link may be on its path or below it. The copy goes file by file with
-  exclusive creates, and is verified against the source by path, size and SHA-256. The run summary records the mod's id,
-  version, assembly and settings hashes, and the request passes that receipt to the harness. The S05 scenarios refuse to
-  pass unless exactly Flight, its harness and the staged mods are loaded, each matching the receipt. Restoration empties
-  the copy's Mods as for Flight's own files. The fixture tool refuses `-WithMods`.
+- **Third-party mods (Sprint 05):** `-WithMods CallOfTheWild` copies the mod's folder into the copy's Mods beside Flight.
+  The source is the lab's own folder for the mod, `<lab>\third-party-mods\CallOfTheWild`, when the lab keeps one (unpacked
+  by hand from the mod's released archive, for a machine whose owner installation does not hold the mod), otherwise the
+  owner's installed `Mods\CallOfTheWild`. A lab folder that exists is the source even when it fails a check; it never
+  falls back to the owner's installation. The source is only read: no link may be on its path or below it. The copy goes
+  file by file with exclusive creates, and is verified against the source by path, size and SHA-256. The run summary
+  records where the mod was read from, its id, version, assembly and settings hashes, and the request passes that receipt
+  to the harness. In every scenario the harness records the mods the loader actually loaded (`modStack`), and the run's
+  verdict compares that with the staging receipt: exactly Flight, its harness and the staged mods, each staged mod active
+  at the staged version with the staged assembly's bytes. A mod that was copied but did not load, or any further mod,
+  fails the run, with or without `-WithMods`. The S05 scenarios also assert it as a check of their own. Restoration
+  empties the copy's Mods as for Flight's own files. The fixture tool refuses `-WithMods`.
 - **Exclusive ownership:** every runtime operation (scenario, copy preparation, recovery) first acquires the neutral
   Kingmaker native-test reservation (`docs/NATIVE-RESERVATION.md`: a lease record under `%ProgramData%` written only
   under the `Global\KingmakerNativeTest.Reservation.v1` mutex), then takes `<lab>\runtime-state\flight-runtime.lock`
@@ -388,7 +398,12 @@ identity, restoration) into the gate log.
   melee-armed pregenerated character, ordinary play reached (cutscenes awaited, dialogue ended without a choice), a second
   melee-armed pregenerated character recruited through the game's own `EntityCreator.RecruitNPC`, and one manual save
   written into the run profile; the save is copied into `<lab>\fixtures` by hand. This is the only run that saves, and only
-  into its own run profile. (The DESKTOP Sprint 1 runs used an owner-created SpiderCave save that is not on DATA.)
+  into its own run profile. (The DESKTOP Sprint 1 runs used an owner-created SpiderCave save that is not on DATA.) A lab
+  whose default master is another save (DESKTOP keeps that SpiderCave save under the default name) makes its fixture with
+  the same tool, keeps it under another file name and selects it with `-Fixture <file name>`: a file name in
+  `<lab>\fixtures`, never a path. The master must physically be a file of that folder: the folder inside the lab with no
+  link or junction on its path, the master not a link and not hard-linked to a file elsewhere; anything else is refused
+  before it is hashed or copied. Every run summary records the fixture's name and SHA-256.
 - **Evidence:** `<lab>\evidence\native\<runId>\` (local; not committed): run summary bound to commit, DLL hash/MVID and
   harness hash; timeline; per-check results with engine observations; per-stage writer trace; screenshots; transition
   videos; loader and player logs; owner inventories. Sanitized results and reduced stills are committed under

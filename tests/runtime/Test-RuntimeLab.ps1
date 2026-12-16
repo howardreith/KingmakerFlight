@@ -34,6 +34,7 @@ function New-FakeLab([string] $Name = 'lab') {
         Profiles = Join-Path $root "$Name\runtime-profiles"
         Backups = Join-Path $root "$Name\runtime-backups"
         Fixtures = Join-Path $root "$Name\fixtures"
+        ThirdPartyMods = Join-Path $root "$Name\third-party-mods"
         OwnerInstall = Join-Path $root 'owner\install\Pathfinder Kingmaker'
         OwnerData = Join-Path $root 'owner\LocalLow\Owlcat Games\Pathfinder Kingmaker'
         OwnerRegistry = 'HKCU\Software\' + $registryName
@@ -1963,6 +1964,182 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-That (-not (Get-RunVerdict 's06-takeoff-open' (New-Takeoff $old) $ok $clean).passed) 'checks named for a 3.0 m takeoff passed as the 0.5 m ones'
         $oneFailed = @($all | ForEach-Object { [pscustomobject]@{ name = $_.name; passed = ($_.name -notlike 'takeoff combat: with less than 0.5 m of movement left the key command*') } })
         Assert-That (-not (Get-RunVerdict 's06-takeoff-open' (New-Takeoff $oneFailed) $ok $clean).passed) 'a failed atomic refusal passed'
+    }
+
+    # --- third-party mod sources, fixture selection and the gate's scenarios ----------------------------------------
+    function New-StandInMod([string] $Directory, [string] $Id, [string] $Version, [string] $Body) {
+        New-Item -ItemType Directory -Force -Path (Join-Path $Directory 'Data') | Out-Null
+        Set-Content -LiteralPath (Join-Path $Directory 'Info.json') -Value (@{ Id = $Id; Version = $Version; AssemblyName = 'StandInMod.dll' } | ConvertTo-Json)
+        Set-Content -LiteralPath (Join-Path $Directory 'StandInMod.dll') -Value $Body
+        Set-Content -LiteralPath (Join-Path $Directory 'Data\table.txt') -Value "$Body data"
+    }
+    function Get-StagedCount($lab) { return @(Get-ChildItem -LiteralPath (Join-Path $lab.GameCopy 'Mods') -Force).Count }
+
+    Test-Case 'a third-party mod is staged from the lab''s own folder when it keeps one, otherwise from the owner''s installation, and verified against that source' {
+        param($lab)
+        $installed = Join-Path $lab.OwnerInstall 'Mods\StandInMod'
+        New-StandInMod $installed 'StandInMod' '1.0-owner' 'owner bytes'
+        $ownerBefore = (Get-TreeManifest (Join-Path $lab.OwnerInstall 'Mods')) -join "`n"
+        # No lab folder: the owner's installed mod, as before.
+        $staged = Copy-ThirdPartyMod $lab 'StandInMod'
+        Assert-That ($staged.source -eq 'owner installation, copied read-only' -and $staged.version -eq '1.0-owner' -and $staged.files -eq 3) "the owner's installed mod was not staged as such: $($staged | ConvertTo-Json -Compress)"
+        Assert-That ($staged.assembly_sha256 -eq (Get-Sha256 (Join-Path $installed 'StandInMod.dll'))) 'the staged assembly is not the owner''s'
+        Clear-CopyMods $lab
+        # The lab's own folder is read in preference, and the receipt says where the mod came from.
+        $own = Join-Path $lab.ThirdPartyMods 'StandInMod'
+        New-StandInMod $own 'StandInMod' '2.0-lab' 'lab bytes'
+        $labBefore = (Get-TreeManifest $lab.ThirdPartyMods) -join "`n"
+        $staged = Copy-ThirdPartyMod $lab 'StandInMod'
+        Assert-That ($staged.source -eq 'lab third-party-mods folder, copied read-only' -and $staged.version -eq '2.0-lab' -and $staged.files -eq 3) "the lab's own folder was not the source: $($staged | ConvertTo-Json -Compress)"
+        Assert-That ((Get-Sha256 (Join-Path $lab.GameCopy 'Mods\StandInMod\StandInMod.dll')) -eq (Get-Sha256 (Join-Path $own 'StandInMod.dll')) -and $staged.assembly_sha256 -eq (Get-Sha256 (Join-Path $own 'StandInMod.dll'))) 'the staged assembly is not the lab folder''s'
+        # Neither source was written.
+        Assert-That (((Get-TreeManifest (Join-Path $lab.OwnerInstall 'Mods')) -join "`n") -ceq $ownerBefore) 'staging changed the owner''s Mods'
+        Assert-That (((Get-TreeManifest $lab.ThirdPartyMods) -join "`n") -ceq $labBefore) 'staging changed the lab''s third-party-mods'
+        # A mod neither place holds is refused and nothing is staged for it.
+        Assert-Throws { Copy-ThirdPartyMod $lab 'AbsentMod' } 'Neither the lab''s third-party-mods nor the owner''s installation has Mods\AbsentMod' 'a mod that neither source holds'
+        Assert-That (-not (Test-Path -LiteralPath (Join-Path $lab.GameCopy 'Mods\AbsentMod'))) 'an absent mod left a staged folder'
+    }
+
+    Test-Case 'a lab third-party folder that is linked, holds a link, is a file or names another mod is refused, never replaced by the owner''s installation' {
+        param($lab)
+        New-StandInMod (Join-Path $lab.OwnerInstall 'Mods\StandInMod') 'StandInMod' '1.0-owner' 'owner bytes'
+        $elsewhere = Join-Path $root 'elsewhere\StandInMod'
+        New-StandInMod $elsewhere 'StandInMod' '9.9-elsewhere' 'redirected bytes'
+        New-Item -ItemType Directory -Force -Path $lab.ThirdPartyMods | Out-Null
+        $own = Join-Path $lab.ThirdPartyMods 'StandInMod'
+        # The folder itself is a junction to a mod elsewhere.
+        New-Junction $own $elsewhere
+        Assert-Throws { Copy-ThirdPartyMod $lab 'StandInMod' } 'contains a link or junction' 'a junction standing for the lab folder'
+        Assert-That ((Get-StagedCount $lab) -eq 0) 'a linked lab folder staged something (or the owner''s installation stood in for it)'
+        [IO.Directory]::Delete($own)
+        # A junction below a real folder.
+        New-StandInMod $own 'StandInMod' '2.0-lab' 'lab bytes'
+        New-Junction (Join-Path $own 'Linked') $elsewhere
+        Assert-Throws { Copy-ThirdPartyMod $lab 'StandInMod' } 'contains a link or junction' 'a junction below the lab folder'
+        Assert-That ((Get-StagedCount $lab) -eq 0) 'a lab folder holding a link staged something'
+        [IO.Directory]::Delete((Join-Path $own 'Linked'))
+        # The folder's manifest names another mod: the staged copy is refused (restoration empties the copy's Mods).
+        Set-Content -LiteralPath (Join-Path $own 'Info.json') -Value (@{ Id = 'OtherMod'; Version = '2.0-lab'; AssemblyName = 'StandInMod.dll' } | ConvertTo-Json)
+        Assert-Throws { Copy-ThirdPartyMod $lab 'StandInMod' } "manifest names 'OtherMod'" 'a lab folder holding another mod'
+        Clear-CopyMods $lab
+        # A file where the folder should be.
+        Remove-Item -LiteralPath $own -Recurse -Force
+        Set-Content -LiteralPath $own -Value 'not a folder'
+        Assert-Throws { Copy-ThirdPartyMod $lab 'StandInMod' } 'is not a folder' 'a file standing for the lab folder'
+        Assert-That ((Get-StagedCount $lab) -eq 0) 'a file standing for the lab folder staged something'
+    }
+
+    Test-Case 'a fixture is chosen by file name only, and the native gate runs the verdict''s scenarios except the fixture tool' {
+        param($lab)
+        foreach ($name in @('FLIGHT_FIXTURE_NO_MODS_SEED.master.zks', 'a.zks', 'Fixture-2.desktop_1.zks')) { Assert-FixtureName $name }
+        foreach ($name in @('', '.zks', '..\other.zks', 'sub\other.zks', 'sub/other.zks', 'C:\other.zks', '\\server\share\other.zks', '.hidden.zks', 'other.zks ', 'other.txt', 'other.zks.bak', 'other.ZKS')) {
+            Assert-Throws { Assert-FixtureName $name } 'not a path' "the fixture name '$name'"
+        }
+        foreach ($scenario in @('s08-aim-steady-open', 's07-budget-open', 's05-aim-open', 's04-gamepad-open', 's01a-elevation', 's01b-controls')) {
+            Assert-That (Test-GateScenario $scenario) "the gate does not run $scenario"
+        }
+        foreach ($scenario in @('s00-make-fixture', 'S08-AIM-STEADY-OPEN', 's08-aim-steady', 's99-unknown', '')) {
+            Assert-That (-not (Test-GateScenario $scenario)) "the gate runs '$scenario'"
+        }
+    }
+
+    Test-Case 'a fixture master is read only from inside the lab''s own fixtures folder: a linked master, a redirected folder and a missing master are refused before staging' {
+        param($lab)
+        New-Item -ItemType Directory -Force -Path $lab.Fixtures | Out-Null
+        Set-Content -LiteralPath (Join-Path $lab.Fixtures 'ORDINARY.master.zks') -Value 'lab fixture bytes'
+        # An ordinary master of the lab is found and stages with matching hashes.
+        $master = Resolve-FixtureMaster $lab 'ORDINARY.master.zks'
+        $saves = Join-Path $lab.Profiles 'fixture-run\Saved Games'
+        New-Item -ItemType Directory -Force -Path $saves | Out-Null
+        $staged = Copy-FixtureVerified $master (Join-Path $saves 'Manual_1_FLIGHT_FIXTURE.zks') (Get-Sha256 $master)
+        Assert-That ($staged -eq (Get-Sha256 $master) -and (Get-Sha256 (Join-Path $saves 'Manual_1_FLIGHT_FIXTURE.zks')) -eq $staged) 'the ordinary master did not stage with matching hashes'
+        # A master hard-linked to a save outside the lab (the owner's campaign save) has a valid name and matching hashes.
+        $campaign = Join-Path $lab.OwnerData 'Saved Games\Manual_1.zks'
+        New-Item -ItemType HardLink -Path (Join-Path $lab.Fixtures 'LINKED.master.zks') -Target $campaign | Out-Null
+        Assert-Throws { Resolve-FixtureMaster $lab 'LINKED.master.zks' } 'hard-linked' 'a master hard-linked to a save outside the lab'
+        Assert-Throws { Resolve-FixtureMaster $lab 'ABSENT.master.zks' } 'Fixture master' 'a master that does not exist'
+        Assert-Throws { Resolve-FixtureMaster $lab '..\ORDINARY.master.zks' } 'not a path' 'a path instead of a file name'
+        # The fixtures folder itself redirected to the owner's saves: the owner's save answers to a valid file name.
+        Remove-Item -LiteralPath $lab.Fixtures -Recurse -Force
+        New-Junction $lab.Fixtures (Join-Path $lab.OwnerData 'Saved Games')
+        Assert-That (Test-Path -LiteralPath (Join-Path $lab.Fixtures 'Manual_1.zks') -PathType Leaf) 'the redirected folder does not show the owner''s save (test setup)'
+        Assert-Throws { Resolve-FixtureMaster $lab 'Manual_1.zks' } 'link or junction' 'a fixtures folder redirected to the owner''s saves'
+        Assert-That ((Get-Content -LiteralPath $campaign -Raw).Trim() -eq 'owner save') 'the owner''s save changed'
+        Assert-That (@(Get-ChildItem -LiteralPath $saves -File).Count -eq 1) 'a refused master was staged'
+    }
+
+    Test-Case 'a run is credited to a mod stack only when that stack was observed loaded: an inactive, missing, mismatched or extra mod fails the verdict' {
+        param($lab)
+        $receipt = @([pscustomobject]@{ id = 'CallOfTheWild'; version = '1.14.4c-2.1'; assembly = 'CallOfTheWild.dll'; assembly_sha256 = ('a' * 64) })
+        function New-Stack([string[]] $Loaded, $Entries, [bool] $Holds = $true) { [pscustomobject]@{ requestedMods = @('CallOfTheWild'); loadedMods = @($Loaded); stagedModsMatch = @($Entries); stackMatchesReceipt = $Holds } }
+        function New-Entry([bool] $Active = $true, [string] $Version = '1.14.4c-2.1', [string] $Assembly = ('a' * 64), [bool] $Agrees = $true) {
+            [pscustomobject]@{ id = 'CallOfTheWild'; version = $Version; active = $Active; assemblySha256 = $Assembly; matchesReceipt = $Agrees }
+        }
+        $three = @('CallOfTheWild', 'KingmakerFlight', 'KingmakerFlightHarness')
+        Assert-That (@(Get-ModStackProblems (New-Stack $three (New-Entry)) $receipt).Count -eq 0) 'the loaded, active, matching stack was refused'
+        Assert-That (@(Get-ModStackProblems (New-Stack $three (New-Entry -Assembly ('A' * 64))) $receipt).Count -eq 0) 'a hash differing only in letter case was refused'
+        Assert-That ((Get-ModStackProblems $null $receipt) -contains 'the loaded mod stack was not recorded') 'a run without the observation was credited'
+        Assert-That (@(@(Get-ModStackProblems (New-Stack $three (New-Entry -Active $false -Agrees $false) $false) $receipt) -like '*not loaded and active*').Count -ge 1) 'a staged mod the loader left inactive was credited'
+        Assert-That (@(Get-ModStackProblems (New-Stack @('KingmakerFlight', 'KingmakerFlightHarness') @() $false) $receipt).Count -ge 2) 'a staged mod that never loaded was credited'
+        Assert-That (@(@(Get-ModStackProblems (New-Stack $three (New-Entry -Version '1.14.4b') $false) $receipt) -like '*not loaded and active at the staged version*').Count -ge 1) 'another version was credited'
+        Assert-That (@(@(Get-ModStackProblems (New-Stack $three (New-Entry -Assembly ('b' * 64)) $false) $receipt) -like '*staged assembly*').Count -ge 1) 'another assembly was credited'
+        Assert-That (@(@(Get-ModStackProblems (New-Stack ($three + 'SomeOtherMod') (New-Entry) $false) $receipt) -like '*are not exactly Flight, its harness and the staged mods*').Count -ge 1) 'a further loaded mod was credited'
+        Assert-That (@(@(Get-ModStackProblems (New-Stack $three (New-Entry) $false) $receipt) -like '*own comparison*').Count -ge 1) 'the harness''s own failed comparison was ignored'
+        # Flight alone: exactly Flight and its harness, nothing staged and nothing else loaded.
+        $alone = [pscustomobject]@{ requestedMods = @(); loadedMods = @('KingmakerFlight', 'KingmakerFlightHarness'); stagedModsMatch = @(); stackMatchesReceipt = $true }
+        Assert-That (@(Get-ModStackProblems $alone @()).Count -eq 0) 'Flight alone was refused'
+        $stray = [pscustomobject]@{ requestedMods = @(); loadedMods = @('CallOfTheWild', 'KingmakerFlight', 'KingmakerFlightHarness'); stagedModsMatch = @(); stackMatchesReceipt = $false }
+        Assert-That (@(Get-ModStackProblems $stray @()).Count -ge 1) 'a mod loaded beside a Flight-alone run was credited'
+        # The verdict: the same complete result passes with the matching stack and fails without the observation or with an inactive mod.
+        $clean = [pscustomobject]@{ clean = $true }
+        $ok = [pscustomobject]@{ terminated = $false; exit_code = 0; contention = $null }
+        $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+            savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+        $checks = @($script:RequiredChecks['s07-budget-open'].Keys | ForEach-Object { [pscustomobject]@{ name = "$_ (detail)"; passed = $true } })
+        function New-Run($stack) { [pscustomobject]@{ status = 'passed'; checks = @($checks); teardown = [pscustomobject]@{ grounded = $true }; isolation = $isolation; modStack = $stack } }
+        $good = Get-RunVerdict 's07-budget-open' (New-Run (New-Stack $three (New-Entry))) $ok $clean -StagedMods $receipt
+        Assert-That $good.passed "the complete run on the loaded stack failed: $($good.problems -join '; ')"
+        Assert-That (-not (Get-RunVerdict 's07-budget-open' (New-Run $null) $ok $clean -StagedMods $receipt).passed) 'a run without the loaded-stack observation passed'
+        Assert-That (-not (Get-RunVerdict 's07-budget-open' (New-Run (New-Stack $three (New-Entry -Active $false -Agrees $false) $false)) $ok $clean -StagedMods $receipt).passed) 'a run whose staged mod was inactive passed'
+        Assert-That (-not (Get-RunVerdict 's07-budget-open' (New-Run $alone) $ok $clean -StagedMods $receipt).passed) 'a run that exercised Flight alone passed as a Call of the Wild run'
+        Assert-That ((Get-RunVerdict 's07-budget-open' (New-Run $alone) $ok $clean -StagedMods @()).passed) 'a Flight-alone run with exactly its own mods failed'
+    }
+
+    Test-Case 'the real gate and scenario entry scripts refuse the fixture tool, an unknown scenario, a fixture path and an unknown third-party mod before any build, reservation or lock' {
+        param($lab)
+        # A disposable checkout of the real scripts under the self-test overrides (as in the reservation entry test), so
+        # that even a regression here could neither reach the machine's reservation nor launch anything.
+        $entryLab = Join-Path $root 'gate lab'
+        $repo = Join-Path $entryLab 'repo\KingmakerFlight'
+        New-Item -ItemType Directory -Force -Path $repo | Out-Null
+        foreach ($item in @('scripts', 'references', 'Info.json')) { Copy-Item -LiteralPath (Join-Path (Get-RepositoryRoot) $item) -Destination $repo -Recurse }
+        $record = Join-Path $root 'gate-programdata\KingmakerNativeTest\reservation.v1.json'
+        $saved = @{}
+        foreach ($name in @('KMF_SELFTEST_RESERVATION_MUTEX', 'KMF_SELFTEST_RESERVATION_RECORD', 'KMF_SELFTEST_PROCESS_NAMES', 'KMF_SELFTEST_FOREIGN_LOCKS', 'KMF_SELFTEST_TOKEN')) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
+        [Environment]::SetEnvironmentVariable('KMF_SELFTEST_RESERVATION_MUTEX', 'Global\KingmakerNativeTest.GateSelfTest.' + [guid]::NewGuid().ToString('N'))
+        [Environment]::SetEnvironmentVariable('KMF_SELFTEST_RESERVATION_RECORD', $record)
+        [Environment]::SetEnvironmentVariable('KMF_SELFTEST_PROCESS_NAMES', $standInName)
+        [Environment]::SetEnvironmentVariable('KMF_SELFTEST_FOREIGN_LOCKS', '')
+        $token = [guid]::NewGuid().ToString('N')
+        [Environment]::SetEnvironmentVariable('KMF_SELFTEST_TOKEN', $token)
+        Set-Content -LiteralPath (Join-Path $entryLab 'selftest-overrides.token') -Value $token
+        try {
+            $gate = Join-Path $repo 'scripts\runtime\Invoke-NativeGate.ps1'
+            $runner = Join-Path $repo 'scripts\runtime\Invoke-NativeScenario.ps1'
+            $refusals = @(
+                @{ name = 'the fixture tool at the gate'; args = @('-File', $gate, '-Scenario', 's00-make-fixture'); expect = "*does not run 's00-make-fixture'*" },
+                @{ name = 'an unknown scenario at the gate'; args = @('-File', $gate, '-Scenario', 's99-unknown'); expect = "*does not run 's99-unknown'*" },
+                @{ name = 'a fixture path at the gate'; args = @('-File', $gate, '-Scenario', 's08-aim-steady-open', '-Fixture', '..\other.zks'); expect = '*not a path*' },
+                @{ name = 'an unknown third-party mod at the gate'; args = @('-File', $gate, '-Scenario', 's08-aim-steady-open', '-WithMods', 'SomeOtherMod'); expect = '*WithMods*' },
+                @{ name = 'a fixture path at the scenario runner'; args = @('-File', $runner, '-Scenario', 's08-aim-steady-open', '-Fixture', '..\other.zks'); expect = '*not a path*' })
+            foreach ($refusal in $refusals) {
+                $output = Invoke-EntryScript $refusal.args
+                Assert-That ($output -like $refusal.expect -and $output -notlike '*exit=0') "$($refusal.name) was not refused: $output"
+                Assert-That ($output -notlike '*Build passed*' -and $output -notlike '*Launched game copy*' -and $output -notlike '*Self-test overrides are active*') "$($refusal.name) was refused only after a build or an admitted transaction: $output"
+            }
+            Assert-That (-not (Test-Path -LiteralPath $record) -and -not (Test-Path -LiteralPath (Join-Path $entryLab 'runtime-state')) -and -not (Test-Path -LiteralPath (Join-Path $entryLab 'evidence')) -and -not (Test-Path -LiteralPath (Join-Path $repo 'artifacts'))) 'a refused entry left a reservation, a lock, evidence or a build behind'
+        }
+        finally { foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) } }
     }
 }
 finally {

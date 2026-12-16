@@ -476,7 +476,7 @@ namespace KingmakerFlight.Native
             public bool VerticalOnly;
             public List<Vector3> Route;
             public float RouteMetres;
-            public string RouteProblem = "finding the route...";
+            public string RouteProblem = AimRoute.Pending;
             public Vector3 RouteFrom;
             public Path Pending;
             public int RouteRequest;
@@ -527,6 +527,13 @@ namespace KingmakerFlight.Native
 
             /// <summary>The quote has been drawn at least once (a click approves what was on screen: AimApproval).</summary>
             public bool QuoteShown;
+
+            /// <summary>A click's route check timed out: once refused, the route is unknown again (AgentBusy) and asked again.</summary>
+            public bool RouteRetryAfterRefusal;
+
+            /// <summary>The route as last drawn (with where it was found from, and the pathfinder's own route): what a click approves.</summary>
+            public List<Vector3> DrawnRoute, DrawnFoundRoute;
+            public Vector3 DrawnFrom;
         }
 
         private static AimState aim;
@@ -686,6 +693,13 @@ namespace KingmakerFlight.Native
                 if (!input.ModifierHeld) { Clear(null); return; }
                 if (input.CancelPressed) { admitted = false; Clear("flight order cancelled"); return; }
                 if (!PointerModeDefault()) { admitted = false; Clear("flight order cancelled: ability targeting started"); return; }
+                // A route left unknown because the agent was busy is asked again, a few frames later, while the aim is shaped.
+                if (!aim.VerticalOnly && !aim.Waiting && aim.RouteProblem == AimRoute.AgentBusy && Time.frameCount - aim.RequestedFrame >= AgentBusyRetryFrames)
+                {
+                    RoutesAskedAgain++;
+                    RequestNewRoute();
+                }
+
                 ServeRouteSearch();
             }
 
@@ -700,6 +714,9 @@ namespace KingmakerFlight.Native
                     aim.Pending = null;
                     aim.Route = null;
                     aim.RouteProblem = "the route could not be checked again; try again";
+                    // Refused below; afterwards the route is unknown, not refused (review round 2): drawn neutral and asked
+                    // again while Ctrl is held.
+                    aim.RouteRetryAfterRefusal = true;
                 }
 
                 if (aim.Route == null || !SameRoute(aim.FoundRoute, aim.ShownFoundRoute))
@@ -709,6 +726,12 @@ namespace KingmakerFlight.Native
                     string refusedText = aim.Unit.CharacterName + ": cannot fly there: " + why + ".";
                     LastOrder = aim.Unit.CharacterName + "|" + aim.Quote.Sequence + "|" + refusedText;
                     FlightInput.ShowMessage(refusedText);
+                    if (aim.RouteRetryAfterRefusal)
+                    {
+                        aim.RouteRetryAfterRefusal = false;
+                        aim.RouteProblem = AimRoute.AgentBusy;
+                    }
+
                     aim.Quote = Quote(FlightApi.OwnedAltitude(aim.Unit) ?? aim.StartHeight);
                     Draw();
                     ReleaseUnlessHeld(input);
@@ -765,6 +788,9 @@ namespace KingmakerFlight.Native
             // The label on screen as this frame began (drawn last frame) is what a click in this frame was made on.
             AimQuote onScreen = aim.Quote;
             bool wasShown = aim.QuoteShown;
+            // The route as drawn when this frame began (drawn last frame): a click in this frame approves that one.
+            List<Vector3> routeOnScreen = aim.DrawnRoute, foundOnScreen = aim.DrawnFoundRoute;
+            Vector3 fromOnScreen = aim.DrawnFrom;
             FollowFlyer(aim);
             aim.Quote = Quote(from);
             Draw();
@@ -778,26 +804,34 @@ namespace KingmakerFlight.Native
                 // painted only after the click; if it differs (the flyer or the pointer moved in this very frame), the
                 // order is the new one and is not carried out on a click that never saw it (Commit).
                 aim.Approval = AimApproval.Of(wasShown ? onScreen : aim.Quote);
+                AimTraceNote(aim, "click on " + AimPlan.Shown(wasShown ? onScreen : aim.Quote).ToString().ToLowerInvariant() + (wasShown ? "" : " (not yet on screen)"));
                 // A risk the player has not seen yet (the route came back within this very frame) approves nothing: the
                 // click needs to be made again on the label that shows it (owner review of candidate 2).
-                if (!wasShown && aim.Quote.Pilot?.CheckDc != null && aim.Approval.HasValue && aim.Approval.Value.ShownRefusal == null)
+                // Sprint 08 independent review: no order at all is approved by a click that never saw it (the aim started, or
+                // its route came back, within this very frame), not only one with a Fly check.
+                if (!wasShown && aim.Approval.HasValue && aim.Approval.Value.ShownRefusal == null)
                 {
                     AimApproval unseen = aim.Approval.Value;
-                    unseen.ShownRefusal = "the order's Fly check was not shown before the click: check it and click again";
+                    unseen.ShownRefusal = aim.Quote.Pilot?.CheckDc != null
+                        ? "the order's Fly check was not shown before the click: check it and click again"
+                        : "the order was not shown before the click: check it and click again";
                     aim.Approval = unseen;
                 }
                 aim.HeightInstructed = false;
                 aim.CtrlReleasedSinceClick = false;
-                if (aim.VerticalOnly || !aim.Quote.Allowed || aim.Route == null)
+                // A click that approves nothing (it was made on a refusal or a neutral cue, or never saw the order) is
+                // decided at once, without asking for the route again.
+                if (aim.VerticalOnly || !aim.Quote.Allowed || aim.Route == null || aim.Approval?.ShownRefusal != null || routeOnScreen == null)
                 {
                     Commit();
                     return;
                 }
 
-                // A plan with a route: the route is found again, and the order is decided once it is back.
-                aim.ShownRoute = new List<Vector3>(aim.Route);
-                aim.ShownFrom = aim.RouteFrom;
-                aim.ShownFoundRoute = aim.FoundRoute == null ? null : new List<Vector3>(aim.FoundRoute);
+                // A plan with a route: the route is found again, and the order is decided once it is back. What is compared
+                // and flown is the route as it was drawn when the click was made, never one found in this frame.
+                aim.ShownRoute = new List<Vector3>(routeOnScreen);
+                aim.ShownFrom = fromOnScreen;
+                aim.ShownFoundRoute = foundOnScreen == null ? null : new List<Vector3>(foundOnScreen);
                 aim.CommitRequested = true;
                 RememberCommands(aim.Unit);
                 aim.CommitDeadline = Time.realtimeSinceStartup + 1.5f;
@@ -847,6 +881,9 @@ namespace KingmakerFlight.Native
         // not one frame later. A Ctrl that is down again after being released since the click is another press: it
         // does not bring the old aim back (fourth owner review of Sprint 06: refused while a new press was down, the old
         // preview took the pointer again and a further click could approve the old destination).
+        /// <summary>Frames between asking again for a route left unknown because the character's agent was busy.</summary>
+        private const int AgentBusyRetryFrames = 10;
+
         private static void ReleaseUnlessHeld(AimInput input)
         {
             if (aim != null && (!input.ModifierHeld || aim.CtrlReleasedSinceClick)) Clear(null);
@@ -874,6 +911,9 @@ namespace KingmakerFlight.Native
                 Mode = FlightInput.CurrentCombatMode(),
             };
             aim.VerticalOnly = (snapped - anchor).To2D().magnitude <= AimPlan.VerticalOnlyRadius;
+            lastShown = null;
+            lastShownReason = null;
+            AimTraceNote(aim, "aim started at " + (snapped - anchor).To2D().magnitude.ToString("0.00") + " m" + (aim.VerticalOnly ? " (straight up or down)" : "") + " from " + height.ToString("0.0") + " m");
             if (aim.VerticalOnly)
             {
                 aim.Ground = anchor;
@@ -893,18 +933,21 @@ namespace KingmakerFlight.Native
             AimState state = aim;
             state.RouteFrom = state.Unit.Position;
             state.Route = null;
-            state.RouteProblem = "finding the route...";
+            state.RouteProblem = AimRoute.Pending;
             UnitMovementAgent agent = state.Unit.View?.AgentASP;
             if (agent == null)
             {
                 state.RouteProblem = "the character has no movement agent";
+                AimTraceNote(state, "route not asked: the character has no movement agent");
                 return;
             }
+
 
             Vector3 destination = state.Ground;
             // Each request carries its own number: the callback may run inside FindPath itself (before it returns), so the
             // path object cannot be the key (runs 20261209T004041Z/004232Z: in turn-based combat the route never arrived).
             int request = ++state.RouteRequest;
+            AimTraceNote(state, "route asked");
             RouteRequests++;
             state.Waiting = true;
             state.PendingCompleteFrame = -1;
@@ -995,11 +1038,15 @@ namespace KingmakerFlight.Native
             // handed back to the pathfinder's pool.
             if (superseded)
             {
-                LastRouteDelivery = "taken over by another search on the character's agent " + (state.RouteAskedAgain + 1) + " times; no route from it";
+                // Not an answer about the destination: the agent was busy with other searches (Sprint 08, measured: a
+                // search taken over five times in a row was shown as a red "no route"). The route is unknown, drawn with
+                // the neutral cue, and asked again while the aim is shaped (Poll).
+                LastRouteDelivery = "taken over by another search on the character's agent " + (state.RouteAskedAgain + 1) + " times; unknown, to be asked again";
                 state.Waiting = false;
                 state.Pending = null;
-                state.RouteProblem = AimRoute.NoRoute;
+                state.RouteProblem = AimRoute.AgentBusy;
                 LastTerminalCheck = "taken over on the agent";
+                AimTraceNote(state, "route #" + state.RouteRequest + " taken over on the agent: unknown");
                 return;
             }
 
@@ -1045,6 +1092,7 @@ namespace KingmakerFlight.Native
             {
                 LastTerminalCheck = complete ? "region differs" : "search not complete";
                 state.RouteProblem = AimRoute.NoRoute;
+                AimTraceNote(state, "route answered #" + state.RouteRequest + ": no route (" + LastTerminalCheck + ")");
                 return;
             }
 
@@ -1081,6 +1129,7 @@ namespace KingmakerFlight.Native
             if (problem != null)
             {
                 state.RouteProblem = problem;
+                AimTraceNote(state, "route answered #" + state.RouteRequest + ": " + problem);
                 return;
             }
 
@@ -1092,6 +1141,7 @@ namespace KingmakerFlight.Native
             state.FoundRoute[0] = path.vectorPath[0];
             state.RouteMetres = Length(state.Route);
             state.RouteProblem = null;
+            AimTraceNote(state, "route answered #" + state.RouteRequest + ": " + state.RouteMetres.ToString("0.00") + " m, " + state.Route.Count + " points");
         }
 
         /// <summary>How the last finished search was judged against the destination's own node (diagnostics).</summary>
@@ -2130,6 +2180,15 @@ namespace KingmakerFlight.Native
 
         private static readonly Color Legal = new Color(0.25f, 1f, 0.35f, 0.95f);
         private static readonly Color Refused = new Color(1f, 0.3f, 0.25f, 0.95f);
+
+        // The quiet cue for an aim nothing has decided yet (its route still being found, or no change asked): neither the
+        // legal green nor the refusal's red, so a routine refresh never flashes either colour (Sprint 08).
+        private static readonly Color Neutral = new Color(0.86f, 0.9f, 0.92f, 0.6f);
+
+        private static Color ColourOf(AimShown shown) => shown == AimShown.Allowed ? Legal : shown == AimShown.Neutral ? Neutral : Refused;
+
+        private static AimShown? lastShown;
+        private static string lastShownReason;
         private static readonly Color Confirmed = new Color(0.55f, 1f, 0.6f, 0.95f);
         private static GameObject previewRoot;
         private static LineRenderer routeLine;
@@ -2295,7 +2354,18 @@ namespace KingmakerFlight.Native
             AimState state = aim;
             if (state == null) return;
             EnsurePreview();
-            Color color = state.Quote.Allowed ? Legal : Refused;
+            AimShown shown = AimPlan.Shown(state.Quote);
+            Color color = ColourOf(shown);
+            if (shown != lastShown || state.Quote.Refusal != lastShownReason)
+            {
+                AimTraceNote(state, "drawn " + shown.ToString().ToLowerInvariant() + (state.Quote.Refusal == null ? "" : ": " + state.Quote.Refusal));
+                lastShown = shown;
+                lastShownReason = state.Quote.Refusal;
+            }
+
+            state.DrawnRoute = state.Route == null || !state.Quote.Allowed ? null : new List<Vector3>(state.Route);
+            state.DrawnFoundRoute = state.FoundRoute == null ? null : new List<Vector3>(state.FoundRoute);
+            state.DrawnFrom = state.RouteFrom;
             AimPresentation show = AimPreview.For(state.Mode);
             // The route line only where the presentation asks for it (turn-based combat). Out of combat the route is still
             // found, compared and flown (state.Route); it is just not drawn.
@@ -2397,6 +2467,33 @@ namespace KingmakerFlight.Native
 
         public static bool PreviewDrawnRefused => PreviewDrawn && previewMarker.Colour == Refused;
 
+        /// <summary>What the preview is drawn as now: "allowed", "neutral" or "refused" (null when it is not drawn).</summary>
+        public static string PreviewDrawnState
+        {
+            get
+            {
+                // From what the line renderers draw now (the endpoint ring's points), not only from the colour asked for.
+                float[] live = PreviewDrawn ? previewMarker.Live() : null;
+                if (live == null || live.Length < 3 || live[2] <= 0f) return null;
+                return previewMarker.Colour == Legal ? "allowed" : previewMarker.Colour == Neutral ? "neutral" : "refused";
+            }
+        }
+
+        // The aim's recent story, one line per event (Sprint 08 diagnostics): the frame, the actor, the target height, the
+        // route request it concerns, and what happened (a search asked or answered, the drawn state and its reason, a click).
+        private static readonly Queue<string> trace = new Queue<string>();
+
+        /// <summary>The aim's recent trace lines, oldest first (at most 200).</summary>
+        public static string[] Trace => trace.ToArray();
+
+        private static void AimTraceNote(AimState state, string what)
+        {
+            string line = "f" + Time.frameCount + " " + (state?.Unit?.CharacterName ?? "-") + " target=" + (state == null ? "-" : state.Target.ToString("0.0"))
+                + " route#" + (state?.RouteRequest ?? 0) + " " + what;
+            trace.Enqueue(line);
+            while (trace.Count > 200) trace.Dequeue();
+        }
+
         /// <summary>Whether any of the preview's or the confirmation's objects exist (none after a reset).</summary>
         public static bool PreviewObjectsExist => previewRoot != null;
 
@@ -2448,7 +2545,7 @@ namespace KingmakerFlight.Native
             Camera camera = Camera.main;
             if (camera == null) return;
             Vector3 screen = camera.WorldToScreenPoint(state.Ground + Vector3.up * (state.Target + 0.4f));
-            labelStyle.normal.textColor = state.Quote.Allowed ? Legal : Refused;
+            labelStyle.normal.textColor = ColourOf(AimPlan.Shown(state.Quote));
             var label = new GUIContent(LabelText(state));
             // Wrapped within a fixed width and the screen (the pilot's breakdown and projection are long).
             labelStyle.wordWrap = false;

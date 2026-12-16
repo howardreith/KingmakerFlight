@@ -2,7 +2,7 @@
 param(
     # s00-make-fixture is the supervised fixture tool: it starts a new vanilla game in the isolated copy and saves it into
     # the run profile (no fixture is needed or loaded); the save is copied to the lab's fixtures only by hand.
-    [ValidateSet('s01a-elevation', 's01a-teardown', 's01a-deadline', 's01a-unload-interrupt', 's00-make-fixture', 's01b-controls', 's02-survey', 's02-reach', 's02-movement', 's02-open-survey', 's02-reach-open', 's02-movement-open', 's02-encounter', 's02-encounter-open', 's03-source-survey', 's03-source-play', 's03-hover', 's03-hover-open', 's03-hover-unload', 's04-ui-panel-open', 's04-gamepad-probe', 's04-gamepad-open', 's05-source-diagnose', 's05-source-stack', 's05-toolbar-open', 's05-aim-open', 's05-transition-open', 's06-pose-bodies-open', 's06-takeoff-open', 's06-aim-marker-open', 's06-exact-budget-open', 's06-aim-handover-open', 's06-panel-hidden-open', 's06-key-cost-open', 'r01-ceiling-survey', 'r01-ceiling-points', 's07-rules-open', 's07-travel-open', 's07-checks-open', 's07-review-open', 's07-pad-open', 's07-budget-open', 's07-budget-off-open', 's07-pilot-open')][string] $Scenario = 's01a-elevation',
+    [ValidateSet('s01a-elevation', 's01a-teardown', 's01a-deadline', 's01a-unload-interrupt', 's00-make-fixture', 's01b-controls', 's02-survey', 's02-reach', 's02-movement', 's02-open-survey', 's02-reach-open', 's02-movement-open', 's02-encounter', 's02-encounter-open', 's03-source-survey', 's03-source-play', 's03-hover', 's03-hover-open', 's03-hover-unload', 's04-ui-panel-open', 's04-gamepad-probe', 's04-gamepad-open', 's05-source-diagnose', 's05-source-stack', 's05-toolbar-open', 's05-aim-open', 's05-transition-open', 's06-pose-bodies-open', 's06-takeoff-open', 's06-aim-marker-open', 's06-exact-budget-open', 's06-aim-handover-open', 's06-panel-hidden-open', 's06-key-cost-open', 'r01-ceiling-survey', 'r01-ceiling-points', 's07-rules-open', 's07-travel-open', 's07-checks-open', 's07-review-open', 's07-pad-open', 's07-budget-open', 's07-budget-off-open', 's07-pilot-open', 's08-aim-steady-open')][string] $Scenario = 's01a-elevation',
     [string] $Fixture = 'FLIGHT_FIXTURE_NO_MODS_SEED.master.zks',
     [int] $TimeoutMinutes = 25,
     [ValidateSet('Release', 'Debug')][string] $Configuration = 'Release',
@@ -37,6 +37,7 @@ if ($RecoverOnly) {
 }
 
 [void] (Get-ScenarioDeadline (Get-Date).ToUniversalTime() $TimeoutMinutes)  # refuses an unusable timeout before anything
+Assert-FixtureName $Fixture  # a file name in the lab's fixtures folder, never a path
 # The fixture tool makes the mod-free fixture: no third-party mod may be loaded for it.
 if ($Scenario -eq 's00-make-fixture' -and $WithMods.Count -gt 0) { throw 'The fixture tool runs without third-party mods; -WithMods is refused for s00-make-fixture.' }
 $runId = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ') + '-' + $Scenario
@@ -58,8 +59,8 @@ try {
         $dll = Join-Path $root "artifacts\bin\$Configuration\KingmakerFlight\KingmakerFlight.dll"
         $harnessDll = Join-Path $root "artifacts\bin\$Configuration\RuntimeHarness\KingmakerFlightHarness.dll"
         $makingFixture = $Scenario -eq 's00-make-fixture'
-        $fixturePath = Join-Path $lab.Fixtures $Fixture
-        if (-not $makingFixture) { Assert-FileExists $fixturePath 'Fixture master' }
+        # The master is a file of the lab's own fixtures folder, physically (refused otherwise, before it is read).
+        $fixturePath = if ($makingFixture) { $null } else { Resolve-FixtureMaster $lab $Fixture }
         $evidence = Join-Path $lab.Evidence $runId
         $profile = Join-Path $lab.Profiles $runId
         $backup = Join-Path $lab.Backups $runId
@@ -156,7 +157,7 @@ try {
                 if (Test-Path -LiteralPath $resultFile) { $result = Get-Content -LiteralPath $resultFile -Raw | ConvertFrom-Json }
             }
             catch { Write-Warning "The runtime result could not be read: $($_.Exception.Message)" }
-            $verdict = Get-RunVerdict $Scenario $result ([pscustomobject]$exit) ([pscustomobject]$restoration) $build.dll_sha256 @{ TestData = $lab.TestData; Evidence = $evidence; Profile = [string] $journal.profile }
+            $verdict = Get-RunVerdict $Scenario $result ([pscustomobject]$exit) ([pscustomobject]$restoration) $build.dll_sha256 @{ TestData = $lab.TestData; Evidence = $evidence; Profile = [string] $journal.profile } -StagedMods @($summary.third_party_mods)
             $summary.exit = $exit
             $summary.restoration = $restoration
             # Durable record before release: never a final pass. The final verdict is published only after this

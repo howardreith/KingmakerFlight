@@ -96,13 +96,19 @@ namespace KingmakerFlight.RuntimeHarness
             Check("product loaded and enabled", product.Active, null);
             result["product"]["carrierHook"] = new JObject { ["ready"] = product.CarrierHookReady, ["status"] = product.CarrierHookStatus };
             Check("product carrier write hook ready: setter prefix and store gate installed with inlining disabled", product.CarrierHookReady, result["product"]["carrierHook"]);
-            // The Sprint 01-02 scenarios fly a wingless test character through the player controls: they use the product's
-            // developer override. The scenarios from Sprint 03 on leave it off, so a takeoff needs an active flight source.
-            // Every pre-Sprint-03 scenario uses the override (its wingless flyer takes off through the controls or the public
-            // TryTakeOff, which now applies the same source rule); teardown restores it.
+            // The mods the loader actually loaded, against the launcher's staging receipt, in every scenario: the
+            // launcher's verdict requires exactly Flight, its harness and the staged mods, each staged mod active at the
+            // staged version with the staged assembly, so a mod that was only copied earns no compatibility credit.
+            var modStack = new JObject();
+            ExpectedGraph(modStack);
+            result["modStack"] = modStack;
+            // Only the legacy scenarios whose wingless test flyer takes off use the product's developer override
+            // (SourceRules.UsesUnsourcedFlight: the Sprint 01 cases and the Sprint 02 reach, movement and encounter cases).
+            // Every other scenario leaves it off, so a takeoff needs an active flight source, as for a player (owner amendment
+            // of 2026-12-14, F3; review R6-F2 on PR #23: the fixture tool and the surveys need no flight). Teardown restores
+            // the previous setting.
             originalAllowUnsourced = product.AllowUnsourcedFlight;
-            product.AllowUnsourcedFlight = !request.Scenario.StartsWith("s03-", StringComparison.Ordinal) && !request.Scenario.StartsWith("s04-", StringComparison.Ordinal)
-                && !request.Scenario.StartsWith("s05-", StringComparison.Ordinal) && !request.Scenario.StartsWith("s06-", StringComparison.Ordinal);
+            product.AllowUnsourcedFlight = SourceRules.UsesUnsourcedFlight(request.Scenario);
             result["product"]["allowUnsourcedFlight"] = product.AllowUnsourcedFlight;
             if (request.Scenario == "s00-make-fixture")
             {
@@ -244,43 +250,43 @@ namespace KingmakerFlight.RuntimeHarness
 
             if (scenario == "s07-rules")
             {
-                yield return Rules(flyer, ally);
+                yield return WithSourceWatch(Rules(flyer, ally), flyer, ally);
                 yield break;
             }
 
             if (scenario == "s07-travel")
             {
-                yield return Travel(flyer, ally);
+                yield return WithSourceWatch(Travel(flyer, ally), flyer, ally);
                 yield break;
             }
 
             if (scenario == "s07-checks")
             {
-                yield return Checks(flyer, ally);
+                yield return WithSourceWatch(Checks(flyer, ally), flyer, ally);
                 yield break;
             }
 
             if (scenario == "s07-pilot")
             {
-                yield return Pilot(flyer, ally);
+                yield return WithSourceWatch(Pilot(flyer, ally), flyer, ally);
                 yield break;
             }
 
             if (scenario == "s07-review")
             {
-                yield return Review(flyer, ally);
+                yield return WithSourceWatch(Review(flyer, ally), flyer, ally);
                 yield break;
             }
 
             if (scenario == "s07-pad")
             {
-                yield return PadPilot(flyer, ally);
+                yield return WithSourceWatch(PadPilot(flyer, ally), flyer, ally);
                 yield break;
             }
 
             if (scenario == "s07-budget" || scenario == "s07-budget-off")
             {
-                yield return Budget(flyer, ally, scenario == "s07-budget");
+                yield return WithSourceWatch(Budget(flyer, ally, scenario == "s07-budget"), flyer, ally);
                 yield break;
             }
 
@@ -299,6 +305,12 @@ namespace KingmakerFlight.RuntimeHarness
             if (scenario == "s06-aim-handover")
             {
                 yield return AimHandover(flyer, ally);
+                yield break;
+            }
+
+            if (scenario == "s08-aim-steady")
+            {
+                yield return WithSourceWatch(AimSteady(flyer, ally), flyer, ally);
                 yield break;
             }
 

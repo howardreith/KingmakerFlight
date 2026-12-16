@@ -488,6 +488,12 @@ namespace KingmakerFlight.Native
 
         public static bool AimDrawnRefused => FlightAim.PreviewDrawnRefused;
 
+        /// <summary>What the aim's preview is drawn as now: "allowed", "neutral" or "refused" (null when not drawn; Sprint 08).</summary>
+        public static string AimDrawnState => FlightAim.PreviewDrawnState;
+
+        /// <summary>The aim's recent trace lines (frame, actor, target, route request, event), oldest first.</summary>
+        public static string[] AimTrace => FlightAim.Trace;
+
         /// <summary>The committed order's confirmation marker: its aerial endpoint and footprint while shown (else null), how many were shown, and why the last was removed.</summary>
         public static float[] AimOrderMarker => Triple(FlightAim.OrderMarkerEndpoint);
 

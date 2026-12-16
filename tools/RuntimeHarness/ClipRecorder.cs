@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
+using Kingmaker.UI.Tooltip;
 using UnityEngine;
 
 namespace KingmakerFlight.RuntimeHarness
@@ -28,6 +30,34 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         public int FrameCount => frames.Count;
+
+        /// <summary>
+        /// Closes the tooltips the desktop's own pointer has opened by resting over the game's interface, so that none covers
+        /// a filmed stage: each open trigger's own hide is called (what the game does when the pointer leaves the element);
+        /// the pointer itself is not touched. Returns how many were open. A closed tooltip opens again only once the
+        /// pointer has left its element and come back.
+        /// </summary>
+        public static int CloseHoverTooltips()
+        {
+            int closed = 0;
+            FieldInfo active = typeof(TooltipTrigger).GetField("IsActive", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (active == null) return 0;
+            foreach (TooltipTrigger trigger in UnityEngine.Object.FindObjectsOfType<TooltipTrigger>())
+            {
+                try
+                {
+                    if (!(bool)active.GetValue(trigger)) continue;
+                    trigger.ShowTooltipManual(false);
+                    closed++;
+                }
+                catch (Exception)
+                {
+                    // A tooltip left open only covers part of the picture; the stage itself goes on.
+                }
+            }
+
+            return closed;
+        }
 
         public string Failure { get; private set; }
 

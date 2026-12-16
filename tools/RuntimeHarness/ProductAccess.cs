@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Facts;
@@ -101,6 +102,31 @@ namespace KingmakerFlight.RuntimeHarness
         public string ActiveFlightSourceObservation(UnitEntityData unit) => (string)Call("ActiveFlightSourceObservation", unit);
 
         public string SourcedFlightOf(UnitEntityData unit) => (string)Call("SourcedFlightOf", unit);
+
+        /// <summary>
+        /// The source buff the unit's flight is bound to: its bound token resolved through the product's source registry
+        /// (read through reflection; test instrumentation), or null when the flight holds no token or it no longer resolves.
+        /// </summary>
+        public object BoundSourceBuff(UnitEntityData unit)
+        {
+            string token = SourcedFlightOf(unit);
+            return token == null ? null : SourceRegistry("BuffFor", token);
+        }
+
+        /// <summary>The source buff the product's registry finds active on the unit (the buff itself, for identity), or null.</summary>
+        public object ActiveSourceBuff(UnitEntityData unit) => unit == null ? null : SourceRegistry("ActiveSource", unit);
+
+        /// <summary>Every active, unsuppressed, verified recognized source buff on the unit, as the product's registry finds them (identity).</summary>
+        public IEnumerable<object> ActiveSourceBuffs(UnitEntityData unit) =>
+            unit == null ? Enumerable.Empty<object>() : ((System.Collections.IEnumerable)SourceRegistry("ActiveSources", unit)).Cast<object>();
+
+        private object SourceRegistry(string method, object argument)
+        {
+            Type registry = api.Assembly.GetType("KingmakerFlight.Native.FlightSourceRegistry");
+            MethodInfo found = registry?.GetMethod(method, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            if (found == null) throw new InvalidOperationException("FlightSourceRegistry." + method + " not found");
+            return found.Invoke(null, new[] { argument });
+        }
 
         // --- Sprint 07: maneuverability readings, profiles and the turn lifecycle ---
         public string[] ActiveSourceNames(UnitEntityData unit) => (string[])Call("ActiveSourceNames", unit);
@@ -458,6 +484,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string AimRouteState => (string)api.GetProperty("AimRouteState").GetValue(null, null);
 
+        /// <summary>Route searches the aim has asked of the game since load (FlightAim.RouteRequests).</summary>
+        public int AimRouteRequests => (int)api.GetProperty("AimRouteRequests").GetValue(null, null);
+
         public string AimLastMoveState => (string)api.GetProperty("AimLastMoveState").GetValue(null, null);
 
         public bool AimPreviewDrawn => (bool)api.GetProperty("AimPreviewDrawn").GetValue(null, null);
@@ -470,6 +499,58 @@ namespace KingmakerFlight.RuntimeHarness
         public float[] AimEndpoint => (float[])api.GetProperty("AimEndpoint").GetValue(null, null);
 
         public bool AimDrawnRefused => (bool)api.GetProperty("AimDrawnRefused").GetValue(null, null);
+
+        /// <summary>What the preview is drawn as now ("allowed", "neutral" or "refused"), or null when the product does not say (before S08).</summary>
+        public string AimDrawnState => (string)api.GetProperty("AimDrawnState")?.GetValue(null, null);
+
+        /// <summary>
+        /// The preview's endpoint ring as its own LineRenderer shows it now, read through reflection (test instrumentation;
+        /// the product is not changed): present, active (enabled and in the hierarchy), its point count and its painted
+        /// start colour. Null when the preview marker or its ring cannot be found.
+        /// </summary>
+        public RingReading AimPreviewRing
+        {
+            get
+            {
+                try
+                {
+                    object marker = api.Assembly.GetType("KingmakerFlight.Native.FlightAim")?.GetField("previewMarker", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
+                    if (marker == null) return new RingReading();
+                    var ring = marker.GetType().GetField("ring", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(marker) as UnityEngine.LineRenderer;
+                    if (ring == null) return null;
+                    UnityEngine.Color c = ring.startColor;
+                    return new RingReading { Present = true, Active = ring.enabled && ring.gameObject.activeInHierarchy, Points = ring.positionCount, R = c.r, G = c.g, B = c.b };
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>The endpoint ring's renderer as read at one moment.</summary>
+        public sealed class RingReading
+        {
+            public bool Present, Active;
+            public int Points;
+            public float R, G, B;
+        }
+
+        /// <summary>Whether the product reports its drawn state at all (from S08): without it, the refusal colour is all there is.</summary>
+        public bool ReportsAimDrawnState => api.GetProperty("AimDrawnState") != null;
+
+        /// <summary>How often the product asks again for a route search another search displaced (AimRoute.MaxAskAgain; 4 when not found).</summary>
+        public int AimRouteRetryLimit
+        {
+            get
+            {
+                object value = api.Assembly.GetType("KingmakerFlight.Core.AimRoute")?.GetField("MaxAskAgain", BindingFlags.Public | BindingFlags.Static)?.GetRawConstantValue();
+                return value is int limit ? limit : 4;
+            }
+        }
+
+        /// <summary>The aim's recent trace lines (frame, actor, target, route request, response, reason, drawn state), or null before S08.</summary>
+        public string[] AimTrace => (string[])api.GetProperty("AimTrace")?.GetValue(null, null);
 
         /// <summary>The committed order's confirmation marker (its aerial endpoint while shown), how many were shown, why the last ended.</summary>
         public float[] AimOrderMarker => (float[])api.GetProperty("AimOrderMarker").GetValue(null, null);
