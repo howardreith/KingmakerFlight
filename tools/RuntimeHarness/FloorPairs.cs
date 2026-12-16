@@ -113,6 +113,14 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (id == "TR2")
+            {
+                // The earlier diagonal ended against scenery. Use a clear
+                // heading into the central aisle for the independent move.
+                Vector3 aisle = start + Vector3.left * 2f;
+                if ((Node(aisle) - aisle).To2D().magnitude <= 0.05f) target = aisle;
+            }
+
             if (!guarded)
             {
                 // Each release precedes the next reset. Only the final
@@ -121,9 +129,22 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return FloorLeg(a, id + "-travel", start, target.Value, high);
                 yield return FloorLeg(a, id + "-induced", start, start, high, induced: true);
             }
-            // Keep the original high leg. Also qualify a low strip from
-            // the very same point where the swept sphere can follow the floor.
-            Vector3 lowEnd = id == "VT6" ? LowRoute(start) ?? target.Value : target.Value;
+            // Keep the original high leg. Seek a second strip under the
+            // same overhead surface, away from the takeoff ridge.
+            Vector3 lowEnd = target.Value;
+            if (id == "VT6")
+            {
+                for (int i = 0; i <= 6; i++)
+                {
+                    Vector3 q = Vector3.Lerp(start, target.Value, i * 0.1f);
+                    if (!LowHit(q, out RaycastHit low)) continue;
+                    Vector3? end = LowRoute(low.point);
+                    if (!end.HasValue) continue;
+                    start = low.point;
+                    lowEnd = end.Value;
+                    break;
+                }
+            }
             yield return FloorLeg(a, id + "-low", start, lowEnd, 0.5f, walkAway: true);
         }
 
@@ -312,6 +333,8 @@ namespace KingmakerFlight.RuntimeHarness
             if (walkAway && completed && (bool)data["released"])
             {
                 PlacementProbe.Phase = "walkAway";
+                start = Vector3.Lerp(start, target, 0.5f);
+                data["walkBackTarget"] = NativeProbe.V(start);
                 a.Orientation = Quaternion.LookRotation(start - target).eulerAngles.y;
                 a.Commands.Run(new UnitMoveTo(start, 0f) { ForcedPath = new ForcedPath(new List<Vector3> { a.Position, start }) });
                 yield return Seconds(2f);
