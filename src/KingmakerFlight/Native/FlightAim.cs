@@ -323,7 +323,9 @@ namespace KingmakerFlight.Native
             if (!walked || !moving || !unit.HasMotionThisTick || unit.LastMoveTime != Game.Instance.TimeController.GameTime) return;
             int piece = pending.Segmented ? pending.SegmentIndex : pending.Travel.PointCount - 1;
             Vector3 from = unit.PreviousPosition, at = unit.Position;
-            pending.Travel.ObserveNativeStep(piece, from.x, from.z, at.x, at.z, StepAllowanceMetres(pending, true));
+            bool stoppedAtLeg = pending.Segmented && unit.View?.MovementAgent?.IsReallyMoving == false;
+            pending.Travel.ObserveInterruptedStep(piece, from.x, from.z, at.x, at.z, stoppedAtLeg,
+                StepAllowanceMetres(pending, true), StepAllowanceMetres(pending));
         }
 
         // The game code that asked (diagnostics; computed only when an order of Flight's is ended by it).

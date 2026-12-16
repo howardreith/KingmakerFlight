@@ -156,6 +156,21 @@ namespace KingmakerFlight.Core
         /// <summary>On this approved slope the height over the normal arrival radius exceeds the final correction limit.</summary>
         public bool NeedsMovementTick => Math.Abs(TargetAltitude - StartAltitude) * ArrivalRadiusMetres > MaxFinalCorrectionMetres * HorizontalMetres;
 
+        /// <summary>
+        /// Stop between movement and the next poll. A completed interior leg can include the game's
+        /// waypoint correction. Only at that exact approved point, with the agent stopped, apply the
+        /// same last-step bound as a normally completed leg. The engine step must still start at our
+        /// anchor. Never complete the piece, move the anchor across a gap or write altitude here.
+        /// </summary>
+        public bool ObserveInterruptedStep(int piece, float fromX, float fromZ, float toX, float toZ,
+            bool stopped, float stepAllowance, float lastStepAllowance)
+        {
+            if (piece <= 0 || piece >= points.Length) return false;
+            float dx = points[piece].X - toX, dz = points[piece].Z - toZ;
+            bool atCorner = stopped && piece < points.Length - 1 && dx * dx + dz * dz <= 0.000001f;
+            return ObserveNativeStep(piece, fromX, fromZ, toX, toZ, atCorner ? lastStepAllowance : stepAllowance);
+        }
+
         /// <summary>Credit one native movement tick only when the engine started at the current progress anchor.</summary>
         public bool ObserveNativeStep(int piece, float fromX, float fromZ, float toX, float toZ, float allowance)
         {

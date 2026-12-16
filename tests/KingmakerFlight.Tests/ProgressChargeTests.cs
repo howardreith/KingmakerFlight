@@ -160,11 +160,34 @@ namespace KingmakerFlight.Tests
             charge.Charged(0.9535f);
             charge.ObserveWalk(2.6584f, 1f);
             Near(0f, charge.DueAtEnd(route), 0.0001f, "the stale sample hides part of the earned cost");
-            Assert.True(route.ObserveNativeStep(1, 2.49348f, 0f, 2.6538f, 0f, 0.17f), "the engine step started at the movement anchor");
+            Assert.True(route.ObserveInterruptedStep(1, 2.49348f, 0f, 2.6538f, 0f, false, 0.17f, 0.31f), "the engine step started at the movement anchor");
             Near(0.99651f, route.WrittenChangeFraction * 2f, 0.0001f, "no climb after Stop");
             charge.Charged(charge.DueAtEnd(route));
             Near(3.65031f, charge.WalkedMetres + charge.ChargedMetres, 0.0001f, "walk plus delivered ascent");
             Near(0f, charge.DueAtEnd(route), 0.0001f, "one charge");
+        }
+
+        public static void StopExactlyAtAnInteriorWaypointUsesTheCompletedLegGuard()
+        {
+            // 041625Z, shortened to one approach and one departing leg.
+            var path = new[] { new RoutePoint(0, 0, 0), new RoutePoint(2.6537962f, 0, 0), new RoutePoint(2.6537962f, 0, 2.350618f) };
+            var t = new Trajectory(path, 0.5f, 2.5f);
+            t.Observe(1, 0f, 0f, true);
+            t.Observe(1, 2.5220516f, 0f, true);
+            t.RecordWrittenAltitude(1.507931f);
+            var cost = new ProgressCharge(7.004414f, 5.004414f, 1f);
+            cost.ObserveWalk(2.6489f, 1f);
+            cost.Charged(0.9935f);
+            bool Step(float from, float to, bool stopped, float lastBound = 0.24f) =>
+                t.ObserveInterruptedStep(1, from, 0f, to, 0f, stopped, 0.122386f, lastBound);
+            Assert.True(!Step(2.5220516f, 2.6537962f, false), "still moving uses one tick");
+            Assert.True(!Step(2.5220516f, 2.651f, true), "merely near the corner is insufficient");
+            Assert.True(!Step(2.51f, 2.6537962f, true), "a displaced anchor is refused");
+            Assert.True(!Step(2.5220516f, 2.6537962f, true, 0.13f), "a step beyond the leg-end bound is refused");
+            Assert.True(Step(2.5220516f, 2.6537962f, true), "an actual last step to the exact waypoint");
+            Assert.True(!Step(2.5220516f, 2.6537962f, true), "never twice");
+            cost.Charged(cost.DueAtEnd(t));
+            Near(3.661727f, cost.WalkedMetres + cost.ChargedMetres, 0.0001f, "verified travel and only the written ascent");
         }
 
         // Exercise the same two stored observations and final debit used by the native order.
