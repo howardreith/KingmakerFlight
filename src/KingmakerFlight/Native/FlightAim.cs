@@ -506,6 +506,9 @@ namespace KingmakerFlight.Native
             public DestinationPlan Destination;
             public long DestinationGeneration;
             public Vector3 DestinationPoint;
+            // Ground follows the flyer for a vertical hover. Keep the actual
+            // floor hit so a moving flyer can leave that column again.
+            public Vector3 SnappedPoint;
             public UnitEntityData Unit;
             public Vector3 Ground;
 
@@ -984,6 +987,7 @@ namespace KingmakerFlight.Native
                 Ground = endpoint,
                 GroundNode = ownColumn ? null : nearest.node,
                 DestinationPoint = ground,
+                SnappedPoint = snapped,
                 Destination = destination,
                 DestinationGeneration = destination == null ? 0 : ++nextDestinationGeneration,
                 StartHeight = height,

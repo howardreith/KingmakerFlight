@@ -194,11 +194,19 @@ namespace KingmakerFlight.Native
             // Only the passive hover has the 2 cm tolerance. Further edits
             // stay pinned until a deliberate retarget.
             bool resolve = aim == null || startHere || (track && point.HasValue
-                && (firstWheel || (aim.DestinationPoint - point.Value).To2D().magnitude > 0.02f));
+                && (firstWheel || (aim.DestinationPoint - point.Value).To2D().magnitude > 0.02f
+                    || plan.NeedsColumnRefresh(aim.VerticalOnly, (aim.SnappedPoint - flyer.Position).To2D().magnitude)));
             if (resolve)
             {
                 if (!point.HasValue) return false;
                 Start(flyer, point.Value, input.Pointer.y, plan, startHere, firstWheel && !startHere);
+            }
+            else if (!plan.Explicit && aim.VerticalOnly)
+            {
+                // Still inside the same column. Follow the flyer without a
+                // search or a new generation. Explicit pins stay where aimed.
+                aim.Ground = flyer.Position - Vector3.up * height;
+                aim.RouteFrom = flyer.Position;
             }
             if (aim == null) return false;
             bool enter = input.EnterDown && plan.AcceptsEnter(aim.QuoteShown && aim.Quote.Allowed, edit || resolve);

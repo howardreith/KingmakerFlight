@@ -10,6 +10,10 @@ namespace KingmakerFlight.Core
         public static bool InOwnColumn(float distanceToSnappedPoint) =>
             distanceToSnappedPoint <= AimPlan.VerticalOnlyRadius;
 
+        /// <summary>Only passive mouse hover follows a change of column under a stationary pointer.</summary>
+        public bool NeedsColumnRefresh(bool vertical, float distanceToSnappedPoint) =>
+            !Explicit && vertical != InOwnColumn(distanceToSnappedPoint);
+
         public static bool Available(bool aimReady, bool bindingsReady) => aimReady && bindingsReady;
         private bool sampled;
         private float pointerX, pointerY;
