@@ -295,10 +295,30 @@ namespace KingmakerFlight.Native
             foreach (PendingLeg pending in legs.Values)
             {
                 if (pending.Cancelled != null || !IsOwnList(pending.Unit, commands)) continue;
+                if (pending.Charge != null && (pending.GlideHeld || pending.Travel?.ControlsHeight == false))
+                    ObserveHeldInterrupt(pending);
                 pending.Cancelled = what;
                 OrdersSuperseded++;
                 LastSuperseded = what + "|" + (command?.GetType().Name ?? "interrupt") + " from " + Caller();
             }
+        }
+
+        // Stop can precede the next Flight poll. Close the held order's walk account before the
+        // interrupt, while its own move, turn and latest engine step can still be identified.
+        private static void ObserveHeldInterrupt(PendingLeg pending)
+        {
+            UnitEntityData unit = pending.Unit;
+            if (unit == null || unit.Destroyed || pending.Move == null || !ReferenceEquals(CurrentTurn(), pending.Turn)
+                || !FlightInput.InOrdinaryPlay() || GamePaused() || pending.BlockedAt.HasValue || !CanMove(pending)
+                || !FlightApi.IsHeldAirborne(unit) || FlightApi.FlightSerialOf(unit) != pending.FlightSerial) return;
+
+            bool moving = unit.View?.MovementAgent?.IsReallyMoving == true || pending.Move.IsRunning || pending.WasAgentMoving;
+            bool walked = ObserveGlideWalk(pending, moving);
+            pending.HeldWalkClosed = true;
+            if (!walked || !moving || !unit.HasMotionThisTick || unit.LastMoveTime != Game.Instance.TimeController.GameTime) return;
+            int piece = pending.Segmented ? pending.SegmentIndex : pending.Travel.PointCount - 1;
+            Vector3 from = unit.PreviousPosition, at = unit.Position;
+            pending.Travel.ObserveNativeStep(piece, from.x, from.z, at.x, at.z, StepAllowanceMetres(pending, true));
         }
 
         // The game code that asked (diagnostics; computed only when an order of Flight's is ended by it).
@@ -1254,12 +1274,12 @@ namespace KingmakerFlight.Native
         // Above zero while the aim itself issues a height change (its own legs are not a newer instruction).
         private static int ownHeightCommands;
 
-        private static ControlResult OwnExecuteTo(UnitEntityData unit, float? target, float? plannedFrom, OrderReservation reservation = null)
+        private static ControlResult OwnExecuteTo(UnitEntityData unit, float? target, float? plannedFrom)
         {
             ownHeightCommands++;
             // The order's own legs: its one Fly check was rolled at the click (or it needed none), never again here.
             FlightPilot.SettledDepth++;
-            try { return FlightApi.ExecuteTo(unit, target, plannedFrom, reservation); }
+            try { return FlightApi.ExecuteTo(unit, target, plannedFrom); }
             finally
             {
                 FlightPilot.SettledDepth--;
@@ -1308,14 +1328,14 @@ namespace KingmakerFlight.Native
             if (legs.TryGetValue(unit.UniqueId, out PendingLeg pending) && !pending.HeightInstructed)
             {
                 pending.HeightInstructed = true;
-                bool changeToCome = pending.Sequence == "MoveThenClimb" || pending.Sequence == "MoveThenDescend" || pending.Glide != null;
+                bool changeToCome = pending.Glide != null;
                 if (changeToCome) HeightSupersessions++;
                 // A combined order's height stops following the flight where it is: the newer command is the instruction
                 // about height, and the move goes on as level travel (Sprint 08).
                 if (pending.Glide != null)
                 {
                     GlidesSuperseded++;
-                    pending.Glide = null;
+                    pending.Travel.EndHeightControl();
                 }
             }
 
@@ -1396,12 +1416,34 @@ namespace KingmakerFlight.Native
             public UnitMoveTo Move;
 
             /// <summary>A combined order's height along its route (Sprint 08), or null: none, or a newer height command ended it.</summary>
-            public Trajectory Glide;
+            public Trajectory Glide => Travel?.ControlsHeight == true ? Travel : null;
+
+            public Trajectory Travel;
+            public Trajectory TrackedTravel => Charge != null ? Travel : Glide;
+
+            /// <summary>A combined order's extra charged as it is earned in turn-based combat (Sprint 08), or null.</summary>
+            public ProgressCharge Charge;
+
+            /// <summary>The order's turn's movement time when last read (the walk's own ticks are its increases).</summary>
+            public float? GlideTimeMoved;
+
+            /// <summary>The turn's movement left (seconds) and the speed when the order was approved: what the turn was actually charged.</summary>
+            public float GlideRemainingAtApproval, GlideSpeedAtApproval;
+
+            /// <summary>The turn's movement left at the last walk observation (seconds), and Flight's own charges since (metres).</summary>
+            public float? GlideRemainingLast;
+            public float GlideOwnSpentSince;
+
+            /// <summary>The order arrived and its final charge was made (nothing more is owed at its end).</summary>
+            public bool GlideArrived;
+
+            public bool GlideSettled;
+            public bool HeldWalkClosed;
 
             /// <summary>
             /// The height is held where it is while a press on the Wings action lasts: progress is still recorded, but no
-            /// height is written on any path (each frame, a piece's end, the arrival); the release continues from the height
-            /// held (<see cref="Trajectory.Rebase"/>).
+            /// height is written or charged on any path (each frame, a piece's end, the arrival); the release continues from
+            /// the height held (<see cref="Trajectory.Rebase"/>).
             /// </summary>
             public bool GlideHeld;
 
@@ -1433,22 +1475,13 @@ namespace KingmakerFlight.Native
             public int SegmentIndex = 1;
             public CombatMode Mode;
             public int ModeWaits;
-            public string Sequence = "MoveThenDescend";
+            public string Sequence = "MoveOnly";
 
             /// <summary>Why the order is no longer the player's current instruction ("stopped", "replaced by a newer order"), or null.</summary>
             public string Cancelled;
 
-            /// <summary>The owned height the later leg was approved at: the height change on arrival starts from it or is not made.</summary>
-            public float? HeightAtOrder;
-
-            /// <summary>A height command was given to the character since the order (the change on arrival is then not made).</summary>
+            /// <summary>A height command was given to the character since the order (its height following then ends).</summary>
             public bool HeightInstructed;
-
-            /// <summary>
-            /// The movement the whole order was approved for (turn-based combat, the flyer's own turn; null otherwise): the
-            /// height change on arrival is settled against it (OrderReservation).
-            /// </summary>
-            public OrderReservation Reservation;
 
             /// <summary>
             /// The maneuverability pilot's cost the order was approved at (Sprint 07), or null: its bends are charged as
@@ -1458,9 +1491,6 @@ namespace KingmakerFlight.Native
 
             /// <summary>How many of <see cref="Pilot"/>'s bends have been charged.</summary>
             public int BendsCharged;
-
-            /// <summary>The order's turn's movement time when last read (its walk's ticks are the increases).</summary>
-            public float? LastTimeMoved;
 
             /// <summary>How many of <see cref="Pilot"/>'s reached turns have been recorded in the bend history.</summary>
             public int TurnsReached;
@@ -1491,21 +1521,6 @@ namespace KingmakerFlight.Native
         /// <summary>Aimed orders not carried out because their Fly check failed or could not be made, since load.</summary>
         public static int PilotOrdersFailed { get; private set; }
 
-        // One frame of the order's own walk: the increase of the turn's movement time, while it is the order's turn.
-        private static void ObserveWalk(PendingLeg pending)
-        {
-            if (pending.Reservation == null || pending.Unit == null) return;
-            var turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
-            if (turn == null || !ReferenceEquals(turn, pending.Turn) || turn.Unit != pending.Unit) return;
-            float moved = turn.TimeMoved;
-            if (pending.LastTimeMoved.HasValue && moved > pending.LastTimeMoved.Value) pending.Reservation.ObserveWalkTick(moved - pending.LastTimeMoved.Value);
-            pending.LastTimeMoved = moved;
-            LongestWalkTickSeconds = Math.Max(LongestWalkTickSeconds, pending.Reservation.LongestWalkTickSeconds);
-        }
-
-        /// <summary>The longest walk tick any order observed since load (diagnostics for native tests).</summary>
-        public static float LongestWalkTickSeconds { get; private set; }
-
         /// <summary>Turn charges made for bends since load, and the metres charged (diagnostics for native tests).</summary>
         public static int BendCharges { get; private set; }
 
@@ -1530,9 +1545,9 @@ namespace KingmakerFlight.Native
                 if (!(speed > 0f) || left + AimApproval.CostRounding < bend.FeeMetres)
                     return "not enough movement left for the turn (" + FlightPanelText.Feet(bend.FeeMetres) + " needed, " + FlightPanelText.Feet(left) + " left)";
                 budget.Spend(id, bend.FeeMetres / speed);
-                // Flight's own charge, not the walk's: the arrival's settlement does not take it for walk overshoot.
-                // In the approval's units: the seconds spent at today's speed, at the approval's speed.
-                pending.Reservation?.RecordFlightCharge(bend.FeeMetres / speed * (pending.Reservation.SpeedMetresPerSecond > 0f ? pending.Reservation.SpeedMetresPerSecond : speed));
+                pending.GlideOwnSpentSince += bend.FeeMetres;
+                // Flight's own charge, not the walk's: it is no walk tick (TimeMoved does not grow), so a continuous order's
+                // extra is never reduced by it (ProgressCharge).
                 pending.BendsCharged++;
                 BendCharges++;
                 BendChargedMetres += bend.FeeMetres;
@@ -1663,51 +1678,30 @@ namespace KingmakerFlight.Native
                 case AimSequence.Diagonal:
                 {
                     // One continuous flight (Sprint 08): the native move along the approved route, the height following the
-                    // progress along it (Trajectory). Out of combat it costs nothing; in turn-based combat this build keeps
-                    // the move-then-change legs below.
+                    // progress along it (Trajectory). Out of combat it costs nothing. In turn-based combat the game's walk
+                    // charges the route as it is covered and Flight charges the rest of the base cost as it is earned
+                    // (ProgressCharge), on the reading the quote was made from; bends are charged as each is reached.
                     PendingLeg flight = NewLeg(unit, false, route, destination, target);
+                    if (quote.Charged)
+                    {
+                        flight.Charge = new ProgressCharge(quote.CostMetres - (quote.Pilot?.TurnFeeMetres ?? 0f), quote.RouteMetres, quotedSpeed);
+                        flight.GlideTimeMoved = (Game.Instance?.TurnBasedCombatController?.CurrentTurn)?.TimeMoved;
+                        flight.GlideRemainingLast = (Game.Instance?.TurnBasedCombatController?.CurrentTurn)?.GetRemainingTime();
+                        flight.GlideRemainingAtApproval = quotedRemainingSeconds;
+                        flight.GlideSpeedAtApproval = quotedSpeed;
+                    }
+
                     flight.Pilot = quote.Pilot;
                     flight.WatchFrom = unit.Position;
                     flight.WatchUntil = Time.realtimeSinceStartup + 0.3f;
                     flight.Sequence = "Diagonal";
                     flight.Segmented = route != null && route.Count >= 2;
-                    flight.Glide = new Trajectory(Points(route ?? new List<Vector3> { unit.Position, destination }), from.Value, target);
+                    flight.Travel = new Trajectory(Points(route ?? new List<Vector3> { unit.Position, destination }), from.Value, target);
                     flight.Glide.Observe(1, unit.Position.x, unit.Position.z, false);
                     LastCommittedRoute = route?.ToArray();
                     legs[unit.UniqueId] = flight;
                     flight.Move = IssueMove(flight);
                     outcome = (target > from.Value ? "climbing" : "descending") + " to " + target.ToString("0.0") + " m on the way.";
-                    break;
-                }
-
-                case AimSequence.MoveThenDescend:
-                case AimSequence.MoveThenClimb:
-                {
-                    // The move first (in turn-based combat a move ordered after a climb did not start: runs 20261209T013856Z,
-                    // 014432Z), then the height change on arrival.
-                    PendingLeg then = NewLeg(unit, false, route, destination, target);
-                    // Approved once, here, before either leg, on the reading the quote itself was made from (this call's).
-                    // Under the pilot the walk's charge includes the turn charges (spent as each bend is reached), and the
-                    // height change on arrival costs the pilot's climb (twice the rise) or descent.
-                    if (quote.Charged && from.HasValue)
-                        then.Reservation = quote.Pilot == null
-                            ? new OrderReservation(quote.RouteMetres, quote.VerticalMetres, quotedSpeed, quotedRemainingSeconds, route == null ? 1 : route.Count - 1)
-                            : new OrderReservation(quote.RouteMetres, quote.Pilot.AscentMetres + quote.Pilot.DescentMetres, quotedSpeed, quotedRemainingSeconds, route == null ? 1 : route.Count - 1);
-                    // The engine's movement time now: the walk's own time is its growth until the arrival.
-                    if (then.Reservation != null) then.Reservation.TimeMovedAtApproval = (Game.Instance?.TurnBasedCombatController?.CurrentTurn)?.TimeMoved;
-                    then.Pilot = quote.Pilot;
-                    // A turn at the start (or an earlier bend settled) is charged once the flyer actually starts moving
-                    // (TickLeg), never for a move that does not begin (follow-up review).
-
-                    then.WatchFrom = unit.Position;
-                    then.WatchUntil = Time.realtimeSinceStartup + 0.3f;
-                    then.Segmented = route != null && route.Count >= 2;
-                    then.Sequence = quote.Sequence.ToString();
-                    LastCommittedRoute = route?.ToArray();
-                    // Registered before its move is run, so the run is known as Flight's own and anything after it is not.
-                    legs[unit.UniqueId] = then;
-                    then.Move = IssueMove(then);
-                    outcome = "moving, then " + (quote.Sequence == AimSequence.MoveThenClimb ? "climbing" : "descending") + " to " + target.ToString("0.0") + " m.";
                     break;
                 }
 
@@ -1752,7 +1746,7 @@ namespace KingmakerFlight.Native
             {
                 Unit = unit, Route = route, Destination = destination, Target = target,
                 FlightSerial = FlightApi.FlightSerialOf(unit), Turn = CurrentTurn(), Mode = FlightInput.CurrentCombatMode(),
-                HeightAtOrder = FlightApi.OwnedAltitude(unit), StartFrom = unit.Position,
+                StartFrom = unit.Position,
                 StartTimeMoved = (Game.Instance?.TurnBasedCombatController?.CurrentTurn)?.TimeMoved ?? 0f,
             };
         }
@@ -1842,6 +1836,7 @@ namespace KingmakerFlight.Native
         // game never reported finished): the move never goes on, or resumes, after Flight has said the order ended.
         private static void Abandon(PendingLeg pending)
         {
+            SettleGlide(pending);
             try
             {
                 if (pending?.Move != null && !pending.Move.IsFinished)
@@ -1862,15 +1857,11 @@ namespace KingmakerFlight.Native
         // What of the order is left undone when it ends early.
         private static string Rest(PendingLeg pending) =>
             pending.Sequence == "Diagonal" ? "the rest of the flight was not made (the height reached stands)"
-            : pending.Sequence == "MoveOnly" ? "the rest of the move was not made"
-            : "the " + (pending.Sequence == "MoveThenClimb" ? "climb" : "descent") + " was not made";
+            : "the rest of the move was not made";
 
         /// <summary>One frame of a later leg: false when the order is over (carried out, ended early or abandoned).</summary>
         private static bool TickLeg(PendingLeg pending)
         {
-            // The walk's own ticks, as the engine counted them, for the order's settlement (owner review of candidate 2).
-            ObserveWalk(pending);
-
             // The order is the player's current instruction only until something else is asked of the character (the game's
             // Stop or Hold, any interruption, any command Flight did not issue): then nothing more of it is dispatched, at
             // any stage (the delayed move, a retry, the next segment, the height change on arrival), and its own move, if
@@ -1911,7 +1902,7 @@ namespace KingmakerFlight.Native
             // While the game is paused or the flyer cannot move, nothing of a combined order is completed either: no corner
             // and no arrival is processed, so no height is written there (review of S08-B on DESKTOP: a move that finished just
             // before the hold reached the corner or arrival writer on a held frame). They are processed once it resumes.
-            if (pending.Glide != null && (GamePaused() || !CanMove(pending))) return true;
+            if (pending.TrackedTravel != null && (GamePaused() || !CanMove(pending))) return true;
 
             // The charges at the route's start (a turn against the incoming heading, an earlier bend settled) are made once
             // the flyer has actually started moving: a move that stays queued, is rejected or is cancelled before it begins
@@ -2025,12 +2016,14 @@ namespace KingmakerFlight.Native
                 // A last step that is not a plausible step of its own movement (a displacement) is recorded, not credited; while
                 // a Wings press holds the height, nothing is written here (review of S08-B on DESKTOP: this path once wrote
                 // past the hold).
-                if (pending.Glide != null)
+                if (pending.TrackedTravel != null)
                 {
                     Vector3 end = pending.Unit.Position;
                     ObserveLastStep(pending, pending.SegmentIndex, end);
-                    pending.Glide.CornerReached(pending.SegmentIndex, Trajectory.ArrivalRadiusMetres, end.x, end.z);
-                    string glideRefusal = pending.GlideHeld ? null : WriteGlide(pending, pending.Glide.Altitude);
+                    pending.Travel.CornerReached(pending.SegmentIndex, Trajectory.ArrivalRadiusMetres, end.x, end.z);
+                    // The height at a corner is charged like any other frame's (review round 2: it was written unpaid).
+                    if (pending.Charge != null) ObserveGlideWalk(pending, true);
+                    string glideRefusal = pending.GlideHeld || !pending.Travel.ControlsHeight ? null : ChargeAndWrite(pending, pending.Glide.Altitude);
                     if (glideRefusal != null)
                     {
                         Report(pending.Unit, pending.Sequence, glideRefusal + "; " + Rest(pending) + ".");
@@ -2082,39 +2075,17 @@ namespace KingmakerFlight.Native
 
             if (pending.Sequence == "Diagonal") return ArriveGlide(pending, off);
 
-            float? at = FlightApi.OwnedAltitude(pending.Unit);
-            if (pending.Sequence == "MoveOnly" || (at.HasValue && Math.Abs(at.Value - pending.Target) < 0.001f))
+            // Level travel: arrived (a height key pressed on the way keeps its own message; the order's last word goes under it).
+            if (pending.HeightInstructed)
             {
-                if (pending.HeightInstructed)
-                {
-                    // A height key was pressed on the way (it may itself have reached the order's height): its message
-                    // stays, and the order's last word goes under it.
-                    LastOrder = (pending.Unit?.CharacterName ?? "") + "|" + pending.Sequence + "|arrived.";
-                    FlightInput.AppendMessage((pending.Unit?.CharacterName ?? "Flight") + ": arrived.");
-                }
-                else
-                {
-                    Report(pending.Unit, pending.Sequence, "arrived.");
-                }
-
-                return false;
+                LastOrder = (pending.Unit?.CharacterName ?? "") + "|" + pending.Sequence + "|arrived.";
+                FlightInput.AppendMessage((pending.Unit?.CharacterName ?? "Flight") + ": arrived.");
+            }
+            else
+            {
+                Report(pending.Unit, pending.Sequence, "arrived.");
             }
 
-            // The height change was quoted from the height the order was given at. A height command since then (a key, the
-            // panel, the Wings icon) is a newer instruction about height: the change on arrival is not made, at any cost,
-            // also when a second command has brought the character back to the height it had (AimPlan).
-            string heightChanged = AimPlan.ArrivalHeightRefusal(at, pending.HeightAtOrder, pending.HeightInstructed);
-            if (heightChanged != null)
-            {
-                // Said under whatever the newer command itself reported (its cost or its refusal stays on the display).
-                string text = heightChanged + "; " + Rest(pending) + ".";
-                LastOrder = (pending.Unit?.CharacterName ?? "") + "|" + pending.Sequence + "|" + text;
-                FlightInput.AppendMessage((pending.Unit?.CharacterName ?? "Flight") + ": " + text);
-                return false;
-            }
-
-            ControlResult result = OwnExecuteTo(pending.Unit, pending.Target, at, pending.Reservation);
-            Report(pending.Unit, pending.Sequence, FlightInput.Describe(result));
             return false;
         }
 
@@ -2158,8 +2129,9 @@ namespace KingmakerFlight.Native
         // Returns why the order ends (the altitude could not be written), or null.
         private static string FollowGlide(PendingLeg pending, bool sameFlight)
         {
-            Trajectory glide = pending.Glide;
-            if (glide == null || pending.Unit == null) return null;
+            Trajectory glide = pending.TrackedTravel;
+            if (pending.Unit == null || glide == null) return null;
+
             // The order's own move is still running for it: not finished, and nothing else asked of the character (a newer
             // command, Stop or an interruption cancels the order through the command hooks before this frame's progress).
             // Native run 20261213T054303Z: the move's IsStarted and an otherwise empty command list did not hold while it
@@ -2173,16 +2145,36 @@ namespace KingmakerFlight.Native
             }
 
             bool running = sameFlight && pending.Cancelled == null && pending.Move != null;
+            bool agentMoving = pending.Unit.View?.MovementAgent != null && pending.Unit.View.MovementAgent.IsReallyMoving;
             // Independent review: a displacement while the move is held (a knockback) is not the flyer's own movement, so
             // its movement agent must be moving; and a move that finished between two polls keeps its last position for the
             // arrival or the piece's end, which count that last movement as its own. The engine must also let it move (review
             // of S08-B on DESKTOP: the agent still reports moving while the unit cannot move).
-            bool agentMoving = pending.Unit.View?.MovementAgent != null && pending.Unit.View.MovementAgent.IsReallyMoving;
             bool canMove = CanMove(pending);
             bool own = running && canMove && !pending.Move.IsFinished && agentMoving;
             // Also held: a move that stopped, still unfinished, at its piece's end (the game reports some arrivals late;
             // review round 3), so the arrival counts its last movement.
             bool hold = running && canMove && (pending.Move.IsFinished || (!agentMoving && NearPieceEnd(pending)));
+            // A finished move's last walk ticks are left for the arrival to take (review round 3: taking the baseline here
+            // without crediting lost them).
+            if (pending.Charge != null && !(running && pending.Move.IsFinished))
+            {
+                // In turn-based combat the walk's ticks are the order's only while its own move runs (another action's
+                // movement is never absorbed), and the flyer's own movement is also the engine's: a moving frame whose
+                // movement time has not grown yet is held and counted once it has.
+                // Credited only while the order's own move is actually moving the flyer (review round 2: a queued move is not
+                // walking, and another action's movement time must not count); the last ticks after it stops are taken at
+                // the arrival or the order's end.
+                // (Native run 20261213T092145Z: requiring the agent to be moving lost the walk's first ticks as it set off, and
+                // the extra was charged against too short a walk; the move's own running state counts as well.)
+                bool engineMoved = ObserveGlideWalk(pending, running && (agentMoving || pending.Move.IsRunning));
+                if (own && !engineMoved)
+                {
+                    own = false;
+                    hold = true;
+                }
+            }
+
             Vector3 at = pending.Unit.Position;
             int piece = pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1);
             if (!canMove)
@@ -2225,13 +2217,162 @@ namespace KingmakerFlight.Native
             else glide.Observe(piece, at.x, at.z, own, hold);
             pending.WasAgentMoving = agentMoving;
             // A held Wings press writes no height (the progress is still recorded; the release re-bases the trajectory).
-            if (pending.GlideHeld)
+            if (pending.GlideHeld || !glide.ControlsHeight)
             {
                 NoteGlideState(pending);
                 return null;
             }
 
-            return WriteGlide(pending, glide.Altitude);
+            return ChargeAndWrite(pending, glide.Altitude);
+        }
+
+        // The order's own walk tick in this frame (the growth of the engine's movement time for the order's turn), observed
+        // for the charge. True when there was one.
+        private static bool ObserveGlideWalk(PendingLeg pending, bool credit)
+        {
+            ProgressCharge charge = pending.Charge;
+            var turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+            if (charge == null || turn == null || !ReferenceEquals(turn, pending.Turn) || turn.Unit != pending.Unit) return false;
+            float moved = turn.TimeMoved, remaining = turn.GetRemainingTime();
+            float speed = new TurnBudget().SpeedMetresPerSecond(pending.Unit.UniqueId);
+            bool grew = pending.GlideTimeMoved.HasValue && moved > pending.GlideTimeMoved.Value + 1e-6f;
+            if (grew && credit && speed > 0f)
+            {
+                // The walk's own tick, never more than what the turn actually lost meanwhile apart from Flight's own charges
+                // (native run 20261213T092145Z: at an exhausted budget the engine's movement time counted on while the turn
+                // could lose no more; and an unrelated debit in the same frame is never taken for the walk).
+                float tick = (moved - pending.GlideTimeMoved.Value) * speed;
+                float drain = pending.GlideRemainingLast.HasValue ? (pending.GlideRemainingLast.Value - remaining) * speed - pending.GlideOwnSpentSince : tick;
+                charge.ObserveWalk(Math.Max(0f, Math.Min(tick, drain)) / speed, speed);
+            }
+
+            pending.GlideTimeMoved = moved;
+            pending.GlideRemainingLast = remaining;
+            pending.GlideOwnSpentSince = 0f;
+            return grew && credit;
+        }
+
+        // A continuous order in turn-based combat has ended (arrived, stopped, replaced, released): its account is published
+        // once (FlightApi.LastSettlement): what the walk was charged, what Flight charged of the extra and for bends, the
+        // progress reached, the residual (an overrun the extra could not absorb) and whether the speed changed.
+        private static void SettleGlide(PendingLeg pending)
+        {
+            ProgressCharge charge = pending?.Charge;
+            if (charge == null || pending.GlideSettled) return;
+            pending.GlideSettled = true;
+            // The walk's last tick since the last poll is still the order's (it ended in between: a Stop, a release).
+            if (!pending.HeldWalkClosed) ObserveGlideWalk(pending, true);
+            Trajectory flown = pending.Travel;
+            float p = flown.ConfirmedFraction, v = flown.WrittenChangeFraction;
+            // An order that ended before its end still owes the extra kept back for the progress it made (no free part of
+            // a climb), on its own turn and as far as the movement left covers it.
+            // (Also at full progress before the arrival settled, and after a height key: review round 3.)
+            if (pending.Unit != null && !pending.GlideArrived && ReferenceEquals(CurrentTurn(), pending.Turn))
+            {
+                var budget = new TurnBudget();
+                string id = pending.Unit.UniqueId;
+                float speed = budget.SpeedMetresPerSecond(id);
+                charge.NoteSpeed(speed);
+                float extra = charge.DueAtEnd(flown);
+                float owed = extra;
+                if (pending.GlideHeld || !flown.ControlsHeight)
+                    owed += charge.WalkDueOnArrival(flown.ConfirmedMetres, v, extra);
+                float left = Math.Max(0f, budget.RemainingSeconds(id)) * speed;
+                if (owed > 0f && speed > 0f && budget.IsActing(id))
+                {
+                    float paid = Math.Min(owed, left);
+                    budget.Spend(id, paid / speed);
+                    float extraPaid = Math.Min(paid, extra);
+                    charge.Charged(extraPaid);
+                    charge.ChargedArrivalWalk(paid - extraPaid);
+                    pending.GlideOwnSpentSince += paid;
+                    GlideChargedMetres += paid;
+                }
+            }
+
+            System.Globalization.CultureInfo plain = System.Globalization.CultureInfo.InvariantCulture;
+            float residual = charge.ResidualAt(p, v, SpentWalkMetres(pending, charge));
+            string outcome = charge.SpeedChanged ? "the speed changed: the extra was charged in proportion to the progress"
+                : residual > 0.0005f ? "residual: the walk ran over by more than the extra could absorb"
+                : "reconciled";
+            FlightApi.RecordContinuousSettlement("walked=" + charge.WalkedMetres.ToString("0.0000", plain) + " route=" + charge.RouteMetres.ToString("0.0000", plain)
+                + " base=" + charge.BaseMetres.ToString("0.0000", plain) + " extra=" + charge.ExtraMetres.ToString("0.0000", plain) + " charged=" + charge.ChargedMetres.ToString("0.0000", plain)
+                + " arrivalWalk=" + charge.ArrivalWalkMetres.ToString("0.0000", plain)
+                + " bends=" + BendFeesCharged(pending).ToString("0.0000", plain) + " p=" + p.ToString("0.0000", plain) + " v=" + v.ToString("0.0000", plain) + " residual=" + residual.ToString("0.0000", plain)
+                + " outcome=" + outcome);
+        }
+
+        // What the turn was actually charged for the order's walk: its drop in movement since the approval, at the approval's
+        // speed, less Flight's own extra and bend charges. Null when it cannot be read (another turn, no approval reading).
+        private static float? SpentWalkMetres(PendingLeg pending, ProgressCharge charge)
+        {
+            var turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
+            if (turn == null || !ReferenceEquals(turn, pending.Turn) || turn.Unit != pending.Unit || !(pending.GlideSpeedAtApproval > 0f)) return null;
+            return (pending.GlideRemainingAtApproval - turn.GetRemainingTime()) * pending.GlideSpeedAtApproval - charge.ChargedMetres - charge.ArrivalWalkMetres - BendFeesCharged(pending);
+        }
+
+        private static float BendFeesCharged(PendingLeg pending)
+        {
+            float fees = 0f;
+            for (int i = 0; pending.Pilot != null && i < pending.BendsCharged && i < pending.Pilot.Bends.Count; i++) fees += pending.Pilot.Bends[i].FeeMetres;
+            return fees;
+        }
+
+        /// <summary>Extra charged by combined orders as it was earned since load (metres), and the last order's account (diagnostics).</summary>
+        public static float GlideChargedMetres { get; private set; }
+
+        public static string GlideChargeState { get; private set; }
+
+        /// <summary>The last combined order's residual: what its walk ran over beyond what its extra could absorb (metres).</summary>
+        public static float? LastGlideResidual { get; private set; }
+
+        // The extra the progress has earned (ProgressCharge) and the altitude for it: the walk for the route flown and the
+        // extra for the height written (owner amendment of 2026-12-14, F1). In this order (independent review):
+        // whether the movement left covers what was earned (otherwise the order ends, nothing written or spent), then the
+        // altitude written (refused: nothing is spent for height not received), then the debit, of what was actually spent.
+        // The debit is taken only on the order's own turn, never on a replacement turn of the same character.
+        private static string ChargeAndWrite(PendingLeg pending, float altitude, float? confirmedArrivalMetres = null)
+        {
+            ProgressCharge charge = pending.Charge;
+            float fraction = pending.Glide.Fraction, change = pending.Glide.ChangeFractionAt(altitude);
+            float due = 0f, extraDue = 0f, speed = 0f, left = 0f;
+            var budget = new TurnBudget();
+            string id = pending.Unit.UniqueId;
+            if (charge != null)
+            {
+                speed = budget.SpeedMetresPerSecond(id);
+                charge.NoteSpeed(speed);
+                float flown = confirmedArrivalMetres.HasValue && charge.RouteMetres > 0f ? confirmedArrivalMetres.Value / charge.RouteMetres : fraction;
+                extraDue = charge.DueAt(flown, change, confirmedArrivalMetres.HasValue);
+                due = extraDue;
+                if (confirmedArrivalMetres.HasValue) due += charge.WalkDueOnArrival(confirmedArrivalMetres.Value, change, extraDue);
+                if (due > 0f)
+                {
+                    if (!budget.IsActing(id) || !ReferenceEquals(CurrentTurn(), pending.Turn)) return "the turn ended during the flight";
+                    left = Math.Max(0f, budget.RemainingSeconds(id)) * speed;
+                    if (!(speed > 0f) || left + AimApproval.CostRounding < due)
+                        return "not enough movement left for the flight (" + FlightPanelText.Feet(due) + " needed, " + FlightPanelText.Feet(left) + " left)";
+                }
+            }
+
+            string refused = WriteGlide(pending, altitude);
+            if (refused != null || charge == null) return refused;
+            if (due > 0f)
+            {
+                float paid = Math.Min(due, left);
+                budget.Spend(id, paid / speed);
+                float extraPaid = Math.Min(paid, extraDue);
+                charge.Charged(extraPaid);
+                charge.ChargedArrivalWalk(paid - extraPaid);
+                pending.GlideOwnSpentSince += paid;
+                GlideChargedMetres += paid;
+            }
+
+            System.Globalization.CultureInfo plain = System.Globalization.CultureInfo.InvariantCulture;
+            GlideChargeState = "base=" + charge.BaseMetres.ToString("0.0000", plain) + " route=" + charge.RouteMetres.ToString("0.0000", plain) + " extra=" + charge.ExtraMetres.ToString("0.0000", plain)
+                + " walked=" + charge.WalkedMetres.ToString("0.0000", plain) + " charged=" + charge.ChargedMetres.ToString("0.0000", plain) + " p=" + fraction.ToString("0.0000", plain)
+                + " v=" + change.ToString("0.0000", plain) + " residual=" + charge.ResidualAt(fraction, change).ToString("0.0000", plain) + " speedChanged=" + charge.SpeedChanged;
+            return null;
         }
 
         private static bool GamePaused() => Game.Instance != null && Game.Instance.IsPaused;
@@ -2287,8 +2428,9 @@ namespace KingmakerFlight.Native
         // the flyer was at the last observation (the anchor held near the end is then counted), otherwise a displacement.
         private static void ObserveLastStep(PendingLeg pending, int piece, Vector3 at)
         {
-            if (!CanMove(pending) || !pending.Glide.PlausibleStep(at.x, at.z, StepAllowanceMetres(pending))) pending.Glide.Displaced(at.x, at.z);
-            else pending.Glide.Observe(piece, at.x, at.z, true);
+            Trajectory travel = pending.Travel;
+            if (!CanMove(pending) || !travel.PlausibleStep(at.x, at.z, StepAllowanceMetres(pending))) travel.Displaced(at.x, at.z);
+            else travel.Observe(piece, at.x, at.z, true);
         }
 
         // Whether the engine lets the flyer move (a CantMove condition, a hold, paralysis and the like make it false).
@@ -2327,9 +2469,15 @@ namespace KingmakerFlight.Native
             if (glide != null) pending.GlideWorstError = Math.Max(pending.GlideWorstError, Math.Abs(owned.Value - glide.Altitude));
             NoteGlideState(pending);
 
-            if (Math.Abs(altitude - owned.Value) < Trajectory.WriteStepMetres) return null;
-            string refusal = FlightApi.FollowTrajectory(pending.Unit, altitude);
-            return refusal == null ? null : "the height could not follow the flight (" + refusal + ")";
+            if (Math.Abs(altitude - owned.Value) < Trajectory.WriteStepMetres) altitude = owned.Value;
+            else
+            {
+                string refusal = FlightApi.FollowTrajectory(pending.Unit, altitude);
+                if (refusal != null) return "the height could not follow the flight (" + refusal + ")";
+            }
+
+            if (pending.Charge != null) glide.RecordWrittenAltitude(altitude);
+            return null;
         }
 
         // The combined order has arrived at its point (within the arrival radius, nothing else run): the last piece is
@@ -2338,12 +2486,20 @@ namespace KingmakerFlight.Native
         private static bool ArriveGlide(PendingLeg pending, float off)
         {
             Trajectory glide = pending.Glide;
+            if (glide == null && pending.TrackedTravel != null)
+            {
+                // The newer height command owns the altitude and its message. Close the final
+                // genuine movement step before settling the old order on that same interval.
+                ObserveLastStep(pending, pending.Segmented ? pending.SegmentIndex : Math.Max(1, pending.Travel.PointCount - 1), pending.Unit.Position);
+            }
             if (glide != null && pending.GlideHeld)
             {
                 // Arrived while a Wings press holds the height: nothing is credited or made up (review of S08-B on DESKTOP: the
                 // arrival once wrote the whole remaining climb past the hold). The order ends at the height held; the press's
                 // own click then decides.
                 ObserveLastStep(pending, pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1), pending.Unit.Position);
+                // The walk's last ticks are the order's; no extra is charged for height not made.
+                if (pending.Charge != null) ObserveGlideWalk(pending, true);
                 Report(pending.Unit, pending.Sequence, "arrived while a press on the Wings action held the height; the height reached stands ("
                     + (FlightApi.OwnedAltitude(pending.Unit) ?? 0f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " m).");
                 return false;
@@ -2371,22 +2527,32 @@ namespace KingmakerFlight.Native
                     ? glide.ArrivalCorrection(held, Trajectory.ArrivalRadiusMetres + glide.CornerCredit + StepAllowanceMetres(pending), completionAltitude) : null;
                 if (!correction.HasValue)
                 {
-                    // The height the progress earned is still made (review round 2: it was dropped with the correction), but
-                    // never more than the largest arrival correction away from the height the flyer holds.
-                    if (Math.Abs(glide.Altitude - held) <= Trajectory.MaxFinalCorrectionMetres) WriteGlide(pending, glide.Altitude);
+                    // The height the progress earned is still made (review round 2: it was dropped with the correction) and
+                    // charged like any frame's (review round 3), but never more than the largest arrival correction away from
+                    // the height the flyer holds.
+                    if (pending.Charge != null) ObserveGlideWalk(pending, true);
+                    if (Math.Abs(glide.Altitude - held) <= Trajectory.MaxFinalCorrectionMetres) ChargeAndWrite(pending, glide.Altitude);
                     Report(pending.Unit, pending.Sequence, "the flight ended " + unconfirmed.ToString("0.00") + " m short of its course's end; the height reached stands ("
                         + (FlightApi.OwnedAltitude(pending.Unit) ?? 0f).ToString("0.0") + " m).");
                     return false;
                 }
 
                 pending.GlideFinalCorrection = correction.Value;
+                float confirmedTravel = glide.ConfirmedMetres;
                 glide.CompleteRoute(completed);
-                string refusal = WriteGlide(pending, completionAltitude);
+                // The last of the extra the completed course has earned, with the correction: not enough movement for it ends
+                // the order at the height reached, nothing written or spent. The extra is charged for the height actually
+                // written (after a displacement or a released press, the height the credited course earns).
+                if (pending.Charge != null) ObserveGlideWalk(pending, true);
+                string refusal = ChargeAndWrite(pending, completionAltitude, confirmedTravel);
                 if (refusal != null)
                 {
-                    Report(pending.Unit, pending.Sequence, refusal + "; " + Rest(pending) + ".");
+                    Report(pending.Unit, pending.Sequence, refusal + "; the height reached stands (" + (FlightApi.OwnedAltitude(pending.Unit) ?? 0f).ToString("0.0") + " m).");
                     return false;
                 }
+
+                pending.GlideArrived = true;
+                if (pending.Charge != null) LastGlideResidual = pending.Charge.ResidualAt(glide.ConfirmedFraction, glide.WrittenChangeFraction, SpentWalkMetres(pending, pending.Charge));
 
                 WriteGlide(pending, completionAltitude); // the diagnostics as they stand after the correction
                 LastGlideFinalCorrection = correction.Value;
@@ -2484,6 +2650,13 @@ namespace KingmakerFlight.Native
         {
             Clear(null);
             ownCommands.Clear();
+            // A continuous order's account is published, not discarded, when Flight is disabled or unloaded mid-order.
+            foreach (PendingLeg pending in legs.Values.ToList())
+            {
+                try { SettleGlide(pending); }
+                catch (Exception exception) { Main.Log("Flight aim could not settle an order at reset: " + exception.Message); }
+            }
+
             // Flight's own outstanding moves are cancelled (none may run on after Flight has let the flyer go).
             foreach (UnitMoveTo move in issued.ToList())
             {

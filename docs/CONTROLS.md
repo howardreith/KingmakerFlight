@@ -94,11 +94,10 @@ With a flying character selected:
    is stopped or replaced, the flight ends, or you select someone else.
 
 **How the order is carried out.** The order follows the route the preview showed:
-- out of combat, a move with a height change is one continuous flight: the character travels toward the marker and
-  gains or loses height along the way, in step with the distance it has covered along the route (halfway along the
-  route, halfway up), around corners too;
-- in turn-based combat (this build), the move is made first and the climb on arrival, and the label says "(climbs on
-  arrival)"; a descent is made after the move;
+- a move with a height change is one continuous flight, in and out of combat: the character travels toward the marker
+  and gains or loses height along the way, in step with the distance it has covered along the route (halfway along the
+  route, halfway up), around corners too. In turn-based combat it is charged as it goes: the game charges the walk, and
+  Flight the rest of the order's cost as it is earned, so a flight stopped halfway costs about half;
 - a move at the character's own height is level travel, and pointing at the character's own spot changes only the
   height.
 
@@ -108,12 +107,7 @@ If the flight is stopped, replaced by another order or interrupted, the characte
 nothing more of the climb or descent is made afterwards. Pausing the game only halts the flight: nothing moves or changes
 height while paused, and unpaused the flight goes on to its point and height. A height key (or the panel) during the
 flight is the newer instruction about height: the flight stops changing height there and goes on level to its point.
-Pressing the Wings icon holds the height for as long as the button is down (the character flies on at that height);
-its click then decides, and a press let go without a click lets the flight go on, making the rest of the climb or
-descent over the rest of the way from the height held (no steeper than 2 m up or down for each metre forward, or the
-order's own slope if that is steeper; let go too late for that, the flight ends below or above its marker). On arrival only
-the last few centimetres of height may be made up, measured from the height the character actually has, never a large
-jump.
+Holding the Wings icon keeps the current height while the character travels forward. Releasing off the icon resumes the climb or descent from the height held. With the pilot on, a routine ascent resumes at up to 45 degrees. With the pilot off, the limit is 2 m vertically per metre forward, or the order's original slope if steeper. A late release can leave the flyer below or above the marker at the point. The arrival message gives the height reached. A click on the icon can land the flyer.
 
 At the click the route is searched again. If it has changed, the order is refused with that reason: aim again. (In
 turn-based combat the preview then draws the new route; out of combat no route is drawn.)
@@ -137,13 +131,7 @@ way ends the order the same way: the character stops where it is, and does not g
 Leaving the area, or anything that lands the character (a real-time fight starting, the Wings ending), ends the order
 at that moment too. Nothing of it carries over into the next area or goes on after the landing.
 
-**Changing height on the way.** If you give the character a height command yourself while it is flying to the point (Page Up
-or Page Down, the panel, the Wings icon), that is the newer instruction about height, also if it was refused (Page Up
-at the ceiling). The climb or descent that was to
-follow on arrival is not made, also if a second key has brought the character back to the height it started from; the
-order's marker, which stood at the old target height, goes at once, and the move itself goes on. The key's own message
-(what it spent, or why it was refused) stays on the display; when the order ends, its line is added underneath
-("a height command was given since the order; the climb was not made").
+**Changing height on the way.** A height key or panel command takes over from the flight's planned climb or descent. The old height marker disappears. The command's message shows the height and movement spent, or the reason it was refused. The native move can continue to the point at the new height.
 
 **What a click approves.** The click approves the order on the label as it stood when the button went down: from the
 height the character has, those legs, at that cost. The game then checks the route once more, which can take a moment (at most a second and a half). In that
@@ -166,28 +154,9 @@ before anything happens unless the movement left covers all of it. For example, 
 cost 6 m: with 5 m left it is refused, with 6 m it is made. The check runs again at the click, against the movement
 left at that moment.
 
-The quote is the most the order spends on its own account, and an order that starts is finished, with the two exceptions
-at the end of this list: movement spent by something else on the way, and a change of speed on the way. The route
-shown and charged is measured from where the character is, also at the moment the order is sent off. The game charges
-the walk as it was walked, which is not the shown length to the millimetre: on a route of one straight piece it was between 5 cm less and 1.4 cm more in tests, and a route of several
-pieces costs a little more at each new start (about 8 cm more on six pieces). So the height change on arrival is settled
-against what was approved at the click, not against whatever the walk left:
-- the walk cost the shown route or less: the height change is charged in full, and the order costs the quote or a
-  little less;
-- the walk was charged more than the shown route, by up to 5 cm for each straight piece of the route, or one frame of the
-  walk if that is longer (never more than the height change itself), and the walk's own movement time accounts for it:
-  that excess is not charged again. The height change is made and the whole order costs exactly the quote;
-- the walk was charged more than that, movement was spent on something else on the way (the walk's own movement time
-  does not account for it), or the character's speed changed between the click and the arrival: nothing is settled.
-  The height change is decided afresh by the ordinary rule: made at its ordinary cost if the movement left covers it,
-  refused with that reason if not.
+Flight counts horizontal travel and the height gained or lost separately. For example, suppose a flight is quoted at 12 m for 8 m forward and 4 m up. With the pilot off, if you hold Wings for part of the route and Stop after 7 m forward and 2 m up, the cost is 9 m. Any pilot bend fees apply at the bends the character reaches.
 
-Only the walk's own movement counts as the walk; Flight's own charges during the order are kept apart. The game's own housekeeping while
-the character is idle for a moment (its prediction of what a click would do) does not end an order; your Stop, Hold or
-a new order does.
-
-**Interruption.** If the move is interrupted on the way, the climb or descent on arrival is skipped and only the
-movement actually walked is spent (with the pilot on, plus the turn charges of the bends already reached).
+The game charges its own walk as it goes. At arrival Flight settles any confirmed travel left unpaid. If the walk charged more than its route, Flight can absorb the difference from the extra still due for height. A shallow pilot descent has no height extra, so a small walk overrun can remain in the recorded cost. After a change of speed, the remaining height charge follows the proportion of height made. Other uses of the turn's movement keep their own charges.
 
 **The game's own clicks.** While Ctrl is held with a flying character selected, the game's world clicks stand aside, so
 the click that flies never also issues a ground order; the confirming click is Flight's until its button comes up.
@@ -319,7 +288,9 @@ Open the mod manager (Ctrl+F10), find Kingmaker Flight, and tick **Maneuverabili
 changed only out of combat, with everyone on the ground; otherwise the reason is shown under it. It applies to Wings in
 the game's turn-based combat, on the flyer's own turn:
 
-- A flight order's label shows its cost: turns cost 5 ft (a reversal 10 ft), climbing costs twice the height. It also
+- A flight order's label shows its cost: turns cost 5 ft (a reversal 10 ft); a climb along a route costs the route plus
+  the climb, or twice the climb when it is steeper than 45° (a climb straight up costs twice its height); a descent costs
+  its route or its drop, whichever is more. It also
   shows any Fly check the order needs, with its chance. The check is rolled when you click; on a failure the order is not
   carried out, nothing is spent, and that maneuver cannot be tried again this turn.
 - Page Up from the air is a vertical climb, which needs a Fly check: the first press shows the check and changes nothing;

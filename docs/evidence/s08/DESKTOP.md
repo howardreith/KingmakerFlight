@@ -710,3 +710,164 @@ The integrated combat branch first ran the 31-check aim scenario on `f259908`. R
 `33df9ef` followed a confirmed native step during the movement frame. It matched the unit, flight, game time, native starting position and trajectory anchor. Run `20261214T220003Z` then passed 31/31. The descent reached 0.5 m with a 1.4 cm arrival correction. The accompanying diagonal run `20261214T220344Z` remained **25/27**. Switching the sampling phase only at the end of an ordinary course produced a two-step display change after release. The straight held-press case measured 16.50 cm against 14.35 cm allowed, and the cornered one measured 26.77 cm against 20.12 cm allowed.
 
 `53b2715` chooses the sampling clock for the whole approved route. A steep exploration route uses verified movement ticks when its slope over the normal arrival radius exceeds the 25 cm correction limit. An ordinary held or released route keeps its original sampling throughout. The existing maximum correction, release-slope and on-screen frame-change checks continue to apply.
+
+## 5. Continuous flight in combat on DESKTOP
+
+The full 8 m course rises from 0.5 m to 4.5 m. Its price is 12 m with either pilot setting. The combat harness computes the expected price from the measured route and height, and checks that it also matches the named course price. On the confirming click it records the active actor, turn identity, speed, displayed quote and available movement. It reads the remainder from that same turn and computes the spend from those two readings.
+
+During a held Wings press the native move continues and altitude stays fixed. After release, the pilot limits a routine ascent to its approved maneuver category. Accounting tracks confirmed horizontal progress and the fraction of height actually gained separately. The owner's offline example ends at 7 m forward and 2 m of ascent and spends 9 m. Commits `c293157`, `2bc5749`, `febb14f` and `072acc4` contain the accounting, climb limit and combat tests. The held case starts with 5 cm spare. The dedicated exact-budget cases start with their quote plus the setup's 0.2 mm rounding allowance.
+
+### 5.1 First focused combat runs
+
+On `2d8a771`, Flight alone passed 10/11 with the pilot off (`20261214T210604Z`) and 10/12 with it on (`20261214T210746Z`). Both runs passed the held-Wings case. The pilot-off flyer travelled 7.2103 m, gained 1.8156 m and spent 9.0260 m. The pilot-on flyer travelled 7.1779 m, gained 1.3926 m and spent 8.5705 m. Each had a 12 m quote and 12.05 m available at the click.
+
+The completed flights exposed an undercharge. The pilot-off flyer reached the exact point and height on the 12 m climb and spent 11.9875 m. Under the pilot, the 4 m exact ascent spent 3.9883 m, and the 6.15 m climb below 45 degrees spent 6.1206 m. The movement time charged by the game fell short of the distance covered. Flight had charged all the climb extra, so its existing cap left the confirmed walk partly unpaid.
+
+In `f6541bb`, successful arrival settles that difference using the confirmed travel recorded before the trajectory's arrival correction. The settlement records the amount as `arrivalWalk`. The regression covers a flyer still short of its point, a completed climb, a shallow descent, repeat settlement and a changed speed. Commit `96461e7` also requires the same native turn object at the confirming click and checks the actual press, release and Stop positions.
+
+### 5.2 Focused confirmation on 96461e7
+
+The Windows gate passed 534 unit tests, seven build-input checks and 85 runner tests. All three completed native runs below used Flight alone. The first launch, `20261214T211853Z`, produced no scenario result. Its player log names a failure to load the Steam library. The underlying cause remains open. The runner restored the copy before retrying.
+
+| Native scenario | Run (UTC) | Checks |
+|---|---|---:|
+| Combat, pilot off | `20261214T211942Z` | 11/11 |
+| Combat, pilot on | `20261214T212124Z` | 12/12 |
+| Dedicated exact-budget and overrun cases | `20261214T212322Z` | 10/10 |
+
+| Observed order | Pilot | Quote (m) | Available at click (m) | Spent (m) | Remainder (m) |
+|---|---|---:|---:|---:|---:|
+| Full climb | Off | 12.000 | 12.050 | 12.0000 | 0.0500 |
+| Held, released, stopped near 7 m | Off | 12.000 | 12.050 | 8.9992 | 3.0508 |
+| Exact ascent | Off | 4.000 | 4.0002 | 4.0000 | 0.0002 |
+| Exact descent | Off | 6.000 | 6.0002 | 6.0000 | 0.0002 |
+| Full climb | On | 12.000 | 12.050 | 12.0000 | 0.0500 |
+| Held, released, stopped near 7 m | On | 12.000 | 12.050 | 8.4155 | 3.6345 |
+| Exact ascent | On | 4.000 | 4.0002 | 4.0000 | 0.0002 |
+| Exact shallow descent | On | 4.000 | 4.0002 | 4.0000 | 0.0002 |
+| Steep climb, failed DC 20 roll | On | 6.000 | 7.000 | 0.0000 | 7.0000 |
+
+The full pilot-off climb settled 0.0395 m of confirmed travel beyond the native walk debit. The held-and-stopped flight settled zero arrival walk. Each accepted order had one matching settlement. The actor retained all 7 m after the failed steep climb and the repeat was refused. Each completed run recorded clean restoration, equal owner-state hashes and release of both the Flight lock and the shared reservation.
+
+### 5.3 Final combined build
+
+On `472aae52fb0b7a8bbf0b5055ccf96169e8f9ed3d`, all 32 stack/scenario pairs qualified with the same Release DLL and harness.
+
+The earlier product at `436c5c3` passed 20 pairs before a budget fixture reused an expired turn. Its harness repair was tested at `4bac986`. That product's first modded pilot-on budget test passed 10/11 (`20261214T233727Z`). The 40 ft two-piece spare case spent 9.602672 m on a 9.592679 m quote. The walk charged 7.1786 m against 7.0687 m of travel, Flight had already charged 0.90 m of the 1 m extra, and bend fees were 1.524 m. Commit `472aae5` computes the remaining extra after walk overrun already observed, then preserves the existing 10 cm settlement allowance.
+
+The focused modded retest `20261214T234433Z` passed 11/11. At 40 ft the walk on the spare case measured 7.1936 m for a 7.0687 m route. Flight charged 0.8750 m of the 1 m climb extra, with 1.5240 m of bend fees. The resulting 9.592723 m spend matched the 9.592679 m quote within 0.05 mm. The exact case also reconciled with a zero residual. Its regression and the original native assertions remain in the suite. The full table identifies each controller-backed native receipt, with any incomplete launches listed separately. [DESKTOP qualification matrix](README.md#desktop-qualification-matrix)
+
+**Held Wings in combat.** The test reads the actor, turn instance, speed, quote and available movement on the confirming click. For the approved 8 m route rising 4 m, the independently computed price was 12 m. The held case adds 5 cm of available movement at setup. The harness pressed Wings near 2 m of travel, released the press near 6.5 m and stopped the flyer near 7 m. Altitude stayed fixed during the press. Travel and rise below are measured from the start. Spending is the click budget less the remainder on the same turn. Each completed order produced one settlement.
+
+| Stack | Pilot | Run (UTC) | Quote (m) | Available at click (m) | Travel (m) | Rise (m) | Spent (m) | Remainder (m) |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| Flight | Off | `20261214T235707Z` | 12.000 | 12.050 | 7.1950 | 1.9112 | 9.1061 | 2.9439 |
+| Flight + Call of the Wild | Off | `20261214T235849Z` | 12.000 | 12.050 | 7.1353 | 1.7370 | 8.8723 | 3.1777 |
+| Flight | On | `20261215T000052Z` | 12.000 | 12.050 | 7.1868 | 1.4179 | 8.6047 | 3.4453 |
+| Flight + Call of the Wild | On | `20261215T000250Z` | 12.000 | 12.050 | 7.2071 | 1.4222 | 8.6293 | 3.4207 |
+
+The earlier pilot-on budget run `20261214T232525Z` passed 9/11. After the 40 ft exact flight reached its target, the exhausted turn ended. The following 40 ft spare, unrelated-debit and speed-change setups kept the old turn. Correction `b31e759` requires a live acting turn for each case. The retained checks on `20261214T233419Z` passed 11/11. The 40 ft spare flight spent 9.5927 m against a 9.5927 m quote with 10.5929 m available. The unrelated 0.20 m debit remained visible in the 4.2000 m total spend on the 4.0000 m flight. The speed-change flight reached its point and height and recorded the speed change in its settlement.
+
+Both stacks also passed the dedicated exact-budget suite and the exact-cost cases within the two combat scenarios. Those combat cases start at the quoted cost plus 0.0002 m. The trigger at a failed steep climb and the subsequent same-turn refusal retain their own assertions.
+
+**Deliberate loss at turn end.** The hook identifies B's own active, bound Wings before removing them, takes an event cursor, and checks for both B's new `SourceLost` release and the measured grounded state with no owned height. If either observation is missing the case fails. The independent frame watch can miss a transition between samples.
+
+| Stack | Source-loss run (UTC) | Seconds from removal to confirmed landing | Bound airborne samples | Lost frame samples |
+|---|---|---:|---:|---:|
+| Flight | `20261215T002820Z` | 0.0411 | 5,651 | 1 |
+| Flight + Call of the Wild | `20261215T003111Z` | 0.0365 | 5,624 | 1 |
+
+**Diagonal scope.** Both runs observed two genuine block releases, no height change during either block, and arrival at 4.5 m. The separate injected shove is judged against the game’s measured boundary step. Each native receipt retains the credited distance, step bound, height effect and trigger status. The earlier missed pre-start triggers remain explicitly unobserved.
+
+| Stack | Maximum progress deficit at ordinary block release | Height from the separate shove | Corner error after the common-surface check | Unfiltered corner error |
+|---|---:|---:|---:|---:|
+| Flight | 12.21 cm | 5.92 cm | 6.64 cm | 20.36 cm |
+| Flight + Call of the Wild | 11.85 cm | 6.03 cm | 6.63 cm | 22.11 cm |
+
+| Stack | Shove credit | Measured boundary step | Pre-start shift | Common-surface step frames | Frames with placement errors | Model error judged / unfiltered |
+|---|---:|---:|---|---:|---:|---:|
+| Flight | 11.82 cm | 12.94 cm | Unobserved. Movement began before the shift. | 2 | 0 | 6.64 / 20.36 cm |
+| Flight + Call of the Wild | 12.00 cm | 13.19 cm | Unobserved. Movement began before the shift. | 3 | 0 | 6.63 / 22.11 cm |
+
+The table below retains every frame identified by the common-surface test on either stack. The raw values are metres. At this corner the physics ground point, the navmesh triangle and the footprint can give different elevations. A frame is counted as a surface step only when both entity and model fit the same admissible surface. Other frames still count toward the 15 cm judged placement limit. The per-step records give the entity height and the surface offsets. The model maxima above are measured over the full trace.
+
+| Stack | Frame | Along route | Entity less carrier above physics ground | Triangle above physics ground | Footprint above physics ground | Entity above physics ground | Expected altitude |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Flight | 1910 | 4.69 | 0.248 | 0.238 | 0.734 | 3.265 | 3.061 |
+| Flight | 1914 | 5.024 | 0.225 | 0.205 | 0.687 | 3.405 | 3.244 |
+| Flight + Call of the Wild | 1953 | 4.708 | 0.21 | 0.234 | 0.73 | 3.243 | 3.08 |
+| Flight + Call of the Wild | 1954 | 4.761 | 0.25 | 0.229 | 0.725 | 3.33 | 3.109 |
+| Flight + Call of the Wild | 1957 | 4.978 | 0.186 | 0.208 | 0.689 | 3.368 | 3.228 |
+
+The first final-product modded corner run, `20261215T004850Z`, passed 26/27. On frame 1911 at 4.648 m, the entity, triangle, footprint and model offsets above the physics ground (with the carrier removed from the entity and model) were 0.183, 0.244, 0.740 and 0.183 m. On frame 1916 at 5.109 m they were 0.161, 0.198, 0.687 and 0.161 m. Neither frame met the common-surface rule. Both counted in the judged maximum of 16.47 cm, exceeding 15 cm. The controller tracked expected altitude within 6.65 cm. The run reached 4.5 m with a 4.70 cm correction. The failing frame region overlaps the earlier 16.1 cm miss in section 4.7. The cause of the intermittent placement error remains unresolved. The same-build repeat, `20261215T005553Z`, passed 27/27 under the same checks. It measured 6.63 cm judged and 22.11 cm unfiltered. Both receipts are in the matrix.
+
+**Input observation.** The final steady-aim runs used injected gestures. Flight (`20261215T002153Z`) posted 300 window messages and measured Unity pointer travel of 0 px horizontally and 0 px vertically. Flight + Call of the Wild (`20261215T002455Z`) posted 300 window messages and measured Unity pointer travel of 0 px horizontally and 0 px vertically. All physical checklist cases and the original flashing report remain open. [Owner playtest](PLAYTEST.md)
+
+## Candidate 3 held-Wings settlement
+
+On native-tested `a9419679cb1fb875a717d9644beb2b6426d17ae3`, settlement reads verified horizontal travel from the trajectory and altitude change from its last successful height write. A held Wings press can advance the former while keeping the latter fixed. The regression uses the same cached state and final debit entry point as the game. On an 8 m route with a 1 m climb it flies to 7.6 m, holds at 1.45 m, and stops at 7.8 m. The charge is 8.750 m, including 0.950 m of ascent. Candidate 2 charged 8.699995 m in the executable reproduction. Holding a 4 m climb through arrival at 3.95 m of actual gain costs 11.950 m. The uninterrupted control costs 12.000 m.
+
+### Focused native results
+
+Travel and rise are in metres. Available movement is read on the committing click. Spent and left are read on the same turn. For Stop, travel is measured when the game receives Stop. A subsequent native walk debit and an independently measured unabsorbable walking overrun appear in separate columns. The test requires the full measured cost within 0.001 m and a single settlement while Wings is still held.
+
+| Stack | Pilot | Run (UTC) | Ending | Quote | Available | Travel | Rise | Native debit after Stop | Walking residual | Spent | Left | Settlements |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Flight | off | `20261215T024249Z` | Stop while held | 9.0000 | 9.0500 | 7.8061 | 0.9331 | 0.1076 | 0.0000 | 8.8468 | 0.2032 | 1 |
+| Flight | off | `20261215T024249Z` | Arrive while held | 12.0000 | 12.0500 | 8.0000 | 3.7297 | 0.0000 | 0.0111 | 11.7408 | 0.3092 | 1 |
+| Flight | off | `20261215T024249Z` | Uninterrupted | 12.0000 | 12.0500 | 8.0000 | 4.0000 | 0.0000 | 0.0000 | 12.0000 | 0.0500 | 1 |
+| Flight + Call of the Wild | off | `20261215T024459Z` | Stop while held | 9.0000 | 9.0500 | 7.8123 | 0.9329 | 0.1058 | 0.0000 | 8.8511 | 0.1989 | 1 |
+| Flight + Call of the Wild | off | `20261215T024459Z` | Arrive while held | 12.0000 | 12.0500 | 8.0000 | 3.7558 | 0.0000 | 0.0000 | 11.7558 | 0.2942 | 1 |
+| Flight + Call of the Wild | off | `20261215T024459Z` | Uninterrupted | 12.0000 | 12.0500 | 8.0000 | 4.0000 | 0.0000 | 0.0000 | 12.0000 | 0.0500 | 1 |
+| Flight + Call of the Wild | on | `20261215T024731Z` | Stop while held | 9.0000 | 9.0500 | 7.7518 | 0.9394 | 0.1014 | 0.0000 | 8.7926 | 0.2574 | 1 |
+| Flight + Call of the Wild | on | `20261215T024731Z` | Arrive while held | 12.0000 | 12.0500 | 8.0000 | 3.7583 | 0.0000 | 0.0371 | 11.7954 | 0.2546 | 1 |
+| Flight + Call of the Wild | on | `20261215T024731Z` | Uninterrupted | 12.0000 | 12.0500 | 8.0000 | 4.0000 | 0.0000 | 0.0000 | 12.0000 | 0.0500 | 1 |
+| Flight | on | `20261215T025019Z` | Stop while held | 9.0000 | 9.0500 | 7.8080 | 0.9345 | 0.1219 | 0.0000 | 8.8644 | 0.1856 | 1 |
+| Flight | on | `20261215T025019Z` | Arrive while held | 12.0000 | 12.0500 | 8.0000 | 3.7664 | 0.0000 | 0.0000 | 11.7664 | 0.2836 | 1 |
+| Flight | on | `20261215T025019Z` | Uninterrupted | 12.0000 | 12.0500 | 8.0000 | 4.0000 | 0.0000 | 0.0000 | 12.0000 | 0.0500 | 1 |
+
+| Run | Stack | Result |
+|---|---|---|
+| `20261215T024249Z-s08-combat-off-open` | Flight | passed 13/13 |
+| `20261215T024459Z-s08-combat-off-open` | Flight + Call of the Wild | passed 13/13 |
+| `20261215T024731Z-s08-combat-open` | Flight + Call of the Wild | passed 14/14 |
+| `20261215T025019Z-s08-combat-open` | Flight | passed 14/14 |
+| `20261215T025240Z-s06-aim-handover-open` | Flight | passed 32/32 |
+| `20261215T025540Z-s06-exact-budget-open` | Flight | passed 10/10 |
+| `20261215T025727Z-s07-budget-open` | Flight | passed 11/11 |
+
+The focused runs cover both pilot settings and both mod stacks. The two Flight-only Sprint 06 cases exercise a superseding height command and exact-budget arrival. The Flight-only Sprint 07 budget case checks a speed change and an unrelated movement debit, since the interrupt now closes the native walk account at Stop. Each qualifying controller receipt binds the loaded DLL and harness to this build, verifies the requested stack, and records the restored disposable copy, unchanged protected-owner digest and released reservation.
+
+Candidate 2's full matrix applies to `472aae5`. All 32 scenario/stack pairs eventually passed in 37 attempts, including four incomplete launches and one retained corner failure. The same-build corner repeat met the judged limit. The accepted single-step displacement and uneven-ground limitations, the unobserved pre-start shift, and the pending physical-input checks carry forward. Pro closed F2 through F4 on candidate 2. The follow-up settlement correction awaits owner review.
+
+| Local archive or component | SHA-256 |
+|---|---|
+| Candidate 3 ZIP | `91df3911b8536558ffe935cc0beedcf5bb4f38c85afe0d5503f40ea0870eae75` |
+| KingmakerFlight.dll | `ff907745fa4be1ac37e92b2d314d51165559e0d20388786cbf0c67e88ca2f77a` |
+| Runtime harness | `136cd85df6556de0778475a5c33918de79c76df305dd73b3be9bad4d47201f0e` |
+| Info.json (0.1.3) | `e5bc860d6fedfe044743364e25521de014e5e8732ef0b2bff352a56a099018e7` |
+
+### Earlier focused attempts
+
+| Run | Revision | Checks |
+|---|---|---:|
+| `20261215T023413Z-s08-combat-off-open` | `075ceb4` | 11/13 |
+
+## Candidate 4 — late Page Up during a climb
+
+The pilot-off order starts at 0.5 m, travels 8 m and requests 1 m of ascent. An accepted or refused Page Up ends the old climb. Its native move keeps reporting verified travel to settlement. The height written before the key stays fixed in the original account. The key keeps its own price and message.
+
+In the deterministic 0.1 m replay, a key at 7.8 m follows 0.975 m of ascent. The refused case spends 8.975 m of 9.05 m. The accepted case spends 9.975 m of 11 m, including the new 1 m climb. Candidate 3 spent 8.900 and 9.900 m. The held-Wings control spends 8.975 m and the earlier accepted key at 4 m spends 9.500 m.
+
+In Kingmaker the key fell on different movement ticks. Each passing case below observed an outstanding ascent charge, continued level travel, a separately measured key debit and exactly one settlement on the committing turn. The expected total accounts for any independently measured native walking overrun the ascent could no longer absorb. Units are metres.
+
+| Run (UTC) and stack | Key | Available on click | Travel at key | Ascent before key | Key cost | Actual travel | Native walk debit | Expected spend | Measured spend | Remaining |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 20261215T050121Z Flight | refused | 9.0500 | 7.7574 | 0.9544 | 0.0000 | 8.0000 | 8.0013 | 8.9544 | 8.9545 | 0.0955 |
+| 20261215T050121Z Flight | accepted | 11.0000 | 7.8164 | 0.9618 | 1.0000 | 8.0000 | 8.0602 | 9.9618 | 9.9618 | 1.0382 |
+| 20261215T050725Z Flight + Call of the Wild | refused | 9.0500 | 7.8008 | 0.9599 | 0.0000 | 8.0000 | 8.0141 | 8.9599 | 8.9599 | 0.0901 |
+| 20261215T050725Z Flight + Call of the Wild | accepted | 11.0000 | 7.7704 | 0.9590 | 1.0000 | 8.0000 | 7.9931 | 9.9590 | 9.9590 | 1.0410 |
+
+The harness-only predecessor `77a7fd0` loaded the exact candidate 3 DLL `ff907745fa4be1ac37e92b2d314d51165559e0d20388786cbf0c67e88ca2f77a`. Its 13/15 run `20261215T045846Z-s08-combat-off-open` retained the two witnessed failures. The refused key spent 8.8688 m against 8.9506 m expected. The accepted key spent 9.9254 m against 9.9602 m expected.
+
+On product and harness commit `32a6348aa1929334f5f30c01a8d5c1080d5b849f`, 15/15 checks passed on Flight alone and 15/15 passed with Call of the Wild. Both runs include held Stop, held arrival and an uninterrupted climb. The tested DLL is `fc5c6fc5e2e117c976da38797d1dc6eb108ddaa46fd476f21835b7fb191c111b` and the harness is `8c1a631673bd97c5a77a8e144257b3bd6f25ca2ae9bf06d1bb23dd11cb199ccc`. The first modded attempt at this same head, `20261215T050350Z-s08-combat-off-open`, passed 12/15. The accepted-key window was unobserved because the order ended at 5.840 m after a speed change. Its exact-budget and next-actor checks also failed. The unchanged repeat passed. All four attempts verified restoration and released the reservation. The key command was delivered through the product handler. Hardware acceptance, including real-mouse flashing, remains open. Earlier matrix and corner receipts retain their original product identities.

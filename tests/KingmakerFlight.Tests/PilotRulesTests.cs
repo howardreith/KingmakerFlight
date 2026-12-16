@@ -17,14 +17,16 @@ namespace KingmakerFlight.Tests
             return route;
         }
 
-        public static void AStraightFourMetreRouteWithATwoMetreRiseCostsEightInThePilotAndSixWithItOff()
+        // Sprint 08 (revised): one continuous flight, max(H, V) + V, so 4 m forward and 2 m up costs 6 m with the pilot on,
+        // no longer 8 m (4 m + 2 x 2 m for separate legs).
+        public static void AStraightFourMetreRouteWithATwoMetreRiseCostsSixWithThePilotOnAndOff()
         {
             List<RoutePoint> route = Route(0, 0, 0, 4);
             IList<RouteBend> bends = PilotRules.Bends(route);
             Assert.Equal(0, bends.Count, "no bend on a straight route");
             ManeuverCost cost = ManeuverCost.Of(AimRoute.Length(route), 1.5f, 3.5f, bends);
-            Assert.Near(8f, cost.TotalMetres, "4 m + 2 x 2 m");
-            Assert.Near(4f, cost.AscentMetres, "half-speed ascent");
+            Assert.Near(6f, cost.TotalMetres, "max(4, 2) + 2");
+            Assert.Near(2f, cost.AscentMetres, "the climb's share beyond the route");
             Assert.True(cost.Climb == ClimbKind.Ascent && cost.CheckDc == null, "a rise under 45 degrees needs no check");
             Assert.Near(6f, ManeuverCost.Ordinary(4f, 1.5f, 3.5f), "pilot off: 4 m + 2 m");
         }
@@ -132,8 +134,9 @@ namespace KingmakerFlight.Tests
             ManeuverCost vertical = ManeuverCost.Of(0f, 2f, 3f, (IList<RouteBend>)null);
             Assert.True(vertical.CheckDc == 20 && vertical.Reasons[0].What == "vertical climb", "a vertical climb: DC 20");
             Assert.Near(2f, vertical.TotalMetres, "2 x 1 m");
+            // Sprint 08 (revised): a descent with a move costs max(H, V), here max(3, 2) = 3 m (Sprint 07: 3 + 2 = 5 m).
             ManeuverCost down = ManeuverCost.Of(3f, 4f, 2f, (IList<RouteBend>)null);
-            Assert.Near(5f, down.TotalMetres, "descent at normal speed");
+            Assert.Near(3f, down.TotalMetres, "descent at normal speed: no more than its route");
         }
 
         public static void TheOrderCheckIsOneRollAgainstTheHighestReason()
@@ -182,12 +185,13 @@ namespace KingmakerFlight.Tests
             List<RoutePoint> route = Route(0, 0, 0, 3, 3, 3);
             ManeuverCost pilot = ManeuverCost.Of(AimRoute.Length(route), 2f, 3f, PilotRules.Bends(route));
             AimQuote quote = AimPlan.Quote(2f, 3f, 6f, null, CombatMode.TurnBased, true, 12f, null, pilot);
-            Assert.Near(6f + 2f + 1.524f, quote.CostMetres, "route + 2 x rise + one bend");
+            // Sprint 08 (revised): max(6, 1) + 1 + one bend = 8.524 m (Sprint 07: route + 2 x rise + bend = 9.524 m).
+            Assert.Near(6f + 1f + 1.524f, quote.CostMetres, "max(route, rise) + rise + one bend");
             Assert.True(quote.Allowed && ReferenceEquals(quote.Pilot, pilot), "allowed, with the pilot's cost");
             Assert.Contains("Fly check DC 15", AimPlan.Label(quote), "the label names the check");
             Assert.Contains("sharp turn", AimPlan.Label(quote), "and why");
-            AimQuote tight = AimPlan.Quote(2f, 3f, 6f, null, CombatMode.TurnBased, true, 9f, null, pilot);
-            Assert.Contains("not enough movement left", tight.Refusal, "9 m does not cover 9.524 m");
+            AimQuote tight = AimPlan.Quote(2f, 3f, 6f, null, CombatMode.TurnBased, true, 8.5f, null, pilot);
+            Assert.Contains("not enough movement left", tight.Refusal, "8.5 m does not cover 8.524 m");
             AimQuote off = AimPlan.Quote(2f, 3f, 6f, null, CombatMode.TurnBased, true, 9f, null, null);
             Assert.True(off.Allowed && off.Pilot == null, "pilot off: 0.1.2's 7 m fits");
             Assert.Near(7f, off.CostMetres, "pilot off: route + rise");
@@ -280,6 +284,18 @@ namespace KingmakerFlight.Tests
             ControlResult takeoff = controls.Execute(body, FlightCommand.Ascend, context);
             Assert.True(takeoff.Accepted && takeoff.Action == "takeoff", "takeoff: " + takeoff);
             Assert.Near(0.5f / 3f, budget.Spent.Sum(), "0.5 m, not doubled");
+        }
+
+        public static void AFiveFootStepAlreadyTakenIsTheReasonEvenWhileTheGameKeepsItsStepModeOn()
+        {
+            // Native run 20261213T171935Z: after 1.2 m of a five-foot step the game itself held the turn in its step mode,
+            // and the aim's label told the player to release a mode that cannot be released.
+            Assert.Equal(PilotRules.AfterFiveFootStep, PilotRules.StepRefusal(true, true), "a step taken, the mode still on");
+            Assert.Equal(PilotRules.AfterFiveFootStep, PilotRules.StepRefusal(true, false), "a step taken, the mode off");
+            Assert.Equal(PilotRules.FiveFootStepModeOn, PilotRules.StepRefusal(false, true), "the mode on, no step yet: release it");
+            Assert.Null(PilotRules.StepRefusal(false, false), "neither");
+            Assert.Contains("release it", PilotRules.FiveFootStepModeOn, "only the mode's own reason says to release it");
+            Assert.True(!PilotRules.AfterFiveFootStep.Contains("release"), "the step's reason does not");
         }
     }
 }

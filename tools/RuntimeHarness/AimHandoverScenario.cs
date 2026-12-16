@@ -225,16 +225,25 @@ namespace KingmakerFlight.RuntimeHarness
             var travel = new JObject();
             record["heightKeysDuringTheWalk"] = travel;
             yield return HeightKeysDuringTheWalk(a, turn, home, travel);
-            Check("aim handover: an order to move and then climb a metre, with Page Up and Page Down pressed during the walk: the walk is completed, the order's own climb on arrival is not made (the newer height instruction stands), its marker goes at the first key, and the turn is charged the walk and the two key presses",
-                (string)travel["previewSequence"] == "MoveThenClimb" && (int?)travel["committed"] == 1 && (bool?)travel["orderRunningAtKeys"] == true && (bool?)travel["keysAccepted"] == true
-                    && ((string)travel["lastOrder"] ?? "").Contains("a height command was given since the order") && ((string)travel["lastOrder"] ?? "").Contains("the climb was not made")
+            // Sprint 08: the climb before the keys leaves A at a height that is not whole; the later cases count in whole
+            // metres from 3.0 m (test positioning, with a comfortable budget).
+            SetRemainingMetres(a, turn, 9f);
+            travel["backTo3"] = product.TrySetAltitude(a, 3f) ?? "ok";
+            yield return Seconds(1f);
+            SetRemainingMetres(a, turn, 9f);
+            // Sprint 08 (revised expectations): the climb is flown along the way, so part of it is made before the keys; the
+            // first key ends the order's height following (the newer instruction stands) and the flight goes on level.
+            float climbedBeforeKeys = ((float?)travel["heightAtKeys"] ?? 0f) - ((float?)travel["heightBefore"] ?? 0f);
+            Check("aim handover: an order to move and climb a metre on the way, with Page Up and Page Down pressed during the flight: the flight is completed level from the height the keys left, the order's height following ends at the first key (the newer height instruction stands), its marker goes at the first key, and the turn is charged the walk, the climb earned before the keys and the two key presses",
+                (string)travel["previewSequence"] == "Diagonal" && (int?)travel["committed"] == 1 && (bool?)travel["orderRunningAtKeys"] == true && (bool?)travel["keysAccepted"] == true
+                    && ((string)travel["lastOrder"] ?? "").Contains("arrived")
                     // The last key's own receipt is still on the display when the order ends, with the order's line under it.
                     && (bool?)travel["keysByTheirOwnHandler"] == true && ((string)travel["messageAfterKeys"] ?? "").Contains("of movement spent")
-                    && ((string)travel["messageAtArrival"] ?? "").Contains("of movement spent") && ((string)travel["messageAtArrival"] ?? "").Contains("the climb was not made")
-                    && !((string)travel["messageAtArrival"] ?? "").Contains("height was changed") && !((string)travel["messageAtArrival"] ?? "").Contains("height changed")
-                    && (bool?)travel["arrival"]["atPoint"] == true && (float?)travel["heightAfter"] == (float?)travel["heightBefore"] && (int?)travel["settlements"] == 0
+                    && ((string)travel["messageAtArrival"] ?? "").Contains("of movement spent") && ((string)travel["messageAtArrival"] ?? "").Contains("arrived")
+                    && (bool?)travel["arrival"]["atPoint"] == true && climbedBeforeKeys > 0.01f && climbedBeforeKeys < 0.99f
+                    && Math.Abs(((float?)travel["heightAfter"] ?? 0f) - ((float?)travel["heightAtKeys"] ?? 9f)) < 0.01f && (int?)travel["settlements"] == 1
                     && (string)travel["markerEnd"] == "a newer height command" && (bool?)travel["markerGoneAfterFirstKey"] == true && (int?)travel["heightSupersessions"] == 1
-                    && Math.Abs((float)travel["spentMetres"] - ((float)travel["routeMetres"] + 2f)) <= 0.07f, travel);
+                    && Math.Abs((float)travel["spentMetres"] - ((float)travel["routeMetres"] + 2f + climbedBeforeKeys)) <= 0.07f, travel);
 
             // --- 4b. a second click while Ctrl is still held ------------------------------------------------------------
             var second = new JObject();
@@ -512,6 +521,7 @@ namespace KingmakerFlight.RuntimeHarness
             into["keysAtMetres"] = (a.Position - from).To2D().magnitude;
             into["orderRunningAtKeys"] = product.AimDescentPending;
             into["markerBeforeKeys"] = product.AimOrderMarker != null;
+            into["heightAtKeys"] = product.OwnedAltitude(a);
             var outcomes = new JArray();
             into["keys"] = outcomes;
             bool accepted = true;

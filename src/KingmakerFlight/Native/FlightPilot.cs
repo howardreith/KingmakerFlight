@@ -466,9 +466,8 @@ namespace KingmakerFlight.Native
         {
             TurnController turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
             if (unit == null || turn?.Unit != unit) return null;
-            if (turn.EnabledFiveFootStep) return "the five-foot step mode is on: release it to give a flight order (an order would be walked against the step's allowance)";
-            return turn.MetersMovedByFiveFootStep > 0.001f || turn.TimeMovedByFiveFootStep > 0.001f
-                ? "after a five-foot step this turn the character cannot move further, also up or down (landing is still possible)" : null;
+            // The step already taken is the reason even while the game holds the step mode on for the rest of its allowance.
+            return PilotRules.StepRefusal(turn.MetersMovedByFiveFootStep > 0.001f || turn.TimeMovedByFiveFootStep > 0.001f, turn.EnabledFiveFootStep);
         }
 
         /// <summary>Whether the unit's orders are the player's: under direct control and not panicked.</summary>

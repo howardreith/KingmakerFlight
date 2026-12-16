@@ -509,6 +509,13 @@ namespace KingmakerFlight.RuntimeHarness
 
         public int AimGlidesSuperseded => (int)(api.GetProperty("AimGlidesSuperseded")?.GetValue(null, null) ?? 0);
 
+        /// <summary>A continuous order's account in turn-based combat, the extra charged since load, and the last order's residual (Sprint 08).</summary>
+        public string AimGlideChargeState => (string)api.GetProperty("AimGlideChargeState")?.GetValue(null, null);
+
+        public float AimGlideChargedMetres => (float)(api.GetProperty("AimGlideChargedMetres")?.GetValue(null, null) ?? 0f);
+
+        public float? AimLastGlideResidual => (float?)api.GetProperty("AimLastGlideResidual")?.GetValue(null, null);
+
         /// <summary>Altitude writes made by combined orders' trajectories since load.</summary>
         public int TrajectoryWrites => (int)(api.GetProperty("TrajectoryWrites")?.GetValue(null, null) ?? 0);
 

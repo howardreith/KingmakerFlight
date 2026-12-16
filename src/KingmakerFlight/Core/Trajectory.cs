@@ -57,11 +57,43 @@ namespace KingmakerFlight.Core
 
         public float TargetAltitude { get; }
 
-        /// <summary>The confirmed progress s along the route (metres, 0 to H).</summary>
+        /// <summary>Travel credited by Observe, excluding endpoint completion used only for altitude.</summary>
+        public float ConfirmedMetres { get; private set; }
+        public float ConfirmedFraction => HorizontalMetres > 0f ? Clamp01(ConfirmedMetres / HorizontalMetres) : 0f;
+
+        /// <summary>The fraction of the approved height change actually written during the order.</summary>
+        public float WrittenChangeFraction { get; private set; }
+
+        // A newer height instruction ends this order's vertical work. Its native walk still owns
+        // the remaining horizontal travel and continues through the same movement guards.
+        public bool ControlsHeight { get; private set; } = true;
+
+        public void EndHeightControl() => ControlsHeight = false;
+
+        public void RecordWrittenAltitude(float altitude)
+        {
+            if (ControlsHeight) WrittenChangeFraction = ChangeFractionAt(altitude);
+        }
+
+        /// <summary>Progress used for altitude, including any bounded completion at arrival.</summary>
         public float ProgressMetres { get; private set; }
 
         /// <summary>The fraction p of the route flown (0 to 1; 1 for a route with no horizontal length).</summary>
         public float Fraction => HorizontalMetres > 0f ? Clamp01(ProgressMetres / HorizontalMetres) : 1f;
+
+        /// <summary>
+        /// The fraction of the order's height change made so far: (altitude − start) / (target − start), or p when the order
+        /// changes no height. It equals p unless a held Wings press re-based the trajectory; after that it follows the height
+        /// actually being made, so the extra charged by it is never ahead of the height (integration of S08 B and C).
+        /// </summary>
+        public float ChangeFraction => ChangeFractionAt(Altitude);
+
+        /// <summary>
+        /// The fraction of the order's height change that <paramref name="altitude"/> represents: (altitude − start) /
+        /// (target − start), clamped to 0 to 1, or p when the order changes no height (the extra charged for the height
+        /// actually written; owner amendment of 2026-12-14, F1).
+        /// </summary>
+        public float ChangeFractionAt(float altitude) => Math.Abs(TargetAltitude - StartAltitude) < 1e-5f ? Fraction : Clamp01((altitude - StartAltitude) / (TargetAltitude - StartAltitude));
 
         /// <summary>The altitude the trajectory has reached: start + p × (target − start), or from the re-based point after a held press.</summary>
         public float Altitude => AltitudeAt(ProgressMetres);
@@ -237,6 +269,7 @@ namespace KingmakerFlight.Core
             float added = Math.Max(0f, Math.Min(target - ProgressMetres, moved + catchUp));
             cornerCredit = Math.Max(0f, cornerCredit - Math.Max(0f, added - moved));
             ProgressMetres = Math.Min(HorizontalMetres, ProgressMetres + added);
+            ConfirmedMetres = Math.Min(HorizontalMetres, ConfirmedMetres + added);
             return added;
         }
 

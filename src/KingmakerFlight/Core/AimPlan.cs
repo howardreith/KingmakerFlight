@@ -237,19 +237,10 @@ namespace KingmakerFlight.Core
         /// <summary>No horizontal route: the height change alone, above the flyer's own ground point.</summary>
         VerticalOnly,
 
-        /// <summary>The move first at the current height, then the descent at the destination.</summary>
-        MoveThenDescend,
-
-        /// <summary>
-        /// Turn-based combat: the move first at the current height, then the climb at the destination (the game starts a
-        /// move ordered after a climb in the same order only out of combat).
-        /// </summary>
-        MoveThenClimb,
-
         /// <summary>
         /// The move and the height change together (Sprint 08): one continuous flight along the route that gains or loses
-        /// height as it goes (<see cref="Trajectory"/>). Out of combat in this build; turn-based combat keeps the legs
-        /// above until its movement is reconciled with the same flight.
+        /// height as it goes (<see cref="Trajectory"/>), in and out of combat. In turn-based combat its movement is charged
+        /// as it is earned (<see cref="ProgressCharge"/>).
         /// </summary>
         Diagonal,
     }
@@ -778,17 +769,15 @@ namespace KingmakerFlight.Core
         public const float VerticalOnlyRadius = 0.5f;
 
         /// <summary>
-        /// The leg order for a route length and a height change. Out of combat a move with a height change is one
-        /// continuous flight (<see cref="AimSequence.Diagonal"/>); in turn-based combat the move comes first and the height
-        /// change on arrival. Level travel and a change of height alone stay their own cases.
+        /// How an order is flown for a route length and a height change: a move with a height change is one continuous
+        /// flight (<see cref="AimSequence.Diagonal"/>), in and out of combat. Level travel and a change of height alone stay
+        /// their own cases.
         /// </summary>
         public static AimSequence SequenceFor(float routeMetres, float fromHeight, float toHeight, bool turnBased = false)
         {
             bool moves = routeMetres > 0f;
             if (!moves) return AimSequence.VerticalOnly;
-            if (toHeight == fromHeight) return AimSequence.MoveOnly;
-            if (!turnBased) return AimSequence.Diagonal;
-            return toHeight > fromHeight ? AimSequence.MoveThenClimb : AimSequence.MoveThenDescend;
+            return toHeight == fromHeight ? AimSequence.MoveOnly : AimSequence.Diagonal;
         }
 
         /// <summary>
@@ -848,22 +837,6 @@ namespace KingmakerFlight.Core
             quote.Unsettled = quote.Refusal != null && otherRefusal == null && (quote.Refusal == AimRoute.Pending || quote.Refusal == AimRoute.AgentBusy || quote.Refusal == NothingToDo);
             return quote;
         }
-
-        /// <summary>
-        /// Why the height change that completes a combined order is not made on arrival, or null when it is. The change
-        /// was approved from the height the order was given at. Any height command since then (a key, the panel, the
-        /// Wings icon) is the newer instruction about height, also when it was followed by another that brought the
-        /// character back to the same height: the order's own change is not made, at any cost.
-        /// </summary>
-        public static string ArrivalHeightRefusal(float? heightNow, float? heightAtOrder, bool heightInstructedSince) =>
-            heightInstructedSince ? ArrivalHeightInstructed
-            : !heightNow.HasValue || !heightAtOrder.HasValue || Math.Abs(heightNow.Value - heightAtOrder.Value) > 0.001f ? ArrivalHeightChanged
-            : null;
-
-        /// <summary>A height command was given during the order (carried out or refused; it claims nothing about the height).</summary>
-        public const string ArrivalHeightInstructed = "a height command was given since the order";
-
-        public const string ArrivalHeightChanged = "the character's height changed since the order";
 
         /// <summary>The refusal of a new order while the character's previous flight order is still being carried out.</summary>
         public const string Busy = "the previous flight order is still being carried out; wait for it, or stop the character first";
@@ -937,7 +910,7 @@ namespace KingmakerFlight.Core
 
         public static string Label(AimQuote quote)
         {
-            string height = quote.ToHeight.ToString("0.0") + " m" + (quote.Sequence == AimSequence.MoveThenClimb ? " (climbs on arrival)" : "");
+            string height = quote.ToHeight.ToString("0.0") + " m";
             if (quote.Unsettled) return height + " · " + (quote.Refusal == NothingToDo ? CurrentHeightHint : quote.Refusal);
             if (!quote.Allowed) return height + " · refused: " + quote.Refusal;
             if (quote.Mode == CombatMode.OutOfCombat) return height + " · free out of combat";

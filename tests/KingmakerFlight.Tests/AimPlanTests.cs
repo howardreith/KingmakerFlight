@@ -144,18 +144,19 @@ namespace KingmakerFlight.Tests
             Assert.True(!AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 5.995f).Allowed, "no slack: 5.995 m does not cover 6 m");
             AimQuote six = AimPlan.Quote(3f, 5f, 4f, null, CombatMode.TurnBased, true, 6f);
             Assert.True(six.Allowed, "6 m left: allowed");
-            Assert.Equal(AimSequence.MoveThenClimb, six.Sequence, "in turn-based combat the move first, then the climb");
-            Assert.Equal("5.0 m (climbs on arrival) · costs 19.7 ft of 19.7 ft left", AimPlan.Label(six), "label names the sequence");
+            // Sprint 08 (revised): in turn-based combat too the climb is flown along the way; no "(climbs on arrival)".
+            Assert.Equal(AimSequence.Diagonal, six.Sequence, "in turn-based combat one continuous flight");
+            Assert.Equal("5.0 m · costs 19.7 ft of 19.7 ft left", AimPlan.Label(six), "label without a leg order");
             // Sprint 08: out of combat the climb is flown along the route (one continuous flight), no longer first.
             Assert.Equal(AimSequence.Diagonal, AimPlan.Quote(3f, 5f, 4f, null, CombatMode.OutOfCombat, false, 0f).Sequence, "out of combat one continuous flight");
         }
 
         public static void TheLegOrderFollowsTheHeightChange()
         {
-            // Sprint 08: out of combat a descent is flown along the route; in turn-based combat (this build) after the move.
+            // Sprint 08: a descent or a climb with a move is flown along the route, out of combat and in turn-based combat.
             Assert.Equal(AimSequence.Diagonal, AimPlan.SequenceFor(4f, 5f, 3f), "out of combat the descent along the way");
             Assert.Equal(AimSequence.Diagonal, AimPlan.SequenceFor(4f, 3f, 5f), "out of combat the climb along the way");
-            Assert.Equal(AimSequence.MoveThenDescend, AimPlan.SequenceFor(4f, 5f, 3f, true), "turn-based: descent after the move");
+            Assert.Equal(AimSequence.Diagonal, AimPlan.SequenceFor(4f, 5f, 3f, true), "turn-based: also along the way");
             Assert.Equal(AimSequence.MoveOnly, AimPlan.SequenceFor(4f, 3f, 3f), "level move");
             Assert.Equal(AimSequence.VerticalOnly, AimPlan.SequenceFor(0f, 3f, 6f), "above its own ground point");
             Assert.Equal(3f, AimPlan.Quote(3f, 6f, 0f, null, CombatMode.TurnBased, true, 10f).CostMetres, "a vertical-only order costs its height");
@@ -327,7 +328,7 @@ namespace KingmakerFlight.Tests
             Assert.Near(3f, shown.CostMetres, "for 3 m");
             AimApproval approval = AimApproval.Of(shown);
             AimQuote afterPageUp = AimPlan.Quote(2.5f, 1.5f, 3f, null, CombatMode.TurnBased, true, 8f);
-            Assert.True(afterPageUp.Allowed && afterPageUp.Sequence == AimSequence.MoveThenDescend, "what the order would have become");
+            Assert.True(afterPageUp.Allowed && afterPageUp.Sequence == AimSequence.Diagonal, "what the order would have become");
             Assert.Near(4f, afterPageUp.CostMetres, "at 4 m");
             string refusal = approval.Refusal(afterPageUp, 2.5f, true);
             Assert.Equal(AimApproval.HeightInstructed, refusal, "it is not carried out");
@@ -397,17 +398,6 @@ namespace KingmakerFlight.Tests
             AimQuote nearer = AimPlan.Quote(1.5f, 2.5f, AimRoute.Length(route), null, CombatMode.TurnBased, true, 4f);
             Assert.Null(approval.Refusal(nearer, 1.5f, false), "a nearer start is within the approval");
             Assert.Near(2.91f, nearer.RouteMetres, "and the reservation is made for the route that is walked");
-        }
-
-        public static void AHeightCommandDuringTheWalkCancelsTheHeightChangeOnArrivalEvenWhenUndone()
-        {
-            Assert.Null(AimPlan.ArrivalHeightRefusal(1.5f, 1.5f, false), "untouched: the approved change is made");
-            Assert.Equal(AimPlan.ArrivalHeightInstructed, AimPlan.ArrivalHeightRefusal(2.5f, 1.5f, true), "a climb on the way stands");
-            // Page Up and Page Down during the walk: the same height on arrival, but the newer instruction was to be there.
-            Assert.Equal(AimPlan.ArrivalHeightInstructed, AimPlan.ArrivalHeightRefusal(1.5f, 1.5f, true), "away and back is still newer");
-            Assert.True(!AimPlan.ArrivalHeightInstructed.Contains("changed"), "said without claiming the height changed (the key may have been refused): " + AimPlan.ArrivalHeightInstructed);
-            Assert.Equal(AimPlan.ArrivalHeightChanged, AimPlan.ArrivalHeightRefusal(null, 1.5f, false), "no longer airborne");
-            Assert.Equal(AimPlan.ArrivalHeightChanged, AimPlan.ArrivalHeightRefusal(2.5f, 1.5f, false), "another height, however it came about");
         }
 
         public static void WithoutTheApprovalTheSameArrivalIsRefusedAfterTheMove()

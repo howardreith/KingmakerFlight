@@ -144,9 +144,12 @@ namespace KingmakerFlight.RuntimeHarness
             // against, as in 0.1.2): 10 cm.
             Func<JObject, bool> chargedTotal = o => (int?)o["committed"] == 1 && (float)o["spentMetres"] <= (float)o["displayedTotalMetres"] + 0.1f
                 && (float)o["spentMetres"] >= (float)o["displayedTotalMetres"] - 0.15f && (bool?)o["atPoint"] == true;
-            Check("travel climb: a straight route with a climb previews the route once plus twice the rise (no bend, no check), and the committed order was charged that total, climb included",
-                previewed(climb) && Math.Abs(P(climb, 1) - 2f * (float)climb["riseMetres"]) < 0.001f && (float)climb["riseMetres"] >= 0.9f && P(climb, 3) == 0f && P(climb, 5) < 0f
-                    && Math.Abs(P(climb, 4) - ((float)climb["routeMetres"] + 2f * (float)climb["riseMetres"])) < 0.001f && Math.Abs((float)climb["displayedTotalMetres"] - P(climb, 4)) < 0.001f
+            // Sprint 08 (revised expectation): one continuous flight costs max(H, V) + V with the pilot on (Sprint 07: route
+            // plus twice the rise, for separate legs); the climb's share beyond the route is max(H, V) + V - H.
+            float climbH = (float)climb["routeMetres"], climbV = (float)climb["riseMetres"];
+            Check("travel climb: a straight route with a climb previews max(route, rise) plus the rise, one continuous flight (no bend, no check), and the committed order was charged that total, climb included",
+                previewed(climb) && Math.Abs(P(climb, 1) - (Math.Max(climbH, climbV) + climbV - climbH)) < 0.001f && climbV >= 0.9f && P(climb, 3) == 0f && P(climb, 5) < 0f
+                    && Math.Abs(P(climb, 4) - (Math.Max(climbH, climbV) + climbV)) < 0.001f && Math.Abs((float)climb["displayedTotalMetres"] - P(climb, 4)) < 0.001f
                     && chargedTotal(climb) && (bool?)climb["atHeight"] == true, climb);
             Check("travel sharp bend: a route at a right angle to the last movement this turn previews a bend at the start (over 45 degrees: 5 ft, Fly check DC 15), and the product charged 5 ft for it when the order began, within the displayed total",
                 previewed(sharp) && P(sharp, 6) == 1f && P(sharp, 7) > 45f && P(sharp, 7) < 170f && Math.Abs(P(sharp, 3) - 1.524f) < 0.001f && P(sharp, 5) == 15f

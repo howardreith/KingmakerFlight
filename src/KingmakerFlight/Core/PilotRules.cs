@@ -241,6 +241,21 @@ namespace KingmakerFlight.Core
     /// </summary>
     public static class PilotRules
     {
+        /// <summary>The turn's five-foot step has been taken (any of it): no other movement this turn, up or down included.</summary>
+        public const string AfterFiveFootStep = "after a five-foot step this turn the character cannot move further, also up or down (landing is still possible)";
+
+        /// <summary>The game's five-foot step mode is on and no step has been taken yet: a flight order would be walked against the step's allowance.</summary>
+        public const string FiveFootStepModeOn = "the five-foot step mode is on: release it to give a flight order (an order would be walked against the step's allowance)";
+
+        /// <summary>
+        /// Why no movement is possible under the pilot around the turn's five-foot step, or null. A step already taken comes
+        /// first: once any of it is used the game keeps the turn in its step mode by itself, for what is left of the step's
+        /// allowance (native run 20261213T171935Z), and "release it" would be advice the player cannot follow. The mode's own
+        /// reason is for a step not yet taken.
+        /// </summary>
+        public static string StepRefusal(bool stepTakenThisTurn, bool stepModeOn) =>
+            stepTakenThisTurn ? AfterFiveFootStep : stepModeOn ? FiveFootStepModeOn : null;
+
         /// <summary>5 ft in metres: an ordinary or sharp bend's charge.</summary>
         public const float BendFeeMetres = 5f * FlightPanelText.MetresPerFoot;
 
@@ -633,10 +648,17 @@ namespace KingmakerFlight.Core
 
         public float RouteMetres { get; }
 
-        /// <summary>Twice the positive height change (half-speed ascent).</summary>
+        /// <summary>
+        /// The climb's share of the order's base cost beyond the route walked (Sprint 08, one continuous flight):
+        /// max(H, V) + V − H for a rise V over a horizontal route H. Ordinary Wings ascend at half speed at 45°, so a climb
+        /// no steeper than that costs H + V, and a steeper one costs twice its rise (2V when H = 0, as a vertical climb).
+        /// </summary>
         public float AscentMetres { get; }
 
-        /// <summary>The height lost, once (normal speed).</summary>
+        /// <summary>
+        /// The descent's share of the order's base cost beyond the route walked: max(H, V) − H. Wings descend at normal
+        /// speed, so a descent no steeper than 45° costs nothing more than its route, and a steeper one its extra drop.
+        /// </summary>
         public float DescentMetres { get; }
 
         public ReadOnlyCollection<RouteBend> Bends { get; }
@@ -661,7 +683,10 @@ namespace KingmakerFlight.Core
         /// <summary>The DC of the order's one check (the highest reason), or null when none is needed.</summary>
         public int? CheckDc => Reasons.Count == 0 ? (int?)null : Reasons.Max(r => r.Dc);
 
-        /// <summary>The pilot's cost of an order: horizontal route once, ascent twice, descent once, plus turn charges.</summary>
+        /// <summary>
+        /// The pilot's cost of an order (Sprint 08, the continuous-flight adaptation): a climb max(H, V) + V, a descent
+        /// max(H, V), level travel H, plus turn charges. No second diagonal multiplier is applied.
+        /// </summary>
         public static ManeuverCost Of(float routeMetres, float fromHeight, float toHeight, BendPlan plan)
         {
             ManeuverCost cost = Of(routeMetres, fromHeight, toHeight, plan?.Bends);
@@ -689,7 +714,10 @@ namespace KingmakerFlight.Core
             }
 
             if (climb == ClimbKind.SteepAscent) reasons.Add(new ManeuverReason(routeMetres > PilotRules.ZeroLengthMetres ? "steep climb" : "vertical climb", FlyRules.SteepAscentDc, "steep climb"));
-            return new ManeuverCost(Math.Max(0f, routeMetres), rise > 0f ? 2f * rise : 0f, rise < 0f ? -rise : 0f, bends, climb, reasons);
+            float h = Math.Max(0f, routeMetres);
+            float ascent = rise > 0f ? Math.Max(h, rise) + rise - h : 0f;
+            float descent = rise < 0f ? Math.Max(0f, -rise - h) : 0f;
+            return new ManeuverCost(h, ascent, descent, bends, climb, reasons);
         }
 
         /// <summary>The cost with the pilot off (0.1.2): route plus one metre per metre of height, no checks.</summary>
