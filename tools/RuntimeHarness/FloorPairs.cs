@@ -121,7 +121,11 @@ namespace KingmakerFlight.RuntimeHarness
                 if ((Node(aisle) - aisle).To2D().magnitude <= 0.05f) target = aisle;
             }
 
-            if (!guarded)
+            if (guarded)
+            {
+                yield return RefuseHigh(a, id, start, target.Value, high);
+            }
+            else
             {
                 // Each release precedes the next reset. Only the final
                 // independent flight receives an induced placement.
@@ -146,6 +150,69 @@ namespace KingmakerFlight.RuntimeHarness
                 }
             }
             yield return FloorLeg(a, id + "-low", start, lowEnd, 0.5f, walkAway: true);
+        }
+
+        private IEnumerator RefuseHigh(UnitEntityData a, string id, Vector3 start, Vector3 end, float high)
+        {
+            a.Commands.InterruptAll();
+            a.Position = start;
+            Select(a);
+            Game.Instance.IsPaused = false;
+            var wings = GrantWingsAbility(a, DiagnoseWings[0][2], id + "-refusal");
+            if (wings != null && !wings.IsOn) wings.IsOn = true;
+            yield return Seconds(0.7f);
+            Focus(a);
+            var data = new JObject { ["requested"] = high, ["position"] = NativeProbe.V(a.Position) };
+            bool grounded = !product.OwnedAltitude(a).HasValue && Near(a.FlyHeight, 0f) && (a.Position - start).magnitude <= 0.05f;
+            int orders = product.AimOrdersCommitted, rolls = product.PilotCheckCounts[0];
+            long cursor = product.EventsRecorded;
+            string why = product.TryTakeOff(a, high);
+            data["reason"] = why;
+            yield return Frames(8);
+            bool unchanged = !product.OwnedAltitude(a).HasValue && Near(a.FlyHeight, 0f)
+                && (a.Position - start).magnitude <= 0.05f && (a.View.transform.position - start).magnitude <= 0.05f
+                && product.AimOrdersCommitted == orders && product.PilotCheckCounts[0] == rolls;
+            data["events"] = new JArray(NewEvents(cursor));
+            Check("floor refusal: " + id, grounded && !product.PilotEnabled && !product.DestinationControls && unchanged
+                && why != null && (why.Contains("floor") || why.Contains("clearance") || why.Contains("unverified"))
+                && !NewEvents(cursor).Any(e => e.Contains(" takeoff ")), data);
+            LandIfHeld(a);
+            if (id != "VT6") yield break;
+
+            string low = product.TryTakeOff(a, 0.5f);
+            StartDestinationInput();
+            var input = new DestinationSample { Ground = end };
+            AimInjector.Destination = input;
+            yield return Seconds(0.8f);
+            var edit = new JObject { ["initial"] = product.AimLabel, ["position"] = NativeProbe.V(a.Position) };
+            bool lowShown = low == null && product.AimAllowed && product.AimPreviewDrawn && product.AimSequenceName == "MoveOnly";
+            input.Ctrl = true;
+            input.Wheel = 5;
+            yield return Frames(3);
+            input.Ctrl = false;
+            yield return Seconds(0.6f);
+            edit["high"] = product.AimLabel;
+            edit["target"] = product.AimTarget;
+            bool refused = product.AimTarget >= 5f && product.AimDrawnRefused && !product.AimAllowed
+                && (product.AimLabel ?? "").Contains("floor");
+            input.Mouse = true;
+            yield return Seconds(1f);
+            input.Escape = true;
+            yield return Frames(5);
+            input.Ui = true;
+            yield return Frames(5);
+            edit["orders"] = product.AimOrdersCommitted - orders;
+            edit["rolls"] = product.PilotCheckCounts[0] - rolls;
+            edit["clicks"] = input.ClicksSent;
+            edit["after"] = NativeProbe.V(a.Position);
+            edit["released"] = !product.AimCapturing && !product.AimCommitPending && !product.AimDescentPending;
+            Check("floor aimed: VT6", lowShown && refused && input.ClicksSent == 1 && (bool)edit["released"]
+                && (int)edit["orders"] == 0 && (int)edit["rolls"] == 0 && ReachedStep(a, 0.5f)
+                && (a.Position - start).To2D().magnitude < 0.01f && !a.View.MovementAgent.IsReallyMoving, edit);
+            AimInjector.Destination = null;
+            product.SetDestinationControls(false);
+            LandIfHeld(a);
+            yield return Frames(6);
         }
 
         private static Vector3? LowRoute(Vector3 start)

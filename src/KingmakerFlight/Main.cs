@@ -34,6 +34,8 @@ namespace KingmakerFlight
             // First, before gameplay compiles any caller of the carrier's setter (see CarrierWriteHook).
             CarrierWriteHook.Install(modEntry.Info.Id);
             Log("Carrier write hook: " + CarrierWriteHook.Status + ".");
+            FloorGuard.Install(modEntry.Info.Id);
+            Log("Flight support: " + FloorGuard.Status + ".");
             ReachGuard.Install(modEntry.Info.Id);
             Log("Attack reach guard: " + ReachGuard.Status + ".");
             GroundHazardGuard.Install(modEntry.Info.Id);
@@ -188,6 +190,7 @@ namespace KingmakerFlight
                 {
                     bool removed = CarrierWriteHook.Remove();
                     Log((removed ? "Carrier write hook " : "Unload refused: carrier write hook ") + CarrierWriteHook.Status + ".");
+                    bool floorsRemoved = FloorGuard.Remove();
                     bool guardRemoved = ReachGuard.Remove();
                     Log((guardRemoved ? "Attack reach guard " : "Unload refused: attack reach guard ") + ReachGuard.Status + ".");
                     bool hazardRemoved = GroundHazardGuard.Remove();
@@ -198,7 +201,7 @@ namespace KingmakerFlight
                     Log((aimRemoved ? "Flight aim " : "Unload refused: Flight aim ") + FlightAim.Status + ".");
                     bool turnsRemoved = TurnLifecycle.Remove();
                     Log((turnsRemoved ? "Turn lifecycle " : "Unload refused: turn lifecycle ") + TurnLifecycle.Status + ".");
-                    return removed && guardRemoved && hazardRemoved && wingsRemoved && aimRemoved && turnsRemoved;
+                    return removed && floorsRemoved && guardRemoved && hazardRemoved && wingsRemoved && aimRemoved && turnsRemoved;
                 });
             return done;
         }

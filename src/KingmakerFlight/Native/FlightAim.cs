@@ -1455,6 +1455,12 @@ namespace KingmakerFlight.Native
             // the returned route immediately before any roll or first dispatch.
             if (other == null && PilotRules.CheckStep(pilot != null, state.Destination != null, state.VerticalOnly))
                 other = FlightPilot.StepRefusal(state.Unit);
+            if (other == null && (state.VerticalOnly || state.Route != null))
+            {
+                var body = FloorGuard.Body(state.Unit);
+                other = body == null ? FloorSafety.Missing
+                    : FloorProbe.Route(body, from, state.Target, state.VerticalOnly ? null : state.Route);
+            }
             AimQuote quote = AimPlan.Quote(from, state.Target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other, pilot,
                 pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null);
             // The turn's end the order leads to, part of what the click approves (owner review of candidate 2).
@@ -1926,6 +1932,32 @@ namespace KingmakerFlight.Native
         // finished, is stopped with it. This holds however the order ended (something else asked of the character, the
         // game leaving ordinary play, a changed flight or turn, a failure, or its ordinary completion with a move the
         // game never reported finished): the move never goes on, or resumes, after Flight has said the order ended.
+        internal static string CheckRemaining(UnitFlightBody body, List<Vector3> path, int first)
+        {
+            float current = body.NativeHeight;
+            float target = current;
+            if (legs.TryGetValue(body.Id, out PendingLeg leg) && leg.Glide != null && !leg.GlideHeld
+                && leg.Travel.ControlsHeight) target = leg.Target;
+            return FloorProbe.Route(body, current, target, path, first);
+        }
+
+        internal static void FloorStop(UnitEntityData unit, string why)
+        {
+            if (legs.TryGetValue(unit.UniqueId, out PendingLeg pending))
+            {
+                legs.Remove(unit.UniqueId);
+                Abandon(pending);
+                Report(unit, pending.Sequence, why + ". " + Rest(pending) + ".");
+            }
+            else
+            {
+                unit.Commands.InterruptMove();
+                FlightInput.ShowMessage(unit.CharacterName + ": " + why + ".");
+            }
+
+            if (orderMarker?.Unit == unit) ClearOrderMarker(why);
+        }
+
         private static void Abandon(PendingLeg pending)
         {
             SettleGlide(pending);

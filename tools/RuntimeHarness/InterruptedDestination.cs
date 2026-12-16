@@ -72,6 +72,7 @@ namespace KingmakerFlight.RuntimeHarness
             TurnController turn, Vector3 home, Vector3 direction)
         {
             PadMoves.Watch(a, harmony);
+            if (request.Scenario == "s10-floor-turn-open") yield return ChangingFloor(a, turn, home, direction);
             var input = new DestinationSample { Ui = true };
             AimInjector.Destination = input;
             yield return CombatPosition(a, turn, home, 0.5f);

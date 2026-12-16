@@ -522,7 +522,7 @@ namespace KingmakerFlight.Core
             // The exact source the takeoff would be granted for (a source a quote has seen but not yet bound is checked when
             // the command binds it).
             if (source != null && source != PreviewSource && SourceStillActive != null && !SafeSourceCheck(body, source)) return SourceEndedDuring;
-            return null;
+            return (body as IFloorClearance)?.CheckHeight(altitude);
         }
 
         /// <summary>
@@ -548,7 +548,7 @@ namespace KingmakerFlight.Core
             if (!record.Body.Exists || record.Body.NativeWriterActive || !record.Body.CanPlace || record.Faulted) return "the unit's flight was released";
             bool? ours = HoldsOurValueNow(record);
             if (!ours.HasValue) return UnreadableHeight;
-            return ours.Value ? null : "the unit's flight was released";
+            return ours.Value ? (record.Body as IFloorClearance)?.CheckHeight(altitude) : "the unit's flight was released";
         }
 
         /// <summary>
@@ -618,6 +618,8 @@ namespace KingmakerFlight.Core
                 // The carrier reads back exactly what was written: any value but an exact zero, however small, is another
                 // writer's height (and NaN is never ground).
                 if (!(baseline == 0f)) return "another writer holds the unit's height (" + baseline.ToString("0.###") + " m)";
+                string floorRefusal = (body as IFloorClearance)?.CheckHeight(altitude);
+                if (floorRefusal != null) return floorRefusal;
                 // The exact source this takeoff was granted for, re-checked after the carrier read (and any hook in it).
                 if (source != null && SourceStillActive != null && !SafeSourceCheck(body, source)) return SourceEndedDuring;
                 // A native writer started by a hook in that lookup.
@@ -691,6 +693,8 @@ namespace KingmakerFlight.Core
 
             if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
             if (!Verify(record)) return "the unit's flight was released";
+            string floorRefusal = (record.Body as IFloorClearance)?.CheckHeight(altitude);
+            if (floorRefusal != null) return floorRefusal;
             // Re-checked at the write boundary: a hook in the carrier read may have ended the source without calling Flight
             // (Codex round 16).
             if (SourceGone(record))

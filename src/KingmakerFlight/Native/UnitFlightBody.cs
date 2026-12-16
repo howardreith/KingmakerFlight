@@ -13,7 +13,7 @@ namespace KingmakerFlight.Native
     /// and <c>UnitMovementAgentBase.Move</c> (moving) both write the view transform and the entity position at that height,
     /// so gameplay position and the visible model stay one value. Unity's Y axis is up; units are metres.
     /// </summary>
-    internal sealed class UnitFlightBody : IFlightBody
+    internal sealed class UnitFlightBody : IFlightBody, IFloorClearance
     {
         public UnitFlightBody(UnitEntityData unit)
         {
@@ -35,7 +35,20 @@ namespace KingmakerFlight.Native
 
         public void WriteCarrier(float metres) => Unit.FlyHeight = metres;
 
-        public void Place() => Unit.View.ForcePlaceAboveGround();
+        // This instance lives exactly as long as the controller's flight.
+        internal float? Support { get; set; }
+        internal string StopReason { get; set; }
+
+        public string CheckHeight(float target) => FloorProbe.Route(this, NativeHeight, target);
+
+        public void Place()
+        {
+            var position = Unit.View.transform.position;
+            if (!FloorProbe.Low(position, Support ?? position.y, out var low))
+                throw new System.InvalidOperationException(FloorSafety.Missing);
+            Support = low.point.y;
+            Unit.View.ForcePlaceAboveGround();
+        }
 
         /// <summary>
         /// The engine's only other writers of <see cref="UnitEntityData.FlyHeight"/>, detected on this unit:
