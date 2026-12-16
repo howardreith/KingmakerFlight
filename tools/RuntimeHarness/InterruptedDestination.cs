@@ -15,10 +15,62 @@ namespace KingmakerFlight.RuntimeHarness
 {
     internal sealed partial class ElevationScenario
     {
+        // The turn-based controller rejected the pause request in
+        // 032004Z. Observe the real pause in ordinary exploration.
+        private IEnumerator PauseDestination(UnitEntityData a)
+        {
+            StartDestinationInput();
+            var input = new DestinationSample { Ui = true };
+            AimInjector.Destination = input;
+            yield return Frames(6);
+            int orders = product.AimOrdersCommitted, rolls = product.PilotCheckCounts[0];
+            Vector3 position = a.Position;
+            float? height = product.OwnedAltitude(a);
+            input.Ui = false;
+            input.X += 30f;
+            input.Ground = Node(GroundOf(a) + AwayFromCamera(a) * 3f);
+            yield return Seconds(0.7f);
+            input.Ctrl = true;
+            input.Wheel = 1;
+            yield return Frames(4);
+            input.Ctrl = false;
+            yield return Frames(6);
+            var mark = product.AimGround;
+            float? target = product.AimTarget;
+            long generation = product.DestinationGeneration;
+            bool shown = mark != null && product.AimAllowed && product.AimPreviewDrawn && height.HasValue
+                && product.DestinationExplicit && target == height + 1f;
+            var data = new JObject { ["label"] = product.AimLabel, ["height"] = height, ["target"] = target };
+            bool wasPaused = Game.Instance.IsPaused;
+            bool retained = true;
+            try
+            {
+                Game.Instance.IsPaused = true;
+                for (int i = 0; i < 24; i++)
+                {
+                    yield return null;
+                    retained &= Game.Instance.IsPaused && product.DestinationGeneration == generation
+                        && product.AimAllowed && product.DestinationExplicit && SameDestination(mark, product.AimGround)
+                        && product.AimTarget == target && product.AimCostMetres == 0f && product.OwnedAltitude(a) == height;
+                }
+                data["paused"] = Game.Instance.IsPaused;
+                data["retained"] = retained;
+            }
+            finally { Game.Instance.IsPaused = wasPaused; }
+
+            yield return Frames(5);
+            Check("destination pause: same explicit preview without cost", shown && retained && !wasPaused
+                && product.DestinationGeneration == generation && SameDestination(mark, product.AimGround)
+                && product.AimTarget == target && product.AimOrdersCommitted == orders && product.PilotCheckCounts[0] == rolls
+                && (position - a.Position).magnitude < 0.01f && product.OwnedAltitude(a) == height, data);
+            input.Escape = true;
+            yield return Frames(4);
+            input.Ui = true;
+        }
+
         private IEnumerator InterruptedDestination(UnitEntityData a, ActivatableAbility wings,
             TurnController turn, Vector3 home, Vector3 direction)
         {
-            StartDestinationInput();
             PadMoves.Watch(a, harmony);
             var input = new DestinationSample { Ui = true };
             AimInjector.Destination = input;
@@ -38,29 +90,9 @@ namespace KingmakerFlight.RuntimeHarness
 
             input.Ctrl = false;
             yield return Frames(6);
-            var mark = product.AimGround;
-            float cost = product.AimCostMetres ?? -1f;
-            long generation = product.DestinationGeneration;
-            var before = new JObject { ["label"] = product.AimLabel, ["quote"] = cost, ["budget"] = budget };
-            bool shown = mark != null && product.AimAllowed && product.AimPreviewDrawn && Near(cost, 8f, 0.05f)
-                && Near(product.AimTarget ?? -1f, 2.5f) && Near(budget, 12f);
-            bool wasPaused = Game.Instance.IsPaused;
-            try
-            {
-                Game.Instance.IsPaused = true;
-                yield return Frames(16);
-                bool held = Game.Instance.IsPaused && product.DestinationGeneration == generation
-                    && product.AimAllowed && SameDestination(mark, product.AimGround) && Near(product.AimTarget ?? -1f, 2.5f)
-                    && Near(product.AimCostMetres ?? -1f, cost) && Near(Balance(turn), budget);
-                before["paused"] = Game.Instance.IsPaused;
-                before["retained"] = held;
-                before["after"] = Balance(turn);
-                Check("destination pause: same explicit preview without cost", shown && held && ReferenceEquals(turn, CurrentTurn)
-                    && moves == PadMoves.Count && product.AimOrdersCommitted == orders && product.PilotCheckCounts[0] == rolls, before);
-            }
-            finally { Game.Instance.IsPaused = wasPaused; }
-
-            yield return Frames(6);
+            float quote = product.AimCostMetres ?? -1f;
+            bool displayed = Near(budget, 12f) && Near(quote, 8f, 0.05f) && Near(product.AimTarget ?? -1f, 2.5f)
+                && product.AimAllowed && product.AimPreviewDrawn && Near(Balance(turn), budget);
             int firstWrite = product.TrajectoryWrites, firstSettlement = product.Settlements;
             input.Mouse = true;
             float deadline = Time.realtimeSinceStartup + 10f;
@@ -73,7 +105,7 @@ namespace KingmakerFlight.RuntimeHarness
             bool triggered = wings != null && active && ReferenceEquals(CurrentTurn, turn) && ReferenceEquals(turn, input.TurnOnClick)
                 && product.AimDescentPending && product.TrajectoryWrites > firstWrite && distance >= 2f && distance < 3f;
             var data = new JObject { ["active"] = active, ["trigger"] = triggered, ["distance"] = distance,
-                ["height"] = product.OwnedAltitude(a), ["before"] = Balance(turn), ["budget"] = budget };
+                ["height"] = product.OwnedAltitude(a), ["before"] = Balance(turn), ["budget"] = budget, ["quote"] = quote };
             long cursor = product.EventsRecorded;
             float removedAt = Time.realtimeSinceStartup;
             if (triggered)
@@ -99,7 +131,7 @@ namespace KingmakerFlight.RuntimeHarness
             data["last"] = product.AimLastOrder;
             data["orders"] = product.AimOrdersCommitted - orders;
             data["moves"] = PadMoves.Count - moves;
-            Check("destination loss: own Wings removed in motion, grounded, no late climb", removed && delay <= 5f
+            Check("destination loss: own Wings removed in motion, grounded, no late climb", displayed && removed && delay <= 5f
                 && (string)data["release"] != null && (bool)data["landed"] && LandedUnit(a)
                 && product.TrajectoryWrites == writes && !product.AimDescentPending && !product.AimCommitPending
                 && ReferenceEquals(CurrentTurn, turn) && product.AimOrdersCommitted == orders + 1

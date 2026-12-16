@@ -60,7 +60,8 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 tookOff = Outcome(a, "ascend", record, "takeoff")?.Accepted == true;
                 if (preview) yield return MousePreview(a, null);
-                else if (!corner && !loss) StartInjector();
+                else if (loss) yield return PauseDestination(a);
+                else if (!corner) StartInjector();
             }
             yield return Seconds(2f);
             var setup = new JObject { ["aimReady"] = product.AimReady };

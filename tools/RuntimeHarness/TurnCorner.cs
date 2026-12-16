@@ -87,6 +87,7 @@ namespace KingmakerFlight.RuntimeHarness
                 float travel = 0f, worst = 0f, last = from, change = 0f, stopHeight = -1f;
                 bool continuous = true;
                 var frames = new JArray();
+                var interrupt = new JObject();
                 sample.Mouse = true;
                 for (float t = 0; t < 20f; t += Time.unscaledDeltaTime)
                 {
@@ -104,6 +105,13 @@ namespace KingmakerFlight.RuntimeHarness
                     if (stop && stopHeight < 0f && along >= length * 0.5f && product.AimDescentPending)
                     {
                         stopHeight = height;
+                        interrupt["engineStep"] = a.HasMotionThisTick && a.LastMoveTime == Game.Instance.TimeController.GameTime;
+                        interrupt["atStop"] = along;
+                        interrupt["prior"] = AlongRoute(path, a.PreviousPosition);
+                        interrupt["agentMoving"] = a.View.MovementAgent.IsReallyMoving;
+                        interrupt["previousPoll"] = product.AimGlideState;
+                        interrupt["time"] = turn.TimeMoved;
+                        interrupt["spent"] = budget - Balance(turn);
                         Game.Instance.UI.SelectionManager.Stop();
                     }
                     if (product.Settlements != settlements) break;
@@ -124,10 +132,21 @@ namespace KingmakerFlight.RuntimeHarness
                     ["atStop"] = stopHeight, ["actual"] = actual, ["worst"] = worst, ["step"] = change,
                     ["continuous"] = continuous, ["last"] = product.AimLastOrder, ["settlement"] = product.LastSettlement,
                 };
-                evidence.WriteJson("corner-" + kind + ".json", new JObject { ["preview"] = data, ["execution"] = summary,
-                    ["columns"] = "frame,along,travel,height,remaining,commands", ["frames"] = frames });
+                if (stop && stopHeight > 0f)
+                {
+                    // Native movement can debit a further tick after Stop.
+                    // Do not let it hide missing cost for work already done.
+                    float earned = (float)interrupt["atStop"] + Mathf.Abs(stopHeight - from);
+                    float walked = Field(product.LastSettlement, "walked=");
+                    float paid = Field(product.LastSettlement, "charged=");
+                    interrupt["earned"] = earned;
+                    interrupt["accounted"] = walked + paid;
+                    interrupt["laterDebit"] = spend - walked - paid;
+                    interrupt["delta"] = walked + paid - earned;
+                    summary["interrupt"] = interrupt;
+                }
                 bool reached = stop
-                    ? stopHeight > from && stopHeight < to && Near(actual, stopHeight, 0.01f) && miss > 1f
+                    ? stopHeight > from && stopHeight < to && (float)interrupt["delta"] >= -0.002f && Near(actual, stopHeight, 0.01f) && miss > 1f
                         && Near(alongEnd, length * 0.5f, 0.3f) && Near(spend, alongEnd + Mathf.Abs(actual - from), 0.15f)
                         && spend < quote && ((string)summary["last"] ?? "").Contains("stopped")
                     : miss < 0.15f && Near(actual, to, 0.01f) && Near(spend, quote, 0.01f) && issued == points - 1;
@@ -135,6 +154,8 @@ namespace KingmakerFlight.RuntimeHarness
                     && PadMoves.Count - moves == issued && product.AimOrdersCommitted == orders + 1
                     && product.Settlements == settlements + 1 && product.PilotCheckCounts[0] == rolls
                     && ReferenceEquals(turn, sample.TurnOnClick) && ReferenceEquals(turn, CurrentTurn) && !product.AimDescentPending;
+                evidence.WriteJson("corner-" + kind + ".json", new JObject { ["preview"] = data, ["execution"] = summary,
+                    ["columns"] = "frame,along,travel,height,remaining,commands", ["frames"] = frames });
                 Check("destination corner execution: " + kind, ok, summary);
                 if (!ok) yield break;
             }
