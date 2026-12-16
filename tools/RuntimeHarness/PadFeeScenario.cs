@@ -16,14 +16,16 @@ namespace KingmakerFlight.RuntimeHarness
             SetRemainingMetres(a, turn, 12f);
             string setup = product.TrySetAltitude(a, 4.5f);
             yield return VirtualPad.Hold(PadOpen, 0.75f);
+            SetRemainingMetres(a, turn, 12f); // separate approach after the setup climb
             int before = PadMoves.Count;
             yield return AimWithStick(a, 4f);
             float[] target = product.AimGround;
+            string approach = product.AimLabel;
             if (product.AimAllowed) yield return VirtualPad.Press(PadOk);
             yield return Seconds(3f);
             bool established = setup == null && ReachedStep(a, 4.5f) && PadMoves.Count == before + 1
                 && PadDistance(a, target) < 0.15f && product.TravelHeadingOf(a) != null && ReferenceEquals(turn, CurrentTurn);
-            Check("pad incoming: level approach", established, new JObject { ["setup"] = setup,
+            Check("pad incoming: level approach", established, new JObject { ["setup"] = setup, ["approach"] = approach, ["message"] = product.PlayerMessage,
                 ["height"] = product.OwnedAltitude(a), ["moves"] = PadMoves.Count - before, ["error"] = PadDistance(a, target) });
             if (!established) yield break;
             yield return FeeLanding(a, turn, false);

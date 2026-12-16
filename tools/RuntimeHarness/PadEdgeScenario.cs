@@ -234,8 +234,13 @@ namespace KingmakerFlight.RuntimeHarness
             float native = (turn.TimeMoved - moved) * speed;
             data["nativeWalk"] = native;
             data["afterPanel"] = delayed;
-            data["verticalPaid"] = spend - native - PadEdges.PricePaid;
-            data["reconciled"] = native + Math.Abs(shown - from) + PadEdges.PricePaid;
+            // Native walk ticks and credited path progress need not coincide.
+            // The settlement includes any progress debit in addition to height.
+            string account = product.LastSettlement ?? "";
+            float extra = Field(account, "charged=") + Field(account, "arrivalWalk=");
+            data["earnedHeight"] = Math.Abs(shown - from);
+            data["extraPaid"] = extra;
+            data["reconciled"] = native + extra + Field(account, "bends=") + PadEdges.PricePaid;
             data["beforePanel"] = PadEdges.Before;
             data["panelLine"] = PadEdges.Line;
             data["landed"] = landed;
@@ -259,6 +264,7 @@ namespace KingmakerFlight.RuntimeHarness
                 && landed && LandedState(a) && PadEdges.Lands == lands + 1 && product.Settlements == settled + 1
                 && product.AimOrdersCommitted == orders + 1 && product.PilotCheckCounts[0] == rolls && walksAtPress > moves && PadMoves.Count == walksAtPress
                 && !a.View.MovementAgent.IsReallyMoving && (float)data["laterMotion"] < 0.01f && Math.Abs(expected - spend) < 0.15f
+                && Math.Abs(Field(account, "residual=")) < 0.002f && Math.Abs(native - Field(account, "walked=") - delayed) < 0.002f
                 && Math.Abs((float)data["reconciled"] - spend) < 0.002f, data);
             // Restore a failed trial to the same initial state for the next observation.
             if (!LandedState(a))
