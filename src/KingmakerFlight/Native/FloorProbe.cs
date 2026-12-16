@@ -14,7 +14,11 @@ namespace KingmakerFlight.Native
     internal static class FloorProbe
     {
         internal const int Ground = 2097409;
-        private const int Solid = ~((1 << 4) | (1 << 9) | (1 << 10) | (1 << 15) | (1 << 17) | (1 << 18) | (1 << 22));
+        // Exclude water / camera helpers, units, selection, the doll room,
+        // ability & order volumes, cloth and helper layers. The game's
+        // endpoint marker (16) itself covers a legal low destination.
+        private const int Solid = ~((1 << 4) | (1 << 9) | (1 << 10) | (1 << 15)
+            | (1 << 16) | (1 << 17) | (1 << 18) | (1 << 22));
         private static readonly Collider[] overlaps = new Collider[32];
         private static readonly RaycastHit[] sweep = new RaycastHit[32];
 
@@ -38,17 +42,7 @@ namespace KingmakerFlight.Native
             return FloorSafety.Support(floor.y, floor.y, ray.point.y, lift);
         }
 
-        private static bool Obstacle(Collider c)
-        {
-            if (c == null || c.GetComponentInParent<UnitEntityView>() != null) return false;
-            if (c != lastContact)
-            {
-                lastContact = c;
-                Main.Log("Airspace contact: " + c.name + " layer " + c.gameObject.layer + " bounds " + c.bounds);
-            }
-            return true;
-        }
-        private static Collider lastContact;
+        private static bool Obstacle(Collider c) => c != null && c.GetComponentInParent<UnitEntityView>() == null;
 
         private static bool Obstructed(Vector3 previous, Vector3 feet, float radius, float height)
         {

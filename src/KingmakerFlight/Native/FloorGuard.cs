@@ -129,13 +129,18 @@ namespace KingmakerFlight.Native
         {
             UnitFlightBody body = Owner(__instance.Unit);
             if (body == null || !__instance.IsReallyMoving) return true;
-            var path = __instance.Path?.vectorPath;
-            if (path == null || path.Count == 0) return true;
-            int first = Math.Max(0, (int)index.GetValue(__instance));
-            string refusal = FlightAim.CheckRemaining(body, path, first);
+            string refusal = Recheck(body, __instance);
             if (refusal == null) return true;
             body.StopReason = refusal;
             return false;
+        }
+
+        internal static string Recheck(UnitFlightBody body, UnitMovementAgent agent)
+        {
+            var path = agent?.Path?.vectorPath;
+            if (path == null || path.Count == 0) return null;
+            int first = Math.Max(0, (int)index.GetValue(agent));
+            return FlightAim.CheckRemaining(body, path, first);
         }
 
         private static void AfterTick(UnitMovementAgent __instance)

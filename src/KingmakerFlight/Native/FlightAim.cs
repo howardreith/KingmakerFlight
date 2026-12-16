@@ -1928,10 +1928,6 @@ namespace KingmakerFlight.Native
             }
         }
 
-        // An order that is over supervises nothing, so nothing of it may still be running: its own native move, if not
-        // finished, is stopped with it. This holds however the order ended (something else asked of the character, the
-        // game leaving ordinary play, a changed flight or turn, a failure, or its ordinary completion with a move the
-        // game never reported finished): the move never goes on, or resumes, after Flight has said the order ended.
         internal static string CheckRemaining(UnitFlightBody body, List<Vector3> path, int first)
         {
             float current = body.NativeHeight;
@@ -1958,6 +1954,10 @@ namespace KingmakerFlight.Native
             if (orderMarker?.Unit == unit) ClearOrderMarker(why);
         }
 
+        // An order that is over supervises nothing, so nothing of it may still be running: its own native move, if not
+        // finished, is stopped with it. This holds however the order ended (something else asked of the character, the
+        // game leaving ordinary play, a changed flight or turn, a failure, or its ordinary completion with a move the
+        // game never reported finished): the move never goes on, or resumes, after Flight has said the order ended.
         private static void Abandon(PendingLeg pending)
         {
             SettleGlide(pending);
@@ -2360,6 +2360,16 @@ namespace KingmakerFlight.Native
             {
                 NoteGlideState(pending);
                 return null;
+            }
+
+            // A new obstacle can appear after movement has advanced but
+            // before this frame's height poll. Keep the earned walk above,
+            // and leave the last written climb intact on refusal.
+            if (own)
+            {
+                UnitFlightBody body = FloorGuard.Body(pending.Unit);
+                string why = body == null ? FloorSafety.Missing : FloorGuard.Recheck(body, pending.Unit.View.AgentASP);
+                if (why != null) return why;
             }
 
             return ChargeAndWrite(pending, glide.Altitude);
