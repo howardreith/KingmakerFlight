@@ -2335,6 +2335,38 @@ $script:RequiredChecks = @{
         'hover unload: a controlled landing (the probe''s known rotations as the stance''s base, no animator rewriting the legs) released the stance' = 1
         'hover unload: the product''s unload, with no animation tick after the stance was applied' = 1
     }
+    'r01-airborne-floor' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'flight source:' = 3
+        'r01 placement observed: TR2' = 1
+        'r01 placement observed: VT6' = 1
+        'r01 placement observed: SL1' = 1
+        'r01 within 0.05 m: TR2' = 1
+        'r01 within 0.05 m: VT6' = 1
+        'r01 within 0.05 m: SL1' = 1
+    }
+    'r01-mesh-points' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'r01 winding: palace' = 1
+        'r01 winding: tavern' = 1
+        'r01 winding: vordakai' = 1
+        'r01 winding: staglord' = 1
+        'r01 winding: caves' = 1
+        'r01 mesh samples: palace' = 1
+        'r01 mesh samples: tavern' = 1
+        'r01 mesh samples: vordakai' = 1
+        'r01 mesh samples: staglord' = 1
+        'r01 mesh samples: caves' = 1
+        'r01 temporary geometry removed: palace' = 1
+        'r01 temporary geometry removed: tavern' = 1
+        'r01 temporary geometry removed: vordakai' = 1
+        'r01 temporary geometry removed: staglord' = 1
+        'r01 temporary geometry removed: caves' = 1
+    }
     'r01-ceiling-survey' = [ordered]@{
         'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'r01: physics environment recorded' = 1; 'r01: area inventory recorded' = 1; 'r01: survey finished' = 1
