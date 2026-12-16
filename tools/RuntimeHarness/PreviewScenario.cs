@@ -202,7 +202,11 @@ if (pad)
                 ["recovery"] = recovered, ["orders"] = product.AimOrdersCommitted - orders,
                 ["rolls"] = product.PilotCheckCounts[0] - rolls, ["height"] = height, ["budget"] = budget,
                 ["after"] = Balance(turn), ["tier"] = pad ? VirtualPad.Tier : "injected product pointer and hit" };
-            Check("preview sweep: " + key, pinned && retarget && span >= 2f && red == 0 && green > valid.Length * 0.8f
+            bool safe = log.Where(r => (string)r["marker"] != null && (int)r["frame"] - (int)r["repaint"] <= 1)
+                .All(r => r["rect"] is JArray rect && (float)rect[0] >= 0f && (float)rect[0] + (float)rect[2] <= Screen.width
+                    && (float)rect[1] >= 0f && (float)rect[1] + (float)rect[3] <= Screen.height * (combat ? 0.70f : 0.76f) + 0.01f);
+            result["inside"] = safe;
+            Check("preview sweep: " + key, safe && transitions == 0 && (int)result["searches"] == 0 && pinned && retarget && span >= 2f && red == 0 && green > valid.Length * 0.8f
                 && valid.All(r => combat ? (int)r["line"] >= 2 || (string)r["marker"] != "allowed" : (int)r["line"] == 0)
                 && invalid > 10 && recovered > 10 && orders == product.AimOrdersCommitted && rolls == product.PilotCheckCounts[0]
                 && (!combat || ReferenceEquals(turn, CurrentTurn) && Math.Abs(budget - Balance(turn)) < 0.002f)

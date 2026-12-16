@@ -3150,14 +3150,20 @@ namespace KingmakerFlight.Native
             // Wrapped within a fixed width and the screen (the pilot's breakdown and projection are long).
             labelStyle.wordWrap = false;
             Vector2 natural = labelStyle.CalcSize(label);
-            float width = Mathf.Min(natural.x + 12f, Mathf.Min(LabelMaxWidth, Screen.width - 8f));
+            float left = state.Pad ? Screen.height * FlightInput.GamepadReadoutLeft : 4f;
+            float width = Mathf.Min(natural.x + 12f, Mathf.Min(LabelMaxWidth, Screen.width - left - 4f));
             labelStyle.wordWrap = true;
             float height = labelStyle.CalcHeight(label, width - 12f) + 6f;
             // At the elevated endpoint; kept wholly on screen when the endpoint projects beyond the view (a high target
             // near the top, a point near a side), and under the top edge's middle when it is behind the camera.
             float x = screen.z > 0f ? screen.x - width / 2f : (Screen.width - width) / 2f;
             float y = screen.z > 0f ? Screen.height - screen.y - height : 40f;
-            var rect = new Rect(Mathf.Clamp(x, 4f, Math.Max(4f, Screen.width - width - 4f)), Mathf.Clamp(y, 4f, Math.Max(4f, Screen.height - height - 4f)), width, height);
+            // The endpoint can project behind the initiative portraits or
+            // action bar. Move only the caption. Never move the world target.
+            float[] readout = FlightInput.LastDrawnFrame == Time.frameCount ? FlightInput.LastDrawnRect : null;
+            AimPreview.PlaceLabel(Screen.width, Screen.height, state.Mode == CombatMode.TurnBased, state.Pad,
+                left, width, height, readout, ref x, ref y);
+            var rect = new Rect(x, y, width, height);
             GUI.Box(rect, label, labelStyle);
             if (Event.current != null && Event.current.type == EventType.Repaint)
             {

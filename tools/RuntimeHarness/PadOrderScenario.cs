@@ -259,6 +259,13 @@ namespace KingmakerFlight.RuntimeHarness
             Check("pad approval: edit plus confirm only previews, stale approval refused then recovered", simultaneous && refused && recovered
                 && baseline == product.AimOrdersCommitted && moves == PadMoves.Count && rolls == product.PilotCheckCounts[0], detail);
 
+            yield return VirtualPad.Press(PadBack);
+            bool cancelled = product.GamepadModeOpen && !product.AimActive && product.AimOrdersCommitted == baseline
+                && Math.Abs(balance() - 12f) < 0.002f && rolls == product.PilotCheckCounts[0] && moves == PadMoves.Count;
+            yield return VirtualPad.Press(PadUp);
+            yield return Frames(6);
+            Check("pad fresh vertical: cancel and edit again", cancelled && product.AimAllowed && product.AimTarget == 1.5f
+                && product.AimSequenceName == "VerticalOnly", new JObject { ["cancelled"] = cancelled, ["line"] = product.AimLabel });
             foreach (string kind in new[] { "VerticalOnly", "MoveOnly", "Diagonal" })
             {
                 // Separate budget fixtures. Never adjust the balance during an order.
@@ -306,6 +313,7 @@ namespace KingmakerFlight.RuntimeHarness
                     ["tier"] = VirtualPad.Tier, ["padLayer"] = GamePad.Instance.CurrentInputLayer?.ContextName };
                 yield return film.Record(0.7f);
                 order["beforeConfirm"] = balance();
+                order["forecast"] = Forecast(order, budget, quote, vertical);
                 order["previewRolls"] = product.PilotCheckCounts[0] - rolls;
                 order["previewMoves"] = PadMoves.Count - moves;
                 yield return VirtualPad.Press(PadOk);
@@ -338,7 +346,7 @@ namespace KingmakerFlight.RuntimeHarness
                 order["sameTurn"] = ReferenceEquals(CurrentTurn, turn);
                 order["message"] = product.PlayerMessage;
                 Check("pad order " + kind + ": one displayed approval and matching native execution",
-                    shown && marker && complete && (bool)order["sameTurn"] && Math.Abs(budget - 12f) < 0.002f
+                    shown && (bool)order["forecast"] && marker && complete && (bool)order["sameTurn"] && Math.Abs(budget - 12f) < 0.002f
                     && Math.Abs((float)order["beforeConfirm"] - budget) < 0.002f
                     && (int)order["previewRolls"] == 0 && (int)order["previewMoves"] == 0 && Math.Abs(quote - expected) < 0.05f
                     && Math.Abs(spend - quote) < (kind == "MoveOnly" ? 0.15f : 0.01f) && (int)order["orders"] == 1
@@ -351,7 +359,11 @@ namespace KingmakerFlight.RuntimeHarness
             long bytes = film.Save(Path.Combine(evidence.Directory, "clips", "s09-pad.gif"));
             Check("pad film: three native orders captured", film.Failure == null && film.FrameCount > 15 && bytes > 0,
                 new JObject { ["frames"] = film.FrameCount, ["bytes"] = bytes });
-            if (pilot) yield return PadBend(a, turn);
+            if (pilot)
+            {
+                yield return PadBend(a, turn);
+                yield return PadHeldFailure(a, turn);
+            }
             // Give this separate landing case room to pay even after a long final step.
             SetRemainingMetres(a, turn, 6f);
             yield return Frames(4);

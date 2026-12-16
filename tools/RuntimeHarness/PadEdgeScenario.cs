@@ -456,6 +456,8 @@ namespace KingmakerFlight.RuntimeHarness
             bool allowed = product.AimAllowed && product.AimPreviewDrawn && heading != null && parts != null
                 && Math.Abs(parts[3] - 1.524f) < 0.002f && parts[5] == 15f && parts[6] == 1f && Math.Abs(parts[7] - 90f) < 8f
                 && Math.Abs(price - path - 1.524f) < 0.01f && Math.Abs(Balance(turn) - budget) < 0.002f && product.PilotCheckCounts[0] == rolls;
+            allowed &= Forecast(row, budget, price, false);
+            evidence.Shot("pilot-bend");
             if (allowed) yield return VirtualPad.Press(PadOk);
             else if (product.AimActive) yield return VirtualPad.Press(PadBack);
             yield return Seconds(3f);

@@ -132,7 +132,7 @@ namespace KingmakerFlight.Native
             // Under the pilot, long lines (a roll and its result) wrap within half the screen rather than run off it, while
             // the panel is hidden (so they never grow down into it); otherwise the readout is as in 0.1.2.
             float widest = Mathf.Max(240f, Screen.width * 0.5f);
-            if (FlightApi.PilotEnabled && !FlightPanel.Visible && size.x > widest)
+            if (((FlightApi.PilotEnabled && !FlightPanel.Visible) || GamepadFlightInput.DestinationLayer) && size.x > widest)
             {
                 style.wordWrap = true;
                 size = new Vector2(widest, style.CalcHeight(new GUIContent(text), widest));

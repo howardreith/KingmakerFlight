@@ -1801,6 +1801,7 @@ $destinationChecks = [ordered]@{
     'destination other input:' = 1
     'destination native handover:' = 1
     'destination delayed routes:' = 1
+    'destination delayed refusal:' = 1
     'destination input tier:' = 1
 }
 $padSetup = [ordered]@{
@@ -1818,6 +1819,7 @@ $padSetup = [ordered]@{
 }
 $padChecks = $padSetup + [ordered]@{
     'pad approval:' = 1
+    'pad fresh vertical:' = 1
     'pad order VerticalOnly:' = 1
     'pad order MoveOnly:' = 1
     'pad order Diagonal:' = 1
@@ -1827,7 +1829,7 @@ $padChecks = $padSetup + [ordered]@{
 }
 $script:RequiredChecks = @{
     's09-pad-flight-open' = $padChecks
-    's09-pad-pilot-open' = $padChecks + [ordered]@{ 'pad bend:' = 1 }
+    's09-pad-pilot-open' = $padChecks + [ordered]@{ 'pad bend:' = 1; 'pad held failure:' = 1 }
     's09-pad-edges-open' = $padSetup + [ordered]@{
         'pad cross:' = 1
         'pad close:' = 1
