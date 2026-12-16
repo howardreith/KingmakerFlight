@@ -45,7 +45,12 @@ namespace KingmakerFlight.RuntimeHarness
 
             // Only the disconnected triangle and a miss are supplied. Reachable
             // targets use the controller cursor and the native hit dispatcher.
-            public static void Observed(Vector3? __result) => LastHit = __result;
+            public static int HitFrame;
+            public static void Observed(Vector3? __result)
+            {
+                LastHit = __result;
+                HitFrame = Time.frameCount;
+            }
 
             public static bool Hit(ref Vector3? __result)
             {

@@ -95,7 +95,8 @@ namespace KingmakerFlight.RuntimeHarness
             bool pinned = column != null, retarget = false;
             foreach (string phase in new[] { "slow", "fast", "stationary", "jitter", "camera", "ui", "retarget", "miss", "island", "return" })
             {
-                int count = phase == "slow" ? 60 : phase == "fast" ? 36 : 24;
+                bool returning = pad && phase == "return";
+                int count = phase == "slow" ? 60 : returning ? 72 : phase == "fast" ? 36 : 24;
                 if (phase == "camera" && zoom != null) zoom.ForceSetZoomValue(zoom0 < 0.5f ? 0.9f : 0.1f);
                 if (phase == "ui" && zoom != null) zoom.ForceSetZoomValue(zoom0);
                 if (drag && (phase == "island" || phase == "return"))
@@ -117,6 +118,17 @@ namespace KingmakerFlight.RuntimeHarness
                         PadEdges.Miss = phase == "miss";
                         PadAxes.Left = phase == "jitter" ? Vector2.right * 0.18f : phase == "retarget" && i < 6
                             || (phase == "miss" || phase == "island" || phase == "return") && i < 2 ? Vector2.right * 0.56f : Vector2.zero;
+                        // A new stick gesture starts at the island itself. Steer
+                        // all the way back to the original screen point. A couple
+                        // of nudges can leave the cursor on that same triangle.
+                        if (returning && column != null && island.HasValue)
+                        {
+                            Vector2 wanted = Game.GetCamera().WorldToScreenPoint(new Vector3(column[0], column[1], column[2]));
+                            Vector2 current = i == 0 ? (Vector2)Game.GetCamera().WorldToScreenPoint(island.Value)
+                                : (Vector2)RewiredCursorController.CursorPos;
+                            Vector2 delta = wanted - current;
+                            PadAxes.Left = delta.magnitude > 13f && i < 50 ? delta.normalized * 0.94f : Vector2.zero;
+                        }
                         if (step != 0) VirtualPad.NextPoll(step > 0 ? PadUp : PadDown);
                     }
                     else if (drag)
@@ -139,6 +151,11 @@ namespace KingmakerFlight.RuntimeHarness
                     var row = PreviewSample(phase, device, step, pad ? PadEdges.LastHit : hit);
                     row["x"] = pad ? RewiredCursorController.CursorPos.x : drag ? AimPointerX : sample.X;
                     row["y"] = pad ? RewiredCursorController.CursorPos.y : drag ? AimInjector.PointerY : sample.Y;
+                    if (pad)
+                    {
+                        row["stick"] = new JArray(PadAxes.Left.x, PadAxes.Left.y);
+                        row["sampledHit"] = PadEdges.HitFrame == Time.frameCount;
+                    }
                     row["ui"] = !pad && phase == "ui";
                     row["modifier"] = !pad && (drag || sample.Ctrl);
                     log.Add(row);
