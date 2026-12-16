@@ -108,6 +108,7 @@ namespace KingmakerFlight.RuntimeHarness
                         interrupt["engineStep"] = a.HasMotionThisTick && a.LastMoveTime == Game.Instance.TimeController.GameTime;
                         interrupt["atStop"] = along;
                         interrupt["prior"] = AlongRoute(path, a.PreviousPosition);
+                        interrupt["boundary"] = a.CurrentSpeedMps * Game.Instance.TimeController.DeltaTime + 0.01f;
                         interrupt["agentMoving"] = a.View.MovementAgent.IsReallyMoving;
                         interrupt["previousPoll"] = product.AimGlideState;
                         interrupt["time"] = turn.TimeMoved;

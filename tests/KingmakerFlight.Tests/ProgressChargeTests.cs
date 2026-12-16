@@ -146,6 +146,27 @@ namespace KingmakerFlight.Tests
             }
         }
 
+        public static void OrdinaryStopBetweenPollsCountsVerifiedTravelWithoutWritingMoreHeight()
+        {
+            // 031806Z. Same distances along a straightened section of the
+            // corner. The last native walk advanced before Stop, with no
+            // matching altitude write. Its turn debit included 4.6 mm of
+            // extra walk. Preserve the older height and reconcile once.
+            var route = new Trajectory(new[] { new RoutePoint(0, 0, 0), new RoutePoint(5.0044f, 0, 0) }, 0.5f, 2.5f);
+            var charge = new ProgressCharge(7.0044f, 5.0044f, 1f);
+            route.Observe(1, 0, 0, true);
+            route.Observe(1, 2.49348f, 0, true);
+            route.RecordWrittenAltitude(1.49651f);
+            charge.Charged(0.9535f);
+            charge.ObserveWalk(2.6584f, 1f);
+            Near(0f, charge.DueAtEnd(route), 0.0001f, "the stale sample hides part of the earned cost");
+            Assert.True(route.ObserveNativeStep(1, 2.49348f, 0f, 2.6538f, 0f, 0.17f), "the engine step started at the movement anchor");
+            Near(0.99651f, route.WrittenChangeFraction * 2f, 0.0001f, "no climb after Stop");
+            charge.Charged(charge.DueAtEnd(route));
+            Near(3.65031f, charge.WalkedMetres + charge.ChargedMetres, 0.0001f, "walk plus delivered ascent");
+            Near(0f, charge.DueAtEnd(route), 0.0001f, "one charge");
+        }
+
         // Exercise the same two stored observations and final debit used by the native order.
         private static void TerminateAt(int endTick, int lastWrite, float rise, float expected)
         {
