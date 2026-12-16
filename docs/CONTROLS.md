@@ -255,7 +255,7 @@ Hold D-pad right for half a second to open Flight. On the ground use D-pad up an
 | Right stick | Move the camera. An existing mark stays at its world position. |
 | A / Cross | With the left stick at rest, confirm the previously displayed green quote. Editing and confirming together only updates the preview. Check the new quote and press again. |
 | B / Circle | Cancel the preview or waiting route for free. Press again to close. If the left stick is still deflected, the closing prompt stays up until you release it. No third press is needed. |
-| Y / Triangle | Land at the displayed price, including during a climb or descent. If the price changes, check it again before pressing Y. |
+| Y / Triangle | Land at the displayed price, including during a climb or descent. If the price changes, check it again before pressing Y. A landing request cancels any order still waiting for a route, even when landing is refused. During a combined flight, a refused request stops the height change and lets the walk continue. A turn fee earned on that step still counts. |
 
 The vertical cue links the ground footprint to the aerial endpoint. A small cross means the stick is off the floor. Height edits still count. Move back onto floor to see the updated destination or cancel with B / Circle. Stop or a new command clears the edit. The fly prompt appears only when the displayed order is ready to confirm. Neutral means no order is ready. Red explains the refusal. The route line appears only in turn-based combat. A pending move still owns its route. Canceling a preview leaves an executing order alone. Close Flight for the game's normal actions, movement controls, attacks and interactions.
 
@@ -263,7 +263,7 @@ A new selection, turn, device or input context discards the old plan. Losing the
 
 In turn-based play a selected five-foot step reserves horizontal movement for the step. Switch step mode off before confirming ordinary travel. After taking a step, wait until your next turn to fly horizontally. A landing remains available if you can pay for it.
 
-[Candidate 2 measurements and physical checks](evidence/s09b/CANDIDATE-2.md) · [Original gamepad qualification](evidence/s09b/DESKTOP.md)
+[Candidate 3 landing tests](evidence/s09b/CANDIDATE-3.md) · [Candidate 2 measurements and physical checks](evidence/s09b/CANDIDATE-2.md) · [Original gamepad qualification](evidence/s09b/DESKTOP.md)
 
 ### Original gamepad controls
 
