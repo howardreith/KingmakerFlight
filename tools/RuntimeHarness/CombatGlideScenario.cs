@@ -59,7 +59,11 @@ namespace KingmakerFlight.RuntimeHarness
             else
             {
                 tookOff = Outcome(a, "ascend", record, "takeoff")?.Accepted == true;
-                if (preview) yield return MousePreview(a, null);
+                if (preview)
+                {
+                    yield return MousePreview(a, null);
+                    yield return MovingColumn(a, null, GroundOf(a), AwayFromCamera(a));
+                }
                 else if (loss) yield return PauseDestination(a);
                 else if (!corner) StartInjector();
             }

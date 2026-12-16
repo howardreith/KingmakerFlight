@@ -1858,7 +1858,8 @@ $script:RequiredChecks = @{
         'fixture is inside the isolated profile' = 1
         'combat glide setup:' = 1
         'preview sweep:' = 4
-        'first wheel after travel:' = 2
+        'first wheel after travel:' = 4
+        'ordinary click after travel:' = 4
     }
     's09-destinations-reach-open' = $reachChecks + [ordered]@{ 'flight source:' = 1; 'destination reach:' = 1 }
     's09-destinations-corner-open' = [ordered]@{
