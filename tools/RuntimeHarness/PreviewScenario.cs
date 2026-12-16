@@ -124,6 +124,9 @@ namespace KingmakerFlight.RuntimeHarness
                         if (returning && column != null && island.HasValue)
                         {
                             Vector2 wanted = Game.GetCamera().WorldToScreenPoint(new Vector3(column[0], column[1], column[2]));
+                            // In combat the first valid hit can be only a few
+                            // pixels clear of the unit. Continue past that edge.
+                            if (combat) wanted += Vector2.up * 44f;
                             Vector2 current = i == 0 ? (Vector2)Game.GetCamera().WorldToScreenPoint(island.Value)
                                 : (Vector2)RewiredCursorController.CursorPos;
                             Vector2 delta = wanted - current;
