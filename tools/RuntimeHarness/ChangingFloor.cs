@@ -54,6 +54,7 @@ namespace KingmakerFlight.RuntimeHarness
                         yield return null;
                 Vector3 at = a.Position;
                 float height = product.OwnedAltitude(a) ?? -1f;
+                float timeAtTrigger = turn.TimeMoved;
                 float left = Balance(turn);
                 int first = product.TrajectoryWrites;
                 bool trigger = fresh || (height > 0.7f && height < 1.8f && first > writes && product.AimDescentPending);
@@ -70,11 +71,13 @@ namespace KingmakerFlight.RuntimeHarness
                 float distance = (a.Position - home).To2D().magnitude;
                 float gained = (product.OwnedAltitude(a) ?? -1f) - 0.5f;
                 float paid = budget - Balance(turn);
+                float lateWalk = (turn.TimeMoved - timeAtTrigger) * a.CurrentSpeedMps;
+                float lateTravel = (a.Position - at).To2D().magnitude;
                 var data = new JObject
                 {
                     ["shown"] = shown, ["quote"] = quote, ["budget"] = budget, ["balanceAtTrigger"] = left,
                     ["heightAtTrigger"] = height, ["trigger"] = trigger, ["distance"] = distance, ["gain"] = gained,
-                    ["paid"] = paid, ["left"] = Balance(turn), ["lateTravel"] = (a.Position - at).To2D().magnitude,
+                    ["paid"] = paid, ["left"] = Balance(turn), ["lateTravel"] = lateTravel, ["lateWalkDebit"] = lateWalk,
                     ["lateWrites"] = product.TrajectoryWrites - first, ["orders"] = product.AimOrdersCommitted - orders,
                     ["settlements"] = product.Settlements - settlements, ["moves"] = PadMoves.Count - moves,
                     ["rolls"] = product.PilotCheckCounts[0] - rolls, ["message"] = message, ["marked"] = marked,
@@ -85,9 +88,12 @@ namespace KingmakerFlight.RuntimeHarness
                     && ReferenceEquals(turn, CurrentTurn) && (bool)data["released"]
                     && (int)data["orders"] == expected && (int)data["moves"] == expected
                     && (int)data["rolls"] == 0 && (int)data["settlements"] == expected && (int)data["lateWrites"] == 0
-                    && (float)data["lateTravel"] < 0.002f && Near(gained + 0.5f, height)
+                    // Only explicit Stop has the existing native last tick.
+                    // Require the actual tick, displacement and debit to agree.
+                    && lateTravel < (kind == "stop" ? 0.15f : 0.002f)
+                    && Near(lateTravel, lateWalk) && Near(lateWalk, left - Balance(turn)) && Near(gained + 0.5f, height)
                     && (fresh ? Near(paid, 0f) && distance < 0.002f && Near(gained, 0f)
-                        : distance >= 1.99f && distance < 3f && Near(paid, distance + gained, kind == "stop" ? 0.15f : 0.01f)), data);
+                        : distance >= 1.99f && distance < 3f && Near(paid, distance + gained)), data);
             }
 
             UnityEngine.Object.Destroy(obstruction);

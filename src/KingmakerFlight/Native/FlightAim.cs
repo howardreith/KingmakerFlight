@@ -2369,7 +2369,13 @@ namespace KingmakerFlight.Native
             {
                 UnitFlightBody body = FloorGuard.Body(pending.Unit);
                 string why = body == null ? FloorSafety.Missing : FloorGuard.Recheck(body, pending.Unit.View.AgentASP);
-                if (why != null) return why;
+                if (why != null)
+                {
+                    // Interrupting the command alone leaves one native
+                    // movement tick queued. We still own this moving leg.
+                    pending.Unit.View.AgentASP?.Stop();
+                    return why;
+                }
             }
 
             return ChargeAndWrite(pending, glide.Altitude);

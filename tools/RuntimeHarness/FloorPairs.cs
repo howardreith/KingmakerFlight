@@ -400,7 +400,13 @@ namespace KingmakerFlight.RuntimeHarness
             if (walkAway && completed && (bool)data["released"])
             {
                 PlacementProbe.Phase = "walkAway";
-                start = Vector3.Lerp(start, target, 0.5f);
+                // Use the same walkable snap a ground click receives. Keep
+                // the reference and actual endpoint, including misses.
+                Vector3 raw = Vector3.Lerp(start, target, 0.5f);
+                start = Node(raw);
+                data["rawWalkTarget"] = NativeProbe.V(raw);
+                data["walkSnap"] = (raw - start).To2D().magnitude;
+                valid &= (float)data["walkSnap"] < 0.05f && (a.Position - start).To2D().magnitude > 0.85f;
                 data["walkBackTarget"] = NativeProbe.V(start);
                 a.Orientation = Quaternion.LookRotation(start - target).eulerAngles.y;
                 a.Commands.Run(new UnitMoveTo(start, 0f) { ForcedPath = new ForcedPath(new List<Vector3> { a.Position, start }) });
