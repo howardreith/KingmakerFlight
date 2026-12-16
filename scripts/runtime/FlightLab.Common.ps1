@@ -2367,6 +2367,26 @@ $script:RequiredChecks = @{
         'r01 temporary geometry removed: staglord' = 1
         'r01 temporary geometry removed: caves' = 1
     }
+    'r01-floor-pairs' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'flight source:' = 3
+        'floor: ordinary settings' = 1
+        'floor pair: sky' = 1
+        'floor pair: seam' = 1
+        'floor: VT6-travel' = 1
+        'floor: VT6-induced' = 1
+        'floor: TR2-idle' = 1
+        'floor: TR2-travel' = 1
+        'floor: TR2-induced' = 1
+        'floor: VT6-low' = 1
+        'floor: TR2-low' = 1
+        'floor: sky-ground' = 1
+        'floor: sky-air' = 1
+        'floor: seam-ground' = 1
+        'floor: seam-air' = 1
+    }
     'r01-ceiling-survey' = [ordered]@{
         'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'r01: physics environment recorded' = 1; 'r01: area inventory recorded' = 1; 'r01: survey finished' = 1

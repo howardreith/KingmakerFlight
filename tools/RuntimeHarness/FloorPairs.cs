@@ -1,0 +1,303 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic.Commands;
+using Kingmaker.Utility;
+using Newtonsoft.Json.Linq;
+using Pathfinding;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    internal sealed partial class ElevationScenario
+    {
+        private IEnumerator FloorPairs(UnitEntityData a, UnitEntityData b, bool guarded)
+        {
+            PlacementProbe.Install(harmony);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("stopFloorProbe", () =>
+            {
+                PlacementProbe.Watch = null;
+                PlacementProbe.Trace = null;
+                LandIfHeld(a, b);
+            }));
+            Check("floor: ordinary settings", !product.DestinationControls && !product.PilotEnabled, new JObject());
+            foreach (string id in new[] { "VT6", "TR2", "SL1" })
+            {
+                var point = CeilingPoints.All.Single(p => p.Id == id);
+                var load = new JObject();
+                yield return VisitPoint(point, load);
+                var guess = new Vector3(point.X, point.Y, point.Z);
+                if (!(bool)load["loaded"] || a.View == null || product.OwnedAltitude(a).HasValue
+                    || !LowHit(guess, out RaycastHit floor))
+                {
+                    Check("floor setup: " + id, false, load);
+                    yield break;
+                }
+
+                if (id == "SL1")
+                    foreach (var u in LivingUnits().Where(u => u.IsPlayersEnemy && !Game.Instance.Player.Party.Contains(u)).ToList())
+                    {
+                        clearedBystanders.Add(u);
+                        u.IsInGame = false;
+                    }
+
+                yield return WithSourceWatch(FloorArea(a, id, floor.point, guarded), a, b);
+                if (product.OwnedAltitude(a).HasValue) yield break;
+            }
+        }
+
+        private static bool LowHit(Vector3 at, out RaycastHit hit) =>
+            Physics.Raycast(at + Vector3.up * 2f, Vector3.down, out hit, 5f, NativeProbe.GroundMask);
+
+        // Seek a new control without replacing the recorded seam. The full
+        // diameter plus 0.2 m either side includes both end caps and drift.
+        private static bool WideStrip(Vector3 origin, out Vector3 start, out Vector3 end)
+        {
+            start = end = origin;
+            for (int r = 2; r <= 36; r++)
+            for (int i = 0; i < 32; i++)
+            {
+                Vector3 p = origin + Quaternion.Euler(0f, i * 11.25f, 0f) * Vector3.forward * r;
+                if ((Node(p) - p).To2D().magnitude > 0.05f || !LowHit(p, out RaycastHit root)
+                    || Mathf.Abs(root.point.y - origin.y) > 0.8f) continue;
+                p = root.point;
+                for (int k = 0; k < 8; k++)
+                {
+                    Vector3 dir = Quaternion.Euler(0, k * 45f, 0) * Vector3.forward;
+                    Vector3 side = Vector3.Cross(Vector3.up, dir);
+                    bool clear = true;
+                    for (int j = -6; j <= 26 && clear; j++)
+                    for (int s = -6; s <= 6; s++)
+                    {
+                        Vector3 q = p + dir * (j * 0.1f) + side * (s * 0.1f);
+                        if (!LowHit(q, out RaycastHit hit) || hit.collider != root.collider
+                            || Mathf.Abs(hit.point.y - p.y) > 0.025f
+                            || (s == 0 && (Node(q) - q).To2D().magnitude > 0.05f)
+                            || Physics.Raycast(q + Vector3.up * 14f, Vector3.down, 13.8f, NativeProbe.GroundMask))
+                        {
+                            clear = false;
+                            break;
+                        }
+                    }
+
+                    if (!clear) continue;
+                    start = p;
+                    end = p + dir * 2f;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private IEnumerator FloorArea(UnitEntityData a, string id, Vector3 start, bool guarded)
+        {
+            Vector3? target = TwoMetreTarget(start, id == "VT6");
+            if (!target.HasValue)
+            {
+                Check("floor setup: no leg " + id, false, new JObject());
+                yield break;
+            }
+
+            float high = id == "VT6" ? 5f : 9f;
+            if (id == "SL1")
+            {
+                if (WideStrip(start, out Vector3 wide, out Vector3 end))
+                    yield return MatchedLegs(a, "sky", wide, end);
+                else Check("floor: sky strip", false, new JObject());
+                if (!guarded) yield return MatchedLegs(a, "seam", start, target.Value);
+                yield break;
+            }
+
+            if (!guarded)
+            {
+                // Each release precedes the next reset. Only the final
+                // independent flight receives an induced placement.
+                if (id == "TR2") yield return FloorLeg(a, id + "-idle", start, start, high);
+                yield return FloorLeg(a, id + "-travel", start, target.Value, high);
+                yield return FloorLeg(a, id + "-induced", start, start, high, induced: true);
+            }
+            yield return FloorLeg(a, id + "-low", start, target.Value, 0.5f, walkAway: true);
+        }
+
+        private IEnumerator MatchedLegs(UnitEntityData a, string name, Vector3 start, Vector3 end)
+        {
+            var ground = new JObject();
+            var air = new JObject();
+            yield return FloorLeg(a, name + "-ground", start, end, 0f, report: ground);
+            yield return FloorLeg(a, name + "-air", start, end, 9f, report: air);
+            Check("floor pair: " + name, (bool?)ground["completed"] == true && (bool?)air["completed"] == true
+                && Near((float)ground["speed"], (float)air["speed"], 0.001f)
+                && Mathf.Abs((float)ground["x0"] - (float)air["x0"]) < 0.002f
+                && Mathf.Abs((float)ground["z0"] - (float)air["z0"]) < 0.002f
+                && (float)ground["drift"] < 0.2f && (float)air["drift"] < 0.2f,
+                new JObject { ["start"] = NativeProbe.V(start), ["target"] = NativeProbe.V(end) });
+        }
+
+        private IEnumerator FloorLeg(UnitEntityData a, string name, Vector3 start, Vector3 target, float height,
+            bool induced = false, bool walkAway = false, JObject report = null)
+        {
+            bool walk = (target - start).To2D().magnitude > 1.9f;
+            var data = report ?? new JObject();
+            var trace = new JArray();
+            var rows = new JArray();
+            data["target"] = NativeProbe.V(target);
+            data["start"] = NativeProbe.V(start);
+            data["height"] = height;
+            data["samples"] = rows;
+            data["casts"] = trace;
+            a.Commands.InterruptAll();
+            LandIfHeld(a);
+            a.Position = start;
+            Select(a);
+            WriterTrace.Trace(a.View);
+            var wings = GrantWingsAbility(a, DiagnoseWings[0][2], name);
+            if (wings != null && !wings.IsOn) wings.IsOn = true;
+            Game.Instance.IsPaused = false;
+            yield return Seconds(0.6f);
+            Focus(a);
+            yield return Frames(5);
+            Vector3 before = a.Position;
+            data["before"] = NativeProbe.V(before);
+            data["x0"] = before.x;
+            data["z0"] = before.z;
+            data["speed"] = a.CurrentSpeedMps;
+            if (Game.Instance.Player.IsInCombat || Game.Instance.IsPaused || product.OwnedAltitude(a).HasValue
+                || (before - start).magnitude > 0.05f || (a.View.transform.position - start).magnitude > 0.05f)
+            {
+                Check("floor: " + name, false, data);
+                yield break;
+            }
+
+            var dir = (target - start).To2D().normalized;
+            var film = name == "VT6-travel" || name == "VT6-low" ? new ClipRecorder(640, 0.95f) : null;
+            float filmEnd = Time.realtimeSinceStartup + 3.5f;
+            if (film != null) a.View.StartCoroutine(film.Record(3.2f));
+            PlacementProbe.Watch = a.View;
+            PlacementProbe.Trace = trace;
+            float peak = 0f, drift = 0f, idle = 0f, footprint = 0f;
+            bool valid = true, seen = true;
+            int movingFrames = 0;
+            void Sample(string phase, float requested)
+            {
+                Vector3 p = a.Position;
+                Vector3 at = new Vector3(p.x, start.y, p.z);
+                bool hit = LowHit(at, out RaycastHit bottom);
+                float error = hit ? p.y - bottom.point.y - requested : 100f;
+                float body = a.View.transform.position.y;
+                float? owned = product.OwnedAltitude(a);
+                float width = 0f;
+                // Sample across the actual sphere footprint including start and
+                // end caps. The native full sphere contact is logged separately.
+                if (phase == "travel")
+                {
+                    movingFrames++;
+                    Vector2 xz = (at - start).To2D();
+                    drift = MaxAbs(drift, xz.x * dir.y - xz.y * dir.x);
+                    for (int i = -4; i <= 4; ++i)
+                    for (int j = -4; j <= 4; ++j)
+                    {
+                        if (i * i + j * j > 16) continue;
+                        if (!LowHit(at + new Vector3(i, 0, j) * 0.1f, out RaycastHit rim)) width = 100f;
+                        else width = MaxAbs(width, rim.point.y - bottom.point.y);
+                    }
+                    footprint = Mathf.Max(footprint, width);
+                }
+
+                seen &= hit && !Game.Instance.IsPaused && !Game.Instance.Player.IsInCombat && Near(a.FlyHeight, requested)
+                    && (requested == 0f ? !owned.HasValue : owned.HasValue && Near(owned.Value, requested));
+                valid &= seen && Near(p.y, body, 0.002f);
+                if (phase == "hold") idle = MaxAbs(idle, error);
+                peak = MaxAbs(peak, error);
+                rows.Add(new JObject
+                {
+                    ["phase"] = phase, ["frame"] = Time.frameCount, ["x"] = p.x, ["z"] = p.z,
+                    ["low"] = hit ? (float?)bottom.point.y : null, ["y"] = p.y, ["view"] = body,
+                    ["owned"] = owned, ["carrier"] = a.FlyHeight, ["error"] = error,
+                    ["relief"] = width, ["casts"] = trace.Count
+                });
+            }
+
+            PlacementProbe.Phase = "takeoff";
+            if (height > 0f) data["command"] = product.TryTakeOff(a, height);
+            Sample("takeoff", height);
+            PlacementProbe.Phase = "hold";
+            for (int i = 0; i < 24; i++) { yield return null; Sample("hold", height); }
+            data["hold"] = idle;
+            valid &= (a.Position - start).To2D().magnitude < 0.05f;
+
+            if (walk && seen)
+            {
+                PlacementProbe.Phase = "travel";
+                var move = new UnitMoveTo(target, 0f) { ForcedPath = new ForcedPath(new List<Vector3> { start, target }) };
+                a.Commands.Run(move);
+                float deadline = Time.realtimeSinceStartup + 4f;
+                while (Time.realtimeSinceStartup < deadline)
+                {
+                    yield return null;
+                    Sample("travel", height);
+                    if ((target - a.Position).To2D().magnitude <= 0.05f) break;
+                }
+                PlacementProbe.Phase = "arrival";
+                for (int i = 0; i < 12; i++) { yield return null; Sample("arrival", height); }
+            }
+
+            float miss = (a.Position - target).To2D().magnitude;
+            float travel = (a.Position - before).To2D().magnitude;
+            bool Saw(string writer, string kind) => trace.Any(t => (string)t["writer"] == writer && (string)t["cast"] == kind
+                && (bool)t["hit"] && (int)t["mask"] == NativeProbe.GroundMask);
+            bool completed = seen && miss <= 0.05f && (height == 0f || Saw("place", "ray"))
+                && (!walk || (movingFrames >= 2 && Near(travel, 2f, 0.05f) && Saw("move", "ray") && Saw("move", "sphere")));
+            data["completed"] = completed;
+            data["miss"] = miss;
+            data["distance"] = travel;
+            data["drift"] = drift;
+            data["footprint"] = footprint;
+            data["natural"] = peak;
+            a.Commands.InterruptAll();
+            if (induced)
+            {
+                PlacementProbe.Phase = "induced";
+                a.View.ForcePlaceAboveGround();
+                Sample("induced", height);
+                data["induced"] = (float)rows.Last["error"];
+            }
+
+            PlacementProbe.Phase = "landing";
+            if (height > 0f) data["land"] = product.Land(a);
+            Sample("landing", 0f);
+            for (int i = 0; i < 8; i++) { yield return null; Sample("released", 0f); }
+            data["released"] = !product.OwnedAltitude(a).HasValue && Near(a.FlyHeight, 0f);
+            data["release"] = NativeProbe.V(a.Position);
+            data["releaseError"] = (float)rows.Last["error"];
+            if (walkAway && completed && (bool)data["released"])
+            {
+                PlacementProbe.Phase = "walkAway";
+                a.Commands.Run(new UnitMoveTo(start, 0f));
+                yield return Seconds(2f);
+                Sample("walkAway", 0f);
+                data["walkBackMiss"] = (a.Position - start).To2D().magnitude;
+                valid &= (float)data["walkBackMiss"] <= 0.05f;
+            }
+            else valid &= !walkAway;
+            if (film != null)
+            {
+                while (Time.realtimeSinceStartup < filmEnd) yield return null;
+                data["bytes"] = film.Save(Path.Combine(evidence.Directory, "clips", name + ".gif"));
+            }
+
+            PlacementProbe.Trace = null;
+            PlacementProbe.Watch = null;
+            data["peak"] = peak;
+            data["valid"] = valid;
+            evidence.WriteJson("floor-" + name + ".json", data);
+            Check("floor: " + name, valid && completed && peak <= 0.05f && (bool)data["released"]
+                && (height == 0f || (bool?)data["land"] == true)
+                && (!name.StartsWith("sky-", StringComparison.Ordinal) || footprint <= 0.05f), data);
+        }
+    }
+}
