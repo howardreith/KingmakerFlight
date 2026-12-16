@@ -4,6 +4,8 @@
 
 [Product and tests](https://github.com/howardreith/KingmakerFlight/compare/4b70633f9c87d7162b958de4ace5ba2e764f5f31...dc5d6c9071693711038bc41c965af22929990b43) · [Decision](https://github.com/howardreith/KingmakerFlight/blob/dc5d6c9071693711038bc41c965af22929990b43/src/KingmakerFlight/Core/FloorSafety.cs) · [Route queries](https://github.com/howardreith/KingmakerFlight/blob/dc5d6c9071693711038bc41c965af22929990b43/src/KingmakerFlight/Native/FloorProbe.cs) · [Movement hooks](https://github.com/howardreith/KingmakerFlight/blob/dc5d6c9071693711038bc41c965af22929990b43/src/KingmakerFlight/Native/FloorGuard.cs) · [Sanitized measurements](SAMPLES.json) · [Physical checks](#physical-checks)
 
+**Candidate totals.** The same DLL passed eight scenario/stack checks and two additional Wings-loss trials, 152 assertions in total. The [follow-up](#follow-up--debit-across-wings-loss) records the second harness and two extra receipts. Across all 21 attempts there were also eight failures, two starts without a result and one earlier controller pass. All previous builds and failed attempts are retained.
+
 ## What was measured before protection
 
 The [earlier research](https://github.com/howardreith/KingmakerFlight/blob/04b1b0912ae1f7e79eba647fb8d8b803df045475/docs/research/KF-RESEARCH-01-INDOOR.md) belongs to candidate 1. The new baselines are on the **09C candidate 3** DLL, unchanged through `bdf00ff34dfbf739b8bac9e51b6a8907a6986ab6`. Both options off. Each trial starts from a fixture reset with real Wings. The high travel trial gets a normal landing before the independent induced placement. The release error is measured against a fresh low ray even after the carrier returns to zero.
@@ -72,7 +74,7 @@ A real collider introduced by the harness appears after display but before the c
 | 225328 | CotW | travel | 12.0000 | 8.0000 | 2.1203 | 0.6661 | 2.7864 | 9.2136 | 1 | 1 | 0 | 1 | 0.0000 | 0.0000 | 0 | yes |
 | 225328 | CotW | stop | 12.0000 | 8.0000 | 2.1196 | 0.6490 | 2.7686 | 9.2314 | 1 | 1 | 0 | 1 | 0.0508 | 0.0508 | 0 | yes |
 
-The turn-loss case removes the bound Wings during a diagonal, after the Stop and roof trials. Before and left are balances at removal and after recovery. The balance fell a further 0.1219 m and 0.0957 m after the loss trigger. The loss case proves release, one settlement and no late climb. It lacks a final X/Z and walk-time sample at release, so attribution of that difference is open. Height is the altitude reached before loss.
+The turn-loss case removes the bound Wings during a diagonal, after the Stop and roof trials. Before and left are balances at removal and after recovery. The balance fell a further 0.1219 m and 0.0957 m after the loss trigger. This original pair proves release, one settlement and no late climb. It lacks final X/Z and walk-time samples. The independent repeats below measure that difference on the identical DLL. Height is the altitude reached before loss.
 
 | UTC | Stack | At loss m | Height | Before | Left | Seconds | Grounded | Late writes | Orders | Moves | Settled |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -85,6 +87,28 @@ Controller checks use the game input layer with an injected pad. Confirm under a
 |---|---|---|---|---|---|
 | 225536 | Flight | 1.5 m · refused: the game would place this flyer on a different floor. Fly lower | 0 | 12.0000 | yes |
 | 225728 | CotW | 1.5 m · refused: the game would place this flyer on a different floor. Fly lower | 0 | 12.0000 | yes |
+
+### Follow-up · debit across Wings loss
+
+A [harness-only follow-up](https://github.com/howardreith/KingmakerFlight/compare/4f26afa1b4f5afc647d22793dcc7c78b760792d7...14ef12eab4bfa65968651f588ad78e384d31cb3e) adds a required final-position and turn-time check. Native source `14ef12eab4bfa65968651f588ad78e384d31cb3e` reproduced the same product SHA-256 on both stacks. No gameplay changes. These new samples cannot reconstruct the two original frames.
+
+Each repeat removes the flyer's active, bound Wings during travel. Extra movement after removal must match the measured change of native turn time times speed and the balance change, within 0.002 m. Earned movement is final horizontal position change plus delivered climb above 0.5 m. These trials also require no retained input and zero further trajectory writes after the loss.
+
+| UTC | Stack | At loss | At release | Final XZ | Extra XZ | Walk debit | Extra spent | Height | Paid | Earned | Settlements | Late writes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 231128 | Flight | 2.1000 | 2.1654 | 2.1654 | 0.0655 | 0.0655 | 0.0655 | 1.1594 | 2.8248 | 2.8248 | 1 | 0 |
+| 231315 | CotW | 2.0763 | 2.1802 | 2.1802 | 0.1039 | 0.1039 | 0.1039 | 1.1515 | 2.8317 | 2.8317 | 1 | 0 |
+
+| Native run (UTC) | Source | Stack | Checks | Verdict |
+|---|---|---|---|---|
+| `20261216T231128Z-s10-floor-turn-open` | 14ef12e | Flight | 12/12 | passed |
+| `20261216T231315Z-s10-floor-turn-open` | 14ef12e | CotW | 12/12 | passed |
+
+| Commit | DLL SHA-256 | Harness SHA-256 |
+|---|---|---|
+| 14ef12e | e62941f8a522bcc1b7b4cfc0f8c66b3c5ef29b36b842a7eb9997d825ed572b8b | d6778433d1421358371b958ba623864b4df6d8aec1971d4138abfcc400a91088 |
+
+Windows gate `584 / 7 / 85`, log SHA-256 `229254d3ece07bf236fb2157b1dda5b325631b01b127c265fa179c7cedde0a72`. The original eight final cases and these two repeat trials give **10 passing runs and 152 checks on one product DLL**, across two harness builds. The full qualification below identifies the earlier harness. The ZIP contains neither harness.
 
 ### Stable controls
 
@@ -101,9 +125,9 @@ Controller checks use the game input layer with an injected pad. Confirm under a
 | 230315 | drag-turn | 10/10 | 284/286 | 168/168 | 0 | 0 | 22 | 22 | 0.0000 |
 | 230315 | wheel-turn | 10/10 | 288/288 | 168/168 | 0 | 0 | 19 | 19 | 0.0000 |
 
-## Qualification and retained failures
+## Original qualification and retained failures
 
-`scripts/Test.ps1` on `dc5d6c9071693711038bc41c965af22929990b43` passed 584 / 7 / 85 (behavior, build inputs, transaction). **8 final scenario/stack runs passed, 128 checks.** 8 failed runs and 2 incomplete launches retained. The isolated copy ran Unity Mod Manager 0.33.2.0. The compile baseline remains 0.31.1.0. Every recorded attempt restored the disposable copy and matched owner inventories, released the lock and returned the shared reservation. Local logs and captures remain private. All native evidence below belongs only to the named binaries.
+`scripts/Test.ps1` on `dc5d6c9071693711038bc41c965af22929990b43` passed 584 / 7 / 85 (behavior, build inputs, transaction). **8 final scenario/stack runs passed, 128 checks.** 8 failed runs and 2 incomplete launches retained. All follow-up trials above passed the same restoration checks. The isolated copy ran Unity Mod Manager 0.33.2.0. The compile baseline remains 0.31.1.0. Every recorded attempt restored the disposable copy and matched owner inventories, released the lock and returned the shared reservation. Local logs and captures remain private. All native evidence below belongs only to the named binaries.
 
 - 221450 failed both indoor low trials and the sky pair. Inherited facing put the grounded sky run 0.2198 m sideways. The repeat fixed the heading, preserving the original height and endpoint bounds. The ridge still exceeded 0.05 m and the diagonal TR2 path missed its endpoint. 222420 tests a surveyed strip and an aisle path, retaining the earlier misses.
 - 222849 and 223321 refused legitimate low travel. The first diagnostic aimed refusal also gave an unknown-interior warning instead of the specific placement reason. The movement marker was a layer 16 selection volume at the endpoint. Its layer is excluded from the body check. 223508 stopped correctly in X/Z but wrote one late climb (+0.04064 m). The remaining route is now checked again between the native tick and the height write.
