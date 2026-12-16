@@ -167,7 +167,7 @@ namespace KingmakerFlight.RuntimeHarness
             };
             JObject before = (JObject)unload["before"], after = (JObject)unload["inTheDestinationArea"], next = (JObject)unload["onTheHarnesssNextLook"];
             Check("transition: the area unloading ended the flight order inside the unload itself: Flight's move finished, no aim, leg or hold on the pointer left, and nothing moved, changed height or was ordered in the destination area",
-                (string)unload["preview"]["sequence"] == "MoveThenDescend" && (int)unload["routePoints"] >= 3 && (int)unload["click"]["committed"] == 1 && (float)unload["movedBeforeUnload"] >= 1f
+                (string)unload["preview"]["sequence"] == "Diagonal" && (int)unload["routePoints"] >= 3 && (int)unload["click"]["committed"] == 1 && (float)unload["movedBeforeUnload"] >= 1f
                 && (bool)before["aimActive"] && (bool)before["previewDrawn"] && (bool)before["capturing"] && (bool)before["legPending"] && ((string)before["moveState"] ?? "").StartsWith("finished=False")
                 && (int)unload["unloadsHandled"] >= 1 && inside.Contains("aimBefore=True") && inside.Contains("legsBefore=1") && !inside.Contains("unfinishedMovesBefore=0 ")
                 && inside.Contains(" aim=False") && inside.Contains(" legs=0") && inside.Contains(" unfinishedMoves=0") && inside.Contains("capturing=False")
@@ -216,7 +216,8 @@ namespace KingmakerFlight.RuntimeHarness
                 if ((candidate - (ground + direction * 6f)).To2D().magnitude > 0.4f) continue;
                 var probe = new JObject();
                 yield return AimTo(a, candidate, -53f, probe, "p");
-                if (product.AimAllowed && product.AimSequenceName == "MoveThenDescend" && (product.AimRouteMetres ?? 0f) >= 5f)
+                // Sprint 08: out of combat a move with a descent is one continuous flight ("Diagonal"; before, "MoveThenDescend").
+                if (product.AimAllowed && product.AimSequenceName == "Diagonal" && (product.AimRouteMetres ?? 0f) >= 5f)
                 {
                     target = candidate;
                     heading = direction;
@@ -277,7 +278,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check(combatName,
                 (int)combat["click"]["committed"] == 1 && (float)combat["movedBeforeCombat"] >= 1f && (bool)combat["legPendingBefore"] && (int)later["ordersEndedByRelease"] == 1
                 && !(bool)end["legPending"] && ((string)end["moveState"] ?? "").StartsWith("finished=True") && ((string)end["lastOrder"] ?? "").Contains("the flight ended")
-                && ((string)end["lastOrder"] ?? "").Contains("descent was not made") && (bool)end["inCombat"] && !(bool)end["turnBasedCombat"] && (int)end["segmentsSince"] == 0
+                && ((string)end["lastOrder"] ?? "").Contains("height reached stands") && (bool)end["inCombat"] && !(bool)end["turnBasedCombat"] && (int)end["segmentsSince"] == 0
                 && (float?)later["ownedHeight"] == null && !(bool)later["legPending"] && (int)later["segmentsSinceCombat"] == 0 && (float)later["fromItsPoint"] > 1f && !(bool)later["moving"], combat);
         }
     }

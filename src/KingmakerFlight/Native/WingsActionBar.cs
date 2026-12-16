@@ -200,6 +200,9 @@ namespace KingmakerFlight.Native
             try
             {
                 if (eventData == null || eventData.button != PointerEventData.InputButton.Left || __instance == null) return;
+                // A new press replaces any earlier one still recorded: that one's hold on a flight's height ends with it.
+                Press earlier = press;
+                if (earlier != null && earlier.PressedOnWings) FlightAim.HoldGlide(earlier.Unit, false);
                 ActionBarSlot slot = __instance.GetComponentInParent<ActionBarSlot>();
                 // Every action bar press is recorded (Codex S05-2 round 3: a press on another ability can end on a Wings slot).
                 var wings = slot?.MechanicSlot as MechanicActionBarSlotActivableAbility;
@@ -209,7 +212,13 @@ namespace KingmakerFlight.Native
                 if (press != null && press.PressedOnWings)
                 {
                     press.Ability = wings.ActivatableAbility;
-                    press.Shown = Snapshot(wings.Unit, wings.ActivatableAbility);
+                    // A combined order's height would go on changing while the button is held, and the release would never
+                    // match the press (Sprint 08): its height is held where it is while the press lasts. The click then
+                    // decides (a landing, or a refusal that is itself the newer height instruction); a press abandoned without
+                    // a click lets the flight go on (review round 3: ending it at the press changed the order without a click).
+                    UnitEntityData pressed = wings.Unit;
+                    ActivatableAbility ability = wings.ActivatableAbility;
+                    press.Shown = HeldPressCapture.Capture(() => FlightAim.HoldGlide(pressed, true), () => FlightAim.HoldGlide(pressed, false), () => Snapshot(pressed, ability));
                 }
             }
             catch (Exception)
@@ -238,6 +247,8 @@ namespace KingmakerFlight.Native
             if (current.ReleasedFrame >= 0 && current.ReleasedFrame < Time.frameCount)
             {
                 press = null;
+                // Released without a click on the button: the flight's height goes on.
+                if (current.PressedOnWings) FlightAim.HoldGlide(current.Unit, false);
                 return;
             }
 
@@ -254,6 +265,10 @@ namespace KingmakerFlight.Native
                 Press current = press;
                 if (current == null || __instance == null || eventData == null || !ReferenceEquals(__instance.gameObject, current.Button) || eventData.pointerId != current.PointerId) return true;
                 press = null;
+                // The press is over: its hold on the pressed character's flight height ends here, whatever this click then does
+                // (a refused or rebound click, another ability's dispatch, or the Wings click that decides; review of S08-B on
+                // DESKTOP: a refused changed-selection click once left the hold set after the release).
+                if (current.PressedOnWings) FlightAim.HoldGlide(current.Unit, false);
                 UnitEntityData shown = current.Slot?.MechanicSlot?.Unit;
                 // A press on a Wings action whose button now holds anything else (another ability of the same character
                 // included) is not that press's click either.
@@ -446,12 +461,16 @@ namespace KingmakerFlight.Native
             {
                 HeldChangeRefusals++;
                 ClicksHandled++;
+                // Refused, it is still a height command given: a combined order's height following ends (Sprint 08).
+                FlightAim.HeightInstructed(unit);
                 string changed = unit.CharacterName + ": " + WingsAction.HeldChanged + ".";
                 FlightInput.ShowMessage(changed);
                 LastClick = unit.CharacterName + "|HeldActionChanged|" + changed;
                 return true;
             }
 
+            // The press matched: the held height is released (a landing ends the flight; anything else lets it go on).
+            FlightAim.HoldGlide(unit, false);
             WingsClickState state = State(unit, ability);
             WingsClick decision = WingsAction.Decide(state, out string refusal);
             string outcome;

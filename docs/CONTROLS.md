@@ -94,12 +94,26 @@ With a flying character selected:
    is stopped or replaced, the flight ends, or you select someone else.
 
 **How the order is carried out.** The order follows the route the preview showed:
-- out of combat, a climb is made first, then the move;
-- in turn-based combat, the move is made first and the climb on arrival, and the label says "(climbs on arrival)";
-- a descent is made after the move;
-- pointing at the character's own spot changes only the height.
+- out of combat, a move with a height change is one continuous flight: the character travels toward the marker and
+  gains or loses height along the way, in step with the distance it has covered along the route (halfway along the
+  route, halfway up), around corners too;
+- in turn-based combat (this build), the move is made first and the climb on arrival, and the label says "(climbs on
+  arrival)"; a descent is made after the move;
+- a move at the character's own height is level travel, and pointing at the character's own spot changes only the
+  height.
 
 A route with corners is flown one straight piece at a time, in and out of combat.
+
+If the flight is stopped, replaced by another order or interrupted, the character keeps the height it has reached:
+nothing more of the climb or descent is made afterwards. Pausing the game only halts the flight: nothing moves or changes
+height while paused, and unpaused the flight goes on to its point and height. A height key (or the panel) during the
+flight is the newer instruction about height: the flight stops changing height there and goes on level to its point.
+Pressing the Wings icon holds the height for as long as the button is down (the character flies on at that height);
+its click then decides, and a press let go without a click lets the flight go on, making the rest of the climb or
+descent over the rest of the way from the height held (no steeper than 2 m up or down for each metre forward, or the
+order's own slope if that is steeper; let go too late for that, the flight ends below or above its marker). On arrival only
+the last few centimetres of height may be made up, measured from the height the character actually has, never a large
+jump.
 
 At the click the route is searched again. If it has changed, the order is refused with that reason: aim again. (In
 turn-based combat the preview then draws the new route; out of combat no route is drawn.)

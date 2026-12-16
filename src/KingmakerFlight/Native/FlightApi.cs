@@ -488,6 +488,17 @@ namespace KingmakerFlight.Native
 
         public static bool AimDrawnRefused => FlightAim.PreviewDrawnRefused;
 
+        /// <summary>The last combined order's trajectory (Sprint 08): progress, fraction, altitudes, worst error, correction.</summary>
+        public static string AimGlideState => FlightAim.GlideState;
+
+        /// <summary>The last combined order's final height correction on arrival and its worst trajectory error (metres).</summary>
+        public static float? AimLastGlideFinalCorrection => FlightAim.LastGlideFinalCorrection;
+
+        public static float? AimLastGlideWorstError => FlightAim.LastGlideWorstError;
+
+        /// <summary>Combined orders whose height following a newer height command ended, since load.</summary>
+        public static int AimGlidesSuperseded => FlightAim.GlidesSuperseded;
+
         /// <summary>What the aim's preview is drawn as now: "allowed", "neutral" or "refused" (null when not drawn; Sprint 08).</summary>
         public static string AimDrawnState => FlightAim.PreviewDrawnState;
 
@@ -739,6 +750,25 @@ namespace KingmakerFlight.Native
                 if (unit != null) FlightAim.HeightInstructed(unit);
                 return refusal;
             });
+
+        /// <summary>
+        /// The height a combined order's trajectory has reached (Sprint 08): the flight controller's own altitude write, the
+        /// carrier and the engine's placement, with its attribution and foreign-write detection. It is not a height command:
+        /// it is no newer instruction about height (FlightAim.HeightInstructed is not told), it charges nothing itself (in
+        /// turn-based combat the order's movement is settled by its own accounting) and it shows no message. A lost source
+        /// is handled first, as for every command; a refusal ends the order's height following.
+        /// </summary>
+        internal static string FollowTrajectory(UnitEntityData unit, float altitude) => Guarded(() =>
+        {
+            CheckSources();
+            if (!Active || Controller == null) return "flight is disabled";
+            if (unit == null || !OwnedAltitude(unit).HasValue) return "the character is not airborne";
+            TrajectoryWrites++;
+            return Controller.TrySetAltitude(Find(unit), altitude);
+        });
+
+        /// <summary>Altitude writes made by combined orders' trajectories since load (diagnostics).</summary>
+        public static int TrajectoryWrites { get; private set; }
 
         /// <summary>True when the landing completed now; false if the unit was not airborne or the landing is pending.</summary>
         public static bool Land(UnitEntityData unit) => Guarded(() =>
@@ -1370,6 +1400,13 @@ namespace KingmakerFlight.Native
                 catch (Exception exception) { Main.Log("Wings action failed: " + exception.Message); }
                 try { FlightAim.Poll(); }
                 catch (Exception exception) { Main.Log("Flight aim failed: " + exception.Message); FlightAim.Clear(null); }
+            }
+
+            private void LateUpdate()
+            {
+                if (!Active) return;
+                try { FlightAim.FollowSteepMovement(); }
+                catch (Exception exception) { Main.Log("Flight could not follow the native movement step: " + exception.Message); }
             }
 
             private void OnDestroy()

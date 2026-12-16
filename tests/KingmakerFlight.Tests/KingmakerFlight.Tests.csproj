@@ -26,6 +26,7 @@
     <Compile Include="..\..\tools\RuntimeHarness\GifWriter.cs" Link="Linked\GifWriter.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\HoverChecks.cs" Link="Linked\HoverChecks.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\AimSteadyRules.cs" Link="Linked\AimSteadyRules.cs" />
+    <Compile Include="..\..\tools\RuntimeHarness\DiagonalRules.cs" Link="Linked\DiagonalRules.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\SourceRules.cs" Link="Linked\SourceRules.cs" />
   </ItemGroup>
   <ItemGroup>

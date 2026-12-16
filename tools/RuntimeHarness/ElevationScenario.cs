@@ -308,6 +308,12 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
+            if (scenario == "s08-diagonal")
+            {
+                yield return WithSourceWatch(Diagonal(flyer, ally), flyer, ally);
+                yield break;
+            }
+
             if (scenario == "s08-aim-steady")
             {
                 yield return WithSourceWatch(AimSteady(flyer, ally), flyer, ally);

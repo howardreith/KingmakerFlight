@@ -1308,8 +1308,15 @@ namespace KingmakerFlight.Native
             if (legs.TryGetValue(unit.UniqueId, out PendingLeg pending) && !pending.HeightInstructed)
             {
                 pending.HeightInstructed = true;
-                bool changeToCome = pending.Sequence == "MoveThenClimb" || pending.Sequence == "MoveThenDescend";
+                bool changeToCome = pending.Sequence == "MoveThenClimb" || pending.Sequence == "MoveThenDescend" || pending.Glide != null;
                 if (changeToCome) HeightSupersessions++;
+                // A combined order's height stops following the flight where it is: the newer command is the instruction
+                // about height, and the move goes on as level travel (Sprint 08).
+                if (pending.Glide != null)
+                {
+                    GlidesSuperseded++;
+                    pending.Glide = null;
+                }
             }
 
             if (orderMarker != null && ReferenceEquals(orderMarker.Unit, unit)) ClearOrderMarker("a newer height command");
@@ -1381,20 +1388,42 @@ namespace KingmakerFlight.Native
             return null;
         }
 
-        // A leg carried out after the first: the move after a climb (on a later frame, once the climb has settled), or the
-        // descent after a move. Bound to the flight and the turn it was ordered on.
+        // An order still being carried out: its native move (segment by segment) and what follows it, the height change on
+        // arrival, or the height following the flight itself (Diagonal). Bound to the flight and the turn it was ordered on.
         private sealed class PendingLeg
         {
             public UnitEntityData Unit;
-            public bool IsMove;
             public UnitMoveTo Move;
+
+            /// <summary>A combined order's height along its route (Sprint 08), or null: none, or a newer height command ended it.</summary>
+            public Trajectory Glide;
+
+            /// <summary>
+            /// The height is held where it is while a press on the Wings action lasts: progress is still recorded, but no
+            /// height is written on any path (each frame, a piece's end, the arrival); the release continues from the height
+            /// held (<see cref="Trajectory.Rebase"/>).
+            /// </summary>
+            public bool GlideHeld;
+
+            /// <summary>Where the flyer stood when it was first seen unable to move (a block), or null: shifts during the block are excluded.</summary>
+            public Vector3? BlockedAt;
+
+            /// <summary>Where the flyer stood on the last frame it was seen unable to move: the first resumed step counts from there.</summary>
+            public Vector3 LastBlockedAt;
+            public float? ReleaseStepMetres;
+            public int NativeStepWrites;
+
+            /// <summary>Whether its movement agent was moving at the last frame the order was followed (a block's entry step is its own only then).</summary>
+            public bool WasAgentMoving;
+
+            /// <summary>The largest difference between the trajectory's altitude and the owned altitude seen, and the arrival's correction.</summary>
+            public float GlideWorstError;
+            public float? GlideFinalCorrection;
             public List<Vector3> Route;
             public Vector3 Destination;
             public float Target;
             public long FlightSerial;
             public object Turn;
-            public int NotBeforeFrame;
-            public float NotBeforeTime;
             public int StillFrames;
             public Vector3 WatchFrom;
             public float WatchUntil;
@@ -1631,22 +1660,23 @@ namespace KingmakerFlight.Native
                 case AimSequence.VerticalOnly:
                     outcome = FlightInput.Describe(OwnExecuteTo(unit, target, from));
                     break;
-                case AimSequence.ClimbThenMove:
+                case AimSequence.Diagonal:
                 {
-                    ControlResult climb = OwnExecuteTo(unit, target, from);
-                    outcome = FlightInput.Describe(climb);
-                    if (climb.Accepted)
-                    {
-                        // In turn-based combat a move ordered in the climb's own frame does not run (run 20261208T235854Z):
-                        // it is ordered once the climb has settled.
-                        PendingLeg move = NewLeg(unit, true, route, destination, target);
-                        move.Sequence = "ClimbThenMove";
-                        move.NotBeforeFrame = Time.frameCount + 2;
-                        move.NotBeforeTime = Time.realtimeSinceStartup + 0.6f;
-                        legs[unit.UniqueId] = move;
-                        outcome += " Then moving.";
-                    }
-
+                    // One continuous flight (Sprint 08): the native move along the approved route, the height following the
+                    // progress along it (Trajectory). Out of combat it costs nothing; in turn-based combat this build keeps
+                    // the move-then-change legs below.
+                    PendingLeg flight = NewLeg(unit, false, route, destination, target);
+                    flight.Pilot = quote.Pilot;
+                    flight.WatchFrom = unit.Position;
+                    flight.WatchUntil = Time.realtimeSinceStartup + 0.3f;
+                    flight.Sequence = "Diagonal";
+                    flight.Segmented = route != null && route.Count >= 2;
+                    flight.Glide = new Trajectory(Points(route ?? new List<Vector3> { unit.Position, destination }), from.Value, target);
+                    flight.Glide.Observe(1, unit.Position.x, unit.Position.z, false);
+                    LastCommittedRoute = route?.ToArray();
+                    legs[unit.UniqueId] = flight;
+                    flight.Move = IssueMove(flight);
+                    outcome = (target > from.Value ? "climbing" : "descending") + " to " + target.ToString("0.0") + " m on the way.";
                     break;
                 }
 
@@ -1715,12 +1745,12 @@ namespace KingmakerFlight.Native
                 ShowOrderMarker(unit, destination, target, legs.ContainsKey(unit.UniqueId));
         }
 
-        private static PendingLeg NewLeg(UnitEntityData unit, bool isMove, List<Vector3> route, Vector3 destination, float target)
+        private static PendingLeg NewLeg(UnitEntityData unit, bool unused, List<Vector3> route, Vector3 destination, float target)
         {
             RememberCommands(unit); // the order belongs to the command list the character has now (see ownCommands)
             return new PendingLeg
             {
-                Unit = unit, IsMove = isMove, Route = route, Destination = destination, Target = target,
+                Unit = unit, Route = route, Destination = destination, Target = target,
                 FlightSerial = FlightApi.FlightSerialOf(unit), Turn = CurrentTurn(), Mode = FlightInput.CurrentCombatMode(),
                 HeightAtOrder = FlightApi.OwnedAltitude(unit), StartFrom = unit.Position,
                 StartTimeMoved = (Game.Instance?.TurnBasedCombatController?.CurrentTurn)?.TimeMoved ?? 0f,
@@ -1831,8 +1861,8 @@ namespace KingmakerFlight.Native
 
         // What of the order is left undone when it ends early.
         private static string Rest(PendingLeg pending) =>
-            pending.IsMove ? "the move was not made (the climb stands)"
-            : pending.Sequence == "MoveOnly" || pending.Sequence == "ClimbThenMove" ? "the rest of the move was not made"
+            pending.Sequence == "Diagonal" ? "the rest of the flight was not made (the height reached stands)"
+            : pending.Sequence == "MoveOnly" ? "the rest of the move was not made"
             : "the " + (pending.Sequence == "MoveThenClimb" ? "climb" : "descent") + " was not made";
 
         /// <summary>One frame of a later leg: false when the order is over (carried out, ended early or abandoned).</summary>
@@ -1861,63 +1891,32 @@ namespace KingmakerFlight.Native
 
             bool sameFlight = pending.Unit != null && !pending.Unit.Destroyed && FlightApi.IsHeldAirborne(pending.Unit)
                 && FlightApi.FlightSerialOf(pending.Unit) == pending.FlightSerial && ReferenceEquals(CurrentTurn(), pending.Turn);
-            if (pending.IsMove && FlightInput.CurrentCombatMode() != pending.Mode)
+            // An order given out of combat ends when combat begins, before any turn is assigned (independent review: the
+            // turns compared equal, both none, and the free flight went on under combat).
+            if (pending.Mode == CombatMode.OutOfCombat && FlightInput.CurrentCombatMode() != CombatMode.OutOfCombat)
             {
-                // The combat mode changed since the order: nothing more is dispatched (the climb already made stands).
-                if (pending.Move != null && !pending.Move.IsFinished) pending.Move.Interrupt(false);
-                Report(pending.Unit, pending.Sequence, "the combat mode changed; the move was not made.");
+                Report(pending.Unit, pending.Sequence, "combat began; " + Rest(pending) + ".");
                 return false;
             }
 
-            if (pending.IsMove)
+            // A combined order's height follows the flight's own progress, every frame it is carried out (Sprint 08).
+            string glideEnded = FollowGlide(pending, sameFlight);
+            if (glideEnded != null)
             {
-                // Ordered once the climb has settled (two frames and 0.6 s of real time, the placement complete).
-                bool settled = Time.frameCount >= pending.NotBeforeFrame && Time.realtimeSinceStartup >= pending.NotBeforeTime
-                    && !(FlightApi.PlacementPending(pending.Unit));
-                if (!settled && sameFlight) return true;
-                if (!sameFlight)
-                {
-                    Report(pending.Unit, pending.Sequence, "the flight or the turn changed after the climb; the move was not made.");
-                    return false;
-                }
-
-                // Never over another order: a command of the character's that is not finished is newer than this move.
-                if (pending.Unit.Commands.Raw.Any(c => c != null && !c.IsFinished))
-                {
-                    Report(pending.Unit, pending.Sequence, "the order was replaced by a newer order; the move was not made (the climb stands).");
-                    return false;
-                }
-
-                // Checked again before the move: it starts where the route starts, and in turn-based combat the movement left
-                // still covers the route (else only the climb, already charged, is kept).
-                var budget = new TurnBudget();
-                string id = pending.Unit.UniqueId;
-                float remaining = budget.IsActing(id) ? Math.Max(0f, budget.RemainingSeconds(id)) * budget.SpeedMetresPerSecond(id) : float.MaxValue;
-                bool atStart = pending.Route == null || pending.Route.Count == 0 || (pending.Unit.Position - pending.Route[0]).To2D().magnitude <= 0.3f;
-                float metres = pending.Route == null ? 0f : Length(pending.Route);
-                if (!atStart || (FlightInput.CurrentCombatMode() == CombatMode.TurnBased && remaining < metres))
-                {
-                    Report(pending.Unit, pending.Sequence, "the move was not made after the climb (" + (!atStart ? "the character is no longer at the route's start" : "not enough movement left") + ").");
-                    return false;
-                }
-
-                // The move itself, from here on tracked like any other: the route's segments, one after another (the height
-                // "change" on arrival is the height already reached).
-                pending.IsMove = false;
-                pending.Segmented = pending.Route != null && pending.Route.Count >= 2;
-                pending.StillFrames = 0;
-                pending.WatchFrom = pending.Unit.Position;
-                pending.WatchUntil = Time.realtimeSinceStartup + 0.3f;
-                LastCommittedRoute = pending.Route?.ToArray();
-                pending.Move = IssueMove(pending);
-                LastOrder = pending.Unit.CharacterName + "|ClimbThenMove|moving.";
-                return true;
+                if (pending.Move != null && !pending.Move.IsFinished) pending.Move.Interrupt(false);
+                Report(pending.Unit, pending.Sequence, glideEnded + "; " + Rest(pending) + ".");
+                return false;
             }
+
+            // While the game is paused or the flyer cannot move, nothing of a combined order is completed either: no corner
+            // and no arrival is processed, so no height is written there (review of S08-B on DESKTOP: a move that finished just
+            // before the hold reached the corner or arrival writer on a held frame). They are processed once it resumes.
+            if (pending.Glide != null && (GamePaused() || !CanMove(pending))) return true;
 
             // The charges at the route's start (a turn against the incoming heading, an earlier bend settled) are made once
             // the flyer has actually started moving: a move that stays queued, is rejected or is cancelled before it begins
             // costs nothing (follow-up review). Not enough movement left for them ends the order where the flyer stands.
-            if (!pending.IsMove && pending.Pilot != null && !pending.StartCharged && pending.Unit != null && OwnMovementSinceStart(pending)
+            if (pending.Pilot != null && !pending.StartCharged && pending.Unit != null && OwnMovementSinceStart(pending)
                 && ((pending.Unit.Position - pending.StartFrom).To2D().magnitude >= 0.05f || pending.SegmentIndex > 1))
             {
                 pending.StartCharged = true;
@@ -1944,6 +1943,8 @@ namespace KingmakerFlight.Native
                     || (pending.Unit.View?.MovementAgent != null && pending.Unit.View.MovementAgent.IsReallyMoving);
                 if (movedYet) pending.Started = true;
                 bool onlyOurs = pending.Unit.Commands.Raw.Where(c => c != null && !c.IsFinished).All(c => ReferenceEquals(c, pending.Move));
+                // A paused game uses up no retry (review round 2): the watch starts again once it resumes.
+                if (Game.Instance != null && Game.Instance.IsPaused) pending.WatchUntil = Time.realtimeSinceStartup + 0.3f;
                 if (!pending.Started && pending.Reruns < 2 && Time.realtimeSinceStartup >= pending.WatchUntil && onlyOurs)
                 {
                     // Ordered again, it is ordered from where the flyer stands. That may not be farther from the piece's
@@ -1974,7 +1975,8 @@ namespace KingmakerFlight.Native
             Vector3 segmentEnd = pending.Segmented && pending.Route != null && pending.SegmentIndex < pending.Route.Count ? pending.Route[pending.SegmentIndex] : pending.Destination;
             float off = pending.Unit == null ? float.MaxValue : (pending.Unit.Position - segmentEnd).To2D().magnitude;
             bool moving = pending.Unit?.View?.MovementAgent != null && pending.Unit.View.MovementAgent.IsReallyMoving;
-            pending.StillFrames = moving ? 0 : pending.StillFrames + 1;
+            // A paused game ages no order (independent review: an order given while paused expired after ten frames).
+            pending.StillFrames = moving || (Game.Instance != null && Game.Instance.IsPaused) ? 0 : pending.StillFrames + 1;
             bool finished = pending.Move == null || pending.Move.IsFinished;
             LegState = "move finished=" + finished + " result=" + moveResult + " moving=" + moving + " still=" + pending.StillFrames + " off=" + off.ToString("0.000")
                 + " segment=" + pending.SegmentIndex + "/" + ((pending.Route?.Count ?? 1) - 1);
@@ -2015,6 +2017,25 @@ namespace KingmakerFlight.Native
                 {
                     Report(pending.Unit, pending.Sequence, bendRefusal + "; the order ended after the movement already made.");
                     return false;
+                }
+
+                // The piece is flown: the trajectory's progress takes the move's last frame (its own movement: it arrived with
+                // nothing else run). It is not brought to the corner beyond what was flown (independent review: that moved
+                // the height while the flyer stood still); the next piece's own movement catches it up.
+                // A last step that is not a plausible step of its own movement (a displacement) is recorded, not credited; while
+                // a Wings press holds the height, nothing is written here (review of S08-B on DESKTOP: this path once wrote
+                // past the hold).
+                if (pending.Glide != null)
+                {
+                    Vector3 end = pending.Unit.Position;
+                    ObserveLastStep(pending, pending.SegmentIndex, end);
+                    pending.Glide.CornerReached(pending.SegmentIndex, Trajectory.ArrivalRadiusMetres, end.x, end.z);
+                    string glideRefusal = pending.GlideHeld ? null : WriteGlide(pending, pending.Glide.Altitude);
+                    if (glideRefusal != null)
+                    {
+                        Report(pending.Unit, pending.Sequence, glideRefusal + "; " + Rest(pending) + ".");
+                        return false;
+                    }
                 }
 
                 pending.ModeWaits = 0;
@@ -2059,8 +2080,10 @@ namespace KingmakerFlight.Native
                 return false;
             }
 
+            if (pending.Sequence == "Diagonal") return ArriveGlide(pending, off);
+
             float? at = FlightApi.OwnedAltitude(pending.Unit);
-            if (pending.Sequence == "MoveOnly" || pending.Sequence == "ClimbThenMove" || (at.HasValue && Math.Abs(at.Value - pending.Target) < 0.001f))
+            if (pending.Sequence == "MoveOnly" || (at.HasValue && Math.Abs(at.Value - pending.Target) < 0.001f))
             {
                 if (pending.HeightInstructed)
                 {
@@ -2094,6 +2117,313 @@ namespace KingmakerFlight.Native
             Report(pending.Unit, pending.Sequence, FlightInput.Describe(result));
             return false;
         }
+
+        /// <summary>
+        /// Holds (or releases) a combined order's height where it is: while a press on the Wings action lasts, so that its
+        /// release can match the press; a press abandoned without a click lets the flight go on (Sprint 08 review round 3).
+        /// </summary>
+        internal static void HoldGlide(UnitEntityData unit, bool hold)
+        {
+            if (unit == null || !legs.TryGetValue(unit.UniqueId, out PendingLeg pending) || pending.Glide == null) return;
+            // Released: the rest of the change is made over the rest of the route from the height actually held, never as a
+            // jump to the height the distance flown meanwhile would have earned (review of S08-B on DESKTOP). The movement
+            // already flown under the hold, up to this moment, is counted first, so the resumed climb starts where the flyer is
+            // (review: the frame's unobserved travel was credited as climb after the release).
+            if (pending.GlideHeld && !hold)
+            {
+                // Also while paused: observing credits the held travel and writes nothing (review of S08-B on DESKTOP: a release
+                // during a pause used stale progress). A block's entry already counted its step.
+                if (!pending.BlockedAt.HasValue)
+                    ObserveLastStep(pending, pending.Segmented ? pending.SegmentIndex : Math.Max(1, pending.Glide.PointCount - 1), pending.Unit.Position);
+                float heldAt = FlightApi.OwnedAltitude(unit) ?? pending.Glide.Altitude;
+                // Under the pilot the resumed climb keeps the maneuver the order was approved as (owner amendment of
+                // 2026-12-14, F2); without the pilot there is no maneuver check to keep.
+                float? limit = pending.Pilot == null ? null
+                    : PilotRules.ResumedClimbLimit(true, pending.Pilot.Climb, pending.Glide.TargetAltitude > heldAt);
+                pending.Glide.Rebase(heldAt, limit);
+            }
+
+            pending.GlideHeld = hold;
+        }
+
+        /// <summary>Combined orders whose height following was ended by a newer height command, since load.</summary>
+        public static int GlidesSuperseded { get; private set; }
+
+        /// <summary>The last combined order's trajectory state (diagnostics): progress, fraction, altitudes, worst error, correction.</summary>
+        public static string GlideState { get; private set; }
+
+        // One frame of a combined order's height (Sprint 08): the progress the flyer's own move made since the last frame,
+        // then the altitude for it. Only the order's own move, running and unfinished, on the same flight and turn, makes
+        // progress; anything else (a pause, a queued or blocked command, a displacement) only records where the flyer is.
+        // Returns why the order ends (the altitude could not be written), or null.
+        private static string FollowGlide(PendingLeg pending, bool sameFlight)
+        {
+            Trajectory glide = pending.Glide;
+            if (glide == null || pending.Unit == null) return null;
+            // The order's own move is still running for it: not finished, and nothing else asked of the character (a newer
+            // command, Stop or an interruption cancels the order through the command hooks before this frame's progress).
+            // Native run 20261213T054303Z: the move's IsStarted and an otherwise empty command list did not hold while it
+            // flew, and no progress was ever counted.
+            // While the game is paused nothing moves: nothing is credited or written until it resumes (review of S08-B on
+            // DESKTOP: the movement of the frame before the pause was written on the first paused frame).
+            if (GamePaused())
+            {
+                NoteGlideState(pending);
+                return null;
+            }
+
+            bool running = sameFlight && pending.Cancelled == null && pending.Move != null;
+            // Independent review: a displacement while the move is held (a knockback) is not the flyer's own movement, so
+            // its movement agent must be moving; and a move that finished between two polls keeps its last position for the
+            // arrival or the piece's end, which count that last movement as its own. The engine must also let it move (review
+            // of S08-B on DESKTOP: the agent still reports moving while the unit cannot move).
+            bool agentMoving = pending.Unit.View?.MovementAgent != null && pending.Unit.View.MovementAgent.IsReallyMoving;
+            bool canMove = CanMove(pending);
+            bool own = running && canMove && !pending.Move.IsFinished && agentMoving;
+            // Also held: a move that stopped, still unfinished, at its piece's end (the game reports some arrivals late;
+            // review round 3), so the arrival counts its last movement.
+            bool hold = running && canMove && (pending.Move.IsFinished || (!agentMoving && NearPieceEnd(pending)));
+            Vector3 at = pending.Unit.Position;
+            int piece = pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1);
+            if (!canMove)
+            {
+                // Blocked: nothing is written while the unit cannot move. On the first blocked frame the step the move made
+                // before the block took effect counts once, as its own, when its agent was moving on the frame before (a move
+                // that finished just then included; a shove of a standing flyer is not); the position then is kept. Each
+                // blocked frame's position is noted: on the release the net shift during the block is a displacement, and the
+                // first resumed step counts from where the block left the flyer (review of S08-B on DESKTOP).
+                if (!pending.BlockedAt.HasValue)
+                {
+                    // At the boundary only this frame's own travel can be the move's (a shove in the same frame is not).
+                    if (running && pending.WasAgentMoving && glide.PlausibleStep(at.x, at.z, StepAllowanceMetres(pending, true))) glide.Observe(piece, at.x, at.z, true);
+                    else glide.Displaced(at.x, at.z);
+                    pending.BlockedAt = at;
+                }
+
+                pending.LastBlockedAt = at;
+                pending.WasAgentMoving = false;
+                NoteGlideState(pending);
+                return null;
+            }
+
+            // The first frame after a block is a boundary too: a shift made after the last blocked poll and before this one
+            // passes for the resumed command's step only within this frame's own travel (review of S08-B on DESKTOP).
+            bool boundary = pending.BlockedAt.HasValue;
+            if (boundary)
+            {
+                Vector3 blockedAt = pending.BlockedAt.Value, left = pending.LastBlockedAt;
+                pending.BlockedAt = null;
+                if ((left - blockedAt).To2D().magnitude > 0.001f) glide.Displaced(left.x, left.z);
+            }
+
+            // A position that is not one plausible step from where the flyer was at the last frame is a displacement (review of
+            // S08-B on DESKTOP: a blocked flyer moved into its piece's end had the anchor held there, and its next movement was
+            // credited the whole jump): it is recorded, never credited, and the anchor is dropped there.
+            float allowance = StepAllowanceMetres(pending, boundary);
+            if (boundary) pending.ReleaseStepMetres = allowance;
+            if (!glide.PlausibleStep(at.x, at.z, allowance)) glide.Displaced(at.x, at.z);
+            else glide.Observe(piece, at.x, at.z, own, hold);
+            pending.WasAgentMoving = agentMoving;
+            // A held Wings press writes no height (the progress is still recorded; the release re-bases the trajectory).
+            if (pending.GlideHeld)
+            {
+                NoteGlideState(pending);
+                return null;
+            }
+
+            return WriteGlide(pending, glide.Altitude);
+        }
+
+        private static bool GamePaused() => Game.Instance != null && Game.Instance.IsPaused;
+
+        // Update can run before Kingmaker's movement tick. On a steep approach one genuine last step can otherwise
+        // remain unwritten until arrival, where the 25 cm correction limit must still apply to the whole correction.
+        // Follow that step in its movement frame, using the engine's recorded start, end and tick time.
+        internal static void FollowSteepMovement()
+        {
+            if (legs.Count == 0 || GamePaused() || !FlightInput.InOrdinaryPlay() || FlightInput.CurrentCombatMode() != CombatMode.OutOfCombat) return;
+            foreach (PendingLeg pending in legs.Values.ToList())
+            {
+                UnitEntityData unit = pending.Unit;
+                Trajectory glide = pending.Glide;
+                if (pending.Mode != CombatMode.OutOfCombat || glide == null || !glide.NeedsMovementTick || pending.GlideHeld || pending.BlockedAt.HasValue
+                    || pending.Cancelled != null || pending.Move == null || unit == null || unit.Destroyed || !CanMove(pending)
+                    || unit.LastMoveTime != Game.Instance.TimeController.GameTime || !unit.HasMotionThisTick
+                    || FlightApi.FlightSerialOf(unit) != pending.FlightSerial || !FlightApi.IsHeldAirborne(unit)) continue;
+                // Use one cadence over this entire course. Starting the extra sample only as an ordinary flight entered
+                // its last 20 cm combined two steps on one displayed frame after a Wings release (20261214T220344Z).
+                int piece = pending.Segmented ? pending.SegmentIndex : glide.PointCount - 1;
+                if (piece < 1 || (!pending.WasAgentMoving && (pending.Move.IsFinished || unit.View?.MovementAgent?.IsReallyMoving != true))) continue;
+                // A hold, displacement or earlier unwritten height must still go through the ordinary progress guards.
+                float? owned = FlightApi.OwnedAltitude(unit);
+                if (!owned.HasValue || Math.Abs(owned.Value - glide.Altitude) > Trajectory.WriteStepMetres) continue;
+                Vector3 from = unit.PreviousPosition, at = unit.Position;
+                if (!glide.ObserveNativeStep(piece, from.x, from.z, at.x, at.z, StepAllowanceMetres(pending, true))) continue;
+                string refusal = WriteGlide(pending, glide.Altitude);
+                if (refusal == null) pending.NativeStepWrites++;
+                else pending.Cancelled = refusal;
+            }
+        }
+
+        // The diagnostics state of the order's trajectory (GlideState), refreshed on every frame it is followed, also those
+        // that write nothing (paused, blocked, held).
+        private static void NoteGlideState(PendingLeg pending)
+        {
+            Trajectory glide = pending.Glide;
+            float? owned = FlightApi.OwnedAltitude(pending.Unit);
+            if (glide == null || !owned.HasValue) return;
+            var c = System.Globalization.CultureInfo.InvariantCulture;
+            GlideState = "s=" + glide.ProgressMetres.ToString("0.000", c) + " H=" + glide.HorizontalMetres.ToString("0.000", c) + " p=" + glide.Fraction.ToString("0.000", c)
+                + " altitude=" + glide.Altitude.ToString("0.000", c) + " owned=" + owned.Value.ToString("0.000", c) + " worst=" + pending.GlideWorstError.ToString("0.000", c)
+                + " correction=" + (pending.GlideFinalCorrection.HasValue ? pending.GlideFinalCorrection.Value.ToString("0.000", c) : "none")
+                + (pending.ReleaseStepMetres.HasValue ? " releaseStep=" + pending.ReleaseStepMetres.Value.ToString("0.00000", c) : "")
+                + " nativeStepWrites=" + pending.NativeStepWrites;
+        }
+
+        /// <summary>Slack (metres) added to a frame's plausible movement: rounding, the engine's own small corrections.</summary>
+        public const float StepSlackMetres = 0.05f;
+
+        // A piece's or the route's last step: its own movement when the unit can move and it is one plausible step from where
+        // the flyer was at the last observation (the anchor held near the end is then counted), otherwise a displacement.
+        private static void ObserveLastStep(PendingLeg pending, int piece, Vector3 at)
+        {
+            if (!CanMove(pending) || !pending.Glide.PlausibleStep(at.x, at.z, StepAllowanceMetres(pending))) pending.Glide.Displaced(at.x, at.z);
+            else pending.Glide.Observe(piece, at.x, at.z, true);
+        }
+
+        // Whether the engine lets the flyer move (a CantMove condition, a hold, paralysis and the like make it false).
+        private static bool CanMove(PendingLeg pending)
+        {
+            try { return pending.Unit.Descriptor.State.CanMove; }
+            catch (Exception) { return false; }
+        }
+
+        // The longest plausible step of the flyer's own movement since the last observation: its speed for this frame and one
+        // more (an observation can come a frame late), plus the slack; at a block's boundary only this frame's travel and 1 cm.
+        private static float StepAllowanceMetres(PendingLeg pending, bool boundary = false)
+        {
+            float speed = 0f;
+            try { speed = Math.Max(0f, pending.Unit.CurrentSpeedMps); }
+            catch (Exception) { speed = 0f; }
+            // The native move ticks with Kingmaker's delta. At this poll its last completed step can belong to the
+            // previous render frame. A shorter incoming Unity frame rejected that genuine step in 20261214T211016Z.
+            float moveSeconds = Math.Max(0f, Game.Instance?.TimeController?.DeltaTime ?? 0f);
+            return boundary ? speed * moveSeconds + 0.01f : speed * (Math.Max(0f, Time.deltaTime) + 1f / 30f) + StepSlackMetres;
+        }
+
+        // Whether the flyer stands within the arrival radius (and 5 cm) of the end of the piece it is flying.
+        private static bool NearPieceEnd(PendingLeg pending)
+        {
+            Vector3 end = pending.Segmented && pending.Route != null && pending.SegmentIndex < pending.Route.Count ? pending.Route[pending.SegmentIndex] : pending.Destination;
+            return (pending.Unit.Position - end).To2D().magnitude <= Trajectory.ArrivalRadiusMetres + 0.05f;
+        }
+
+        // Writes the trajectory's altitude when it differs from the owned one by a millimetre or more.
+        private static string WriteGlide(PendingLeg pending, float altitude)
+        {
+            float? owned = FlightApi.OwnedAltitude(pending.Unit);
+            if (!owned.HasValue) return "the character is no longer airborne";
+            Trajectory glide = pending.Glide;
+            if (glide != null) pending.GlideWorstError = Math.Max(pending.GlideWorstError, Math.Abs(owned.Value - glide.Altitude));
+            NoteGlideState(pending);
+
+            if (Math.Abs(altitude - owned.Value) < Trajectory.WriteStepMetres) return null;
+            string refusal = FlightApi.FollowTrajectory(pending.Unit, altitude);
+            return refusal == null ? null : "the height could not follow the flight (" + refusal + ")";
+        }
+
+        // The combined order has arrived at its point (within the arrival radius, nothing else run): the last piece is
+        // complete, and the height still to make is made only within the bound the progress left allows (a short steep
+        // route that stopped short is not snapped up or down). Otherwise the order ends at the height reached.
+        private static bool ArriveGlide(PendingLeg pending, float off)
+        {
+            Trajectory glide = pending.Glide;
+            if (glide != null && pending.GlideHeld)
+            {
+                // Arrived while a Wings press holds the height: nothing is credited or made up (review of S08-B on DESKTOP: the
+                // arrival once wrote the whole remaining climb past the hold). The order ends at the height held; the press's
+                // own click then decides.
+                ObserveLastStep(pending, pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1), pending.Unit.Position);
+                Report(pending.Unit, pending.Sequence, "arrived while a press on the Wings action held the height; the height reached stands ("
+                    + (FlightApi.OwnedAltitude(pending.Unit) ?? 0f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " m).");
+                return false;
+            }
+
+            if (glide != null)
+            {
+                // The move's last frame is its own movement (it arrived with nothing else run) when it is one plausible step
+                // from where the flyer was at the last observation; a displacement into the arrival is recorded, not credited.
+                int lastPiece = pending.Segmented ? pending.SegmentIndex : Math.Max(1, glide.PointCount - 1);
+                Vector3 stood = pending.Unit.Position;
+                ObserveLastStep(pending, lastPiece, stood);
+                // The arrival completes the physical shortfall to the route's end and any corner shortfall still owed (review round
+                // 3: several short corners); whatever a displacement carried the flyer is the gap between its position and its
+                // confirmed progress and is never completed (review of S08-B on DESKTOP).
+                float unconfirmed = glide.PhysicalShortfall(lastPiece, stood.x, stood.z);
+                float completed = glide.ArrivalCompletion(lastPiece, stood.x, stood.z);
+                float completionAltitude = glide.AltitudeAt(completed);
+                // The change actually made, from the altitude the flyer holds: at most 25 cm, and no more than the order's own
+                // slope over the arrival radius, any corner shortfall (native run 20261213T101701Z) and one step whose height
+                // is earned but not written yet (review of S08-B on DESKTOP: the trajectory's own gap and the flyer's were
+                // bounded apart, and a 40 cm write passed).
+                float held = FlightApi.OwnedAltitude(pending.Unit) ?? glide.Altitude;
+                float? correction = unconfirmed <= Trajectory.ArrivalRadiusMetres + 0.001f
+                    ? glide.ArrivalCorrection(held, Trajectory.ArrivalRadiusMetres + glide.CornerCredit + StepAllowanceMetres(pending), completionAltitude) : null;
+                if (!correction.HasValue)
+                {
+                    // The height the progress earned is still made (review round 2: it was dropped with the correction), but
+                    // never more than the largest arrival correction away from the height the flyer holds.
+                    if (Math.Abs(glide.Altitude - held) <= Trajectory.MaxFinalCorrectionMetres) WriteGlide(pending, glide.Altitude);
+                    Report(pending.Unit, pending.Sequence, "the flight ended " + unconfirmed.ToString("0.00") + " m short of its course's end; the height reached stands ("
+                        + (FlightApi.OwnedAltitude(pending.Unit) ?? 0f).ToString("0.0") + " m).");
+                    return false;
+                }
+
+                pending.GlideFinalCorrection = correction.Value;
+                glide.CompleteRoute(completed);
+                string refusal = WriteGlide(pending, completionAltitude);
+                if (refusal != null)
+                {
+                    Report(pending.Unit, pending.Sequence, refusal + "; " + Rest(pending) + ".");
+                    return false;
+                }
+
+                WriteGlide(pending, completionAltitude); // the diagnostics as they stand after the correction
+                LastGlideFinalCorrection = correction.Value;
+                LastGlideWorstError = pending.GlideWorstError;
+                // At its point but not at the ordered height (a press released too late to make the rest within the climb the
+                // order was approved as, or progress a displacement carried and was not credited): it says so (owner
+                // amendment of 2026-12-14, F2).
+                float reached = FlightApi.OwnedAltitude(pending.Unit) ?? completionAltitude;
+                if (Math.Abs(reached - glide.TargetAltitude) > ShortOfOrderedHeightMetres)
+                {
+                    System.Globalization.CultureInfo plain = System.Globalization.CultureInfo.InvariantCulture;
+                    Report(pending.Unit, pending.Sequence, "arrived at its point at " + reached.ToString("0.0", plain) + " m, " + (reached < glide.TargetAltitude ? "below" : "above")
+                        + " the " + glide.TargetAltitude.ToString("0.0", plain) + " m ordered; the height reached stands.");
+                    return false;
+                }
+            }
+
+            if (pending.HeightInstructed)
+            {
+                LastOrder = (pending.Unit?.CharacterName ?? "") + "|" + pending.Sequence + "|arrived.";
+                FlightInput.AppendMessage((pending.Unit?.CharacterName ?? "Flight") + ": arrived.");
+            }
+            else
+            {
+                Report(pending.Unit, pending.Sequence, "arrived at " + (FlightApi.OwnedAltitude(pending.Unit) ?? 0f).ToString("0.0") + " m.");
+            }
+
+            return false;
+        }
+
+        /// <summary>How far from the ordered height an arrival is reported as not at it (metres).</summary>
+        internal const float ShortOfOrderedHeightMetres = 0.05f;
+
+        /// <summary>The last combined order's final height correction and its worst trajectory error (metres; diagnostics).</summary>
+        public static float? LastGlideFinalCorrection { get; private set; }
+
+        public static float? LastGlideWorstError { get; private set; }
 
         private static void Report(UnitEntityData unit, string sequence, string text)
         {

@@ -66,8 +66,9 @@ namespace KingmakerFlight.RuntimeHarness
         // ------------------------------------------------------------------------------------------------ finding 2
 
         /// <summary>
-        /// Whose order it is: the game's Stop while the move after a climb is still to be ordered, a newer order in that
-        /// same window, and Stop inside the arrival tolerance of a move with a descent. Each must end the order there.
+        /// Whose order it is (Sprint 08: on the continuous flight): the game's Stop halfway, a newer order during the flight,
+        /// Stop inside the arrival tolerance and a height key during the flight. Each must end the order, or its height
+        /// following, where it is.
         /// </summary>
         private IEnumerator AimOwnership(UnitEntityData a, Vector3 forward, JObject record)
         {
@@ -76,36 +77,47 @@ namespace KingmakerFlight.RuntimeHarness
             Select(a);
             yield return Seconds(0.5f);
 
-            // (a) Stop during the delay before the move.
+            // Sprint 08 (revised expectations): out of combat a combined order is one continuous flight, so there is no delay
+            // before a move after a climb any more. The same ownership is checked on the flight itself: the game's Stop
+            // halfway, a newer order during it, Stop inside the arrival tolerance, and a height key during it.
+
+            // (a) Stop halfway through a combined climb: the height reached stands, and nothing more of the order follows.
             var stop = new JObject();
-            own["stopDuringDelay"] = stop;
+            own["stopHalfway"] = stop;
             Vector3 start = a.Position;
             Vector3 target = Node(a.Position + forward * 4f);
             int superseded = product.AimOrdersSuperseded;
             yield return AimTo(a, target, 53f, stop);
             int orders = MoveOrderCounter.Count;
             yield return ClickAim(stop, "click");
-            stop["legPendingAtStop"] = product.AimDescentPending;
+            float routeLength = (target - start).To2D().magnitude;
+            for (float w = 0f; w < 8f && (a.Position - start).To2D().magnitude < routeLength * 0.5f; w += 0.02f) yield return Seconds(0.02f);
             stop["movedAtStop"] = (a.Position - start).To2D().magnitude;
             Game.Instance.UI.SelectionManager.Stop();
             yield return ReleaseAim();
+            yield return Frames(2);
+            float heightAtStop = product.OwnedAltitude(a) ?? 0f;
+            stop["heightAtStop"] = heightAtStop;
+            // Beyond every completion delay the old legs had (0.6 s before a move, the arrival's waits).
             yield return Seconds(3f);
+            stop["heightAfter"] = product.OwnedAltitude(a);
             stop["moveOrders"] = MoveOrderCounter.Count - orders;
             stop["moved"] = (a.Position - start).To2D().magnitude;
-            stop["measuredAt5"] = ReachedStep(a, 5f);
             stop["lastOrder"] = product.AimLastOrder;
             stop["superseded"] = product.AimOrdersSuperseded - superseded;
             stop["supersededBy"] = product.AimLastSuperseded;
             stop["legPendingAfter"] = product.AimDescentPending;
-            Check("aim ownership: the game's Stop pressed before the move after a climb was ordered ended the order: no move was ever ordered, A stayed where it was at 5.0 m",
-                (string)stop["preview"]["sequence"] == "ClimbThenMove" && (int)stop["click"]["committed"] == 1 && (bool)stop["legPendingAtStop"] && (int)stop["moveOrders"] == 0
-                && (float)stop["moved"] < 0.05f && (bool)stop["measuredAt5"] && ((string)stop["lastOrder"] ?? "").Contains("stopped") && ((string)stop["lastOrder"] ?? "").Contains("move was not made")
+            Check("aim ownership: the game's Stop pressed halfway through a combined climb ended the order at the height reached: no later height change and no further move",
+                (string)stop["preview"]["sequence"] == "Diagonal" && (int)stop["click"]["committed"] == 1 && heightAtStop > 3.5f && heightAtStop < 4.6f
+                && Math.Abs(((float?)stop["heightAfter"] ?? 0f) - heightAtStop) < 0.01f && (int)stop["moveOrders"] <= 1 && (float)stop["moved"] < routeLength - 0.5f
+                && ((string)stop["lastOrder"] ?? "").Contains("stopped") && ((string)stop["lastOrder"] ?? "").Contains("height reached stands")
                 && (int)stop["superseded"] == 1 && !(bool)stop["legPendingAfter"], stop);
-            yield return HeightOnly(a, -53f);
+            stop["back"] = product.TrySetAltitude(a, 3f) ?? "ok";
+            yield return Seconds(1.5f);
 
-            // (b) A newer order during the delay.
+            // (b) A newer order during a combined climb: it replaces the order, whose height stops following at once.
             var newer = new JObject();
-            own["newerOrderDuringDelay"] = newer;
+            own["newerOrderDuringFlight"] = newer;
             start = a.Position;
             target = Node(a.Position + forward * 4f);
             Vector3 elsewhere = Node(a.Position - forward * 2.5f);
@@ -113,7 +125,10 @@ namespace KingmakerFlight.RuntimeHarness
             yield return AimTo(a, target, 53f, newer);
             int movesBefore = MoveOrderCounter.Moves.Count;
             yield return ClickAim(newer, "click");
+            for (float w = 0f; w < 5f && (a.Position - start).To2D().magnitude < 0.8f; w += 0.02f) yield return Seconds(0.02f);
             newer["legPendingAtOrder"] = product.AimDescentPending;
+            float heightAtNewer = product.OwnedAltitude(a) ?? 0f;
+            newer["heightAtNewerOrder"] = heightAtNewer;
             var walk = new UnitMoveTo(elsewhere, 0.3f);
             a.Commands.Run(walk);
             yield return ReleaseAim();
@@ -122,22 +137,23 @@ namespace KingmakerFlight.RuntimeHarness
             newer["flightMovesToItsTarget"] = MoveOrderCounter.Moves.Skip(movesBefore).Count(m => m.Key == a.UniqueId && (m.Value - target).To2D().magnitude < 0.5f);
             newer["walkResult"] = walk.Result.ToString();
             newer["fromNewerDestination"] = (a.Position - elsewhere).To2D().magnitude;
-            newer["fromFlightTarget"] = (a.Position - target).To2D().magnitude;
-            newer["startFromFlightTarget"] = (start - target).To2D().magnitude;
-            newer["measuredAt5"] = ReachedStep(a, 5f);
+            newer["heightAfter"] = product.OwnedAltitude(a);
             newer["lastOrder"] = product.AimLastOrder;
             newer["superseded"] = product.AimOrdersSuperseded - superseded;
             newer["supersededBy"] = product.AimLastSuperseded;
-            Check("aim ownership: a newer order given before the move after a climb was ordered replaced it: Flight ordered no move to its own target and A followed the newer order",
-                (int)newer["click"]["committed"] == 1 && (bool)newer["legPendingAtOrder"] && (int)newer["flightMovesToItsTarget"] == 0
-                && (float)newer["fromFlightTarget"] > (float)newer["startFromFlightTarget"] + 1f && (bool)newer["measuredAt5"]
+            Check("aim ownership: a newer order given during a combined climb replaced it: its height stopped following, Flight ordered nothing more and A followed the newer order",
+                (int)newer["click"]["committed"] == 1 && (bool)newer["legPendingAtOrder"] && (int)newer["flightMovesToItsTarget"] <= 1
+                && (float)newer["fromNewerDestination"] < 0.6f && heightAtNewer > 3.01f && heightAtNewer < 4.99f
+                && Math.Abs(((float?)newer["heightAfter"] ?? 0f) - heightAtNewer) < 0.05f
                 && ((string)newer["lastOrder"] ?? "").Contains("replaced by a newer order") && (int)newer["superseded"] == 1, newer);
-            yield return HeightOnly(a, -53f);
+            newer["back"] = product.TrySetAltitude(a, 3f) ?? "ok";
+            yield return Seconds(1.5f);
 
-            // (c) Stop inside the arrival tolerance of a move with a descent.
+            // (c) Stop inside the arrival tolerance of a combined descent: no snap to the target after the Stop.
             var near = new JObject();
             own["stopWithinArrivalTolerance"] = near;
-            yield return HeightOnly(a, 53f);
+            near["up"] = product.TrySetAltitude(a, 5f) ?? "ok";
+            yield return Seconds(1.5f);
             target = Node(a.Position + forward * 3f);
             superseded = product.AimOrdersSuperseded;
             yield return AimTo(a, target, -53f, near);
@@ -152,8 +168,8 @@ namespace KingmakerFlight.RuntimeHarness
                     near["offAtStop"] = off;
                     near["legPendingAtStop"] = product.AimDescentPending;
                     near["movingAtStop"] = a.View.MovementAgent.IsReallyMoving;
-                    near["heightAtStop"] = product.OwnedAltitude(a);
                     near["legStateAtStop"] = product.AimLegState;
+                    near["heightBeforeStop"] = product.OwnedAltitude(a);
                     Game.Instance.UI.SelectionManager.Stop();
                     stopped = true;
                 }
@@ -163,24 +179,29 @@ namespace KingmakerFlight.RuntimeHarness
                 }
             }
 
+            yield return Frames(2);
+            float heightAtNearStop = product.OwnedAltitude(a) ?? 0f;
+            near["heightAtStop"] = heightAtNearStop;
             yield return Seconds(2.5f);
             near["stopped"] = stopped;
+            near["heightAfter"] = product.OwnedAltitude(a);
             near["fromTargetAfter"] = (a.Position - target).To2D().magnitude;
-            near["measuredAt5"] = ReachedStep(a, 5f);
             near["lastOrder"] = product.AimLastOrder;
             near["superseded"] = product.AimOrdersSuperseded - superseded;
             near["supersededBy"] = product.AimLastSuperseded;
-            Check("aim ownership: the game's Stop pressed inside the arrival tolerance of a move with a descent ended the order: the descent was not made and nothing was charged for it",
-                (string)near["preview"]["sequence"] == "MoveThenDescend" && stopped && ((float?)near["offAtStop"] ?? 1f) <= 0.15f && ((bool?)near["legPendingAtStop"] ?? false)
-                && (bool)near["measuredAt5"] && ((string)near["lastOrder"] ?? "").Contains("stopped") && ((string)near["lastOrder"] ?? "").Contains("descent was not made")
-                && (int)near["superseded"] == 1, near);
-            yield return HeightOnly(a, -53f);
+            Check("aim ownership: the game's Stop pressed inside the arrival tolerance of a combined descent ended the order at the height reached: no snap to the target afterwards",
+                (string)near["preview"]["sequence"] == "Diagonal" && stopped && ((float?)near["offAtStop"] ?? 1f) <= 0.15f && ((bool?)near["legPendingAtStop"] ?? false)
+                && heightAtNearStop < 4.9f && Math.Abs(((float?)near["heightAfter"] ?? 0f) - heightAtNearStop) < 0.01f
+                && Math.Abs(heightAtNearStop - ((float?)near["heightBeforeStop"] ?? -9f)) < 0.03f
+                && ((string)near["lastOrder"] ?? "").Contains("stopped") && (int)near["superseded"] == 1, near);
+            near["back"] = product.TrySetAltitude(a, 3f) ?? "ok";
+            yield return Seconds(1.5f);
 
-            // (d) A height key during the move of a move with a descent: the descent was quoted from 5 m, so it is not made
-            // from the new height.
+            // (d) A height key during a combined descent: the key's height stands, and the flight goes on level to its point.
             var key = new JObject();
             own["heightKeyDuringMove"] = key;
-            yield return HeightOnly(a, 53f);
+            key["up"] = product.TrySetAltitude(a, 5f) ?? "ok";
+            yield return Seconds(1.5f);
             start = a.Position;
             // Away from the spot ahead where the area's scripted control lock stops a character (run 20261209T153322Z).
             target = Node(a.Position - forward * 4f);
@@ -190,21 +211,24 @@ namespace KingmakerFlight.RuntimeHarness
             yield return ReleaseAim();
             for (float w = 0f; w < 5f && (a.Position - start).To2D().magnitude < 0.5f; w += 0.02f) yield return Seconds(0.02f);
             key["movedAtKey"] = (a.Position - start).To2D().magnitude;
+            key["heightBeforeKey"] = product.OwnedAltitude(a);
             key["keyCommand"] = product.Command(a, "ascend");
             yield return Seconds(0.3f);
-            key["heightAfterKey"] = product.OwnedAltitude(a);
+            float heightAfterKey = product.OwnedAltitude(a) ?? 0f;
+            key["heightAfterKey"] = heightAfterKey;
             yield return WaitArrived(a, target, 15f);
             for (float w = 0f; w < 4f && product.AimDescentPending; w += 0.1f) yield return Seconds(0.1f);
             yield return Seconds(1.5f);
-            key["arrived"] = Arrival(a, target, 6f);
+            key["heightAtArrival"] = product.OwnedAltitude(a);
+            key["fromPoint"] = (a.Position - target).To2D().magnitude;
             key["lastOrder"] = product.AimLastOrder;
             key["superseded"] = product.AimOrdersSuperseded - supersededBeforeKey;
-            key["supersededBy"] = (int)key["superseded"] > 0 ? product.AimLastSuperseded : null;
-            Check("aim ownership: a height key pressed during the move of a move with a descent kept its own height: the descent quoted from 5.0 m was not made from 6.0 m",
-                (string)key["preview"]["sequence"] == "MoveThenDescend" && (int)key["click"]["committed"] == 1 && (float)key["movedAtKey"] >= 0.5f && (float?)key["heightAfterKey"] == 6f
-                && (float)key["arrived"]["horizontalFromPoint"] <= 0.3f && (bool)key["arrived"]["atHeight"]
-                && ((string)key["lastOrder"] ?? "").Contains("a height command was given since the order") && ((string)key["lastOrder"] ?? "").Contains("descent was not made"), key);
-            yield return HeightOnly(a, -93f);
+            Check("aim ownership: a height key pressed during a combined descent kept its own height: the descent stopped following and A flew on level to the point",
+                (string)key["preview"]["sequence"] == "Diagonal" && (int)key["click"]["committed"] == 1 && (float)key["movedAtKey"] >= 0.5f
+                && heightAfterKey > ((float?)key["heightBeforeKey"] ?? 9f) + 0.5f && Math.Abs(((float?)key["heightAtArrival"] ?? 0f) - heightAfterKey) < 0.01f
+                && (float)key["fromPoint"] <= 0.3f && ((string)key["lastOrder"] ?? "").Contains("arrived"), key);
+            key["back"] = product.TrySetAltitude(a, 3f) ?? "ok";
+            yield return Seconds(1.5f);
 
             // (e) Stop while the click still waits for its route to be found again.
             var early = new JObject();
@@ -467,6 +491,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Seconds(1.5f);
             bottom["arrived"] = Arrival(a, home, 0.5f);
             bottom["lastOrder"] = product.AimLastOrder;
+            bottom["finalGlideState"] = product.AimGlideState;
             Check("aim edges: a point pinned 80 px under the screen's top edge still reached 9.0 m, and one pinned 60 px over the bottom edge reached 0.5 m, by pushing against the edge; the pin never moved, the label stayed on screen, and both orders arrived",
                 ((float?)top["targetAfterTravel"] ?? 0f) < 9f && (float?)top["targetAtEdge"] == 9f && (bool)top["pinUnchanged"] && (bool)top["label"]["whollyOnScreen"]
                 && ((string)top["label"]["label"] ?? "").StartsWith("9.0 m") && (bool)top["arrived"]["atPoint"] && (bool)top["arrived"]["atHeight"]
@@ -913,6 +938,8 @@ namespace KingmakerFlight.RuntimeHarness
             window["legPendingAtOpen"] = product.AimDescentPending;
             window["moveStateAtOpen"] = product.AimLastMoveState;
             Vector3 atOpen = a.Position;
+            float heightAtOpen = product.OwnedAltitude(a) ?? 0f;
+            window["heightAtOpen"] = heightAtOpen;
             yield return OpenInventory(window, "window");
             yield return Frames(10);
             window["legPendingInWindow"] = product.AimDescentPending;
@@ -929,16 +956,21 @@ namespace KingmakerFlight.RuntimeHarness
             window["movingAfter"] = a.View.MovementAgent.IsReallyMoving;
             window["moveStateAfter"] = product.AimLastMoveState;
             window["lastOrder"] = product.AimLastOrder;
-            Check("aim abandon: the inventory window opened after an aimed order's move had begun stopped that move: it did not go on or resume, no later waypoint was ordered and the descent was not made",
-                (string)window["preview"]["sequence"] == "MoveThenDescend" && (int)window["routePoints"] >= 3 && (int)window["click"]["committed"] == 1 && (float)window["movedAtOpen"] >= 1f
+            // Sprint 08 (revised expectation): the descent is flown along the way, so the height reached when the window opened
+            // stands (before, the whole descent waited for the arrival and A stayed at 5.0 m).
+            Check("aim abandon: the inventory window opened after an aimed order's move had begun stopped that move: it did not go on or resume, no later waypoint was ordered and no more of the descent was made",
+                (string)window["preview"]["sequence"] == "Diagonal" && (int)window["routePoints"] >= 3 && (int)window["click"]["committed"] == 1 && (float)window["movedAtOpen"] >= 1f
                 && (bool)window["legPendingAtOpen"] && (string)window["windowMode"] == "FullScreenUi" && !(bool)window["legPendingInWindow"]
                 && ((string)window["moveStateInWindow"] ?? "").StartsWith("finished=True")
-                && (float)window["movedAfterOpen"] <= 0.5f && (float)window["fromItsPoint"] > 1f && (int)window["segmentsAfterOpen"] == 0 && (float?)window["ownedHeightAfter"] == 5f
-                && !(bool)window["movingAfter"] && ((string)window["lastOrder"] ?? "").Contains("left ordinary play") && ((string)window["lastOrder"] ?? "").Contains("descent was not made"), window);
+                && (float)window["movedAfterOpen"] <= 0.5f && (float)window["fromItsPoint"] > 1f && (int)window["segmentsAfterOpen"] == 0 && heightAtOpen < 4.99f
+                && Math.Abs(((float?)window["ownedHeightAfter"] ?? 0f) - heightAtOpen) < 0.02f
+                && !(bool)window["movingAfter"] && ((string)window["lastOrder"] ?? "").Contains("left ordinary play") && ((string)window["lastOrder"] ?? "").Contains("height reached stands"), window);
             var returning = new JObject();
             window["return"] = returning;
             yield return FlyTo(a, home, returning);
-            yield return HeightOnly(a, -53f);
+            // Back to 3.0 m (test positioning: an explicit altitude, free out of combat; the height reached is not whole).
+            returning["lower"] = product.TrySetAltitude(a, 3f) ?? "ok";
+            yield return Seconds(1.5f);
 
             // (b) A command queued behind the running segment (AddToQueue does not itself stop the move).
             var queued = new JObject();

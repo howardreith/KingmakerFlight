@@ -500,6 +500,18 @@ namespace KingmakerFlight.RuntimeHarness
 
         public bool AimDrawnRefused => (bool)api.GetProperty("AimDrawnRefused").GetValue(null, null);
 
+        /// <summary>The last combined order's trajectory state, final correction, worst error, and the glides a height command ended (Sprint 08).</summary>
+        public string AimGlideState => (string)api.GetProperty("AimGlideState")?.GetValue(null, null);
+
+        public float? AimLastGlideFinalCorrection => (float?)api.GetProperty("AimLastGlideFinalCorrection")?.GetValue(null, null);
+
+        public float? AimLastGlideWorstError => (float?)api.GetProperty("AimLastGlideWorstError")?.GetValue(null, null);
+
+        public int AimGlidesSuperseded => (int)(api.GetProperty("AimGlidesSuperseded")?.GetValue(null, null) ?? 0);
+
+        /// <summary>Altitude writes made by combined orders' trajectories since load.</summary>
+        public int TrajectoryWrites => (int)(api.GetProperty("TrajectoryWrites")?.GetValue(null, null) ?? 0);
+
         /// <summary>What the preview is drawn as now ("allowed", "neutral" or "refused"), or null when the product does not say (before S08).</summary>
         public string AimDrawnState => (string)api.GetProperty("AimDrawnState")?.GetValue(null, null);
 
@@ -525,6 +537,27 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     return null;
                 }
+            }
+        }
+
+        /// <summary>
+        /// Whether the native move of the unit's pending Flight order has finished (its UnitMoveTo command), read through
+        /// reflection as the harness sees it, outside the product's own frame; null when there is no pending order or move.
+        /// </summary>
+        public bool? AimMoveFinished(Kingmaker.EntitySystem.Entities.UnitEntityData unit)
+        {
+            try
+            {
+                Type aim = api.Assembly.GetType("KingmakerFlight.Native.FlightAim");
+                var legs = aim?.GetField("legs", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) as System.Collections.IDictionary;
+                if (legs == null || unit == null || !legs.Contains(unit.UniqueId)) return null;
+                object leg = legs[unit.UniqueId];
+                object move = leg.GetType().GetField("Move", BindingFlags.Public | BindingFlags.Instance)?.GetValue(leg);
+                return move == null ? (bool?)null : (bool)move.GetType().GetProperty("IsFinished").GetValue(move, null);
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 

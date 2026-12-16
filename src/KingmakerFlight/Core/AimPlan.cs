@@ -237,9 +237,6 @@ namespace KingmakerFlight.Core
         /// <summary>No horizontal route: the height change alone, above the flyer's own ground point.</summary>
         VerticalOnly,
 
-        /// <summary>A climb first, then the move at the new height.</summary>
-        ClimbThenMove,
-
         /// <summary>The move first at the current height, then the descent at the destination.</summary>
         MoveThenDescend,
 
@@ -248,6 +245,13 @@ namespace KingmakerFlight.Core
         /// move ordered after a climb in the same order only out of combat).
         /// </summary>
         MoveThenClimb,
+
+        /// <summary>
+        /// The move and the height change together (Sprint 08): one continuous flight along the route that gains or loses
+        /// height as it goes (<see cref="Trajectory"/>). Out of combat in this build; turn-based combat keeps the legs
+        /// above until its movement is reconciled with the same flight.
+        /// </summary>
+        Diagonal,
     }
 
     /// <summary>What the aim's preview shows (Sprint 08): a legal order, a neutral cue (nothing decided yet), or a refusal.</summary>
@@ -773,14 +777,18 @@ namespace KingmakerFlight.Core
         /// <summary>A destination this close (horizontally, metres) to the flyer's ground point is a vertical-only order.</summary>
         public const float VerticalOnlyRadius = 0.5f;
 
-        /// <summary>The leg order for a route length and a height change (in turn-based combat a climb follows the move).</summary>
+        /// <summary>
+        /// The leg order for a route length and a height change. Out of combat a move with a height change is one
+        /// continuous flight (<see cref="AimSequence.Diagonal"/>); in turn-based combat the move comes first and the height
+        /// change on arrival. Level travel and a change of height alone stay their own cases.
+        /// </summary>
         public static AimSequence SequenceFor(float routeMetres, float fromHeight, float toHeight, bool turnBased = false)
         {
             bool moves = routeMetres > 0f;
             if (!moves) return AimSequence.VerticalOnly;
-            if (toHeight > fromHeight) return turnBased ? AimSequence.MoveThenClimb : AimSequence.ClimbThenMove;
-            if (toHeight < fromHeight) return AimSequence.MoveThenDescend;
-            return AimSequence.MoveOnly;
+            if (toHeight == fromHeight) return AimSequence.MoveOnly;
+            if (!turnBased) return AimSequence.Diagonal;
+            return toHeight > fromHeight ? AimSequence.MoveThenClimb : AimSequence.MoveThenDescend;
         }
 
         /// <summary>
