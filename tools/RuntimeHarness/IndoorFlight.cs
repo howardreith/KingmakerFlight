@@ -8,7 +8,9 @@ using Kingmaker.Blueprints.Area;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.Utility;
+using Kingmaker.View;
 using Newtonsoft.Json.Linq;
+using Pathfinding;
 using UnityEngine;
 
 namespace KingmakerFlight.RuntimeHarness
@@ -195,7 +197,16 @@ namespace KingmakerFlight.RuntimeHarness
             if (walk && valid && target.HasValue)
             {
                 PlacementProbe.Phase = "travel";
-                a.Commands.Run(new UnitMoveTo(target.Value, 0f));
+                var move = new UnitMoveTo(target.Value, 0f);
+                // 055408Z. The automatic route turned off the selected
+                // straight wooden strip onto lower ground, where the
+                // placement sphere still touched the edge. Keep that
+                // observation. Test the identical endpoints with the
+                // normal Flight two-point path for the open-sky control.
+                bool singleLeg = point.Id == "SL1";
+                if (singleLeg) move.ForcedPath = new ForcedPath(new List<Vector3> { start, target.Value });
+                data["specifiedLeg"] = singleLeg;
+                a.Commands.Run(move);
                 float deadline = Time.realtimeSinceStartup + 6f;
                 while (Time.realtimeSinceStartup < deadline)
                 {
