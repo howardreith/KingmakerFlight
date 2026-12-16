@@ -171,6 +171,34 @@ namespace KingmakerFlight.Native
 
         /// <summary>The planned altitude, or null when nothing is planned.</summary>
         internal static float? PlannedAltitude => plan?.Target;
+        internal static string PadStatus => state?.text;
+        internal static string PadLanding => landCost?.text;
+        private static FlightQuote renderedLanding;
+        private static FlightQuote? padLandingShown;
+        private static UnitEntityData padLandingUnit;
+
+        // Capture the view after movement, including a late exploration write.
+        // The next Update refreshes the panel before polling input. That refresh
+        // alone is not evidence that the player saw a different price.
+        internal static void SyncPadLanding()
+        {
+            padLandingShown = null;
+            padLandingUnit = null;
+            if (!GamepadFlightInput.DestinationLayer || !Visible || unit == null) return;
+            float? owned = FlightApi.OwnedAltitude(unit);
+            if (!owned.HasValue) return;
+            if (shownAltitude != owned)
+            {
+                plan.Follow(unit.UniqueId, owned);
+                Render(owned);
+            }
+            padLandingShown = renderedLanding;
+            padLandingUnit = unit;
+        }
+
+        internal static bool PadLandingMatches(UnitEntityData flyer, FlightQuote live) =>
+            ReferenceEquals(flyer, padLandingUnit) && padLandingShown.HasValue
+                && PadDestinationInput.SameLanding(padLandingShown.Value, live);
 
         internal static bool Visible => root != null && root.activeSelf;
 
@@ -229,6 +257,7 @@ namespace KingmakerFlight.Native
                 foreach (HeldPress press in Presses.Values) press.View = null;
             }
 
+            if (GamepadFlightInput.DestinationLayer) plan.Cancel();
             plan.Follow(shown.UniqueId, owned);
             // A plan belongs to the acting turn it was made in: at another turn (also with the same character selected
             // through an enemy's turn) it is dropped (correction-round review).
@@ -247,6 +276,9 @@ namespace KingmakerFlight.Native
             Vector2 position = GamepadFlightInput.Available ? GamepadPosition : MousePosition;
             if (background != null && background.anchoredPosition != position) background.anchoredPosition = position;
             if (!root.activeSelf) root.SetActive(true);
+            // Keep the original landing price and validation live. The large height
+            // panel must not obscure ground targets in destination mode.
+            background.gameObject.SetActive(!GamepadFlightInput.DestinationLayer);
             Render(owned);
         }
 
@@ -318,6 +350,7 @@ namespace KingmakerFlight.Native
             if (owned.HasValue)
             {
                 FlightQuote landing = FlightApi.Quote(unit, null);
+                renderedLanding = landing;
                 landCost.text = "Landing: " + FlightPanelText.Cost(landing).Replace("Refused: ", "refused: ");
                 landCost.color = landing.Allowed ? TextColour : RefusalColour;
             }

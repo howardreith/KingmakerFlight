@@ -111,6 +111,13 @@ namespace KingmakerFlight.Native
             // replaces the panel that used to stay on screen in the game's gamepad mode (owner review of Sprint 06).
             string closedHint = keyHints ? null : GamepadFlightInput.ClosedHint();
             if (closedHint != null) lines.Add(closedHint);
+            if (!keyHints && GamepadFlightInput.DestinationLayer)
+            {
+                lines.Add(FlightPanel.PadStatus);
+                lines.Add("Left stick aim · D-pad up/down height · Right stick camera");
+                lines.Add(FlightAim.PadHint(GamepadFlightInput.Style));
+                lines.Add(FlightPanel.PadLanding);
+            }
             if (message != null && Time.realtimeSinceStartup < messageUntil) lines.Add(message);
             if (lines.Count == 0)
             {

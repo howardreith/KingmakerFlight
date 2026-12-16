@@ -108,6 +108,7 @@ namespace KingmakerFlight.Native
 
         internal static void ChangeDestinationMode()
         {
+            EndPadAim();
             Clear(null);
             // Changing the option invalidates the plan. An already-consumed physical key or button
             // stays ours through release even if the owner switches back to the legacy scheme.

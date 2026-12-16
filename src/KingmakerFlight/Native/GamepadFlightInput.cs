@@ -64,6 +64,11 @@ namespace KingmakerFlight.Native
 
         internal static readonly GamepadFlightMode Mode = new GamepadFlightMode();
 
+        internal static bool DestinationLayer => Mode.IsOpen && Available && FlightAim.DestinationMode
+            && ReferenceEquals(GamePad.Instance.CurrentInputLayer, layer) && layer != null
+            && Kingmaker.UI._ConsoleUI.RewiredCursorController.Instance != null && FlightAim.DestinationFlyer() != null;
+        internal static int DestinationFrame { get; private set; } = -1;
+
         private static InputLayer layer;
         private static IDisposable pushed;
 
@@ -224,6 +229,13 @@ namespace KingmakerFlight.Native
                 return;
             }
 
+            // FlightAim consumes one complete sample after pending movement has ticked.
+            // Do not also send its confirmation to the height panel.
+            if (DestinationLayer)
+            {
+                DestinationFrame = UnityEngine.Time.frameCount;
+                return;
+            }
             foreach (KeyValuePair<PadButton, RewiredActionType> button in ModeButtons)
             {
                 if (!player.GetButtonDown((int)button.Value)) continue;
@@ -264,6 +276,7 @@ namespace KingmakerFlight.Native
 
                     break;
                 case PanelAction.CloseMode:
+                    FlightAim.EndPadAim();
                     // Closed by the player: the panel goes in this call; if the open button is still held, its release
                     // stays Flight's.
                     FlightPanel.ModeClosed();
@@ -316,6 +329,7 @@ namespace KingmakerFlight.Native
         internal static void Close(string why, bool finishRelease = false)
         {
             holdStarted = null; // a hold begun before a disable never opens after it (Codex gamepad round 3)
+            FlightAim.EndPadAim();
             bool wasOpen = Mode.Close();
             // The panel is the open mode's overlay: it goes in the call that closes the mode, whatever happens to the layer.
             if (wasOpen) FlightPanel.ModeClosed();

@@ -243,6 +243,7 @@ namespace KingmakerFlight.Native
         {
             ownCommands.Clear();
             if (aim != null) RememberCommands(aim.Unit);
+            if (OffFloor) RememberCommands(padUnit);
             foreach (PendingLeg pending in legs.Values) RememberCommands(pending.Unit);
             if (orderMarker != null) RememberCommands(orderMarker.Unit);
         }
@@ -280,10 +281,12 @@ namespace KingmakerFlight.Native
             bool click = waiting != null && waiting.CommitRequested && waiting.Superseded == null && IsOwnList(waiting.Unit, commands);
             OrderMarker marker = orderMarker;
             bool confirmed = marker != null && IsOwnList(marker.Unit, commands);
-            bool explicitPreview = waiting?.Destination?.Explicit == true && !waiting.CommitRequested && IsOwnList(waiting.Unit, commands);
-            if (!click && !explicitPreview && legs.Count == 0 && !confirmed) return;
+            bool explicitPreview = (waiting?.Pad == true || waiting?.Destination?.Explicit == true) && !waiting.CommitRequested && IsOwnList(waiting.Unit, commands);
+            bool cross = OffFloor && IsOwnList(padUnit, commands);
+            if (!click && !explicitPreview && !cross && legs.Count == 0 && !confirmed) return;
             if (command != null && issued.Any(m => ReferenceEquals(m, command))) return;
-            if (explicitPreview) RecoverDestination(Peek());
+            if (cross || (explicitPreview && waiting.Pad)) EndPadAim();
+            else if (explicitPreview) RecoverDestination(Peek());
             // The confirmation of that character's order ends with it, here and not a frame later, also when the order
             // was a height change already complete (nothing else of it is left to end).
             if (confirmed) ClearOrderMarker(AimPreview.MarkerStopped(what));
@@ -497,6 +500,7 @@ namespace KingmakerFlight.Native
 
         internal sealed class AimState
         {
+            public bool Pad;
             public DestinationPlan Destination;
             public long DestinationGeneration;
             public Vector3 DestinationPoint;
@@ -598,6 +602,8 @@ namespace KingmakerFlight.Native
         // The label: the order's quote and, under the pilot, what the end of the turn would need after it.
         private static string LabelText(AimState state)
         {
+            if (state.Pad && state.Quote.Refusal == AimPlan.NothingToDo)
+                return state.Target.ToString("0.0") + " m · current height · D-pad up/down to adjust";
             string projection = AimPlan.ProjectionText(state.Quote);
             return AimPlan.Label(state.Quote, state.Destination != null) + (projection == null ? "" : "\n" + projection);
         }
@@ -634,19 +640,41 @@ namespace KingmakerFlight.Native
 
         private static object CurrentTurn() => Game.Instance?.TurnBasedCombatController?.CurrentTurn;
 
-        /// <summary>Per frame (mouse mode only): later legs, then starts, updates, commits or discards the aim.</summary>
+        /// <summary>Tick movement once, then adapt one input device into the shared approval path.</summary>
         internal static void Poll(bool pageHandled)
         {
             issued.RemoveAll(m => m == null || m.IsFinished);
             RefreshOwnCommands();
-            TickPendingLegs();
+            // Y acts on the last displayed altitude. Sample before the glide can
+            // write a new height, account for this frame's walk, then land once.
+            bool padFrame = GamepadFlightInput.DestinationFrame == Time.frameCount && GamepadFlightInput.DestinationLayer;
+            UnitEntityData landing = null;
+            bool landPressed = padFrame && ReadPadLanding(out landing);
+            TickPendingLegs(ref landing);
             TickOrderMarker();
+            if (landPressed)
+            {
+                if (landing != null && GamepadFlightInput.DestinationLayer && PadContextMatches(landing))
+                {
+                    EndPadAim();
+                    GamepadFlightInput.Handle(PadButton.Land, "gamepad");
+                }
+                return;
+            }
             AimInput input = Read();
             bool ordinary = FlightInput.InOrdinaryPlay();
             bool destination = DestinationMode;
             if (pageHandled) input.PageSteps = 0;
             ReadOwnedEdges(ref input);
-            if (destination && !PrepareDestination(ref input)) return;
+            if (padFrame)
+            {
+                if (!PreparePad(ref input)) return;
+            }
+            else
+            {
+                EndPadAim();
+                if (destination && !PrepareDestination(ref input)) return;
+            }
             bool modifierDown = !destination && input.ModifierHeld && !lastModifier;
             lastModifier = input.ModifierHeld;
             if (!input.ModifierHeld)
@@ -662,7 +690,7 @@ namespace KingmakerFlight.Native
             // taking input: ability targeting (its click is the game's target click), a window, dialogue or the menu,
             // the gamepad. Ctrl still down afterwards is then no longer Flight's.
             if (heldAfterConfirm && (!ordinary || !PointerModeDefault() || !Ready || !FlightApi.Active || GamepadMode())) heldAfterConfirm = false;
-            if (!Ready || !FlightApi.Active || GamepadMode())
+            if (!Ready || !FlightApi.Active || (GamepadMode() && !padFrame))
             {
                 Clear(null);
                 return;
@@ -705,11 +733,7 @@ namespace KingmakerFlight.Native
                     // command's own message (what it cost, or why it was refused) stays; a neutral line is added to it.
                     // (First of these checks: an Escape in the same frame does not replace that message either.) A
                     // command that showed no message of its own (the API) gets a line that names the character.
-                    string name = aim.Unit.CharacterName;
-                    LastOrder = name + "|" + aim.Quote.Sequence + "|flight order cancelled: " + AimApproval.HeightInstructed + ".";
-                    admitted = false;
-                    Clear(null);
-                    FlightInput.AppendToFresh(AimApproval.PendingCancelled, name + ": pending flight order cancelled: " + AimApproval.HeightInstructed + ".");
+                    CancelSupersededApproval();
                     return;
                 }
 
@@ -1325,6 +1349,15 @@ namespace KingmakerFlight.Native
             }
         }
 
+        private static void CancelSupersededApproval()
+        {
+            string name = aim.Unit.CharacterName;
+            LastOrder = name + "|" + aim.Quote.Sequence + "|flight order cancelled: " + AimApproval.HeightInstructed + ".";
+            admitted = false;
+            Clear(null);
+            FlightInput.AppendToFresh(AimApproval.PendingCancelled, name + ": pending flight order cancelled: " + AimApproval.HeightInstructed + ".");
+        }
+
         /// <summary>Orders whose click or whose height change on arrival was ended by a newer height command, since load.</summary>
         public static int HeightSupersessions { get; private set; }
 
@@ -1404,9 +1437,10 @@ namespace KingmakerFlight.Native
                 : !state.VerticalOnly && state.Route != null && (state.Unit.Position - state.RouteFrom).To2D().magnitude > 0.1f ? "the character has moved since the route was found; aim again"
                 : null;
             ManeuverCost pilot = PilotCost(state, from, mode, ownTurn);
-            // After a five-foot step (or in its mode) the game allows no other movement this turn: under the pilot every
-            // order is refused before the click, vertical ones included (owner review of candidate 2).
-            if (other == null && pilot != null) other = FlightPilot.StepRefusal(state.Unit);
+            // The same admission check runs for the preview, a fresh approval and
+            // the returned route immediately before any roll or first dispatch.
+            if (other == null && PilotRules.CheckStep(pilot != null, state.Destination != null, state.VerticalOnly))
+                other = FlightPilot.StepRefusal(state.Unit);
             AimQuote quote = AimPlan.Quote(from, state.Target, state.RouteMetres, state.RouteProblem, mode, ownTurn, remaining, other, pilot,
                 pilot?.CheckDc != null ? FlightPilot.CheckContext(state.Unit) : null);
             // The turn's end the order leads to, part of what the click approves (owner review of candidate 2).
@@ -1765,7 +1799,7 @@ namespace KingmakerFlight.Native
             }
 
             OrdersCommitted++;
-            if (state.Destination != null)
+            if (state.Destination != null && !state.Pad)
             {
                 // Keep the confirmation alone until the player actually aims again.
                 waitForIntent = true;
@@ -1852,7 +1886,7 @@ namespace KingmakerFlight.Native
             return move;
         }
 
-        private static void TickPendingLegs()
+        private static void TickPendingLegs(ref UnitEntityData landing)
         {
             if (legs.Count == 0) return;
             foreach (KeyValuePair<string, PendingLeg> entry in legs.ToList())
@@ -1860,7 +1894,7 @@ namespace KingmakerFlight.Native
                 bool keep;
                 try
                 {
-                    keep = TickLeg(entry.Value);
+                    keep = TickLeg(entry.Value, ref landing);
                 }
                 catch (Exception exception)
                 {
@@ -1904,8 +1938,9 @@ namespace KingmakerFlight.Native
             : "the rest of the move was not made";
 
         /// <summary>One frame of a later leg: false when the order is over (carried out, ended early or abandoned).</summary>
-        private static bool TickLeg(PendingLeg pending)
+        private static bool TickLeg(PendingLeg pending, ref UnitEntityData landingUnit)
         {
+            bool landing = landingUnit != null && ReferenceEquals(landingUnit, pending.Unit);
             // The order is the player's current instruction only until something else is asked of the character (the game's
             // Stop or Hold, any interruption, any command Flight did not issue): then nothing more of it is dispatched, at
             // any stage (the delayed move, a retry, the next segment, the height change on arrival), and its own move, if
@@ -1935,6 +1970,9 @@ namespace KingmakerFlight.Native
             }
 
             // A combined order's height follows the flight's own progress, every frame it is carried out (Sprint 08).
+            // A validated landing ends height control before this tick. The same
+            // travel tracker still accounts for genuine movement up to the press.
+            if (landing && sameFlight) pending.Travel?.EndHeightControl();
             string glideEnded = FollowGlide(pending, sameFlight);
             if (glideEnded != null)
             {
@@ -1946,7 +1984,7 @@ namespace KingmakerFlight.Native
             // While the game is paused or the flyer cannot move, nothing of a combined order is completed either: no corner
             // and no arrival is processed, so no height is written there (review of S08-B on DESKTOP: a move that finished just
             // before the hold reached the corner or arrival writer on a held frame). They are processed once it resumes.
-            if (pending.TrackedTravel != null && (GamePaused() || !CanMove(pending))) return true;
+            if (pending.TrackedTravel != null && (GamePaused() || !CanMove(pending))) return !landing;
 
             // The charges at the route's start (a turn against the incoming heading, an earlier bend settled) are made once
             // the flyer has actually started moving: a move that stays queued, is rejected or is cancelled before it begins
@@ -1967,6 +2005,17 @@ namespace KingmakerFlight.Native
                     Report(pending.Unit, pending.Sequence, startRefusal + "; the order ended after the movement already made.");
                     return false;
                 }
+            }
+
+            // A turn at the start can become payable on this very poll. Check
+            // the displayed landing again before stopping an otherwise legal
+            // walk. A refusal still supersedes the planned change of height.
+            if (landing)
+            {
+                FlightQuote live = FlightApi.Quote(landingUnit, null);
+                if (FlightPanel.PadLandingMatches(landingUnit, live)) return false;
+                RefusePadLanding(landingUnit, live);
+                landingUnit = null;
             }
 
             // In turn-based combat a move Flight ordered can stay queued without starting (runs 20261209T013856Z-021400Z),
@@ -2712,6 +2761,7 @@ namespace KingmakerFlight.Native
             issued.Clear();
 
             legs.Clear();
+            EndPadAim();
             ResetDestinationInput();
             holdUntilRelease = false;
             admitted = false;
@@ -2954,6 +3004,7 @@ namespace KingmakerFlight.Native
             public UnitEntityData Unit;
             public Vector3 Ground;
             public float Height;
+            public bool Pad;
             public bool HadLaterLeg;
             public float ShownAt;
             public string Selection;
@@ -2968,7 +3019,7 @@ namespace KingmakerFlight.Native
             RememberCommands(unit);
             orderMarker = new OrderMarker
             {
-                Unit = unit, Ground = ground, Height = height, HadLaterLeg = hasLaterLeg, ShownAt = Time.realtimeSinceStartup,
+                Pad = GamepadMode(), Unit = unit, Ground = ground, Height = height, HadLaterLeg = hasLaterLeg, ShownAt = Time.realtimeSinceStartup,
                 Selection = SelectionKey(), Mode = FlightInput.CurrentCombatMode(), FlightSerial = FlightApi.FlightSerialOf(unit),
             };
             EnsurePreview();
@@ -2984,7 +3035,7 @@ namespace KingmakerFlight.Native
             if (marker == null) return;
             bool sameFlight = marker.Unit != null && !marker.Unit.Destroyed && FlightApi.IsHeldAirborne(marker.Unit) && FlightApi.FlightSerialOf(marker.Unit) == marker.FlightSerial;
             string ends = AimPreview.MarkerEnds(marker.HadLaterLeg, sameFlight && legs.ContainsKey(marker.Unit.UniqueId), Time.realtimeSinceStartup - marker.ShownAt,
-                SelectionKey() == marker.Selection, FlightInput.CurrentCombatMode() == marker.Mode, FlightInput.InOrdinaryPlay(), sameFlight, !GamepadMode());
+                SelectionKey() == marker.Selection, FlightInput.CurrentCombatMode() == marker.Mode, FlightInput.InOrdinaryPlay(), sameFlight, marker.Pad == GamepadMode());
             if (ends != null) ClearOrderMarker(ends);
         }
 
@@ -3086,6 +3137,7 @@ namespace KingmakerFlight.Native
         /// <summary>The endpoint label (IMGUI).</summary>
         internal static void DrawGui()
         {
+            DrawPadCursor();
             if (labelStyle == null) labelStyle = new GUIStyle(GUI.skin.box) { fontSize = 15, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             if (!FlightInput.InOrdinaryPlay()) return;
             AimState state = aim;
