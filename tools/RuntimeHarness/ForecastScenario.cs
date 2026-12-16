@@ -71,7 +71,7 @@ namespace KingmakerFlight.RuntimeHarness
             RouteReplay.Callback = null;
             RouteAnswer.Capture = reply =>
             {
-                if (path != null || reply == null || reply.error || reply.CompleteState != Pathfinding.PathCompleteState.Complete) return;
+                if (path != null || reply == null || reply.error || reply.CompleteState != PathCompleteState.Complete) return;
                 path = reply;
                 path.Claim(detail);
                 callback = RouteReplay.Callback;
