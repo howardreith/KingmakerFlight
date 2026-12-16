@@ -46,7 +46,7 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 start = a.Position;
             yield return AimWithStick(a, 2.65f);
             float[] target = product.AimGround;
-            float quote = product.AimCostMetres, budget = Balance(turn);
+            float quote = product.AimCostMetres ?? -1f, budget = Balance(turn);
             bool shown = product.AimAllowed && product.AimPreviewDrawn && product.AimTarget == 5f && ReachedStep(a, 5f)
                 && quote > 2.4f && quote < 4f;
             var data = new JObject { ["display"] = product.AimLabel, ["quote"] = quote, ["budget"] = budget,
@@ -125,7 +125,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return VirtualPad.Press(PadUp);
             yield return Frames(6);
             float[] goal = product.AimGround;
-            float budget = Balance(turn), quote = product.AimCostMetres;
+            float budget = Balance(turn), quote = product.AimCostMetres ?? -1f;
             bool shown = product.AimAllowed && product.AimTarget == 6f && ReachedStep(a, 5f);
             yield return VirtualPad.Press(PadOk);
             for (int i = 0; i < 160 && (a.Position - start).To2D().magnitude < 0.7f; i++) yield return null;
