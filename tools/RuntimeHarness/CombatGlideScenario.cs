@@ -109,6 +109,7 @@ namespace KingmakerFlight.RuntimeHarness
             if (preview)
             {
                 yield return MousePreview(a, turn);
+                yield return MovingColumn(a, turn, home, dir);
                 yield break;
             }
             if (destinations)
