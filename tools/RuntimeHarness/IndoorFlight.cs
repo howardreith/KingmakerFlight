@@ -58,6 +58,13 @@ namespace KingmakerFlight.RuntimeHarness
                     ["id"] = id, ["observed"] = complete, ["maxError"] = data["maxError"],
                 });
                 if (product.OwnedAltitude(a).HasValue) yield break;
+                if (id == "SL1" && (int?)data["levelBearings"] == 0)
+                {
+                    var local = new JObject { ["id"] = "SL1-local", ["loaded"] = data["loaded"] };
+                    yield return WithSourceWatch(FlightAtPoint(a, point.Copy("-local"), local), a, b);
+                    evidence.WriteJson("air-SL1-local.json", local);
+                    Check("r01 adjacent control: SL1-local", (bool?)local["observed"] == true && (bool?)local["within"] == true, local);
+                }
             }
         }
 
@@ -104,6 +111,58 @@ namespace KingmakerFlight.RuntimeHarness
             return chosen;
         }
 
+// Plan once, before moving any character. The stone/plank seam at
+        // SL1 is narrower than the native ground contact. Require a single
+        // open-air strip with level support across a 40 cm lane. If the
+        // named start cannot meet it, keep that result and identify the
+        // nearest surveyed local control separately, never as SL1.
+        private static Vector3? SurveyStrip(Vector3 start, JObject report)
+        {
+            int tested = 0;
+            float best = float.MaxValue;
+            Vector3? target = null;
+            float[] sides = { 0f, -0.2f, 0.2f };
+            for (int i = 0; i < 180; ++i)
+            {
+                var dir = Quaternion.Euler(0, i * 2f, 0) * Vector3.forward;
+                var lateral = Vector3.Cross(Vector3.up, dir);
+                float relief = 0f;
+                bool clear = true;
+                for (int j = 0; j <= 40 && clear; ++j)
+                {
+                    Vector3 p = start + dir * (0.05f * j);
+                    if ((Node(p) - p).To2D().magnitude > 0.05f
+                        || Physics.Raycast(p + Vector3.up * 0.3f, Vector3.up, 12f, NativeProbe.GroundMask))
+                    {
+                        clear = false;
+                        break;
+                    }
+
+                    foreach (float offset in sides)
+                    {
+                        if (!Physics.Raycast(p + lateral * offset + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 5f, NativeProbe.GroundMask)
+                            || Mathf.Abs(hit.point.y - start.y) > 0.025f)
+                        {
+                            clear = false;
+                            break;
+                        }
+
+                        relief = Mathf.Max(relief, Mathf.Abs(hit.point.y - start.y));
+                    }
+                }
+
+                if (!clear) continue;
+                tested++;
+                if (relief >= best) continue;
+                best = relief;
+                target = start + dir * 2f;
+            }
+
+            report["levelBearings"] = tested;
+            if (target.HasValue) report["relief"] = best;
+            return target;
+        }
+
         private IEnumerator FlightAtPoint(UnitEntityData a, CeilingPoint point, JObject data)
         {
             float height = point.Id == "VT6" ? 5f : 9f;
@@ -114,7 +173,34 @@ namespace KingmakerFlight.RuntimeHarness
             data["floor"] = NativeProbe.V(start);
             data["ground"] = bottom.collider.name;
             data["requested"] = height;
-            Vector3? target = walk ? TwoMetreTarget(start, point.Id == "VT6") : null;
+            Vector3? target = null;
+            if (point.Id == "SL1")
+            {
+                target = SurveyStrip(start, data);
+                // Keep the original automatic 2 m trial where no flat
+                // reference exists. It still counts against the limit.
+                if (!target.HasValue) target = TwoMetreTarget(start, false);
+            }
+            else if (point.Id == "SL1-local")
+            {
+                Vector3 reference = start;
+                for (int i = 1; i <= 12 && !target.HasValue; ++i)
+                {
+                    for (int j = 0; j < 16 && !target.HasValue; ++j)
+                    {
+                        Vector3 p = reference + Quaternion.Euler(0, 22.5f * j, 0) * Vector3.forward * (i * 0.5f);
+                        if (!Physics.Raycast(p + Vector3.up * 2f, Vector3.down, out RaycastHit g, 4f, NativeProbe.GroundMask)
+                            || Mathf.Abs(g.point.y - reference.y) > 0.5f) continue;
+                        target = SurveyStrip(g.point, data);
+                        if (!target.HasValue) continue;
+                        start = g.point;
+                        data["floor"] = NativeProbe.V(start);
+                        data["ground"] = g.collider.name;
+                        data["offset"] = i * 0.5f;
+                    }
+                }
+            }
+            else if (walk) target = TwoMetreTarget(start, true);
             if (target.HasValue) data["target"] = NativeProbe.V(target.Value);
             if (point.Id == "SL1")
             {
@@ -198,12 +284,9 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 PlacementProbe.Phase = "travel";
                 var move = new UnitMoveTo(target.Value, 0f);
-                // 055408Z. The automatic route turned off the selected
-                // straight wooden strip onto lower ground, where the
-                // placement sphere still touched the edge. Keep that
-                // observation. Test the identical endpoints with the
-                // normal Flight two-point path for the open-sky control.
-                bool singleLeg = point.Id == "SL1";
+                // Use a two-point native path only for a pre-qualified
+                // reference strip. Retain the automatic route at the seam.
+                bool singleLeg = (int?)data["levelBearings"] > 0;
                 if (singleLeg) move.ForcedPath = new ForcedPath(new List<Vector3> { start, target.Value });
                 data["specifiedLeg"] = singleLeg;
                 a.Commands.Run(move);
