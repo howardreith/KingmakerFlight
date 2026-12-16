@@ -167,6 +167,56 @@ namespace KingmakerFlight.Tests
             Near(0f, charge.DueAtEnd(route), 0.0001f, "one charge");
         }
 
+        private static void InterruptedPrice(float length, float from, float target, float prior, float corner,
+            float written, float walk, float previous, float expected, bool pilot)
+        {
+            var path = new[] { new RoutePoint(0, 0, 0), new RoutePoint(corner, 0, 0), new RoutePoint(corner, 0, length - corner) };
+            float price = pilot ? ManeuverCost.Of(length, from, target, Array.Empty<RouteBend>()).TotalMetres
+                : length + Math.Abs(target - from);
+            // In each case the interrupted tick moved horizontally but never
+            // wrote another height. Supersession also relinquishes the writer.
+            foreach (bool superseded in new[] { false, true })
+            {
+                var route = new Trajectory(path, from, target);
+                route.Observe(1, 0, 0, true);
+                route.Observe(1, prior, 0, true);
+                route.RecordWrittenAltitude(written);
+                if (superseded) route.EndHeightControl();
+                var charge = new ProgressCharge(price, length, Speed);
+                charge.ObserveWalk(walk / Speed, Speed);
+                charge.Charged(previous);
+                Assert.True(!route.ObserveInterruptedStep(1, prior, 0, corner, 0, false, 0.1319f, 0.25f), "no moving shortcut");
+                Assert.True(route.ObserveInterruptedStep(1, prior, 0, corner, 0, true, 0.1319f, 0.25f), "verified waypoint");
+                Near(corner, route.ConfirmedMetres, 0.00001f, "verified step");
+                Near(written, from + (target - from) * route.WrittenChangeFraction, 0.00001f, "no height credit");
+                // Wings ownership is deliberately absent from this decision.
+                float due = charge.DueOnInterruption(route, out float extra);
+                charge.Charged(extra);
+                charge.ChargedArrivalWalk(due - extra);
+                Near(expected, charge.WalkedMetres + charge.ChargedMetres + charge.ArrivalWalkMetres, 0.00001f, "earned base only");
+                Near(0, charge.DueOnInterruption(route, out _), 0.00001f, "no second debit");
+            }
+        }
+
+        public static void InterruptedShallowPilotDescentPaysItsVerifiedWalk() =>
+            InterruptedPrice(5.0044f, 2.5f, 0.5f, 2.4900f, 2.6538f, 1.5049f, 2.5693f, 0, 2.6538f, true);
+
+        public static void InterruptedLateClimbPaysTheUncoveredStepAfterTheLastExtra() =>
+            InterruptedPrice(10, 0.5f, 1.5f, 9.5362f, 9.7f, 1.45362f, 9.6155f, 0.9f, 10.65362f, false);
+
+        public static void InterruptedWalkAlreadyCoveredOrAtAnotherSpeedIsNeverCollectedAgain()
+        {
+            var route = new Trajectory(EightMetres, 2.5f, 0.5f);
+            route.Observe(1, 0, 0, true);
+            route.Observe(1, 2, 0, true);
+            var cost = new ProgressCharge(8, 8, Speed);
+            cost.ObserveWalk(2.05f / Speed, Speed);
+            Near(0, cost.DueOnInterruption(route, out _), 0.00001f, "overrun");
+            var changed = new ProgressCharge(8, 8, Speed);
+            changed.NoteSpeed(Speed * 2);
+            Near(0, changed.DueOnInterruption(route, out _), 0.00001f, "different speed");
+        }
+
         public static void StopExactlyAtAnInteriorWaypointUsesTheCompletedLegGuard()
         {
             // 041625Z, shortened to one approach and one departing leg.

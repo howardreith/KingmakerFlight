@@ -190,21 +190,18 @@ namespace KingmakerFlight.Native
             if (!world && !plan.Explicit) { Clear(null); return false; }
 
             Vector3? point = startHere ? flyer.Position - Vector3.up * height : world ? input.Ground : null;
-            // The first detent pins this hit even inside the passive hover's 2 cm tolerance.
-            // The first detent owns the actual hit, including a tiny change over
-            // hover. An identical XYZ can keep the current search (even in
-            // flight). Only horizontal pathfinding is shared. Quote runs below
-            // on every poll and confirmation always checks the path anew.
-            bool newColumn = aim == null || startHere || (track && point.HasValue
-                && (firstWheel ? !aim.DestinationPoint.Equals(point.Value)
-                    : (aim.DestinationPoint - point.Value).To2D().magnitude > 0.02f));
-            if (newColumn)
+            // Resolve the first detent again even at an identical raw hit.
+            // Only the passive hover has the 2 cm tolerance. Further edits
+            // stay pinned until a deliberate retarget.
+            bool resolve = aim == null || startHere || (track && point.HasValue
+                && (firstWheel || (aim.DestinationPoint - point.Value).To2D().magnitude > 0.02f));
+            if (resolve)
             {
                 if (!point.HasValue) return false;
-                Start(flyer, point.Value, input.Pointer.y, plan, startHere);
+                Start(flyer, point.Value, input.Pointer.y, plan, startHere, firstWheel && !startHere);
             }
             if (aim == null) return false;
-            bool enter = input.EnterDown && plan.AcceptsEnter(aim.QuoteShown && aim.Quote.Allowed, edit || newColumn);
+            bool enter = input.EnterDown && plan.AcceptsEnter(aim.QuoteShown && aim.Quote.Allowed, edit || resolve);
             if (edit) aim.QuoteShown = false;
             aim.Target = plan.Explicit ? plan.Height : height;
             // The world press is already owned through release. Editing on

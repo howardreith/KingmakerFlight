@@ -4,6 +4,21 @@ namespace KingmakerFlight.Tests
 {
     public static class DestinationPlanTests
     {
+        public static void TheFirstDetentUsesTheCurrentDistanceToTheSnappedColumn()
+        {
+            foreach (float prior in new[] { 0.4999f, 0.5001f })
+            {
+                var plan = new DestinationPlan(0.5f);
+                Assert.True(plan.TrackPointer(true, 100, 100, false), "passive hit");
+                bool vertical = DestinationPlan.InOwnColumn(prior);
+                Assert.True(plan.TrackPointer(true, 100, 100, true), "resolve the identical hit again");
+                Assert.True(DestinationPlan.InOwnColumn(1f - prior) != vertical, "flyer crossed the boundary");
+                plan.EditHeight(0.5f, 1, FlightDefaults.Limits);
+                Assert.True(!plan.TrackPointer(true, 100, 100, true), "later edit stays pinned");
+            }
+            Assert.True(DestinationPlan.InOwnColumn(0.5f), "boundary belongs to the vertical column");
+        }
+
         public static void TheFirstDetentFollowsTheCurrentHitAndLaterEditsPreserveIt()
         {
             var plan = new DestinationPlan(0.5f);

@@ -7,6 +7,9 @@ namespace KingmakerFlight.Core
     {
         public const float RetargetPixels = 6f;
 
+        public static bool InOwnColumn(float distanceToSnappedPoint) =>
+            distanceToSnappedPoint <= AimPlan.VerticalOnlyRadius;
+
         public static bool Available(bool aimReady, bool bindingsReady) => aimReady && bindingsReady;
         private bool sampled;
         private float pointerX, pointerY;

@@ -960,7 +960,7 @@ namespace KingmakerFlight.Native
             if (aim != null && aim.Destination == null && (!input.ModifierHeld || aim.CtrlReleasedSinceClick)) Clear(null);
         }
 
-        private static void Start(UnitEntityData flyer, Vector3 ground, float pointerY, DestinationPlan destination = null, bool ownColumn = false)
+        private static void Start(UnitEntityData flyer, Vector3 ground, float pointerY, DestinationPlan destination = null, bool ownColumn = false, bool firstWheel = false)
         {
             // The pointer's point is snapped to one navmesh node, once: that node is the destination's own, and the region
             // check judges it and no other.
@@ -969,10 +969,19 @@ namespace KingmakerFlight.Native
             // The flyer's own ground point: its position less its carrier height (a planar navmesh keeps a raised query's Y).
             Vector3 anchor = flyer.Position - Vector3.up * (FlightApi.OwnedAltitude(flyer) ?? 0f);
             float height = FlightApi.OwnedAltitude(flyer) ?? Main.TakeoffAltitude;
+            bool vertical = ownColumn || DestinationPlan.InOwnColumn((snapped - anchor).To2D().magnitude);
+            Vector3 endpoint = vertical ? anchor : snapped;
+            // The same passive hit can now mean a different column. Reuse a
+            // search only for the same resolved endpoint and region. Ordinary
+            // route-origin validation and fresh confirmation still apply.
+            if (firstWheel && aim != null && aim.DestinationPoint.Equals(ground)
+                && aim.VerticalOnly == vertical && aim.Ground.Equals(endpoint)
+                && (vertical || ReferenceEquals(aim.GroundNode, nearest.node))) return;
+
             aim = new AimState
             {
                 Unit = flyer,
-                Ground = snapped,
+                Ground = endpoint,
                 GroundNode = ownColumn ? null : nearest.node,
                 DestinationPoint = ground,
                 Destination = destination,
@@ -985,13 +994,12 @@ namespace KingmakerFlight.Native
                 Mode = FlightInput.CurrentCombatMode(),
             };
             if (destination != null) RememberCommands(flyer);
-            aim.VerticalOnly = ownColumn || (snapped - anchor).To2D().magnitude <= AimPlan.VerticalOnlyRadius;
+            aim.VerticalOnly = vertical;
             lastShown = null;
             lastShownReason = null;
             AimTraceNote(aim, "aim started at " + (snapped - anchor).To2D().magnitude.ToString("0.00") + " m" + (aim.VerticalOnly ? " (straight up or down)" : "") + " from " + height.ToString("0.0") + " m");
             if (aim.VerticalOnly)
             {
-                aim.Ground = anchor;
                 aim.Route = new List<Vector3>();
                 aim.RouteMetres = 0f;
                 aim.RouteProblem = null;
@@ -2368,10 +2376,7 @@ namespace KingmakerFlight.Native
                 string id = pending.Unit.UniqueId;
                 float speed = budget.SpeedMetresPerSecond(id);
                 charge.NoteSpeed(speed);
-                float extra = charge.DueAtEnd(flown);
-                float owed = extra;
-                if (pending.GlideHeld || !flown.ControlsHeight)
-                    owed += charge.WalkDueOnArrival(flown.ConfirmedMetres, v, extra);
+                float owed = charge.DueOnInterruption(flown, out float extra);
                 float left = Math.Max(0f, budget.RemainingSeconds(id)) * speed;
                 if (owed > 0f && speed > 0f && budget.IsActing(id))
                 {
