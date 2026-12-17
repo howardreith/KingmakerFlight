@@ -1,0 +1,137 @@
+{
+  "B": "dd216001ac1b40136d98bd2fb758bb2080263204",
+  "H": "208eab07fe555d0f4ac23e7e929ce7fa56e63f8e",
+  "M": "dd216001ac1b40136d98bd2fb758bb2080263204",
+  "amendment_revision": null,
+  "amendment_sha256": "none",
+  "checkpoint_id": "final",
+  "checkpoint_type": "final",
+  "fatal": false,
+  "guidance_revision": null,
+  "guidance_sha256": "none",
+  "invocation": {
+    "completed": true,
+    "duration_s": 206.3,
+    "errors": [],
+    "exit_code": 0,
+    "failed": false,
+    "observed": {
+      "approval_policy": "never",
+      "cli_version": "0.177.4",
+      "network": "restricted",
+      "observed_effort": "max",
+      "observed_model": "gpt-6.3-astra",
+      "plan_type": "pro",
+      "rollout_found": true,
+      "sandbox": "read-only",
+      "source": "Codex session rollout (CLI-recorded thread settings; not model-authored)",
+      "subagent_suspected": false,
+      "turn_efforts": [
+        "max"
+      ],
+      "turn_models": [
+        "gpt-6.3-astra"
+      ],
+      "usage": {
+        "cache_write_input_tokens": 0,
+        "cached_input_tokens": 1651963,
+        "input_tokens": 1775455,
+        "output_tokens": 7596,
+        "reasoning_output_tokens": 2223,
+        "total_tokens": 1783051
+      }
+    },
+    "requested": {
+      "effort": "max",
+      "model": "gpt-6.3-astra",
+      "sandbox": "read-only"
+    },
+    "thread_id": "01a28606-a382-77f1-9833-b7ff76a210b8",
+    "timed_out": false
+  },
+  "mission": {
+    "id": "s12-f5-unload",
+    "sha256": "0e70b20d3ba790603e61913685c10bd6e75284307a0363d853f9bd17821836f0"
+  },
+  "ok": true,
+  "path": "~\\.agent-review\\state\\kingmaker-flight-claude-flight-s12-unload-20261217145209-e850\\rounds\\r03\\envelope-1.json",
+  "pr": 35,
+  "project_sha256": "233826d972f3de96520428ee9f91a1b69ca8572b57e48969d5117c6f4e7541af",
+  "protocol": "agent-review.v1",
+  "publication": "r03-review",
+  "published": [
+    {
+      "comment_id": 7822650271,
+      "of": 1,
+      "part": 1,
+      "url": "https://github.com/howardreith/KingmakerFlight/pull/35#issuecomment-7822650271"
+    }
+  ],
+  "raw_result_if_rejected": null,
+  "reasons": [],
+  "repository": "howardreith/KingmakerFlight",
+  "request_id": "kingmaker-flight-claude-flight-s12-unload-20261217145209-e850-r03-afa60f",
+  "response_sha256": "7646d1b653ce819d70d92e8f8c798c9c077a8d14913cf56b265298e6c7d1b512",
+  "result": {
+    "candidate_commit": "208eab07fe555d0f4ac23e7e929ce7fa56e63f8e",
+    "checkpoint_id": "final",
+    "checkpoint_type": "final",
+    "decision": "ready_for_owner_review",
+    "decision_rationale": "Both pending findings are resolved. The unload veto now lasts through the final seal callback, including exceptions, and pending failures reach the main-thread diagnostic path before teardown. The private package inventory and draft readback substantiate the requested handoff. The exact candidate passed the Windows gate, and the focused native records cover both mod configurations on the same product build. No blocking finding remains.",
+    "evidence_assessment": {
+      "executed_verification": [
+        "Verified the controller receipt and matching log SHA-256 for scripts/Test.ps1 at 208eab07fe555d0f4ac23e7e929ce7fa56e63f8e. Exit code 0, clean candidate, 623 behavior tests, 7 build-input tests and 86 runtime-lab tests passed. Both unload regression tests appear in the passing log.",
+        "Checked the retained native records for b92b32a. Across both stacks, 32 persistence scenarios passed 430 checks in 32 distinct processes, and both hover-unload scenarios passed. Two incomplete startup attempts received no qualification credit. All 36 attempts recorded clean restoration, matching owner inventories and release of the lock and reservation.",
+        "Matched all 18 successful transfer records to their respective writer IDs, archive hashes, stacks and distinct processes. Checked late-write refusals, subsequent successful saves and unloads, grounded archives, party restoration, removal and return observations.",
+        "Verified that b92b32a..208eab0 changes only the two candidate evidence files. The gated product DLL hash matches the native records and package inventory. The snapshot manifest independently matches the recorded 307 bytes and SHA-256. The repair diff passed git diff --check."
+      ],
+      "inspected": [
+        "Mission, developer report and transcript guide, prior findings ledger, AGENTS.md, CLAUDE.md and docs/VALIDATION.md.",
+        "Round 3 repair diff, relevant feature changes, lifecycle documentation, candidate 3 and 4 evidence, practice sheet and handoff observations.",
+        "WriteOperations, FlightPersistence, ArchiveSnapshot, SaveCustody, FlightSnapshot, Main.OnUnload, UnloadSequence, FlightApi host and shutdown behavior, FlightInput reporting, offline regressions, registered unload callback, native late-write harness and transfer validation."
+      ],
+      "limitations": [
+        "The read-only review used controller gate records and sanitized native observations. I did not execute builds, launch the game, inspect private archives or logs, or access GitHub directly.",
+        "The private ZIP and draft update are supported by the recorded member inventory and description readback. The foreground transcript does not independently expose the packaging, mutation or draft-update commands.",
+        "Native unload injection occurred immediately after header capture and takeoff. The later copy and seal timings and pending-notice behavior have deterministic offline coverage. Failed same-slot replacement remains offline evidence.",
+        "Immediate successful unload logs the pending rejection and submits the player message before teardown. The overlay requires a subsequent active OnGUI call, so a visible frame in that ordering is not established.",
+        "The native runs qualify the changed build through focused reruns. The earlier movement and gamepad matrix was not repeated."
+      ],
+      "required_gaps": [],
+      "source_inspection_only": [
+        "Consume removes its payload once and clears the matching serialization marker in finally after the callback. Cancellation of a consumed saver cannot clear that hold prematurely.",
+        "Seal posts failures before the hold drops. The host tick and OnUnload share the one-shot reporting path, with unload reporting before Disable and Shutdown.",
+        "The grounded resolver bypass, normal toggle, worker cleanup and removal backstop remain intact. The native transfer gate requires practice writers from the exact worktree revision."
+      ]
+    },
+    "findings": [],
+    "prior_finding_assessments": [
+      {
+        "assessment": "fix_verified",
+        "finding_id": "R2-F1",
+        "rationale": "Consume now retains the unload veto through successful and throwing callbacks while preventing repeated consumption. Seal posts its diagnostic inside that interval, and OnUnload drains it before teardown. The new passing regression exercises the production removal decision inside both callbacks, repeated consumption, one-time notice retrieval and unload retry. Source inspection confirms the production reporting order, and the focused native runs cover the changed build on both stacks."
+      },
+      {
+        "assessment": "fix_verified",
+        "finding_id": "R2-F2",
+        "rationale": "The handoff section records the private candidate ZIP SHA-256, size and two-member inventory. The listed DLL matches the exact candidate's gate log, and the manifest matches the snapshot hash and size. The dated draft #34 readback identifies dd21600 as candidate 3 and directs readers to stacked draft #35 for candidate 4. The accompanying evidence distinguishes focused qualification from the earlier full matrix."
+      }
+    ],
+    "request_id": "kingmaker-flight-claude-flight-s12-unload-20261217145209-e850-r03-afa60f",
+    "round": 3,
+    "schema_version": "agent-review.review.v1",
+    "summary": {
+      "delivered_behavior": "Every captured save header now protects its copy and seal checks through the final decision. Full unload refuses before releasing flights, grounded saves retain native contents, and completed or aborted writes permit retry. The corrected failure wording, companion measurements, slot-evidence distinction, practice instructions and handoff records are present.",
+      "pending_later_phase_work": [],
+      "remaining_owner_review": [
+        "Judge physical controls, restart visuals, hover appearance and the original mouse flashing concern during guarded disposable practice. The developer identifies fresh practice writers for the final revision as a remaining handoff task.",
+        "Decide whether to accept the experimental candidate within the documented geographic and campaign-safety limits. Merge and release remain outside this review."
+      ],
+      "scope_reviewed": "Reviewed both round 2 repairs and their affected paths through header capture, copy, seal, callback consumption, worker cancellation, resolver selection, disable, shutdown, hook removal, main-thread feedback and retry. Checked adjacent native harness checks, cold transfers, restoration records, package identity, draft readback and practice guidance.",
+      "unresolved_questions": []
+    }
+  },
+  "round": 3,
+  "validated_at": "2026-12-17T22:05:17Z",
+  "workflow_fingerprint": "9cf87671937905fb011edfc8b85e48ca497f013a0b9539503d094825a6d3c03c"
+}
