@@ -33,7 +33,7 @@ namespace KingmakerFlight.Core
                 1.32f, 1.6f, RoofReference.FixedWorldY, 8.9f, 0.3f, restriction: true),
             new Room(Palace, "Palace gallery", "AIRSPACE#gallery", -46f, -20f, -4.25f, -1.5f,
                 1.41f, 1.47f, RoofReference.FixedWorldY, 7.31f, 0.3f),
-            new Room(Palace, "Atrium carpet", "AIRSPACE#atrium", -62.5f, -59.25f, -7.5f, -6f,
+            new Room(Palace, "Atrium carpet", "INTERVALS#atrium", -62.5f, -60.25f, -7.5f, -6f,
                 1.41f, 1.48f, RoofReference.FixedWorldY, 9.43f, 0.3f),
             // The portal remains subject to the game's door, script and path rules.
             new Room(Palace, "Atrium doorway", "AIRSPACE#door", -49.5f, -47.9f, -4.65f, -1.05f,

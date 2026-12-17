@@ -45,6 +45,13 @@ namespace KingmakerFlight.Tests
             var above = At(-36f, 4.4f, -2.85f, 4.3f);
             Assert.True(!map.Check(under, under, 0.5f).Allowed && !map.Check(above, above, 0.5f).Allowed, "Y matters");
             var atrium = At(-61f, 1.44f, -6.75f, 4.3f);
+            var high = At(-61.5f, 1.44f, -6.75f, 4.3f);
+            var oldTarget = At(-60f, 1.44f, -6.75f, 4.3f);
+            Assert.True(map.Check(high, high, 0.5f).Allowed, "western hover keeps its measured support");
+            Assert.True(map.Check(high, oldTarget, 0.5f).Limit == AirspaceLimit.Unverified
+                && !map.Check(oldTarget, oldTarget, 0.5f).Allowed, "exclude the unreliable eastern endpoint");
+            Assert.True(map.Check(At(-61.5f, 1.44f, -6.75f, 2.3f), At(-60f, 1.44f, -6.75f, 2.3f), 0.5f).Allowed,
+                "no blanket movement restriction");
             Assert.True(map.Check(atrium, atrium, 0.5f).Allowed && !map.Check(atrium, b, 0.5f).Allowed, "no link");
         }
 

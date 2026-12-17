@@ -20,6 +20,12 @@ Collection and admission have separate mandatory checks. `RoomAdmission` needs e
 
 The palace checks admitted 2,404 carpet and 176 atrium samples. The return walk still missed. Tomb approach checks admitted 357 and 399 columns. The flat-floor tolerance remains 5 cm. In the matched sill run both never-flown walks and both flights failed over the lip. The stone opening remains unqualified. The two approaches do not authorize the sill.
 
+## Atrium
+
+The integrated follow-up on `28e232ce5c951cbbd6a41e3574136e4e3812b683` reproduced the short airborne arrival. The requested point was (−60, −6.75) in XZ and the path endpoint was (−60, −6.7851). On Flight alone `20261217T062655Z-r01-galleries` stopped 0.042599 m from the requested point. With CotW `20261217T062824Z-r01-galleries` stopped 0.057980 m away and failed. The original 0.050894 m miss stands. This is distinct from vertical drift. Neither repeat varied in altitude by more than 0.000001 m.
+
+Withdraw the eastern metre of this grant. Its X bounds are now −62.50 to −60.25. A half-metre footprint can centre no farther east than −60.75. The surveyed height, support band and Z bounds stay unchanged. The larger grid continues to be checked, but grants no permission outside the reduced bounds. The intended use here is a stationary climb in the western bay. The old target gets the ordinary provisional indoor limit. No vanilla path, stopping distance or tolerance has changed.
+
 ## Aisle
 
 Jamandi’s throne room, east aisle. At X 27.5, Z 4.5 the floor is at world Y 1.38266. A tall capsule overlaps the suspended light. Both the triangle and high placement ray identify a surface at 9.03472. Its measured lower bound is 8.9315. The restricted footprint covers X 27.25–29.75 and Z 3.25–5.875 with an 8.90 roof and 0.30 m margin. The ordinary low route remains subject to the unverified-interior limit.
