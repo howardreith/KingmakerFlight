@@ -1,3 +1,5 @@
+using Kingmaker;
+using Kingmaker.View;
 using Kingmaker.Blueprints;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic.Abilities.Components;
@@ -29,24 +31,50 @@ namespace KingmakerFlight.Native
         public bool Exists => Unit != null && !Unit.Destroyed;
 
         // Scene participation and a live view (Unity's overloaded null check: a destroyed view compares equal to null).
-        public bool CanPlace => Exists && Unit.IsInGame && Unit.View != null;
+        public bool CanPlace => Exists && Unit.IsInGame && Unit.View != null
+            && (!anchor.Bound || Support.HasValue || NativeHeight == 0f);
 
         public float NativeHeight => Unit.FlyHeight;
 
         public void WriteCarrier(float metres) => Unit.FlyHeight = metres;
 
         // This instance lives exactly as long as the controller's flight.
-        internal float? Support { get; set; }
+        private readonly FloorReference anchor = new FloorReference();
+        private static object Scene => Game.Instance?.State?.LoadedAreaState;
+        internal float? Support
+        {
+            get => anchor.At(Unit.View, Scene);
+            set { if (value.HasValue) anchor.Bind(Unit.View, Scene, value.Value); }
+        }
+
+        internal bool ResolveSupport()
+        {
+            var p = Unit.View.transform.position;
+            float? prior = Support;
+            if (!FloorProbe.Low(p, prior ?? p.y, out var low)) return false;
+            if (!prior.HasValue && anchor.Bound)
+            {
+                // The controller has to restore the carrier first. Verify the
+                // replacement independently of the old floor and of high casts.
+                if (NativeHeight != 0f || Scene == null) return false;
+                var nearest = ObstacleAnalyzer.GetNearestNode(low.point);
+                if (nearest.node == null || !nearest.node.Walkable
+                    || !FloorReference.Grounded(p.y, low.point.y, low.normal.y,
+                        (nearest.clampedPosition - low.point).magnitude)) return false;
+            }
+
+            Support = low.point.y;
+            return true;
+        }
         internal string StopReason { get; set; }
 
         public string CheckHeight(float target) => FloorProbe.Route(this, NativeHeight, target);
 
+        public string CheckLanding() => FloorProbe.Landing(this);
+
         public void Place()
         {
-            var position = Unit.View.transform.position;
-            if (!FloorProbe.Low(position, Support ?? position.y, out var low))
-                throw new System.InvalidOperationException(FloorSafety.Missing);
-            Support = low.point.y;
+            if (!ResolveSupport()) throw new System.InvalidOperationException(FloorSafety.Missing);
             Unit.View.ForcePlaceAboveGround();
         }
 

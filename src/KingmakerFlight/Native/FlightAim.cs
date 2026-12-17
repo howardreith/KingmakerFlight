@@ -1931,10 +1931,11 @@ namespace KingmakerFlight.Native
         internal static string CheckRemaining(UnitFlightBody body, List<Vector3> path, int first)
         {
             float current = body.NativeHeight;
-            float target = current;
-            if (legs.TryGetValue(body.Id, out PendingLeg leg) && leg.Glide != null && !leg.GlideHeld
-                && leg.Travel.ControlsHeight) target = leg.Target;
-            return FloorProbe.Route(body, current, target, path, first);
+            if (legs.TryGetValue(body.Id, out PendingLeg leg) && leg.Travel != null
+                && ReferenceEquals(leg.Unit, body.Unit) && FlightApi.Controller.Find(body.Id)?.Serial == leg.FlightSerial)
+                return FloorProbe.Route(body, current, current, path, first, leg.Travel,
+                    leg.Segmented ? leg.SegmentIndex : leg.Travel.PointCount - 1, leg.GlideHeld);
+            return FloorProbe.Route(body, current, current, path, first);
         }
 
         internal static void FloorStop(UnitEntityData unit, string why)

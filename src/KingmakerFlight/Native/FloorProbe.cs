@@ -65,7 +65,29 @@ namespace KingmakerFlight.Native
         private static bool Outdoor(Vector3 floor) =>
             LocalMapArea.GetClosest(floor)?.AreaPart?.IsIndoor == false;
 
-        internal static string Route(UnitFlightBody body, float from, float target, List<Vector3> path = null, int first = 0)
+        // Standing placement starts at the verified low ray. It never uses
+        // the high movement cast. Only the swept descent to this support
+        // matters, not permission for the height the flyer is leaving.
+        internal static string Landing(UnitFlightBody body)
+        {
+            try
+            {
+                var unit = body.Unit;
+                float? support = body.Support;
+                if (!FloorGuard.Ready || !body.CanPlace || !support.HasValue) return FloorSafety.Missing;
+                Vector3 feet = unit.View.transform.position;
+                if (!Low(feet, support.Value, out RaycastHit low)) return FloorSafety.Missing;
+                float radius = unit.Corpulence;
+                float height = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());
+                // Ignore contact with the landing surface at the very bottom.
+                Vector3 end = low.point + Vector3.up * 0.03f;
+                return Obstructed(feet, end, radius, height) ? FloorSafety.Blocked : null;
+            }
+            catch (Exception) { return FloorSafety.Missing; }
+        }
+
+        internal static string Route(UnitFlightBody body, float from, float target, List<Vector3> path = null, int first = 0,
+            Trajectory travel = null, int piece = 0, bool held = false)
         {
             try
             {
@@ -119,7 +141,8 @@ namespace KingmakerFlight.Native
                         Vector3 point = Vector3.Lerp(last, end, fraction);
                         if (!Low(point, floorY, out RaycastHit low)) return FloorSafety.Missing;
                         floorY = low.point.y;
-                        float altitude = Mathf.Lerp(from, target, (along + distance * fraction) / total);
+                        float altitude = travel == null ? Mathf.Lerp(from, target, (along + distance * fraction) / total)
+                            : travel.Forecast(piece, point.x, point.z, from, held);
                         string refusal = Inspect(low.point, altitude);
                         if (refusal != null) return refusal;
                     }

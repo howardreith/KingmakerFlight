@@ -215,6 +215,24 @@ namespace KingmakerFlight.Core
             cornerCredit = 0f;
         }
 
+        // Read-only counterpart of Observe for a point on the native path
+        // of ONE leg. Native steering can shorten or offset that leg. Neither
+        // that path length nor a stop point is the whole climb distance.
+        public float Forecast(int pieceEnd, float x, float z, float written, bool held)
+        {
+            if (held || !ControlsHeight || !observed || pieceEnd < 1 || pieceEnd >= points.Length) return written;
+            return AltitudeAt(ProgressMetres + Addition(pieceEnd, x, z, x - lastX, z - lastZ, out _));
+        }
+
+        private float Addition(int pieceEnd, float x, float z, float dx, float dz, out float moved)
+        {
+            RoutePoint a = points[pieceEnd - 1], b = points[pieceEnd];
+            float length = Horizontal(a, b);
+            moved = length > 1e-5f ? Math.Max(0f, (dx * (b.X - a.X) + dz * (b.Z - a.Z)) / length) : 0f;
+            float target = Math.Min(AlongPiece(pieceEnd, x, z), cumulative[pieceEnd]);
+            return Math.Max(0f, Math.Min(target - ProgressMetres, moved + Math.Min(cornerCredit, moved)));
+        }
+
         // The distance along the route of a point's projection on the piece ending at pieceEnd (clamped to the piece).
         private float AlongPiece(int pieceEnd, float x, float z)
         {
@@ -263,25 +281,9 @@ namespace KingmakerFlight.Core
             lastZ = z;
             observed = true;
             if (!ownMovement || points.Length < 2 || pieceEnd < 1 || pieceEnd >= points.Length) return 0f;
-            RoutePoint a = points[pieceEnd - 1], b = points[pieceEnd];
-            float length = Horizontal(a, b);
-            // Only the movement along the active piece counts (independent review: sideways or backward motion after an
-            // excluded displacement earns nothing).
-            float moved = length > 1e-5f ? Math.Max(0f, (dx * (b.X - a.X) + dz * (b.Z - a.Z)) / length) : 0f;
-            float along = cumulative[pieceEnd - 1];
-            if (length > 1e-5f)
-            {
-                float t = ((x - a.X) * (b.X - a.X) + (z - a.Z) * (b.Z - a.Z)) / (length * length);
-                along += Clamp01(t) * length;
-            }
-
-            // On this piece only: progress already past it (a later piece) is kept, and none is taken from a later one. A
-            // corner reached a little short (within the arrival radius) is credited back as the flyer moves on, at most as
-            // much again as it moves (review round 2: shortfalls at several corners added up and denied the final height;
-            // crediting them at the corner moved the height while the flyer stood still).
-            float target = Math.Min(along, cumulative[pieceEnd]);
-            float catchUp = Math.Min(cornerCredit, moved);
-            float added = Math.Max(0f, Math.Min(target - ProgressMetres, moved + catchUp));
+            // Only forward travel along this piece counts. Recover a short
+            // corner gradually, at most as much again as this step travelled.
+            float added = Addition(pieceEnd, x, z, dx, dz, out float moved);
             cornerCredit = Math.Max(0f, cornerCredit - Math.Max(0f, added - moved));
             ProgressMetres = Math.Min(HorizontalMetres, ProgressMetres + added);
             ConfirmedMetres = Math.Min(HorizontalMetres, ConfirmedMetres + added);

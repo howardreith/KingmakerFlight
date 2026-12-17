@@ -6,6 +6,31 @@ namespace KingmakerFlight.Core
     public interface IFloorClearance
     {
         string CheckHeight(float target);
+        string CheckLanding();
+    }
+
+    /// <summary>A low contact belongs to one view in one loaded area. A
+    /// replacement starts with its own grounded placement, never the old Y.</summary>
+    public sealed class FloorReference
+    {
+        private object view, scene;
+        private float floor;
+        public bool Bound => view != null;
+
+        public float? At(object liveView, object liveScene) =>
+            Bound && ReferenceEquals(view, liveView) && ReferenceEquals(scene, liveScene) ? floor : (float?)null;
+
+        public void Bind(object liveView, object liveScene, float contact)
+        {
+            view = liveView;
+            scene = liveScene;
+            floor = contact;
+        }
+
+        // A replacement must actually stand on its measured walkable contact.
+        // A hovering transform or an empty cast is not evidence of a floor.
+        public static bool Grounded(float feet, float contact, float up, float navigationDistance) =>
+            Math.Abs(feet - contact) <= 0.15f && up >= 0.6f && navigationDistance >= 0f && navigationDistance <= 0.3f;
     }
 
     /// <summary>Metres. Compare each short step with the previous low contact.

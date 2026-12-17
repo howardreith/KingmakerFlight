@@ -1896,6 +1896,7 @@ $script:RequiredChecks = @{
         'floor turn: fresh' = 1
         'floor turn: travel' = 1
         'floor turn: stop' = 1
+        'floor turn: obstructed landing' = 1
         'floor loss balance:' = 1
     }
     's09-destinations-corner-pilot-open' = [ordered]@{
@@ -2411,6 +2412,7 @@ $script:RequiredChecks = @{
         'floor pair: sky' = 1
         'floor refusal: VT6' = 1
         'floor aimed: VT6' = 1
+        'floor: native unforced move' = 1
         'floor refusal: TR2' = 1
         'floor: VT6-low' = 1
         'floor: TR2-low' = 1

@@ -108,10 +108,7 @@ namespace KingmakerFlight.Native
         {
             UnitFlightBody body = Owner(__instance);
             if (body == null) return true;
-            Vector3 p = __instance.transform.position;
-            if (!FloorProbe.Low(p, body.Support ?? p.y, out RaycastHit low)) return false;
-            body.Support = low.point.y;
-            return true;
+            return body.ResolveSupport();
         }
 
         private static Vector3 Anchor(Vector3 position, UnitEntityView view)

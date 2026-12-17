@@ -96,6 +96,34 @@ namespace KingmakerFlight.RuntimeHarness
                         : distance >= 1.99f && distance < 3f && Near(paid, distance + gained)), data);
             }
 
+            // Establish clear support first, then put a slab between the
+            // verified floor and the character. No invented movement debit.
+            AimInjector.Destination = new DestinationSample { Ui = true };
+            yield return CombatPosition(a, turn, home, 4.5f);
+            var initial = a.Position;
+            float available = Balance(turn);
+            int dice = product.PilotCheckCounts[0];
+            obstruction.transform.position = home + Vector3.up * 2.5f;
+            obstruction.SetActive(true);
+            yield return Frames(3);
+            string refusal = product.Command(a, "land");
+            yield return Frames(4);
+            float after = Balance(turn);
+            bool held = ReachedStep(a, 4.5f) && (a.Position - initial).magnitude < 0.05f;
+            obstruction.SetActive(false);
+            yield return Frames(5);
+            string retry = product.Command(a, "land");
+            yield return Seconds(0.5f);
+            float leftAfter = Balance(turn);
+            Check("floor turn: obstructed landing", held && refusal.Contains("clearance")
+                && Near(available, 12f) && Near(after, available) && Near(leftAfter, available - 4.5f)
+                && ReferenceEquals(turn, CurrentTurn) && dice == product.PilotCheckCounts[0]
+                && !product.OwnedAltitude(a).HasValue && Near(a.FlyHeight, 0f) && (a.Position - home).To2D().magnitude < 0.05f,
+                new JObject { ["held"] = held, ["refusal"] = refusal, ["retry"] = retry, ["before"] = available,
+                    ["afterAttempt"] = after, ["afterRetry"] = leftAfter, ["rolls"] = product.PilotCheckCounts[0] - dice });
+            SetRemainingMetres(a, turn, 12f);
+            if (!product.OwnedAltitude(a).HasValue) product.TryTakeOff(a, 0.5f);
+            yield return Frames(5);
             UnityEngine.Object.Destroy(obstruction);
         }
     }

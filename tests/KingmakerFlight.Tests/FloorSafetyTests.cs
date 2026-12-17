@@ -8,14 +8,116 @@ namespace KingmakerFlight.Tests
         {
             public string Id => "flyer";
             public bool Exists => true;
-            public bool CanPlace => true;
+            public bool CanPlace { get; set; } = true;
+            public object View = new object(), Area = new object();
+            public float Feet, Floor;
+            public int Places;
+            public bool HasFloor = true;
+            private readonly FloorReference anchor = new FloorReference();
             public bool NativeWriterActive { get; set; }
             public float NativeHeight { get; private set; }
             public int Writes { get; private set; }
+            public string LandingRisk;
+            public string CheckLanding() => LandingRisk;
             public string Risk { get; set; }
             public string CheckHeight(float target) => Risk;
             public void WriteCarrier(float metres) { NativeHeight = metres; Writes++; }
-            public void Place() { }
+            public void Place()
+            {
+                float? prior = anchor.At(View, Area);
+                if (!HasFloor || (prior.HasValue && System.Math.Abs(prior.Value - Floor) > FloorSafety.Rise)
+                    || (!prior.HasValue && anchor.Bound && !FloorReference.Grounded(Feet, Floor, 1f, 0f)))
+                    throw new System.InvalidOperationException();
+                anchor.Bind(View, Area, Floor);
+                Feet = Floor + NativeHeight;
+                Places++;
+            }
+        }
+
+        public static void ReplacementPlacementDoesNotCarryAContactAcrossViewsOrScenes()
+        {
+            foreach (string mode in new[] { "same", "higher", "stacked", "scene", "foreign" })
+            {
+                var flight = new FlightController(new AltitudeLimits(0.5f, 9f));
+                var body = new Body();
+                int released = 0;
+                flight.Changed += e => { if (e.Kind == "released") released++; };
+                Assert.True(flight.TryTakeOff(body, 0.5f) == null, "takeoff");
+                body.CanPlace = false;
+                Assert.True(flight.ReleaseAll(ReleaseReason.Disabled) == 1 && body.NativeHeight == 0f, "await view");
+                for (int i = 0; i < 120; i++) flight.Tick();
+                Assert.True(flight.OwnedCount == 1 && released == 0, "never time out");
+                if (mode == "scene") body.Area = new object();
+                else body.View = new object();
+                body.CanPlace = true;
+                body.Feet = mode == "same" ? 0f : 2f;
+                body.Floor = mode == "higher" || mode == "scene" ? 2f : 0f;
+                if (mode == "foreign") body.WriteCarrier(1.75f);
+                if (mode == "stacked")
+                {
+                    flight.Tick();
+                    Assert.True(flight.OwnedCount == 1 && body.Feet == 2f, "lower floor alone cannot win");
+                    body.Floor = 2f;
+                }
+                flight.Tick();
+                flight.Tick();
+                Assert.True(released == 1 && flight.OwnedCount == 0 && flight.ReleaseAll(ReleaseReason.Disabled) == 0, mode);
+                Assert.True(mode == "foreign" ? body.NativeHeight == 1.75f && body.Places == 1
+                    : body.Feet == body.Floor && body.NativeHeight == 0f && body.Places == 2, mode);
+            }
+        }
+
+        public static void ForecastUsesTheApprovedPieceEvenOnShortNativeLegs()
+        {
+            var points = new[] { new RoutePoint(0, 0, 0), new RoutePoint(2, 0, 0), new RoutePoint(2, 0, 6) };
+            foreach (bool climbing in new[] { true, false })
+            {
+                float from = climbing ? 0.5f : 2.5f;
+                var path = new Trajectory(points, from, 3f - from);
+                path.Observe(1, 0, 0, false);
+                float corner = path.Forecast(1, 2f, 0f, from, false);
+                Assert.True(corner == (climbing ? 1f : 2f) && path.ProgressMetres == 0f, "no travel from a forecast");
+                if (climbing) Assert.True(corner + 1.8f < 3.6f && corner + 1.8f > 2.7f, "lintel");
+                path.Observe(1, 1, 0, true);
+                Assert.True(path.Forecast(1, 1.5f, 0, path.Altitude, false) == path.AltitudeAt(1.5f), "early stop");
+                float held = path.Altitude;
+                path.Observe(1, 2, 0, true);
+                Assert.True(path.Forecast(2, 2, 4, held, true) == held, "press");
+                path.Rebase(held);
+                Assert.True(path.Forecast(2, 2, 3, held, false) == path.AltitudeAt(5), "resume");
+                path.EndHeightControl();
+                Assert.True(path.Forecast(2, 2, 5, 1.75f, false) == 1.75f, "superseded");
+            }
+        }
+
+        public static void AChangedFloorOrSlabRefusesOnlyTheVoluntaryDescent()
+        {
+            foreach (string hazard in new[] { FloorSafety.Missing, FloorSafety.Blocked })
+            {
+                var flight = new FlightController(new AltitudeLimits(0.5f, 9f));
+                var controls = new FlightControls(flight, 0.5f, 1f);
+                var body = new Body();
+                var budget = new FakeBudget { ActingId = body.Id, Speed = 2f, Remaining = 6f };
+                var turn = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = budget };
+                Assert.True(flight.TryTakeOff(body, 4.5f) == null && controls.Quote(body, null, turn).Allowed, "clear preview");
+                body.LandingRisk = hazard;
+                var quote = controls.Quote(body, null, turn);
+                var result = controls.Execute(body, FlightCommand.Land, turn);
+                Assert.True(!quote.Allowed, "allowed");
+                Assert.True(quote.Refusal == hazard, "quoted reason");
+                Assert.True(result.Refusal == hazard, "refused reason");
+                Assert.True(body.NativeHeight == FlightController.CarrierValue(4.5f), "held altitude");
+                Assert.True(body.Writes == 1 && budget.Remaining == 6f && budget.Spent.Count == 0,
+                    "unsafe descent must retain the flyer and all six seconds");
+                body.LandingRisk = null;
+                Assert.True(controls.Quote(body, null, turn).Allowed && controls.Execute(body, FlightCommand.Land, turn).Accepted
+                    && System.Math.Abs(budget.Remaining - 3.75f) < 0.00001f && budget.Spent.Count == 1 && body.NativeHeight == 0f && flight.OwnedCount == 0,
+                    "safe retry charges 4.5 m once");
+                Assert.True(flight.TryTakeOff(body, 4.5f) == null, "next flight");
+                body.LandingRisk = hazard;
+                Assert.True(flight.ReleaseAll(ReleaseReason.SourceLost) == 0 && body.NativeHeight == 0f
+                    && budget.Spent.Count == 1, "free cleanup never waits for an optional order to be safe");
+            }
         }
 
         public static void ClearanceIsFreshAtBothWritesAndDoesNotHoldLandingHostage()

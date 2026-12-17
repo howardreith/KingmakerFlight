@@ -107,7 +107,10 @@ namespace KingmakerFlight.RuntimeHarness
             if (id == "SL1")
             {
                 if (WideStrip(start, out Vector3 wide, out Vector3 end))
+                {
                     yield return MatchedLegs(a, "sky", wide, end);
+                    if (guarded) yield return OrdinaryRoof(a, wide, end);
+                }
                 else Check("floor: sky strip", false, new JObject());
                 if (!guarded) yield return MatchedLegs(a, "seam", start, target.Value);
                 yield break;
@@ -150,6 +153,79 @@ namespace KingmakerFlight.RuntimeHarness
                 }
             }
             yield return FloorLeg(a, id + "-low", start, lowEnd, 0.5f, walkAway: true);
+        }
+
+        // Native path search in both directions. This temporary obstacle is
+        // not added to the navigation graph. The guard must see an actual
+        // move and the same route must work once the obstruction is removed.
+        private IEnumerator OrdinaryRoof(UnitEntityData a, Vector3 start, Vector3 end)
+        {
+            a.Commands.InterruptAll();
+            a.Position = start;
+            Select(a);
+            yield return Seconds(0.6f);
+            string launch = product.TryTakeOff(a, 0.5f);
+            yield return Seconds(0.4f);
+            var roof = new GameObject("temporary low beam");
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("removeBeam", () =>
+            {
+                if (roof != null) UnityEngine.Object.Destroy(roof);
+            }));
+            roof.transform.position = (start + end) * 0.5f + Vector3.up * 1.95f;
+            roof.AddComponent<BoxCollider>().size = new Vector3(0.6f, 0.1f, 0.6f);
+            yield return Frames(5);
+            Vector3 before = a.Position;
+            int orders = product.AimOrdersCommitted, rolls = product.PilotCheckCounts[0];
+            bool ordinary = !product.DestinationControls && !product.PilotEnabled && !Game.Instance.Player.IsInCombat;
+            string previous = product.PlayerMessage;
+            var move = new UnitMoveTo(end, 0f);
+            a.Commands.Run(move);
+            float far = 0f, until = Time.realtimeSinceStartup + 1.4f;
+            string feedback = null;
+            while (Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+                far = Mathf.Max(far, (a.Position - before).magnitude, (a.View.transform.position - before).magnitude);
+                string message = product.PlayerMessage;
+                if (message != null && message != previous && (message.Contains("different floor") || message.Contains("clearance")))
+                    feedback = message;
+            }
+            bool stopped = !a.View.MovementAgent.IsReallyMoving && !move.IsRunning && move.IsFinished;
+            bool kept = ReachedStep(a, 0.5f);
+            roof.SetActive(false);
+            yield return Frames(5);
+            a.Commands.Run(new UnitMoveTo(end, 0f));
+            float peak = 0f;
+            until = Time.realtimeSinceStartup + 2f;
+            while (Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+                if (!LowHit(a.Position, out RaycastHit low)) peak = 100f;
+                else peak = Mathf.Max(peak, Mathf.Abs(a.Position.y - low.point.y - 0.5f),
+                    Mathf.Abs(a.View.transform.position.y - low.point.y - 0.5f));
+            }
+            Vector3 arrival = a.Position;
+            bool landed = product.Land(a);
+            yield return Frames(6);
+            Vector3 down = a.Position;
+            if (landed) a.Commands.Run(new UnitMoveTo(start, 0f));
+            yield return Seconds(2f);
+            float back = (a.Position - start).magnitude;
+            var data = new JObject
+            {
+                ["ordinary"] = ordinary, ["feedback"] = feedback, ["blockedTravel"] = far,
+                ["start"] = NativeProbe.V(before), ["target"] = NativeProbe.V(end),
+                ["stopped"] = stopped, ["flightHeld"] = kept, ["arrival"] = NativeProbe.V(arrival),
+                ["distance"] = (arrival - before).To2D().magnitude, ["miss"] = (arrival - end).To2D().magnitude,
+                ["peak"] = peak, ["landed"] = landed, ["down"] = NativeProbe.V(down), ["walkMiss"] = back,
+                ["rolls"] = product.PilotCheckCounts[0] - rolls, ["orders"] = product.AimOrdersCommitted - orders
+            };
+            Check("floor: native unforced move", ordinary && launch == null && kept && move.ForcedPath == null
+                && feedback != null && stopped && far < 0.002f && peak <= 0.05f && (float)data["miss"] <= 0.05f
+                && Near((float)data["distance"], 2f, 0.05f) && landed && (down - end).magnitude <= 0.05f
+                && back <= 0.05f && !product.OwnedAltitude(a).HasValue && Near(a.FlyHeight, 0f)
+                && (int)data["rolls"] == 0 && (int)data["orders"] == 0 && !product.AimCapturing, data);
+            UnityEngine.Object.Destroy(roof);
         }
 
         private IEnumerator RefuseHigh(UnitEntityData a, string id, Vector3 start, Vector3 end, float high)

@@ -566,7 +566,7 @@ namespace KingmakerFlight.Core
             if (record.PlacementPending) return null;
             bool? ours = HoldsOurValueNow(record);
             if (!ours.HasValue) return UnreadableHeight;
-            return ours.Value ? null : AnotherEffectEnded;
+            return ours.Value ? (record.Body as IFloorClearance)?.CheckLanding() : AnotherEffectEnded;
         }
 
         /// <summary>
@@ -802,6 +802,21 @@ namespace KingmakerFlight.Core
                         lost = ReleasedDuring;
                         charge?.Cancel();
                         TryRelease(record, record.Releasing.Value);
+                        return false;
+                    }
+                }
+
+                // Only a voluntary descent needs a fresh corridor. ReleaseAll,
+                // source loss, a delayed write and a foreign takeover keep their
+                // existing restoration contract and never buy a new descent.
+                if (carrierRead.HasValue && record.HoldsOurValue(carrierRead.Value)
+                    && !record.ForeignWriteSeen.HasValue && record.Body is IFloorClearance floor
+                    && record.Body.Exists && !record.Body.NativeWriterActive)
+                {
+                    lost = floor.CheckLanding();
+                    if (lost != null)
+                    {
+                        charge?.Cancel();
                         return false;
                     }
                 }
