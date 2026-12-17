@@ -94,6 +94,7 @@ namespace KingmakerFlight.Core
 
         /// <summary>Unique for each flight (each takeoff), never reused: a later flight on the same source differs.</summary>
         public long Serial { get; }
+        internal readonly FlightRevision Revision = new FlightRevision();
 
         internal FlightRecord(IFlightBody body, float baseline)
         {
@@ -256,6 +257,7 @@ namespace KingmakerFlight.Core
         // The one place a record enters (or changes its reason within) the releasing state.
         private void MarkReleasing(FlightRecord record, ReleaseReason reason)
         {
+            record.Revision.Invalidate();
             record.Releasing = reason;
             if (record.ReleaseStartAnnounced) return;
             record.ReleaseStartAnnounced = true;
@@ -359,6 +361,7 @@ namespace KingmakerFlight.Core
             // A write on the unit a takeoff is preparing (not yet owned): that takeoff's carrier check no longer holds.
             if (takeoffCandidate != null && string.Equals(takeoffCandidate, unitId, StringComparison.Ordinal)) candidateWritten = true;
             if (!owned.TryGetValue(unitId, out FlightRecord record)) return;
+            record.Revision.Invalidate();
             ForeignWritesObserved++;
             if (!record.ForeignWriteSeen.HasValue) record.ForeignWriteSeen = value;
         }
@@ -634,6 +637,8 @@ namespace KingmakerFlight.Core
                 takeoffCandidate = null;
             }
 
+            // Pro S12 F4: a save begun before this flight cannot account for it.
+            SaveCustody.Acquiring();
             var record = new FlightRecord(body, baseline) { Source = source };
             owned[body.Id] = record;
             if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "takeoff");
@@ -883,6 +888,7 @@ namespace KingmakerFlight.Core
                 // Flight's own ground store had already taken effect then; unknown when the carrier could not be read.
                 if (!record.SourceLossLatched)
                 {
+                    record.Revision.Invalidate();
                     record.SourceLossLatched = true;
                     record.LatchedGroundStore = record.PlacementPending ? true : GroundStoreTookEffect(record);
                 }
@@ -1372,6 +1378,7 @@ namespace KingmakerFlight.Core
         /// </summary>
         private bool Apply(FlightRecord record, float altitude)
         {
+            record.Revision.Invalidate();
             float carrier = CarrierValue(altitude);
             record.UnknownWrite = carrier;
             try
@@ -1404,6 +1411,7 @@ namespace KingmakerFlight.Core
         /// <summary>Removes a finished record; a landing charge still pending (the descent did not happen) is cancelled.</summary>
         private void Forget(FlightRecord record)
         {
+            record.Revision.Invalidate();
             owned.Remove(record.Body.Id);
             record.Charge?.Cancel();
         }

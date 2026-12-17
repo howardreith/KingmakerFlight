@@ -52,8 +52,8 @@ fixture or did not stage exactly the requested third-party mods.
   process the test-only harness redirects the game's persistent-data root, saves and area cache to a run-owned profile
   (which must be inside the lab, link-free and outside the owner's data), blocks Steam remote-storage replication (whose
   local mirror is shared with the owner's install), and fails closed if Unity's persistent-data or log path resolves into
-  the owner's profile. Scenario runs never save; only the supervised fixture tool (`s00-make-fixture`, below) writes
-  one save, and only into its own run profile. (Sprint 1 found the `app.info` log path the hard way: one early run overwrote the
+  the owner's profile. Ordinary scenarios cannot save. The supervised fixture tool and the
+  [dedicated persistence trials](#sprint-12-save-trials) have separate, fixed permissions inside their run profiles. (Sprint 1 found the `app.info` log path the hard way: one early run overwrote the
   owner's player log before it was stopped; see `docs/evidence/S01-A-NATIVE.md`.)
 - **Third-party mods (Sprint 05):** `-WithMods CallOfTheWild` copies the mod's folder into the copy's Mods beside Flight.
   The source is the lab's own folder for the mod, `<lab>\third-party-mods\CallOfTheWild`, when the lab keeps one (unpacked
@@ -397,8 +397,8 @@ fixture or did not stage exactly the requested third-party mods.
   reserved and restored copy: a new vanilla campaign started as the game's own `MainMenu.FastStartNewGame` does with a
   melee-armed pregenerated character, ordinary play reached (cutscenes awaited, dialogue ended without a choice), a second
   melee-armed pregenerated character recruited through the game's own `EntityCreator.RecruitNPC`, and one manual save
-  written into the run profile; the save is copied into `<lab>\fixtures` by hand. This is the only run that saves, and only
-  into its own run profile. (The DESKTOP Sprint 1 runs used an owner-created SpiderCave save that is not on DATA.) A lab
+  written into the run profile; the save is copied into `<lab>\fixtures` by hand. It is the only fixture creation tool. It writes
+  only into its own run profile. (The DESKTOP Sprint 1 runs used an owner-created SpiderCave save that is not on DATA.) A lab
   whose default master is another save (DESKTOP keeps that SpiderCave save under the default name) makes its fixture with
   the same tool, keeps it under another file name and selects it with `-Fixture <file name>`: a file name in
   `<lab>\fixtures`, never a path. The master must physically be a file of that folder: the folder inside the lab with no
@@ -431,3 +431,32 @@ Use `Invoke-NativeGate.ps1` with the DESKTOP fast-start fixture as in [the pract
 - `r01-throne-crossing` uses the same continuous input sequence as `r01-crossing` and `r01-watchtower`. Inspect both height checks independently of arrival. Each high click must visibly refuse, with no order or roll. Ground setup precedes the first takeoff. There is no reset between legs.
 - `r01-walk-replay` uses a fresh, never-flown actor and the measured release points. A `control` check proves that the requested observation occurred. Its separate `pair` check requires the 5 cm endpoint and vertical standards. Keep failures even where ordinary ground movement also misses.
 - [Candidate inventory and results](evidence/s11/FINAL.md) identify the exact shipping DLL and the different harness builds. The support observations concern these locations and the tested body only.
+
+## Sprint 12 save trials
+
+Only the existing native gate with the verified DESKTOP fast-start master can qualify these trials. Use a clean committed build that passed the Windows gate. Leave the prior save, evidence and any interrupted transaction intact. Check the journal and shared reservation before each operation. Only recovery may complete an interrupted transaction. Never repeat an indeterminate write.
+
+| Scenario | Initial archive | Requested operations in one fresh profile |
+|---|---|---|
+| `s12-indoor-write` | fast-start copy | Save at 2.5 m on the throne-room strip |
+| `s12-indoor-read` | indoor writer | Load, verify accepted descent and settled height, measure the chandelier crossing, land and walk |
+| `s12-absent-write` | same indoor writer | Load without Flight, walk and save a different slot |
+| `s12-return-read` | absent writer | Load with Flight and walk grounded |
+| `s12-ground-write` and `s12-ground-read` | seed then ground writer | Grounded control |
+| `s12-open-write` and `s12-open-read` | seed then open writer | Outdoor hover and resumed control |
+| `s12-party-write` and `s12-party-read` | seed then party writer | Two separate source instances and a grounded party member |
+| `s12-quick-write` and `s12-quick-read` | seed then quick writer | Moving manual request must be refused before a slot can be prepared. Then use the native quicksave command from rest |
+| `s12-exit-write` and `s12-exit-read` | seed then exit writer | Native before-exit autosave from a real area transition. Reload at the point of departure |
+| `s12-slots` | indoor writer | A, grounded B, A, airborne overwrite of B, grounded overwrite of B and A again. Only B is a write target. Two additional transitions test refusals while moving and while disabled with a blocked placement |
+| `s12-late-write` | fast-start copy | A hook directly after Flight's header capture takes off a grounded companion through the public API while the flyer hovers. Both land, then the same hook takes off the only flyer from an empty roster. Each write must fail with no new slot and the takeoff must stand. Then an immediate independent takeoff and a two-flyer save must succeed |
+| `s12-practice` | indoor writer | Five-minute read-only practice. No save request or slot preparation is permitted |
+
+Use `-Scenario` and `-Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks` on every call to `scripts/runtime/Invoke-NativeGate.ps1`. Use `-WithMods CallOfTheWild` throughout a modded chain. Consumers also require `-WriterRunId` with the exact successful producer identity. A path, an ordinary scenario, a different role, an older commit, a changed stack, altered evidence or an unverified writer archive cannot supply input.
+
+The launcher validates the writer's final released verdict, replays its checks and verifies the actual recorded file. Every launch uses a new profile. Reader profiles have the verified seed outside Saved Games. Only the private, byte-identical transfer copy appears there. The harness witnesses the actual save it passes to the normal load flow. Kingmaker itself increments LoadedTimes on that copy. The harness decompresses the members, validates their sizes and CRCs, and requires every uncompressed byte except that precise counter increment to agree. Neither the master nor the producer archive is opened for write.
+
+The ordinary product and harness must match the build receipt. The single removal scenario stages the harness with its dedicated manifest, verifies physical absence of Flight, checks loaded assemblies and requires the exact remaining roster. Both processes keep the requested third-party assembly and settings when selected. The run-owned profile, Steam blocks, owner inventory, neutral reservation, journal, lock, clean restoration and release requirements apply throughout. Every trial enforces its slot type, count and names. A matching archive alone earns no cold-load credit.
+
+For every writer except the slot stress test and the late-flight probe, require one matched request, one slot preparation, one new archive and the loaded input. The late-flight probe requires three requests and preparations. The first two leave only the loaded input. The third creates the single new archive. The slot test creates B once and replaces B twice. At the second B state it observes two native automatic requests. Neither is armed for a write. An independent guard rejects unarmed slot preparation. Each prior file must retain its hash until it is reloaded, and each load may only increment the normal counter. The product must refuse, the transition must complete and B must resume controlled flight before the next probe or replacement. Its last archive is never a transfer source. Readers leave only their input. The normal game may update its load count. Before cold transfer, recheck the writer's request, result, summary, successful release, physical paths, stack and input/output digests. Keep raw archives and detailed evidence private.
+
+The guard tests include a mismatched producer, bad roster, unsupported slot name, substituted bytes, truncated archive, extra counter change and drift exceeding 5 cm in aggregate. The existing combat interruption scenario checks the game's save prohibition without issuing a request. See [lifecycle](SAVE-LIFECYCLE.md), [candidate 2 evidence](evidence/s12/CANDIDATE-2.md) and [practice](evidence/s12/PLAYTEST.md).

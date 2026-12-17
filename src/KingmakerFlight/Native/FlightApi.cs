@@ -72,6 +72,7 @@ namespace KingmakerFlight.Native
         /// <summary>Stops accepting flight and releases every owned unit; returns how many releases are still pending.</summary>
         internal static int Disable(ReleaseReason reason)
         {
+            FlightPersistence.Cancel();
             Active = false;
             // Closed at the disable itself (Codex gamepad round 4), not on the next frame: a re-enable before that frame
             // cannot inherit the mode, its layer or a pending hold.
@@ -148,8 +149,9 @@ namespace KingmakerFlight.Native
         /// exactly the carrier's value could not be attributed), and so must the reach guard (without it an attack that
         /// height keeps out of reach would walk underneath instead of being refused).
         /// </summary>
-        private static string Unavailability() =>
-            !CarrierWriteHook.Ready ? "flight is unavailable: carrier writes cannot be attributed (" + CarrierWriteHook.Status + ")"
+        internal static string Unavailability() =>
+            !FlightPersistence.Ready ? "flight is unavailable because the save safety hooks could not start"
+            : !CarrierWriteHook.Ready ? "flight is unavailable: carrier writes cannot be attributed (" + CarrierWriteHook.Status + ")"
             : !FloorGuard.Ready ? "flight is unavailable: the supporting floor cannot be checked (" + FloorGuard.Status + ")"
             : !ReachGuard.Ready ? "flight is unavailable: attack reach cannot be enforced (" + ReachGuard.Status + ")"
             : !GroundHazardGuard.Ready ? "flight is unavailable: ground hazards cannot be told apart (" + GroundHazardGuard.Status + ")"
@@ -1328,6 +1330,7 @@ namespace KingmakerFlight.Native
         /// </summary>
         internal static int OnAreaBeginUnloading()
         {
+            FlightPersistence.Cancel();
             TurnLifecycle.ResetRecord();
             FlightTravel.Reset();
             FlightPilot.Reset();
@@ -1411,6 +1414,7 @@ namespace KingmakerFlight.Native
         {
             private void Update()
             {
+                FlightPersistence.CheckTimeout();
                 try { Tick(); }
                 catch (Exception) { /* Guarded logged it and released every owned unit. */ }
 

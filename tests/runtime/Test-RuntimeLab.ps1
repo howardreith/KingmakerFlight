@@ -2043,6 +2043,50 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         }
     }
 
+    Test-Case 'persistence trials reject unrelated or unbound input and substitution' {
+        $seed = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
+        $id = '20261217T010000Z-s12-indoor-write'
+        Assert-TransferPair 's12-indoor-read' $id $seed
+        Assert-TransferPair 's12-absent-write' $id $seed
+        Assert-TransferPair 's12-slots' $id $seed
+        Assert-TransferPair 's12-practice' $id $seed
+        Assert-That ('s12-practice' -cnotin $script:SaveWriters) 'practice may never write'
+        foreach ($type in 'exit','quick') {
+            Assert-TransferPair "s12-$type-read" ($id -replace 'indoor',$type) $seed
+            Assert-Throws { Assert-TransferPair "s12-$type-read" $id $seed } 'writer' 'wrong save path'
+            $bad = [pscustomobject]@{ file = 'Manual_2_FLIGHT_S12.zks'; sha256 = ('a' * 64) }
+            Assert-Throws { Assert-TrialArchive $root $bad "s12-$type-write" } 'unrecognized' 'manual mistaken for auto or quick'
+        }
+        $floor = [pscustomobject]@{ unit = 'a'; area = 'west'; scene = 'hall'; surface = 'tile'; support = 1.44; x = 1; z = 1 }
+        $other = $floor.PSObject.Copy()
+        $other.x = 1.04
+        $other.z = 1.04
+        Assert-Throws { Assert-ColdPosition $floor $other } 'position' 'combined drift exceeds tolerance'
+        foreach ($bad in @('', $id.ToUpperInvariant(), "..\$id", "$id.zks", "$id\..", ($id -replace 'indoor','ground'))) {
+            Assert-Throws { Assert-TransferPair 's12-indoor-read' $bad $seed } 'writer' 'different producer'
+        }
+        Assert-Throws { Assert-TransferPair 's12-indoor-write' $id $seed } 'cannot take' 'seed substitution'
+        Assert-Throws { Assert-TransferPair 's12-open-write' '' 'other.zks' } 'fast-start' 'different master'
+        Assert-Throws { Assert-TransferPair 's09-pad-floor-open' $id $seed } 'unsupported' 'ordinary scenario'
+        Assert-Throws { Assert-TransferPair 's12-any-write' '' $seed } 'unsupported' 'general save'
+        Assert-Throws { Assert-SaveRoster @() @('CallOfTheWild') } 'roster' 'missing mod'
+        Assert-Throws { Assert-SaveRoster @([pscustomobject]@{ id = 'Test' }) @('CallOfTheWild') } 'unverified' 'wrong mod'
+        $fake = [pscustomobject]@{ file = '..\Manual_2_FLIGHT_S12.zks'; sha256 = ('a' * 64); bytes = 20 }
+        Assert-Throws { Assert-TrialArchive $root $fake 's12-indoor-write' } 'unrecognized' 'path input'
+        $fake.file = 'Manual_2_FLIGHT_S12.zks'
+        [IO.File]::WriteAllBytes((Join-Path $root $fake.file), [byte[]](1,2))
+        Assert-Throws { Assert-TrialArchive $root $fake 's12-indoor-write' } 'bytes differ' 'substitution'
+        $fake.bytes = 2
+        $fake.sha256 = Get-Sha256 (Join-Path $root $fake.file)
+        Assert-Throws { Assert-TrialArchive $root $fake 's12-indoor-write' } 'central directory' 'truncated save'
+        foreach ($s in $script:SaveTrials) { Assert-That (Test-GateScenario $s) "missing gate for $s" }
+        $removed = [pscustomobject]@{ loadedMods = @('KingmakerFlightHarness'); stagedModsMatch = @(); stackMatchesReceipt = $true }
+        Assert-That (@(Get-ModStackProblems $removed @() 's12-absent-write').Count -eq 0) 'absent roster'
+        Assert-That (@(Get-ModStackProblems $removed @() 's12-indoor-read').Count -gt 0) 'ordinary roster weakened'
+        $removed.loadedMods += 'KingmakerFlight'
+        Assert-That (@(Get-ModStackProblems $removed @() 's12-absent-write').Count -gt 0) 'disabled passed as absent'
+    }
+
     Test-Case 'a fixture master is read only from inside the lab''s own fixtures folder: a linked master, a redirected folder and a missing master are refused before staging' {
         param($lab)
         New-Item -ItemType Directory -Force -Path $lab.Fixtures | Out-Null

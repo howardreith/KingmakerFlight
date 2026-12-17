@@ -1,0 +1,139 @@
+# Fixed producer/consumer pairs. No input path, general save permission or selectable roster.
+$script:SeedHash = '4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7'
+$script:SaveWriters = @('s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write','s12-late-write')
+$script:SaveReaders = @{
+    's12-practice' = 's12-indoor-write'
+    's12-quick-read' = 's12-quick-write'
+    's12-exit-read' = 's12-exit-write'
+    's12-slots' = 's12-indoor-write'
+    's12-indoor-read' = 's12-indoor-write'
+    's12-absent-write' = 's12-indoor-write'
+    's12-return-read' = 's12-absent-write'
+    's12-open-read' = 's12-open-write'
+    's12-ground-read' = 's12-ground-write'
+    's12-party-read' = 's12-party-write'
+}
+$script:SaveTrials = @($script:SaveWriters + @($script:SaveReaders.Keys) | Sort-Object -Unique)
+
+function Assert-TransferPair([string] $Scenario, [string] $Writer, [string] $Fixture) {
+    if ($Scenario -cnotin $script:SaveTrials) {
+        if ($Writer -or $Scenario -like 's12-*') { throw 'Unsupported save trial or writer.' }
+        return
+    }
+    if ($Fixture -cne 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks') { throw 'Expected the verified fast-start fixture.' }
+    $producer = $script:SaveReaders[$Scenario]
+    if ($producer) {
+        if ($Writer -cnotmatch ('\A[0-9]{8}T[0-9]{6}Z-' + [regex]::Escape($producer) + '\z')) { throw 'Missing or mismatched writer run ID.' }
+    }
+    elseif ($Writer) { throw 'This trial cannot take a writer.' }
+}
+
+function Assert-SaveRoster($Mods, [string[]] $Requested) {
+    $roster = @($Mods | Where-Object { $null -ne $_ })
+    if ($roster.Count -ne @($Requested).Count -or $roster.Count -gt 1) { throw 'Save trial roster differs.' }
+    if ($roster.Count -eq 1 -and ($Requested[0] -cne 'CallOfTheWild' -or $roster[0].id -cne $Requested[0] -or
+        $roster[0].version -cne '1.14.4c-2.1' -or $roster[0].assembly_sha256 -ne '4ebf8e1ed3e66ffed72ea33ea325595629423dacd5bffa23e3c9109144b26915' -or
+        $roster[0].settings_sha256 -ne '24cc3f80269992a53ebbfd1f5986e5aab056841d6b2f43d8e22e764cdb73f6e8')) { throw 'Unverified Call of the Wild build or settings.' }
+}
+
+function Assert-TrialArchive($Root, $Archive, $Scenario) {
+    $file = [string]$Archive.file
+    $pattern = if ($Scenario -ceq 's12-absent-write') { '\AManual_[0-9]+_FLIGHT_S12_RETURN\.zks\z' } else { '\AManual_[0-9]+_FLIGHT_S12\.zks\z' }
+    if ($Scenario -ceq 's12-quick-write') { $pattern = '\AQuick_[0-9]+\.zks\z' }
+    if ($Scenario -ceq 's12-exit-write') { $pattern = '\AAuto_[0-9]+\.zks\z' }
+    if ($Scenario -ceq 's12-slots') { $pattern = '\AManual_[0-9]+_FLIGHT_S12_PAIR\.zks\z' }
+    if ($Scenario -ceq 's12-late-write') { $pattern = '\AManual_[0-9]+_FLIGHT_S12_LATE\.zks\z' }
+    if ($file -cnotmatch $pattern -or $Archive.sha256 -notmatch '\A[0-9a-f]{64}\z') { throw 'Unrecognized trial save.' }
+    $path = Join-Path $Root $file
+    Assert-WritableDestination $Root $path 'Save artifact'
+    if ((Get-Item -LiteralPath $path).Length -ne $Archive.bytes -or (Get-Sha256 $path) -ne $Archive.sha256) { throw 'Trial bytes differ.' }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::OpenRead($path)
+    try {
+        $names = @($zip.Entries | ForEach-Object { $_.FullName })
+        if ($names.Count -ne @($names | Sort-Object -Unique).Count) { throw 'Duplicate archive member.' }
+        foreach ($name in @('header.json','player.json','party.json','statistic.json')) {
+            if ($names -cnotcontains $name -or $zip.GetEntry($name).Length -lt 2) { throw "Absent member $name" }
+        }
+        $air = $Scenario -cin @('s12-quick-write','s12-exit-write','s12-indoor-write','s12-open-write','s12-party-write','s12-late-write')
+        if (($names -ccontains 'kmflight.resume') -ne $air) { throw 'Wrong optional record state.' }
+        foreach ($entry in $zip.Entries) {
+            if ($entry.FullName -cnotmatch '\A[a-zA-Z0-9._ -]+\z' -or $entry.FullName -in @('.', '..')) { throw 'Unexpected member path.' }
+        }
+    }
+    finally { $zip.Dispose() }
+}
+
+function Assert-ColdPosition($Before, $After) {
+    foreach ($key in 'unit','area','surface','scene') {
+        if (-not $Before.$key -or $Before.$key -cne $After.$key) { throw "Changed identity: $key" }
+    }
+    $dx = [double]$Before.x - [double]$After.x
+    $dz = [double]$Before.z - [double]$After.z
+    if ($dx*$dx + $dz*$dz -gt 0.0025) { throw 'Changed horizontal position.' }
+    foreach ($key in 'x','z','support') {
+        if ($null -eq $Before.$key -or $null -eq $After.$key -or [Math]::Abs([double]$Before.$key - [double]$After.$key) -gt 0.05) { throw "Changed position: $key" }
+    }
+}
+
+function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Writer) {
+    if (-not $Result -or $Result.runId -cne $Summary.runId -or $Result.scenario -cne $Summary.scenario -or
+        $Result.trial.pid -ne $Summary.pid -or $Result.trial.harness -ne $Summary.harness_sha256 -or
+        [string]$Result.trial.writer -cne $Writer) { throw 'Trial identity differs.' }
+    $requests = if ($Summary.scenario -cin @('s12-slots','s12-late-write')) { 3 } elseif ($Summary.scenario -cin $script:SaveWriters) { 1 } else { 0 }
+    if ($Result.trial.requests -ne $requests -or $Result.trial.prepared -ne $requests -or $Result.trial.denied -ne 0) {
+        throw 'Unexpected operation count.'
+    }
+    $folder = Join-Path $Profile 'Saved Games'
+    if ($InputName -cne $(if ($Writer) { 'Manual_1_FLIGHT_TRANSFER.zks' } else { 'Manual_1_FLIGHT_FIXTURE.zks' })) { throw 'Unexpected input name.' }
+    $initial = Join-Path $folder $InputName
+    Assert-WritableDestination $Lab.Profiles $initial 'Save input'
+    $hash = if ($Writer) { $Summary.transfer_sha256 } else { $script:SeedHash }
+    if ($Result.trial.inputSha256 -ne $hash -or $Result.trial.countedHash -notmatch '^[a-f0-9]{64}$' -or (Get-Sha256 $initial) -ne $Result.trial.countedHash) { throw 'Save input changed.' }
+    if ($Writer) {
+        if ($Summary.producerStart -eq $Result.trial.startUtc) { throw 'Reused process.' }
+        Assert-ColdPosition $Summary.saved $Result.trial.first
+        if ($Summary.scenario -eq 's12-party-read') { Assert-ColdPosition $Summary.other $Result.trial.companion; Assert-ColdPosition $Summary.third $Result.trial.third }
+    }
+    $expected = @($InputName)
+    if ($Summary.scenario -cin $script:SaveWriters -or $Summary.scenario -ceq 's12-slots') {
+        Assert-TrialArchive $folder $Result.trial.archive $Summary.scenario
+        $Summary.archive = $Result.trial.archive
+        $expected += $Summary.archive.file
+    }
+    $names = @(Get-ChildItem -LiteralPath $folder -Force | ForEach-Object { $_.Name })
+    if (Compare-Object $names $expected -CaseSensitive) { throw 'Unexpected save folder contents.' }
+}
+
+function Get-VerifiedTransfer($Lab, $Scenario, $Writer, $Build, [string[]] $Requested) {
+    Assert-TransferPair $Scenario $Writer 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
+    if (-not $Writer) { throw 'No writer.' }
+    $dir = Join-Path $Lab.Evidence $Writer
+    $profile = Join-Path $Lab.Profiles $Writer
+    Assert-RunDirectory $Lab $profile 'Writer profile' @('Saved Games','Areas')
+    foreach ($name in @('writer-receipt.json','run-summary.json','runtime-result.json','request.json')) {
+        Assert-WritableDestination $Lab.Evidence (Join-Path $dir $name) 'Writer evidence'
+    }
+    $proof = Get-Content -LiteralPath (Join-Path $dir 'writer-receipt.json') -Raw | ConvertFrom-Json
+    $summaryPath = Join-Path $dir 'run-summary.json'
+    $resultPath = Join-Path $dir 'runtime-result.json'
+    $requestPath = Join-Path $dir 'request.json'
+    if ($proof.runId -cne $Writer -or $proof.summary -ne (Get-Sha256 $summaryPath) -or
+        $proof.result -ne (Get-Sha256 $resultPath) -or $proof.request -ne (Get-Sha256 $requestPath)) { throw 'Writer receipt changed.' }
+    $w = Get-Content -LiteralPath $summaryPath -Raw | ConvertFrom-Json
+    $r = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json
+    $q = Get-Content -LiteralPath $requestPath -Raw | ConvertFrom-Json
+    if ($w.runId -cne $Writer -or $w.scenario -cne $script:SaveReaders[$Scenario] -or $w.outcome -cne 'final' -or
+        $w.dirty -or $w.commit -cne $Build.commit -or $w.build_commit -cne $Build.commit -or
+        $w.dll_sha256 -ne $Build.dll_sha256 -or $w.harness_sha256 -ne $Build.harness_sha256 -or
+        $q.runId -cne $Writer -or $q.scenario -cne $w.scenario -or $w.fixture_sha256 -ne $script:SeedHash -or
+        $w.fixture_staged_sha256 -ne $script:SeedHash -or -not $w.verdict.passed -or $w.result -cne 'passed' -or
+        -not $w.release.flight_lock_released -or $w.release.reservation -cne 'released' -or -not $w.restoration.clean -or
+        $w.restoration.leak -or $w.restoration.owner_digest_before -ne $w.restoration.owner_digest_after -or
+        $w.archive.sha256 -ne $proof.sha256 -or $w.archive.sha256 -ne $r.trial.archive.sha256) { throw 'Writer unsuccessful, stale or mismatched.' }
+    Assert-SaveRoster $w.third_party_mods $Requested
+    $verdict = Get-RunVerdict $w.scenario $r $w.exit $w.restoration $Build.dll_sha256 @{ TestData = $Lab.TestData; Evidence = $dir; Profile = $profile } -StagedMods @($w.third_party_mods)
+    if (-not $verdict.passed) { throw 'Writer evidence does not pass replay.' }
+    Assert-SaveResult $Lab $w $r $profile $q.save $q.writer
+    return @{ third = Get-OptionalValue $r.trial @('third'); observation = $r.trial.before; other = $r.trial.other; process = $r.trial.startUtc; path = Join-Path (Join-Path $profile 'Saved Games') $w.archive.file; sha256 = $proof.sha256 }
+}

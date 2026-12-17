@@ -42,6 +42,43 @@ namespace KingmakerFlight.Tests
             }
         }
 
+        private static FlightSnapshot State() => new FlightSnapshot
+        {
+            Unit = "flyer", Area = "test", Part = "west", Scene = "hall", Surface = "first", Radius = .5f,
+            Source = "red", Reference = "12", EndTicks = 128, Height = 2.5f
+        };
+
+        public static void ColdLoadDoesNotReviveARejectedOrReplacedUnit()
+        {
+            foreach (string fault in new[] { "missing", "recast", "renewed", "higher", "roof", "secondZero", "writer", "gone", "moved", "clear" })
+            {
+                var c = new FlightController(new AltitudeLimits(.5f, 9));
+                var b = new Body();
+                var state = State();
+                var current = State();
+                if (fault == "recast") current.Reference = "15";
+                if (fault == "renewed") current.EndTicks++;
+                if (fault == "higher") current.Y = 2;
+                if (fault == "moved") current.X = .06f;
+                if (fault == "roof") b.Risk = "new roof";
+                if (fault == "writer") b.WriteCarrier(1.75f);
+                if (fault == "gone") b.View = null;
+                int before = b.Writes;
+                float native = b.NativeHeight;
+                bool accepted = state.Resume(c, b, "loaded Red", current, fault == "secondZero" ? 2 : 1, fault != "missing") == null;
+                Assert.True(accepted == (fault == "clear"), fault);
+                if (accepted)
+                {
+                    Assert.True(c.OwnedCount == 1 && b.Writes == 1 && b.Places == 1 && c.Find("flyer").Source == "loaded Red", "one owner");
+                    Assert.True(c.Land(b), "ordinary landing");
+                }
+                else Assert.True(c.OwnedCount == 0 && b.Writes == before && b.NativeHeight == native && b.Places == 0, fault);
+                b.View = new object();
+                b.Risk = null;
+                Assert.True(state.Resume(c, b, "later", State(), 1, true) != null && c.OwnedCount == 0, "no late retry");
+            }
+        }
+
         public static void ReplacementPlacementDoesNotCarryAContactAcrossViewsOrScenes()
         {
             foreach (string mode in new[] { "same", "higher", "stacked", "scene", "foreign" })

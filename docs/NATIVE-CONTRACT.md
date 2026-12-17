@@ -221,4 +221,6 @@ rewrite. PR A does not claim that every attack, range, area or line-of-sight que
   the last completed foreign store: with several foreign writes inside one Flight write, the most recent callback
   observed need not be the last store to complete. Flight still withholds its own store and reports the takeover,
   but which foreign value remains is not specified.
-  A save holds the marked value (see `docs/CONTROLS.md` on B: land before saving).
+  Before Sprint 12, saves retained this marked value. The [exploration experiment](SAVE-LIFECYCLE.md)
+  now projects the verified ground state into the archive and keeps flight data in an optional entry.
+  See the [measured limits](evidence/s12/QUALIFICATION.md) before testing.

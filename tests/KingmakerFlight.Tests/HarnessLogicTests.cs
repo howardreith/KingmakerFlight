@@ -11,6 +11,17 @@ namespace KingmakerFlight.Tests
     /// <summary>The runtime harness's pure logic (linked from tools/RuntimeHarness): key presses, check rules, teardown plan.</summary>
     public static class HarnessLogicTests
     {
+        public static void ColdCrossingCannotPassOnItsEndpointAlone()
+        {
+            Assert.True(ScenarioChecks.ColdPassage(15, 3, .05f, .02f, .4f, true), "through the light");
+            Assert.True(!ScenarioChecks.ColdPassage(15, 0, 0, 0, 0, true), "no footprint beneath the measured light");
+            Assert.True(!ScenarioChecks.ColdPassage(15, 1, 0, 0, .6f, true), "detour despite one good sample");
+            Assert.True(!ScenarioChecks.ColdPassage(15, 1, .051f, .01f, 0, true), "one height jump");
+            Assert.True(!ScenarioChecks.ColdPassage(15, 1, 0, .051f, 0, true), "rim miss");
+            Assert.True(!ScenarioChecks.ColdPassage(15, 1, 0, 0, 0, false), "lost support or ownership");
+            Assert.True(!ScenarioChecks.ColdPassage(1, 1, 0, 0, 0, true), "only one frame");
+        }
+
         /// <summary>A desktop of windows owned by processes; records which window receives every posted event.</summary>
         private sealed class FakeDesktop
         {
@@ -628,8 +639,24 @@ namespace KingmakerFlight.Tests
             for (int i = 0; i < bytes; i++) stream.WriteByte((byte)(value >> (8 * i)));
         }
 
+        public static void ALoadMayIncrementOnlyTheNativeHeaderCounter()
+        {
+            var a = ScenarioChecks.ReadTrial(Archive("FLIGHT_S12"));
+            var b = ScenarioChecks.ReadTrial(Archive("FLIGHT_S12"));
+            a["header.json"] = Encoding.UTF8.GetBytes("{\"LoadedTimes\":9}");
+            b["header.json"] = Encoding.UTF8.GetBytes("{\"LoadedTimes\":10}");
+            Assert.True(ScenarioChecks.CountedOnce(a, b), "native increment");
+            Assert.True(!ScenarioChecks.CountedOnce(b, a), "decrement");
+            b["party.json"][1]++;
+            Assert.True(!ScenarioChecks.CountedOnce(a, b), "modified party");
+        }
+
         public static void TheFixtureSaveMustBeACompleteArchiveNamedForTheFixture()
         {
+            var resume = Archive("FLIGHT_S12");
+            Assert.Null(ScenarioChecks.TrialArchiveProblem(resume, HeaderName, "FLIGHT_S12"), "trial");
+            Assert.True(ScenarioChecks.FixtureArchiveProblem(resume, HeaderName) != null, "a trial must never qualify as a fixture");
+            Assert.True(ScenarioChecks.TrialArchiveProblem(resume, HeaderName, "FLIGHT_S12_RETURN") != null, "wrong producer");
             byte[] valid = Archive("FLIGHT_FIXTURE_DATA");
             Assert.Null(ScenarioChecks.FixtureArchiveProblem(valid, HeaderName), "a valid minimal archive");
 
