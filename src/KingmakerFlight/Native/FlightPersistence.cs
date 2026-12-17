@@ -32,6 +32,7 @@ namespace KingmakerFlight.Native
             try
             {
                 patches = HarmonyInstance.Create(id + ".persistence");
+                Patch(typeof(SaveManager).GetMethod("SerializeAndSaveThread", BindingFlags.Instance | BindingFlags.NonPublic), nameof(Finished), true);
                 Patch(typeof(SaveManager).GetMethod("SaveRoutine"), nameof(Preflight));
                 Patch(typeof(SaveManager).GetMethod("PrepareSave"), nameof(Prepared), true);
                 Patch(Zip.GetMethod("SaveJson"), nameof(Header));
@@ -77,7 +78,15 @@ namespace KingmakerFlight.Native
             catch (Exception) { return false; }
         }
 
+        internal static bool IsCurrent(ResumeLoad candidate) => loading == candidate && FlightApi.Active;
         internal static void Cancel() => loading = null;
+        internal static void CheckTimeout()
+        {
+            var pending = loading;
+            if (pending == null || Time.realtimeSinceStartup - pending.Started < 180f) return;
+            Cancel();
+            Decline("Timed out waiting for the area.");
+        }
         internal static void Observe(UnitEntityData unit, float value) => loading?.Observe(unit, value);
 
         // For manual requests, refuse before PrepareSave can replace an existing
@@ -154,6 +163,16 @@ namespace KingmakerFlight.Native
             Vector3 p = unit.Position;
             if (!FloorProbe.Low(p, y, out var hit) || hit.normal.y < .6f || Mathf.Abs(hit.point.y - y) > .05f)
                 throw new InvalidDataException("Unverified supporting surface.");
+            if (unit.View.CharacterAvatar == null || unit.Descriptor.State.IsDead || !unit.IsInGame)
+                throw new InvalidDataException("Unsupported body.");
+            foreach (var effect in Game.Instance.State.AreaEffects)
+            {
+                if (!GroundHazards.IsGroundHazard(effect.Blueprint?.AssetGuid)) continue;
+                if (effect.Blueprint.Shape == Kingmaker.UnitLogic.Abilities.Blueprints.AreaEffectShape.AllArea ||
+                    effect.View == null || effect.View.Shape == null || effect.View.Shape.Contains(hit.point, unit.View.Corpulence))
+                    throw new InvalidDataException("Unsafe ground effect.");
+            }
+
             var map = LocalMapArea.GetClosest(hit.point);
             var nav = ObstacleAnalyzer.GetNearestNode(hit.point);
             if (map?.AreaPart == null || nav.node == null || !nav.node.Walkable || (nav.clampedPosition - hit.point).magnitude > .05f
@@ -181,6 +200,13 @@ namespace KingmakerFlight.Native
             finally { End(__instance, job); }
         }
 
+        // Success normally detached this job at Seal. If a worker failed
+        // before Copy or Seal, drop only its resolver observation.
+        private static void Finished(SaveInfo saveInfo)
+        {
+            if (saveInfo?.Saver != null && jobs.TryGetValue(saveInfo.Saver, out var job)) End(saveInfo.Saver, job);
+        }
+
         private static void End(ISaver saver, ArchiveSnapshot job)
         {
             if (writing == job) writing = null;
@@ -201,6 +227,7 @@ namespace KingmakerFlight.Native
         {
             Cancel();
             if (!Ready || !FlightApi.Active) return;
+            FlightInput.ClearFeedback();
             try
             {
                 var save = (SaveInfo)typeof(ThreadedGameLoader).GetField("m_SaveInfo", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(__instance);

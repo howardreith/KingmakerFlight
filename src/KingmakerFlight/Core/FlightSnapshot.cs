@@ -19,6 +19,25 @@ namespace KingmakerFlight.Core
         public long EndTicks;
         public float X, Y, Z, Height, Radius;
 
+        private bool consumed;
+
+        // Exactly one authoritative attempt. Even a failed restore cannot be
+        // converted into a later launch by a source or view that appears later.
+        public string Resume(FlightController controller, IFlightBody body, string liveToken, FlightSnapshot current,
+            int nativeStores, bool sourceActive)
+        {
+            if (consumed) return "Already handled.";
+            consumed = true;
+            if (body == null || current == null || body.Id != Unit || current.Unit != Unit ||
+                !Matches(current.Area, current.Part, current.Scene, current.Surface, current.X, current.Y, current.Z, current.Radius))
+                return "Saved support changed.";
+            if (nativeStores != 1) return "Another writer changed this character.";
+            if (!sourceActive || string.IsNullOrEmpty(liveToken) || liveToken == FlightController.PreviewSource ||
+                current.Source != Source || current.EndTicks != EndTicks || current.Reference != Reference)
+                return "The original source is unavailable.";
+            return controller.TryTakeOff(body, Height, liveToken);
+        }
+
         public bool Matches(string area, string part, string scene, string surface, float x, float y, float z, float radius)
         {
             float dx = X - x, dz = Z - z;

@@ -15,7 +15,7 @@ namespace KingmakerFlight.RuntimeHarness
 {
     // The supervised fixture tool keeps its own gate. No other ordinary
     // scenario can issue even an automatic SaveRoutine. Each named persistence
-    // producer can consume exactly one identity-bound manual request.
+    // producer has a fixed inventory, operation count and slot policy.
     internal static class SaveBoundary
     {
         private static HarnessRequest run;
@@ -23,9 +23,8 @@ namespace KingmakerFlight.RuntimeHarness
         private static string folder;
         internal static int Requests, Prepared, Denied;
         internal static SaveInfo Actual;
-        internal static string Name => run.Scenario == "s12-absent-write" ? "FLIGHT_S12_RETURN" : "FLIGHT_S12";
         internal static bool Writer => new[] { "s12-indoor-write", "s12-absent-write", "s12-open-write",
-            "s12-party-write", "s12-ground-write" }.Contains(run.Scenario);
+            "s12-party-write", "s12-ground-write", "s12-slots", "s12-quick-write", "s12-exit-write" }.Contains(run.Scenario);
 
         internal static void Install(HarmonyInstance harmony, HarnessRequest request)
         {
@@ -36,6 +35,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 MethodInfo original = typeof(SaveManager).GetMethod(target);
                 var patch = new HarmonyMethod(typeof(SaveBoundary).GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static));
+                if (!post) patch.prioritiy = Priority.First;
                 harmony.Patch(original, post ? null : patch, post ? patch : null, null);
                 var info = harmony.GetPatchInfo(original);
                 if (!(post ? info.Postfixes : info.Prefixes).Any(p => p.owner == harmony.Id)) throw new MissingMethodException(method);
@@ -57,40 +57,96 @@ namespace KingmakerFlight.RuntimeHarness
                     if (Directory.Exists(d) && (File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0)
                         throw new IOException("Linked profile or evidence.");
             string first = Path.Combine(folder, run.Save);
-            if (!Directory.GetFileSystemEntries(folder).SequenceEqual(new[] { first })
-                || (File.GetAttributes(first) & FileAttributes.ReparsePoint) != 0
-                || !string.Equals(Evidence.Sha256(first), LoadedHash ?? run.InputSha256, StringComparison.OrdinalIgnoreCase))
-                throw new IOException("Unverified save input.");
+            string[] files = Directory.GetFileSystemEntries(folder);
+            if (files.Length != (slot == null ? 1 : 2)) throw new IOException("Unexpected profile contents.");
+            RequireFile(first, LoadedHash ?? run.InputSha256);
+            if (slot != null) RequireFile(slot, slotHash);
         }
 
         internal static string LoadedHash { get; private set; }
+        internal static bool Slots => run.Scenario == "s12-slots";
+        internal static bool Quick => run.Scenario == "s12-quick-write";
+        internal static bool Automatic => run.Scenario == "s12-exit-write";
+        internal static int Maximum => Slots ? 3 : Writer ? 1 : 0;
+        internal static string ManualName => Slots ? "FLIGHT_S12_PAIR" : run.Scenario == "s12-absent-write" ? "FLIGHT_S12_RETURN" : "FLIGHT_S12";
+        private static SaveInfo.SaveType Operation => Automatic ? SaveInfo.SaveType.Auto : Quick ? SaveInfo.SaveType.Quick : SaveInfo.SaveType.Manual;
+        private static string Pattern => Quick ? @"\AQuick_[0-9]+\.zks\z" : Automatic ? @"\AAuto_[0-9]+\.zks\z" :
+            @"\AManual_[0-9]+_" + ManualName + @"\.zks\z";
+        private static bool armed;
+        private static string slot, slotHash;
+        private static SaveInfo moving;
+        internal static int Probes;
 
-        internal static void Loaded(Dictionary<string, byte[]> before)
+        private static void RequireFile(string actual, string expectedHash)
         {
-            string file = Path.Combine(folder, run.Save);
-            if (LoadedHash != null || (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0 ||
+            if (!File.Exists(actual) || (File.GetAttributes(actual) & FileAttributes.ReparsePoint) != 0
+                || !string.Equals(Evidence.Sha256(actual), expectedHash, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Unverified save input.");
+        }
+
+        internal static void CheckLoad(string file, Dictionary<string, byte[]> before)
+        {
+            if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0 ||
                 !ScenarioChecks.CountedOnce(before, ScenarioChecks.ReadTrial(File.ReadAllBytes(file))))
                 throw new IOException("Kingmaker load altered more than its counter.");
-            LoadedHash = Evidence.Sha256(file);
+            if (file == Path.Combine(folder, run.Save) && (LoadedHash == null || Slots)) LoadedHash = Evidence.Sha256(file);
+            else if (Slots && file == slot) slotHash = Evidence.Sha256(file);
+            else throw new InvalidOperationException("Unexpected load.");
             Verify();
+        }
+
+        internal static void RecordSlot()
+        {
+            if (!Slots || Actual == null || Actual.OperationState != SaveInfo.StateType.None ||
+                !Regex.IsMatch(Path.GetFileName(Actual.FolderName), Pattern) ||
+                Path.GetDirectoryName(Actual.FolderName) != folder || (slot != null && slot != Actual.FolderName))
+                throw new IOException("Unrecognized overwrite.");
+            slot = Actual.FolderName;
+            slotHash = Evidence.Sha256(slot);
+            Verify();
+        }
+
+        internal static void Probe(SaveInfo save)
+        {
+            Verify();
+            if (!Quick || armed || Requests != 0 || Probes != 0 || save == null || save.IsActuallySaved ||
+                save.Type != SaveInfo.SaveType.Manual || save.Name != "FLIGHT_S12_MOTION" || !Game.Instance.SaveManager.IsSaveAllowed())
+                throw new InvalidOperationException("Unexpected travel probe.");
+            moving = save;
         }
 
         internal static void Arm(SaveInfo save)
         {
             Verify();
-            if (!Writer || permit != null || Requests != 0 || Denied != 0 || save == null || save.IsActuallySaved ||
-                save.Name != Name || save.Type != SaveInfo.SaveType.Manual || !Game.Instance.SaveManager.IsSaveAllowed())
-                throw new InvalidOperationException("No save allowed.");
+            if (!Writer || armed || Requests >= Maximum || Prepared != Requests || Denied != 0 ||
+                !Game.Instance.SaveManager.IsSaveAllowed()) throw new InvalidOperationException("No save allowed.");
+            if (Quick || Automatic)
+            {
+                if (save != null || (Quick && Probes != 1)) throw new InvalidOperationException("Not a native slot request.");
+            }
+            else if (save == null || save.Name != ManualName || save.Type != Operation ||
+                (Requests == 0 ? save.IsActuallySaved : !Slots || !ReferenceEquals(save, Actual) || save.FolderName != slot))
+                throw new InvalidOperationException("Unverified slot.");
             permit = save;
+            armed = true;
         }
 
         private static bool Request(SaveInfo saveInfo, ref IEnumerator<object> __result)
         {
-            if (Writer && permit != null && ReferenceEquals(permit, saveInfo) && saveInfo.Type == SaveInfo.SaveType.Manual &&
-                saveInfo.Name == Name && Requests == 0)
+            if (Quick && moving != null && ReferenceEquals(moving, saveInfo) && !armed)
             {
                 Verify();
-                permit = null;
+                moving = null;
+                Probes++;
+                // Flight must refuse before PrepareSave. No write is armed.
+                return true;
+            }
+            if (Writer && armed && Requests < Maximum && saveInfo != null && saveInfo.Type == Operation &&
+                (Quick || Automatic ? !saveInfo.IsActuallySaved : ReferenceEquals(permit, saveInfo) && saveInfo.Name == ManualName))
+            {
+                Verify();
+                permit = saveInfo;
+                armed = false;
                 Requests++;
                 return true;
             }
@@ -102,10 +158,11 @@ namespace KingmakerFlight.RuntimeHarness
         private static void PreparedSlot(SaveInfo save)
         {
             Verify();
-            if (!Writer || Requests != 1 || Prepared != 0 || save.Name != Name || save.Type != SaveInfo.SaveType.Manual ||
-                !Regex.IsMatch(Path.GetFileName(save.FolderName), @"\AManual_[0-9]+_" + Name + @"\.zks\z") ||
+            if (!Writer || permit == null || Requests != Prepared + 1 || Prepared >= Maximum || save.Name != permit.Name ||
+                save.Type != Operation || !Regex.IsMatch(Path.GetFileName(save.FolderName), Pattern) ||
                 Path.GetDirectoryName(Path.GetFullPath(save.FolderName)) != folder || File.Exists(save.FolderName))
                 throw new InvalidOperationException("Unexpected save destination.");
+            permit = null;
             Actual = save;
             Prepared++;
         }

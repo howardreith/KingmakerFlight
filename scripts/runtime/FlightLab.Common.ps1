@@ -1841,6 +1841,62 @@ $reachChecks = [ordered]@{
 . (Join-Path $PSScriptRoot 'FlightSaveTrials.ps1')
 
 $script:RequiredChecks = @{
+    's12-quick-write' = [ordered]@{
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: only the load counter changed' = 1
+        'save: bounded operations' = 1
+        'save: live snapshot' = 1
+        'save: settled archive' = 1
+        'save: native quicksave' = 1
+        'save: travel refused' = 1
+    }
+    's12-quick-read' = [ordered]@{
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: only the load counter changed' = 1
+        'save: bounded operations' = 1
+        'save: walk away' = 1
+        'save: light on' = 1
+        'save: light off' = 1
+        'save: resumed control' = 1
+        'save: controlled landing' = 1
+    }
+    's12-exit-write' = [ordered]@{
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: only the load counter changed' = 1
+        'save: bounded operations' = 1
+        'save: transition released' = 1
+        'save: settled archive' = 1
+        'save: native automatic' = 1
+    }
+    's12-exit-read' = [ordered]@{
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: only the load counter changed' = 1
+        'save: bounded operations' = 1
+        'save: walk away' = 1
+        'save: light on' = 1
+        'save: light off' = 1
+        'save: resumed control' = 1
+        'save: controlled landing' = 1
+    }
+    's12-slots' = [ordered]@{
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: only the load counter changed' = 1
+        'save: bounded operations' = 1
+        'save: live snapshot' = 1
+        'save: settled archive' = 1
+        'save: alternating slots' = 1
+        'save: overwrite' = 2
+    }
     's12-indoor-write' = [ordered]@{
         'save: roster and process' = 1
         'save: immutable input' = 1
@@ -1857,6 +1913,8 @@ $script:RequiredChecks = @{
         'save: only the load counter changed' = 1
         'save: bounded operations' = 1
         'save: walk away' = 1
+        'save: light on' = 1
+        'save: light off' = 1
         'save: resumed control' = 1
         'save: controlled landing' = 1
     }
@@ -1895,6 +1953,8 @@ $script:RequiredChecks = @{
         'save: only the load counter changed' = 1
         'save: bounded operations' = 1
         'save: walk away' = 1
+        'save: light on' = 1
+        'save: light off' = 1
         'save: resumed control' = 1
         'save: controlled landing' = 1
     }
@@ -1932,6 +1992,8 @@ $script:RequiredChecks = @{
         'save: only the load counter changed' = 1
         'save: bounded operations' = 1
         'save: walk away' = 1
+        'save: light on' = 1
+        'save: light off' = 1
         'save: resumed control' = 1
         'save: controlled landing' = 1
         'save: independent party' = 1

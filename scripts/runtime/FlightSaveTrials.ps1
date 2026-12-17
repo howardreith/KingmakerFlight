@@ -1,7 +1,10 @@
 # Fixed producer/consumer pairs. No input path, general save permission or selectable roster.
 $script:SeedHash = '4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7'
-$script:SaveWriters = @('s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write')
+$script:SaveWriters = @('s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write')
 $script:SaveReaders = @{
+    's12-quick-read' = 's12-quick-write'
+    's12-exit-read' = 's12-exit-write'
+    's12-slots' = 's12-indoor-write'
     's12-indoor-read' = 's12-indoor-write'
     's12-absent-write' = 's12-indoor-write'
     's12-return-read' = 's12-absent-write'
@@ -35,6 +38,9 @@ function Assert-SaveRoster($Mods, [string[]] $Requested) {
 function Assert-TrialArchive($Root, $Archive, $Scenario) {
     $file = [string]$Archive.file
     $pattern = if ($Scenario -ceq 's12-absent-write') { '\AManual_[0-9]+_FLIGHT_S12_RETURN\.zks\z' } else { '\AManual_[0-9]+_FLIGHT_S12\.zks\z' }
+    if ($Scenario -ceq 's12-quick-write') { $pattern = '\AQuick_[0-9]+\.zks\z' }
+    if ($Scenario -ceq 's12-exit-write') { $pattern = '\AAuto_[0-9]+\.zks\z' }
+    if ($Scenario -ceq 's12-slots') { $pattern = '\AManual_[0-9]+_FLIGHT_S12_PAIR\.zks\z' }
     if ($file -cnotmatch $pattern -or $Archive.sha256 -notmatch '\A[0-9a-f]{64}\z') { throw 'Unrecognized trial save.' }
     $path = Join-Path $Root $file
     Assert-WritableDestination $Root $path 'Save artifact'
@@ -47,7 +53,7 @@ function Assert-TrialArchive($Root, $Archive, $Scenario) {
         foreach ($name in @('header.json','player.json','party.json','statistic.json')) {
             if ($names -cnotcontains $name -or $zip.GetEntry($name).Length -lt 2) { throw "Absent member $name" }
         }
-        $air = $Scenario -cin @('s12-indoor-write','s12-open-write','s12-party-write')
+        $air = $Scenario -cin @('s12-quick-write','s12-exit-write','s12-indoor-write','s12-open-write','s12-party-write')
         if (($names -ccontains 'kmflight.resume') -ne $air) { throw 'Wrong optional record state.' }
         foreach ($entry in $zip.Entries) {
             if ($entry.FullName -cnotmatch '\A[a-zA-Z0-9._ -]+\z' -or $entry.FullName -in @('.', '..')) { throw 'Unexpected member path.' }
@@ -60,6 +66,9 @@ function Assert-ColdPosition($Before, $After) {
     foreach ($key in 'unit','area','surface','scene') {
         if (-not $Before.$key -or $Before.$key -cne $After.$key) { throw "Changed identity: $key" }
     }
+    $dx = [double]$Before.x - [double]$After.x
+    $dz = [double]$Before.z - [double]$After.z
+    if ($dx*$dx + $dz*$dz -gt 0.0025) { throw 'Changed horizontal position.' }
     foreach ($key in 'x','z','support') {
         if ($null -eq $Before.$key -or $null -eq $After.$key -or [Math]::Abs([double]$Before.$key - [double]$After.$key) -gt 0.05) { throw "Changed position: $key" }
     }
@@ -69,7 +78,12 @@ function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Write
     if (-not $Result -or $Result.runId -cne $Summary.runId -or $Result.scenario -cne $Summary.scenario -or
         $Result.trial.pid -ne $Summary.pid -or $Result.trial.harness -ne $Summary.harness_sha256 -or
         [string]$Result.trial.writer -cne $Writer) { throw 'Trial identity differs.' }
+    $requests = if ($Summary.scenario -ceq 's12-slots') { 3 } elseif ($Summary.scenario -cin $script:SaveWriters) { 1 } else { 0 }
+    if ($Result.trial.requests -ne $requests -or $Result.trial.prepared -ne $requests -or $Result.trial.denied -ne 0) {
+        throw 'Unexpected operation count.'
+    }
     $folder = Join-Path $Profile 'Saved Games'
+    if ($InputName -cne $(if ($Writer) { 'Manual_1_FLIGHT_TRANSFER.zks' } else { 'Manual_1_FLIGHT_FIXTURE.zks' })) { throw 'Unexpected input name.' }
     $initial = Join-Path $folder $InputName
     Assert-WritableDestination $Lab.Profiles $initial 'Save input'
     $hash = if ($Writer) { $Summary.transfer_sha256 } else { $script:SeedHash }
@@ -80,7 +94,7 @@ function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Write
         if ($Summary.scenario -eq 's12-party-read') { Assert-ColdPosition $Summary.other $Result.trial.companion }
     }
     $expected = @($InputName)
-    if ($Summary.scenario -cin $script:SaveWriters) {
+    if ($Summary.scenario -cin $script:SaveWriters -or $Summary.scenario -ceq 's12-slots') {
         Assert-TrialArchive $folder $Result.trial.archive $Summary.scenario
         $Summary.archive = $Result.trial.archive
         $expected += $Summary.archive.file

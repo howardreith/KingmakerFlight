@@ -3,6 +3,8 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using Kingmaker;
+using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Area;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.GameModes;
@@ -81,18 +83,23 @@ namespace KingmakerFlight.RuntimeHarness
             trial["first"] = initial;
             trial["companion"] = Snapshot(second, PairTrial && Cold ? 1.5f : 0);
             evidence.WriteJson("trial-first.json", trial);
-            SaveBoundary.Loaded(original);
+            SaveBoundary.CheckLoad(path, original);
             trial["countedHash"] = SaveBoundary.LoadedHash;
             RequireSave("first control", (bool)initial["ok"] && (bool)trial["companion"]["ok"] &&
                 (product == null || product.AimOrdersCommitted == 0 && !product.AimCapturing && product.OwnedCount == (first == 0 ? 0 : PairTrial ? 2 : 1)), initial);
             yield return Frames(10);
             trial["idle"] = Snapshot(flyer, first);
             RequireSave("stable before input", (bool)trial["idle"]["ok"] && Unchanged(initial, (JObject)trial["idle"]));
-            if (Cold) yield return LoadedPlay(first);
-            else yield return PrepareWriter();
-            if (SaveBoundary.Writer) yield return SaveOnce();
+            if (SaveBoundary.Slots) yield return CycleSlots(path);
+            else
+            {
+                if (Cold) yield return LoadedPlay(first);
+                else yield return PrepareWriter();
+                if (SaveBoundary.Writer) yield return SaveOnce();
+            }
+            trial["countedHash"] = SaveBoundary.LoadedHash;
             RequireSave("only the load counter changed", File.Exists(path) && Evidence.Sha256(path) == SaveBoundary.LoadedHash);
-            int permitted = SaveBoundary.Writer ? 1 : 0;
+            int permitted = SaveBoundary.Maximum;
             trial["requests"] = SaveBoundary.Requests;
             trial["prepared"] = SaveBoundary.Prepared;
             trial["denied"] = SaveBoundary.Denied;
@@ -149,62 +156,97 @@ namespace KingmakerFlight.RuntimeHarness
                 trial["secondTakeoff"] = product.TryTakeOff(second, 1.5f);
             }
             yield return WorldStart(flyer, OpenTrial ? openSpot.Value : AisleHome, "save");
+            var wings = flyer.Descriptor.ActivatableAbilities.Enumerable.Single(x => x.Blueprint.AssetGuid == DiagnoseWings[0][2]);
+            trial["barSetup"] = EnsureWingsSlot(flyer, wings);
+            yield return Frames(6);
             trial["takeoff"] = product.Command(flyer, "ascend");
             yield return Frames(8);
+            if (SaveBoundary.Quick) yield return TravelRefusal();
             if (!OpenTrial) trial["climb"] = product.TrySetAltitude(flyer, 2.5f);
             yield return Seconds(.6f);
         }
 
-        private IEnumerator SaveOnce()
+        private IEnumerator SaveOnce(float? slotHeight = null)
         {
-            float height = Removal || request.Scenario == "s12-ground-write" ? 0 : OpenTrial ? .5f : 2.5f;
+            float height = slotHeight ?? (Removal || request.Scenario == "s12-ground-write" ? 0 : OpenTrial ? .5f : 2.5f);
+            int ordinal = SaveBoundary.Requests;
+            string suffix = ordinal == 0 ? "" : "-" + ordinal;
+            trial.Remove("callbackFrame");
             yield return WaitFor("native save permission", 15, SaveAllowedNow);
             string dir = Game.Instance.SaveManager.SavePath;
             string[] existing = Directory.GetFiles(dir);
             JObject before = Snapshot(flyer, height);
             trial["before"] = before;
             trial["other"] = Snapshot(second, PairTrial ? 1.5f : 0);
-            evidence.WriteJson("trial-ready.json", trial);
+            evidence.WriteJson("trial-ready" + suffix + ".json", trial);
             RequireSave("legal before request", (bool)before["ok"] && (bool)trial["other"]["ok"], before);
-            evidence.Shot("save-before");
-            SaveInfo slot = Game.Instance.SaveManager.CreateNewSave(SaveBoundary.Name);
+            evidence.Shot("save-before" + suffix);
+            SaveInfo slot = SaveBoundary.Automatic || SaveBoundary.Quick ? null :
+                ordinal > 0 ? SaveBoundary.Actual : Game.Instance.SaveManager.CreateNewSave(SaveBoundary.ManualName);
             SaveBoundary.Arm(slot);
             trial["requestFrame"] = Time.frameCount;
-            evidence.WriteJson("trial-request.json", trial);
-            Game.Instance.SaveGame(slot, () => trial["callbackFrame"] = Time.frameCount);
+            evidence.WriteJson("trial-request" + suffix + ".json", trial);
+            int unloads = product?.AreaUnloadsHandled ?? 0;
+            if (SaveBoundary.Automatic)
+            {
+                // Only the game's transition may choose and request the auto slot.
+                var destination = ResourcesLibrary.TryGetBlueprint<BlueprintAreaEnterPoint>(OpenAreaCandidates[0][1]);
+                if (destination?.Area == null || Game.Instance.CurrentlyLoadedArea == destination.Area) throw new InvalidOperationException();
+                Game.Instance.LoadArea(destination, AutoSaveMode.BeforeExit);
+            }
+            else if (SaveBoundary.Quick) Game.Instance.MakeQuickSave();
+            else Game.Instance.SaveGame(slot, () => trial["callbackFrame"] = Time.frameCount);
             int frames = 0;
             float start = Time.realtimeSinceStartup;
             while (Time.realtimeSinceStartup - start < 70)
             {
                 yield return null;
                 frames++;
-                if (Math.Abs(flyer.FlyHeight - height) > .001 || (flyer.Position - flyer.View.transform.position).magnitude > .05f ||
+                if (SaveBoundary.Automatic && product.AreaUnloadsHandled > unloads)
+                {
+                    if (trial["unload"] == null) trial["unload"] = product.LastAreaUnload;
+                }
+                else if (Math.Abs(flyer.FlyHeight - height) > .001 || (flyer.Position - flyer.View.transform.position).magnitude > .05f ||
                     Math.Abs(flyer.Position.y - (float)before["y"]) > .05f)
                     trial["liveMismatch"] = Time.frameCount;
                 var actual = SaveBoundary.Actual;
-                if (actual != null && actual.OperationState == SaveInfo.StateType.None && File.Exists(actual.FolderName) &&
-                    trial["callbackFrame"] != null && !LoadingProcess.Instance.IsLoadingInProcess) break;
+                if (actual != null && SaveBoundary.Prepared == ordinal + 1 && actual.OperationState == SaveInfo.StateType.None && File.Exists(actual.FolderName) &&
+                    (slot == null || trial["callbackFrame"] != null) && !LoadingProcess.Instance.IsLoadingInProcess) break;
             }
             bool settled = false;
             yield return SaveFolderSettled(dir, existing, 12, b => settled = b);
-            var after = Snapshot(flyer, height);
+            var after = Snapshot(flyer, SaveBoundary.Automatic ? 0 : height);
             trial["after"] = after;
             trial["frames"] = frames;
             trial["settled"] = settled;
             var other = Snapshot(second, PairTrial ? 1.5f : 0);
             if (PairTrial) RequireSave("independent party", (bool)other["ok"] && Unchanged((JObject)trial["other"], other)
                 && Game.Instance.Player.Party.Any(a => a != flyer && a != second && a.FlyHeight == 0 && !product.OwnedAltitude(a).HasValue));
-            RequireSave("live snapshot", trial["liveMismatch"] == null && (bool)after["ok"] && Unchanged(before, after), after);
-            string[] files = Directory.GetFiles(dir).Except(existing).ToArray();
-            if (!settled || files.Length != 1 || files[0] != SaveBoundary.Actual?.FolderName || trial["callbackFrame"] == null ||
+            if (SaveBoundary.Automatic)
+            {
+                RequireSave("transition released", product.AreaUnloadsHandled == unloads + 1 && product.OwnedCount == 0 &&
+                    (string)after["area"] != (string)before["area"] && trial["liveMismatch"] == null && (bool)after["ok"], after);
+                RequireSave("native automatic", SaveBoundary.Actual?.Type == SaveInfo.SaveType.Auto);
+            }
+            else RequireSave("live snapshot", trial["liveMismatch"] == null && (bool)after["ok"] && Unchanged(before, after), after);
+            if (SaveBoundary.Quick) RequireSave("native quicksave", SaveBoundary.Actual?.Type == SaveInfo.SaveType.Quick);
+            string[] files = Directory.GetFiles(dir).Except(ordinal == 0 ? existing : new[] { Path.Combine(dir, request.Save) }).ToArray();
+            if (!settled || files.Length != 1 || files[0] != SaveBoundary.Actual?.FolderName || (slot != null && trial["callbackFrame"] == null) ||
                 SaveBoundary.Actual.OperationState != SaveInfo.StateType.None) throw new IOException("Indeterminate save. No retry.");
             string path = files[0];
             byte[] bytes = File.ReadAllBytes(path);
-            string error = ScenarioChecks.TrialArchiveProblem(bytes, json => (string)JObject.Parse(json)["Name"], SaveBoundary.Name);
+            string error = ScenarioChecks.TrialArchiveProblem(bytes, json => (string)JObject.Parse(json)["Name"], SaveBoundary.Actual.Name);
             trial["archive"] = new JObject { ["file"] = Path.GetFileName(path), ["sha256"] = Evidence.Sha256(path),
                 ["bytes"] = bytes.Length, ["problem"] = error, ["frame"] = Time.frameCount };
             RequireSave("settled archive", error == null, trial["archive"]);
-            evidence.Shot("save-after");
+            if (SaveBoundary.Slots)
+            {
+                SaveBoundary.RecordSlot();
+                var payload = ScenarioChecks.ReadTrial(bytes);
+                RequireSave(ordinal == 0 ? "create B" : "overwrite " + ordinal, payload.ContainsKey("kmflight.resume") == (height > 0));
+                ((JArray)trial["cycles"]).Add(new JObject { ["write"] = ordinal, ["height"] = height, ["file"] = trial["archive"].DeepClone() });
+            }
+            evidence.Shot("save-after" + suffix);
             yield return Frames(5);
         }
 
@@ -215,6 +257,7 @@ namespace KingmakerFlight.RuntimeHarness
             Focus(flyer);
             yield return Frames(10);
             evidence.Shot("cold-before");
+            if (first > 0) yield return WitnessIcon(true);
             if (first > 0)
             {
                 if (PairTrial)
@@ -233,6 +276,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Frames(6);
                 trial["landed"] = Snapshot(flyer, 0);
                 RequireSave("controlled landing", (bool)trial["landed"]["ok"]);
+                yield return WitnessIcon(false);
                 if (PairTrial)
                 {
                     var state = Snapshot(second, 1.5f);
@@ -248,6 +292,20 @@ namespace KingmakerFlight.RuntimeHarness
             RequireSave("walk away", (bool)trial["walk"]["ok"]);
             evidence.Shot("cold-walk");
             yield return Frames(6);
+        }
+
+        private IEnumerator WitnessIcon(bool lit)
+        {
+            // Observe the already saved native slot. No slot creation or
+            // ability activation at any time in a reader.
+            var toggle = flyer.Descriptor.ActivatableAbilities.Enumerable.Single(x => x.Blueprint.AssetGuid == DiagnoseWings[0][2]);
+            yield return Frames(12);
+            var icon = SlotState(WingsSlot(flyer, toggle));
+            icon["pose"] = product.HoverPoseStatus(flyer);
+            icon["selected"] = Game.Instance.UI.SelectionManager.SelectedUnits.Contains(flyer);
+            trial[lit ? "lit" : "unlit"] = icon;
+            RequireSave(lit ? "light on" : "light off", (bool)icon["found"] && (bool)icon["selected"] && (bool)icon["lit"] == lit
+                && (bool)icon["activeMarkShown"] == lit && (!lit || ((string)icon["pose"]).StartsWith("posed ", StringComparison.Ordinal)), icon);
         }
 
         private IEnumerator TravelAfterLoad(Vector3 target, float height, string label)

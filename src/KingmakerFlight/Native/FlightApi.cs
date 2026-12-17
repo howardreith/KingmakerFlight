@@ -1413,6 +1413,7 @@ namespace KingmakerFlight.Native
         {
             private void Update()
             {
+                FlightPersistence.CheckTimeout();
                 try { Tick(); }
                 catch (Exception) { /* Guarded logged it and released every owned unit. */ }
 

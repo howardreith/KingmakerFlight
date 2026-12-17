@@ -19,6 +19,7 @@ namespace KingmakerFlight.Native
             public Buff Buff;
         }
 
+        internal readonly float Started = UnityEngine.Time.realtimeSinceStartup;
         private readonly List<Binding> bindings = new List<Binding>();
         private readonly List<FlightSnapshot> rows;
         private readonly List<UnitEntityData> writes = new List<UnitEntityData>();
@@ -68,13 +69,13 @@ namespace KingmakerFlight.Native
             if (!FlightSourceRegistry.IsActive(unit, token) || body.NativeHeight != 0 || body.NativeWriterActive)
                 throw new InvalidOperationException("Inactive source or foreign carrier.");
             var current = FlightPersistence.Support(unit, r.Y, 0);
-            if (!r.Matches(current.Area, current.Part, current.Scene, current.Surface, current.X, current.Y, current.Z, current.Radius))
-                throw new InvalidOperationException("Support changed.");
-            lock (writes)
-                if (writes.Count(x => ReferenceEquals(unit, x)) != 1) throw new InvalidOperationException("Unexpected carrier writes.");
-            // Same placement guard, token validation, serial and event path as
-            // normal takeoff. No command, turn budget or Fly check is issued.
-            string refusal = FlightApi.Controller.TryTakeOff(body, r.Height, token);
+            current.Source = buff.Blueprint.AssetGuid;
+            current.EndTicks = buff.EndTime.Ticks;
+            current.Reference = binding.Id;
+            int stores;
+            lock (writes) stores = writes.Count(x => ReferenceEquals(unit, x));
+            if (!FlightPersistence.IsCurrent(this)) return;
+            string refusal = r.Resume(FlightApi.Controller, body, token, current, stores, FlightSourceRegistry.IsActive(unit, token));
             if (refusal != null) throw new InvalidOperationException(refusal);
             Main.Log("Flight resumed from verified ground at " + r.Height + " m.");
         }

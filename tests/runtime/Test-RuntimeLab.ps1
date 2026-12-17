@@ -2048,6 +2048,18 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         $id = '20261217T010000Z-s12-indoor-write'
         Assert-TransferPair 's12-indoor-read' $id $seed
         Assert-TransferPair 's12-absent-write' $id $seed
+        Assert-TransferPair 's12-slots' $id $seed
+        foreach ($type in 'exit','quick') {
+            Assert-TransferPair "s12-$type-read" ($id -replace 'indoor',$type) $seed
+            Assert-Throws { Assert-TransferPair "s12-$type-read" $id $seed } 'writer' 'wrong save path'
+            $bad = [pscustomobject]@{ file = 'Manual_2_FLIGHT_S12.zks'; sha256 = ('a' * 64) }
+            Assert-Throws { Assert-TrialArchive $root $bad "s12-$type-write" } 'unrecognized' 'manual mistaken for auto or quick'
+        }
+        $floor = [pscustomobject]@{ unit = 'a'; area = 'west'; scene = 'hall'; surface = 'tile'; support = 1.44; x = 1; z = 1 }
+        $other = $floor.PSObject.Copy()
+        $other.x = 1.04
+        $other.z = 1.04
+        Assert-Throws { Assert-ColdPosition $floor $other } 'position' 'combined drift exceeds tolerance'
         foreach ($bad in @('', $id.ToUpperInvariant(), "..\$id", "$id.zks", "$id\..", ($id -replace 'indoor','ground'))) {
             Assert-Throws { Assert-TransferPair 's12-indoor-read' $bad $seed } 'writer' 'different producer'
         }
