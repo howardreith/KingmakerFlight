@@ -353,7 +353,16 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(8);
             string change = product.TrySetAltitude(a, 2.5f);
             yield return Frames(6);
-            if (launch.Accepted && change == null && ReachedStep(a, 2.5f)) yield return ObserveTrip(a, q, p.y, 2.5f, flight);
+            var endpoint = DecisionAt(q, 2.5f, a.Corpulence, Mathf.Max(2f * a.Corpulence, 1.8f * a.View.GetSizeScale()));
+            if (launch.Accepted && change == null && ReachedStep(a, 2.5f))
+                yield return ObserveTrip(a, p, p.y, 2.5f, flight, stationary: true);
+            var disputed = new Trip();
+            if (flight.Passed) yield return ObserveTrip(a, q, p.y, 2.5f, disputed, refused: true);
+            disputed.Row["limit"] = endpoint["limit"];
+            bool stopped = disputed.Passed && (string)endpoint["limit"] == "Unverified"
+                && ((string)disputed.Row["feedback"] ?? "").Contains("unverified") && ReachedStep(a, 2.5f)
+                && !a.Commands.Raw.Any(c => c is UnitMoveTo && !c.IsFinished);
+            Check("room: atrium boundary", stopped, disputed.Row);
             var down = Outcome(a, "land");
             yield return Frames(8);
             flight.Row["profile"] = decision["profile"];
@@ -362,10 +371,10 @@ namespace KingmakerFlight.RuntimeHarness
             flight.Row["change"] = change;
             flight.Row["down"] = NativeProbe.V(a.Position);
             flight.Row["downView"] = NativeProbe.V(a.View.transform.position);
-            flight.Row["landingError"] = (a.Position - q).magnitude;
+            flight.Row["landingError"] = (a.Position - p).magnitude;
             flight.Row["landingCarrier"] = a.FlyHeight;
-            Check("room: atrium flight", (string)decision["profile"] == "Atrium carpet" && flight.Passed
-                && down.Accepted && LandedState(a) && (a.Position - q).magnitude < 0.05f, flight.Row);
+            Check("room: atrium hover", (string)decision["profile"] == "Atrium carpet" && flight.Passed
+                && down.Accepted && LandedState(a) && (a.Position - p).magnitude < 0.05f, flight.Row);
         }
 
         private IEnumerator Galleries(UnitEntityData a, UnitEntityData b)

@@ -2470,7 +2470,8 @@ $script:RequiredChecks = @{
         'access: hall travel' = 1
         'access: landing' = 1
         'door: closed boundary' = 1
-        'room: atrium flight' = 1
+        'room: atrium hover' = 1
+        'room: atrium boundary' = 1
     }
     'r01-other-rooms' = [ordered]@{
         'product loaded and enabled' = 1
