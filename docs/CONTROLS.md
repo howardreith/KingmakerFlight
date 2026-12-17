@@ -378,10 +378,12 @@ To cross a low opening, order a descent where you are, then order level travel. 
   Unverified indoor space has a provisional 3 m limit to the **top of the body**. Try a low hover.
   A missing floor or blocked descent can prevent voluntary landing. Return to a verified clear patch
   and try again. These checks do not establish safe passage throughout the campaign.
-- **Land before saving in a valued campaign.** The [Sprint 12 experiment](evidence/s12/QUALIFICATION.md)
+- **Land before saving in a valued campaign.** The [Sprint 12 experiment](evidence/s12/CANDIDATE-2.md)
   covers disposable exploration saves with an active Red Draconic Wings source on verified ground.
   Stop on a clear patch. Keep a separate good grounded save. If Flight declines a save, finish moving,
-  land everyone and try a new slot. Do not rely on an automatic save to replace your backup.
+  land everyone and try a new slot. Wait for landing to finish even after disabling Flight.
+  An area change can still finish when Flight declines its autosave. If that happens, stop and
+  save on clear ground once the next area is ready. Keep your earlier backup.
 - In the tested room, a stable flyer stays aloft during a save and resumes at the same height after a
   restart. Both experimental options can stay off. Check the lit Wings slot and height before moving.
   PageDown lowers by one metre. Click Wings to land. An actual area change still ends flight.

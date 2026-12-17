@@ -439,7 +439,7 @@ Only the existing native gate with the verified DESKTOP fast-start master can qu
 | Scenario | Initial archive | Requested operations in one fresh profile |
 |---|---|---|
 | `s12-indoor-write` | fast-start copy | Save at 2.5 m on the throne-room strip |
-| `s12-indoor-read` | indoor writer | Load, descend, cross, land and walk |
+| `s12-indoor-read` | indoor writer | Load, verify accepted descent and settled height, measure the chandelier crossing, land and walk |
 | `s12-absent-write` | same indoor writer | Load without Flight, walk and save a different slot |
 | `s12-return-read` | absent writer | Load with Flight and walk grounded |
 | `s12-ground-write` and `s12-ground-read` | seed then ground writer | Grounded control |
@@ -447,7 +447,7 @@ Only the existing native gate with the verified DESKTOP fast-start master can qu
 | `s12-party-write` and `s12-party-read` | seed then party writer | Two separate source instances and a grounded party member |
 | `s12-quick-write` and `s12-quick-read` | seed then quick writer | Moving manual request must be refused before a slot can be prepared. Then use the native quicksave command from rest |
 | `s12-exit-write` and `s12-exit-read` | seed then exit writer | Native before-exit autosave from a real area transition. Reload at the point of departure |
-| `s12-slots` | indoor writer | A, grounded B, A, airborne overwrite of B, grounded overwrite of B and A again. Only B is a write target |
+| `s12-slots` | indoor writer | A, grounded B, A, airborne overwrite of B, grounded overwrite of B and A again. Only B is a write target. Two additional transitions test refusals while moving and while disabled with a blocked placement |
 | `s12-practice` | indoor writer | Five-minute read-only practice. No save request or slot preparation is permitted |
 
 Use `-Scenario` and `-Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks` on every call to `scripts/runtime/Invoke-NativeGate.ps1`. Use `-WithMods CallOfTheWild` throughout a modded chain. Consumers also require `-WriterRunId` with the exact successful producer identity. A path, an ordinary scenario, a different role, an older commit, a changed stack, altered evidence or an unverified writer archive cannot supply input.
@@ -456,6 +456,6 @@ The launcher validates the writer's final released verdict, replays its checks a
 
 The ordinary product and harness must match the build receipt. The single removal scenario stages the harness with its dedicated manifest, verifies physical absence of Flight, checks loaded assemblies and requires the exact remaining roster. Both processes keep the requested third-party assembly and settings when selected. The run-owned profile, Steam blocks, owner inventory, neutral reservation, journal, lock, clean restoration and release requirements apply throughout. Every trial enforces its slot type, count and names. A matching archive alone earns no cold-load credit.
 
-For every writer except the slot stress test, require one matched request, one slot preparation, one new archive and the loaded input. The slot test creates B once and replaces B twice. Its last archive is never a transfer source. Readers leave only their input. The normal game may update its load count. Before cold transfer, recheck the writer's request, result, summary, successful release, physical paths, stack and input/output digests. Keep raw archives and detailed evidence private.
+For every writer except the slot stress test, require one matched request, one slot preparation, one new archive and the loaded input. The slot test creates B once and replaces B twice. At the second B state it observes two native automatic requests. Neither is armed for a write. An independent guard rejects unarmed slot preparation. Each prior file must retain its hash until it is reloaded, and each load may only increment the normal counter. The product must refuse, the transition must complete and B must resume controlled flight before the next probe or replacement. Its last archive is never a transfer source. Readers leave only their input. The normal game may update its load count. Before cold transfer, recheck the writer's request, result, summary, successful release, physical paths, stack and input/output digests. Keep raw archives and detailed evidence private.
 
-The guard tests include a mismatched producer, bad roster, unsupported slot name, substituted bytes, truncated archive, extra counter change and drift exceeding 5 cm in aggregate. The existing combat interruption scenario checks the game's save prohibition without issuing a request. See [lifecycle](SAVE-LIFECYCLE.md), [evidence](evidence/s12/QUALIFICATION.md) and [practice](evidence/s12/PLAYTEST.md).
+The guard tests include a mismatched producer, bad roster, unsupported slot name, substituted bytes, truncated archive, extra counter change and drift exceeding 5 cm in aggregate. The existing combat interruption scenario checks the game's save prohibition without issuing a request. See [lifecycle](SAVE-LIFECYCLE.md), [candidate 2 evidence](evidence/s12/CANDIDATE-2.md) and [practice](evidence/s12/PLAYTEST.md).

@@ -1,12 +1,12 @@
 # Try the cold reload in ten minutes
 
-Use the clean DESKTOP Sprint 12 worktree and the writer run ID in the private handoff. Keep the ZIP closed. The gate uses the disposable copy, checks the master and target roster, takes the shared reservation and restores the copy. Allow startup and shutdown time outside the five-minute practice window.
+Use the clean DESKTOP Sprint 12 worktree and a **candidate 2** writer run ID from the private handoff. Start with Flight alone. For a separate modded session, change to the matching modded writer ID and add `-WithMods CallOfTheWild` to the command. Never mix stacks or revisions. Keep the ZIP closed. The gate uses the disposable copy, checks the master and target roster, takes the shared reservation and restores the copy. Allow startup and shutdown time outside the five-minute practice window.
 
 ## Before the restart
 
 Close other Kingmaker instances. Check the handoff's images. The first shows a real 2.5 m hover and a lit Red Draconic Wings slot on the southern carpet. The archive belongs to a completed run whose game process has exited. The source archive stays private and unchanged.
 
-From the exact worktree in PowerShell, set `$writer` to the **Flight-only indoor writer run ID** in the handoff. Do not pass a file or a profile. Run
+From the exact worktree in PowerShell, set `$writer` to the **matching indoor writer run ID** in the handoff. Do not pass a file or a profile. Run
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\runtime\Invoke-NativeGate.ps1 -Scenario s12-practice -Fixture FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks -WriterRunId $writer
