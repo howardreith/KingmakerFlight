@@ -64,7 +64,7 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         private IEnumerator ObserveTrip(UnitEntityData a, Vector3 end, float floor, float height, Trip result,
-            bool stationary = false, bool refused = false)
+            bool stationary = false, bool refused = false, JArray samples = null)
         {
             Vector3 start = a.Position;
             float range = (end - start).To2D().magnitude;
@@ -106,6 +106,19 @@ namespace KingmakerFlight.RuntimeHarness
                         1f, NativeProbe.GroundMask))
                     {
                         float lift = Mathf.Max(0f, 0.25f - rim.distance);
+                        if (samples != null)
+                        {
+                            var map = LocalMapArea.GetClosest(hit.point);
+                            samples.Add(new JObject
+                            {
+                                ["frame"] = Time.frameCount, ["entity"] = NativeProbe.V(p),
+                                ["view"] = NativeProbe.V(unit.transform.position), ["floor"] = floor,
+                                ["sphere"] = floor + lift, ["lift"] = lift, ["top"] = p.y + body,
+                                ["mechanical"] = a.FlyHeight, ["requested"] = height, ["support"] = hit.collider.name,
+                                ["scene"] = hit.collider.gameObject.scene.name, ["part"] = map?.AreaPart?.AssetGuid,
+                                ["rayError"] = p.y - floor - height, ["contactError"] = p.y - floor - lift - height
+                            });
+                        }
                         highestLift = Mathf.Max(highestLift, lift);
                         contactPeak = Mathf.Max(contactPeak, Mathf.Abs(p.y - floor - lift - height));
                     }
@@ -363,6 +376,13 @@ namespace KingmakerFlight.RuntimeHarness
             float least = float.PositiveInfinity;
             int nx = Mathf.CeilToInt((east - west) / 0.25f);
             int nz = Mathf.CeilToInt((north - south) / 0.25f);
+            const string palace = "bf9dbc2998849ee40bbdba9cb40a7d4c";
+            const string plan = "IrovettiPalace_Mechanics", floorScene = "IrovettiPalace_Static";
+            // Independent expected extents. Changing a collection loop cannot
+            // silently shrink a region while leaving its permission intact.
+            var admission = name == "carpet"
+                ? new RoomAdmission(palace, palace, plan, floorScene, -46f, -20f, -4.25f, -1.5f, 1.41f, 1.47f, 7.31f, 104, 11, true)
+                : new RoomAdmission(palace, palace, plan, floorScene, -62.5f, -59.25f, -7.5f, -6f, 1.41f, 1.48f, 9.43f, 13, 6, true);
             try
             {
                 var copies = DormantGeometry(new JObject()).Where(d => LightingCandidate(d) && d.Shape != null)
@@ -389,9 +409,17 @@ namespace KingmakerFlight.RuntimeHarness
                         NativeProbe.GroundMask) && Mathf.Abs(test.point.y - low.point.y) <= 0.01f;
                     bool contact = Physics.SphereCast(low.point + Vector3.up * 0.65f, 0.4f, Vector3.down, out RaycastHit rim,
                         1f, NativeProbe.GroundMask);
+                    admission.Add(new RoomAdmission.Sample
+                    {
+                        Area = Game.Instance.CurrentlyLoadedArea.AssetGuid, Part = map?.AreaPart?.AssetGuid,
+                        Map = map?.gameObject.scene.name, Surface = low.collider.gameObject.scene.name,
+                        X = p.x, Z = p.z, Floor = low.point.y, Up = low.normal.y, Overhead = surface,
+                        Snap = (Node(p) - low.point).To2D().magnitude, Placement = clear,
+                        Lift = contact ? (float?)(0.25f - rim.distance) : null
+                    });
                     rows.Add(new JArray(p.x, low.point.y, p.z, surface, clear, contact ? (float?)(0.25f - rim.distance) : null,
                         map?.AreaPart?.AssetGuid, map?.gameObject.scene.name, low.collider.gameObject.scene.name,
-                        (Node(p) - low.point).To2D().magnitude, phase));
+                        (Node(p) - low.point).To2D().magnitude, phase, low.normal.y));
                 }
             }
             finally
@@ -403,6 +431,9 @@ namespace KingmakerFlight.RuntimeHarness
             var report = new JObject { ["name"] = name, ["area"] = Game.Instance.CurrentlyLoadedArea.AssetGuid,
                 ["rows"] = rows, ["missing"] = missing, ["lowest"] = least };
             evidence.WriteJson("audit-" + name + ".json", report);
+            Check("grant: " + name, root == null && missing == 0 && admission.Refusal == null,
+                new JObject { ["expected"] = admission.Expected, ["received"] = rows.Count, ["missing"] = missing,
+                    ["rejection"] = admission.Refusal });
             Check("room: sampled " + name, root == null && rows.Count > 20 && missing == 0, new JObject
             {
                 ["region"] = name, ["rows"] = rows.Count, ["missing"] = missing, ["lowest"] = least,
