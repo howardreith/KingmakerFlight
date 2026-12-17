@@ -130,6 +130,7 @@ namespace KingmakerFlight.RuntimeHarness
 
             if (guarded)
             {
+                if (id == "TR2") yield return GroundReference(a, target.Value, Vector3.Lerp(start, target.Value, 0.5f));
                 yield return RefuseHigh(a, id, start, target.Value, high);
             }
             else
@@ -159,6 +160,39 @@ namespace KingmakerFlight.RuntimeHarness
             yield return FloorLeg(a, id + "-low", start, lowEnd, 0.5f, walkAway: true);
             if (guarded && id == "TR2" && !product.OwnedAltitude(a).HasValue)
                 yield return FloorLeg(a, id + "-ordinary", start, lowEnd, 0.5f, walkAway: true, nativeWalk: true);
+        }
+
+        // Identical walk before takeoff in this area. Compare the command's
+        // termination with the post-landing walks without moving the target.
+        private IEnumerator GroundReference(UnitEntityData a, Vector3 from, Vector3 raw)
+        {
+            a.Commands.InterruptAll();
+            a.Position = from;
+            Select(a);
+            Game.Instance.IsPaused = false;
+            yield return Seconds(0.6f);
+            Vector3 target = Node(raw);
+            a.Orientation = Quaternion.LookRotation(target - from).eulerAngles.y;
+            Vector3 before = a.Position;
+            var move = new UnitMoveTo(target, 0f);
+            var samples = new JArray();
+            bool grounded = true;
+            float until = Time.realtimeSinceStartup + 2f;
+            a.Commands.Run(move);
+            while (Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+                grounded &= !product.OwnedAltitude(a).HasValue && Near(a.FlyHeight, 0f);
+                var agent = a.View.AgentASP;
+                samples.Add(new JArray(Time.frameCount, a.Position.x, a.Position.z, a.View.transform.position.x,
+                    agent.IsReallyMoving, agent.NearTheEnd, move.IsFinished, Time.unscaledDeltaTime));
+            }
+
+            float miss = (a.Position - target).To2D().magnitude;
+            Check("floor: TR2-ground", grounded && (before - from).To2D().magnitude < 0.05f && (target - raw).To2D().magnitude < 0.05f
+                && move.IsFinished && miss <= 0.05f && (a.View.transform.position - target).To2D().magnitude <= 0.05f,
+                new JObject { ["start"] = NativeProbe.V(before), ["target"] = NativeProbe.V(target), ["miss"] = miss,
+                    ["grounded"] = grounded, ["finished"] = move.IsFinished, ["samples"] = samples, ["end"] = NativeProbe.V(a.Position) });
         }
 
         private IEnumerator ReplacementOnUnload(UnitEntityData a, Vector3 start, Vector3 end)
