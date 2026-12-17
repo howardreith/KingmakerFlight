@@ -2528,6 +2528,16 @@ $script:RequiredChecks = @{
         'passage: back height' = 1
         'passage: back rise' = 1
     }
+    'r01-world-practice' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'flight source:' = 2
+        'practice: Gallery ready' = 1
+        'practice: Gallery clear' = 1
+        'practice: Watchtower ready' = 1
+        'practice: Watchtower clear' = 1
+    }
     'r01-floor-guard' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1

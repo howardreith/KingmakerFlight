@@ -160,6 +160,7 @@ namespace KingmakerFlight.RuntimeHarness
                 else if (request.Scenario == "r01-gallery-input") yield return PlayHall(flyer, ally);
                 else if (request.Scenario == "r01-crossing") yield return Crossing(flyer, ally, false);
                 else if (request.Scenario == "r01-watchtower") yield return Crossing(flyer, ally, true);
+                else if (request.Scenario == "r01-world-practice") yield return Practice(flyer, ally);
                 else if (request.Scenario == "r01-mesh-points") yield return MeshPoints();
                 else yield return CeilingResearch(flyer);
                 yield break;
