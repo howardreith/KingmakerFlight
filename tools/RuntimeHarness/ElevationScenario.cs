@@ -157,6 +157,9 @@ namespace KingmakerFlight.RuntimeHarness
                 else if (request.Scenario == "r01-arch-audit") yield return StoneAudit(flyer, ally);
                 else if (request.Scenario == "r01-galleries") yield return Galleries(flyer, ally);
                 else if (request.Scenario == "r01-other-rooms") yield return OtherRooms(flyer, ally);
+                else if (request.Scenario == "r01-gallery-input") yield return PlayHall(flyer, ally);
+                else if (request.Scenario == "r01-crossing") yield return Crossing(flyer, ally, false);
+                else if (request.Scenario == "r01-watchtower") yield return Crossing(flyer, ally, true);
                 else if (request.Scenario == "r01-mesh-points") yield return MeshPoints();
                 else yield return CeilingResearch(flyer);
                 yield break;
