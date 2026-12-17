@@ -1852,6 +1852,7 @@ $script:RequiredChecks = @{
         'save: bounded operations' = 1
     }
     's12-quick-write' = [ordered]@{
+        'save: sourced takeoff' = 1
         'save: roster and process' = 1
         'save: immutable input' = 1
         'save: first control' = 1
@@ -1875,6 +1876,7 @@ $script:RequiredChecks = @{
         'save: controlled landing' = 1
     }
     's12-exit-write' = [ordered]@{
+        'save: sourced takeoff' = 1
         'save: roster and process' = 1
         'save: immutable input' = 1
         'save: first control' = 1
@@ -1908,6 +1910,7 @@ $script:RequiredChecks = @{
         'save: overwrite' = 2
     }
     's12-indoor-write' = [ordered]@{
+        'save: sourced takeoff' = 1
         'save: roster and process' = 1
         'save: immutable input' = 1
         'save: first control' = 1
@@ -1948,6 +1951,7 @@ $script:RequiredChecks = @{
         'save: walk away' = 1
     }
     's12-open-write' = [ordered]@{
+        'save: sourced takeoff' = 1
         'save: roster and process' = 1
         'save: immutable input' = 1
         'save: first control' = 1
@@ -1987,6 +1991,7 @@ $script:RequiredChecks = @{
         'save: walk away' = 1
     }
     's12-party-write' = [ordered]@{
+        'save: sourced takeoff' = 1
         'save: grounded companion' = 1
         'save: recruited control' = 1
         'save: roster and process' = 1

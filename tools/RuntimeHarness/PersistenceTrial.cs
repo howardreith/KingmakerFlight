@@ -191,7 +191,8 @@ namespace KingmakerFlight.RuntimeHarness
             var wings = flyer.Descriptor.ActivatableAbilities.Enumerable.Single(x => x.Blueprint.AssetGuid == DiagnoseWings[0][2]);
             trial["barSetup"] = EnsureWingsSlot(flyer, wings);
             yield return Frames(6);
-            trial["takeoff"] = product.Command(flyer, "ascend");
+            var launch = Outcome(flyer, "ascend", trial, "takeoff");
+            RequireSave("sourced takeoff", launch != null && launch.Accepted && launch.SpentSeconds == 0 && product.SourcedFlightOf(flyer) != null, trial["takeoff"]);
             yield return Frames(8);
             if (SaveBoundary.Quick) yield return TravelRefusal();
             if (!OpenTrial) trial["climb"] = product.TrySetAltitude(flyer, 2.5f);
@@ -317,21 +318,22 @@ namespace KingmakerFlight.RuntimeHarness
                 if (PairTrial) goal += new Vector3(.4f, 0, -.4f);
                 yield return TravelAfterLoad(goal, moveHeight, "airMove");
                 RequireSave("resumed control", (bool)trial["airMove"]["ok"]);
-                trial["land"] = product.Command(flyer, "land");
+                var landing = Outcome(flyer, "land", trial, "land");
                 yield return Frames(6);
                 trial["landed"] = Snapshot(flyer, 0);
-                RequireSave("controlled landing", (bool)trial["landed"]["ok"]);
+                RequireSave("controlled landing", landing != null && landing.Accepted && landing.SpentSeconds == 0 && (bool)trial["landed"]["ok"], trial["land"]);
                 yield return WitnessIcon(false);
                 if (PairTrial)
                 {
                     var state = Snapshot(second, 1.5f);
                     Select(second);
-                    string refusal = product.Command(second, "land");
+                    var otherLanding = Outcome(second, "land", trial, "otherLanding");
                     yield return Frames(8);
                     trial["alone"] = state;
                     trial["otherLanded"] = Snapshot(second, 0);
                     RequireSave("independent party", (bool)state["ok"] && Unchanged((JObject)trial["companion"], state)
-                        && refusal == null && (bool)trial["otherLanded"]["ok"] && product.OwnedCount == 0, state);
+                        && otherLanding != null && otherLanding.Accepted && otherLanding.SpentSeconds == 0 &&
+                        (bool)trial["otherLanded"]["ok"] && product.OwnedCount == 0, state);
                 }
             }
             Vector3 to = Removal || request.Scenario == "s12-ground-read" ? AisleWalk : request.Scenario == "s12-return-read" ? AisleHome :
