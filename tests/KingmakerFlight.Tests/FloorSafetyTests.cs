@@ -8,20 +8,28 @@ namespace KingmakerFlight.Tests
         {
             public string Id => "flyer";
             public bool Exists => true;
-            public bool CanPlace { get; set; } = true;
+            public bool InScene = true, Unreadable, DetachOnRestore;
+            public bool CanPlace => Exists && InScene && View != null &&
+                (!anchor.Bound || anchor.At(View, Area).HasValue || NativeHeight == 0f);
             public object View = new object(), Area = new object();
             public float Feet, Floor;
             public int Places;
             public bool HasFloor = true;
             private readonly FloorReference anchor = new FloorReference();
             public bool NativeWriterActive { get; set; }
-            public float NativeHeight { get; private set; }
+            private float height;
+            public float NativeHeight => Unreadable ? throw new System.InvalidOperationException() : height;
             public int Writes { get; private set; }
             public string LandingRisk;
             public string CheckLanding() => LandingRisk;
             public string Risk { get; set; }
             public string CheckHeight(float target) => Risk;
-            public void WriteCarrier(float metres) { NativeHeight = metres; Writes++; }
+            public void WriteCarrier(float metres)
+            {
+                height = metres;
+                Writes++;
+                if (metres == 0f && DetachOnRestore) InScene = false;
+            }
             public void Place()
             {
                 float? prior = anchor.At(View, Area);
@@ -43,13 +51,13 @@ namespace KingmakerFlight.Tests
                 int released = 0;
                 flight.Changed += e => { if (e.Kind == "released") released++; };
                 Assert.True(flight.TryTakeOff(body, 0.5f) == null, "takeoff");
-                body.CanPlace = false;
+                body.InScene = false;
                 Assert.True(flight.ReleaseAll(ReleaseReason.Disabled) == 1 && body.NativeHeight == 0f, "await view");
                 for (int i = 0; i < 120; i++) flight.Tick();
                 Assert.True(flight.OwnedCount == 1 && released == 0, "never time out");
                 if (mode == "scene") body.Area = new object();
                 else body.View = new object();
-                body.CanPlace = true;
+                body.InScene = true;
                 body.Feet = mode == "same" ? 0f : 2f;
                 body.Floor = mode == "higher" || mode == "scene" ? 2f : 0f;
                 if (mode == "foreign") body.WriteCarrier(1.75f);
@@ -67,6 +75,77 @@ namespace KingmakerFlight.Tests
             }
         }
 
+        private static void Takeover(string mode, bool paid = false)
+        {
+            var flight = new FlightController(new AltitudeLimits(0.5f, 9f));
+            var body = new Body();
+            var budget = new FakeBudget { ActingId = body.Id, Speed = 2f, Remaining = 6f };
+            int released = 0;
+            flight.Changed += e => { if (e.Kind == "released") released++; };
+            Assert.Null(flight.TryTakeOff(body, 0.5f), mode);
+            if (paid)
+            {
+                var turn = new ControlContext { PartyControllable = true, InCombat = true, TurnBased = true, Budget = budget };
+                body.DetachOnRestore = true;
+                new FlightControls(flight, 0.5f, 1f).Execute(body, FlightCommand.Land, turn);
+            }
+            else
+            {
+                body.InScene = false;
+                flight.ReleaseAll(ReleaseReason.Disabled);
+            }
+            Assert.True(body.NativeHeight == 0f && body.Writes == 2 && body.Places == 1 &&
+                released == 0 && flight.PendingReleaseCount == 1, "restored, waiting for placement");
+
+            if (mode != "absent") body.InScene = true;
+            if (mode != "same") body.View = new object();
+            body.Feet = body.Floor = 2f;
+            float external = mode == "zero" ? 0f : 1.75f;
+            if (mode != "value") flight.ObserveCarrierWrite(body.Id, external);
+            body.WriteCarrier(external);
+            if (external != 0 && mode != "same") Assert.True(!body.CanPlace, "replacement is ineligible");
+            flight.Tick();
+            int pendingAfterOne = flight.PendingReleaseCount;
+            for (int i = 0; i < 120; i++) flight.Tick();
+            int outstanding = flight.ReleaseAll(ReleaseReason.Unloaded);
+            Assert.True(pendingAfterOne == 0 && outstanding == 0 && flight.OwnedCount == 0 && released == 1,
+                mode + " first pending=" + pendingAfterOne + " unload=" + outstanding + " released=" + released);
+            Assert.True(body.NativeHeight == external && body.Writes == 3 && body.Places == 1 && body.Feet == 2f,
+                "foreign placement and carrier must be untouched");
+            Assert.True(budget.Spent.Count == (paid ? 1 : 0) && budget.Remaining == (paid ? 5.75f : 6f),
+                "only a completed voluntary descent can cost movement, once");
+        }
+
+        public static void ObservedTakeoverReleasesAnIneligibleReplacement() => Takeover("observed");
+        public static void ChangedCarrierAloneReleasesAnIneligibleReplacement() => Takeover("value");
+        public static void ASettledLandingCannotChargeAgainOnTakeover() => Takeover("paid", true);
+        public static void ForeignOwnershipSurvivesViewAndValueChanges()
+        {
+            Takeover("absent");
+            Takeover("same");
+            Takeover("zero");
+        }
+
+        public static void AnUnknownRestorationNeverTimesOut()
+        {
+            var body = new Body();
+            var flight = new FlightController(new AltitudeLimits(0.5f, 9f));
+            Assert.Null(flight.TryTakeOff(body, 0.5f), "takeoff");
+            body.InScene = false;
+            flight.ReleaseAll(ReleaseReason.Disabled);
+            body.Unreadable = true;
+            for (int i = 0; i < 121; i++) flight.Tick();
+            Assert.True(flight.ReleaseAll(ReleaseReason.Unloaded) == 1 && body.Writes == 2 && body.Places == 1,
+                "unknown in absent scene");
+            body.View = new object();
+            body.InScene = true;
+            body.Feet = body.Floor = 2f;
+            flight.Tick();
+            Assert.True(flight.OwnedCount == 1 && body.Writes == 2 && body.Places == 1, "still unreadable");
+            body.Unreadable = false;
+            flight.Tick();
+            Assert.True(flight.OwnedCount == 0 && body.Writes == 2 && body.Places == 2 && body.Feet == 2f, "safe retry");
+        }
         public static void ForecastUsesTheApprovedPieceEvenOnShortNativeLegs()
         {
             var points = new[] { new RoutePoint(0, 0, 0), new RoutePoint(2, 0, 0), new RoutePoint(2, 0, 6) };
