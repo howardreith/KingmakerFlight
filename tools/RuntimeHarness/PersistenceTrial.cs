@@ -89,7 +89,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 var grounded = party.Single(u => u != flyer && u != second && u.View != null);
                 trial["third"] = Snapshot(grounded, 0);
-                RequireSave("cold grounded companion", (bool)trial["third"]["ok"] && trial["third"]["active"].Type == JTokenType.Null);
+                RequireSave("cold grounded companion", (bool)trial["third"]["ok"] && product.ActiveFlightSource(grounded) == null, trial["third"]);
             }
             evidence.WriteJson("trial-first.json", trial);
             SaveBoundary.CheckLoad(path, original);
@@ -214,7 +214,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 var control = Game.Instance.Player.Party.Single(u => u != flyer && u != second);
                 trial["third"] = Snapshot(control, 0);
-                RequireSave("grounded companion", (bool)trial["third"]["ok"] && trial["third"]["active"].Type == JTokenType.Null, trial["third"]);
+                RequireSave("grounded companion", (bool)trial["third"]["ok"] && product.ActiveFlightSource(control) == null, trial["third"]);
             }
             evidence.WriteJson("trial-ready" + suffix + ".json", trial);
             RequireSave("legal before request", (bool)before["ok"] && (bool)trial["other"]["ok"], before);
