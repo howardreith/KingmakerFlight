@@ -74,6 +74,26 @@ namespace KingmakerFlight.Tests
             Assert.True(!map.Check(north, At(-48.5f, 0f, 2.5f, 0.2f), 0.5f).Allowed, "live lift matters");
         }
 
+        public static void ReviewedStepsAndOutdoorPlatformsStillRestrictAnOtherwiseLegalHeight()
+        {
+            var rooms = RoomBook.Reviewed;
+            const string tavern = "5c3935c8ab777f04f83f272425b750f9";
+            var key = new AirspaceKey(tavern, tavern, "CapitalTavern_Indoor_Static", "CapitalTavern_Indoor_Static");
+            var baseStep = new AirColumn(key, false, -0.8f, 4.45f, 0.01f, 2.31f);
+            var raised = new AirColumn(key, false, -0.2f, 2.65f, 0.91f, 3.21f);
+            var high = rooms.Check(baseStep, raised, 0.5f);
+            Assert.True(rooms.Check(baseStep, baseStep, 0.5f).Allowed && !high.Allowed
+                && FloorSafety.Explain(high).Contains("stairs"), "absolute roof");
+            const string fort = "083fa331576e43047b3159d32c3474e5";
+            var outer = new AirspaceKey(fort, fort, "StagLordFort_Static", "StagLordFort_Static");
+            AirColumn Spot(float x, float z, float h) => new AirColumn(outer, true, x, z, 0f, h + 1.8f);
+            AirColumn north = Spot(15f, 0.5f, 2.5f), south = Spot(16.5f, -5.25f, 2.5f);
+            Assert.True(rooms.Check(north, north, 0.5f).Allowed && rooms.Check(south, south, 0.5f).Allowed
+                && FloorSafety.Explain(rooms.Check(north, south, 0.5f)).Contains("watchtower")
+                && rooms.Check(Spot(15f, 0.5f, 0.5f), Spot(16.5f, -5.25f, 0.5f), 0.5f).Allowed, "under the platform");
+            Assert.True(!rooms.Check(north, Spot(14.2f, -2f, 2.5f), 0.5f).Allowed, "shoulder crosses edge");
+        }
+
         public static void ARegionNeedsAReviewedCoherentRecordAndSupportedScene()
         {
             var at = Sample(0);
