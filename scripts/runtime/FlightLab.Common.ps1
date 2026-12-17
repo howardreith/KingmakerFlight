@@ -1921,6 +1921,23 @@ $script:RequiredChecks = @{
         'save: alternating slots' = 1
         'save: overwrite' = 2
     }
+    's12-late-write' = [ordered]@{
+        'save: sourced takeoff' = 1
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: only the load counter changed' = 1
+        'save: bounded operations' = 1
+        'save: twoLate ready' = 1
+        'save: twoLate refused' = 1
+        'save: late companion lands' = 1
+        'save: lateFirst ready' = 1
+        'save: lateFirst refused' = 1
+        'save: immediate takeoff' = 1
+        'save: live snapshot' = 1
+        'save: independent party' = 1
+        'save: settled archive' = 1
+    }
     's12-indoor-write' = [ordered]@{
         'save: sourced takeoff' = 1
         'save: roster and process' = 1

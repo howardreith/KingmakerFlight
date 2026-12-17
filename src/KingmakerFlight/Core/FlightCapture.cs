@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 
@@ -12,6 +13,43 @@ namespace KingmakerFlight.Core
         private long revision;
         internal long Read() => Interlocked.Read(ref revision);
         internal void Invalidate() => Interlocked.Increment(ref revision);
+    }
+
+    // One save operation's custody from the header capture to the seal. A
+    // takeoff on any controller, even the first or one that lands again
+    // before the copy, irreversibly invalidates every operation begun before
+    // it. The roster at the seal can match the header and still hide one.
+    public sealed class SaveCustody
+    {
+        private static readonly FlightRevision acquisitions = new FlightRevision();
+        private readonly long acquired = acquisitions.Read();
+        private readonly List<FlightCapture> flyers = new List<FlightCapture>();
+
+        // Before the new record exists or its carrier is written.
+        internal static void Acquiring() => acquisitions.Invalidate();
+
+        public int Count => flyers.Count;
+        public void Add(FlightCapture capture) => flyers.Add(capture ?? throw new ArgumentNullException(nameof(capture)));
+
+        public void RequireCurrent()
+        {
+            if (acquisitions.Read() != acquired) throw new InvalidDataException("A flight began during save.");
+            foreach (var flyer in flyers) flyer.RequireCurrent();
+        }
+
+        // The precommit decision for the whole group, after every native
+        // buffer is frozen. Null when nobody was flying: the archive stays native.
+        public byte[] Seal(IList<FlightSnapshot> rows, string header, string player, string party, AltitudeLimits limits)
+        {
+            RequireCurrent();
+            if (flyers.Count == 0 && rows.Count == 0) return null;
+            if (rows.Count != flyers.Count || player == null || party == null)
+                throw new InvalidDataException("Missing grounded party records.");
+            var payload = FlightSnapshot.Encode(rows, header, player, party);
+            FlightSnapshot.Decode(payload, header, player, party, limits);
+            RequireCurrent();
+            return payload;
+        }
     }
 
     public sealed class FlightCapture

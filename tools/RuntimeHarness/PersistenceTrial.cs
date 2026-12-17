@@ -106,6 +106,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 if (Cold) yield return LoadedPlay(first);
                 else yield return PrepareWriter();
+                if (LateTrial) yield return LateRequests();
                 if (SaveBoundary.Writer) yield return SaveOnce();
             }
             trial["countedHash"] = SaveBoundary.LoadedHash;
@@ -188,6 +189,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return WorldStart(second, AisleGoal + new Vector3(-.625f, 0, .375f), "companion");
                 trial["secondTakeoff"] = product.TryTakeOff(second, 1.5f);
             }
+            else if (LateTrial) yield return WorldStart(second, AisleGoal + new Vector3(-.625f, 0, .375f), "companion");
             yield return WorldStart(flyer, OpenTrial ? openSpot.Value : AisleHome, "save");
             var wings = flyer.Descriptor.ActivatableAbilities.Enumerable.Single(x => x.Blueprint.AssetGuid == DiagnoseWings[0][2]);
             trial["barSetup"] = EnsureWingsSlot(flyer, wings);
@@ -211,7 +213,7 @@ namespace KingmakerFlight.RuntimeHarness
             string[] existing = Directory.GetFiles(dir);
             JObject before = Snapshot(flyer, height);
             trial["before"] = before;
-            trial["other"] = Snapshot(second, PairTrial ? 1.5f : 0);
+            trial["other"] = Snapshot(second, PairTrial || LateTrial ? 1.5f : 0);
             if (PairTrial)
             {
                 var control = Game.Instance.Player.Party.Single(u => u != flyer && u != second);
@@ -222,7 +224,7 @@ namespace KingmakerFlight.RuntimeHarness
             RequireSave("legal before request", (bool)before["ok"] && (bool)trial["other"]["ok"], before);
             evidence.Shot("save-before" + suffix);
             SaveInfo slot = SaveBoundary.Automatic || SaveBoundary.Quick ? null :
-                ordinal > 0 ? SaveBoundary.Actual : Game.Instance.SaveManager.CreateNewSave(SaveBoundary.ManualName);
+                ordinal > 0 && !LateTrial ? SaveBoundary.Actual : Game.Instance.SaveManager.CreateNewSave(SaveBoundary.ManualName);
             SaveBoundary.Arm(slot);
             trial["requestFrame"] = Time.frameCount;
             evidence.WriteJson("trial-request" + suffix + ".json", trial);
@@ -259,7 +261,12 @@ namespace KingmakerFlight.RuntimeHarness
             trial["after"] = after;
             trial["frames"] = frames;
             trial["settled"] = settled;
-            var other = Snapshot(second, PairTrial ? 1.5f : 0);
+            var other = Snapshot(second, PairTrial || LateTrial ? 1.5f : 0);
+            if (LateTrial)
+            {
+                trial["afterOther"] = other;
+                RequireSave("independent party", (bool)other["ok"] && Unchanged((JObject)trial["other"], other), other);
+            }
             if (PairTrial)
             {
                 var control = Snapshot(Game.Instance.Player.Party.Single(u => u != flyer && u != second), 0);

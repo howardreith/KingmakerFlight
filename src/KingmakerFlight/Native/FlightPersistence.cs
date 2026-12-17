@@ -138,12 +138,15 @@ namespace KingmakerFlight.Native
         }
 
         // After any screenshot delay and immediately before PreSave/TurnOff.
+        // PreSave callbacks and the frames during serialization can still
+        // take off, so even a grounded save keeps custody until the seal.
         private static void Header(ISaver __instance, string name, string json)
         {
             if (name != "header" || !jobs.Find(__instance, out var job)) return;
-            if (FlightApi.OwnedCount == 0) { jobs.Cancel(__instance); return; }
             try
             {
+                job.Custody = new SaveCustody();
+                if (FlightApi.OwnedCount == 0) return;
                 jobs.Start(__instance, job);
                 job.Header = FlightSnapshot.HeaderDigest(json);
                 Capture(job);
@@ -180,6 +183,7 @@ namespace KingmakerFlight.Native
                 row.Source = buff.Blueprint.AssetGuid;
                 row.EndTicks = buff.EndTime.Ticks;
                 job.Units.Add(new SavedFlyer { Row = row, Buff = buff, Capture = capture });
+                job.Custody.Add(capture);
             }
         }
 

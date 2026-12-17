@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using KingmakerFlight.Core;
 
 namespace KingmakerFlight.Tests
@@ -105,7 +107,7 @@ namespace KingmakerFlight.Tests
                 var b = new Body("B");
                 Assert.Null(c.TryTakeOff(a, 2.5f, "red-A"), "A");
                 Assert.Null(c.TryTakeOff(b, 2.5f, "red-B"), "B");
-                var operations = new WriteOperations<object, FlightCapture[]>();
+                var operations = new WriteOperations<object, SaveCustody>();
                 using (var destination = new MemoryStream())
                 {
                     string Hash() => FlightSnapshot.Digest(Convert.ToBase64String(destination.ToArray()));
@@ -114,17 +116,19 @@ namespace KingmakerFlight.Tests
                     object Begin(params FlightCapture[] captures)
                     {
                         var saver = new object();
-                        operations.Prepare(saver, captures);
-                        operations.Start(saver, captures);
+                        var custody = new SaveCustody();
+                        foreach (var capture in captures) custody.Add(capture);
+                        operations.Prepare(saver, custody);
+                        operations.Start(saver, custody);
                         return saver;
                     }
 
+                    // The production precommit decides; the test only stores its result.
                     void Replace(object saver, params FlightSnapshot[] party)
                     {
-                        Assert.True(operations.Consume(saver, captures =>
+                        Assert.True(operations.Consume(saver, custody =>
                         {
-                            var staged = Save(party);
-                            foreach (var row in captures) row.RequireCurrent();
+                            var staged = custody.Seal(party, "header", "player", "party", c.Limits);
                             destination.SetLength(0);
                             destination.Write(staged, 0, staged.Length);
                         }), "one commit attempt");
@@ -156,6 +160,142 @@ namespace KingmakerFlight.Tests
                     Assert.True(Hash() != original && ReadSlot().Unit == "B" && ReadSlot().Reference == "28", "next operation replaces the same slot");
                 }
             }
+        }
+
+        // One disposable slot: the staged party JSON (carrier and world Y per
+        // unit) and the optional resume member.
+        private sealed class Slot
+        {
+            public string Party;
+            public byte[] Member;
+            public string Hash => FlightSnapshot.Digest(Party + "|" + (Member == null ? "" : Convert.ToBase64String(Member)));
+            public int Resumes(AltitudeLimits limits) =>
+                Member == null ? 0 : FlightSnapshot.Decode(Member, "header", "player", "party", limits).Count;
+        }
+
+        // A write in the game's order: header capture, main-thread frames,
+        // staged party JSON, copy projection of listed flyers only (unlisted
+        // ids may be another mod's genuine height), then the production seal.
+        private static bool Write(FlightController c, Slot slot, Body[] party,
+            Action afterHeader = null, Action afterStage = null, Action afterCopy = null)
+        {
+            var custody = new SaveCustody();
+            var listed = new List<Body>();
+            var captures = new List<FlightCapture>();
+            var rows = new List<FlightSnapshot>();
+            foreach (var b in party)
+            {
+                if (c.Find(b.Id) == null) continue;
+                var capture = Capture(c, b);
+                custody.Add(capture);
+                listed.Add(b);
+                captures.Add(capture);
+                var row = Flyer(b.Id, (40 + rows.Count).ToString());
+                row.Height = c.Find(b.Id).Requested;
+                rows.Add(row);
+            }
+
+            afterHeader?.Invoke();
+            var staged = new Dictionary<string, float[]>();
+            foreach (var b in party) staged[b.Id] = new[] { b.NativeHeight, b.Y };
+            afterStage?.Invoke();
+            try
+            {
+                for (int i = 0; i < listed.Count; i++)
+                {
+                    float[] s = staged[listed[i].Id];
+                    captures[i].Validate(0, s[1], 0, s[0]);
+                    staged[listed[i].Id] = new[] { 0f, 1.4f };
+                }
+                afterCopy?.Invoke();
+                byte[] member = custody.Seal(rows, "header", "player", "party", c.Limits);
+                slot.Party = string.Join(";", staged.Select(p => p.Key + "=" + p.Value[0].ToString("R") + "@" + p.Value[1].ToString("R")));
+                slot.Member = member;
+                return true;
+            }
+            catch (InvalidDataException) { return false; }
+        }
+
+        private static Body Raised(FlightController c, string id, float height)
+        {
+            var b = new Body(id);
+            Assert.Null(c.TryTakeOff(b, height, "red-" + id), "takeoff " + id);
+            b.Place();
+            return b;
+        }
+
+        public static void AFlightBegunDuringASaveCannotReachTheSlot()
+        {
+            var limits = new AltitudeLimits(.5f, 9);
+            foreach (string sequence in new[] { "late-first", "two-late", "two-late-and-land", "after-copy", "replacement-controller" })
+            {
+                var c = new FlightController(limits);
+                var slot = new Slot();
+                var u = new Body("U");
+                var b = new Body("B");
+                Body[] party = { u, b };
+                if (sequence != "late-first")
+                {
+                    Assert.Null(c.TryTakeOff(u, 2.5f, "red-U"), "U");
+                    u.Place();
+                }
+                Assert.True(Write(c, slot, party), sequence + ": prior slot");
+                string prior = slot.Hash;
+                int resumes = slot.Resumes(limits);
+                void LateB()
+                {
+                    Assert.Null(c.TryTakeOff(b, sequence == "late-first" ? 2.5f : 1.5f, "red-B"), sequence + ": late takeoff");
+                    b.Place();
+                }
+
+                bool rejected;
+                if (sequence == "two-late-and-land")
+                {
+                    int count = 0;
+                    rejected = !Write(c, slot, party, LateB, () =>
+                    {
+                        Assert.True(c.Land(b), "late flyer lands before the copy");
+                        count = c.OwnedCount;
+                    });
+                    Assert.True(count == 1 && c.Find("U") != null && c.Find("B") == null && b.Y == 1.4f, "same roster as at the header");
+                }
+                else if (sequence == "after-copy") rejected = !Write(c, slot, party, afterCopy: LateB);
+                else if (sequence == "replacement-controller")
+                    rejected = !Write(c, slot, party, () => Raised(new FlightController(limits), "X", 2.5f));
+                else rejected = !Write(c, slot, party, LateB);
+                Assert.True(rejected, sequence + ": rejected before publication");
+                Assert.True(slot.Hash == prior && slot.Resumes(limits) == resumes, sequence + ": prior slot intact and readable");
+
+                // Nothing is held: another flight starts at once and the next save carries every flyer.
+                var d = Raised(c, "D", 2f);
+                Assert.True(Write(c, slot, new[] { u, b, d }), sequence + ": next save");
+                Assert.True(slot.Hash != prior && slot.Resumes(limits) == c.OwnedCount, sequence + ": every flyer has a resume row");
+                Assert.True(!slot.Party.Contains("@2.9") && !slot.Party.Contains("@3.9") && !slot.Party.Contains("@3.4"),
+                    sequence + ": no airborne Y in party data");
+            }
+        }
+
+        public static void GroundedOneAndTwoFlyerSavesAndForeignHeightsStillSave()
+        {
+            var limits = new AltitudeLimits(.5f, 9);
+            var c = new FlightController(limits);
+            var slot = new Slot();
+            var foreign = new Body("F") { Carrier = 1.25f, Y = 2.65f };
+            var a = new Body("A");
+            var b = new Body("B");
+            Body[] party = { a, b, foreign };
+            Assert.True(Write(c, slot, party) && slot.Member == null, "grounded save stays native");
+            // A refused takeoff over another writer's height writes nothing and acquires nothing.
+            Assert.True(Write(c, slot, party, () => Assert.True(c.TryTakeOff(foreign, 2.5f, "red-F") != null, "foreign height refused")),
+                "refused takeoff leaves the save valid");
+            Assert.True(c.TryTakeOff(a, 2.5f, "red-A") == null, "first flyer");
+            a.Place();
+            Assert.True(Write(c, slot, party) && slot.Resumes(limits) == 1, "one flyer");
+            Assert.True(c.TryTakeOff(b, 1.5f, "red-B") == null, "second flyer");
+            b.Place();
+            Assert.True(Write(c, slot, party) && slot.Resumes(limits) == 2, "two flyers");
+            Assert.True(slot.Party.Contains("F=1.25@2.65") && slot.Party.Contains("A=0@1.4") && slot.Party.Contains("B=0@1.4"),
+                "listed flyers grounded, foreign carrier and position unchanged");
         }
 
         public static void RepeatedAndFailedArchiveCallbacksCannotLeakIntoAnotherWrite()

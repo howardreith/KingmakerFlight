@@ -29,6 +29,7 @@ namespace KingmakerFlight.Native
         internal object Party;
         internal AltitudeLimits Limits;
         internal readonly List<SavedFlyer> Units = new List<SavedFlyer>();
+        internal SaveCustody Custody = new SaveCustody();
         internal string Header, Player, PartyHash, Error;
 
         private static readonly Func<string> Stash = (Func<string>)Delegate.CreateDelegate(typeof(Func<string>),
@@ -38,7 +39,8 @@ namespace KingmakerFlight.Native
         internal bool Copy(ISaver zip, string name)
         {
             if (Error != null) throw new InvalidDataException(Error);
-            if (!name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) return true;
+            Custody.RequireCurrent();
+            if (Units.Count == 0 || !name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) return true;
             string json = File.ReadAllText(Path.Combine(Stash(), name));
             if (json.Contains("\"FlyHeight\"") && Units.Any(u => json.Contains(u.Row.Unit)))
             {
@@ -102,14 +104,13 @@ namespace KingmakerFlight.Native
 
         internal void Seal(ISaver zip)
         {
-            if (Error != null || Player == null || PartyHash == null || Units.Any(x => !x.Found))
+            if (Error != null || Units.Any(x => !x.Found))
                 throw new InvalidDataException(Error ?? "Missing grounded party records.");
-            var payload = FlightSnapshot.Encode(Units.Select(x => x.Row).ToList(), Header, Player, PartyHash);
-            FlightSnapshot.Decode(payload, Header, Player, PartyHash, Limits);
             // The native JSON buffers are all frozen now. Check the whole
-            // group again, including units copied earlier than their peers.
-            foreach (var unit in Units) unit.Capture.RequireCurrent();
-            zip.SaveBytes(FlightSnapshot.Member, payload);
+            // group again, including units copied earlier than their peers
+            // and any flight begun since the header.
+            var payload = Custody.Seal(Units.Select(x => x.Row).ToList(), Header, Player, PartyHash, Limits);
+            if (payload != null) zip.SaveBytes(FlightSnapshot.Member, payload);
         }
     }
 

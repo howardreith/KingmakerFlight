@@ -637,6 +637,8 @@ namespace KingmakerFlight.Core
                 takeoffCandidate = null;
             }
 
+            // Pro S12 F4: a save begun before this flight cannot account for it.
+            SaveCustody.Acquiring();
             var record = new FlightRecord(body, baseline) { Source = source };
             owned[body.Id] = record;
             if (!Apply(record, altitude)) return RelinquishDuringWrite(record, "takeoff");

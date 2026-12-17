@@ -24,7 +24,7 @@ namespace KingmakerFlight.RuntimeHarness
         internal static int Requests, Prepared, Denied;
         internal static SaveInfo Actual;
         internal static bool Writer => new[] { "s12-indoor-write", "s12-absent-write", "s12-open-write",
-            "s12-party-write", "s12-ground-write", "s12-slots", "s12-quick-write", "s12-exit-write" }.Contains(run.Scenario);
+            "s12-party-write", "s12-ground-write", "s12-slots", "s12-quick-write", "s12-exit-write", "s12-late-write" }.Contains(run.Scenario);
 
         internal static void Install(HarmonyInstance harmony, HarnessRequest request)
         {
@@ -68,8 +68,10 @@ namespace KingmakerFlight.RuntimeHarness
         internal static bool Slots => run.Scenario == "s12-slots";
         internal static bool Quick => run.Scenario == "s12-quick-write";
         internal static bool Automatic => run.Scenario == "s12-exit-write";
-        internal static int Maximum => Slots ? 3 : Writer ? 1 : 0;
-        internal static string ManualName => Slots ? "FLIGHT_S12_PAIR" : run.Scenario == "s12-absent-write" ? "FLIGHT_S12_RETURN" : "FLIGHT_S12";
+        // Two refused writes, then one successful new slot.
+        internal static bool Late => run.Scenario == "s12-late-write";
+        internal static int Maximum => Slots || Late ? 3 : Writer ? 1 : 0;
+        internal static string ManualName => Slots ? "FLIGHT_S12_PAIR" : Late ? "FLIGHT_S12_LATE" : run.Scenario == "s12-absent-write" ? "FLIGHT_S12_RETURN" : "FLIGHT_S12";
         private static SaveInfo.SaveType Operation => Automatic ? SaveInfo.SaveType.Auto : Quick ? SaveInfo.SaveType.Quick : SaveInfo.SaveType.Manual;
         private static string Pattern => Quick ? @"\AQuick_[0-9]+\.zks\z" : Automatic ? @"\AAuto_[0-9]+\.zks\z" :
             @"\AManual_[0-9]+_" + ManualName + @"\.zks\z";
@@ -126,7 +128,7 @@ namespace KingmakerFlight.RuntimeHarness
                 if (save != null || (Quick && Probes != 1)) throw new InvalidOperationException("Not a native slot request.");
             }
             else if (save == null || save.Name != ManualName || save.Type != Operation ||
-                (Requests == 0 ? save.IsActuallySaved : !Slots || !ReferenceEquals(save, Actual) || save.FolderName != slot))
+                (Requests == 0 || Late ? save.IsActuallySaved : !Slots || !ReferenceEquals(save, Actual) || save.FolderName != slot))
                 throw new InvalidOperationException("Unverified slot.");
             permit = save;
             armed = true;
