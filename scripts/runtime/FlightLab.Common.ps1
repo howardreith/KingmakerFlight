@@ -2428,6 +2428,15 @@ $script:RequiredChecks = @{
         'room: sampled atrium' = 1
         'room: atrium survey' = 1
     }
+    'r01-opening-survey' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'opening: TR2' = 1
+        'opening: SL5' = 1
+        'opening: VT2' = 1
+        'opening: VT6' = 1
+    }
     'r01-floor-guard' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
