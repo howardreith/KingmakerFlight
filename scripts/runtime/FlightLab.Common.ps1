@@ -2403,6 +2403,15 @@ $script:RequiredChecks = @{
         'floor: seam-ground' = 1
         'floor: seam-air' = 1
     }
+    'r01-room-survey' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'rooms: palace' = 1
+        'rooms: tavern' = 1
+        'rooms: caves' = 1
+        'rooms: staglord' = 1
+    }
     'r01-floor-guard' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1

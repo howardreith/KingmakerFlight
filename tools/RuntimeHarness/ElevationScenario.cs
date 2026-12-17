@@ -151,6 +151,7 @@ namespace KingmakerFlight.RuntimeHarness
                 if (request.Scenario == "r01-floor-pairs") yield return FloorPairs(flyer, ally, false);
                 else if (request.Scenario == "r01-floor-guard") yield return FloorPairs(flyer, ally, true);
                 else if (request.Scenario == "r01-airborne-floor") yield return IndoorFlight(flyer, ally);
+                else if (request.Scenario == "r01-room-survey") yield return RoomSurvey();
                 else if (request.Scenario == "r01-mesh-points") yield return MeshPoints();
                 else yield return CeilingResearch(flyer);
                 yield break;
