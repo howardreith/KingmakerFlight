@@ -1,0 +1,2394 @@
+[
+  {
+    "run": "20261217T055320Z-r01-floor-guard",
+    "stack": "Flight",
+    "commit": "b9947e7298ccdef0a53e4131f61efc72ffde91eb",
+    "dll": "b7a95f037136e3d81cbf5a62285a7f6dc35dafd59a244b172e47cefa6872c8b6",
+    "harness": "9eb3a98745c7d3084d7117b2be04fb314dc219b70c8e2f373f5091077cb5e14b",
+    "summary": "45f18d64fbf55060e5c5eafde7a95dde0642406193d0a1aafa5f5f8a4787cb2f",
+    "verdict": "failed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "floor: ordinary settings",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "floor refusal: VT6",
+        "passed": true,
+        "values": {
+          "requested": 5.0,
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower"
+        }
+      },
+      {
+        "name": "floor aimed: VT6",
+        "passed": true,
+        "values": {
+          "initial": "0.5 m · free out of combat",
+          "position": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "high": "5.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 5.5,
+          "orders": 0,
+          "rolls": 0,
+          "clicks": 1,
+          "after": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "released": true
+        }
+      },
+      {
+        "name": "floor: ridge landing",
+        "passed": true,
+        "values": {
+          "landing": "land ok",
+          "radius": 0.5,
+          "lift": 0.0468297,
+          "up": 0.9769523,
+          "floor": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ]
+        }
+      },
+      {
+        "name": "floor: VT6-low",
+        "passed": true,
+        "values": {
+          "target": [
+            -5.5,
+            -1.8971,
+            -59.5
+          ],
+          "start": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "height": 0.5,
+          "before": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "x0": -5.5,
+          "z0": -61.5000038,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.03907013,
+          "distance": 1.96092987,
+          "drift": 0.0,
+          "footprint": 0.0853984356,
+          "natural": 0.0135350227,
+          "land": true,
+          "released": true,
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "gamePath": false,
+          "groundedBeforeWalk": true,
+          "walkFrom": [
+            -5.5,
+            -2.0173,
+            -59.5391
+          ],
+          "walkHeading": 180.0,
+          "walkStop": [
+            -5.5,
+            -1.9999,
+            -60.4504
+          ],
+          "walkView": [
+            -5.5,
+            -1.9999,
+            -60.4504
+          ],
+          "walkPathEnd": [
+            -5.5,
+            -1.5,
+            -60.5
+          ],
+          "walkSamples": [],
+          "finished": true,
+          "viewMiss": 0.0496139526,
+          "walkBackMiss": 0.0496139526,
+          "bytes": 513731,
+          "peak": 0.0135350227,
+          "valid": true
+        }
+      },
+      {
+        "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+        "passed": true,
+        "values": {
+          "faultSamples": [],
+          "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+          "losses": [],
+          "allowUnsourcedFlight": false,
+          "probeFailure": null
+        }
+      },
+      {
+        "name": "floor: TR2-ground",
+        "passed": false,
+        "values": {
+          "start": [
+            25.5,
+            1.3822,
+            4.5
+          ],
+          "target": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "miss": 0.07047844,
+          "grounded": true,
+          "finished": true,
+          "end": [
+            26.4295,
+            1.3815,
+            4.5
+          ]
+        }
+      },
+      {
+        "name": "floor refusal: TR2",
+        "passed": true,
+        "values": {
+          "requested": 9.0,
+          "position": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower"
+        }
+      },
+      {
+        "name": "floor: TR2-low",
+        "passed": true,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.0381337255,
+          "distance": 1.96186638,
+          "drift": 0.003390789,
+          "footprint": 0.02157867,
+          "natural": 1.1920929e-06,
+          "land": true,
+          "released": true,
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "gamePath": false,
+          "groundedBeforeWalk": true,
+          "walkFrom": [
+            25.5381,
+            1.3822,
+            4.4999
+          ],
+          "walkHeading": 90.0,
+          "walkStop": [
+            26.458,
+            1.3815,
+            4.5
+          ],
+          "walkView": [
+            26.458,
+            1.3815,
+            4.5
+          ],
+          "walkPathEnd": [
+            26.4644,
+            1.6393,
+            4.5
+          ],
+          "finished": true,
+          "viewMiss": 0.04198265,
+          "walkBackMiss": 0.04198265,
+          "peak": 1.1920929e-06,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor: TR2-ordinary",
+        "passed": false,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.00131798652,
+          "distance": 1.998682,
+          "drift": 0.00519323349,
+          "footprint": 0.021577239,
+          "natural": 1.66893e-06,
+          "land": true,
+          "released": true,
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "gamePath": true,
+          "groundedBeforeWalk": true,
+          "walkFrom": [
+            25.5013,
+            1.3822,
+            4.5
+          ],
+          "walkHeading": 90.0,
+          "walkStop": [
+            26.438,
+            1.3815,
+            4.5
+          ],
+          "walkView": [
+            26.438,
+            1.3815,
+            4.5
+          ],
+          "walkPathEnd": [
+            26.4644,
+            1.6393,
+            4.5
+          ],
+          "finished": true,
+          "viewMiss": 0.0619792938,
+          "walkBackMiss": 0.0619792938,
+          "peak": 1.66893e-06,
+          "valid": false
+        }
+      },
+      {
+        "name": "floor: TR2-exit",
+        "passed": false,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.04591012,
+          "distance": 1.95409012,
+          "drift": 0.0047621727,
+          "footprint": 0.0215764046,
+          "natural": 1.66893e-06,
+          "land": true,
+          "released": true,
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "gamePath": true,
+          "groundedBeforeWalk": true,
+          "walkFrom": [
+            25.5459,
+            1.3822,
+            4.4999
+          ],
+          "walkHeading": 90.0,
+          "walkStop": [
+            27.515,
+            1.3827,
+            4.1915
+          ],
+          "walkView": [
+            27.515,
+            1.3827,
+            4.1915
+          ],
+          "walkPathEnd": [
+            27.4454,
+            1.7756,
+            4.5
+          ],
+          "finished": true,
+          "viewMiss": 0.308822662,
+          "walkBackMiss": 0.308822662,
+          "peak": 1.66893e-06,
+          "valid": false
+        }
+      },
+      {
+        "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+        "passed": true,
+        "values": {
+          "faultSamples": [],
+          "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+          "losses": [],
+          "allowUnsourcedFlight": false,
+          "probeFailure": null
+        }
+      },
+      {
+        "name": "floor: sky-ground",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 0.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 0.0,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0324931145,
+          "distance": 1.96750689,
+          "drift": 4.76837158e-07,
+          "footprint": 0.006360054,
+          "natural": 5.567074e-05,
+          "released": true,
+          "releaseError": 5.55068254e-05,
+          "peak": 5.567074e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor: sky-air",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 9.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 9.536743e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0152864456,
+          "distance": 1.98471355,
+          "drift": 4.76837158e-07,
+          "footprint": 0.006360054,
+          "natural": 5.67436218e-05,
+          "land": true,
+          "released": true,
+          "releaseError": 0.0,
+          "peak": 5.67436218e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor pair: sky",
+        "passed": true,
+        "values": {
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ]
+        }
+      },
+      {
+        "name": "floor: native unforced move",
+        "passed": true,
+        "values": {
+          "ordinary": true,
+          "feedback": "Flight Tester: there is not enough clearance for the flyer.",
+          "blockedTravel": 0.0,
+          "start": [
+            -6.8056,
+            0.5839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "stopped": true,
+          "flightHeld": true,
+          "arrival": [
+            -6.8056,
+            0.5967,
+            0.8213
+          ],
+          "distance": 1.98799956,
+          "miss": 0.0120004416,
+          "peak": 5.57303429e-05,
+          "landed": true,
+          "down": [
+            -6.8056,
+            0.0966,
+            0.8213
+          ],
+          "walkMiss": 0.0418163463,
+          "rolls": 0,
+          "orders": 0
+        }
+      },
+      {
+        "name": "floor: replacement takeover",
+        "passed": true,
+        "values": {
+          "pending": true,
+          "pendingAtWrite": true,
+          "observed": true,
+          "changed": true,
+          "releases": 1,
+          "once": true,
+          "yielded": true,
+          "held": 1.75,
+          "intact": true,
+          "entity": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "view": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "cleaned": true,
+          "enabled": true
+        }
+      },
+      {
+        "name": "floor: view replacement",
+        "passed": true,
+        "values": {
+          "pending": true,
+          "changed": true,
+          "done": true,
+          "releases": 1,
+          "unloaded": true,
+          "walkMiss": 0.03895946,
+          "from": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "to": [
+            -6.8056,
+            0.0963,
+            0.7964
+          ]
+        }
+      },
+      {
+        "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+        "passed": true,
+        "values": {
+          "faultSamples": [],
+          "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+          "losses": [],
+          "allowUnsourcedFlight": false,
+          "probeFailure": null
+        }
+      }
+    ],
+    "result": "7f38e82b1d433021a2beefec314bcb99c521ac1bacad25a2b61b1f08557673fe",
+    "clean": true,
+    "released": true
+  },
+  {
+    "run": "20261217T055725Z-r01-floor-guard",
+    "stack": "Flight",
+    "commit": "0bb1f17db0dafd5e2ddd830c84a551ef07db43ae",
+    "dll": "b7a95f037136e3d81cbf5a62285a7f6dc35dafd59a244b172e47cefa6872c8b6",
+    "harness": "5fdbc4710118a5cfbf4d9f81bd7bc68585270406cf57576f4c759935d0b8f366",
+    "summary": "569662d02397dba2ce9d79ef420a830267c4e08aac9e3e2b9cf0c4bd6fc0690b",
+    "verdict": "failed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "floor: ordinary settings",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "floor refusal: VT6",
+        "passed": true,
+        "values": {
+          "requested": 5.0,
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower"
+        }
+      },
+      {
+        "name": "floor aimed: VT6",
+        "passed": true,
+        "values": {
+          "initial": "0.5 m · free out of combat",
+          "position": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "high": "5.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 5.5,
+          "orders": 0,
+          "rolls": 0,
+          "clicks": 1,
+          "after": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "released": true
+        }
+      },
+      {
+        "name": "floor: ridge landing",
+        "passed": true,
+        "values": {
+          "landing": "land ok",
+          "radius": 0.5,
+          "lift": 0.0468297,
+          "up": 0.9769523,
+          "floor": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ]
+        }
+      },
+      {
+        "name": "floor: VT6-low",
+        "passed": true,
+        "values": {
+          "target": [
+            -5.5,
+            -1.8971,
+            -59.5
+          ],
+          "start": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "height": 0.5,
+          "before": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "x0": -5.5,
+          "z0": -61.5000038,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0359230042,
+          "distance": 1.964077,
+          "drift": 0.0,
+          "footprint": 0.08578193,
+          "natural": 0.01353538,
+          "land": true,
+          "released": true,
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "gamePath": false,
+          "groundedBeforeWalk": true,
+          "walkFrom": [
+            -5.5,
+            -2.0177,
+            -59.5359
+          ],
+          "walkHeading": 180.0,
+          "walkSpeed": 3.048,
+          "walkStop": [
+            -5.5,
+            -1.9997,
+            -60.48
+          ],
+          "walkIdle": true,
+          "walkView": [
+            -5.5,
+            -1.9997,
+            -60.48
+          ],
+          "walkPathEnd": [
+            -5.5,
+            -1.5,
+            -60.5
+          ],
+          "walkSamples": [],
+          "finished": true,
+          "viewMiss": 0.01996994,
+          "walkBackMiss": 0.01996994,
+          "bytes": 544376,
+          "peak": 0.01353538,
+          "valid": true
+        }
+      },
+      {
+        "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+        "passed": true,
+        "values": {
+          "faultSamples": [],
+          "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+          "losses": [],
+          "allowUnsourcedFlight": false,
+          "probeFailure": null
+        }
+      },
+      {
+        "name": "floor: TR2-ground",
+        "passed": false,
+        "values": {
+          "start": [
+            25.5,
+            1.3822,
+            4.5
+          ],
+          "target": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "miss": 0.05636978,
+          "grounded": true,
+          "finished": true,
+          "end": [
+            26.4436,
+            1.3815,
+            4.5
+          ]
+        }
+      },
+      {
+        "name": "floor refusal: TR2",
+        "passed": true,
+        "values": {
+          "requested": 9.0,
+          "position": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower"
+        }
+      },
+      {
+        "name": "floor: TR2-low",
+        "passed": false,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.00272943615,
+          "distance": 1.99727058,
+          "drift": 0.0054636,
+          "footprint": 0.0215775967,
+          "natural": 1.43051147e-06,
+          "land": true,
+          "released": true,
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "gamePath": false,
+          "groundedBeforeWalk": true,
+          "walkFrom": [
+            25.5027,
+            1.3822,
+            4.5
+          ],
+          "walkHeading": 90.0,
+          "walkSpeed": 3.048,
+          "walkStop": [
+            26.4445,
+            1.3815,
+            4.5
+          ],
+          "walkIdle": true,
+          "walkView": [
+            26.4445,
+            1.3815,
+            4.5
+          ],
+          "walkPathEnd": [
+            26.4644,
+            1.6393,
+            4.5
+          ],
+          "finished": true,
+          "viewMiss": 0.05548668,
+          "walkBackMiss": 0.05548668,
+          "peak": 1.43051147e-06,
+          "valid": false
+        }
+      },
+      {
+        "name": "floor: TR2-ordinary",
+        "passed": true,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.0429004021,
+          "distance": 1.95709991,
+          "drift": 0.005452156,
+          "footprint": 0.0215773582,
+          "natural": 1.43051147e-06,
+          "land": true,
+          "released": true,
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "gamePath": true,
+          "groundedBeforeWalk": true,
+          "walkFrom": [
+            25.5429,
+            1.3822,
+            4.4998
+          ],
+          "walkHeading": 90.0,
+          "walkSpeed": 3.048,
+          "walkStop": [
+            26.4515,
+            1.3815,
+            4.5
+          ],
+          "walkIdle": true,
+          "walkView": [
+            26.4515,
+            1.3815,
+            4.5
+          ],
+          "walkPathEnd": [
+            26.4644,
+            1.6393,
+            4.5
+          ],
+          "finished": true,
+          "viewMiss": 0.048538208,
+          "walkBackMiss": 0.048538208,
+          "peak": 1.43051147e-06,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor: TR2-exit",
+        "passed": true,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.03366108,
+          "distance": 1.96633911,
+          "drift": 0.00499677658,
+          "footprint": 0.0215783119,
+          "natural": 1.07288361e-06,
+          "land": true,
+          "released": true,
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            24.0,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            24.0,
+            1.3827,
+            4.5
+          ],
+          "gamePath": true,
+          "groundedBeforeWalk": true,
+          "walkFrom": [
+            25.5337,
+            1.3822,
+            4.4999
+          ],
+          "walkHeading": 270.0,
+          "walkSpeed": 3.048,
+          "walkStop": [
+            24.0145,
+            1.384,
+            4.5
+          ],
+          "walkIdle": true,
+          "walkView": [
+            24.0145,
+            1.384,
+            4.5
+          ],
+          "walkPathEnd": [
+            24.0,
+            1.623,
+            4.5
+          ],
+          "finished": true,
+          "viewMiss": 0.0144844055,
+          "walkBackMiss": 0.0144844055,
+          "peak": 1.07288361e-06,
+          "valid": true
+        }
+      },
+      {
+        "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+        "passed": true,
+        "values": {
+          "faultSamples": [],
+          "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+          "losses": [],
+          "allowUnsourcedFlight": false,
+          "probeFailure": null
+        }
+      },
+      {
+        "name": "floor: sky-ground",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 0.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 0.0,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0344019532,
+          "distance": 1.96559811,
+          "drift": 0.0,
+          "footprint": 0.006360054,
+          "natural": 5.56409359e-05,
+          "released": true,
+          "releaseError": 5.56409359e-05,
+          "peak": 5.56409359e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor: sky-air",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 9.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 9.536743e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.01218611,
+          "distance": 1.987814,
+          "drift": 4.76837158e-07,
+          "footprint": 0.006360054,
+          "natural": 5.67436218e-05,
+          "land": true,
+          "released": true,
+          "releaseError": 0.0,
+          "peak": 5.67436218e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor pair: sky",
+        "passed": true,
+        "values": {
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ]
+        }
+      },
+      {
+        "name": "floor: native unforced move",
+        "passed": true,
+        "values": {
+          "ordinary": true,
+          "feedback": "Flight Tester: there is not enough clearance for the flyer.",
+          "blockedTravel": 0.0,
+          "start": [
+            -6.8056,
+            0.5839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "stopped": true,
+          "flightHeld": true,
+          "arrival": [
+            -6.8056,
+            0.5965,
+            0.8077
+          ],
+          "distance": 1.9744091,
+          "miss": 0.0255908966,
+          "peak": 5.59091568e-05,
+          "landed": true,
+          "down": [
+            -6.8056,
+            0.0964,
+            0.8077
+          ],
+          "walkMiss": 0.0223227069,
+          "rolls": 0,
+          "orders": 0
+        }
+      },
+      {
+        "name": "floor: replacement takeover",
+        "passed": true,
+        "values": {
+          "pending": true,
+          "pendingAtWrite": true,
+          "observed": true,
+          "changed": true,
+          "releases": 1,
+          "once": true,
+          "yielded": true,
+          "held": 1.75,
+          "intact": true,
+          "entity": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "view": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "cleaned": true,
+          "enabled": true
+        }
+      },
+      {
+        "name": "floor: view replacement",
+        "passed": true,
+        "values": {
+          "pending": true,
+          "changed": true,
+          "done": true,
+          "releases": 1,
+          "unloaded": true,
+          "walkMiss": 0.0463934727,
+          "from": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "to": [
+            -6.8056,
+            0.0962,
+            0.7886
+          ]
+        }
+      },
+      {
+        "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+        "passed": true,
+        "values": {
+          "faultSamples": [],
+          "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+          "losses": [],
+          "allowUnsourcedFlight": false,
+          "probeFailure": null
+        }
+      }
+    ],
+    "result": "0d62071d0b136877d7c5fc67367d13d606d0a7c72616db7f90d040c6a95cf05f",
+    "clean": true,
+    "released": true
+  },
+  {
+    "run": "20261217T055934Z-r01-floor-guard",
+    "stack": "CotW",
+    "commit": "0bb1f17db0dafd5e2ddd830c84a551ef07db43ae",
+    "dll": "b7a95f037136e3d81cbf5a62285a7f6dc35dafd59a244b172e47cefa6872c8b6",
+    "harness": "5fdbc4710118a5cfbf4d9f81bd7bc68585270406cf57576f4c759935d0b8f366",
+    "summary": "a4b2dec08fdc015802c6e5a0a5501cec0c6a30b497a395046cc5698378dc359a",
+    "verdict": "failed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "floor: ordinary settings",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "floor refusal: VT6",
+        "passed": true,
+        "values": {
+          "requested": 5.0,
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower"
+        }
+      },
+      {
+        "name": "floor aimed: VT6",
+        "passed": true,
+        "values": {
+          "initial": "0.5 m · free out of combat",
+          "position": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "high": "5.5 m · refused: the game would place this flyer on a different floor. Fly lower",
+          "target": 5.5,
+          "orders": 0,
+          "rolls": 0,
+          "clicks": 1,
+          "after": [
+            -5.5,
+            -1.4792,
+            -61.9
+          ],
+          "released": true
+        }
+      },
+      {
+        "name": "floor: ridge landing",
+        "passed": true,
+        "values": {
+          "landing": "land ok",
+          "radius": 0.5,
+          "lift": 0.0468297,
+          "up": 0.9769523,
+          "floor": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ],
+          "position": [
+            -5.5,
+            -1.9792,
+            -61.9
+          ]
+        }
+      },
+      {
+        "name": "floor: VT6-low",
+        "passed": true,
+        "values": {
+          "target": [
+            -5.5,
+            -1.8971,
+            -59.5
+          ],
+          "start": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "height": 0.5,
+          "before": [
+            -5.5,
+            -1.8971,
+            -61.5
+          ],
+          "x0": -5.5,
+          "z0": -61.5000038,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.04114914,
+          "distance": 1.95885086,
+          "drift": 0.0,
+          "footprint": 0.08501816,
+          "natural": 0.0135352612,
+          "land": true,
+          "released": true,
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            -5.5,
+            -1.8971,
+            -60.5
+          ],
+          "gamePath": false,
+          "groundedBeforeWalk": true,
+          "walkFrom": [
+            -5.5,
+            -2.0171,
+            -59.5412
+          ],
+          "walkHeading": 180.0,
+          "walkSpeed": 3.048,
+          "walkStop": [
+            -5.5,
+            -1.9997,
+            -60.4846
+          ],
+          "walkIdle": true,
+          "walkView": [
+            -5.5,
+            -1.9997,
+            -60.4846
+          ],
+          "walkPathEnd": [
+            -5.5,
+            -1.5,
+            -60.5
+          ],
+          "walkSamples": [],
+          "finished": true,
+          "viewMiss": 0.0154533386,
+          "walkBackMiss": 0.0154533386,
+          "bytes": 564939,
+          "peak": 0.0135352612,
+          "valid": true
+        }
+      },
+      {
+        "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+        "passed": true,
+        "values": {
+          "faultSamples": [],
+          "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+          "losses": [],
+          "allowUnsourcedFlight": false,
+          "probeFailure": null
+        }
+      },
+      {
+        "name": "floor: TR2-ground",
+        "passed": true,
+        "values": {
+          "start": [
+            25.5,
+            1.3822,
+            4.5
+          ],
+          "target": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "miss": 0.04961586,
+          "grounded": true,
+          "finished": true,
+          "end": [
+            26.4504,
+            1.3815,
+            4.5
+          ]
+        }
+      },
+      {
+        "name": "floor refusal: TR2",
+        "passed": true,
+        "values": {
+          "requested": 9.0,
+          "position": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "reason": "the game would place this flyer on a different floor. Fly lower"
+        }
+      },
+      {
+        "name": "floor: TR2-low",
+        "passed": false,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.0140782343,
+          "distance": 1.98592186,
+          "drift": 0.005302429,
+          "footprint": 0.0215773582,
+          "natural": 1.1920929e-06,
+          "land": true,
+          "released": true,
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "gamePath": false,
+          "groundedBeforeWalk": true,
+          "walkFrom": [
+            25.5141,
+            1.3822,
+            4.4999
+          ],
+          "walkHeading": 90.0,
+          "walkSpeed": 3.048,
+          "walkStop": [
+            26.4272,
+            1.3815,
+            4.5
+          ],
+          "walkIdle": true,
+          "walkView": [
+            26.4272,
+            1.3815,
+            4.5
+          ],
+          "walkPathEnd": [
+            26.4644,
+            1.6393,
+            4.5
+          ],
+          "finished": true,
+          "viewMiss": 0.07280922,
+          "walkBackMiss": 0.07280922,
+          "peak": 1.1920929e-06,
+          "valid": false
+        }
+      },
+      {
+        "name": "floor: TR2-ordinary",
+        "passed": false,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.04803874,
+          "distance": 1.95196152,
+          "drift": 0.004758358,
+          "footprint": 0.021576643,
+          "natural": 9.536743e-07,
+          "land": true,
+          "released": true,
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            26.5,
+            1.3827,
+            4.5
+          ],
+          "gamePath": true,
+          "groundedBeforeWalk": true,
+          "walkFrom": [
+            25.548,
+            1.3822,
+            4.4998
+          ],
+          "walkHeading": 90.0,
+          "walkSpeed": 3.048,
+          "walkStop": [
+            26.4418,
+            1.3815,
+            4.5
+          ],
+          "walkIdle": true,
+          "walkView": [
+            26.4418,
+            1.3815,
+            4.5
+          ],
+          "walkPathEnd": [
+            26.4644,
+            1.6393,
+            4.5
+          ],
+          "finished": true,
+          "viewMiss": 0.058172226,
+          "walkBackMiss": 0.058172226,
+          "peak": 9.536743e-07,
+          "valid": false
+        }
+      },
+      {
+        "name": "floor: TR2-exit",
+        "passed": true,
+        "values": {
+          "target": [
+            25.5,
+            1.3827,
+            4.5
+          ],
+          "start": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "height": 0.5,
+          "before": [
+            27.5,
+            1.3827,
+            4.5
+          ],
+          "x0": 27.5,
+          "z0": 4.5,
+          "speed": 3.048,
+          "hold": 1.1920929e-07,
+          "heading": 270.0,
+          "completed": true,
+          "miss": 0.03171174,
+          "distance": 1.96828842,
+          "drift": 0.004995346,
+          "footprint": 0.021577,
+          "natural": 1.1920929e-06,
+          "land": true,
+          "released": true,
+          "releaseError": 0.0,
+          "rawWalkTarget": [
+            24.0,
+            1.3827,
+            4.5
+          ],
+          "walkSnap": 0.0,
+          "walkBackTarget": [
+            24.0,
+            1.3827,
+            4.5
+          ],
+          "gamePath": true,
+          "groundedBeforeWalk": true,
+          "walkFrom": [
+            25.5317,
+            1.3822,
+            4.4999
+          ],
+          "walkHeading": 270.0,
+          "walkSpeed": 3.048,
+          "walkStop": [
+            24.025,
+            1.384,
+            4.5
+          ],
+          "walkIdle": true,
+          "walkView": [
+            24.025,
+            1.384,
+            4.5
+          ],
+          "walkPathEnd": [
+            24.0,
+            1.623,
+            4.5
+          ],
+          "finished": true,
+          "viewMiss": 0.0250434875,
+          "walkBackMiss": 0.0250434875,
+          "peak": 1.1920929e-06,
+          "valid": true
+        }
+      },
+      {
+        "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+        "passed": true,
+        "values": {
+          "faultSamples": [],
+          "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+          "losses": [],
+          "allowUnsourcedFlight": false,
+          "probeFailure": null
+        }
+      },
+      {
+        "name": "floor: sky-ground",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 0.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 0.0,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0470435023,
+          "distance": 1.95295644,
+          "drift": 0.0,
+          "footprint": 0.006360054,
+          "natural": 5.5924058e-05,
+          "released": true,
+          "releaseError": 5.5924058e-05,
+          "peak": 5.5924058e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor: sky-air",
+        "passed": true,
+        "values": {
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "height": 9.0,
+          "before": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "x0": -6.805589,
+          "z0": -1.1667099,
+          "speed": 3.048,
+          "hold": 9.536743e-07,
+          "heading": 0.0,
+          "completed": true,
+          "miss": 0.0363584161,
+          "distance": 1.96364164,
+          "drift": 4.76837158e-07,
+          "footprint": 0.006360054,
+          "natural": 5.67436218e-05,
+          "land": true,
+          "released": true,
+          "releaseError": 0.0,
+          "peak": 5.67436218e-05,
+          "valid": true
+        }
+      },
+      {
+        "name": "floor pair: sky",
+        "passed": true,
+        "values": {
+          "start": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ]
+        }
+      },
+      {
+        "name": "floor: native unforced move",
+        "passed": true,
+        "values": {
+          "ordinary": true,
+          "feedback": "Flight Tester: there is not enough clearance for the flyer.",
+          "blockedTravel": 0.0,
+          "start": [
+            -6.8056,
+            0.5839,
+            -1.1667
+          ],
+          "target": [
+            -6.8056,
+            0.0839,
+            0.8333
+          ],
+          "stopped": true,
+          "flightHeld": true,
+          "arrival": [
+            -6.8056,
+            0.5968,
+            0.8311
+          ],
+          "distance": 1.99782968,
+          "miss": 0.002170384,
+          "peak": 5.56111336e-05,
+          "landed": true,
+          "down": [
+            -6.8056,
+            0.0968,
+            0.8311
+          ],
+          "walkMiss": 0.02888031,
+          "rolls": 0,
+          "orders": 0
+        }
+      },
+      {
+        "name": "floor: replacement takeover",
+        "passed": true,
+        "values": {
+          "pending": true,
+          "pendingAtWrite": true,
+          "observed": true,
+          "changed": true,
+          "releases": 1,
+          "once": true,
+          "yielded": true,
+          "held": 1.75,
+          "intact": true,
+          "entity": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "view": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "cleaned": true,
+          "enabled": true
+        }
+      },
+      {
+        "name": "floor: view replacement",
+        "passed": true,
+        "values": {
+          "pending": true,
+          "changed": true,
+          "done": true,
+          "releases": 1,
+          "unloaded": true,
+          "walkMiss": 0.0203856416,
+          "from": [
+            -6.8056,
+            0.0839,
+            -1.1667
+          ],
+          "to": [
+            -6.8056,
+            0.0966,
+            0.8174
+          ]
+        }
+      },
+      {
+        "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+        "passed": true,
+        "values": {
+          "faultSamples": [],
+          "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+          "losses": [],
+          "allowUnsourcedFlight": false,
+          "probeFailure": null
+        }
+      }
+    ],
+    "result": "347437c39f43291158ad03c9f1d636f1597ae351dfc71f45794c9b6e9fdc088e",
+    "clean": true,
+    "released": true
+  },
+  {
+    "run": "20261217T060205Z-s10-floor-turn-open",
+    "stack": "Flight",
+    "commit": "0bb1f17db0dafd5e2ddd830c84a551ef07db43ae",
+    "dll": "b7a95f037136e3d81cbf5a62285a7f6dc35dafd59a244b172e47cefa6872c8b6",
+    "harness": "5fdbc4710118a5cfbf4d9f81bd7bc68585270406cf57576f4c759935d0b8f366",
+    "summary": "9c08a0f9716608948c94f4d8c1cda2cb762424c19a3245944ebb10cb9111d514",
+    "verdict": "passed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "destination pause: same explicit preview without cost",
+        "passed": true,
+        "values": {
+          "label": "1.5 m · free out of combat",
+          "height": 0.5,
+          "target": 1.5,
+          "paused": true,
+          "retained": true
+        }
+      },
+      {
+        "name": "combat glide setup: the pilot off, A unarmoured on its Wings with an open straight course, native turn-based combat on A's turn",
+        "passed": true,
+        "values": {
+          "pilot": false,
+          "diceInstalled": true,
+          "armourRemoved": "ScalemailStandard",
+          "offHandRemoved": "LightShield",
+          "flyModifier": "+2 (Dex +2, armor check +0, size +0, average +0)",
+          "flyModifierTotal": 2,
+          "pilotSwitch": "off"
+        }
+      },
+      {
+        "name": "floor turn: fresh",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 12.0,
+          "heightAtTrigger": 0.5,
+          "trigger": true,
+          "distance": 0.0,
+          "gain": 0.0,
+          "paid": 0.0,
+          "left": 12.0,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 0,
+          "settlements": 0,
+          "moves": 0,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: travel",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.235006,
+          "heightAtTrigger": 1.16076827,
+          "trigger": true,
+          "distance": 2.104225,
+          "gain": 0.6607683,
+          "paid": 2.76499367,
+          "left": 9.235006,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: stop",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.257423,
+          "heightAtTrigger": 1.15891063,
+          "trigger": true,
+          "distance": 2.19596863,
+          "gain": 0.658910632,
+          "paid": 2.85488033,
+          "left": 9.14512,
+          "lateTravel": 0.112304181,
+          "lateWalkDebit": 0.112304196,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: obstructed landing",
+        "passed": true,
+        "values": {
+          "held": true,
+          "high": true,
+          "floor": 0.85264194,
+          "contact": 0.85264194,
+          "feet": 5.35264254,
+          "view": 5.35264254,
+          "carrier": 4.50000048,
+          "owned": 4.5,
+          "landed": 0.85264194,
+          "refusal": "land refused: there is not enough clearance for the flyer at 4.5 m",
+          "retry": "land ok (1.48 s of movement)",
+          "before": 12.0,
+          "afterAttempt": 12.0,
+          "afterRetry": 7.50000048,
+          "rolls": 0
+        }
+      },
+      {
+        "name": "floor loss balance: delivered climb plus all actual travel, one settlement",
+        "passed": true,
+        "values": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.021705,
+          "height": 1.13326168,
+          "before": 9.345031,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.0442886353,
+          "landed": true,
+          "releaseDistance": 2.14362478,
+          "releaseLeft": 9.223111,
+          "writesToRelease": 17,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.223111,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.14362478,
+          "extraTravel": 0.12191999,
+          "extraWalkDebit": 0.121919885,
+          "speed": 3.048,
+          "extraSpent": 0.121919632,
+          "paid": 2.77688885,
+          "earned": 2.77688646,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      },
+      {
+        "name": "destination loss: own Wings removed in motion, grounded, no late climb",
+        "passed": true,
+        "values": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.021705,
+          "height": 1.13326168,
+          "before": 9.345031,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.0442886353,
+          "landed": true,
+          "releaseDistance": 2.14362478,
+          "releaseLeft": 9.223111,
+          "writesToRelease": 17,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.223111,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.14362478,
+          "extraTravel": 0.12191999,
+          "extraWalkDebit": 0.121919885,
+          "speed": 3.048,
+          "extraSpent": 0.121919632,
+          "paid": 2.77688885,
+          "earned": 2.77688646,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      },
+      {
+        "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+        "passed": true,
+        "values": {
+          "faultSamples": [],
+          "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+          "allowUnsourcedFlight": false,
+          "probeFailure": null
+        }
+      }
+    ],
+    "result": "28321455b0ff988611ca597c08630357d18197919bfff2b33ddd9afb104e1348",
+    "clean": true,
+    "released": true
+  },
+  {
+    "run": "20261217T060355Z-s10-floor-turn-open",
+    "stack": "CotW",
+    "commit": "0bb1f17db0dafd5e2ddd830c84a551ef07db43ae",
+    "dll": "b7a95f037136e3d81cbf5a62285a7f6dc35dafd59a244b172e47cefa6872c8b6",
+    "harness": "5fdbc4710118a5cfbf4d9f81bd7bc68585270406cf57576f4c759935d0b8f366",
+    "summary": "87b3587cac914b3bbfb1df247aec3555f269ca12603e837559f28628d0aaf3ce",
+    "verdict": "passed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "open area: an outdoor area loaded by the game's own transition, with a qualified spot (level walkable footprint, open sky over the flyer, no other unit nearby)",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "destination pause: same explicit preview without cost",
+        "passed": true,
+        "values": {
+          "label": "1.5 m · free out of combat",
+          "height": 0.5,
+          "target": 1.5,
+          "paused": true,
+          "retained": true
+        }
+      },
+      {
+        "name": "combat glide setup: the pilot off, A unarmoured on its Wings with an open straight course, native turn-based combat on A's turn",
+        "passed": true,
+        "values": {
+          "pilot": false,
+          "diceInstalled": true,
+          "armourRemoved": "ScalemailStandard",
+          "offHandRemoved": "LightShield",
+          "flyModifier": "+2 (Dex +2, armor check +0, size +0, average +0)",
+          "flyModifierTotal": 2,
+          "pilotSwitch": "off"
+        }
+      },
+      {
+        "name": "floor turn: fresh",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 12.0,
+          "heightAtTrigger": 0.5,
+          "trigger": true,
+          "distance": 0.0,
+          "gain": 0.0,
+          "paid": 0.0,
+          "left": 12.0,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 0,
+          "settlements": 0,
+          "moves": 0,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: travel",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.25432,
+          "heightAtTrigger": 1.15618443,
+          "trigger": true,
+          "distance": 2.08949447,
+          "gain": 0.656184435,
+          "paid": 2.74567986,
+          "left": 9.25432,
+          "lateTravel": 0.0,
+          "lateWalkDebit": 0.0,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: stop",
+        "passed": true,
+        "values": {
+          "shown": true,
+          "quote": 8.0,
+          "budget": 12.0,
+          "balanceAtTrigger": 9.331327,
+          "heightAtTrigger": 1.13668787,
+          "trigger": true,
+          "distance": 2.135783,
+          "gain": 0.6366879,
+          "paid": 2.77247238,
+          "left": 9.227528,
+          "lateTravel": 0.103799343,
+          "lateWalkDebit": 0.103799261,
+          "lateWrites": 0,
+          "orders": 1,
+          "settlements": 1,
+          "moves": 1,
+          "rolls": 0,
+          "marked": true,
+          "released": true
+        }
+      },
+      {
+        "name": "floor turn: obstructed landing",
+        "passed": true,
+        "values": {
+          "held": true,
+          "high": true,
+          "floor": 0.85264194,
+          "contact": 0.85264194,
+          "feet": 5.35264254,
+          "view": 5.35264254,
+          "carrier": 4.50000048,
+          "owned": 4.5,
+          "landed": 0.85264194,
+          "refusal": "land refused: there is not enough clearance for the flyer at 4.5 m",
+          "retry": "land ok (1.48 s of movement)",
+          "before": 12.0,
+          "afterAttempt": 12.0,
+          "afterRetry": 7.50000048,
+          "rolls": 0
+        }
+      },
+      {
+        "name": "floor loss balance: delivered climb plus all actual travel, one settlement",
+        "passed": true,
+        "values": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.00873661,
+          "height": 1.13610959,
+          "before": 9.355152,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.03981781,
+          "landed": true,
+          "releaseDistance": 2.116025,
+          "releaseLeft": 9.247864,
+          "writesToRelease": 17,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.247864,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.116025,
+          "extraTravel": 0.107288361,
+          "extraWalkDebit": 0.10728851,
+          "speed": 3.048,
+          "extraSpent": 0.107288361,
+          "paid": 2.75213623,
+          "earned": 2.75213456,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      },
+      {
+        "name": "destination loss: own Wings removed in motion, grounded, no late climb",
+        "passed": true,
+        "values": {
+          "active": true,
+          "trigger": true,
+          "distance": 2.00873661,
+          "height": 1.13610959,
+          "before": 9.355152,
+          "budget": 12.0,
+          "quote": 8.0,
+          "seconds": 0.03981781,
+          "landed": true,
+          "releaseDistance": 2.116025,
+          "releaseLeft": 9.247864,
+          "writesToRelease": 17,
+          "lateWrites": 0,
+          "settled": 1,
+          "left": 9.247864,
+          "orders": 1,
+          "moves": 1,
+          "finalDistance": 2.116025,
+          "extraTravel": 0.107288361,
+          "extraWalkDebit": 0.10728851,
+          "speed": 3.048,
+          "extraSpent": 0.107288361,
+          "paid": 2.75213623,
+          "earned": 2.75213456,
+          "writesAfterLoss": 0,
+          "inputClear": true
+        }
+      },
+      {
+        "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+        "passed": true,
+        "values": {
+          "faultSamples": [],
+          "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+          "allowUnsourcedFlight": false,
+          "probeFailure": null
+        }
+      }
+    ],
+    "result": "e7081c4f6df85ee92649f086fb47e939b6e4d49379e8709cb25e5a30f616a9ae",
+    "clean": true,
+    "released": true
+  }
+]

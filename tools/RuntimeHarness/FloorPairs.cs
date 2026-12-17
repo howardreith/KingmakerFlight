@@ -112,7 +112,9 @@ namespace KingmakerFlight.RuntimeHarness
                     if (guarded)
                     {
                         yield return OrdinaryRoof(a, wide, end);
-                        yield return ReplacementOnUnload(a, wide, end);
+                        yield return ReplacementPlacement(a, wide, end, foreign: true);
+                        if (product.Active && product.OwnedCount == 0)
+                            yield return ReplacementPlacement(a, wide, end, foreign: false);
                     }
                 }
                 else Check("floor: sky strip", false, new JObject());
@@ -159,7 +161,13 @@ namespace KingmakerFlight.RuntimeHarness
             }
             yield return FloorLeg(a, id + "-low", start, lowEnd, 0.5f, walkAway: true);
             if (guarded && id == "TR2" && !product.OwnedAltitude(a).HasValue)
+            {
                 yield return FloorLeg(a, id + "-ordinary", start, lowEnd, 0.5f, walkAway: true, nativeWalk: true);
+                // Keep both original return checks. Separately test a full
+                // exit along the open aisle after another landing.
+                if (!product.OwnedAltitude(a).HasValue)
+                    yield return FloorLeg(a, id + "-exit", start, lowEnd, 0.5f, walkAway: true, nativeWalk: true);
+            }
         }
 
         // Identical walk before takeoff in this area. Compare the command's
@@ -195,14 +203,15 @@ namespace KingmakerFlight.RuntimeHarness
                     ["grounded"] = grounded, ["finished"] = move.IsFinished, ["samples"] = samples, ["end"] = NativeProbe.V(a.Position) });
         }
 
-        private IEnumerator ReplacementOnUnload(UnitEntityData a, Vector3 start, Vector3 end)
+        private IEnumerator ReplacementPlacement(UnitEntityData a, Vector3 start, Vector3 end, bool foreign)
         {
             a.Commands.InterruptAll();
+            string label = foreign ? "floor: replacement takeover" : "floor: view replacement";
             string why = product.TryTakeOff(a, 0.5f);
             yield return Frames(8);
             if (why != null || !ReachedStep(a, 0.5f))
             {
-                Check("floor: view replacement", false, new JObject { ["launch"] = why });
+                Check(label, false, new JObject { ["launch"] = why });
                 yield break;
             }
 
@@ -217,11 +226,21 @@ namespace KingmakerFlight.RuntimeHarness
             try
             {
                 property.SetValue(a, null, null);
-                unloadAttempted = true;
-                result["unloadAttempted"] = true;
-                unloadFirstReturned = product.InvokeRegisteredUnload();
-                if (unloadFirstReturned == true) ConfirmUnloaded();
-                pending = unloadFirstReturned == false && product.PendingReleaseCount == 1 && product.OwnedCount == 1
+                if (foreign)
+                {
+                    activationChange.Record(product.Active, false);
+                    product.SetEnabled(false);
+                    pending = !product.Active;
+                }
+                else
+                {
+                    unloadAttempted = true;
+                    result["unloadAttempted"] = true;
+                    unloadFirstReturned = product.InvokeRegisteredUnload();
+                    if (unloadFirstReturned == true) ConfirmUnloaded();
+                    pending = unloadFirstReturned == false;
+                }
+                pending &= product.PendingReleaseCount == 1 && product.OwnedCount == 1
                     && product.HostRunning && product.CarrierHookReady && Near(a.FlyHeight, 0f);
             }
             finally
@@ -237,6 +256,36 @@ namespace KingmakerFlight.RuntimeHarness
             Game.Instance.UI.SelectionManager.ForceCreateMarks();
             bool changed = !ReferenceEquals(a.View, previous) && identity == a.UniqueId;
             UnityEngine.Object.Destroy(previous.gameObject);
+            if (foreign)
+            {
+                // The test owns only its own write. Keep it in place until
+                // the pending release and the replacement have been sampled.
+                int oldCount = product.ForeignWritesObserved;
+                bool stillPending = product.PendingReleaseCount == 1;
+                harnessCarrierWrite = 1.75f;
+                a.FlyHeight = 1.75f;
+                bool observed = product.ForeignWritesObserved > oldCount;
+                yield return Frames(3);
+                int count = NewEvents(cursor).Count(e => e.Contains(" released "));
+                bool yielded = product.PendingReleaseCount == 0 && product.OwnedCount == 0;
+                float held = a.FlyHeight;
+                var at = a.Position;
+                var view = a.View.transform.position;
+                yield return Frames(12);
+                bool once = count == 1 && NewEvents(cursor).Count(e => e.Contains(" released ")) == 1;
+                bool intact = held == 1.75f && a.FlyHeight == held;
+                bool cleaned = RestoreHarnessCarrier();
+                product.SetEnabled(activationChange.Before);
+                if (product.Active == activationChange.Before) activationChange.Settled();
+                yield return Frames(12);
+                Check(label, pending && stillPending && observed && changed && yielded && once && intact
+                    && cleaned && product.Active && Near(a.FlyHeight, 0f) && (a.Position - start).magnitude < 0.05f,
+                    new JObject { ["pending"] = pending, ["pendingAtWrite"] = stillPending, ["observed"] = observed,
+                        ["changed"] = changed, ["releases"] = count, ["once"] = once, ["yielded"] = yielded,
+                        ["held"] = held, ["intact"] = intact, ["entity"] = NativeProbe.V(at),
+                        ["view"] = NativeProbe.V(view), ["cleaned"] = cleaned, ["enabled"] = product.Active });
+                yield break;
+            }
             yield return Seconds(1f);
             bool done = product.OwnedCount == 0 && product.PendingReleaseCount == 0 && product.HostRunning
                 && Near(a.FlyHeight, 0f) && (a.Position - start).magnitude <= 0.05f && (a.View.transform.position - start).magnitude <= 0.05f;
@@ -585,7 +634,7 @@ namespace KingmakerFlight.RuntimeHarness
                 PlacementProbe.Phase = "walkAway";
                 // Use the same walkable snap a ground click receives. Keep
                 // the reference and actual endpoint, including misses.
-                Vector3 raw = Vector3.Lerp(start, target, 0.5f);
+                Vector3 raw = name == "TR2-exit" ? target + Vector3.left * 1.5f : Vector3.Lerp(start, target, 0.5f);
                 start = Node(raw);
                 data["rawWalkTarget"] = NativeProbe.V(raw);
                 data["walkSnap"] = (raw - start).To2D().magnitude;
@@ -596,6 +645,10 @@ namespace KingmakerFlight.RuntimeHarness
                 if (!nativeWalk) walkCommand.ForcedPath = new ForcedPath(new List<Vector3> { a.Position, start });
                 data["gamePath"] = nativeWalk;
                 data["groundedBeforeWalk"] = !product.OwnedAltitude(a).HasValue && Near(a.FlyHeight, 0f);
+                Vector3? lastPathPoint = null;
+                data["walkFrom"] = NativeProbe.V(a.Position);
+                data["walkHeading"] = a.Orientation;
+                data["walkSpeed"] = a.CurrentSpeedMps;
                 a.Commands.Run(walkCommand);
                 var terminal = new JArray();
                 float finish = Time.realtimeSinceStartup + 2f;
@@ -603,6 +656,8 @@ namespace KingmakerFlight.RuntimeHarness
                 while (Time.realtimeSinceStartup < finish)
                 {
                     yield return null;
+                    var route = a.View.AgentASP.Path?.vectorPath;
+                    if (route != null && route.Count > 0) lastPathPoint = route[route.Count - 1];
                     Vector3 v = a.View.transform.position;
                     if (lastX == a.Position.x && a.Position.x == v.x) continue;
                     lastX = a.Position.x;
@@ -610,6 +665,11 @@ namespace KingmakerFlight.RuntimeHarness
                         a.View.MovementAgent.IsReallyMoving, walkCommand.IsFinished, Time.unscaledDeltaTime));
                 }
 
+                data["walkStop"] = NativeProbe.V(a.Position);
+                data["walkIdle"] = !a.View.MovementAgent.IsReallyMoving;
+                if (name.StartsWith("TR2-")) valid &= lastPathPoint.HasValue && (bool)data["walkIdle"];
+                data["walkView"] = NativeProbe.V(a.View.transform.position);
+                if (lastPathPoint.HasValue) data["walkPathEnd"] = NativeProbe.V(lastPathPoint.Value);
                 data["walkSamples"] = terminal;
                 data["finished"] = walkCommand.IsFinished;
                 data["viewMiss"] = (a.View.transform.position - start).To2D().magnitude;

@@ -1316,18 +1316,20 @@ namespace KingmakerFlight.Core
                 }
             }
 
-            if (!body.CanPlace)
-            {
-                if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier restored, placement waits for the unit to return to the scene");
-                return ReleaseOutcome.Pending;
-            }
-
             float current;
-            try { current = body.NativeHeight; }
+            bool canPlace;
+            try
+            {
+                // A replacement can be ineligible precisely because a foreign
+                // writer set a nonzero height. Ownership is independent of
+                // having a view on which we can finish our own restoration.
+                current = body.NativeHeight;
+                canPlace = current == record.Altitude && !record.ForeignWriteSeen.HasValue && body.CanPlace;
+            }
             catch (Exception exception)
             {
                 // Unreadable before placement (Codex round 7): pending, with the restore (and any settled charge) kept.
-                if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier read before placement failed: " + exception.Message);
+                if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; placement state unreadable: " + exception.Message);
                 return ReleaseOutcome.Pending;
             }
 
@@ -1338,6 +1340,12 @@ namespace KingmakerFlight.Core
                 Forget(record);
                 Raise(body.Id, "released", record.Altitude, reason + "; carrier taken by another writer (" + record.ForeignDetail(current) + ") before placement, left unchanged");
                 return ReleaseOutcome.Yielded;
+            }
+
+            if (!canPlace)
+            {
+                if (first) Raise(body.Id, "release-pending", record.Altitude, reason + "; carrier restored, placement waits for the unit to return to the scene");
+                return ReleaseOutcome.Pending;
             }
 
             try
