@@ -3071,7 +3071,8 @@ function Get-ModStackProblems($Stack, $StagedMods, [string] $Scenario = "") {
     $missing = @($expected | Where-Object { $loaded -cnotcontains $_ })
     $extra = @($loaded | Where-Object { $expected -cnotcontains $_ })
     if ($missing.Count -gt 0 -or $extra.Count -gt 0 -or $loaded.Count -ne $expected.Count) {
-        $problems += "the loaded mods [$($loaded -join ', ')] do not match the required roster [$($expected -join ', ')]"
+        $description = if ($Scenario -ceq 's12-absent-write') { 'the harness and the staged mods' } else { 'Flight, its harness and the staged mods' }
+        $problems += "the loaded mods [$($loaded -join ', ')] are not exactly $description [$($expected -join ', ')]"
     }
     $observed = @(Get-OptionalValue $Stack @('stagedModsMatch') | Where-Object { $null -ne $_ })
     foreach ($mod in $staged) {

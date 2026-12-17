@@ -2066,7 +2066,7 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         $fake.sha256 = Get-Sha256 (Join-Path $root $fake.file)
         Assert-Throws { Assert-TrialArchive $root $fake 's12-indoor-write' } 'central directory' 'truncated save'
         foreach ($s in $script:SaveTrials) { Assert-That (Test-GateScenario $s) "missing gate for $s" }
-        $removed = [pscustomobject]@{ loadedMods = @('KingmakerFlightHarness'); stagedModsMatch = @() }
+        $removed = [pscustomobject]@{ loadedMods = @('KingmakerFlightHarness'); stagedModsMatch = @(); stackMatchesReceipt = $true }
         Assert-That (@(Get-ModStackProblems $removed @() 's12-absent-write').Count -eq 0) 'absent roster'
         Assert-That (@(Get-ModStackProblems $removed @() 's12-indoor-read').Count -gt 0) 'ordinary roster weakened'
         $removed.loadedMods += 'KingmakerFlight'
