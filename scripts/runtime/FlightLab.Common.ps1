@@ -2425,6 +2425,7 @@ $script:RequiredChecks = @{
         'access: hall travel' = 1
         'access: landing' = 1
         'room: sampled carpet' = 1
+        'room: sampled atrium' = 1
         'room: atrium survey' = 1
     }
     'r01-floor-guard' = [ordered]@{

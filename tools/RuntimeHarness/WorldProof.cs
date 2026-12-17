@@ -180,6 +180,7 @@ namespace KingmakerFlight.RuntimeHarness
             Check("room: palace loaded", !product.DestinationControls && !product.PilotEnabled && a.View != null,
                 new JObject { ["area"] = Game.Instance.CurrentlyLoadedArea.AssetGuid, ["bystanders"] = clearedBystanders.Count });
             yield return AuditBay("carpet", -46f, -20f, -4.25f, -1.5f, 1.44f);
+            yield return AuditBay("atrium", -62.5f, -59.25f, -7.5f, -6f, 1.44f);
             yield return WithSourceWatch(Hall(a, access), a, b);
             if (!product.OwnedAltitude(a).HasValue) yield return AuditDoor(a);
         }
@@ -231,7 +232,15 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(10);
             bool placed = down.Accepted && LandedState(a) && (a.Position - end).magnitude <= 0.05f;
             var walk = new Trip();
-            if (placed) yield return ObserveTrip(a, begin, end.y, 0f, walk);
+            if (placed)
+            {
+                // Match the starting bearing as in the outdoor comparison.
+                // No steering correction, teleport or supplied path during the walk.
+                a.Orientation = Quaternion.LookRotation(begin - end).eulerAngles.y;
+                yield return Frames(5);
+                walk.Row["heading"] = a.Orientation;
+                yield return ObserveTrip(a, begin, end.y, 0f, walk);
+            }
             walk.Row["placed"] = placed;
             Check("access: landing", placed && walk.Passed && !product.AimCapturing, walk.Row);
         }
@@ -301,12 +310,16 @@ namespace KingmakerFlight.RuntimeHarness
         private static StandardDoor AtriumDoor() =>
             UnityEngine.Object.FindObjectsOfType<StandardDoor>().SingleOrDefault(d => d.name == "AtriumDoor");
 
-        private IEnumerator UseDoor(UnitEntityData a, StandardDoor door)
+        private IEnumerator UseDoor(UnitEntityData a, StandardDoor door, JObject trial)
         {
             if (door != null && !door.IsOpen && door.CanInteract() && door.SelectUnit(new List<UnitEntityData> { a }) == a)
             {
-                a.Commands.Run(new UnitInteractWithObject(door));
-                yield return Seconds(4f);
+                var use = new UnitInteractWithObject(door);
+                a.Commands.Run(use);
+                yield return Seconds(5f);
+                trial["command"] = use.Result.ToString();
+                trial["finished"] = use.IsFinished;
+                trial["mode"] = Game.Instance.CurrentMode.ToString();
             }
         }
 
@@ -316,9 +329,13 @@ namespace KingmakerFlight.RuntimeHarness
             if (door == null) { Check("room: atrium survey", false, new JObject()); yield break; }
             var report = new JObject { ["closed"] = !door.IsOpen, ["interactive"] = door.CanInteract(),
                 ["door"] = NativeProbe.V(door.transform.position) };
-            yield return WorldStart(a, HallEnd, "atrium");
+            Vector3 entry = new Vector3(-51.25f, 1.3f, -2.85f);
+            yield return WorldStart(a, entry, "atrium");
+            report["types"] = new JArray(door.GetComponents<Component>().Select(c => c?.GetType().Name));
+            report["before"] = NativeProbe.V(ObstacleAnalyzer.TraceAlongNavmesh(entry, HallEnd));
             yield return ScreenCamera("west-closed", new Vector3(-43f, 2.95f, -2.85f), Quaternion.Euler(-15f, 270f, 0f), false, 86f, 100f);
-            yield return UseDoor(a, door);
+            yield return UseDoor(a, door, report);
+            report["after"] = NativeProbe.V(ObstacleAnalyzer.TraceAlongNavmesh(entry, HallEnd));
             report["open"] = door.IsOpen;
             report["near"] = NativeProbe.V(a.Position);
             yield return ScreenCamera("west-after", new Vector3(-43f, 2.95f, -2.85f), Quaternion.Euler(-15f, 270f, 0f), false, 86f, 100f);
@@ -366,6 +383,17 @@ namespace KingmakerFlight.RuntimeHarness
                 UnityEngine.Object.Destroy(root);
             }
             yield return Frames(3);
+            if (door.IsOpen)
+            {
+                // Prove the game can walk from the west apron to the hall.
+                var lane = new Trip();
+                a.Commands.InterruptAll();
+                a.Orientation = 90f;
+                yield return Frames(6);
+                yield return ObserveTrip(a, HallEnd, 1.3f, 0f, lane);
+                report["walk"] = lane.Row;
+                report["arrived"] = lane.Passed;
+            }
             report["columns"] = samples;
             report["lintel"] = lintel;
             evidence.WriteJson("west.json", report);
