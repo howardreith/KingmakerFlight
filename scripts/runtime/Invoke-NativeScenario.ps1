@@ -2,12 +2,13 @@
 param(
     # s00-make-fixture is the supervised fixture tool: it starts a new vanilla game in the isolated copy and saves it into
     # the run profile (no fixture is needed or loaded); the save is copied to the lab's fixtures only by hand.
-    [ValidateSet('s01a-elevation', 's01a-teardown', 's01a-deadline', 's01a-unload-interrupt', 's00-make-fixture', 's01b-controls', 's02-survey', 's02-reach', 's02-movement', 's02-open-survey', 's02-reach-open', 's02-movement-open', 's02-encounter', 's02-encounter-open', 's03-source-survey', 's03-source-play', 's03-hover', 's03-hover-open', 's03-hover-unload', 's04-ui-panel-open', 's04-gamepad-probe', 's04-gamepad-open', 's05-source-diagnose', 's05-source-stack', 's05-toolbar-open', 's05-aim-open', 's05-transition-open', 's06-pose-bodies-open', 's06-takeoff-open', 's06-aim-marker-open', 's06-exact-budget-open', 's06-aim-handover-open', 's06-panel-hidden-open', 's06-key-cost-open', 'r01-floor-pairs', 'r01-floor-guard', 'r01-carpet-track', 'r01-aisle-track', 'r01-walk-replay', 'r01-throne-crossing', 'r01-throne-survey', 'r01-world-practice', 'r01-watchtower', 'r01-crossing', 'r01-gallery-input', 'r01-other-rooms', 'r01-galleries', 'r01-arch-audit', 'r01-opening-survey', 'r01-room-baseline', 'r01-room-survey', 'r01-ceiling-survey', 'r01-ceiling-points', 'r01-mesh-points', 'r01-airborne-floor', 's07-rules-open', 's07-travel-open', 's07-checks-open', 's07-review-open', 's07-pad-open', 's07-budget-open', 's07-budget-off-open', 's07-pilot-open', 's08-aim-steady-open', 's08-diagonal-open', 's08-combat-open', 's08-combat-off-open', 's09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')][string] $Scenario = 's01a-elevation',
+    [ValidateSet('s12-indoor-write', 's12-indoor-read', 's12-absent-write', 's12-return-read', 's12-open-write', 's12-open-read', 's12-ground-write', 's12-ground-read', 's12-party-write', 's12-party-read', 's01a-elevation', 's01a-teardown', 's01a-deadline', 's01a-unload-interrupt', 's00-make-fixture', 's01b-controls', 's02-survey', 's02-reach', 's02-movement', 's02-open-survey', 's02-reach-open', 's02-movement-open', 's02-encounter', 's02-encounter-open', 's03-source-survey', 's03-source-play', 's03-hover', 's03-hover-open', 's03-hover-unload', 's04-ui-panel-open', 's04-gamepad-probe', 's04-gamepad-open', 's05-source-diagnose', 's05-source-stack', 's05-toolbar-open', 's05-aim-open', 's05-transition-open', 's06-pose-bodies-open', 's06-takeoff-open', 's06-aim-marker-open', 's06-exact-budget-open', 's06-aim-handover-open', 's06-panel-hidden-open', 's06-key-cost-open', 'r01-floor-pairs', 'r01-floor-guard', 'r01-carpet-track', 'r01-aisle-track', 'r01-walk-replay', 'r01-throne-crossing', 'r01-throne-survey', 'r01-world-practice', 'r01-watchtower', 'r01-crossing', 'r01-gallery-input', 'r01-other-rooms', 'r01-galleries', 'r01-arch-audit', 'r01-opening-survey', 'r01-room-baseline', 'r01-room-survey', 'r01-ceiling-survey', 'r01-ceiling-points', 'r01-mesh-points', 'r01-airborne-floor', 's07-rules-open', 's07-travel-open', 's07-checks-open', 's07-review-open', 's07-pad-open', 's07-budget-open', 's07-budget-off-open', 's07-pilot-open', 's08-aim-steady-open', 's08-diagonal-open', 's08-combat-open', 's08-combat-off-open', 's09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')][string] $Scenario = 's01a-elevation',
     [string] $Fixture = 'FLIGHT_FIXTURE_NO_MODS_SEED.master.zks',
     [int] $TimeoutMinutes = 25,
     [ValidateSet('Release', 'Debug')][string] $Configuration = 'Release',
     # Third-party mods to load beside Flight, copied read-only from the owner's installation into the copy's Mods (their
     # identity is recorded in the run summary; restoration empties the copy's Mods as for Flight's own files).
+    [string] $WriterRunId = '',
     [ValidateSet('CallOfTheWild')][string[]] $WithMods = @(),
     # Only restore an interrupted run (no launch).
     [switch] $RecoverOnly,
@@ -37,6 +38,7 @@ if ($RecoverOnly) {
 }
 
 [void] (Get-ScenarioDeadline (Get-Date).ToUniversalTime() $TimeoutMinutes)  # refuses an unusable timeout before anything
+Assert-TransferPair $Scenario $WriterRunId $Fixture
 Assert-FixtureName $Fixture  # a file name in the lab's fixtures folder, never a path
 # The fixture tool makes the mod-free fixture: no third-party mod may be loaded for it.
 if ($Scenario -eq 's00-make-fixture' -and $WithMods.Count -gt 0) { throw 'The fixture tool runs without third-party mods; -WithMods is refused for s00-make-fixture.' }
@@ -75,6 +77,10 @@ try {
             dll_sha256 = $build.dll_sha256; dll_mvid = $build.dll_mvid; harness_sha256 = $build.harness_sha256
             fixture = $(if ($makingFixture) { $null } else { $Fixture }); fixture_sha256 = $(if ($makingFixture) { $null } else { Get-Sha256 $fixturePath }) }
 
+        $trial = $Scenario -cin $script:SaveTrials
+        $removed = $Scenario -ceq 's12-absent-write'
+        if ($trial -and $summary.fixture_sha256 -ne $script:SeedHash) { throw 'The Sprint 12 fixture changed.' }
+        if ($WriterRunId) { $transfer = Get-VerifiedTransfer $lab $Scenario $WriterRunId $build $WithMods }
         $before = Get-OwnerStateInventory $lab
         Write-JsonFile (Join-Path $evidence 'owner-inventory-before.json') $before
         # An unreadable owner observation makes the baseline inconclusive: refuse before anything is staged.
@@ -88,23 +94,46 @@ try {
         Clear-CopyMods $lab
         [void] (Restore-CopyParams $lab)
         $mods = Join-Path $lab.GameCopy 'Mods'
-        New-Item -ItemType Directory -Force -Path (Join-Path $mods 'KingmakerFlight'), (Join-Path $mods 'KingmakerFlightHarness') | Out-Null
-        Copy-Item -LiteralPath $dll -Destination (Join-Path $mods 'KingmakerFlight')
-        Copy-Item -LiteralPath (Join-Path $root 'Info.json') -Destination (Join-Path $mods 'KingmakerFlight')
+        New-Item -ItemType Directory -Path (Join-Path $mods 'KingmakerFlightHarness') | Out-Null
+        if (-not $removed) {
+            New-Item -ItemType Directory -Path (Join-Path $mods 'KingmakerFlight') | Out-Null
+            Copy-Item -LiteralPath $dll -Destination (Join-Path $mods 'KingmakerFlight')
+            Copy-Item -LiteralPath (Join-Path $root 'Info.json') -Destination (Join-Path $mods 'KingmakerFlight')
+        }
         Copy-Item -LiteralPath $harnessDll -Destination (Join-Path $mods 'KingmakerFlightHarness')
-        Copy-Item -LiteralPath (Join-Path $root 'tools\RuntimeHarness\Info.json') -Destination (Join-Path $mods 'KingmakerFlightHarness')
+        $manifest = if ($removed) { 'Info.absent.json' } else { 'Info.json' }
+        $origin = Join-Path $root "tools\RuntimeHarness\$manifest"
+        $stagedManifest = Join-Path $mods 'KingmakerFlightHarness\Info.json'
+        Copy-Item -LiteralPath $origin -Destination $stagedManifest
+        if ((Get-Sha256 $origin) -ne (Get-Sha256 $stagedManifest)) { throw 'Staged harness manifest changed.' }
         $summary.third_party_mods = @(foreach ($name in $WithMods) { Copy-ThirdPartyMod $lab $name })
         $saveName = if ($makingFixture) { $null } else { 'Manual_1_FLIGHT_FIXTURE.zks' }
-        if (-not $makingFixture) {
+        if ($trial) { Assert-SaveRoster @($summary.third_party_mods) $WithMods }
+        if ($WriterRunId) {
+            $saveName = 'Manual_1_FLIGHT_TRANSFER.zks'
+            $summary.fixture_staged_sha256 = Copy-FixtureVerified $fixturePath (Join-Path $profile 'seed.zks') $summary.fixture_sha256
+            $summary.writer = $WriterRunId
+            $summary.saved = $transfer.observation
+            $summary.other = $transfer.other
+            $summary.producerStart = $transfer.process
+            $summary.transfer_sha256 = Copy-FixtureVerified $transfer.path (Join-Path $profile "Saved Games\$saveName") $transfer.sha256
+        }
+        elseif (-not $makingFixture) {
             $summary.fixture_staged_sha256 = Copy-FixtureVerified $fixturePath (Join-Path $profile "Saved Games\$saveName") $summary.fixture_sha256
         }
 
         # Identity measured now, from the files this launch uses.
         $runtime = Measure-RuntimeIdentity $lab
-        Assert-RunIdentity $runtime $build (Get-GameIdentityDefinition) @{
+        if ($removed) {
+            if (Test-Path -LiteralPath (Join-Path $mods 'KingmakerFlight')) { throw 'Flight present on removal run.' }
+            Assert-RunIdentity $runtime $build (Get-GameIdentityDefinition) @{
+                harness_sha256 = (Join-Path $mods 'KingmakerFlightHarness\KingmakerFlightHarness.dll') }
+            $summary.product_absent = $true
+        }
+        else { Assert-RunIdentity $runtime $build (Get-GameIdentityDefinition) @{
             dll_sha256 = (Join-Path $mods 'KingmakerFlight\KingmakerFlight.dll')
             harness_sha256 = (Join-Path $mods 'KingmakerFlightHarness\KingmakerFlightHarness.dll')
-            info_json_sha256 = (Join-Path $mods 'KingmakerFlight\Info.json') }
+            info_json_sha256 = (Join-Path $mods 'KingmakerFlight\Info.json') } }
         $summary.runtime_identity = $runtime
 
         # Unity's own startup profile must physically be the test company's, then contention again immediately before
@@ -114,12 +143,14 @@ try {
         $launchUtc = (Get-Date).ToUniversalTime()
         $requestPath = Join-Path $evidence 'request.json'
         Write-JsonFile $requestPath ([ordered]@{ runId = $runId; scenario = $Scenario; evidenceDir = $evidence; profileDir = $profile; save = $saveName
+            writer = $WriterRunId; inputSha256 = $(if ($WriterRunId) { $summary.transfer_sha256 } else { $summary.fixture_staged_sha256 })
             withMods = @($WithMods); stagedMods = @($summary.third_party_mods | ForEach-Object { [ordered]@{ id = $_.id; version = $_.version; assembly = $_.assembly; assemblySha256 = $_.assembly_sha256 } }); timeoutSeconds = $TimeoutMinutes * 60; scenarioDeadlineUtc = (Get-ScenarioDeadline $launchUtc $TimeoutMinutes).ToString('o'); exitAfterCompletion = $true; recordEveryFrames = 2 })
 
         $journal.phase = 'running'; Write-JournalAtomic $lab $journal
         $exe = Join-Path $lab.GameCopy 'Kingmaker.exe'
         $process = Start-Process -FilePath $exe -WorkingDirectory $lab.GameCopy -PassThru -ArgumentList (Get-GameLaunchArguments $evidence $requestPath)
         $exit.launched = $true
+        $summary.pid = $process.Id
         $journal.pid = $process.Id
         $journal.gameStartUtc = $(try { $process.StartTime.ToUniversalTime().ToString('o') } catch { $null })
         Write-JournalAtomic $lab $journal
@@ -158,6 +189,15 @@ try {
             }
             catch { Write-Warning "The runtime result could not be read: $($_.Exception.Message)" }
             $verdict = Get-RunVerdict $Scenario $result ([pscustomobject]$exit) ([pscustomobject]$restoration) $build.dll_sha256 @{ TestData = $lab.TestData; Evidence = $evidence; Profile = [string] $journal.profile } -StagedMods @($summary.third_party_mods)
+            if ($trial) {
+                try {
+                    Assert-SaveResult $lab $summary $result $profile $saveName $WriterRunId
+                }
+                catch {
+                    $verdict.problems = @($verdict.problems) + @("save trial: $($_.Exception.Message)")
+                    $verdict.passed = $false
+                }
+            }
             $summary.exit = $exit
             $summary.restoration = $restoration
             # Durable record before release: never a final pass. The final verdict is published only after this

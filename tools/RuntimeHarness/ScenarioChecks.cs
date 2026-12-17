@@ -300,7 +300,13 @@ namespace KingmakerFlight.RuntimeHarness
         /// CRC-32) and header.json parses (<paramref name="readHeaderName"/>) to exactly the fixture's save name. Null when
         /// all hold, otherwise the reason. Stable file size is not completion; this is.
         /// </summary>
-        public static string FixtureArchiveProblem(byte[] zip, Func<string, string> readHeaderName)
+        public static string FixtureArchiveProblem(byte[] zip, Func<string, string> readHeaderName) =>
+            ArchiveProblem(zip, readHeaderName, FixtureSaveName);
+
+        public static string TrialArchiveProblem(byte[] zip, Func<string, string> readHeaderName, string expected) =>
+            ArchiveProblem(zip, readHeaderName, expected);
+
+        private static string ArchiveProblem(byte[] zip, Func<string, string> readHeaderName, string expected)
         {
             if (zip == null || zip.Length < 22) return "not a zip archive: shorter than an end-of-central-directory record";
             int eocd = -1;
@@ -360,7 +366,7 @@ namespace KingmakerFlight.RuntimeHarness
             string saveName;
             try { saveName = readHeaderName(header); }
             catch (Exception exception) { return "header.json does not parse: " + exception.Message; }
-            return string.Equals(saveName, FixtureSaveName, StringComparison.Ordinal) ? null : "header.json names the save " + (saveName ?? "<null>") + ", not " + FixtureSaveName;
+            return string.Equals(saveName, expected, StringComparison.Ordinal) ? null : "header.json names the save " + (saveName ?? "<null>") + ", not " + expected;
         }
 
         /// <summary>A JSON object with at least one member (a structural check: braces around a "name": value pair).</summary>

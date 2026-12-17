@@ -1838,7 +1838,104 @@ $reachChecks = [ordered]@{
         'reach: the ranged fighter''s ranged attack on the flyer at 5 m is made' = 1; 'reach: the flyer stayed airborne' = 1
         'reach: the player''s display tells why the party flyer''s melee attack stopped' = 1; 'reach: the enemy''s refused attack is not shown to the player' = 1
     }
+. (Join-Path $PSScriptRoot 'FlightSaveTrials.ps1')
+
 $script:RequiredChecks = @{
+    's12-indoor-write' = [ordered]@{
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: untouched input' = 1
+        'save: bounded operations' = 1
+        'save: live snapshot' = 1
+        'save: settled archive' = 1
+    }
+    's12-indoor-read' = [ordered]@{
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: untouched input' = 1
+        'save: bounded operations' = 1
+        'save: walk away' = 1
+        'save: resumed control' = 1
+        'save: controlled landing' = 1
+    }
+    's12-absent-write' = [ordered]@{
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: untouched input' = 1
+        'save: bounded operations' = 1
+        'save: live snapshot' = 1
+        'save: settled archive' = 1
+        'save: walk away' = 1
+        'save: product absent' = 1
+    }
+    's12-return-read' = [ordered]@{
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: untouched input' = 1
+        'save: bounded operations' = 1
+        'save: walk away' = 1
+    }
+    's12-open-write' = [ordered]@{
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: untouched input' = 1
+        'save: bounded operations' = 1
+        'save: live snapshot' = 1
+        'save: settled archive' = 1
+    }
+    's12-open-read' = [ordered]@{
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: untouched input' = 1
+        'save: bounded operations' = 1
+        'save: walk away' = 1
+        'save: resumed control' = 1
+        'save: controlled landing' = 1
+    }
+    's12-ground-write' = [ordered]@{
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: untouched input' = 1
+        'save: bounded operations' = 1
+        'save: live snapshot' = 1
+        'save: settled archive' = 1
+    }
+    's12-ground-read' = [ordered]@{
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: untouched input' = 1
+        'save: bounded operations' = 1
+        'save: walk away' = 1
+    }
+    's12-party-write' = [ordered]@{
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: untouched input' = 1
+        'save: bounded operations' = 1
+        'save: live snapshot' = 1
+        'save: settled archive' = 1
+        'save: independent party' = 1
+    }
+    's12-party-read' = [ordered]@{
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: untouched input' = 1
+        'save: bounded operations' = 1
+        'save: walk away' = 1
+        'save: resumed control' = 1
+        'save: controlled landing' = 1
+        'save: independent party' = 1
+    }
     's09-pad-flight-open' = $padChecks
     's09-pad-floor-open' = $padChecks + [ordered]@{ 'floor pad:' = 1 }
     's09-pad-pilot-open' = $padChecks + [ordered]@{ 'pad bend:' = 1; 'pad held failure:' = 1 }
@@ -2964,16 +3061,17 @@ function Get-ControlKeyProblems($Result) {
 # staged mods are loaded, and each staged mod is active at the staged version with the staged assembly's bytes. A mod
 # that was copied but did not load, loaded disabled, at another version or from another assembly, or any further mod,
 # is a problem: a run is credited to a mod stack only when that stack was observed loaded.
-function Get-ModStackProblems($Stack, $StagedMods) {
+function Get-ModStackProblems($Stack, $StagedMods, [string] $Scenario = "") {
     if (-not $Stack) { return @('the loaded mod stack was not recorded') }
     $problems = @()
     $staged = @($StagedMods | Where-Object { $null -ne $_ })
     $expected = @(@('KingmakerFlight', 'KingmakerFlightHarness') + @($staged | ForEach-Object { [string] (Get-OptionalValue $_ @('id')) }))
+    if ($Scenario -ceq 's12-absent-write') { $expected = @($expected | Where-Object { $_ -cne 'KingmakerFlight' }) }
     $loaded = @(Get-OptionalValue $Stack @('loadedMods') | Where-Object { $null -ne $_ } | ForEach-Object { [string] $_ })
     $missing = @($expected | Where-Object { $loaded -cnotcontains $_ })
     $extra = @($loaded | Where-Object { $expected -cnotcontains $_ })
     if ($missing.Count -gt 0 -or $extra.Count -gt 0 -or $loaded.Count -ne $expected.Count) {
-        $problems += "the loaded mods [$($loaded -join ', ')] are not exactly Flight, its harness and the staged mods [$($expected -join ', ')]"
+        $problems += "the loaded mods [$($loaded -join ', ')] do not match the required roster [$($expected -join ', ')]"
     }
     $observed = @(Get-OptionalValue $Stack @('stagedModsMatch') | Where-Object { $null -ne $_ })
     foreach ($mod in $staged) {
@@ -2996,14 +3094,17 @@ function Get-ModStackProblems($Stack, $StagedMods) {
 function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [string] $ExpectedDllSha256 = '', $ExpectedPaths = $null, [object[]] $StagedMods = $null) {
     $problems = @()
     # The loaded product must be the built candidate, and the in-process isolation record must be complete.
-    if ($Result -and $ExpectedDllSha256) {
+    if ($Result -and $Scenario -ceq 's12-absent-write') {
+        if ((Get-OptionalValue $Result @('product','absent')) -ne $true -or (Get-OptionalValue $Result @('product','assemblySha256'))) { $problems += 'removal was not proved' }
+    }
+    elseif ($Result -and $ExpectedDllSha256) {
         $loaded = [string] (Get-OptionalValue $Result @('product', 'assemblySha256'))
         if (-not $loaded -or $loaded -ne $ExpectedDllSha256) { $problems += "loaded product $loaded is not the built candidate $ExpectedDllSha256" }
     }
     if ($Result) {
         $problems += @(Get-IsolationProblems (Get-OptionalValue $Result @('isolation')) $ExpectedPaths)
         # The launcher always gives its staging receipt (empty for Flight alone): the loaded stack must be that one.
-        if ($PSBoundParameters.ContainsKey('StagedMods')) { $problems += @(Get-ModStackProblems (Get-OptionalValue $Result @('modStack')) $StagedMods) }
+        if ($PSBoundParameters.ContainsKey('StagedMods')) { $problems += @(Get-ModStackProblems (Get-OptionalValue $Result @('modStack')) $StagedMods $Scenario) }
     }
     $status = [string] (Get-OptionalValue $Result @('status'))
     $checks = @(Get-OptionalValue $Result @('checks') | Where-Object { $null -ne $_ })
@@ -3047,7 +3148,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
+        elseif ($Scenario -cin $script:SaveTrials -or $Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).

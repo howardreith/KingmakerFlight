@@ -630,6 +630,10 @@ namespace KingmakerFlight.Tests
 
         public static void TheFixtureSaveMustBeACompleteArchiveNamedForTheFixture()
         {
+            var resume = Archive("FLIGHT_S12");
+            Assert.Null(ScenarioChecks.TrialArchiveProblem(resume, HeaderName, "FLIGHT_S12"), "trial");
+            Assert.True(ScenarioChecks.FixtureArchiveProblem(resume, HeaderName) != null, "a trial must never qualify as a fixture");
+            Assert.True(ScenarioChecks.TrialArchiveProblem(resume, HeaderName, "FLIGHT_S12_RETURN") != null, "wrong producer");
             byte[] valid = Archive("FLIGHT_FIXTURE_DATA");
             Assert.Null(ScenarioChecks.FixtureArchiveProblem(valid, HeaderName), "a valid minimal archive");
 

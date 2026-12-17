@@ -33,6 +33,7 @@ namespace KingmakerFlight
 
             // First, before gameplay compiles any caller of the carrier's setter (see CarrierWriteHook).
             CarrierWriteHook.Install(modEntry.Info.Id);
+            FlightPersistence.Install(modEntry.Info.Id);
             Log("Carrier write hook: " + CarrierWriteHook.Status + ".");
             FloorGuard.Install(modEntry.Info.Id);
             Log("Flight support: " + FloorGuard.Status + ".");
@@ -188,7 +189,8 @@ namespace KingmakerFlight
                 },
                 () =>
                 {
-                    bool removed = CarrierWriteHook.Remove();
+                    if (!FlightPersistence.Remove()) return false;
+            bool removed = CarrierWriteHook.Remove();
                     Log((removed ? "Carrier write hook " : "Unload refused: carrier write hook ") + CarrierWriteHook.Status + ".");
                     bool floorsRemoved = FloorGuard.Remove();
                     bool guardRemoved = ReachGuard.Remove();
@@ -241,6 +243,7 @@ namespace KingmakerFlight
 
             public void OnAreaDidLoad()
             {
+                FlightPersistence.AreaReady();
             }
         }
     }
