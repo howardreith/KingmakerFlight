@@ -1841,6 +1841,16 @@ $reachChecks = [ordered]@{
 . (Join-Path $PSScriptRoot 'FlightSaveTrials.ps1')
 
 $script:RequiredChecks = @{
+    's12-practice' = [ordered]@{
+        'save: roster and process' = 1
+        'save: immutable input' = 1
+        'save: first control' = 1
+        'save: light on' = 1
+        'save: stable before input' = 1
+        'save: practice' = 1
+        'save: only the load counter changed' = 1
+        'save: bounded operations' = 1
+    }
     's12-quick-write' = [ordered]@{
         'save: roster and process' = 1
         'save: immutable input' = 1
@@ -1959,6 +1969,7 @@ $script:RequiredChecks = @{
         'save: controlled landing' = 1
     }
     's12-ground-write' = [ordered]@{
+        'save: never flown' = 1
         'save: roster and process' = 1
         'save: immutable input' = 1
         'save: first control' = 1
@@ -1976,6 +1987,8 @@ $script:RequiredChecks = @{
         'save: walk away' = 1
     }
     's12-party-write' = [ordered]@{
+        'save: grounded companion' = 1
+        'save: recruited control' = 1
         'save: roster and process' = 1
         'save: immutable input' = 1
         'save: first control' = 1
@@ -1986,6 +1999,7 @@ $script:RequiredChecks = @{
         'save: independent party' = 1
     }
     's12-party-read' = [ordered]@{
+        'save: cold grounded companion' = 1
         'save: roster and process' = 1
         'save: immutable input' = 1
         'save: first control' = 1
@@ -2044,6 +2058,7 @@ $script:RequiredChecks = @{
         'destination loss:' = 1
     }
     's10-floor-turn-open' = [ordered]@{
+        'combat: native saves unavailable' = 1
         'flight source:' = 1
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'product carrier write hook ready' = 1

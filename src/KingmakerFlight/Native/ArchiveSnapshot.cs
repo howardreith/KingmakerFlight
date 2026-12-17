@@ -27,6 +27,7 @@ namespace KingmakerFlight.Native
     internal sealed class ArchiveSnapshot
     {
         internal object Party;
+        internal AltitudeLimits Limits;
         internal readonly List<SavedFlyer> Units = new List<SavedFlyer>();
         internal string Header, Player, PartyHash, Error;
 
@@ -104,7 +105,7 @@ namespace KingmakerFlight.Native
             if (Error != null || Player == null || PartyHash == null || Units.Any(x => !x.Found))
                 throw new InvalidDataException(Error ?? "Missing grounded party records.");
             var payload = FlightSnapshot.Encode(Units.Select(x => x.Row).ToList(), Header, Player, PartyHash);
-            FlightSnapshot.Decode(payload, Header, Player, PartyHash, FlightApi.Controller.Limits);
+            FlightSnapshot.Decode(payload, Header, Player, PartyHash, Limits);
             zip.SaveBytes(FlightSnapshot.Member, payload);
         }
     }

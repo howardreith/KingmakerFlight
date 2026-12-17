@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using Harmony12;
 using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
@@ -20,9 +19,8 @@ namespace KingmakerFlight.Native
     internal static class FlightPersistence
     {
         private static readonly Type Zip = typeof(SaveInfo).Assembly.GetType("Kingmaker.EntitySystem.Persistence.ZipSaver");
-        private static readonly ConditionalWeakTable<ISaver, ArchiveSnapshot> jobs = new ConditionalWeakTable<ISaver, ArchiveSnapshot>();
+        private static readonly WriteOperations<ISaver, ArchiveSnapshot> jobs = new WriteOperations<ISaver, ArchiveSnapshot>();
         private static readonly List<MethodInfo> hooks = new List<MethodInfo>();
-        private static volatile ArchiveSnapshot writing;
         private static volatile ResumeLoad loading;
         private static HarmonyInstance patches;
         internal static bool Ready { get; private set; }
@@ -63,7 +61,7 @@ namespace KingmakerFlight.Native
         {
             Cancel();
             Ready = false;
-            if (writing != null) return false;
+            if (jobs.Serializing != null) return false;
             try
             {
                 foreach (var method in hooks.Where(m => m != null))
@@ -79,9 +77,21 @@ namespace KingmakerFlight.Native
         }
 
         internal static bool IsCurrent(ResumeLoad candidate) => loading == candidate && FlightApi.Active;
-        internal static void Cancel() => loading = null;
+        private static bool notify;
+        internal static void Cancel()
+        {
+            notify = false;
+            loading = null;
+        }
+
         internal static void CheckTimeout()
         {
+            if (notify && FlightApi.Active && LoadingProcess.Instance != null &&
+                !LoadingProcess.Instance.IsLoadingInProcess && !LoadingProcess.Instance.IsLoadingScreenActive)
+            {
+                notify = false;
+                FlightInput.ShowMessage("Flight could not verify a saved flight. The game's position was kept.");
+            }
             var pending = loading;
             if (pending == null || Time.realtimeSinceStartup - pending.Started < 180f) return;
             Cancel();
@@ -114,19 +124,19 @@ namespace KingmakerFlight.Native
         private static void Prepared(SaveInfo save)
         {
             if (!Ready || !FlightApi.Active || save?.Saver == null || save.Type == SaveInfo.SaveType.ForImport) return;
-            jobs.Add(save.Saver, new ArchiveSnapshot());
+            jobs.Prepare(save.Saver, new ArchiveSnapshot());
         }
 
         // After any screenshot delay and immediately before PreSave/TurnOff.
         private static void Header(ISaver __instance, string name, string json)
         {
-            if (name != "header" || !jobs.TryGetValue(__instance, out var job)) return;
-            if (FlightApi.OwnedCount == 0) { jobs.Remove(__instance); return; }
+            if (name != "header" || !jobs.Find(__instance, out var job)) return;
+            if (FlightApi.OwnedCount == 0) { jobs.Cancel(__instance); return; }
             try
             {
                 job.Header = FlightSnapshot.HeaderDigest(json);
                 Capture(job);
-                writing = job;
+                jobs.Start(__instance, job);
             }
             catch (Exception error)
             {
@@ -140,6 +150,7 @@ namespace KingmakerFlight.Native
             if (Game.Instance.Player.IsInCombat || FlightAim.LegCount != 0 || FlightAim.UnfinishedMoves != 0)
                 throw new InvalidOperationException("Stop travelling before saving.");
             job.Party = Game.Instance.Player.CrossSceneState;
+            job.Limits = FlightApi.Controller.Limits;
             foreach (FlightRecord f in FlightApi.Controller.Owned)
             {
                 var body = (UnitFlightBody)f.Body;
@@ -151,6 +162,7 @@ namespace KingmakerFlight.Native
                     || !f.HoldsOurValue(body.NativeHeight) || body.NativeWriterActive || f.Charge != null
                     || buff == null || !FlightSourceRegistry.IsActive(unit, f.Source) || body.CheckLanding() != null)
                     throw new InvalidOperationException("Flight ownership or landing uncertain.");
+                if (buff.TimeLeft <= TimeSpan.Zero) throw new InvalidOperationException("Wings expired.");
                 var row = Support(unit, body.Support.Value, f.Requested);
                 row.Source = buff.Blueprint.AssetGuid;
                 row.EndTicks = buff.EndTime.Ticks;
@@ -188,34 +200,26 @@ namespace KingmakerFlight.Native
 
         private static bool Copy(ISaver __instance, string fileName)
         {
-            if (!jobs.TryGetValue(__instance, out var job)) return true;
+            if (!jobs.Find(__instance, out var job)) return true;
             try { return job.Copy(__instance, fileName); }
-            catch { End(__instance, job); throw; }
+            catch { jobs.Cancel(__instance); throw; }
         }
 
         private static void Seal(ISaver __instance)
         {
-            if (!jobs.TryGetValue(__instance, out var job)) return;
-            try { job.Seal(__instance); }
-            finally { End(__instance, job); }
+            jobs.Consume(__instance, job => job.Seal(__instance));
         }
 
         // Success normally detached this job at Seal. If a worker failed
         // before Copy or Seal, drop only its resolver observation.
         private static void Finished(SaveInfo saveInfo)
         {
-            if (saveInfo?.Saver != null && jobs.TryGetValue(saveInfo.Saver, out var job)) End(saveInfo.Saver, job);
-        }
-
-        private static void End(ISaver saver, ArchiveSnapshot job)
-        {
-            if (writing == job) writing = null;
-            jobs.Remove(saver);
+            if (saveInfo?.Saver != null) jobs.Cancel(saveInfo.Saver);
         }
 
         private static void Serializer(JsonSerializer __result)
         {
-            var w = writing;
+            var w = jobs.Serializing;
             var r = loading;
             if (w == null && r == null) return;
 #pragma warning disable CS0618
@@ -246,7 +250,7 @@ namespace KingmakerFlight.Native
         internal static void Decline(string reason)
         {
             Main.Log("Flight resume declined. " + reason);
-            FlightInput.ShowMessage("Flight could not verify this saved flight. The game's position was kept.");
+            notify = true;
         }
 
         internal static void AreaReady()
@@ -255,7 +259,7 @@ namespace KingmakerFlight.Native
             if (r == null) return;
             try { r.Apply(); }
             catch (Exception ex) { Decline(ex.Message); }
-            finally { if (r == loading) Cancel(); }
+            finally { if (r == loading) loading = null; }
         }
     }
 }

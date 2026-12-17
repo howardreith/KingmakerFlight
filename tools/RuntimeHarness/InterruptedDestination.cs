@@ -72,7 +72,15 @@ namespace KingmakerFlight.RuntimeHarness
             TurnController turn, Vector3 home, Vector3 direction)
         {
             PadMoves.Watch(a, harmony);
-            if (request.Scenario == "s10-floor-turn-open") yield return ChangingFloor(a, turn, home, direction);
+            if (request.Scenario == "s10-floor-turn-open")
+            {
+                // Observe the native prohibition. This scenario never requests a save.
+                bool combat = Game.Instance.Player.IsInCombat;
+                bool allowed = Game.Instance.SaveManager.IsSaveAllowed();
+                Check("combat: native saves unavailable", combat && !allowed,
+                    new JObject { ["combat"] = combat, ["allowed"] = allowed, ["requested"] = false });
+                yield return ChangingFloor(a, turn, home, direction);
+            }
             var input = new DestinationSample { Ui = true };
             AimInjector.Destination = input;
             yield return CombatPosition(a, turn, home, 0.5f);

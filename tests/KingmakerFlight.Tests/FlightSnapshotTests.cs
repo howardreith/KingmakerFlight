@@ -20,6 +20,44 @@ namespace KingmakerFlight.Tests
             catch (InvalidDataException) { return true; }
         }
 
+        public static void RepeatedAndFailedArchiveCallbacksCannotLeakIntoAnotherWrite()
+        {
+            var jobs = new WriteOperations<object, FlightSnapshot>();
+            var slotA = new object();
+            var next = new object();
+            var sameSlot = new object();
+            var a = Flyer("a", "18");
+            var b = Flyer("b", "9");
+            jobs.Prepare(slotA, a);
+            jobs.Start(slotA, a);
+            jobs.Prepare(next, b);
+            jobs.Start(next, b);
+            jobs.Cancel(slotA);
+            int writes = 0;
+            Assert.True(jobs.Serializing == b && !jobs.Consume(slotA, x => writes++), "late callback of a canceled save");
+            Assert.True(jobs.Consume(next, x =>
+            {
+                Assert.True(x == b && !jobs.Consume(next, y => writes++), "repeated callback");
+                writes++;
+            }) && writes == 1 && jobs.Serializing == null, "one completion");
+            jobs.Prepare(sameSlot, a);
+            jobs.Start(sameSlot, a);
+            byte[] previous = Save(b);
+            bool failed = false;
+            try
+            {
+                jobs.Consume(sameSlot, x =>
+                {
+                    Assert.True(x == a, "only the new snapshot");
+                    throw new IOException("injected archive failure before commit");
+                });
+            }
+            catch (IOException) { failed = true; }
+            Assert.True(failed && jobs.Serializing == null && !jobs.Consume(sameSlot, x => writes++) && writes == 1,
+                "failure left no pending writer");
+            Assert.True(!Reject(previous), "the previous snapshot remains readable");
+        }
+
         public static void OnlyTheNativeLoadCounterMayVary()
         {
             string Header(string id, int times) => FlightSnapshot.HeaderDigest("{\"GameId\":\"" + id + "\",\"LoadedTimes\":" + times + "}");

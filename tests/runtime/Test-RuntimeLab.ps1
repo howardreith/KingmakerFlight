@@ -2049,6 +2049,8 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-TransferPair 's12-indoor-read' $id $seed
         Assert-TransferPair 's12-absent-write' $id $seed
         Assert-TransferPair 's12-slots' $id $seed
+        Assert-TransferPair 's12-practice' $id $seed
+        Assert-That ('s12-practice' -cnotin $script:SaveWriters) 'practice may never write'
         foreach ($type in 'exit','quick') {
             Assert-TransferPair "s12-$type-read" ($id -replace 'indoor',$type) $seed
             Assert-Throws { Assert-TransferPair "s12-$type-read" $id $seed } 'writer' 'wrong save path'

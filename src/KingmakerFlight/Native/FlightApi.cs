@@ -150,7 +150,8 @@ namespace KingmakerFlight.Native
         /// height keeps out of reach would walk underneath instead of being refused).
         /// </summary>
         internal static string Unavailability() =>
-            !CarrierWriteHook.Ready ? "flight is unavailable: carrier writes cannot be attributed (" + CarrierWriteHook.Status + ")"
+            !FlightPersistence.Ready ? "flight is unavailable because the save safety hooks could not start"
+            : !CarrierWriteHook.Ready ? "flight is unavailable: carrier writes cannot be attributed (" + CarrierWriteHook.Status + ")"
             : !FloorGuard.Ready ? "flight is unavailable: the supporting floor cannot be checked (" + FloorGuard.Status + ")"
             : !ReachGuard.Ready ? "flight is unavailable: attack reach cannot be enforced (" + ReachGuard.Status + ")"
             : !GroundHazardGuard.Ready ? "flight is unavailable: ground hazards cannot be told apart (" + GroundHazardGuard.Status + ")"

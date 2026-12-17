@@ -5,6 +5,7 @@ using System.Linq;
 using Kingmaker;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Area;
+using Kingmaker.Blueprints.Root;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.GameModes;
@@ -76,12 +77,20 @@ namespace KingmakerFlight.RuntimeHarness
 
             var party = Game.Instance.Player.Party;
             flyer = Game.Instance.Player.MainCharacter.Value;
-            second = party.First(a => a != flyer && a.View != null);
+            second = PairTrial && Cold
+                ? party.Single(a => a != flyer && product.OwnedAltitude(a).HasValue)
+                : party.First(a => a != flyer && a.View != null);
             float first = Cold && !Removal && request.Scenario != "s12-return-read" && request.Scenario != "s12-ground-read"
                 ? (OpenTrial ? .5f : 2.5f) : 0;
             var initial = Snapshot(flyer, first);
             trial["first"] = initial;
             trial["companion"] = Snapshot(second, PairTrial && Cold ? 1.5f : 0);
+            if (PairTrial && Cold)
+            {
+                var grounded = party.Single(u => u != flyer && u != second && u.View != null);
+                trial["third"] = Snapshot(grounded, 0);
+                RequireSave("cold grounded companion", (bool)trial["third"]["ok"] && trial["third"]["active"].Type == JTokenType.Null);
+            }
             evidence.WriteJson("trial-first.json", trial);
             SaveBoundary.CheckLoad(path, original);
             trial["countedHash"] = SaveBoundary.LoadedHash;
@@ -90,7 +99,8 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(10);
             trial["idle"] = Snapshot(flyer, first);
             RequireSave("stable before input", (bool)trial["idle"]["ok"] && Unchanged(initial, (JObject)trial["idle"]));
-            if (SaveBoundary.Slots) yield return CycleSlots(path);
+            if (request.Scenario == "s12-practice") yield return ColdPractice();
+            else if (SaveBoundary.Slots) yield return CycleSlots(path);
             else
             {
                 if (Cold) yield return LoadedPlay(first);
@@ -138,7 +148,16 @@ namespace KingmakerFlight.RuntimeHarness
 
         private IEnumerator PrepareWriter()
         {
-            if (request.Scenario == "s12-ground-write") yield break;
+            if (request.Scenario == "s12-ground-write")
+            {
+                // Match the route walked by the removal reader, without
+                // granting Wings or ever flying this character.
+                Game.Instance.IsPaused = false;
+                flyer.Position = AisleHome;
+                yield return Seconds(.8f);
+                RequireSave("never flown", product.ActiveFlightSource(flyer) == null && product.OwnedCount == 0);
+                yield break;
+            }
             if (OpenTrial)
             {
                 yield return EnterOpenArea(flyer, second, false);
@@ -152,7 +171,20 @@ namespace KingmakerFlight.RuntimeHarness
             }
             if (PairTrial)
             {
-                yield return WorldStart(second, AisleGoal, "companion");
+                // The fast-start seed contains two party members. Recruit a
+                // third native character only in this disposable writer.
+                var pregen = BlueprintRoot.Instance.CharGen.GetPregens(DlcType.None)
+                    .First(x => IsMeleePregen(x) && Game.Instance.Player.Party.All(member => member.Blueprint != x));
+                Vector3 beside = ObstacleAnalyzer.GetNearestNode(flyer.Position + Vector3.right * 2.5f).clampedPosition;
+                var npc = Game.Instance.EntityCreator.SpawnUnit(pregen, beside, flyer.View.transform.rotation,
+                    Game.Instance.State.LoadedAreaState.MainState);
+                var control = Game.Instance.EntityCreator.RecruitNPC(npc, pregen);
+                control.GroupId = "<directly-controllable-unit>";
+                control.UpdateGroup();
+                Game.Instance.IsPaused = false;
+                yield return Seconds(2f);
+                RequireSave("recruited control", Game.Instance.Player.Party.Contains(control) && control.View != null);
+                yield return WorldStart(second, AisleGoal + new Vector3(-.625f, 0, .375f), "companion");
                 trial["secondTakeoff"] = product.TryTakeOff(second, 1.5f);
             }
             yield return WorldStart(flyer, OpenTrial ? openSpot.Value : AisleHome, "save");
@@ -178,6 +210,12 @@ namespace KingmakerFlight.RuntimeHarness
             JObject before = Snapshot(flyer, height);
             trial["before"] = before;
             trial["other"] = Snapshot(second, PairTrial ? 1.5f : 0);
+            if (PairTrial)
+            {
+                var control = Game.Instance.Player.Party.Single(u => u != flyer && u != second);
+                trial["third"] = Snapshot(control, 0);
+                RequireSave("grounded companion", (bool)trial["third"]["ok"] && trial["third"]["active"].Type == JTokenType.Null, trial["third"]);
+            }
             evidence.WriteJson("trial-ready" + suffix + ".json", trial);
             RequireSave("legal before request", (bool)before["ok"] && (bool)trial["other"]["ok"], before);
             evidence.Shot("save-before" + suffix);
@@ -220,8 +258,14 @@ namespace KingmakerFlight.RuntimeHarness
             trial["frames"] = frames;
             trial["settled"] = settled;
             var other = Snapshot(second, PairTrial ? 1.5f : 0);
-            if (PairTrial) RequireSave("independent party", (bool)other["ok"] && Unchanged((JObject)trial["other"], other)
-                && Game.Instance.Player.Party.Any(a => a != flyer && a != second && a.FlyHeight == 0 && !product.OwnedAltitude(a).HasValue));
+            if (PairTrial)
+            {
+                var control = Snapshot(Game.Instance.Player.Party.Single(u => u != flyer && u != second), 0);
+                trial["afterOther"] = other;
+                trial["afterThird"] = control;
+                RequireSave("independent party", (bool)other["ok"] && Unchanged((JObject)trial["other"], other)
+                    && (bool)control["ok"] && Unchanged((JObject)trial["third"], control), other);
+            }
             if (SaveBoundary.Automatic)
             {
                 RequireSave("transition released", product.AreaUnloadsHandled == unloads + 1 && product.OwnedCount == 0 &&
@@ -270,6 +314,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Frames(8);
                 float moveHeight = OpenTrial ? 1.5f : .5f;
                 Vector3 goal = OpenTrial ? flyer.Position + Vector3.forward * 2 : AisleGoal;
+                if (PairTrial) goal += new Vector3(.4f, 0, -.4f);
                 yield return TravelAfterLoad(goal, moveHeight, "airMove");
                 RequireSave("resumed control", (bool)trial["airMove"]["ok"]);
                 trial["land"] = product.Command(flyer, "land");
@@ -283,10 +328,13 @@ namespace KingmakerFlight.RuntimeHarness
                     Select(second);
                     string refusal = product.Command(second, "land");
                     yield return Frames(8);
-                    RequireSave("independent party", (bool)state["ok"] && refusal == null && (bool)Snapshot(second, 0)["ok"]);
+                    trial["alone"] = state;
+                    trial["otherLanded"] = Snapshot(second, 0);
+                    RequireSave("independent party", (bool)state["ok"] && Unchanged((JObject)trial["companion"], state)
+                        && refusal == null && (bool)trial["otherLanded"]["ok"] && product.OwnedCount == 0, state);
                 }
             }
-            Vector3 to = Removal ? AisleWalk : request.Scenario == "s12-return-read" ? AisleHome :
+            Vector3 to = Removal || request.Scenario == "s12-ground-read" ? AisleWalk : request.Scenario == "s12-return-read" ? AisleHome :
                 flyer.Position + Vector3.forward * (OpenTrial ? 2 : -1.6f);
             yield return TravelAfterLoad(to, 0, "walk");
             RequireSave("walk away", (bool)trial["walk"]["ok"]);
@@ -325,6 +373,29 @@ namespace KingmakerFlight.RuntimeHarness
             state["finished"] = order.IsFinished;
             state["ok"] = (bool)state["ok"] && order.IsFinished && (float)state["distance"] > 1 && (float)state["endError"] <= .05f;
             trial[label] = state;
+        }
+
+        // Optional hands-on reader. It has no save permission. The camera
+        // and labels are the only setup after observing the actual load.
+        private IEnumerator ColdPractice()
+        {
+            var area = Game.Instance.CurrentlyLoadedArea;
+            Select(flyer);
+            Focus(flyer);
+            yield return WitnessIcon(true);
+            var clock = UnityEngine.Object.FindObjectOfType<HarnessHost>().gameObject.AddComponent<PracticeClock>();
+            try
+            {
+                clock.Place = "Aisle / resumed";
+                clock.Until = Time.realtimeSinceStartup + 300f;
+                while (Time.realtimeSinceStartup < clock.Until && Game.Instance.CurrentlyLoadedArea == area) yield return null;
+                trial["practice"] = new JObject { ["bothLabels"] = clock.Pairs, ["frames"] = clock.Draws,
+                    ["hardwareAssessed"] = false, ["beforeCleanup"] = Snapshot(flyer, product.OwnedAltitude(flyer) ?? 0f) };
+                RequireSave("practice", Game.Instance.CurrentlyLoadedArea == area && clock.Pairs > 0 &&
+                    Game.Instance.CurrentMode == GameModeType.Default && !Game.Instance.Player.IsInCombat &&
+                    !flyer.View.MovementAgent.IsReallyMoving && !product.AimCapturing && !product.GamepadModeOpen, trial["practice"]);
+            }
+            finally { UnityEngine.Object.Destroy(clock); }
         }
 
         private IEnumerator TrialCleanup(JObject record)

@@ -2,6 +2,7 @@
 $script:SeedHash = '4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7'
 $script:SaveWriters = @('s12-quick-write','s12-exit-write','s12-indoor-write','s12-absent-write','s12-ground-write','s12-open-write','s12-party-write')
 $script:SaveReaders = @{
+    's12-practice' = 's12-indoor-write'
     's12-quick-read' = 's12-quick-write'
     's12-exit-read' = 's12-exit-write'
     's12-slots' = 's12-indoor-write'
@@ -91,7 +92,7 @@ function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Write
     if ($Writer) {
         if ($Summary.producerStart -eq $Result.trial.startUtc) { throw 'Reused process.' }
         Assert-ColdPosition $Summary.saved $Result.trial.first
-        if ($Summary.scenario -eq 's12-party-read') { Assert-ColdPosition $Summary.other $Result.trial.companion }
+        if ($Summary.scenario -eq 's12-party-read') { Assert-ColdPosition $Summary.other $Result.trial.companion; Assert-ColdPosition $Summary.third $Result.trial.third }
     }
     $expected = @($InputName)
     if ($Summary.scenario -cin $script:SaveWriters -or $Summary.scenario -ceq 's12-slots') {
@@ -133,5 +134,5 @@ function Get-VerifiedTransfer($Lab, $Scenario, $Writer, $Build, [string[]] $Requ
     $verdict = Get-RunVerdict $w.scenario $r $w.exit $w.restoration $Build.dll_sha256 @{ TestData = $Lab.TestData; Evidence = $dir; Profile = $profile } -StagedMods @($w.third_party_mods)
     if (-not $verdict.passed) { throw 'Writer evidence does not pass replay.' }
     Assert-SaveResult $Lab $w $r $profile $q.save $q.writer
-    return @{ observation = $r.trial.before; other = $r.trial.other; process = $r.trial.startUtc; path = Join-Path (Join-Path $profile 'Saved Games') $w.archive.file; sha256 = $proof.sha256 }
+    return @{ third = Get-OptionalValue $r.trial @('third'); observation = $r.trial.before; other = $r.trial.other; process = $r.trial.startUtc; path = Join-Path (Join-Path $profile 'Saved Games') $w.archive.file; sha256 = $proof.sha256 }
 }
