@@ -31,4 +31,4 @@ The optional versioned record binds the three native payload digests, unit, area
 
 ## Evidence boundary
 
-[Candidate 2](evidence/s12/CANDIDATE-2.md) and the [original qualification](evidence/s12/QUALIFICATION.md) record what was observed in disposable profiles. Startup and loaded-state checks do not rule out every intermediate rendering frame or environmental effect. The tested columns have measured support. There is no coverage claim for ambiguous stacked floors, untested characters or arbitrary campaign areas. Keep landing before saves in valued campaigns.
+[Candidate 3](evidence/s12/CANDIDATE-3.md), [candidate 2](evidence/s12/CANDIDATE-2.md) and the [original qualification](evidence/s12/QUALIFICATION.md) record what was observed in disposable profiles. Startup and loaded-state checks do not rule out every intermediate rendering frame or environmental effect. The tested columns have measured support. There is no coverage claim for ambiguous stacked floors, untested characters or arbitrary campaign areas. Keep landing before saves in valued campaigns.
