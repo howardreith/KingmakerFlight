@@ -2618,6 +2618,14 @@ $script:RequiredChecks = @{
         'control: current gallery' = 1
         'pair: current gallery' = 1
     }
+    'r01-aisle-track' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'flight source:' = 1
+        'aisle: finished' = 1
+        'passage: probe-' = 32
+    }
     'r01-floor-guard' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1

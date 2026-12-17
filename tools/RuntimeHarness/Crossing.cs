@@ -20,6 +20,50 @@ namespace KingmakerFlight.RuntimeHarness
         private static Vector3 AisleWalk => new Vector3(25.75f, 1.38154f, 1.5f);
         private enum Passage { Tower, Stone, Throne }
 
+        // Diagnostic sweep. The next order starts from the actual stop,
+        // including when a strict endpoint check fails. No height grant
+        // or apparent short stop is counted as a successful crossing.
+        private IEnumerator AisleSweep(UnitEntityData a, UnitEntityData b)
+        {
+            var site = CeilingPoints.All.Single(p => p.Id == "TR2");
+            var row = new JObject();
+            yield return VisitPoint(site, row);
+            if (!(bool)row["loaded"]) yield break;
+            StartDestinationInput();
+            var input = new DestinationSample { Ui = true };
+            AimInjector.Destination = input;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("land after aisle survey", () => LandIfHeld(a)));
+            yield return WithSourceWatch(AisleLegs(a, input), a, b);
+        }
+
+        private IEnumerator AisleLegs(UnitEntityData a, DestinationSample input)
+        {
+            yield return WorldStart(a, new Vector3(27.625f, 1.38289f, 1.5f), "aisle");
+            var launch = Outcome(a, "ascend");
+            yield return Frames(12);
+            if (!launch.Accepted || !ReachedStep(a, 0.5f) || product.PilotEnabled || !product.DestinationControls)
+                yield break;
+            int leg = 0;
+            foreach (Vector3 bay in new[]
+            {
+                new Vector3(27.625f, 1.5f, 7.75f), new Vector3(27.625f, 2.125f, 7f),
+                new Vector3(27.375f, 1.375f, 7.5f), new Vector3(27.5f, 2f, 8.125f),
+                new Vector3(27.6875f, 1.125f, 7.25f), new Vector3(27.625f, 1.75f, 7.5f),
+                new Vector3(27.25f, 2.125f, 7f), new Vector3(27.0625f, 1.125f, 8f)
+            })
+                foreach (float z in new[] { bay.z, bay.y })
+                {
+                    if (!Beneath(new Vector3(bay.x, 1.38f, z), 1.38f, out RaycastHit hit)) yield break;
+                    var trip = new Trip();
+                    yield return FlyOpening(a, input, "probe-" + (++leg), a.Position, hit.point, trip);
+                    if (!ReachedStep(a, 0.5f) || a.View.MovementAgent.IsReallyMoving || (int)trip.Row["orders"] != 1
+                        || (float)trip.Row["miss"] >= 0.25f) yield break;
+                }
+            var land = Outcome(a, "land");
+            yield return Frames(10);
+            Check("aisle: finished", leg == 16 && land.Accepted && LandedState(a), new JObject { ["legs"] = leg });
+        }
+
         private IEnumerator Crossing(UnitEntityData a, UnitEntityData b, Passage passage)
         {
             string mark = passage == Passage.Throne ? "TR2" : passage == Passage.Tower ? "SL5" : "VT2";

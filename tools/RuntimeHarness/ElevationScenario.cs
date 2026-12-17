@@ -164,6 +164,7 @@ namespace KingmakerFlight.RuntimeHarness
                 else if (request.Scenario == "r01-throne-survey") yield return ChandelierSurvey(flyer);
                 else if (request.Scenario == "r01-throne-crossing") yield return Crossing(flyer, ally, Passage.Throne);
                 else if (request.Scenario == "r01-walk-replay") yield return Unflown(flyer);
+                else if (request.Scenario == "r01-aisle-track") yield return AisleSweep(flyer, ally);
                 else if (request.Scenario == "r01-mesh-points") yield return MeshPoints();
                 else yield return CeilingResearch(flyer);
                 yield break;
