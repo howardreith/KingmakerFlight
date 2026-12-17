@@ -1,0 +1,377 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Harmony12;
+using Kingmaker;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic.Commands;
+using Kingmaker.Utility;
+using Kingmaker.View;
+using Kingmaker.View.MapObjects;
+using Kingmaker.Visual.LocalMap;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using Path = System.IO.Path;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    internal sealed partial class ElevationScenario
+    {
+        // The same observations run on the parent product and its successor.
+        // No mesh from the authoring pass is loaded here. No path is supplied.
+        private sealed class Trip
+        {
+            public readonly JObject Row = new JObject();
+            public bool Passed;
+        }
+
+        private static bool Beneath(Vector3 position, float prior, out RaycastHit low) =>
+            Physics.Raycast(new Vector3(position.x, prior + 0.52f, position.z), Vector3.down, out low, 1.05f,
+                NativeProbe.GroundMask) && Mathf.Abs(low.point.y - prior) <= 0.45f;
+
+        private static class Work
+        {
+            public static long Contacts, Bodies, Low;
+            public static void Install(HarmonyInstance harmony, Type probe)
+            {
+                foreach (string method in new[] { "Contact", "Obstructed", "Low" })
+                {
+                    const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+                    harmony.Patch(probe.GetMethod(method, flags), new HarmonyMethod(typeof(Work).GetMethod("Count" + method, flags)));
+                }
+            }
+
+            private static void CountContact() => Contacts++;
+            private static void CountObstructed() => Bodies++;
+            private static void CountLow() => Low++;
+        }
+
+        private static readonly Func<long> Allocated = Counter();
+
+        private static Func<long> Counter()
+        {
+            MethodInfo method = typeof(GC).GetMethod("GetAllocatedBytesForCurrentThread", Type.EmptyTypes);
+            if (method == null) return null;
+            try
+            {
+                var read = (Func<long>)Delegate.CreateDelegate(typeof(Func<long>), method);
+                read();
+                return read;
+            }
+            catch (Exception) { return null; }
+        }
+
+        private IEnumerator ObserveTrip(UnitEntityData a, Vector3 end, float floor, float height, Trip result,
+            bool stationary = false, bool refused = false)
+        {
+            Vector3 start = a.Position;
+            float range = (end - start).To2D().magnitude;
+            Vector3 snap = Node(end);
+            float initialFloor = floor;
+            float peak = 0f, far = 0f, length = 0f;
+            int frames = 0;
+            bool supported = true;
+            float[] times = new float[900];
+            var unit = a.View;
+            float radius = a.Corpulence;
+            float body = Mathf.Max(2f * radius, 1.8f * unit.GetSizeScale());
+            string previous = product.PlayerMessage;
+            int rolls = product.PilotCheckCounts[0], orders = product.AimOrdersCommitted;
+            var cmd = stationary ? null : new UnitMoveTo(snap, 0f);
+            long lows = Work.Low, bodies = Work.Bodies, contacts = Work.Contacts;
+            Vector3 last = start;
+            float deadline = Time.realtimeSinceStartup + (stationary ? 1.2f : refused ? 1.7f : 3f + range / a.CurrentSpeedMps);
+            long startBytes = Allocated?.Invoke() ?? 0;
+            long heap = GC.GetTotalMemory(false);
+            if (cmd != null) a.Commands.Run(cmd);
+            while (Time.realtimeSinceStartup < deadline && frames < times.Length)
+            {
+                yield return null;
+                times[frames++] = Time.unscaledDeltaTime * 1000f;
+                Vector3 p = a.Position;
+                far = Mathf.Max(far, (p - start).To2D().magnitude);
+                length += (p - last).To2D().magnitude;
+                last = p;
+                if (!Beneath(p, floor, out RaycastHit hit)) supported = false;
+                else
+                {
+                    floor = hit.point.y;
+                    peak = Mathf.Max(peak, Mathf.Abs(p.y - floor - height));
+                    peak = Mathf.Max(peak, Mathf.Abs(unit.transform.position.y - floor - height));
+                    peak = Mathf.Max(peak, Mathf.Abs(a.FlyHeight - height));
+                }
+
+                if (!refused && cmd != null && frames >= 8 && cmd.IsFinished && !unit.MovementAgent.IsReallyMoving) break;
+            }
+            long bytes = (Allocated?.Invoke() ?? 0) - startBytes;
+            long growth = GC.GetTotalMemory(false) - heap;
+            Array.Sort(times, 0, frames);
+            float miss = (a.Position - end).To2D().magnitude;
+            bool held = height > 0f ? Near(product.OwnedAltitude(a) ?? -1f, height) : !product.OwnedAltitude(a).HasValue;
+            bool ended = !unit.MovementAgent.IsReallyMoving && (cmd == null || cmd.IsFinished);
+            string message = product.PlayerMessage;
+            bool reason = !string.IsNullOrEmpty(message) && message != previous;
+            result.Passed = frames >= 5 && supported && held && ended && peak <= 0.05f && (snap - end).To2D().magnitude <= 0.05f
+                && (stationary ? far <= 0.005f : refused ? far <= 0.002f && reason : miss <= 0.05f && length >= range - 0.05f)
+                && product.PilotCheckCounts[0] == rolls && orders == product.AimOrdersCommitted;
+            var r = result.Row;
+            r["start"] = NativeProbe.V(start);
+            r["target"] = NativeProbe.V(end);
+            r["snap"] = NativeProbe.V(snap);
+            r["final"] = NativeProbe.V(a.Position);
+            r["view"] = NativeProbe.V(unit.transform.position);
+            r["carrier"] = a.FlyHeight;
+            r["owned"] = product.OwnedAltitude(a);
+            r["ended"] = ended;
+            r["held"] = held;
+            r["support"] = supported;
+            r["startY"] = initialFloor;
+            r["endY"] = floor;
+            r["height"] = height;
+            r["body"] = body;
+            r["radius"] = radius;
+            r["range"] = range;
+            r["travel"] = length;
+            r["far"] = far;
+            r["miss"] = miss;
+            r["peak"] = peak;
+            r["rolls"] = product.PilotCheckCounts[0] - rolls;
+            r["orders"] = product.AimOrdersCommitted - orders;
+            r["feedback"] = message;
+            r["frames"] = frames;
+            r["medianMs"] = times[frames / 2];
+            r["p95Ms"] = times[frames * 95 / 100];
+            r["managedBytes"] = Allocated == null ? (long?)null : bytes;
+            r["heapDelta"] = growth;
+            r["lowSamples"] = Work.Low - lows;
+            r["bodySamples"] = Work.Bodies - bodies;
+            r["placementSamples"] = Work.Contacts - contacts;
+        }
+
+        private IEnumerator WorldStart(UnitEntityData a, Vector3 p, string name)
+        {
+            a.Commands.InterruptAll();
+            LandIfHeld(a);
+            Game.Instance.IsPaused = false;
+            a.Position = p;
+            Select(a);
+            var wings = GrantWingsAbility(a, DiagnoseWings[0][2], name);
+            if (wings != null && !wings.IsOn) wings.IsOn = true;
+            yield return Seconds(0.8f);
+            Focus(a);
+            yield return Frames(8);
+        }
+
+        private IEnumerator WorldRun(UnitEntityData a, UnitEntityData b, bool access)
+        {
+            var point = CeilingPoints.All.First(p => p.Id == "PA1");
+            var data = new JObject();
+            yield return VisitPoint(point, data);
+            if (!(bool)data["loaded"]) { Check("room: palace loaded", false, data); yield break; }
+            foreach (var u in LivingUnits().Where(u => u.IsPlayersEnemy && !Game.Instance.Player.Party.Contains(u)).ToList())
+            {
+                clearedBystanders.Add(u);
+                u.IsInGame = false;
+            }
+
+            Work.Install(harmony, product.Assembly.GetType("KingmakerFlight.Native.FloorProbe", true));
+            Check("room: palace loaded", !product.DestinationControls && !product.PilotEnabled && a.View != null,
+                new JObject { ["area"] = Game.Instance.CurrentlyLoadedArea.AssetGuid, ["bystanders"] = clearedBystanders.Count });
+            yield return AuditBay("carpet", -46f, -20f, -4.25f, -1.5f, 1.44f);
+            yield return WithSourceWatch(Hall(a, access), a, b);
+            if (!product.OwnedAltitude(a).HasValue) yield return AuditDoor(a);
+        }
+
+        private IEnumerator Hall(UnitEntityData a, bool access)
+        {
+            Vector3 begin = HallBegin, end = HallEnd;
+            yield return WorldStart(a, begin, "hall-ground");
+            var ground = new Trip();
+            yield return ObserveTrip(a, end, begin.y, 0f, ground);
+            Check("timing: grounded", ground.Passed && (begin - a.Position).To2D().magnitude > 1f, ground.Row);
+
+            yield return WorldStart(a, begin, "hall-low");
+            var launch = Outcome(a, "ascend");
+            yield return Frames(8);
+            var hover = new Trip();
+            yield return ObserveTrip(a, begin, begin.y, 0.5f, hover, stationary: true);
+            Check("timing: hover", launch.Accepted && hover.Passed, hover.Row);
+            var low = new Trip();
+            yield return ObserveTrip(a, end, begin.y, 0.5f, low);
+            Check("timing: moving", low.Passed && (int)low.Row["placementSamples"] > 0, low.Row);
+            var down = Outcome(a, "land");
+            yield return Frames(6);
+            if (!down.Accepted || !LandedState(a)) { Check("access: landing", false, new JObject()); yield break; }
+            yield return WorldStart(a, begin, "hall-climb");
+            launch = Outcome(a, "ascend");
+            yield return Frames(10);
+            Vector3 origin = a.Position;
+            bool takeoff = launch.Accepted && ReachedStep(a, 0.5f) && (origin - begin).To2D().magnitude <= 0.05f;
+            int rolls = product.PilotCheckCounts[0], orders = product.AimOrdersCommitted;
+            string change = product.TrySetAltitude(a, 2.5f);
+            yield return Frames(10);
+            var result = new JObject
+            {
+                ["origin"] = NativeProbe.V(origin), ["target"] = NativeProbe.V(end),
+                ["start"] = NativeProbe.V(a.Position), ["takeoff"] = takeoff,
+                ["height"] = product.OwnedAltitude(a), ["carrier"] = a.FlyHeight,
+                ["request"] = 2.5f, ["change"] = change, ["rolls"] = product.PilotCheckCounts[0] - rolls,
+                ["orders"] = product.AimOrdersCommitted - orders, ["access"] = access
+            };
+            bool expected = access ? change == null && ReachedStep(a, 2.5f)
+                : change != null && change.Contains("unverified") && ReachedStep(a, 0.5f);
+            Check("access: same climb", takeoff && expected && (int)result["orders"] == 0 && (int)result["rolls"] == 0, result);
+            if (!expected) { LandIfHeld(a); yield break; }
+            var air = new Trip();
+            yield return ObserveTrip(a, end, begin.y, access ? 2.5f : 0.5f, air);
+            Check("access: hall travel", air.Passed, air.Row);
+            down = Outcome(a, "land");
+            yield return Frames(10);
+            bool placed = down.Accepted && LandedState(a) && (a.Position - end).magnitude <= 0.05f;
+            var walk = new Trip();
+            if (placed) yield return ObserveTrip(a, begin, end.y, 0f, walk);
+            walk.Row["placed"] = placed;
+            Check("access: landing", placed && walk.Passed && !product.AimCapturing, walk.Row);
+        }
+
+        private static Vector3 HallBegin => new Vector3(-36f, 1.440024f, -2.85f);
+        private static Vector3 HallEnd => new Vector3(-44f, 1.440024f, -2.85f);
+
+        // Independent, denser grid. Include the four boundaries and a set
+        // of centres shifted by half a cell from the authoring samples.
+        private IEnumerator AuditBay(string name, float west, float east, float south, float north, float y)
+        {
+            int layer = FreePhysicsLayer();
+            var root = new GameObject(ProbeRoot);
+            var rows = new JArray();
+            int missing = 0;
+            float least = float.PositiveInfinity;
+            int nx = Mathf.CeilToInt((east - west) / 0.25f);
+            int nz = Mathf.CeilToInt((north - south) / 0.25f);
+            try
+            {
+                var copies = DormantGeometry(new JObject()).Where(d => LightingCandidate(d) && d.Shape != null)
+                    .GroupBy(d => d.Source).Select(g => g.OrderByDescending(d => d.IsCollider).First())
+                    .Select(d => SurveyCopy(d, layer, root)).ToList();
+                Physics.SyncTransforms();
+                for (int phase = 0; phase < 2; phase++)
+                for (int i = 0; i <= nx - phase; i++)
+                for (int j = 0; j <= nz - phase; j++)
+                {
+                    var p = new Vector3(Mathf.Lerp(west, east, (i + 0.5f * phase) / nx),
+                        y, Mathf.Lerp(south, north, (j + 0.5f * phase) / nz));
+                    if (!Beneath(p, y, out RaycastHit low))
+                    {
+                        missing++;
+                        continue;
+                    }
+
+                    var map = LocalMapArea.GetClosest(p);
+                    float? surface = SurfaceAbove(low.point, copies);
+                    if (surface.HasValue) least = Mathf.Min(least, surface.Value);
+                    else missing++;
+                    bool clear = Physics.Raycast(low.point + Vector3.up * 4.5f, Vector3.down, out RaycastHit test, 5f,
+                        NativeProbe.GroundMask) && Mathf.Abs(test.point.y - low.point.y) <= 0.01f;
+                    bool contact = Physics.SphereCast(low.point + Vector3.up * 0.65f, 0.4f, Vector3.down, out RaycastHit rim,
+                        1f, NativeProbe.GroundMask);
+                    rows.Add(new JArray(p.x, low.point.y, p.z, surface, clear, contact ? (float?)(0.25f - rim.distance) : null,
+                        map?.AreaPart?.AssetGuid, map?.gameObject.scene.name, low.collider.gameObject.scene.name,
+                        (Node(p) - low.point).To2D().magnitude, phase));
+                }
+            }
+            finally
+            {
+                root.SetActive(false);
+                UnityEngine.Object.Destroy(root);
+            }
+            yield return Frames(2);
+            var report = new JObject { ["name"] = name, ["area"] = Game.Instance.CurrentlyLoadedArea.AssetGuid,
+                ["rows"] = rows, ["missing"] = missing, ["lowest"] = least };
+            evidence.WriteJson("audit-" + name + ".json", report);
+            Check("room: sampled " + name, root == null && rows.Count > 20 && missing == 0, new JObject
+            {
+                ["region"] = name, ["rows"] = rows.Count, ["missing"] = missing, ["lowest"] = least,
+                ["minFloor"] = rows.Min(r => (float)r[1]), ["maxFloor"] = rows.Max(r => (float)r[1]),
+                ["placementConflicts"] = rows.Count(r => !(bool)r[4]), ["largestSnap"] = rows.Max(r => (float)r[9])
+            });
+        }
+
+        private static StandardDoor AtriumDoor() =>
+            UnityEngine.Object.FindObjectsOfType<StandardDoor>().SingleOrDefault(d => d.name == "AtriumDoor");
+
+        private IEnumerator UseDoor(UnitEntityData a, StandardDoor door)
+        {
+            if (door != null && !door.IsOpen && door.CanInteract() && door.SelectUnit(new List<UnitEntityData> { a }) == a)
+            {
+                a.Commands.Run(new UnitInteractWithObject(door));
+                yield return Seconds(4f);
+            }
+        }
+
+        private IEnumerator AuditDoor(UnitEntityData a)
+        {
+            var door = AtriumDoor();
+            if (door == null) { Check("room: atrium survey", false, new JObject()); yield break; }
+            var report = new JObject { ["closed"] = !door.IsOpen, ["interactive"] = door.CanInteract(),
+                ["door"] = NativeProbe.V(door.transform.position) };
+            yield return WorldStart(a, HallEnd, "atrium");
+            yield return ScreenCamera("west-closed", new Vector3(-43f, 2.95f, -2.85f), Quaternion.Euler(-15f, 270f, 0f), false, 86f, 100f);
+            yield return UseDoor(a, door);
+            report["open"] = door.IsOpen;
+            report["near"] = NativeProbe.V(a.Position);
+            yield return ScreenCamera("west-after", new Vector3(-43f, 2.95f, -2.85f), Quaternion.Euler(-15f, 270f, 0f), false, 86f, 100f);
+            yield return ScreenCamera("west-inward", new Vector3(-64f, 2.95f, -2.85f), Quaternion.Euler(-12f, 90f, 0f), false, 82f, 100f);
+            var samples = new JArray();
+            var lintel = new JArray();
+            int layer = FreePhysicsLayer();
+            var root = new GameObject(ProbeRoot);
+            try
+            {
+                var copies = DormantGeometry(new JObject()).Where(d => LightingCandidate(d) && d.Shape != null)
+                    .GroupBy(d => d.Source).Select(g => SurveyCopy(g.First(), layer, root)).ToList();
+                var span = new Bounds(door.transform.position + Vector3.up * 3f, new Vector3(4f, 6f, 5f));
+                var stone = new List<MeshCollider>();
+                foreach (var m in UnityEngine.Object.FindObjectsOfType<MeshFilter>())
+                {
+                    if (m.sharedMesh == null || m.GetComponentInParent<UnitEntityView>() != null) continue;
+                    var renderer = m.GetComponent<MeshRenderer>();
+                    if (renderer == null || !renderer.enabled || !renderer.bounds.Intersects(span)) continue;
+                    stone.Add(SurveyCopy(new Dormant { Source = m.transform, Shape = m.sharedMesh }, layer, root));
+                }
+                Physics.SyncTransforms();
+                for (int i = -280; i <= -176; i++)
+                for (int j = -36; j <= 8; j++)
+                {
+                    var p = new Vector3(i * 0.25f, 1.35f, j * 0.25f);
+                    if (!LowHit(p, out RaycastHit f)) continue;
+                    var q = f.point;
+                    var local = LocalMapArea.GetClosest(q);
+                    samples.Add(new JArray(q.x, q.y, q.z, SurfaceAbove(q, copies), (Node(q) - q).To2D().magnitude,
+                        f.normal.y, f.collider.gameObject.scene.name, local?.AreaPart?.AssetGuid, f.collider.name));
+                }
+                for (int i = -24; i <= 24; i++)
+                for (int j = -24; j <= 24; j++)
+                {
+                    var p = door.transform.position + new Vector3(i * 0.075f, 0.5f, j * 0.075f);
+                    float? underside = SurfaceAbove(p, stone);
+                    if (underside.HasValue) lintel.Add(new JArray(p.x, underside, p.z));
+                }
+                report["meshes"] = stone.Count;
+            }
+            finally
+            {
+                root.SetActive(false);
+                UnityEngine.Object.Destroy(root);
+            }
+            yield return Frames(3);
+            report["columns"] = samples;
+            report["lintel"] = lintel;
+            evidence.WriteJson("west.json", report);
+            Check("room: atrium survey", root == null && samples.Count > 50,
+                new JObject { ["open"] = door.IsOpen, ["closed"] = report["closed"], ["samples"] = samples.Count,
+                    ["intersections"] = lintel.Count, ["near"] = report["near"] });
+        }
+    }
+}

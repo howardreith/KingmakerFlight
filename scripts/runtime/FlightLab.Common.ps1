@@ -2412,6 +2412,21 @@ $script:RequiredChecks = @{
         'rooms: caves' = 1
         'rooms: staglord' = 1
     }
+    'r01-room-baseline' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'flight source:' = 1
+        'room: palace loaded' = 1
+        'timing: grounded' = 1
+        'timing: hover' = 1
+        'timing: moving' = 1
+        'access: same climb' = 1
+        'access: hall travel' = 1
+        'access: landing' = 1
+        'room: sampled carpet' = 1
+        'room: atrium survey' = 1
+    }
     'r01-floor-guard' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
