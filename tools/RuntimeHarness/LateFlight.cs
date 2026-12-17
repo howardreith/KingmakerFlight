@@ -75,7 +75,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(8);
             var airborne = Snapshot(second, 1.5f);
             trial["independent"] = airborne;
-            RequireSave("immediate takeoff", trial["independentTakeoff"].Type == JTokenType.Null && (bool)airborne["ok"] &&
+            RequireSave("immediate takeoff", (string)trial["independentTakeoff"] == null && (bool)airborne["ok"] &&
                 product.OwnedCount == 2, airborne);
         }
 
@@ -122,7 +122,7 @@ namespace KingmakerFlight.RuntimeHarness
                 actual != null && actual.Name == slot.Name && actual.OperationState == SaveInfo.StateType.None && actual.FolderName == null &&
                 ((string)sample["message"] ?? "").StartsWith("Flight stopped that save", StringComparison.Ordinal) &&
                 Directory.GetFiles(dir).Length == 1 && Evidence.Sha256(Path.Combine(dir, request.Save)) == SaveBoundary.LoadedHash;
-            RequireSave(label + " refused", refused && sample["refusal"].Type == JTokenType.Null &&
+            RequireSave(label + " refused", refused && (string)sample["refusal"] == null &&
                 (int)sample["ownedAtHeader"] == owned && (int)sample["ownedAfterTakeoff"] == owned + 1 && (bool)after["ok"], sample);
             SaveBoundary.Verify();
             evidence.Shot("late-" + label);
