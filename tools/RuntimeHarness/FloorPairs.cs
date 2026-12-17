@@ -157,6 +157,8 @@ namespace KingmakerFlight.RuntimeHarness
                 }
             }
             yield return FloorLeg(a, id + "-low", start, lowEnd, 0.5f, walkAway: true);
+            if (guarded && id == "TR2" && !product.OwnedAltitude(a).HasValue)
+                yield return FloorLeg(a, id + "-ordinary", start, lowEnd, 0.5f, walkAway: true, nativeWalk: true);
         }
 
         private IEnumerator ReplacementOnUnload(UnitEntityData a, Vector3 start, Vector3 end)
@@ -404,7 +406,7 @@ namespace KingmakerFlight.RuntimeHarness
         }
 
         private IEnumerator FloorLeg(UnitEntityData a, string name, Vector3 start, Vector3 target, float height,
-            bool induced = false, bool walkAway = false, JObject report = null)
+            bool induced = false, bool walkAway = false, JObject report = null, bool nativeWalk = false)
         {
             bool walk = (target - start).To2D().magnitude > 1.9f;
             var data = report ?? new JObject();
@@ -556,9 +558,29 @@ namespace KingmakerFlight.RuntimeHarness
                 valid &= (float)data["walkSnap"] < 0.05f && (a.Position - start).To2D().magnitude > 0.85f;
                 data["walkBackTarget"] = NativeProbe.V(start);
                 a.Orientation = Quaternion.LookRotation(start - target).eulerAngles.y;
-                a.Commands.Run(new UnitMoveTo(start, 0f) { ForcedPath = new ForcedPath(new List<Vector3> { a.Position, start }) });
-                yield return Seconds(2f);
+                var walkCommand = new UnitMoveTo(start, 0f);
+                if (!nativeWalk) walkCommand.ForcedPath = new ForcedPath(new List<Vector3> { a.Position, start });
+                data["gamePath"] = nativeWalk;
+                data["groundedBeforeWalk"] = !product.OwnedAltitude(a).HasValue && Near(a.FlyHeight, 0f);
+                a.Commands.Run(walkCommand);
+                var terminal = new JArray();
+                float finish = Time.realtimeSinceStartup + 2f;
+                float lastX = a.Position.x;
+                while (Time.realtimeSinceStartup < finish)
+                {
+                    yield return null;
+                    Vector3 v = a.View.transform.position;
+                    if (lastX == a.Position.x && a.Position.x == v.x) continue;
+                    lastX = a.Position.x;
+                    terminal.Add(new JArray(Time.frameCount, a.Position.x, v.x, a.Position.z, v.z, a.FlyHeight,
+                        a.View.MovementAgent.IsReallyMoving, walkCommand.IsFinished, Time.unscaledDeltaTime));
+                }
+
+                data["walkSamples"] = terminal;
+                data["finished"] = walkCommand.IsFinished;
+                data["viewMiss"] = (a.View.transform.position - start).To2D().magnitude;
                 Sample("walkAway", 0f);
+                valid &= (bool)data["groundedBeforeWalk"] && (bool)data["finished"] && (float)data["viewMiss"] <= 0.05f;
                 data["walkBackMiss"] = (a.Position - start).To2D().magnitude;
                 valid &= (float)data["walkBackMiss"] <= 0.05f;
             }

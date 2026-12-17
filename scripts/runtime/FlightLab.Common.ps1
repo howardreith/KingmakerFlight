@@ -2415,6 +2415,7 @@ $script:RequiredChecks = @{
         'floor: ridge landing' = 1
         'floor: native unforced move' = 1
         'floor: view replacement' = 1
+        'floor: TR2-ordinary' = 1
         'floor refusal: TR2' = 1
         'floor: VT6-low' = 1
         'floor: TR2-low' = 1
