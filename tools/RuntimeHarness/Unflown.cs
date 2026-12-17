@@ -36,7 +36,8 @@ namespace KingmakerFlight.RuntimeHarness
                     yield return GroundOnly(a, "old gallery", new Vector3(modded ? -44.0344f : -44.017f, 1.44f, -2.85f), HallBegin, false);
                     yield return GroundOnly(a, "wide gallery", new Vector3(modded ? -44.016f : -43.9848f, 1.44f, -2.85f), HallBegin, false);
                     yield return GroundOnly(a, "baseline gallery", new Vector3(-43.994f, 1.44f, -2.85f), HallBegin, false);
-                    yield return GroundOnly(a, "current gallery", modded ? new Vector3(-44.021f, 1.44f, -2.85f) : new Vector3(-44.0009f, 1.44f, -2.85f), HallBegin, false);
+                    yield return GroundOnly(a, "previous gallery", modded ? new Vector3(-44.021f, 1.44f, -2.85f) : new Vector3(-44.0009f, 1.44f, -2.85f), HallBegin, false);
+                    yield return GroundOnly(a, "current gallery", modded ? new Vector3(-43.9939f, 1.44f, -2.85f) : new Vector3(-44.0142f, 1.44f, -2.85f), HallBegin, false);
                 }
                 else
                 {
@@ -51,9 +52,12 @@ namespace KingmakerFlight.RuntimeHarness
                     yield return GroundOnly(a, "first native", new Vector3(modded ? 25.5078f : 25.5013f, 1.3822f, 4.5f), middle, false);
                     yield return GroundOnly(a, "release supplied", new Vector3(modded ? 25.5141f : 25.5027f, 1.3822f, modded ? 4.4999f : 4.5f), middle, true);
                     yield return GroundOnly(a, "release native", new Vector3(modded ? 25.548f : 25.5429f, 1.3822f, 4.4998f), middle, false);
-                    yield return GroundOnly(a, "current supplied", modded ? new Vector3(25.5097f, 1.3822f, 4.5f) : new Vector3(25.5094f, 1.3822f, 4.5f), middle, true);
-                    yield return GroundOnly(a, "current native", modded ? new Vector3(25.5063f, 1.3822f, 4.5f) : new Vector3(25.5118f, 1.3822f, 4.5f), middle, false);
-                    yield return GroundOnly(a, "current exit", modded ? new Vector3(25.5264f, 1.3822f, 4.4999f) : new Vector3(25.5254f, 1.3822f, 4.4999f), new Vector3(24.0f, 1.3827f, 4.5f), false);
+                    yield return GroundOnly(a, "previous supplied", modded ? new Vector3(25.5097f, 1.3822f, 4.5f) : new Vector3(25.5094f, 1.3822f, 4.5f), middle, true);
+                    yield return GroundOnly(a, "current supplied", modded ? new Vector3(25.5326f, 1.3822f, 4.4999f) : new Vector3(25.5072f, 1.3822f, 4.5f), middle, true);
+                    yield return GroundOnly(a, "previous native", modded ? new Vector3(25.5063f, 1.3822f, 4.5f) : new Vector3(25.5118f, 1.3822f, 4.5f), middle, false);
+                    yield return GroundOnly(a, "current native", modded ? new Vector3(25.5107f, 1.3822f, 4.5f) : new Vector3(25.5049f, 1.3822f, 4.5f), middle, false);
+                    yield return GroundOnly(a, "previous exit", modded ? new Vector3(25.5264f, 1.3822f, 4.4999f) : new Vector3(25.5254f, 1.3822f, 4.4999f), new Vector3(24.0f, 1.3827f, 4.5f), false);
+                    yield return GroundOnly(a, "current exit", modded ? new Vector3(25.5206f, 1.3822f, 4.4999f) : new Vector3(25.5042f, 1.3822f, 4.5f), new Vector3(24.0f, 1.3827f, 4.5f), false);
                 }
             }
             Check("control: never flown", product.OwnedCount == 0 && !product.PilotEnabled && !product.DestinationControls

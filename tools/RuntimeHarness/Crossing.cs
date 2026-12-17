@@ -13,11 +13,11 @@ namespace KingmakerFlight.RuntimeHarness
 {
     internal sealed partial class ElevationScenario
     {
-        private const float AisleHigh = 6.5f;
-        private static Vector3 AisleHome => new Vector3(27.125f, 1.38162f, 1.5f);
-        private static Vector3 AisleGoal => new Vector3(27.125f, 1.38164f, 7.75f);
-        private static Vector3 AisleUnder => new Vector3(27.125f, 1.38164f, 4.5f);
-        private static Vector3 AisleWalk => new Vector3(25.75f, 1.38154f, 1.5f);
+        private const float AisleHigh = 5.5f;
+        private static Vector3 AisleHome => new Vector3(20.25f, 1.4084f, 10.75f);
+        private static Vector3 AisleGoal => new Vector3(20.25f, 1.41059f, 17.25f);
+        private static Vector3 AisleUnder => new Vector3(20.5f, 1.4084f, 13.125f);
+        private static Vector3 AisleWalk => new Vector3(20.25f, 1.4084f, 8.75f);
         private enum Passage { Tower, Stone, Throne }
 
         // Diagnostic sweep. The next order starts from the actual stop,
@@ -197,7 +197,7 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Adjust(a, input, side + " descend", -1, highFeet);
                 if (!ReachedStep(a, 0.5f)) yield break;
                 var trip = new Trip();
-                yield return FlyOpening(a, input, side, start, end, trip);
+                yield return FlyOpening(a, input, side, start, end, trip, underLight: nave);
                 if (!trip.Passed) yield break;
                 yield return Adjust(a, input, side + " rise", 1, highFeet);
                 evidence.Shot(side + "-high");
@@ -280,7 +280,7 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(5);
         }
 
-        private IEnumerator FlyOpening(UnitEntityData a, DestinationSample input, string side, Vector3 start, Vector3 end, Trip trip, float height = 0.5f)
+        private IEnumerator FlyOpening(UnitEntityData a, DestinationSample input, string side, Vector3 start, Vector3 end, Trip trip, float height = 0.5f, bool underLight = false)
         {
             int orders = product.AimOrdersCommitted, rolls = product.PilotCheckCounts[0], clicks = input.ClicksSent;
             input.X += 60f;
@@ -363,13 +363,18 @@ namespace KingmakerFlight.RuntimeHarness
             row["command"] = product.AimLastOrder;
             row["frames"] = samples.Count;
             row["samples"] = samples;
-            row["nearLight"] = samples.Count(v => (float)v["entity"][0] >= 27.25f - a.Corpulence
-                && (float)v["entity"][0] <= 29.75f + a.Corpulence && (float)v["entity"][2] >= 3.25f
-                && (float)v["entity"][2] <= 5.875f);
+            // A waypoint on either side is insufficient. The horizontal
+            // footprint must actually pass beneath a measured triangle.
+            row["nearLight"] = samples.Count(v =>
+            {
+                float x = (float)v["entity"][0] - AisleUnder.x;
+                float z = (float)v["entity"][2] - AisleUnder.z;
+                return x * x + z * z <= a.Corpulence * a.Corpulence;
+            });
             row["body"] = bodyHeight;
             row["radius"] = a.Corpulence;
             if (pathEnd.HasValue) row["pathEndpoint"] = NativeProbe.V(pathEnd.Value);
-            trip.Passed = (float)row["fromError"] <= 0.05f && shown && supported && input.ClicksSent == clicks + 1 && (int)row["orders"] == 1
+            trip.Passed = (!underLight || (int)row["nearLight"] > 0) && (float)row["fromError"] <= 0.05f && shown && supported && input.ClicksSent == clicks + 1 && (int)row["orders"] == 1
                 && (int)row["rolls"] == 0 && length >= range - 0.05f && miss <= 0.05f && photographed
                 && ReachedStep(a, height) && corrected <= 0.05f && pathEnd.HasValue && samples.Count >= 5
                 && !a.Commands.Raw.Any(c => c is UnitMoveTo && !c.IsFinished)

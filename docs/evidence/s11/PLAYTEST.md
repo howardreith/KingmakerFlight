@@ -16,11 +16,11 @@ Allow for startup and restoration around seven timed minutes. Use the game windo
 
 ## Mansion aisle · 240 seconds · destinations on, pilot off
 
-- In Jamandi’s throne room begin under the **South** caption. The two dark captions are disposable practice aids. Aim just below the centre of a caption, about 11 screen pixels below the box. The north and south bays are 6.25 m apart. Rotate or zoom if the chandelier or a person covers the target. Use empty floor.
-- Tap PageUp and release. Hover at 0.5 m with no extra climb queued. Move over a toolbar, tap PageUp six more times and check for a **6.5 m preview** with no movement yet. Enter confirms a climb in place. Try Escape on a separate explicit preview.
+- In Jamandi’s throne room begin under the **South** caption. The two dark captions are disposable practice aids. Aim just below the centre of a caption, about 11 screen pixels below the box. The north and south bays are 6.5 m apart. Rotate or zoom if the chandelier or a person covers the target. Use empty floor.
+- Tap PageUp and release. Hover at 0.5 m with no extra climb queued. Move over a toolbar, tap PageUp five more times and check for a **5.5 m preview** with no movement yet. Enter confirms a climb in place. Try Escape on a separate explicit preview.
 - Point just below **North**. Expect red and a chandelier warning even though the far bay has headroom. A click should leave you hovering. If the message describes an unverified space, centre the pointer again. Do not force a path.
-- Cancel an outstanding plan if necessary. From the toolbar, tap PageDown six times, check the 0.5 m preview and press Enter. Point just below **North** again. Look for a steady green endpoint. Click once and let the flyer finish. Watch for flashing or an unexpected landing.
-- Rise to 6.5 m in the north bay and repeat toward **South**. First check refusal, then descend to 0.5 m and fly back. Rise again. Press End to land, then walk a few steps toward the carpet. If a climb is unavailable, check the footprint against the caption before trying again. Stay grounded for cleanup.
+- Cancel an outstanding plan if necessary. From the toolbar, tap PageDown five times, check the 0.5 m preview and press Enter. Point just below **North** again. Look for a steady green endpoint. Click once and let the flyer finish. Watch for flashing or an unexpected landing.
+- Rise to 5.5 m in the north bay and repeat toward **South**. First check refusal, then descend to 0.5 m and fly back. Rise again. Press End to land, then walk a few steps along the carpet away from the light. If a climb is unavailable, check the footprint against the caption before trying again. Stay grounded for cleanup.
 
 ## Optional checks while time allows
 
