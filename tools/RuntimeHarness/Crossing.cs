@@ -23,7 +23,7 @@ namespace KingmakerFlight.RuntimeHarness
         // Diagnostic sweep. The next order starts from the actual stop,
         // including when a strict endpoint check fails. No height grant
         // or apparent short stop is counted as a successful crossing.
-        private IEnumerator AisleSweep(UnitEntityData a, UnitEntityData b)
+        private IEnumerator AisleSweep(UnitEntityData a, UnitEntityData b, bool carpet = false)
         {
             var site = CeilingPoints.All.Single(p => p.Id == "TR2");
             var row = new JObject();
@@ -33,18 +33,24 @@ namespace KingmakerFlight.RuntimeHarness
             var input = new DestinationSample { Ui = true };
             AimInjector.Destination = input;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("land after aisle survey", () => LandIfHeld(a)));
-            yield return WithSourceWatch(AisleLegs(a, input), a, b);
+            yield return WithSourceWatch(AisleLegs(a, input, carpet), a, b);
         }
 
-        private IEnumerator AisleLegs(UnitEntityData a, DestinationSample input)
+        private IEnumerator AisleLegs(UnitEntityData a, DestinationSample input, bool carpet)
         {
-            yield return WorldStart(a, new Vector3(27.625f, 1.38289f, 1.5f), "aisle");
+            Vector3 origin = carpet ? new Vector3(20.25f, 1.38f, 10.75f) : new Vector3(27.625f, 1.38289f, 1.5f);
+            if (!Beneath(origin, origin.y, out RaycastHit floor)) yield break;
+            yield return WorldStart(a, floor.point, "aisle");
             var launch = Outcome(a, "ascend");
             yield return Frames(12);
             if (!launch.Accepted || !ReachedStep(a, 0.5f) || product.PilotEnabled || !product.DestinationControls)
                 yield break;
             int leg = 0;
-            foreach (Vector3 bay in new[]
+            foreach (Vector3 bay in carpet ? new[]
+            {
+                new Vector3(20.25f, 10.75f, 17.25f), new Vector3(19.75f, 10.5f, 17f),
+                new Vector3(20.5f, 10f, 17.5f), new Vector3(20f, 11f, 17f)
+            } : new[]
             {
                 new Vector3(27.625f, 1.5f, 7.75f), new Vector3(27.625f, 2.125f, 7f),
                 new Vector3(27.375f, 1.375f, 7.5f), new Vector3(27.5f, 2f, 8.125f),
@@ -55,13 +61,14 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     if (!Beneath(new Vector3(bay.x, 1.38f, z), 1.38f, out RaycastHit hit)) yield break;
                     var trip = new Trip();
-                    yield return FlyOpening(a, input, "probe-" + (++leg), a.Position, hit.point, trip);
+                    if (!Beneath(a.Position, floor.point.y, out RaycastHit here)) yield break;
+                    yield return FlyOpening(a, input, "probe-" + (++leg), here.point, hit.point, trip);
                     if (!ReachedStep(a, 0.5f) || a.View.MovementAgent.IsReallyMoving || (int)trip.Row["orders"] != 1
                         || (float)trip.Row["miss"] >= 0.25f) yield break;
                 }
             var land = Outcome(a, "land");
             yield return Frames(10);
-            Check("aisle: finished", leg == 16 && land.Accepted && LandedState(a), new JObject { ["legs"] = leg });
+            Check("aisle: finished", leg == (carpet ? 8 : 16) && land.Accepted && LandedState(a), new JObject { ["legs"] = leg });
         }
 
         private IEnumerator Crossing(UnitEntityData a, UnitEntityData b, Passage passage)

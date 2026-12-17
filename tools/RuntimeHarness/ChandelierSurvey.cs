@@ -59,6 +59,7 @@ namespace KingmakerFlight.RuntimeHarness
             int layer = FreePhysicsLayer();
             var root = new GameObject(ProbeRoot);
             var columns = new JArray();
+            var carpet = new JArray();
             var hanging = new JArray();
             var center = new Vector3(25.4f, 1.38f, 4.5f);
             try
@@ -66,7 +67,7 @@ namespace KingmakerFlight.RuntimeHarness
                 var lights = DormantGeometry(new JObject()).Where(d => LightingCandidate(d) && d.Shape != null)
                     .GroupBy(d => d.Source).Select(g => SurveyCopy(g.First(), layer, root)).ToList();
                 var solids = new List<MeshCollider>();
-                var box = new Bounds(center + Vector3.up * 6f, new Vector3(13f, 15f, 18f));
+                var box = new Bounds(center + Vector3.up * 6f, new Vector3(21f, 15f, 34f));
                 foreach (var m in UnityEngine.Object.FindObjectsOfType<MeshFilter>())
                 {
                     if (m.sharedMesh == null || m.GetComponentInParent<UnitEntityView>() != null) continue;
@@ -79,12 +80,13 @@ namespace KingmakerFlight.RuntimeHarness
                 Physics.SyncTransforms();
                 int mask = ~((1 << layer) | (1 << 4) | (1 << 9) | (1 << 10) | (1 << 15) | (1 << 16)
                     | (1 << 17) | (1 << 18) | (1 << 22));
-                for (int ix = 0; ix <= 28; ix++)
+                for (int ix = 0; ix <= 96; ix++)
                 {
                     if (ix % 4 == 0) yield return null;
-                    for (int iz = 0; iz <= 132; iz++)
+                    for (int iz = 0; iz <= (ix <= 28 ? 132 : 400); iz++)
                     {
-                        var p = new Vector3(26.5f + ix * 0.0625f, center.y, 0.5f + iz * 0.0625f);
+                        var p = ix <= 28 ? new Vector3(26.5f + ix * 0.0625f, center.y, 0.5f + iz * 0.0625f)
+                            : new Vector3(18.125f + (ix - 29) * 0.0625f, center.y, -6f + iz * 0.0625f);
                         if (!Beneath(p, center.y, out RaycastHit low)) continue;
                         var q = low.point;
                         var map = LocalMapArea.GetClosest(q);
@@ -96,7 +98,7 @@ namespace KingmakerFlight.RuntimeHarness
                             out RaycastHit c, from + 0.5f, NativeProbe.GroundMask) ? (float?)c.point.y : null;
                         float? lift = Physics.SphereCast(q + Vector3.up * 0.65f, 0.4f, Vector3.down, out RaycastHit rim,
                             1f, NativeProbe.GroundMask) ? (float?)(0.25f - rim.distance) : null;
-                        columns.Add(new JArray(p.x, q.y, p.z, SurfaceAbove(q, lights), SurfaceAbove(q + Vector3.up * 1.5f, solids),
+                        (ix <= 28 ? columns : carpet).Add(new JArray(p.x, q.y, p.z, SurfaceAbove(q, lights), SurfaceAbove(q + Vector3.up * 1.5f, solids),
                             lowFree, clear, Height(8.5f), lift, map?.AreaPart?.AssetGuid, map?.gameObject.scene.name,
                             low.collider.gameObject.scene.name, low.collider.name, (Node(q) - q).To2D().magnitude,
                             low.normal.y, Height(2.5f), Height(7.5f)));
@@ -148,6 +150,9 @@ namespace KingmakerFlight.RuntimeHarness
                 && (float?)centre[4] >= 8.9f && (float?)centre[4] <= 9.2f
                 && Mathf.Abs((float)centre[4] - (float)centre[7]) <= 0.01f,
                 new JObject { ["centre"] = centre });
+            evidence.WriteJson("carpet-grid.json", new JObject { ["columns"] = carpet });
+            Check("survey: centre", carpet.Count > 5000, new JObject { ["rows"] = carpet.Count });
+            yield return ScreenCamera("carpet-plan", new Vector3(20.2f, 14f, 6.5f), Quaternion.Euler(90f, 0, 0), true, 14f, 40f);
             yield return NavePaths(flyer);
             yield return ScreenCamera("nave-plan", center + Vector3.up * 13f, Quaternion.Euler(90f, 0f, 0f), true, 8f, 40f);
             yield return ScreenCamera("nave-level", new Vector3(27.5f, 3.1f, -1f), Quaternion.Euler(-35f, 0, 0), false, 93f, 43f);

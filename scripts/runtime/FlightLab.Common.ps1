@@ -2555,6 +2555,7 @@ $script:RequiredChecks = @{
         'fixture is inside the isolated profile' = 1
         'survey: nave' = 1
         'survey: paths' = 1
+        'survey: centre' = 1
         'survey: overhead' = 1
         'grant: nave north' = 1
         'grant: nave south' = 1
@@ -2625,6 +2626,14 @@ $script:RequiredChecks = @{
         'flight source:' = 1
         'aisle: finished' = 1
         'passage: probe-' = 32
+    }
+    'r01-carpet-track' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'flight source:' = 1
+        'aisle: finished' = 1
+        'passage: probe-' = 16
     }
     'r01-floor-guard' = [ordered]@{
         'product loaded and enabled' = 1
