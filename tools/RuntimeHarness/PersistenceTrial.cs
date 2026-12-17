@@ -108,6 +108,7 @@ namespace KingmakerFlight.RuntimeHarness
                 else yield return PrepareWriter();
                 if (LateTrial) yield return LateRequests();
                 if (SaveBoundary.Writer) yield return SaveOnce();
+                if (LateTrial) yield return LateUnload();
             }
             trial["countedHash"] = SaveBoundary.LoadedHash;
             RequireSave("only the load counter changed", File.Exists(path) && Evidence.Sha256(path) == SaveBoundary.LoadedHash);

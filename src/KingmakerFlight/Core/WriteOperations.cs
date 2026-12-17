@@ -42,6 +42,22 @@ namespace KingmakerFlight.Core
             }
         }
 
+        // Every header, even one with nobody flying, holds the copy and seal
+        // checks until its seal or the end of its worker (Pro S12 F5).
+        public bool Header(TSaver saver, out TJob job)
+        {
+            lock (jobs)
+            {
+                if (!Find(saver, out job)) return false;
+                serializing = new WeakReference<TJob>(job);
+                return true;
+            }
+        }
+
+        // Full unload removes those hooks. Not while a flight is owned or a
+        // headed write has yet to pass them.
+        public bool MayRemoveHooks(int ownedFlights) => ownedFlights == 0 && Serializing == null;
+
         public void Cancel(TSaver saver)
         {
             lock (jobs)

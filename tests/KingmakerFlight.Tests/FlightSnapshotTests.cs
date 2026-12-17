@@ -298,6 +298,111 @@ namespace KingmakerFlight.Tests
                 "listed flyers grounded, foreign carrier and position unchanged");
         }
 
+        // FlightPersistence's job: custody is created at the header, copy
+        // failures are recorded and the seal makes the final decision.
+        private sealed class Job
+        {
+            public SaveCustody Custody;
+            public bool CopyRejected;
+        }
+
+        private static Job Headed(WriteOperations<object, Job> jobs, object saver, FlightController c, params Body[] party)
+        {
+            Assert.True(jobs.Header(saver, out var job), "a prepared operation is headed");
+            job.Custody = new SaveCustody();
+            foreach (var b in party)
+                if (c.Find(b.Id) != null) job.Custody.Add(Capture(c, b));
+            return job;
+        }
+
+        private static void Copied(Job job)
+        {
+            try { job.Custody.RequireCurrent(); }
+            catch (InvalidDataException) { job.CopyRejected = true; }
+        }
+
+        // True when the operation published, false when its seal rejected it.
+        private static bool Sealed(WriteOperations<object, Job> jobs, object saver, FlightController c, int rows)
+        {
+            bool published = false;
+            Assert.True(jobs.Consume(saver, job =>
+            {
+                try
+                {
+                    if (job.CopyRejected) throw new InvalidDataException("copy rejected");
+                    var flyers = new FlightSnapshot[rows];
+                    for (int i = 0; i < rows; i++) flyers[i] = Flyer("U" + i, (60 + i).ToString());
+                    job.Custody.Seal(flyers, "header", "player", "party", c.Limits);
+                    published = true;
+                }
+                catch (InvalidDataException) { }
+            }), "the seal hook is still installed and runs once");
+            return published;
+        }
+
+        // Main.OnUnload's order: refuse while a write is headed, release and
+        // shut down, then remove the hooks only if the production decision allows.
+        private static bool Unloaded(FlightController c, WriteOperations<object, Job> jobs)
+        {
+            if (!jobs.MayRemoveHooks(0)) return false;
+            c.ReleaseAll(ReleaseReason.Unloaded);
+            return c.PendingReleaseCount == 0 && jobs.MayRemoveHooks(c.OwnedCount);
+        }
+
+        public static void FullUnloadWaitsForEveryHeadedWrite()
+        {
+            foreach (string sequence in new[] { "before-copy", "before-seal", "grounded", "flyer-at-header", "disable", "aborted-worker" })
+            {
+                var c = new FlightController(new AltitudeLimits(.5f, 9));
+                var jobs = new WriteOperations<object, Job>();
+                var saver = new object();
+                var u = new Body("U");
+                var b = new Body("B");
+                Assert.True(jobs.MayRemoveHooks(0), sequence + ": nothing headed");
+                if (sequence == "flyer-at-header")
+                {
+                    Assert.Null(c.TryTakeOff(u, 2.5f, "red-U"), "U");
+                    u.Place();
+                }
+                jobs.Prepare(saver, new Job());
+                var unheaded = new object();
+                jobs.Prepare(unheaded, new Job());
+                Assert.True(jobs.MayRemoveHooks(0), sequence + ": a prepared slot without a header holds nothing");
+                var job = Headed(jobs, saver, c, u);
+                bool late = sequence != "grounded" && sequence != "flyer-at-header";
+                if (late)
+                {
+                    Assert.Null(c.TryTakeOff(b, 2.5f, "red-B"), sequence + ": late takeoff");
+                    b.Place();
+                }
+                if (sequence == "before-seal") Copied(job);
+                Assert.True(!jobs.MayRemoveHooks(0) && !Unloaded(c, jobs), sequence + ": unload refused while the write is headed");
+                Assert.True(c.OwnedCount == (late ? 1 : sequence == "flyer-at-header" ? 1 : 0), sequence + ": a refused unload releases nothing");
+                if (sequence != "flyer-at-header")
+                {
+                    // Removal's own decision, even with every flight released (FlightPersistence.Remove).
+                    // An ordinary disable releases the same way and never removes the hooks.
+                    c.ReleaseAll(sequence == "disable" ? ReleaseReason.Disabled : ReleaseReason.Unloaded);
+                    Assert.True(!jobs.MayRemoveHooks(c.OwnedCount), sequence + ": every flight released, the hooks still stay");
+                }
+                jobs.Cancel(unheaded);
+                Assert.True(!jobs.MayRemoveHooks(0), sequence + ": another operation ending leaves this one held");
+                if (sequence == "aborted-worker")
+                {
+                    // The worker failed before Copy or Seal: SerializeAndSaveThread's postfix drops it.
+                    jobs.Cancel(saver);
+                    Assert.True(!jobs.Consume(saver, x => { }), "a late callback finds nothing");
+                }
+                else
+                {
+                    if (sequence != "before-seal") Copied(job);
+                    bool published = Sealed(jobs, saver, c, sequence == "flyer-at-header" ? 1 : 0);
+                    Assert.True(published == !late, sequence + (late ? ": the late flight cannot publish" : ": the refused unload left the save intact"));
+                }
+                Assert.True(jobs.MayRemoveHooks(0) && Unloaded(c, jobs), sequence + ": the retried unload succeeds once the write ended");
+            }
+        }
+
         public static void RepeatedAndFailedArchiveCallbacksCannotLeakIntoAnotherWrite()
         {
             var jobs = new WriteOperations<object, FlightSnapshot>();

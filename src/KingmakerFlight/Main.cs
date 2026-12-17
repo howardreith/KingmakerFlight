@@ -175,6 +175,13 @@ namespace KingmakerFlight
             bool done = UnloadSequence.Run(
                 () =>
                 {
+                    // Before any release or teardown: a save being written still needs its copy and seal checks
+                    // (Pro S12 F5), and Flight stays usable until the unload is retried.
+                    if (FlightPersistence.Writing)
+                    {
+                        Log("Unload refused: a save is being written. Try again when it has finished.");
+                        return false;
+                    }
                     Disable(ReleaseReason.Unloaded);
                     bool released = FlightApi.Shutdown();
                     if (!released)
