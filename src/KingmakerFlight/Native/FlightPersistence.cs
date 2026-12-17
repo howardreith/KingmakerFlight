@@ -90,17 +90,20 @@ namespace KingmakerFlight.Native
             loading = null;
         }
 
-        // A save worker cannot log or show UI. Report its refusal here.
-        private static string rejected;
+        private static readonly PendingNotice rejected = new PendingNotice();
+
+        // Main thread only: each host tick, and unload before its teardown.
+        internal static void ReportRejection()
+        {
+            string refusal = rejected.Take();
+            if (refusal == null) return;
+            Main.Log(refusal);
+            FlightInput.ShowMessage("Flight couldn't complete this save. Stop, land on clear ground and save again.");
+        }
 
         internal static void CheckTimeout()
         {
-            string refusal = Interlocked.Exchange(ref rejected, null);
-            if (refusal != null)
-            {
-                Main.Log(refusal);
-                FlightInput.ShowMessage("Flight couldn't complete this save. Stop, land on clear ground and save again.");
-            }
+            ReportRejection();
             if (notify && FlightApi.Active && LoadingProcess.Instance != null &&
                 !LoadingProcess.Instance.IsLoadingInProcess && !LoadingProcess.Instance.IsLoadingScreenActive)
             {
@@ -244,12 +247,16 @@ namespace KingmakerFlight.Native
 
         private static void Seal(ISaver __instance)
         {
-            try { jobs.Consume(__instance, job => job.Seal(__instance)); }
-            catch (Exception error)
+            // Posted inside the write, before it stops holding off unload.
+            jobs.Consume(__instance, job =>
             {
-                Interlocked.Exchange(ref rejected, "Flight save rejected before commit. " + error.Message);
-                throw;
-            }
+                try { job.Seal(__instance); }
+                catch (Exception error)
+                {
+                    rejected.Post("Flight save rejected before commit. " + error.Message);
+                    throw;
+                }
+            });
         }
 
         // Success normally detached this job at Seal. If a worker failed

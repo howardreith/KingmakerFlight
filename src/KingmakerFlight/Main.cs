@@ -182,6 +182,8 @@ namespace KingmakerFlight
                         Log("Unload refused: a save is being written. Try again when it has finished.");
                         return false;
                     }
+                    // A refusal its worker posted after the last host tick is reported before the host goes.
+                    FlightPersistence.ReportRejection();
                     Disable(ReleaseReason.Unloaded);
                     bool released = FlightApi.Shutdown();
                     if (!released)

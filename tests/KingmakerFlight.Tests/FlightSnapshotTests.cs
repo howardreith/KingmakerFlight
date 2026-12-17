@@ -403,6 +403,50 @@ namespace KingmakerFlight.Tests
             }
         }
 
+        public static void TheSealItselfHoldsOffUnloadAndItsRefusalIsReportedOnce()
+        {
+            foreach (bool late in new[] { false, true })
+            {
+                var c = new FlightController(new AltitudeLimits(.5f, 9));
+                var jobs = new WriteOperations<object, Job>();
+                var notice = new PendingNotice();
+                var saver = new object();
+                jobs.Prepare(saver, new Job());
+                var job = Headed(jobs, saver, c);
+                if (late) Assert.Null(c.TryTakeOff(new Body("B"), 2.5f, "red-B"), "late takeoff after the header");
+                bool refusedInside = false, consumedAgain = true, rejected = false;
+                try
+                {
+                    // FlightPersistence.Seal: the refusal is posted inside the write.
+                    Assert.True(jobs.Consume(saver, x =>
+                    {
+                        refusedInside = !jobs.MayRemoveHooks(0) && !Unloaded(c, jobs);
+                        consumedAgain = jobs.Consume(saver, y => { });
+                        try { x.Custody.Seal(new FlightSnapshot[0], "header", "player", "party", c.Limits); }
+                        catch (InvalidDataException error)
+                        {
+                            notice.Post("Flight save rejected before commit. " + error.Message);
+                            throw;
+                        }
+                    }), "the seal runs once");
+                }
+                catch (InvalidDataException) { rejected = true; }
+                Assert.True(refusedInside, (late ? "rejecting" : "publishing") + " seal: unload refused while it runs");
+                Assert.True(!consumedAgain, "a repeated callback cannot consume the payload");
+                Assert.True(rejected == late, "only the late flight is rejected");
+                Assert.True(late || c.OwnedCount == 0, "the refused unload released nothing");
+
+                // Unload before the next host tick: Main.OnUnload takes the refusal before its teardown.
+                Assert.True(jobs.MayRemoveHooks(0), "the write ended, published or not");
+                string reported = notice.Take();
+                Assert.True(late ? reported.EndsWith("A flight began during save.") : reported == null, "reported before teardown");
+                Assert.Null(notice.Take(), "reported once");
+                Assert.True(Unloaded(c, jobs), "the retried unload succeeds");
+                jobs.Cancel(saver);
+                Assert.True(!jobs.Consume(saver, x => { }), "the worker's end finds nothing left to consume");
+            }
+        }
+
         public static void RepeatedAndFailedArchiveCallbacksCannotLeakIntoAnotherWrite()
         {
             var jobs = new WriteOperations<object, FlightSnapshot>();
