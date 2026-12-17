@@ -666,6 +666,12 @@
           "nativeCarrier": 0,
           "positionY": 1.40839732,
           "previousY": 1.40839732
+        },
+        {
+          "representations": 1,
+          "nativeCarrier": 0,
+          "positionY": 1.410604,
+          "previousY": 1.410604
         }
       ],
       "checkedGraph": [
@@ -11765,6 +11771,12 @@
           "nativeCarrier": 0,
           "positionY": 1.40839732,
           "previousY": 1.40839732
+        },
+        {
+          "representations": 1,
+          "nativeCarrier": 0,
+          "positionY": 1.410604,
+          "previousY": 1.410604
         }
       ],
       "checkedGraph": [
