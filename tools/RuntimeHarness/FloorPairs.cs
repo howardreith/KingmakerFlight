@@ -164,7 +164,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 yield return FloorLeg(a, id + "-ordinary", start, lowEnd, 0.5f, walkAway: true, nativeWalk: true);
                 // Keep both original return checks. Separately test a full
-                // return to the clear takeoff point after another landing.
+                // exit along the open aisle after another landing.
                 if (!product.OwnedAltitude(a).HasValue)
                     yield return FloorLeg(a, id + "-exit", start, lowEnd, 0.5f, walkAway: true, nativeWalk: true);
             }
@@ -634,7 +634,7 @@ namespace KingmakerFlight.RuntimeHarness
                 PlacementProbe.Phase = "walkAway";
                 // Use the same walkable snap a ground click receives. Keep
                 // the reference and actual endpoint, including misses.
-                Vector3 raw = name == "TR2-exit" ? start : Vector3.Lerp(start, target, 0.5f);
+                Vector3 raw = name == "TR2-exit" ? target + Vector3.left * 1.5f : Vector3.Lerp(start, target, 0.5f);
                 start = Node(raw);
                 data["rawWalkTarget"] = NativeProbe.V(raw);
                 data["walkSnap"] = (raw - start).To2D().magnitude;
@@ -648,6 +648,7 @@ namespace KingmakerFlight.RuntimeHarness
                 Vector3? lastPathPoint = null;
                 data["walkFrom"] = NativeProbe.V(a.Position);
                 data["walkHeading"] = a.Orientation;
+                data["walkSpeed"] = a.CurrentSpeedMps;
                 a.Commands.Run(walkCommand);
                 var terminal = new JArray();
                 float finish = Time.realtimeSinceStartup + 2f;
@@ -665,6 +666,8 @@ namespace KingmakerFlight.RuntimeHarness
                 }
 
                 data["walkStop"] = NativeProbe.V(a.Position);
+                data["walkIdle"] = !a.View.MovementAgent.IsReallyMoving;
+                if (name.StartsWith("TR2-")) valid &= lastPathPoint.HasValue && (bool)data["walkIdle"];
                 data["walkView"] = NativeProbe.V(a.View.transform.position);
                 if (lastPathPoint.HasValue) data["walkPathEnd"] = NativeProbe.V(lastPathPoint.Value);
                 data["walkSamples"] = terminal;
