@@ -12,6 +12,23 @@ namespace KingmakerFlight.Tests
         private static AirColumn Sample(float x, float y = 0f, float top = 4.3f, float z = 0f) =>
             new AirColumn(Hall, false, x, z, y, y + top);
 
+        public static void MansionHasTwoSeparateBaysAndAnUnflyableHighSpan()
+        {
+            const string id = "0a89ba823d7eab045949d98cf22dcd2c";
+            var key = new AirspaceKey(id, id, "JamandisMansionThroneroom_Mechanics", "JamandisMansionThroneroom_Static");
+            AirColumn At(float z, float height) => new AirColumn(key, false, 27.5f, z, 1.3826f, 1.3826f + height + 1.8f);
+            var map = RoomBook.Reviewed;
+            foreach (float z in new[] { 1.5f, 7.75f })
+            {
+                var start = At(z, 6.5f);
+                Assert.True(map.Check(start, start, 0.5f).Allowed, "measured bay");
+                Assert.True(!map.Check(start, At(z, 9f), 0.5f).Allowed, "bounded overhead");
+                var denied = map.Check(start, At(9.25f - z, 6.5f), 0.5f);
+                Assert.True(denied.Limit == AirspaceLimit.Passage && denied.Region == "Chandelier", "suspended obstacle");
+                Assert.True(map.Check(At(z, 0.5f), At(9.25f - z, 0.5f), 0.5f).Allowed, "clear below");
+            }
+        }
+
         public static void ReviewedRoomsGrantOnlyTheSurveyedFloorAndFootprint()
         {
             Airspace map = RoomBook.Reviewed;
@@ -28,6 +45,13 @@ namespace KingmakerFlight.Tests
             var above = At(-36f, 4.4f, -2.85f, 4.3f);
             Assert.True(!map.Check(under, under, 0.5f).Allowed && !map.Check(above, above, 0.5f).Allowed, "Y matters");
             var atrium = At(-61f, 1.44f, -6.75f, 4.3f);
+            var high = At(-61.5f, 1.44f, -6.75f, 4.3f);
+            var oldTarget = At(-60f, 1.44f, -6.75f, 4.3f);
+            Assert.True(map.Check(high, high, 0.5f).Allowed, "western hover keeps its measured support");
+            Assert.True(map.Check(high, oldTarget, 0.5f).Limit == AirspaceLimit.Unverified
+                && !map.Check(oldTarget, oldTarget, 0.5f).Allowed, "exclude the unreliable eastern endpoint");
+            Assert.True(map.Check(At(-61.5f, 1.44f, -6.75f, 2.3f), At(-60f, 1.44f, -6.75f, 2.3f), 0.5f).Allowed,
+                "no blanket movement restriction");
             Assert.True(map.Check(atrium, atrium, 0.5f).Allowed && !map.Check(atrium, b, 0.5f).Allowed, "no link");
         }
 
@@ -139,6 +163,94 @@ namespace KingmakerFlight.Tests
             var low = Sample(6, top: 1.2f + 1.8f);
             Assert.True(map.Check(low, low, 0.4f).Allowed && !map.Check(low, Sample(6, top: 1.5f + 1.8f), 0.4f).Allowed,
                 "3 m protects the top of the body");
+        }
+
+        private static void EverySplit(Airspace map, AirColumn a, AirColumn b, float radius, bool allow)
+        {
+            // The unsplit trajectory and every equivalent pair of legs must agree in both directions.
+            for (int i = 0; i <= 100; i++)
+            {
+                float f = i / 100f;
+                var p = new AirColumn(a.Key, a.Outdoor, a.X + f * (b.X - a.X), a.Z + f * (b.Z - a.Z),
+                    a.Floor + f * (b.Floor - a.Floor), a.Top + f * (b.Top - a.Top));
+                bool forward = map.Check(a, p, radius).Allowed && map.Check(p, b, radius).Allowed;
+                bool reverse = map.Check(b, p, radius).Allowed && map.Check(p, a, radius).Allowed;
+                Assert.True(forward == allow && reverse == allow,
+                    "split " + i + "% forward=" + forward + " reverse=" + reverse);
+            }
+        }
+
+        public static void TheWholeBodyEntersTheTowerAfterDescendingBelowItsRoof()
+        {
+            const string id = "083fa331576e43047b3159d32c3474e5";
+            var k = new AirspaceKey(id, id, "StagLordFort_Static", "StagLordFort_Static");
+            AirColumn At(float z, float top) => new AirColumn(k, true, 15.75f, z, 0f, top);
+            var a = At(-4.54f, 3.8f);
+            var b = At(-4.34f, 3.7f);
+            var cut = At(-4.36f, 3.71f);
+            var map = RoomBook.Reviewed;
+            bool split = map.Check(a, cut, 0.5f).Allowed && map.Check(cut, b, 0.5f).Allowed;
+            Assert.True(split && map.Check(a, b, 0.5f).Allowed, "watchtower split=" + split + " whole=" + map.Check(a, b, 0.5f).Allowed);
+            EverySplit(map, a, b, 0.5f, true);
+            EverySplit(map, a, b, 0.65f, false);
+        }
+
+        public static void AThreeMillimetreRoofStrikeBetweenLegalEndpointsIsAlwaysRefused()
+        {
+            const string id = "083fa331576e43047b3159d32c3474e5";
+            var k = new AirspaceKey(id, id, "StagLordFort_Static", "StagLordFort_Static");
+            var a = new AirColumn(k, true, 15.75f, -4.54f, 0f, 4f);
+            var b = new AirColumn(k, true, 15.75f, -4.34f, 0f, 3.74f);
+            var map = RoomBook.Reviewed;
+            Assert.True(map.Check(a, a, 0.5f).Allowed && map.Check(b, b, 0.5f).Allowed, "both endpoints clear");
+            EverySplit(map, a, b, 0.5f, false);
+            EverySplit(map, a, b, 0.45f, true);
+        }
+
+        public static void ADecliningTopCanLeaveThePalaceGrantBelowTheDefaultLimit()
+        {
+            const string id = "bf9dbc2998849ee40bbdba9cb40a7d4c";
+            var k = new AirspaceKey(id, id, "IrovettiPalace_Mechanics", "IrovettiPalace_Static");
+            AirColumn At(float x, float top) => new AirColumn(k, false, x, -2.85f, 1.44f, 1.44f + top);
+            var a = At(-45.31f, 3.08f);
+            var b = At(-45.51f, 2.98f);
+            var cut = At(-45.5f, 2.985f);
+            var map = RoomBook.Reviewed;
+            bool split = map.Check(a, cut, 0.5f).Allowed && map.Check(cut, b, 0.5f).Allowed;
+            Assert.True(split && map.Check(a, b, 0.5f).Allowed, "gallery split=" + split + " whole=" + map.Check(a, b, 0.5f).Allowed);
+            EverySplit(map, a, b, 0.5f, true);
+            EverySplit(map, a, b, 0.6f, false);
+        }
+
+        public static void RoofAndFloorLimitsApplyOnlyDuringContact()
+        {
+            // Enter the raised floor band at halfway. The world top is then
+            // 3.50 while the relative top is only 3.30. Earlier tops do not bind.
+            var fixedRoof = new Airspace(Patch(), Patch("beam", low: 0.2f, high: 0.3f, roof: 3.6f, restriction: true));
+            var relative = new Airspace(Patch(), Patch("beam", low: 0.2f, high: 0.3f, roof: 3.6f, restriction: true,
+                reference: RoofReference.AboveSupport));
+            var a = Sample(0, 0.1f, 3.7f);
+            var b = Sample(0.2f, 0.3f, 2.9f);
+            EverySplit(fixedRoof, a, b, 0.4f, false);
+            EverySplit(relative, a, b, 0.4f, true);
+            var onlyLow = new Airspace(Patch(high: 0.2f));
+            EverySplit(onlyLow, a, b, 0.4f, false);
+            EverySplit(onlyLow, Sample(0, 0.1f, 3.06f), b, 0.4f, true);
+        }
+
+        public static void ADiscontinuityCannotCarryPermissionAcrossAGap()
+        {
+            var a = Sample(-1);
+            var b = Sample(1);
+            var separated = new Airspace(Patch(east: -0.001f), Patch("other", west: 0.001f));
+            Assert.True(separated.Valid, "independent grants");
+            EverySplit(separated, a, b, 0.3f, false);
+            var patch = new Airspace(Patch());
+            var other = new AirColumn(new AirspaceKey("variant", "part", "map", "wood"), false, 0, 0, 0, 2.4f);
+            Assert.True(!patch.Check(a, other, 0.3f).Allowed && !patch.Check(other, a, 0.3f).Allowed,
+                "different support scene");
+            var changed = new AirColumn(Hall, true, 0, 0, 0, 2.4f);
+            Assert.True(!patch.Check(changed, a, 0.3f).Allowed, "changed interior classification");
         }
     }
 }

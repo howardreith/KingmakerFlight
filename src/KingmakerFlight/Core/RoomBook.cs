@@ -19,10 +19,21 @@ namespace KingmakerFlight.Core
         private static readonly AirspaceKey Fort = new AirspaceKey(FortArea, FortArea,
             "StagLordFort_Static", "StagLordFort_Static");
 
+        private const string Mansion = "0a89ba823d7eab045949d98cf22dcd2c";
+        private static readonly AirspaceKey Aisle = new AirspaceKey(Mansion, Mansion,
+            "JamandisMansionThroneroom_Mechanics", "JamandisMansionThroneroom_Static");
+
         public static readonly Airspace Reviewed = new Airspace(
+            // Two independently measured bays, never the floor below the light.
+            new Room(Aisle, "South bay", "INTERVALS#aisle", 26.5f, 28.25f, 0.5f, 2.75f,
+                1.35f, 1.42f, RoofReference.FixedWorldY, 10.1f, 0.3f),
+            new Room(Aisle, "North bay", "INTERVALS#aisle", 26.5f, 28.25f, 6.375f, 8.75f,
+                1.35f, 1.42f, RoofReference.FixedWorldY, 10.1f, 0.3f),
+            new Room(Aisle, "Chandelier", "INTERVALS#aisle", 27.25f, 29.75f, 3.25f, 5.875f,
+                1.32f, 1.6f, RoofReference.FixedWorldY, 8.9f, 0.3f, restriction: true),
             new Room(Palace, "Palace gallery", "AIRSPACE#gallery", -46f, -20f, -4.25f, -1.5f,
                 1.41f, 1.47f, RoofReference.FixedWorldY, 7.31f, 0.3f),
-            new Room(Palace, "Atrium carpet", "AIRSPACE#atrium", -62.5f, -59.25f, -7.5f, -6f,
+            new Room(Palace, "Atrium carpet", "INTERVALS#atrium", -62.5f, -60.25f, -7.5f, -6f,
                 1.41f, 1.48f, RoofReference.FixedWorldY, 9.43f, 0.3f),
             // The portal remains subject to the game's door, script and path rules.
             new Room(Palace, "Atrium doorway", "AIRSPACE#door", -49.5f, -47.9f, -4.65f, -1.05f,

@@ -22,6 +22,8 @@
     <Compile Include="**\*.cs" Exclude="bin\**;obj\**" />
     <Compile Include="..\..\tools\RuntimeHarness\KeyPress.cs" Link="Linked\KeyPress.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\ScenarioChecks.cs" Link="Linked\ScenarioChecks.cs" />
+    <Compile Include="..\..\tools\RuntimeHarness\DoorObservation.cs" Link="Linked\DoorObservation.cs" />
+    <Compile Include="..\..\tools\RuntimeHarness\RoomAdmission.cs" Link="Linked\RoomAdmission.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\EncounterChecks.cs" Link="Linked\EncounterChecks.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\GifWriter.cs" Link="Linked\GifWriter.cs" />
     <Compile Include="..\..\tools\RuntimeHarness\HoverChecks.cs" Link="Linked\HoverChecks.cs" />

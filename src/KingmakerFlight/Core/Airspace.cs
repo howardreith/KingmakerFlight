@@ -86,23 +86,23 @@ namespace KingmakerFlight.Core
         internal bool Conflicts(Room b) => Key.Matches(b.Key) && !Restriction && !b.Restriction
             && Low <= b.High && High >= b.Low && West <= b.East && East >= b.West && South <= b.North && North >= b.South;
 
-        internal bool Contains(AirColumn p, float radius) => p.Floor >= Low && p.Floor <= High
-            && p.X - radius >= West && p.X + radius <= East && p.Z - radius >= South && p.Z + radius <= North;
-
-        // Clip the swept footprint to the measured box, including the floor
-        // interval. Square corners on the expanded box err towards restraint.
-        internal bool Intersects(AirColumn a, AirColumn b, float radius)
+        // Positive padding expands obstacles by the radius. Negative padding
+        // erodes a grant so both shoulders stay inside it. A point contact
+        // (first == last) counts, including along a floor-band boundary.
+        internal bool ClipFootprint(AirColumn a, AirColumn b, float padding, out double first, out double last)
         {
-            float first = 0f, last = 1f;
-            return Clip(a.X, b.X, West - radius, East + radius, ref first, ref last)
-                && Clip(a.Z, b.Z, South - radius, North + radius, ref first, ref last)
+            first = 0;
+            last = 1;
+            return Clip(a.X, b.X, West - padding, East + padding, ref first, ref last)
+                && Clip(a.Z, b.Z, South - padding, North + padding, ref first, ref last)
                 && Clip(a.Floor, b.Floor, Low, High, ref first, ref last);
         }
 
-        private static bool Clip(float start, float end, float lo, float hi, ref float first, ref float last)
+        private static bool Clip(double start, double end, double lo, double hi, ref double first, ref double last)
         {
+            if (lo > hi) return false;
             if (end == start) return start >= lo && start <= hi;
-            float x = (lo - start) / (end - start), y = (hi - start) / (end - start);
+            double x = (lo - start) / (end - start), y = (hi - start) / (end - start);
             first = Math.Max(first, Math.Min(x, y));
             last = Math.Min(last, Math.Max(x, y));
             return first <= last;
@@ -111,7 +111,6 @@ namespace KingmakerFlight.Core
         internal float Remaining(AirColumn p) =>
             Roof - Margin - (Reference == RoofReference.FixedWorldY ? p.Top : p.Top - p.Floor);
     }
-
     public enum AirspaceLimit { None, Unverified, Ceiling, Passage, Invalid }
 
     public readonly struct Clearance
@@ -153,41 +152,56 @@ namespace KingmakerFlight.Core
             Valid = true;
         }
 
-        // Both endpoint footprints must be within the same convex grant.
-        // Check every lower box intersected in between, even a millimetre
-        // strip between sample centres. A grant never overrides live contact.
+        private static float At(float a, float b, double t) => (float)(a + t * ((double)b - a));
+
+        // Along one verified segment both the world top and the top relative
+        // to support are linear. Each roof can therefore bind only at one
+        // of the ends of its clipped interval. A different map or support
+        // scene cannot extend a high grant into unidentified space.
         public Clearance Check(AirColumn a, AirColumn b, float radius)
         {
             if (!a.Valid || !b.Valid || !Finite(radius) || radius <= 0f)
                 return new Clearance(AirspaceLimit.Invalid, null, float.NegativeInfinity);
 
-            bool same = a.Key.Matches(b.Key);
-            bool sky = same && a.Outdoor && b.Outdoor && a.Key.Complete;
+            bool same = a.Key.Complete && a.Key.Matches(b.Key) && a.Outdoor == b.Outdoor;
+            bool sky = same && a.Outdoor;
+            float left = Provisional - (a.Top - a.Floor);
+            float right = Provisional - (b.Top - b.Floor);
+            float fallback = sky ? float.PositiveInfinity : Math.Min(left, right);
             Room grant = null;
             Room lowest = null;
             float available = float.PositiveInfinity;
             foreach (Room r in rooms)
             {
-                if ((!a.Key.Matches(r.Key) && !b.Key.Matches(r.Key)) || !r.Intersects(a, b, radius)) continue;
-                if (!r.Restriction && same && r.Contains(a, radius) && r.Contains(b, radius)) grant = r;
-                float remaining = Math.Min(r.Remaining(a), r.Remaining(b));
+                if ((!a.Key.Matches(r.Key) && !b.Key.Matches(r.Key))
+                    || !r.ClipFootprint(a, b, radius, out double enter, out double exit)) continue;
+
+                float start = r.Remaining(a), end = r.Remaining(b);
+                float remaining = At(start, end, start < end ? enter : exit);
                 if (remaining < available)
                 {
                     available = remaining;
                     lowest = r;
                 }
+
+                if (!same || r.Restriction || !r.ClipFootprint(a, b, -radius, out double from, out double to)) continue;
+                if (from == 0 && to == 1)
+                {
+                    grant = r;
+                    fallback = float.PositiveInfinity;
+                }
+                // Grants cannot overlap or touch. The highest uncovered
+                // relative top is at the higher endpoint, or just outside
+                // the grant containing that endpoint. Interior grants can
+                // never hide a more restrictive intervening gap.
+                else if (!sky && left < right && from == 0) fallback = At(left, right, to);
+                else if (!sky && left > right && to == 1) fallback = At(left, right, from);
             }
 
             if (available < 0f) return new Clearance(lowest.Restriction ? AirspaceLimit.Passage
                 : AirspaceLimit.Ceiling, lowest.Name, available);
-            if (!sky && grant == null)
-            {
-                float fallback = Provisional - Math.Max(a.Top - a.Floor, b.Top - b.Floor);
-                if (fallback < 0f) return new Clearance(AirspaceLimit.Unverified, null, fallback);
-                available = Math.Min(available, fallback);
-            }
-
-            return new Clearance(AirspaceLimit.None, grant?.Name ?? (sky ? "open sky" : null), available);
+            if (fallback < 0f) return new Clearance(AirspaceLimit.Unverified, null, fallback);
+            return new Clearance(AirspaceLimit.None, grant?.Name ?? (sky ? "open sky" : null), Math.Min(available, fallback));
         }
     }
 }

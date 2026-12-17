@@ -1,0 +1,959 @@
+[
+  {
+    "run": "20261217T061017Z-r01-arch-audit",
+    "stack": "Flight",
+    "commit": "b6a537bf3a992e8774bb737ec4ebeff7f748a3f4",
+    "dll": "4c5a0df09fe821f1c77ffa69f1d991519b2bfdb08ef4c7fc4d48d763552e5148",
+    "harness": "e57c1ff81cdb3fbd0819fe3382d04712309595198432362846272eca914fad7a",
+    "summary": "3979a59b924ae6f13ede20082c4210d9aaa8c93c2672dd6ad4073aa218cf6768",
+    "verdict": "failed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "arch: loaded",
+        "passed": true,
+        "values": {
+          "bystanders": 20
+        }
+      },
+      {
+        "name": "arch: section",
+        "passed": true,
+        "values": {
+          "columns": 1155,
+          "measured": 252,
+          "underside": -3.62662935,
+          "minFloor": -7.96386242,
+          "maxFloor": -7.861359,
+          "lift": 0.09718984,
+          "snap": 0.0
+        }
+      },
+      {
+        "name": "grant: south",
+        "passed": true,
+        "values": {
+          "expected": 357,
+          "rejection": null
+        }
+      },
+      {
+        "name": "grant: north",
+        "passed": true,
+        "values": {
+          "expected": 399,
+          "rejection": null
+        }
+      },
+      {
+        "name": "sill: ground northbound",
+        "passed": false,
+        "values": {
+          "start": [
+            -1.25,
+            -7.9639,
+            -53.75
+          ],
+          "target": [
+            -1.25,
+            -7.964,
+            -48.5
+          ],
+          "snap": [
+            -1.25,
+            -7.964,
+            -48.5
+          ],
+          "final": [
+            -1.248,
+            -7.9639,
+            -48.505
+          ],
+          "view": [
+            -1.248,
+            -7.9639,
+            -48.505
+          ],
+          "carrier": 0.0,
+          "owned": null,
+          "ended": true,
+          "held": true,
+          "support": true,
+          "startY": -7.964,
+          "endY": -7.96386147,
+          "height": 0.0,
+          "body": 1.8,
+          "radius": 0.5,
+          "range": 5.25,
+          "travel": 5.244961,
+          "far": 5.24496126,
+          "miss": 0.005421937,
+          "peak": 0.09299135,
+          "contactPeak": 1.13248825e-06,
+          "highestLift": 0.09299144,
+          "nativeEnd": [
+            -1.248,
+            -7.8126,
+            -48.4962
+          ],
+          "rolls": 0,
+          "orders": 0,
+          "feedback": null,
+          "frames": 55,
+          "medianMs": 32.6027031,
+          "p95Ms": 37.7515,
+          "managedBytes": null,
+          "heapDelta": 958464,
+          "lowSamples": 0,
+          "bodySamples": 0,
+          "placementSamples": 0
+        }
+      },
+      {
+        "name": "sill: ground southbound",
+        "passed": false,
+        "values": {
+          "start": [
+            -1.25,
+            -7.9639,
+            -48.5
+          ],
+          "target": [
+            -1.25,
+            -7.964,
+            -53.75
+          ],
+          "snap": [
+            -1.25,
+            -7.964,
+            -53.75
+          ],
+          "final": [
+            -1.2412,
+            -7.9639,
+            -53.7393
+          ],
+          "view": [
+            -1.2412,
+            -7.9639,
+            -53.7393
+          ],
+          "carrier": 0.0,
+          "owned": null,
+          "ended": true,
+          "held": true,
+          "support": true,
+          "startY": -7.964,
+          "endY": -7.963861,
+          "height": 0.0,
+          "body": 1.8,
+          "radius": 0.5,
+          "range": 5.25,
+          "travel": 5.239341,
+          "far": 5.23934174,
+          "miss": 0.0138510456,
+          "peak": 0.0858736038,
+          "contactPeak": 1.04308128e-06,
+          "highestLift": 0.08587381,
+          "nativeEnd": [
+            -1.2411,
+            -7.7972,
+            -53.7526
+          ],
+          "rolls": 0,
+          "orders": 0,
+          "feedback": null,
+          "frames": 61,
+          "medianMs": 29.4997,
+          "p95Ms": 35.3016,
+          "managedBytes": null,
+          "heapDelta": 942080,
+          "lowSamples": 0,
+          "bodySamples": 0,
+          "placementSamples": 0
+        }
+      },
+      {
+        "name": "arch: northbound",
+        "passed": false,
+        "values": {
+          "start": [
+            -1.25,
+            -7.4639,
+            -53.75
+          ],
+          "target": [
+            -1.25,
+            -7.964,
+            -48.5
+          ],
+          "snap": [
+            -1.25,
+            -7.964,
+            -48.5
+          ],
+          "final": [
+            -1.248,
+            -7.4639,
+            -48.5213
+          ],
+          "view": [
+            -1.248,
+            -7.4639,
+            -48.5213
+          ],
+          "carrier": 0.50000006,
+          "owned": 0.5,
+          "ended": true,
+          "held": true,
+          "support": true,
+          "startY": -7.964,
+          "endY": -7.963861,
+          "height": 0.5,
+          "body": 1.8,
+          "radius": 0.5,
+          "range": 5.25,
+          "travel": 5.22868729,
+          "far": 5.228688,
+          "miss": 0.0214058459,
+          "peak": 0.09683323,
+          "contactPeak": 3.54647636e-06,
+          "highestLift": 0.09683299,
+          "nativeEnd": [
+            -1.248,
+            -7.8126,
+            -48.4962
+          ],
+          "rolls": 0,
+          "orders": 0,
+          "feedback": null,
+          "frames": 57,
+          "medianMs": 31.0534,
+          "p95Ms": 33.2268,
+          "managedBytes": null,
+          "heapDelta": 3858432,
+          "lowSamples": 0,
+          "bodySamples": 0,
+          "placementSamples": 0,
+          "began": true,
+          "down": [
+            -1.248,
+            -7.9639,
+            -48.5213
+          ]
+        }
+      },
+      {
+        "name": "arch: southbound",
+        "passed": false,
+        "values": {
+          "start": [
+            -1.25,
+            -7.4639,
+            -48.5
+          ],
+          "target": [
+            -1.25,
+            -7.964,
+            -53.75
+          ],
+          "snap": [
+            -1.25,
+            -7.964,
+            -53.75
+          ],
+          "final": [
+            -1.2412,
+            -7.4639,
+            -53.7152
+          ],
+          "view": [
+            -1.2412,
+            -7.4639,
+            -53.7152
+          ],
+          "carrier": 0.50000006,
+          "owned": 0.5,
+          "ended": true,
+          "held": true,
+          "support": true,
+          "startY": -7.964,
+          "endY": -7.96386147,
+          "height": 0.5,
+          "body": 1.8,
+          "radius": 0.5,
+          "range": 5.25,
+          "travel": 5.215229,
+          "far": 5.215229,
+          "miss": 0.0358735472,
+          "peak": 0.0964870453,
+          "contactPeak": 2.5331974e-06,
+          "highestLift": 0.0964869261,
+          "nativeEnd": [
+            -1.2411,
+            -7.7972,
+            -53.7526
+          ],
+          "rolls": 0,
+          "orders": 0,
+          "feedback": null,
+          "frames": 59,
+          "medianMs": 29.6974,
+          "p95Ms": 32.743,
+          "managedBytes": null,
+          "heapDelta": 4612096,
+          "lowSamples": 0,
+          "bodySamples": 0,
+          "placementSamples": 0,
+          "began": true,
+          "down": [
+            -1.2412,
+            -7.9639,
+            -53.7152
+          ]
+        }
+      },
+      {
+        "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+        "passed": true,
+        "values": {
+          "faultSamples": [],
+          "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+          "losses": [],
+          "allowUnsourcedFlight": false,
+          "probeFailure": null
+        }
+      }
+    ],
+    "result": "16a220f4dd9ba70d359d3d6ed1f4c22e8b340934c717ef7ad41a868e8825e7e9",
+    "clean": true,
+    "released": true
+  },
+  {
+    "run": "20261217T061130Z-r01-throne-survey",
+    "stack": "Flight",
+    "commit": "b6a537bf3a992e8774bb737ec4ebeff7f748a3f4",
+    "dll": "4c5a0df09fe821f1c77ffa69f1d991519b2bfdb08ef4c7fc4d48d763552e5148",
+    "harness": "e57c1ff81cdb3fbd0819fe3382d04712309595198432362846272eca914fad7a",
+    "summary": "155c0a046aa3d6b61fb574d5a446f3340f16e462051d1112314fced8439a6510",
+    "verdict": "passed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "survey: nave",
+        "passed": true,
+        "values": {
+          "count": 6893,
+          "hangings": 27
+        }
+      }
+    ],
+    "result": "c16a970e55616c1a13198c770bf1591a0bb927985adde19d26aa453459a8b94b",
+    "clean": true,
+    "released": true
+  },
+  {
+    "run": "20261217T061221Z-r01-room-baseline",
+    "stack": "Flight",
+    "commit": "b6a537bf3a992e8774bb737ec4ebeff7f748a3f4",
+    "dll": "4c5a0df09fe821f1c77ffa69f1d991519b2bfdb08ef4c7fc4d48d763552e5148",
+    "harness": "e57c1ff81cdb3fbd0819fe3382d04712309595198432362846272eca914fad7a",
+    "summary": "4f3d38b1b18e59a3905c609834c2bcacf6ebc976e37400c265aba34a82b42109",
+    "verdict": "failed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "room: palace loaded",
+        "passed": true,
+        "values": {
+          "bystanders": 105
+        }
+      },
+      {
+        "name": "grant: carpet",
+        "passed": true,
+        "values": {
+          "expected": 2404,
+          "received": 2404,
+          "missing": 0,
+          "rejection": null
+        }
+      },
+      {
+        "name": "room: sampled carpet",
+        "passed": true,
+        "values": {
+          "region": "carpet",
+          "rows": 2404,
+          "missing": 0,
+          "lowest": 7.31257248,
+          "minFloor": 1.44002438,
+          "maxFloor": 1.4400245,
+          "placementConflicts": 0,
+          "largestSnap": 3.96270025e-06
+        }
+      },
+      {
+        "name": "grant: atrium",
+        "passed": true,
+        "values": {
+          "expected": 176,
+          "received": 176,
+          "missing": 0,
+          "rejection": null
+        }
+      },
+      {
+        "name": "room: sampled atrium",
+        "passed": true,
+        "values": {
+          "region": "atrium",
+          "rows": 176,
+          "missing": 0,
+          "lowest": 9.430573,
+          "minFloor": 1.43981564,
+          "maxFloor": 1.4537828,
+          "placementConflicts": 0,
+          "largestSnap": 4.76837158e-07
+        }
+      },
+      {
+        "name": "timing: grounded",
+        "passed": true,
+        "values": {
+          "start": [
+            -36.0,
+            1.44,
+            -2.85
+          ],
+          "target": [
+            -44.0,
+            1.44,
+            -2.85
+          ],
+          "snap": [
+            -44.0,
+            1.44,
+            -2.85
+          ],
+          "final": [
+            -44.0282,
+            1.44,
+            -2.85
+          ],
+          "view": [
+            -44.0282,
+            1.44,
+            -2.85
+          ],
+          "carrier": 0.0,
+          "owned": null,
+          "ended": true,
+          "held": true,
+          "support": true,
+          "startY": 1.440024,
+          "endY": 1.44002438,
+          "height": 0.0,
+          "body": 1.8,
+          "radius": 0.5,
+          "range": 8.0,
+          "travel": 8.028164,
+          "far": 8.028164,
+          "miss": 0.02816391,
+          "peak": 3.57627869e-07,
+          "contactPeak": 3.57627869e-07,
+          "highestLift": 0.0,
+          "nativeEnd": [
+            -44.0328,
+            1.5973,
+            -2.85
+          ],
+          "rolls": 0,
+          "orders": 0,
+          "feedback": null,
+          "frames": 91,
+          "medianMs": 32.927597,
+          "p95Ms": 40.7302,
+          "managedBytes": null,
+          "heapDelta": 970752,
+          "lowSamples": 0,
+          "bodySamples": 0,
+          "placementSamples": 0
+        }
+      },
+      {
+        "name": "timing: hover",
+        "passed": true,
+        "values": {
+          "start": [
+            -36.0,
+            1.94,
+            -2.85
+          ],
+          "target": [
+            -36.0,
+            1.44,
+            -2.85
+          ],
+          "snap": [
+            -36.0,
+            1.44,
+            -2.85
+          ],
+          "final": [
+            -36.0,
+            1.94,
+            -2.85
+          ],
+          "view": [
+            -36.0,
+            1.94,
+            -2.85
+          ],
+          "carrier": 0.50000006,
+          "owned": 0.5,
+          "ended": true,
+          "held": true,
+          "support": true,
+          "startY": 1.440024,
+          "endY": 1.44002438,
+          "height": 0.5,
+          "body": 1.8,
+          "radius": 0.5,
+          "range": 0.0,
+          "travel": 0.0,
+          "far": 0.0,
+          "miss": 0.0,
+          "peak": 5.96046448e-08,
+          "contactPeak": 0.0,
+          "highestLift": 0.0,
+          "rolls": 0,
+          "orders": 0,
+          "feedback": null,
+          "frames": 38,
+          "medianMs": 32.9377975,
+          "p95Ms": 37.5197,
+          "managedBytes": null,
+          "heapDelta": 2637824,
+          "lowSamples": 0,
+          "bodySamples": 0,
+          "placementSamples": 0
+        }
+      },
+      {
+        "name": "timing: moving",
+        "passed": true,
+        "values": {
+          "start": [
+            -36.0,
+            1.94,
+            -2.85
+          ],
+          "target": [
+            -44.0,
+            1.44,
+            -2.85
+          ],
+          "snap": [
+            -44.0,
+            1.44,
+            -2.85
+          ],
+          "final": [
+            -44.032,
+            1.94,
+            -2.85
+          ],
+          "view": [
+            -44.032,
+            1.94,
+            -2.85
+          ],
+          "carrier": 0.50000006,
+          "owned": 0.5,
+          "ended": true,
+          "held": true,
+          "support": true,
+          "startY": 1.440024,
+          "endY": 1.44002438,
+          "height": 0.5,
+          "body": 1.8,
+          "radius": 0.5,
+          "range": 8.0,
+          "travel": 8.031963,
+          "far": 8.031963,
+          "miss": 0.03196335,
+          "peak": 1.1920929e-07,
+          "contactPeak": 1.1920929e-07,
+          "highestLift": 0.0,
+          "nativeEnd": [
+            -44.0328,
+            1.5973,
+            -2.85
+          ],
+          "rolls": 0,
+          "orders": 0,
+          "feedback": null,
+          "frames": 86,
+          "medianMs": 32.1700974,
+          "p95Ms": 39.1856,
+          "managedBytes": null,
+          "heapDelta": -40968192,
+          "lowSamples": 2003,
+          "bodySamples": 1918,
+          "placementSamples": 1918
+        }
+      },
+      {
+        "name": "access: same climb",
+        "passed": true,
+        "values": {
+          "origin": [
+            -36.0,
+            1.94,
+            -2.85
+          ],
+          "target": [
+            -44.0,
+            1.44,
+            -2.85
+          ],
+          "start": [
+            -36.0,
+            1.94,
+            -2.85
+          ],
+          "takeoff": true,
+          "height": 0.5,
+          "carrier": 0.50000006,
+          "request": 2.5,
+          "change": "higher airspace is unverified indoors. Try a low hover",
+          "rolls": 0,
+          "orders": 0,
+          "access": false
+        }
+      },
+      {
+        "name": "access: hall travel",
+        "passed": true,
+        "values": {
+          "start": [
+            -36.0,
+            1.94,
+            -2.85
+          ],
+          "target": [
+            -44.0,
+            1.44,
+            -2.85
+          ],
+          "snap": [
+            -44.0,
+            1.44,
+            -2.85
+          ],
+          "final": [
+            -43.994,
+            1.94,
+            -2.85
+          ],
+          "view": [
+            -43.994,
+            1.94,
+            -2.85
+          ],
+          "carrier": 0.50000006,
+          "owned": 0.5,
+          "ended": true,
+          "held": true,
+          "support": true,
+          "startY": 1.440024,
+          "endY": 1.44002438,
+          "height": 0.5,
+          "body": 1.8,
+          "radius": 0.5,
+          "range": 8.0,
+          "travel": 7.99396133,
+          "far": 7.99396133,
+          "miss": 0.006038666,
+          "peak": 5.96046448e-08,
+          "contactPeak": 0.0,
+          "highestLift": 0.0,
+          "nativeEnd": [
+            -44.0328,
+            1.5973,
+            -2.85
+          ],
+          "rolls": 0,
+          "orders": 0,
+          "feedback": null,
+          "frames": 85,
+          "medianMs": 32.4544029,
+          "p95Ms": 37.9615021,
+          "managedBytes": null,
+          "heapDelta": 4730880,
+          "lowSamples": 1992,
+          "bodySamples": 1908,
+          "placementSamples": 1908
+        }
+      },
+      {
+        "name": "access: landing",
+        "passed": false,
+        "values": {
+          "heading": 90.0,
+          "start": [
+            -43.994,
+            1.44,
+            -2.85
+          ],
+          "target": [
+            -36.0,
+            1.44,
+            -2.85
+          ],
+          "snap": [
+            -36.0,
+            1.44,
+            -2.85
+          ],
+          "final": [
+            -36.0028,
+            1.44,
+            -2.9053
+          ],
+          "view": [
+            -36.0028,
+            1.44,
+            -2.9053
+          ],
+          "carrier": 0.0,
+          "owned": null,
+          "ended": true,
+          "held": true,
+          "support": true,
+          "startY": 1.440024,
+          "endY": 1.44002438,
+          "height": 0.0,
+          "body": 1.8,
+          "radius": 0.5,
+          "range": 7.99396133,
+          "travel": 7.991384,
+          "far": 7.991383,
+          "miss": 0.0553388223,
+          "peak": 0.0,
+          "contactPeak": 0.0,
+          "highestLift": 0.0,
+          "nativeEnd": [
+            -36.0,
+            1.6612,
+            -2.9053
+          ],
+          "rolls": 0,
+          "orders": 0,
+          "feedback": null,
+          "frames": 86,
+          "medianMs": 33.8168,
+          "p95Ms": 43.3348,
+          "managedBytes": null,
+          "heapDelta": 421888,
+          "lowSamples": 0,
+          "bodySamples": 0,
+          "placementSamples": 0,
+          "placed": true
+        }
+      },
+      {
+        "name": "flight source: the developer override off; every Wings grant succeeded; every takeoff of the flyers was bound to the very Wings buff active on that flyer (by identity, not name); every airborne sample still bound to that buff while it was one of the flyer's active, unsuppressed sources; a source lost in flight followed by a completed SourceLost landing, grounded, within 5 s",
+        "passed": true,
+        "values": {
+          "faultSamples": [],
+          "faultColumns": "frame, unit, binding (unbound, foreign or substituted)",
+          "losses": [],
+          "allowUnsourcedFlight": false,
+          "probeFailure": null
+        }
+      },
+      {
+        "name": "room: atrium survey",
+        "passed": true,
+        "values": {
+          "open": false,
+          "closed": true,
+          "samples": 4725,
+          "intersections": 931,
+          "near": [
+            -51.25,
+            1.3,
+            -2.85
+          ]
+        }
+      }
+    ],
+    "result": "b66b470822db1075a2328593c86f6f784cfe119da63a5c7489a1b148047e136f",
+    "clean": true,
+    "released": true
+  },
+  {
+    "run": "20261217T061913Z-r01-throne-survey",
+    "stack": "Flight",
+    "commit": "eaa084f66f6a29141ff64981036bf0f973b40b11",
+    "dll": "6fe639f90e3284309132e5e0eb9c0316ad4eb9e1d234491739c5643073ea6893",
+    "harness": "fd834b98a11e2e18ea960f7efa5e8e99cfd74079f62a0080c1f2facdb442b04c",
+    "summary": "abe7e6ccbbac306b5bcec6896abb8012b7547dd0e0b9db2742b9c9515713f9bc",
+    "verdict": "passed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "survey: nave",
+        "passed": true,
+        "values": {
+          "count": 3857,
+          "hangings": 27
+        }
+      },
+      {
+        "name": "grant: nave south",
+        "passed": true,
+        "values": {
+          "count": 1073,
+          "expected": 1073,
+          "refusal": null
+        }
+      },
+      {
+        "name": "grant: nave north",
+        "passed": true,
+        "values": {
+          "count": 1131,
+          "expected": 1131,
+          "refusal": null
+        }
+      },
+      {
+        "name": "survey: overhead",
+        "passed": true,
+        "values": {}
+      }
+    ],
+    "result": "cd5323e7d25b3cf9b00b8f67e835adf8cfd9868b2c791c4882d4e59ed9f1a7da",
+    "clean": true,
+    "released": true
+  },
+  {
+    "run": "20261217T062004Z-r01-throne-survey",
+    "stack": "CotW",
+    "commit": "eaa084f66f6a29141ff64981036bf0f973b40b11",
+    "dll": "6fe639f90e3284309132e5e0eb9c0316ad4eb9e1d234491739c5643073ea6893",
+    "harness": "fd834b98a11e2e18ea960f7efa5e8e99cfd74079f62a0080c1f2facdb442b04c",
+    "summary": "8fe1691d5383adf895f6ca3e525b89fbd61a9875e573eafc5ce5bcdfe0aafd51",
+    "verdict": "passed",
+    "checks": [
+      {
+        "name": "product loaded and enabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "product carrier write hook ready: setter prefix and store gate installed with inlining disabled",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "fixture is inside the isolated profile",
+        "passed": true,
+        "values": {}
+      },
+      {
+        "name": "survey: nave",
+        "passed": true,
+        "values": {
+          "count": 3857,
+          "hangings": 27
+        }
+      },
+      {
+        "name": "grant: nave south",
+        "passed": true,
+        "values": {
+          "count": 1073,
+          "expected": 1073,
+          "refusal": null
+        }
+      },
+      {
+        "name": "grant: nave north",
+        "passed": true,
+        "values": {
+          "count": 1131,
+          "expected": 1131,
+          "refusal": null
+        }
+      },
+      {
+        "name": "survey: overhead",
+        "passed": true,
+        "values": {}
+      }
+    ],
+    "result": "69d30dde1d34cb8da58ce9223e811da6d2f966c8621d3ed943b07ec9a27786fb",
+    "clean": true,
+    "released": true
+  }
+]

@@ -43,6 +43,7 @@ namespace KingmakerFlight.RuntimeHarness
             var root = new GameObject(ProbeRoot);
             var samples = new JArray();
             var sections = new JArray();
+            var plates = new RoomAdmission.Sample[21, 55];
             int layer = FreePhysicsLayer();
             try
             {
@@ -71,9 +72,25 @@ namespace KingmakerFlight.RuntimeHarness
                         var map = LocalMapArea.GetClosest(q);
                         float lift = Physics.SphereCast(q + Vector3.up * 0.65f, 0.4f, Vector3.down, out RaycastHit rim, 1f,
                             NativeProbe.GroundMask) ? 0.25f - rim.distance : 100f;
-                        samples.Add(new JArray(p.x, q.y, p.z, SurfaceAbove(q + Vector3.up * 1.7f, parts),
+                        // No dormant ceiling at this arch. The approved manual
+                        // section is below the measured side wall at -3.15.
+                        // Require independent wall evidence and a clear shaft
+                        // at each column, including any lower overhead hit.
+                        float? upper = SurfaceAbove(q + Vector3.up * 1.7f, parts);
+                        var east = SideStone(new Vector3(p.x, -3.15f, p.z), Vector3.right, parts);
+                        bool clear = Physics.Raycast(q + Vector3.up * 4.5f, Vector3.down, out RaycastHit test, 5f,
+                            NativeProbe.GroundMask) && Mathf.Abs(test.point.y - q.y) <= 0.01f;
+                        plates[i, j] = new RoomAdmission.Sample
+                        {
+                            X = p.x, Z = p.z, Floor = q.y, Up = floor.normal.y, Snap = (Node(q) - q).To2D().magnitude,
+                            Area = Game.Instance.CurrentlyLoadedArea.AssetGuid, Part = map?.AreaPart?.AssetGuid,
+                            Map = map?.gameObject.scene.name, Surface = floor.collider.gameObject.scene.name,
+                            Overhead = east.HasValue ? (float?)Mathf.Min(-3.15f, upper ?? -3.15f) : null,
+                            Placement = clear, Lift = lift
+                        };
+                        samples.Add(new JArray(p.x, q.y, p.z, upper,
                             (Node(q) - q).To2D().magnitude, lift, map?.AreaPart?.AssetGuid, map?.gameObject.scene.name,
-                            floor.collider.gameObject.scene.name, floor.collider.name));
+                            floor.collider.gameObject.scene.name, floor.collider.name, floor.normal.y, clear, east));
                     }
                 }
             }
@@ -95,6 +112,17 @@ namespace KingmakerFlight.RuntimeHarness
                     ["minFloor"] = samples.Min(s => (float)s[1]), ["maxFloor"] = samples.Max(s => (float)s[1]),
                     ["lift"] = samples.Max(s => (float)s[5]), ["snap"] = samples.Max(s => (float)s[4])
                 });
+            const string level = "0ec59b25ded041d43a9399768db58ca6", scene = "VordakaiTombLevel1_Static";
+            foreach (bool south in new[] { true, false })
+            {
+                int first = south ? 0 : 36, last = south ? 16 : 54;
+                var grant = new RoomAdmission(level, level, scene, scene, -2.5f, 0,
+                    south ? -54.5f : -50f, south ? -52.5f : -47.75f, -8f, -7.93f, -3.25f, 20, last - first, false);
+                for (int i = 0; i <= 20; i++)
+                for (int j = first; j <= last; j++) grant.Add(plates[i, j]);
+                Check("grant: " + (south ? "south" : "north"), root == null && grant.Refusal == null,
+                    new JObject { ["expected"] = grant.Expected, ["rejection"] = grant.Refusal });
+            }
             yield return ScreenCamera("arch-south", South + Vector3.up * 2f, Quaternion.Euler(-22f, 0f, 0f), false, 95f, 60f);
             yield return ScreenCamera("arch-north", North + Vector3.up * 2f, Quaternion.Euler(-22f, 180f, 0f), false, 95f, 60f);
             yield return WithSourceWatch(LowPass(a), a, b);
@@ -102,6 +130,9 @@ namespace KingmakerFlight.RuntimeHarness
 
         private IEnumerator LowPass(UnitEntityData a)
         {
+            // Matched diagnostic legs. Finish both never-flown controls
+            // before any takeoff. The continuous round trip is a separate test.
+            foreach (bool air in new[] { false, true })
             foreach (bool reverse in new[] { false, true })
             {
                 Vector3 start = reverse ? North : South;
@@ -111,14 +142,23 @@ namespace KingmakerFlight.RuntimeHarness
                 a.Orientation = reverse ? 180f : 0f;
                 yield return Frames(6);
                 var trip = new Trip();
+                var trace = new JArray();
+                if (!air)
+                {
+                    yield return ObserveTrip(a, end, start.y, 0f, trip, samples: trace);
+                    trip.Row["samples"] = trace;
+                    Check("sill: ground " + heading, trip.Passed && trace.Count >= 8, trip.Row);
+                    continue;
+                }
                 var up = Outcome(a, "ascend");
                 yield return Frames(7);
-                if (up.Accepted && ReachedStep(a, 0.5f)) yield return ObserveTrip(a, end, start.y, 0.5f, trip);
+                if (up.Accepted && ReachedStep(a, 0.5f)) yield return ObserveTrip(a, end, start.y, 0.5f, trip, samples: trace);
+                trip.Row["samples"] = trace;
                 trip.Row["began"] = up.Accepted;
                 var land = Outcome(a, "land");
                 yield return Frames(8);
                 trip.Row["down"] = NativeProbe.V(a.Position);
-                Check("arch: " + heading, trip.Passed && land.Accepted && LandedState(a)
+                Check("arch: " + heading, trip.Passed && trace.Count >= 8 && land.Accepted && LandedState(a)
                     && (a.Position - end).magnitude <= 0.05f, trip.Row);
                 if (product.OwnedAltitude(a).HasValue) yield break;
             }
