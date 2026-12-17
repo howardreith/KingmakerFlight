@@ -226,7 +226,10 @@ namespace KingmakerFlight.RuntimeHarness
             if (shown) input.Mouse = true;
             Vector3 last = a.Position;
             float range = (last - end).To2D().magnitude, length = 0f, peak = 0f, corrected = 0f, floor = start.y, lift = 0f;
-            bool supported = true, photographed = false;
+            // A height failure stays red but must not hide the reverse
+            // leg if the actor actually arrived safely. Keep the original
+            // independent height check on every frame, including the sill.
+            bool supported = true, exactHeight = true, photographed = false;
             float until = Time.realtimeSinceStartup + 5.5f;
             while (Time.realtimeSinceStartup < until)
             {
@@ -245,7 +248,9 @@ namespace KingmakerFlight.RuntimeHarness
                     peak = Mathf.Max(peak, Mathf.Abs(error));
                     corrected = Mathf.Max(corrected, Mathf.Abs(error - extra));
                 }
-                supported &= ReachedStep(a, height) && Near(a.FlyHeight, height) && (a.View.transform.position - p).magnitude < 0.005f;
+                exactHeight &= ReachedStep(a, height);
+                supported &= Near(product.OwnedAltitude(a) ?? -1f, height) && Near(a.FlyHeight, height)
+                    && (a.View.transform.position - p).magnitude < 0.005f;
                 if (!photographed && length > 0.43f * range)
                 {
                     evidence.Shot(side + "-under");
@@ -272,10 +277,11 @@ namespace KingmakerFlight.RuntimeHarness
             row["command"] = product.AimLastOrder;
             trip.Passed = (float)row["fromError"] <= 0.05f && shown && supported && input.ClicksSent == clicks + 1 && (int)row["orders"] == 1
                 && (int)row["rolls"] == 0 && length >= range - 0.05f && miss <= 0.05f && photographed
+                && ReachedStep(a, height) && corrected <= 0.05f
                 && !a.View.MovementAgent.IsReallyMoving && !product.AimCapturing;
             Check("passage: " + side + " arrival", trip.Passed, row);
-            Check("passage: " + side + " height", trip.Passed && peak <= 0.05f && corrected <= 0.05f,
-                new JObject { ["ray"] = peak, ["contact"] = corrected, ["lift"] = lift });
+            Check("passage: " + side + " height", trip.Passed && exactHeight && peak <= 0.05f && corrected <= 0.05f,
+                new JObject { ["ray"] = peak, ["exactHeight"] = exactHeight, ["contact"] = corrected, ["lift"] = lift });
         }
     }
 }
