@@ -1840,6 +1840,7 @@ $reachChecks = [ordered]@{
     }
 $script:RequiredChecks = @{
     's09-pad-flight-open' = $padChecks
+    's09-pad-floor-open' = $padChecks + [ordered]@{ 'floor pad:' = 1 }
     's09-pad-pilot-open' = $padChecks + [ordered]@{ 'pad bend:' = 1; 'pad held failure:' = 1 }
     's09-pad-edges-open' = $padSetup + [ordered]@{
         'pad cross:' = 1
@@ -1882,6 +1883,21 @@ $script:RequiredChecks = @{
         'combat glide setup:' = 1
         'destination pause:' = 1
         'destination loss:' = 1
+    }
+    's10-floor-turn-open' = [ordered]@{
+        'flight source:' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'product carrier write hook ready' = 1
+        'product loaded and enabled' = 1
+        'fixture is inside the isolated profile' = 1
+        'combat glide setup:' = 1
+        'destination pause:' = 1
+        'destination loss:' = 1
+        'floor turn: fresh' = 1
+        'floor turn: travel' = 1
+        'floor turn: stop' = 1
+        'floor turn: obstructed landing' = 1
+        'floor loss balance:' = 1
     }
     's09-destinations-corner-pilot-open' = [ordered]@{
         'flight source:' = 1
@@ -2335,6 +2351,80 @@ $script:RequiredChecks = @{
         'hover unload: a controlled landing (the probe''s known rotations as the stance''s base, no animator rewriting the legs) released the stance' = 1
         'hover unload: the product''s unload, with no animation tick after the stance was applied' = 1
     }
+    'r01-airborne-floor' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'flight source:' = 3
+        'r01 placement observed: TR2' = 1
+        'r01 placement observed: VT6' = 1
+        'r01 placement observed: SL1' = 1
+        'r01 within 0.05 m: TR2' = 1
+        'r01 within 0.05 m: VT6' = 1
+        'r01 within 0.05 m: SL1' = 1
+    }
+    'r01-mesh-points' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'r01 winding: palace' = 1
+        'r01 winding: tavern' = 1
+        'r01 winding: vordakai' = 1
+        'r01 winding: staglord' = 1
+        'r01 winding: caves' = 1
+        'r01 mesh samples: palace' = 1
+        'r01 mesh samples: tavern' = 1
+        'r01 mesh samples: vordakai' = 1
+        'r01 mesh samples: staglord' = 1
+        'r01 mesh samples: caves' = 1
+        'r01 temporary geometry removed: palace' = 1
+        'r01 temporary geometry removed: tavern' = 1
+        'r01 temporary geometry removed: vordakai' = 1
+        'r01 temporary geometry removed: staglord' = 1
+        'r01 temporary geometry removed: caves' = 1
+    }
+    'r01-floor-pairs' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'flight source:' = 3
+        'floor: ordinary settings' = 1
+        'floor pair: sky' = 1
+        'floor pair: seam' = 1
+        'floor: VT6-travel' = 1
+        'floor: VT6-induced' = 1
+        'floor: TR2-idle' = 1
+        'floor: TR2-travel' = 1
+        'floor: TR2-induced' = 1
+        'floor: VT6-low' = 1
+        'floor: TR2-low' = 1
+        'floor: sky-ground' = 1
+        'floor: sky-air' = 1
+        'floor: seam-ground' = 1
+        'floor: seam-air' = 1
+    }
+    'r01-floor-guard' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'flight source:' = 3
+        'floor: ordinary settings' = 1
+        'floor pair: sky' = 1
+        'floor refusal: VT6' = 1
+        'floor aimed: VT6' = 1
+        'floor: ridge landing' = 1
+        'floor: native unforced move' = 1
+        'floor: view replacement' = 1
+        'floor: replacement takeover' = 1
+        'floor: TR2-exit' = 1
+        'floor: TR2-ground' = 1
+        'floor: TR2-ordinary' = 1
+        'floor refusal: TR2' = 1
+        'floor: VT6-low' = 1
+        'floor: TR2-low' = 1
+        'floor: sky-ground' = 1
+        'floor: sky-air' = 1
+    }
     'r01-ceiling-survey' = [ordered]@{
         'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'r01: physics environment recorded' = 1; 'r01: area inventory recorded' = 1; 'r01: survey finished' = 1
@@ -2714,7 +2804,7 @@ function Get-RunVerdict([string] $Scenario, $Result, $Exit, $Restoration, [strin
             if ($status -ne 'passed') { $problems += "scenario status '$status'" }
             if ($inputStatus -eq 'fail') { $problems += 'window-message input failed' }
         }
-        elseif ($Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
+        elseif ($Scenario -like 'r01-*' -or $Scenario -like 's02-*' -or $Scenario -like 's03-*' -or $Scenario -like 's04-*' -or $Scenario -like 's05-*' -or $Scenario -like 's06-*' -or $Scenario -like 's07-*' -or $Scenario -like 's08-*' -or $Scenario -in @('s09-destinations-open', 's09-destinations-pilot-open', 's09-pad-probe-open', 's09-pad-flight-open', 's09-pad-floor-open', 's09-pad-pilot-open', 's09-pad-edges-open', 's09-pad-supersede-open', 's09-pad-fee-open', 's09-pad-preview-open', 's09-destinations-preview-open', 's09-destinations-reach-open', 's09-destinations-corner-open', 's09-destinations-loss-open', 's10-floor-turn-open', 's09-destinations-corner-pilot-open', 's09-pad-step-open')) {
             # S02 encounter and S03 source/hover scenarios (and the later sprints'): their own required checks, a grounded teardown and no failed
             # window input; no elevation stills or writer-stage certification (each scenario certifies its own
             # observations by checks).

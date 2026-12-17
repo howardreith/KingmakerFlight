@@ -241,6 +241,39 @@ namespace KingmakerFlight.RuntimeHarness
             SetRemainingMetres(a, turn, 12f);
             Func<float> balance = () => turn.GetRemainingTime() * a.CurrentSpeedMps;
             int baseline = product.AimOrdersCommitted, moves = PadMoves.Count, rolls = product.PilotCheckCounts[0];
+            if (request.Scenario == "s09-pad-floor-open")
+            {
+                var roof = new GameObject("Flight lab pad roof");
+                roof.transform.position = a.Position + Vector3.up * 2.5f;
+                roof.AddComponent<BoxCollider>().size = new Vector3(2f, 0.1f, 2f);
+                scenarioCleanups.Add(new KeyValuePair<string, Action>("padRoof", () =>
+                {
+                    if (roof != null) UnityEngine.Object.Destroy(roof);
+                }));
+                yield return Frames(5);
+                int writes = product.TrajectoryWrites, settled = product.Settlements;
+                yield return VirtualPad.Press(PadUp);
+                yield return Frames(6);
+                var blocked = new JObject { ["label"] = product.AimLabel, ["target"] = product.AimTarget, ["hint"] = PadLines() };
+                bool red = product.AimTarget == 1.5f && product.AimDrawnRefused && !product.AimAllowed
+                    && (product.AimLabel ?? "").Contains("floor");
+                yield return VirtualPad.Press(PadOk);
+                yield return Frames(8);
+                bool roofRefused = product.AimDrawnRefused && product.AimOrdersCommitted == baseline;
+                yield return VirtualPad.Press(PadBack);
+                yield return Frames(6);
+                roof.SetActive(false);
+                UnityEngine.Object.Destroy(roof);
+                blocked["remaining"] = balance();
+                blocked["opened"] = product.GamepadModeOpen;
+                blocked["roofRefused"] = roofRefused;
+                blocked["orders"] = product.AimOrdersCommitted - baseline;
+                Check("floor pad: refused roof, cancel, same mode", red && roofRefused && product.GamepadModeOpen
+                    && !product.AimActive && !product.AimCommitPending && !product.AimDescentPending && Near(balance(), 12f)
+                    && ReachedStep(a, 0.5f) && baseline == product.AimOrdersCommitted && moves == PadMoves.Count
+                    && settled == product.Settlements && writes == product.TrajectoryWrites && rolls == product.PilotCheckCounts[0], blocked);
+            }
+
             yield return VirtualPad.PressTogether(PadUp, PadOk);
             yield return Frames(6);
             bool simultaneous = product.AimAllowed && product.AimTarget == 1.5f && ReachedStep(a, 0.5f) && product.AimOrdersCommitted == baseline

@@ -358,7 +358,10 @@ The rules, their sources and the evidence are in `docs/MANEUVERABILITY.md`. With
   before the attacker moves, whether the flying character attacks or is attacked. When you order such an attack,
   Flight's display says why ("attack refused, target is beyond vertical reach"). Ranged attacks work as usual when range
   and sight permit. This is tested on level ground only.
-- No airspace ceiling or obstacle rules yet: movement keeps the ground route's constraints.
+- Flight follows the ground route and checks the supporting floor, native placement and body clearance.
+  Unverified indoor space has a provisional 3 m limit to the **top of the body**. Try a low hover.
+  A missing floor or blocked descent can prevent voluntary landing. Return to a verified clear patch
+  and try again. These checks do not establish safe passage throughout the campaign.
 - **Land before saving.** The game saves each character's height with the character, but Flight does not save that
   it owns that height. A save made while a character flies reloads with the character still raised, at a height
   Flight does not own: PageUp refuses to take off over it, PageDown and End have nothing of Flight's to change, and

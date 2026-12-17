@@ -148,7 +148,11 @@ namespace KingmakerFlight.RuntimeHarness
 
             if (request.Scenario.StartsWith("r01-", StringComparison.Ordinal))
             {
-                yield return CeilingResearch(flyer);
+                if (request.Scenario == "r01-floor-pairs") yield return FloorPairs(flyer, ally, false);
+                else if (request.Scenario == "r01-floor-guard") yield return FloorPairs(flyer, ally, true);
+                else if (request.Scenario == "r01-airborne-floor") yield return IndoorFlight(flyer, ally);
+                else if (request.Scenario == "r01-mesh-points") yield return MeshPoints();
+                else yield return CeilingResearch(flyer);
                 yield break;
             }
 
@@ -319,13 +323,13 @@ namespace KingmakerFlight.RuntimeHarness
                 yield break;
             }
 
-            if (scenario == "s09-pad-probe" || scenario == "s09-pad-flight" || scenario == "s09-pad-pilot" || scenario == "s09-pad-edges" || scenario == "s09-pad-step" || scenario == "s09-pad-supersede" || scenario == "s09-pad-fee" || scenario == "s09-pad-preview")
+            if (scenario == "s09-pad-probe" || scenario == "s09-pad-flight" || scenario == "s09-pad-floor" || scenario == "s09-pad-pilot" || scenario == "s09-pad-edges" || scenario == "s09-pad-step" || scenario == "s09-pad-supersede" || scenario == "s09-pad-fee" || scenario == "s09-pad-preview")
             {
                 yield return WithSourceWatch(PadDestinationRun(flyer, ally, scenario == "s09-pad-probe", scenario == "s09-pad-pilot" || scenario == "s09-pad-fee", scenario), flyer, ally);
                 yield break;
             }
 
-            if (scenario == "s09-destinations-loss")
+            if (scenario == "s09-destinations-loss" || scenario == "s10-floor-turn")
             {
                 yield return WithSourceWatch(CombatGlide(flyer, ally, false, loss: true), flyer, ally);
                 yield break;

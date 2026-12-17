@@ -1,3 +1,5 @@
+using Kingmaker;
+using Kingmaker.View;
 using Kingmaker.Blueprints;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic.Abilities.Components;
@@ -13,7 +15,7 @@ namespace KingmakerFlight.Native
     /// and <c>UnitMovementAgentBase.Move</c> (moving) both write the view transform and the entity position at that height,
     /// so gameplay position and the visible model stay one value. Unity's Y axis is up; units are metres.
     /// </summary>
-    internal sealed class UnitFlightBody : IFlightBody
+    internal sealed class UnitFlightBody : IFlightBody, IFloorClearance
     {
         public UnitFlightBody(UnitEntityData unit)
         {
@@ -29,13 +31,52 @@ namespace KingmakerFlight.Native
         public bool Exists => Unit != null && !Unit.Destroyed;
 
         // Scene participation and a live view (Unity's overloaded null check: a destroyed view compares equal to null).
-        public bool CanPlace => Exists && Unit.IsInGame && Unit.View != null;
+        public bool CanPlace => Exists && Unit.IsInGame && Unit.View != null
+            && (!anchor.Bound || Support.HasValue || NativeHeight == 0f);
 
         public float NativeHeight => Unit.FlyHeight;
 
         public void WriteCarrier(float metres) => Unit.FlyHeight = metres;
 
-        public void Place() => Unit.View.ForcePlaceAboveGround();
+        // This instance lives exactly as long as the controller's flight.
+        private readonly FloorReference anchor = new FloorReference();
+        private static object Scene => Game.Instance?.State?.LoadedAreaState;
+        internal float? Support
+        {
+            get => anchor.At(Unit.View, Scene);
+            set { if (value.HasValue) anchor.Bind(Unit.View, Scene, value.Value); }
+        }
+
+        internal bool ResolveSupport()
+        {
+            var p = Unit.View.transform.position;
+            float? prior = Support;
+            if (!FloorProbe.Low(p, prior ?? p.y, out var low)) return false;
+            if (!prior.HasValue && anchor.Bound)
+            {
+                // The controller has to restore the carrier first. Verify the
+                // replacement independently of the old floor and of high casts.
+                if (NativeHeight != 0f || Scene == null) return false;
+                var nearest = ObstacleAnalyzer.GetNearestNode(low.point);
+                if (nearest.node == null || !nearest.node.Walkable
+                    || !FloorReference.Grounded(p.y, low.point.y, low.normal.y,
+                        (nearest.clampedPosition - low.point).magnitude)) return false;
+            }
+
+            Support = low.point.y;
+            return true;
+        }
+        internal string StopReason { get; set; }
+
+        public string CheckHeight(float target) => FloorProbe.Route(this, NativeHeight, target);
+
+        public string CheckLanding() => FloorProbe.Landing(this);
+
+        public void Place()
+        {
+            if (!ResolveSupport()) throw new System.InvalidOperationException(FloorSafety.Missing);
+            Unit.View.ForcePlaceAboveGround();
+        }
 
         /// <summary>
         /// The engine's only other writers of <see cref="UnitEntityData.FlyHeight"/>, detected on this unit:

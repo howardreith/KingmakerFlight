@@ -150,6 +150,7 @@ namespace KingmakerFlight.Native
         /// </summary>
         private static string Unavailability() =>
             !CarrierWriteHook.Ready ? "flight is unavailable: carrier writes cannot be attributed (" + CarrierWriteHook.Status + ")"
+            : !FloorGuard.Ready ? "flight is unavailable: the supporting floor cannot be checked (" + FloorGuard.Status + ")"
             : !ReachGuard.Ready ? "flight is unavailable: attack reach cannot be enforced (" + ReachGuard.Status + ")"
             : !GroundHazardGuard.Ready ? "flight is unavailable: ground hazards cannot be told apart (" + GroundHazardGuard.Status + ")"
             : null;
