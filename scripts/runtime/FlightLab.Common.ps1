@@ -2447,6 +2447,32 @@ $script:RequiredChecks = @{
         'arch: southbound' = 1
         'arch: northbound' = 1
     }
+    'r01-galleries' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'flight source:' = 3
+        'room: palace loaded' = 1
+        'timing: grounded' = 1
+        'timing: hover' = 1
+        'timing: moving' = 1
+        'access: same climb' = 1
+        'access: hall travel' = 1
+        'access: landing' = 1
+        'door: closed boundary' = 1
+        'room: atrium flight' = 1
+    }
+    'r01-other-rooms' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'flight source:' = 3
+        'room: TV1' = 1
+        'room: OS1' = 1
+        'room: SL1' = 1
+        'tavern: upstairs' = 1
+        'tavern: stairs' = 1
+    }
     'r01-floor-guard' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1

@@ -53,6 +53,21 @@ namespace KingmakerFlight.Core
             return null;
         }
 
+        public static string Explain(Clearance result)
+        {
+            switch (result.Limit)
+            {
+                case AirspaceLimit.None: return null;
+                case AirspaceLimit.Invalid: return Missing;
+                case AirspaceLimit.Ceiling: return "too high for this room. Choose a lower height";
+                case AirspaceLimit.Passage:
+                    return result.Region == "Tavern stair" ? "too little clearance above the stairs. Land before climbing them"
+                        : result.Region == "Watchtower" ? "too high for the watchtower. Descend before crossing"
+                        : "too high for the archway. Descend before crossing";
+                default: return Unknown;
+            }
+        }
+
         // An unreviewed interior has a conservative three-metre band for
         // the entire body. Open-air travel still needs support and clearance.
         public static string Body(bool outdoor, float top, bool obstructed) =>

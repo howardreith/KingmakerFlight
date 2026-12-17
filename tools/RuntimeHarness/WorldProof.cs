@@ -194,10 +194,10 @@ namespace KingmakerFlight.RuntimeHarness
             Work.Install(harmony, product.Assembly.GetType("KingmakerFlight.Native.FloorProbe", true));
             Check("room: palace loaded", !product.DestinationControls && !product.PilotEnabled && a.View != null,
                 new JObject { ["area"] = Game.Instance.CurrentlyLoadedArea.AssetGuid, ["bystanders"] = clearedBystanders.Count });
-            yield return AuditBay("carpet", -46f, -20f, -4.25f, -1.5f, 1.44f);
-            yield return AuditBay("atrium", -62.5f, -59.25f, -7.5f, -6f, 1.44f);
+            if (!access) yield return AuditBay("carpet", -46f, -20f, -4.25f, -1.5f, 1.44f);
+            if (!access) yield return AuditBay("atrium", -62.5f, -59.25f, -7.5f, -6f, 1.44f);
             yield return WithSourceWatch(Hall(a, access), a, b);
-            if (!product.OwnedAltitude(a).HasValue) yield return AuditDoor(a);
+            if (!access && !product.OwnedAltitude(a).HasValue) yield return AuditDoor(a);
         }
 
         private IEnumerator Hall(UnitEntityData a, bool access)
@@ -236,12 +236,29 @@ namespace KingmakerFlight.RuntimeHarness
                 ["request"] = 2.5f, ["change"] = change, ["rolls"] = product.PilotCheckCounts[0] - rolls,
                 ["orders"] = product.AimOrdersCommitted - orders, ["access"] = access
             };
-            bool expected = access ? change == null && ReachedStep(a, 2.5f)
+            if (access)
+            {
+                var decision = DecisionAt(begin, 2.5f, a.Corpulence, Mathf.Max(2f * a.Corpulence, 1.8f * a.View.GetSizeScale()));
+                result["profile"] = decision["profile"];
+                result["remaining"] = decision["remaining"];
+                result["top"] = decision["top"];
+                result["floorScene"] = decision["floorScene"];
+                result["floor"] = decision["floor"];
+                result["lift"] = decision["lift"];
+            }
+            bool expected = access ? (string)result["profile"] == "Palace gallery" && change == null && ReachedStep(a, 2.5f)
                 : change != null && change.Contains("unverified") && ReachedStep(a, 0.5f);
             Check("access: same climb", takeoff && expected && (int)result["orders"] == 0 && (int)result["rolls"] == 0, result);
             if (!expected) { LandIfHeld(a); yield break; }
             var air = new Trip();
             yield return ObserveTrip(a, end, begin.y, access ? 2.5f : 0.5f, air);
+            if (access)
+            {
+                Focus(a);
+                yield return Frames(6);
+                evidence.Shot("gallery-flight");
+                yield return Frames(4);
+            }
             Check("access: hall travel", air.Passed, air.Row);
             down = Outcome(a, "land");
             yield return Frames(10);
@@ -258,6 +275,78 @@ namespace KingmakerFlight.RuntimeHarness
             }
             walk.Row["placed"] = placed;
             Check("access: landing", placed && walk.Passed && !product.AimCapturing, walk.Row);
+        }
+
+
+        private IEnumerator DoorTrial(UnitEntityData a)
+        {
+            var door = AtriumDoor();
+            if (door == null || door.IsOpen) { Check("door: closed boundary", false, new JObject()); yield break; }
+            Vector3 entry = new Vector3(-51.25f, 1.3f, -2.85f);
+            yield return WorldStart(a, entry, "closed");
+            Vector3 limit = ObstacleAnalyzer.TraceAlongNavmesh(entry, HallEnd);
+            string launch = product.TryTakeOff(a, 0.5f);
+            yield return Frames(7);
+            if (launch != null) { Check("door: closed boundary", false, new JObject { ["reason"] = launch }); yield break; }
+            int orders = product.AimOrdersCommitted, rolls = product.PilotCheckCounts[0];
+            var walk = new UnitMoveTo(HallEnd, 0f);
+            a.Commands.Run(walk);
+            float last = a.Position.x, until = Time.realtimeSinceStartup + 4f;
+            while (Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+                last = Mathf.Max(last, a.Position.x);
+            }
+            Vector3 final = a.Position;
+            bool closed = !door.IsOpen;
+            bool held = ReachedStep(a, 0.5f);
+            bool ended = walk.IsFinished && !a.View.AgentASP.IsReallyMoving;
+            if (!ended) a.Commands.InterruptAll();
+            var down = Outcome(a, "land");
+            yield return Frames(8);
+            Check("door: closed boundary", closed && limit.x < door.transform.position.x && last < door.transform.position.x && held
+                && (final - HallEnd).To2D().magnitude > 4f && product.AimOrdersCommitted == orders && product.PilotCheckCounts[0] == rolls
+                && down.Accepted && LandedState(a), new JObject
+                {
+                    ["start"] = NativeProbe.V(entry), ["target"] = NativeProbe.V(HallEnd), ["trace"] = NativeProbe.V(limit),
+                    ["closed"] = closed, ["furthestX"] = last, ["doorX"] = door.transform.position.x, ["last"] = NativeProbe.V(final),
+                    ["miss"] = (final - HallEnd).To2D().magnitude, ["ended"] = ended, ["down"] = NativeProbe.V(a.Position)
+                });
+        }
+
+        private IEnumerator ReachBay(UnitEntityData a)
+        {
+            var p = new Vector3(-61.5f, 1.44f, -6.75f);
+            var q = new Vector3(-60.0f, 1.44f, -6.75f);
+            yield return WorldStart(a, p, "atrium carpet");
+            a.Orientation = 90f;
+            yield return Frames(5);
+            var decision = DecisionAt(p, 2.5f, a.Corpulence, Mathf.Max(2f * a.Corpulence, 1.8f * a.View.GetSizeScale()));
+            var flight = new Trip();
+            var launch = Outcome(a, "ascend");
+            yield return Frames(8);
+            string change = product.TrySetAltitude(a, 2.5f);
+            yield return Frames(6);
+            if (launch.Accepted && change == null && ReachedStep(a, 2.5f)) yield return ObserveTrip(a, q, p.y, 2.5f, flight);
+            var down = Outcome(a, "land");
+            yield return Frames(8);
+            flight.Row["profile"] = decision["profile"];
+            flight.Row["top"] = decision["top"];
+            flight.Row["remaining"] = decision["remaining"];
+            flight.Row["change"] = change;
+            flight.Row["down"] = NativeProbe.V(a.Position);
+            Check("room: atrium flight", (string)decision["profile"] == "Atrium carpet" && flight.Passed
+                && down.Accepted && LandedState(a) && (a.Position - q).magnitude < 0.05f, flight.Row);
+        }
+
+        private IEnumerator Galleries(UnitEntityData a, UnitEntityData b)
+        {
+            yield return WorldRun(a, b, true);
+            if (product.OwnedAltitude(a).HasValue) yield break;
+            yield return WithSourceWatch(DoorTrial(a), a, b);
+            if (product.OwnedAltitude(a).HasValue) yield break;
+            // Separate site fixture. No claim of passage through the door.
+            yield return WithSourceWatch(ReachBay(a), a, b);
         }
 
         private static Vector3 HallBegin => new Vector3(-36f, 1.440024f, -2.85f);
