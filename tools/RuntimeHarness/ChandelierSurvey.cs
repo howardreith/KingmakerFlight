@@ -12,9 +12,45 @@ namespace KingmakerFlight.RuntimeHarness
 {
     internal sealed partial class ElevationScenario
     {
+        // Query real endpoints before choosing the practice marks. No
+        // commanded movement, corrected destination or substituted route.
+        private IEnumerator NavePaths(Kingmaker.EntitySystem.Entities.UnitEntityData a)
+        {
+            a.Commands.InterruptAll();
+            a.Position = new Vector3(26.5f, 1.38154f, 4.5f);
+            Select(a);
+            Game.Instance.IsPaused = false;
+            yield return Seconds(0.8f);
+            var rows = new JArray();
+            var start = a.Position;
+            foreach (float z in new[] { 1.125f, 1.375f, 1.5f, 1.75f, 2f, 2.125f, 7f, 7.25f, 7.5f, 7.75f, 8f, 8.125f })
+                foreach (float x in new[] { 27.0625f, 27.125f, 27.25f, 27.375f, 27.5f, 27.625f, 27.6875f })
+                {
+                    if (!Beneath(new Vector3(x, 1.38f, z), 1.38f, out RaycastHit hit)) continue;
+                    bool done = false;
+                    Vector3? point = null;
+                    var path = a.View.AgentASP.FindPath(hit.point, route =>
+                    {
+                        var list = route?.vectorPath;
+                        if (list != null && list.Count > 0 && !route.error) point = list[list.Count - 1];
+                        done = true;
+                    });
+                    float deadline = Time.realtimeSinceStartup + 2f;
+                    while (!done && path != null && Time.realtimeSinceStartup < deadline) yield return null;
+                    if (!done) { Check("survey: paths", false, new JObject()); yield break; }
+                    if (point.HasValue) rows.Add(new JArray(x, hit.point.y, z, NativeProbe.V(point.Value),
+                        (hit.point - point.Value).To2D().magnitude));
+                    yield return null;
+                }
+            evidence.WriteJson("nave-paths.json", new JObject { ["points"] = rows });
+            Check("survey: paths", rows.Count == 84 && LandedState(a)
+                && (start - a.Position).magnitude < 0.005f && !a.View.MovementAgent.IsReallyMoving,
+                new JObject { ["count"] = rows.Count, ["distance"] = (start - a.Position).magnitude });
+        }
+
         // Independent admission survey. Keep the actual suspended geometry, lower carrier
         // contact and higher cast distinct. No flight, unlock or route edits.
-        private IEnumerator ChandelierSurvey()
+        private IEnumerator ChandelierSurvey(Kingmaker.EntitySystem.Entities.UnitEntityData flyer)
         {
             var site = CeilingPoints.All.Single(p => p.Id == "TR2");
             var data = new JObject();
@@ -112,6 +148,7 @@ namespace KingmakerFlight.RuntimeHarness
                 && (float?)centre[4] >= 8.9f && (float?)centre[4] <= 9.2f
                 && Mathf.Abs((float)centre[4] - (float)centre[7]) <= 0.01f,
                 new JObject { ["centre"] = centre });
+            yield return NavePaths(flyer);
             yield return ScreenCamera("nave-plan", center + Vector3.up * 13f, Quaternion.Euler(90f, 0f, 0f), true, 8f, 40f);
             yield return ScreenCamera("nave-level", new Vector3(27.5f, 3.1f, -1f), Quaternion.Euler(-35f, 0, 0), false, 93f, 43f);
         }

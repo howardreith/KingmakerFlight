@@ -32,8 +32,8 @@ namespace KingmakerFlight.RuntimeHarness
                     }
                 if (palace)
                 {
-                    yield return GroundOnly(a, "old gallery", new Vector3(modded ? -44.0344f : -44.017f, 1.44f, -2.85f), HallBegin, false);
                     yield return GroundOnly(a, "atrium", new Vector3(-61.5f, 1.44f, -6.75f), new Vector3(-60f, 1.44f, -6.75f), false);
+                    yield return GroundOnly(a, "old gallery", new Vector3(modded ? -44.0344f : -44.017f, 1.44f, -2.85f), HallBegin, false);
                     yield return GroundOnly(a, "wide gallery", new Vector3(modded ? -44.016f : -43.9848f, 1.44f, -2.85f), HallBegin, false);
                     yield return GroundOnly(a, "baseline gallery", new Vector3(-43.994f, 1.44f, -2.85f), HallBegin, false);
                     yield return GroundOnly(a, "current gallery", modded ? new Vector3(-44.021f, 1.44f, -2.85f) : new Vector3(-44.0009f, 1.44f, -2.85f), HallBegin, false);
