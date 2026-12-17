@@ -26,6 +26,20 @@ namespace KingmakerFlight.Core
                 Math.Abs(Radius - radius) <= .001f && Math.Abs(y - Y) <= .05f && dx * dx + dz * dz <= .05f * .05f;
         }
 
+        // LoadRoutine commits a one-field header update before loading the
+        // party. All other bytes of the original compact header stay bound.
+        public static string HeaderDigest(string text)
+        {
+            const string key = "\"LoadedTimes\":";
+            int i = text.IndexOf(key, StringComparison.Ordinal);
+            if (i < 0 || i != text.LastIndexOf(key, StringComparison.Ordinal)) throw new InvalidDataException();
+            i += key.Length;
+            int end = i;
+            while (end < text.Length && text[end] >= '0' && text[end] <= '9') end++;
+            if (i == end || end >= text.Length || (text[end] != ',' && text[end] != '}')) throw new InvalidDataException();
+            return Digest(text.Remove(i, end - i));
+        }
+
         public static string Digest(string text)
         {
             using (var h = SHA256.Create()) return Convert.ToBase64String(h.ComputeHash(Encoding.UTF8.GetBytes(text)));

@@ -63,6 +63,7 @@ namespace KingmakerFlight.RuntimeHarness
             string path = Path.Combine(Game.Instance.SaveManager.SavePath, request.Save);
             trial["inputSha256"] = Evidence.Sha256(path);
             RequireSave("immutable input", request.Save == (Cold ? "Manual_1_FLIGHT_TRANSFER.zks" : "Manual_1_FLIGHT_FIXTURE.zks"));
+            var original = ScenarioChecks.ReadTrial(File.ReadAllBytes(path));
             SaveInfo save = Game.Instance.SaveManager.LoadZipSave(path);
             if (save == null) throw new InvalidDataException();
             trial["loadFrame"] = Time.frameCount;
@@ -80,6 +81,8 @@ namespace KingmakerFlight.RuntimeHarness
             trial["first"] = initial;
             trial["companion"] = Snapshot(second, PairTrial && Cold ? 1.5f : 0);
             evidence.WriteJson("trial-first.json", trial);
+            SaveBoundary.Loaded(original);
+            trial["countedHash"] = SaveBoundary.LoadedHash;
             RequireSave("first control", (bool)initial["ok"] && (bool)trial["companion"]["ok"] &&
                 (product == null || product.AimOrdersCommitted == 0 && !product.AimCapturing && product.OwnedCount == (first == 0 ? 0 : PairTrial ? 2 : 1)), initial);
             yield return Frames(10);
@@ -88,7 +91,7 @@ namespace KingmakerFlight.RuntimeHarness
             if (Cold) yield return LoadedPlay(first);
             else yield return PrepareWriter();
             if (SaveBoundary.Writer) yield return SaveOnce();
-            RequireSave("untouched input", File.Exists(path) && Evidence.Sha256(path) == (string)trial["inputSha256"]);
+            RequireSave("only the load counter changed", File.Exists(path) && Evidence.Sha256(path) == SaveBoundary.LoadedHash);
             int permitted = SaveBoundary.Writer ? 1 : 0;
             trial["requests"] = SaveBoundary.Requests;
             trial["prepared"] = SaveBoundary.Prepared;

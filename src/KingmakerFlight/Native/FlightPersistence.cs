@@ -115,7 +115,7 @@ namespace KingmakerFlight.Native
             if (FlightApi.OwnedCount == 0) { jobs.Remove(__instance); return; }
             try
             {
-                job.Header = FlightSnapshot.Digest(json);
+                job.Header = FlightSnapshot.HeaderDigest(json);
                 Capture(job);
                 writing = job;
             }
@@ -208,7 +208,7 @@ namespace KingmakerFlight.Native
                 {
                     if (!source.GetAllFiles().Contains(FlightSnapshot.Member)) return;
                     var rows = FlightSnapshot.Decode(source.ReadBytes(FlightSnapshot.Member),
-                        FlightSnapshot.Digest(source.ReadJson("header")), FlightSnapshot.Digest(source.ReadJson("player")),
+                        FlightSnapshot.HeaderDigest(source.ReadJson("header")), FlightSnapshot.Digest(source.ReadJson("player")),
                         FlightSnapshot.Digest(source.ReadJson("party")), FlightApi.Controller.Limits);
                     loading = new ResumeLoad(rows);
                 }

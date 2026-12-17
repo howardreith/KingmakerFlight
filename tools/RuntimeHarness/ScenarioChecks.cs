@@ -306,7 +306,39 @@ namespace KingmakerFlight.RuntimeHarness
         public static string TrialArchiveProblem(byte[] zip, Func<string, string> readHeaderName, string expected) =>
             ArchiveProblem(zip, readHeaderName, expected);
 
-        private static string ArchiveProblem(byte[] zip, Func<string, string> readHeaderName, string expected)
+        public static Dictionary<string, byte[]> ReadTrial(byte[] zip)
+        {
+            var entries = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+            string issue = ArchiveProblem(zip, x => "trial", "trial", entries);
+            if (issue != null) throw new InvalidDataException(issue);
+            return entries;
+        }
+
+        public static bool CountedOnce(Dictionary<string, byte[]> before, Dictionary<string, byte[]> after)
+        {
+            if (before.Count != after.Count || !before.ContainsKey("header.json")) return false;
+            foreach (var pair in before)
+            {
+                if (!after.TryGetValue(pair.Key, out var current)) return false;
+                var expected = pair.Value;
+                if (pair.Key == "header.json")
+                {
+                    string json = Encoding.UTF8.GetString(expected);
+                    const string key = "\"LoadedTimes\":";
+                    int i = json.IndexOf(key, StringComparison.Ordinal);
+                    if (i < 0 || i != json.LastIndexOf(key, StringComparison.Ordinal)) return false;
+                    i += key.Length;
+                    int end = i;
+                    while (end < json.Length && json[end] >= '0' && json[end] <= '9') end++;
+                    if (!int.TryParse(json.Substring(i, end - i), out int count) || count == int.MaxValue) return false;
+                    expected = Encoding.UTF8.GetBytes(json.Remove(i, end - i).Insert(i, (count + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                }
+                if (!System.Linq.Enumerable.SequenceEqual(expected, current)) return false;
+            }
+            return true;
+        }
+
+        private static string ArchiveProblem(byte[] zip, Func<string, string> readHeaderName, string expected, Dictionary<string, byte[]> copy = null)
         {
             if (zip == null || zip.Length < 22) return "not a zip archive: shorter than an end-of-central-directory record";
             int eocd = -1;
@@ -349,6 +381,7 @@ namespace KingmakerFlight.RuntimeHarness
                 if (!entries.TryGetValue(required, out ZipEntryRecord entry)) return "missing entry " + required;
                 string problem = ReadEntry(zip, entry, offset, out byte[] data);
                 if (problem != null) return required + ": " + problem;
+                copy?.Add(required, data);
                 string text = Encoding.UTF8.GetString(data).TrimStart('\uFEFF');
                 if (required == "header.json") header = text;
                 else if (!NonEmptyJsonObject(text)) return required + ": the state payload is empty or not a JSON object";
@@ -359,7 +392,8 @@ namespace KingmakerFlight.RuntimeHarness
             foreach (KeyValuePair<string, ZipEntryRecord> member in entries)
             {
                 if (Array.IndexOf(FixtureArchiveEntries, member.Key) >= 0) continue;
-                string problem = ReadEntry(zip, member.Value, offset, out byte[] _);
+                string problem = ReadEntry(zip, member.Value, offset, out byte[] data);
+                copy?.Add(member.Key, data);
                 if (problem != null) return member.Key + ": " + problem;
             }
 

@@ -20,6 +20,12 @@ namespace KingmakerFlight.Tests
             catch (InvalidDataException) { return true; }
         }
 
+        public static void OnlyTheNativeLoadCounterMayVary()
+        {
+            string Header(string id, int times) => FlightSnapshot.HeaderDigest("{\"GameId\":\"" + id + "\",\"LoadedTimes\":" + times + "}");
+            Assert.True(Header("a", 0) == Header("a", 14) && Header("a", 0) != Header("b", 1), "one volatile counter");
+        }
+
         public static void OptionalDataIsBoundToOneNativeSnapshot()
         {
             var a = Flyer("A", "51");

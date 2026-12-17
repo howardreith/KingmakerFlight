@@ -59,8 +59,20 @@ namespace KingmakerFlight.RuntimeHarness
             string first = Path.Combine(folder, run.Save);
             if (!Directory.GetFileSystemEntries(folder).SequenceEqual(new[] { first })
                 || (File.GetAttributes(first) & FileAttributes.ReparsePoint) != 0
-                || !string.Equals(Evidence.Sha256(first), run.InputSha256, StringComparison.OrdinalIgnoreCase))
+                || !string.Equals(Evidence.Sha256(first), LoadedHash ?? run.InputSha256, StringComparison.OrdinalIgnoreCase))
                 throw new IOException("Unverified save input.");
+        }
+
+        internal static string LoadedHash { get; private set; }
+
+        internal static void Loaded(Dictionary<string, byte[]> before)
+        {
+            string file = Path.Combine(folder, run.Save);
+            if (LoadedHash != null || (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0 ||
+                !ScenarioChecks.CountedOnce(before, ScenarioChecks.ReadTrial(File.ReadAllBytes(file))))
+                throw new IOException("Kingmaker load altered more than its counter.");
+            LoadedHash = Evidence.Sha256(file);
+            Verify();
         }
 
         internal static void Arm(SaveInfo save)

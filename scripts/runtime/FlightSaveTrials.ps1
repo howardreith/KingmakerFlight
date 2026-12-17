@@ -73,7 +73,7 @@ function Assert-SaveResult($Lab, $Summary, $Result, $Profile, $InputName, $Write
     $initial = Join-Path $folder $InputName
     Assert-WritableDestination $Lab.Profiles $initial 'Save input'
     $hash = if ($Writer) { $Summary.transfer_sha256 } else { $script:SeedHash }
-    if ($Result.trial.inputSha256 -ne $hash -or (Get-Sha256 $initial) -ne $hash) { throw 'Save input changed.' }
+    if ($Result.trial.inputSha256 -ne $hash -or $Result.trial.countedHash -notmatch '^[a-f0-9]{64}$' -or (Get-Sha256 $initial) -ne $Result.trial.countedHash) { throw 'Save input changed.' }
     if ($Writer) {
         if ($Summary.producerStart -eq $Result.trial.startUtc) { throw 'Reused process.' }
         Assert-ColdPosition $Summary.saved $Result.trial.first

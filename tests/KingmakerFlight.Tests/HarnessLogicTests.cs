@@ -628,6 +628,18 @@ namespace KingmakerFlight.Tests
             for (int i = 0; i < bytes; i++) stream.WriteByte((byte)(value >> (8 * i)));
         }
 
+        public static void ALoadMayIncrementOnlyTheNativeHeaderCounter()
+        {
+            var a = ScenarioChecks.ReadTrial(Archive("FLIGHT_S12"));
+            var b = ScenarioChecks.ReadTrial(Archive("FLIGHT_S12"));
+            a["header.json"] = Encoding.UTF8.GetBytes("{\"LoadedTimes\":9}");
+            b["header.json"] = Encoding.UTF8.GetBytes("{\"LoadedTimes\":10}");
+            Assert.True(ScenarioChecks.CountedOnce(a, b), "native increment");
+            Assert.True(!ScenarioChecks.CountedOnce(b, a), "decrement");
+            b["party.json"][1]++;
+            Assert.True(!ScenarioChecks.CountedOnce(a, b), "modified party");
+        }
+
         public static void TheFixtureSaveMustBeACompleteArchiveNamedForTheFixture()
         {
             var resume = Archive("FLIGHT_S12");
