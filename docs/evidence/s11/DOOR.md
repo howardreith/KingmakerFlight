@@ -1,5 +1,7 @@
 # Sprint 11 · live clearance and the closed door
 
+**Build scope.** This record precedes the change from the eastern light to the central carpet. See [the final bounds](INTERVALS.md#runner). The top draft records the final DLL trials separately. The later change affects the mansion catalog and names the second chandelier in refusals.
+
 The integrated probe checks the same catalog on preview, commitment and travel. Native placement and contact can veto a surveyed grant. The new reason identifies the mansion chandelier. The evidence below uses metres. A failed check keeps the entire attempt red even when other measurements from the run are useful.
 
 ## No credit for timeout

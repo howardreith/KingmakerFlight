@@ -62,7 +62,7 @@ namespace KingmakerFlight.Core
                 case AirspaceLimit.Ceiling: return "too high for this room. Choose a lower height";
                 case AirspaceLimit.Passage:
                     return result.Region == "Tavern stair" ? "too little clearance above the stairs. Land before climbing them"
-                        : result.Region == "Chandelier" ? "too high for the chandelier. Descend before crossing"
+                        : result.Region == "Chandelier" || result.Region == "Runner chandelier" ? "too high for the chandelier. Descend before crossing"
                         : result.Region == "Watchtower" ? "too high for the watchtower. Descend before crossing"
                         : "too high for the archway. Descend before crossing";
                 default: return Unknown;

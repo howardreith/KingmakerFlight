@@ -120,31 +120,9 @@ namespace KingmakerFlight.RuntimeHarness
                 ["count"] = columns.Count, ["hangings"] = hanging.Count
             });
             const string area = "0a89ba823d7eab045949d98cf22dcd2c";
-            foreach (bool south in new[] { true, false })
-            {
-                float begin = south ? 0.5f : 6.375f, end = south ? 2.75f : 8.75f;
-                var grid = new RoomAdmission(area, area, "JamandisMansionThroneroom_Mechanics",
-                    "JamandisMansionThroneroom_Static", 26.5f, 28.25f, begin, end, 1.35f, 1.42f,
-                    10.1f, 28, south ? 36 : 38, false);
-                int count = 0;
-                foreach (JArray v in columns)
-                {
-                    float z = (float)v[2];
-                    if (z < begin || z > end) continue;
-                    float? plane = (float?)v[3], visible = (float?)v[4], cast = (float?)v[7];
-                    grid.Add(new RoomAdmission.Sample
-                    {
-                        Area = (string)data["areaId"], Part = (string)v[9], Map = (string)v[10],
-                        Surface = (string)v[11], X = (float)v[0], Z = z, Floor = (float)v[1],
-                        Up = (float)v[14], Snap = (float)v[13], Lift = (float?)v[8],
-                        Placement = (bool)v[5] && (bool)v[6] && cast.HasValue && Mathf.Abs(cast.Value - (float)v[1]) <= 0.01f,
-                        Overhead = visible < plane ? visible : plane
-                    });
-                    count++;
-                }
-                Check("grant: nave " + (south ? "south" : "north"), grid.Refusal == null,
-                    new JObject { ["count"] = count, ["expected"] = grid.Expected, ["refusal"] = grid.Refusal });
-            }
+            // The first pair remains as survey evidence only.
+            Audit(true, columns, "nave", 26.5f, 28.25f, 0.5f, 2.75f, 1.35f, 1.42f, 10.1f, 28, 36);
+            Audit(false, columns, "nave", 26.5f, 28.25f, 6.375f, 8.75f, 1.35f, 1.42f, 10.1f, 28, 38);
             var centre = columns.Children<JArray>().SingleOrDefault(v => (float)v[0] == 27.5f && (float)v[2] == 4.5f);
             Check("survey: overhead", centre != null && (bool)centre[5] && !(bool)centre[6]
                 && (float?)centre[4] >= 8.9f && (float?)centre[4] <= 9.2f
@@ -152,8 +130,38 @@ namespace KingmakerFlight.RuntimeHarness
                 new JObject { ["centre"] = centre });
             evidence.WriteJson("carpet-grid.json", new JObject { ["columns"] = carpet });
             Check("survey: centre", carpet.Count > 5000, new JObject { ["rows"] = carpet.Count });
-            yield return ScreenCamera("carpet-plan", new Vector3(20.2f, 14f, 6.5f), Quaternion.Euler(90f, 0, 0), true, 14f, 40f);
             yield return NavePaths(flyer);
+            yield return ScreenCamera("carpet-plan", new Vector3(20.2f, 14f, 6.5f), Quaternion.Euler(90f, 0, 0), true, 14f, 40f);
+            Audit(true, carpet, "runner", 19f, 21.5f, 9.5f, 11.625f, 1.39f, 1.46f, 9.6f, 40, 34);
+            Audit(false, carpet, "runner", 19f, 21.5f, 16.25f, 18.25f, 1.39f, 1.46f, 9.6f, 40, 32);
+
+            void Audit(bool south, JArray source, string name, float west, float east, float begin, float end,
+                float bottom, float top, float ceiling, int nx, int nz)
+            {
+                var grid = new RoomAdmission(area, area, "JamandisMansionThroneroom_Mechanics",
+                    "JamandisMansionThroneroom_Static", west, east, begin, end, bottom, top, ceiling, nx, nz, false);
+                int count = 0;
+                foreach (JArray v in source)
+                {
+                    float x = (float)v[0], z = (float)v[2];
+                    if (x < west || x > east || z < begin || z > end) continue;
+                    float? plane = (float?)v[3], visible = (float?)v[4], cast = (float?)v[7];
+                    grid.Add(new RoomAdmission.Sample
+                    {
+                        Area = (string)data["areaId"], Part = (string)v[9], Map = (string)v[10],
+                        Surface = (string)v[11], X = x, Z = z, Floor = (float)v[1],
+                        Up = (float)v[14], Snap = (float)v[13], Lift = (float?)v[8],
+                        Placement = (bool)v[5] && (bool)v[6] && cast.HasValue && Mathf.Abs(cast.Value - (float)v[1]) <= 0.01f,
+                        Overhead = visible < plane ? visible : plane
+                    });
+                    count++;
+                }
+                Check("grant: " + name + " " + (south ? "south" : "north"), grid.Refusal == null,
+                    new JObject { ["count"] = count, ["expected"] = grid.Expected, ["refusal"] = grid.Refusal });
+            }
+            var ring = carpet.Children<JArray>().SingleOrDefault(v => (float)v[0] == 20.5f && (float)v[2] == 13.125f);
+            Check("survey: runner light", ring != null && (bool)ring[5] && (float?)ring[4] >= 8.4f && (float?)ring[4] < 8.9f,
+                new JObject { ["underside"] = ring?[4], ["floor"] = ring?[1], ["solidCapsuleClear"] = ring?[6] });
             yield return ScreenCamera("nave-plan", center + Vector3.up * 13f, Quaternion.Euler(90f, 0f, 0f), true, 8f, 40f);
             yield return ScreenCamera("nave-level", new Vector3(27.5f, 3.1f, -1f), Quaternion.Euler(-35f, 0, 0), false, 93f, 43f);
         }
