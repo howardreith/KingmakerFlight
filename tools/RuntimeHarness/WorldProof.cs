@@ -207,8 +207,8 @@ namespace KingmakerFlight.RuntimeHarness
             Work.Install(harmony, product.Assembly.GetType("KingmakerFlight.Native.FloorProbe", true));
             Check("room: palace loaded", !product.DestinationControls && !product.PilotEnabled && a.View != null,
                 new JObject { ["area"] = Game.Instance.CurrentlyLoadedArea.AssetGuid, ["bystanders"] = clearedBystanders.Count });
-            if (!access) yield return AuditBay("carpet", -46f, -20f, -4.25f, -1.5f, 1.44f);
-            if (!access) yield return AuditBay("atrium", -62.5f, -59.25f, -7.5f, -6f, 1.44f);
+            yield return AuditBay("carpet", -46f, -20f, -4.25f, -1.5f, 1.44f);
+            yield return AuditBay("atrium", -62.5f, -59.25f, -7.5f, -6f, 1.44f);
             yield return WithSourceWatch(Hall(a, access), a, b);
             if (!access && !product.OwnedAltitude(a).HasValue) yield return AuditDoor(a);
         }
@@ -277,6 +277,11 @@ namespace KingmakerFlight.RuntimeHarness
             yield return Frames(10);
             bool placed = down.Accepted && LandedState(a) && (a.Position - end).magnitude <= 0.05f;
             var walk = new Trip();
+            walk.Row["landing"] = NativeProbe.V(a.Position);
+            walk.Row["landingView"] = NativeProbe.V(a.View.transform.position);
+            walk.Row["landingError"] = (a.Position - end).magnitude;
+            walk.Row["landingCarrier"] = a.FlyHeight;
+            walk.Row["speed"] = a.CurrentSpeedMps;
             if (placed)
             {
                 // Match the starting bearing as in the outdoor comparison.
@@ -303,26 +308,34 @@ namespace KingmakerFlight.RuntimeHarness
             if (launch != null) { Check("door: closed boundary", false, new JObject { ["reason"] = launch }); yield break; }
             int orders = product.AimOrdersCommitted, rolls = product.PilotCheckCounts[0];
             var walk = new UnitMoveTo(HallEnd, 0f);
+            bool closed = !door.IsOpen;
+            float doorX = door.transform.position.x;
+            float last = Mathf.Max(a.Position.x, a.View.transform.position.x);
             a.Commands.Run(walk);
-            float last = a.Position.x, until = Time.realtimeSinceStartup + 4f;
+            float until = Time.realtimeSinceStartup + 4f;
             while (Time.realtimeSinceStartup < until)
             {
                 yield return null;
-                last = Mathf.Max(last, a.Position.x);
+                closed &= door != null && !door.IsOpen;
+                last = Mathf.Max(last, Mathf.Max(a.Position.x, a.View.transform.position.x));
             }
             Vector3 final = a.Position;
-            bool closed = !door.IsOpen;
             bool held = ReachedStep(a, 0.5f);
-            bool ended = walk.IsFinished && !a.View.AgentASP.IsReallyMoving;
+            bool moving = a.View.AgentASP.IsReallyMoving || a.View.MovementAgent.IsReallyMoving;
+            bool queued = a.Commands.Raw.Any(c => c is UnitMoveTo && !c.IsFinished);
+            bool ended = walk.IsFinished && !moving && !queued;
+            bool denied = DoorObservation.Denied(closed, limit.x, last, doorX, walk.IsFinished, moving, queued);
             if (!ended) a.Commands.InterruptAll();
             var down = Outcome(a, "land");
             yield return Frames(8);
-            Check("door: closed boundary", closed && limit.x < door.transform.position.x && last < door.transform.position.x && held
+            Check("door: closed boundary", denied && held && door != null && !door.IsOpen && !a.View.AgentASP.IsReallyMoving
+                && !a.Commands.Raw.Any(c => c is UnitMoveTo && !c.IsFinished)
                 && (final - HallEnd).To2D().magnitude > 4f && product.AimOrdersCommitted == orders && product.PilotCheckCounts[0] == rolls
                 && down.Accepted && LandedState(a), new JObject
                 {
                     ["start"] = NativeProbe.V(entry), ["target"] = NativeProbe.V(HallEnd), ["trace"] = NativeProbe.V(limit),
-                    ["closed"] = closed, ["furthestX"] = last, ["doorX"] = door.transform.position.x, ["last"] = NativeProbe.V(final),
+                    ["closed"] = closed, ["furthestX"] = last, ["doorX"] = doorX,
+                    ["moving"] = moving, ["queued"] = queued, ["cleanupNeeded"] = !ended, ["denied"] = denied, ["last"] = NativeProbe.V(final),
                     ["miss"] = (final - HallEnd).To2D().magnitude, ["ended"] = ended, ["down"] = NativeProbe.V(a.Position)
                 });
         }
@@ -348,6 +361,9 @@ namespace KingmakerFlight.RuntimeHarness
             flight.Row["remaining"] = decision["remaining"];
             flight.Row["change"] = change;
             flight.Row["down"] = NativeProbe.V(a.Position);
+            flight.Row["downView"] = NativeProbe.V(a.View.transform.position);
+            flight.Row["landingError"] = (a.Position - q).magnitude;
+            flight.Row["landingCarrier"] = a.FlyHeight;
             Check("room: atrium flight", (string)decision["profile"] == "Atrium carpet" && flight.Passed
                 && down.Accepted && LandedState(a) && (a.Position - q).magnitude < 0.05f, flight.Row);
         }

@@ -2454,6 +2454,10 @@ $script:RequiredChecks = @{
         'arch: northbound' = 1
     }
     'r01-galleries' = [ordered]@{
+        'room: sampled carpet' = 1
+        'room: sampled atrium' = 1
+        'grant: carpet' = 1
+        'grant: atrium' = 1
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
