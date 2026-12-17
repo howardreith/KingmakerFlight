@@ -1,8 +1,8 @@
 # Flight controls (experimental)
 
-Kingmaker Flight 0.0.x is an experimental prototype. A party character with active Wings can take off, hold a chosen
-height while it moves along its ordinary ground route, change height and land. With the Call of the Wild mod
-(1.14.4c), whose rewritten Wings Flight recognizes, too. Flight recognizes the 13 toggled
+Kingmaker Flight 0.1.3 is an experimental prototype. A party character with active Wings can take off, hold a chosen
+height while it moves along its ordinary ground route, change height and land. This also works with the
+rewritten Wings in Call of the Wild (1.14.4c-2.1). Flight recognizes the 13 toggled
 `BuffWings*` buffs and the mutagen's wings (`FLIGHT-SOURCE.md`). Red Draconic Wings is the one played end to end. The
 mutagen's lifetime and a Fly spell are not qualified. In turn-based combat every height change costs movement. A flying
 humanoid holds a hover stance (see `HOVER-POSE.md`).
@@ -352,10 +352,11 @@ Green applies to the displayed order. Wait for a route if the preview is neutral
 
 To cross a low opening, order a descent where you are, then order level travel. Climb again after arriving. With destinations on, clear any edited plan with Escape. Use PageDown and Enter, click the lower green destination, then use PageUp and Enter. On a gamepad, cancel the red mark with B / Circle, set a lower height with the D-pad and confirm with A / Cross. With both options off, the altitude keys act directly. Flight never ducks or lands automatically to make an order fit. Use the Wings icon or End for a deliberate landing, and land before saving.
 
-[Measured places and limitations](evidence/s11/AIRSPACE.md) · [Original return-walk misses](evidence/s11/RUNTIME.md)
+[Measured places and limitations](evidence/s11/AIRSPACE.md) · [Original return-walk misses](evidence/s11/RUNTIME.md) · [Passage results](evidence/s11/QUALIFICATION.md) · [Practice](evidence/s11/PLAYTEST.md)
+
 ## Support boundary of this build
 
-- Controllable party members only. Tested natively with one humanoid (the fixture's main character) in one open area.
+- Controllable party members only. These routes were tested natively with the fixture's humanoid flyer. A second body size was checked offline.
 - **Combat: turn-based only.** The supported combat mode is the game's native turn-based combat. A character flying
   when turn-based combat starts stays airborne. When real-time combat starts, every flying character lands, and so does
   every flyer if combat switches from turn-based to real time. In real-time combat the flight orders are refused.
