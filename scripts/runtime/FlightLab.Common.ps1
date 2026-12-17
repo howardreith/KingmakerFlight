@@ -2425,6 +2425,8 @@ $script:RequiredChecks = @{
         'access: hall travel' = 1
         'access: landing' = 1
         'room: sampled carpet' = 1
+        'grant: carpet' = 1
+        'grant: atrium' = 1
         'room: sampled atrium' = 1
         'room: atrium survey' = 1
     }
@@ -2444,8 +2446,18 @@ $script:RequiredChecks = @{
         'flight source:' = 1
         'arch: loaded' = 1
         'arch: section' = 1
+        'grant: south' = 1
+        'grant: north' = 1
+        'sill: ground southbound' = 1
+        'sill: ground northbound' = 1
         'arch: southbound' = 1
         'arch: northbound' = 1
+    }
+    'r01-throne-survey' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'survey: nave' = 1
     }
     'r01-floor-guard' = [ordered]@{
         'product loaded and enabled' = 1

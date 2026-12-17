@@ -155,6 +155,7 @@ namespace KingmakerFlight.RuntimeHarness
                 else if (request.Scenario == "r01-room-baseline") yield return WorldRun(flyer, ally, false);
                 else if (request.Scenario == "r01-opening-survey") yield return OpeningSurvey();
                 else if (request.Scenario == "r01-arch-audit") yield return StoneAudit(flyer, ally);
+                else if (request.Scenario == "r01-throne-survey") yield return ChandelierSurvey();
                 else if (request.Scenario == "r01-mesh-points") yield return MeshPoints();
                 else yield return CeilingResearch(flyer);
                 yield break;
