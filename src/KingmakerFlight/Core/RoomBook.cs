@@ -24,11 +24,14 @@ namespace KingmakerFlight.Core
             "JamandisMansionThroneroom_Mechanics", "JamandisMansionThroneroom_Static");
 
         public static readonly Airspace Reviewed = new Airspace(
-            // Two independently measured bays, never the floor below the light.
-            new Room(Aisle, "South bay", "INTERVALS#aisle", 26.5f, 28.25f, 0.5f, 2.75f,
-                1.35f, 1.42f, RoofReference.FixedWorldY, 10.1f, 0.3f),
-            new Room(Aisle, "North bay", "INTERVALS#aisle", 26.5f, 28.25f, 6.375f, 8.75f,
-                1.35f, 1.42f, RoofReference.FixedWorldY, 10.1f, 0.3f),
+            // The runner has a measured bay on each side of the suspended
+            // ring. The east aisle remains restricted without a high grant.
+            new Room(Aisle, "South bay", "INTERVALS#runner", 19f, 21.5f, 9.5f, 11.625f,
+                1.39f, 1.46f, RoofReference.FixedWorldY, 9.6f, 0.3f),
+            new Room(Aisle, "North bay", "INTERVALS#runner", 19f, 21.5f, 16.25f, 18.25f,
+                1.39f, 1.46f, RoofReference.FixedWorldY, 9.6f, 0.3f),
+            new Room(Aisle, "Runner chandelier", "INTERVALS#runner", 19f, 21.5f, 12.75f, 15.125f,
+                1.35f, 1.48f, RoofReference.FixedWorldY, 8.4f, 0.3f, restriction: true),
             new Room(Aisle, "Chandelier", "INTERVALS#aisle", 27.25f, 29.75f, 3.25f, 5.875f,
                 1.32f, 1.6f, RoofReference.FixedWorldY, 8.9f, 0.3f, restriction: true),
             new Room(Palace, "Palace gallery", "AIRSPACE#gallery", -46f, -20f, -4.25f, -1.5f,

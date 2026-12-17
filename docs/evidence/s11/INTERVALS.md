@@ -26,7 +26,17 @@ The integrated follow-up on `28e232ce5c951cbbd6a41e3574136e4e3812b683` reproduce
 
 Withdraw the eastern metre of this grant. Its X bounds are now −62.50 to −60.25. A half-metre footprint can centre no farther east than −60.75. The surveyed height, support band and Z bounds stay unchanged. The larger grid continues to be checked, but grants no permission outside the reduced bounds. The intended use here is a stationary climb in the western bay. The old target gets the ordinary provisional indoor limit. No vanilla path, stopping distance or tolerance has changed.
 
+## Runner
+
+The final high grants in Jamandi’s throne room are on the **central carpet**. The east aisle below is a retained experiment. Neither of its bays still grants altitude. Its overhead restriction remains.
+
+In the exploratory native runs the eastern return missed by 6.39 and 6.40 cm. A second pair on the western edge missed on the outward trip. The alternative location was measured on the same floor in `20261217T073347Z-r01-throne-survey` and exercised in `20261217T073520Z-r01-carpet-track`. Eight ordinary low flights stayed within 5 cm of the target and the low ray. These were low-only discovery measurements on the preceding DLL.
+
+The high strips span X 19–21.5, at Z 9.5–11.625 and 16.25–18.25, with floor band 1.39–1.46. The separate grids cover 1,435 and 1,353 points. Lowest measured overhead was 14.7725 m south and 17.8055 m north. The much lower authoring cap of world Y 9.6 less 0.30 m admits 5.5 m at the feet of the tested human. The real suspended ring spans X 19.013–21.387 and Z 12.7672–15.1045. Its visible bounds begin at Y 8.4521. A triangle at X 20.5, Z 13.125 returned Y 8.66013 even though the native capsule was clear. The catalog restricts X 19–21.5, Z 12.75–15.125, floor 1.35–1.48, to Y 8.40 less 0.30. The full footprint still has to fit a high bay and native contacts can always veto it.
+
 ## Aisle
+
+**Historical only. Both grants described here were withdrawn.**
 
 Jamandi’s throne room, east aisle. At X 27.5, Z 4.5 the floor is at world Y 1.38266. A tall capsule overlaps the suspended light. Both the triangle and high placement ray identify a surface at 9.03472. Its measured lower bound is 8.9315. The restricted footprint covers X 27.25–29.75 and Z 3.25–5.875 with an 8.90 roof and 0.30 m margin. The ordinary low route remains subject to the unverified-interior limit.
 
