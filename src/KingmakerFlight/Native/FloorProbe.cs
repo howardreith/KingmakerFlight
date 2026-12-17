@@ -79,8 +79,17 @@ namespace KingmakerFlight.Native
                 if (!Low(feet, support.Value, out RaycastHit low)) return FloorSafety.Missing;
                 float radius = unit.Corpulence;
                 float height = Mathf.Max(2f * radius, 1.8f * unit.View.GetSizeScale());
-                // Ignore contact with the landing surface at the very bottom.
-                Vector3 end = low.point + Vector3.up * 0.03f;
+                // A capsule centred directly on the low ray can strike the
+                // walkable rim on uneven ground. Limit bottom contact to the
+                // game's own footprint allowance. A separate higher collider
+                // in the column must still stop the full descending capsule.
+                float offset = radius + 0.3f;
+                if (!Physics.SphereCast(low.point + Vector3.up * offset, radius, Vector3.down,
+                    out RaycastHit rim, offset + 0.2f, Ground, QueryTriggerInteraction.Ignore))
+                    return FloorSafety.Missing;
+                float lift = Mathf.Max(0f, offset - rim.distance - radius);
+                if (lift > 0.25f || rim.normal.y < 0.6f) return FloorSafety.Blocked;
+                Vector3 end = low.point + Vector3.up * (lift + 0.01f);
                 return Obstructed(feet, end, radius, height) ? FloorSafety.Blocked : null;
             }
             catch (Exception) { return FloorSafety.Missing; }

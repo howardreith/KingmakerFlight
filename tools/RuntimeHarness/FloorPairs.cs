@@ -109,7 +109,11 @@ namespace KingmakerFlight.RuntimeHarness
                 if (WideStrip(start, out Vector3 wide, out Vector3 end))
                 {
                     yield return MatchedLegs(a, "sky", wide, end);
-                    if (guarded) yield return OrdinaryRoof(a, wide, end);
+                    if (guarded)
+                    {
+                        yield return OrdinaryRoof(a, wide, end);
+                        yield return ReplacementOnUnload(a, wide, end);
+                    }
                 }
                 else Check("floor: sky strip", false, new JObject());
                 if (!guarded) yield return MatchedLegs(a, "seam", start, target.Value);
@@ -153,6 +157,65 @@ namespace KingmakerFlight.RuntimeHarness
                 }
             }
             yield return FloorLeg(a, id + "-low", start, lowEnd, 0.5f, walkAway: true);
+        }
+
+        private IEnumerator ReplacementOnUnload(UnitEntityData a, Vector3 start, Vector3 end)
+        {
+            a.Commands.InterruptAll();
+            string why = product.TryTakeOff(a, 0.5f);
+            yield return Frames(8);
+            if (why != null || !ReachedStep(a, 0.5f))
+            {
+                Check("floor: view replacement", false, new JObject { ["launch"] = why });
+                yield break;
+            }
+
+            // Simulate the missing-view interval synchronously. The same
+            // live entity receives a real new view via the load API. Run
+            // after all other checks in the final area. No save or reload.
+            var previous = a.View;
+            string identity = a.UniqueId;
+            var property = typeof(Kingmaker.EntitySystem.EntityDataBase).GetProperty("View");
+            long cursor = product.EventsRecorded;
+            bool pending = false;
+            try
+            {
+                property.SetValue(a, null, null);
+                unloadAttempted = true;
+                result["unloadAttempted"] = true;
+                unloadFirstReturned = product.InvokeRegisteredUnload();
+                if (unloadFirstReturned == true) ConfirmUnloaded();
+                pending = unloadFirstReturned == false && product.PendingReleaseCount == 1 && product.OwnedCount == 1
+                    && product.HostRunning && product.CarrierHookReady && Near(a.FlyHeight, 0f);
+            }
+            finally
+            {
+                property.SetValue(a, previous, null);
+            }
+
+            a.AttachToViewOnLoad(null);
+            a.View.transform.SetParent(previous.transform.parent, false);
+            a.View.transform.position = start;
+            a.View.transform.rotation = previous.transform.rotation;
+            a.Position = start;
+            Game.Instance.UI.SelectionManager.ForceCreateMarks();
+            bool changed = !ReferenceEquals(a.View, previous) && identity == a.UniqueId;
+            UnityEngine.Object.Destroy(previous.gameObject);
+            yield return Seconds(1f);
+            bool done = product.OwnedCount == 0 && product.PendingReleaseCount == 0 && product.HostRunning
+                && Near(a.FlyHeight, 0f) && (a.Position - start).magnitude <= 0.05f && (a.View.transform.position - start).magnitude <= 0.05f;
+            int releases = NewEvents(cursor).Count(e => e.Contains(" released "));
+            bool unloadedNow = done && product.InvokeRegisteredUnload();
+            if (unloadedNow) ConfirmUnloaded();
+            if (done) a.Commands.Run(new UnitMoveTo(end, 0f));
+            yield return Seconds(2f);
+            float miss = (a.Position - end).magnitude;
+            Check("floor: view replacement", pending && changed && done && releases == 1 && unloadedNow && !product.CarrierHookReady
+                && !product.HostRunning && miss <= 0.05f && (a.View.transform.position - a.Position).magnitude < 0.01f, new JObject
+                {
+                    ["pending"] = pending, ["changed"] = changed, ["done"] = done, ["releases"] = releases,
+                    ["unloaded"] = unloadedNow, ["walkMiss"] = miss, ["from"] = NativeProbe.V(start), ["to"] = NativeProbe.V(a.Position)
+                });
         }
 
         // Native path search in both directions. This temporary obstacle is
@@ -287,8 +350,16 @@ namespace KingmakerFlight.RuntimeHarness
                 && (a.Position - start).To2D().magnitude < 0.01f && !a.View.MovementAgent.IsReallyMoving, edit);
             AimInjector.Destination = null;
             product.SetDestinationControls(false);
-            LandIfHeld(a);
+            Vector3 p = a.Position - Vector3.up * 0.5f;
+            float r = a.Corpulence;
+            bool hit = Physics.SphereCast(p + Vector3.up * (r + 0.3f), r, Vector3.down, out RaycastHit rim, r + 0.5f,
+                NativeProbe.GroundMask, QueryTriggerInteraction.Ignore);
+            string landing = product.Command(a, "land");
             yield return Frames(6);
+            Check("floor: ridge landing", hit && !product.OwnedAltitude(a).HasValue && Near(a.FlyHeight, 0f)
+                && (a.Position - start).magnitude <= 0.05f && (a.View.transform.position - start).magnitude <= 0.05f,
+                new JObject { ["landing"] = landing, ["radius"] = r, ["lift"] = 0.3f - rim.distance,
+                    ["up"] = rim.normal.y, ["floor"] = NativeProbe.V(start), ["position"] = NativeProbe.V(a.Position) });
         }
 
         private static Vector3? LowRoute(Vector3 start)

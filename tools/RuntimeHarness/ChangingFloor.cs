@@ -101,6 +101,9 @@ namespace KingmakerFlight.RuntimeHarness
             AimInjector.Destination = new DestinationSample { Ui = true };
             yield return CombatPosition(a, turn, home, 4.5f);
             var initial = a.Position;
+            bool high = ReachedStep(a, 4.5f);
+            Vector3 origin = initial - Vector3.up * 4f;
+            bool floor = Physics.Raycast(origin, Vector3.down, out RaycastHit support, 1f, NativeProbe.GroundMask);
             float available = Balance(turn);
             int dice = product.PilotCheckCounts[0];
             obstruction.transform.position = home + Vector3.up * 2.5f;
@@ -109,7 +112,16 @@ namespace KingmakerFlight.RuntimeHarness
             string refusal = product.Command(a, "land");
             yield return Frames(4);
             float after = Balance(turn);
-            bool held = ReachedStep(a, 4.5f) && (a.Position - initial).magnitude < 0.05f;
+            // An ordinary top-down probe now hits the deliberately inserted
+            // slab. Re-measure the original support from below the slab.
+            bool retained = Physics.Raycast(origin, Vector3.down, out RaycastHit contact, 1f, NativeProbe.GroundMask);
+            float feet = a.Position.y, view = a.View.transform.position.y;
+            float? owned = product.OwnedAltitude(a);
+            float carrier = a.FlyHeight;
+            bool held = high && floor && retained && contact.collider == support.collider
+                && Near(contact.point.y, support.point.y) && Near(feet - contact.point.y, 4.5f, 0.05f)
+                && Near(view, feet, 0.01f) && Near(carrier, 4.5f) && Near(owned ?? -1f, 4.5f)
+                && (a.Position - initial).magnitude <= 0.05f;
             obstruction.SetActive(false);
             yield return Frames(5);
             string retry = product.Command(a, "land");
@@ -118,8 +130,11 @@ namespace KingmakerFlight.RuntimeHarness
             Check("floor turn: obstructed landing", held && refusal.Contains("clearance")
                 && Near(available, 12f) && Near(after, available) && Near(leftAfter, available - 4.5f)
                 && ReferenceEquals(turn, CurrentTurn) && dice == product.PilotCheckCounts[0]
-                && !product.OwnedAltitude(a).HasValue && Near(a.FlyHeight, 0f) && (a.Position - home).To2D().magnitude < 0.05f,
-                new JObject { ["held"] = held, ["refusal"] = refusal, ["retry"] = retry, ["before"] = available,
+                && !product.OwnedAltitude(a).HasValue && Near(a.FlyHeight, 0f) && (a.Position - support.point).magnitude <= 0.05f
+                && (a.View.transform.position - support.point).magnitude <= 0.05f,
+                new JObject { ["held"] = held, ["high"] = high, ["floor"] = support.point.y,
+                    ["contact"] = contact.point.y, ["feet"] = feet, ["view"] = view, ["carrier"] = carrier,
+                    ["owned"] = owned, ["landed"] = a.Position.y, ["refusal"] = refusal, ["retry"] = retry, ["before"] = available,
                     ["afterAttempt"] = after, ["afterRetry"] = leftAfter, ["rolls"] = product.PilotCheckCounts[0] - dice });
             SetRemainingMetres(a, turn, 12f);
             if (!product.OwnedAltitude(a).HasValue) product.TryTakeOff(a, 0.5f);
