@@ -1,0 +1,2912 @@
+{
+  "grids": [
+    {
+      "stack": "Flight",
+      "run": "20261217T011557Z-r01-room-baseline",
+      "room": "carpet",
+      "points": 2404,
+      "extra": 1144,
+      "minRoof": 7.31257248,
+      "maxRoof": 7.312573,
+      "minFloor": 1.44002438,
+      "maxFloor": 1.4400245,
+      "largestSnap": 3.96270025e-06,
+      "maxLift": -8.940697e-08,
+      "part": "bf9dbc2998849ee40bbdba9cb40a7d4c",
+      "map": "IrovettiPalace_Mechanics",
+      "floorScene": "IrovettiPalace_Static"
+    },
+    {
+      "stack": "Flight",
+      "run": "20261217T011557Z-r01-room-baseline",
+      "room": "atrium",
+      "points": 176,
+      "extra": 78,
+      "minRoof": 9.430573,
+      "maxRoof": 9.430573,
+      "minFloor": 1.43981564,
+      "maxFloor": 1.4537828,
+      "largestSnap": 4.76837158e-07,
+      "maxLift": 0.0123630762,
+      "part": "bf9dbc2998849ee40bbdba9cb40a7d4c",
+      "map": "IrovettiPalace_Mechanics",
+      "floorScene": "IrovettiPalace_Static"
+    },
+    {
+      "stack": "CotW",
+      "run": "20261217T011724Z-r01-room-baseline",
+      "room": "carpet",
+      "points": 2404,
+      "extra": 1144,
+      "minRoof": 7.31257248,
+      "maxRoof": 7.312573,
+      "minFloor": 1.44002438,
+      "maxFloor": 1.4400245,
+      "largestSnap": 3.96270025e-06,
+      "maxLift": -8.940697e-08,
+      "part": "bf9dbc2998849ee40bbdba9cb40a7d4c",
+      "map": "IrovettiPalace_Mechanics",
+      "floorScene": "IrovettiPalace_Static"
+    },
+    {
+      "stack": "CotW",
+      "run": "20261217T011724Z-r01-room-baseline",
+      "room": "atrium",
+      "points": 176,
+      "extra": 78,
+      "minRoof": 9.430573,
+      "maxRoof": 9.430573,
+      "minFloor": 1.43981564,
+      "maxFloor": 1.4537828,
+      "largestSnap": 4.76837158e-07,
+      "maxLift": 0.0123630762,
+      "part": "bf9dbc2998849ee40bbdba9cb40a7d4c",
+      "map": "IrovettiPalace_Mechanics",
+      "floorScene": "IrovettiPalace_Static"
+    },
+    {
+      "run": "20261217T010948Z-r01-room-baseline",
+      "room": "atrium door",
+      "closed": true,
+      "interactive": true,
+      "door": [
+        -48.694,
+        1.281,
+        -2.853
+      ],
+      "open": false,
+      "near": [
+        -45.0036,
+        1.44,
+        -1.3723
+      ]
+    },
+    {
+      "run": "20261217T011113Z-r01-room-baseline",
+      "room": "atrium door",
+      "closed": true,
+      "interactive": true,
+      "door": [
+        -48.694,
+        1.281,
+        -2.853
+      ],
+      "open": false,
+      "near": [
+        -45.0175,
+        1.44,
+        -1.3596
+      ]
+    },
+    {
+      "run": "20261217T011557Z-r01-room-baseline",
+      "room": "atrium door",
+      "closed": true,
+      "interactive": true,
+      "door": [
+        -48.694,
+        1.281,
+        -2.853
+      ],
+      "before": [
+        -48.959,
+        1.344,
+        -2.85
+      ],
+      "after": [
+        -48.959,
+        1.344,
+        -2.85
+      ],
+      "open": false,
+      "near": [
+        -51.25,
+        1.3,
+        -2.85
+      ],
+      "command": "Success",
+      "finished": true
+    },
+    {
+      "run": "20261217T011724Z-r01-room-baseline",
+      "room": "atrium door",
+      "closed": true,
+      "interactive": true,
+      "door": [
+        -48.694,
+        1.281,
+        -2.853
+      ],
+      "before": [
+        -48.959,
+        1.344,
+        -2.85
+      ],
+      "after": [
+        -48.959,
+        1.344,
+        -2.85
+      ],
+      "open": false,
+      "near": [
+        -51.25,
+        1.3,
+        -2.85
+      ],
+      "command": "Success",
+      "finished": true
+    },
+    {
+      "stack": "Flight",
+      "run": "20261217T012721Z-r01-arch-audit",
+      "room": "south",
+      "points": 357,
+      "underside": null,
+      "ceilingHits": 0,
+      "minFloor": -7.963862,
+      "maxFloor": -7.963861,
+      "largestSnap": 0.0,
+      "maxLift": 4.917383e-07,
+      "part": "0ec59b25ded041d43a9399768db58ca6",
+      "map": "VordakaiTombLevel1_Static",
+      "floorScene": "VordakaiTombLevel1_Static"
+    },
+    {
+      "stack": "Flight",
+      "run": "20261217T012721Z-r01-arch-audit",
+      "room": "stone",
+      "points": 399,
+      "underside": -3.62662935,
+      "ceilingHits": 252,
+      "minFloor": -7.963862,
+      "maxFloor": -7.861359,
+      "largestSnap": 0.0,
+      "maxLift": 0.09718984,
+      "part": "0ec59b25ded041d43a9399768db58ca6",
+      "map": "VordakaiTombLevel1_Static",
+      "floorScene": "VordakaiTombLevel1_Static"
+    },
+    {
+      "stack": "Flight",
+      "run": "20261217T012721Z-r01-arch-audit",
+      "room": "north",
+      "points": 399,
+      "underside": null,
+      "ceilingHits": 0,
+      "minFloor": -7.96386242,
+      "maxFloor": -7.96386051,
+      "largestSnap": 0.0,
+      "maxLift": 9.685755e-07,
+      "part": "0ec59b25ded041d43a9399768db58ca6",
+      "map": "VordakaiTombLevel1_Static",
+      "floorScene": "VordakaiTombLevel1_Static"
+    },
+    {
+      "run": "20261217T012721Z-r01-arch-audit",
+      "cross_sections": [
+        [
+          -54.5,
+          -3.14999986,
+          null,
+          7.17374039
+        ],
+        [
+          -54.375,
+          -3.14999986,
+          null,
+          7.17374039
+        ],
+        [
+          -54.25,
+          -3.14999986,
+          null,
+          7.17374039
+        ],
+        [
+          -54.125,
+          -3.14999986,
+          null,
+          7.17374039
+        ],
+        [
+          -54.0,
+          -3.14999986,
+          null,
+          7.17374039
+        ],
+        [
+          -53.875,
+          -3.14999986,
+          null,
+          7.17374039
+        ],
+        [
+          -53.75,
+          -3.14999986,
+          null,
+          7.17374039
+        ],
+        [
+          -53.625,
+          -3.14999986,
+          null,
+          7.17373943
+        ],
+        [
+          -53.5,
+          -3.14999986,
+          null,
+          7.17373943
+        ],
+        [
+          -53.375,
+          -3.14999986,
+          null,
+          7.17373943
+        ],
+        [
+          -53.25,
+          -3.14999986,
+          null,
+          7.17373943
+        ],
+        [
+          -53.125,
+          -3.14999986,
+          null,
+          7.17374
+        ],
+        [
+          -53.0,
+          -3.14999986,
+          null,
+          7.17374
+        ],
+        [
+          -52.875,
+          -3.14999986,
+          null,
+          7.17374
+        ],
+        [
+          -52.75,
+          -3.14999986,
+          null,
+          7.17374
+        ],
+        [
+          -52.625,
+          -3.14999986,
+          null,
+          7.17374
+        ],
+        [
+          -52.5,
+          -3.14999986,
+          null,
+          7.17373943
+        ],
+        [
+          -52.375,
+          -3.14999986,
+          null,
+          7.17373943
+        ],
+        [
+          -52.25,
+          -3.14999986,
+          null,
+          7.17373943
+        ],
+        [
+          -52.125,
+          -3.14999986,
+          null,
+          6.75714636
+        ],
+        [
+          -52.0,
+          -3.14999986,
+          3.6089325,
+          3.67591429
+        ],
+        [
+          -51.875,
+          -3.14999986,
+          0.42865032,
+          0.4956326
+        ],
+        [
+          -51.75,
+          -3.14999986,
+          0.42865032,
+          0.4956326
+        ],
+        [
+          -51.625,
+          -3.14999986,
+          0.42865032,
+          0.4956326
+        ],
+        [
+          -51.5,
+          -3.14999986,
+          2.59251547,
+          2.6594975
+        ],
+        [
+          -51.375,
+          -3.14999986,
+          2.59251547,
+          2.65949774
+        ],
+        [
+          -51.25,
+          -3.14999986,
+          2.59251547,
+          2.65949774
+        ],
+        [
+          -51.125,
+          -3.14999986,
+          2.59251547,
+          2.65949774
+        ],
+        [
+          -51.0,
+          -3.14999986,
+          2.59251547,
+          2.65949774
+        ],
+        [
+          -50.875,
+          -3.14999986,
+          2.59251547,
+          2.65949774
+        ],
+        [
+          -50.75,
+          -3.14999986,
+          0.42865026,
+          0.495632559
+        ],
+        [
+          -50.625,
+          -3.14999986,
+          0.42865026,
+          0.495632559
+        ],
+        [
+          -50.5,
+          -3.14999986,
+          0.45068118,
+          0.5176635
+        ],
+        [
+          -50.375,
+          -3.14999986,
+          3.608932,
+          3.67591429
+        ],
+        [
+          -50.25,
+          -3.14999986,
+          4.37760973,
+          4.41154861
+        ],
+        [
+          -50.125,
+          -3.14999986,
+          4.37760973,
+          4.41154861
+        ],
+        [
+          -50.0,
+          -3.14999986,
+          4.37760973,
+          4.41154861
+        ],
+        [
+          -49.875,
+          -3.14999986,
+          4.37760973,
+          4.41154861
+        ],
+        [
+          -49.75,
+          -3.14999986,
+          4.37760973,
+          4.41154861
+        ],
+        [
+          -49.625,
+          -3.14999986,
+          4.37760973,
+          4.41154766
+        ],
+        [
+          -49.5,
+          -3.14999986,
+          4.37760973,
+          4.41154766
+        ],
+        [
+          -49.375,
+          -3.14999986,
+          4.37760973,
+          4.41154766
+        ],
+        [
+          -49.25,
+          -3.14999986,
+          4.37760973,
+          4.41154766
+        ],
+        [
+          -49.125,
+          -3.14999986,
+          4.37760925,
+          4.41154766
+        ],
+        [
+          -49.0,
+          -3.14999986,
+          4.37760925,
+          4.41154766
+        ],
+        [
+          -48.875,
+          -3.14999986,
+          4.37760925,
+          4.41154766
+        ],
+        [
+          -48.75,
+          -3.14999986,
+          4.37760925,
+          4.41154766
+        ],
+        [
+          -48.625,
+          -3.14999986,
+          4.37760925,
+          4.41154766
+        ],
+        [
+          -48.5,
+          -3.14999986,
+          4.37760925,
+          4.41154766
+        ],
+        [
+          -48.375,
+          -3.14999986,
+          4.37760925,
+          4.41154766
+        ],
+        [
+          -48.25,
+          -3.14999986,
+          4.37760925,
+          4.41154766
+        ],
+        [
+          -48.125,
+          -3.14999986,
+          4.37760925,
+          4.411547
+        ],
+        [
+          -48.0,
+          -3.14999986,
+          4.37760925,
+          4.411547
+        ],
+        [
+          -47.875,
+          -3.14999986,
+          4.37760925,
+          4.411547
+        ],
+        [
+          -47.75,
+          -3.14999986,
+          4.37760925,
+          4.411547
+        ]
+      ],
+      "axis": [
+        "world Z",
+        "world Y",
+        "left wall distance",
+        "right wall distance"
+      ]
+    },
+    {
+      "stack": "CotW",
+      "run": "20261217T012828Z-r01-arch-audit",
+      "room": "south",
+      "points": 357,
+      "underside": null,
+      "ceilingHits": 0,
+      "minFloor": -7.963862,
+      "maxFloor": -7.963861,
+      "largestSnap": 0.0,
+      "maxLift": 4.917383e-07,
+      "part": "0ec59b25ded041d43a9399768db58ca6",
+      "map": "VordakaiTombLevel1_Static",
+      "floorScene": "VordakaiTombLevel1_Static"
+    },
+    {
+      "stack": "CotW",
+      "run": "20261217T012828Z-r01-arch-audit",
+      "room": "stone",
+      "points": 399,
+      "underside": -3.62662935,
+      "ceilingHits": 252,
+      "minFloor": -7.963862,
+      "maxFloor": -7.861359,
+      "largestSnap": 0.0,
+      "maxLift": 0.09718984,
+      "part": "0ec59b25ded041d43a9399768db58ca6",
+      "map": "VordakaiTombLevel1_Static",
+      "floorScene": "VordakaiTombLevel1_Static"
+    },
+    {
+      "stack": "CotW",
+      "run": "20261217T012828Z-r01-arch-audit",
+      "room": "north",
+      "points": 399,
+      "underside": null,
+      "ceilingHits": 0,
+      "minFloor": -7.96386242,
+      "maxFloor": -7.96386051,
+      "largestSnap": 0.0,
+      "maxLift": 9.685755e-07,
+      "part": "0ec59b25ded041d43a9399768db58ca6",
+      "map": "VordakaiTombLevel1_Static",
+      "floorScene": "VordakaiTombLevel1_Static"
+    },
+    {
+      "run": "20261217T012828Z-r01-arch-audit",
+      "cross_sections": [
+        [
+          -54.5,
+          -3.14999986,
+          null,
+          7.17374039
+        ],
+        [
+          -54.375,
+          -3.14999986,
+          null,
+          7.17374039
+        ],
+        [
+          -54.25,
+          -3.14999986,
+          null,
+          7.17374039
+        ],
+        [
+          -54.125,
+          -3.14999986,
+          null,
+          7.17374039
+        ],
+        [
+          -54.0,
+          -3.14999986,
+          null,
+          7.17374039
+        ],
+        [
+          -53.875,
+          -3.14999986,
+          null,
+          7.17374039
+        ],
+        [
+          -53.75,
+          -3.14999986,
+          null,
+          7.17374039
+        ],
+        [
+          -53.625,
+          -3.14999986,
+          null,
+          7.17373943
+        ],
+        [
+          -53.5,
+          -3.14999986,
+          null,
+          7.17373943
+        ],
+        [
+          -53.375,
+          -3.14999986,
+          null,
+          7.17373943
+        ],
+        [
+          -53.25,
+          -3.14999986,
+          null,
+          7.17373943
+        ],
+        [
+          -53.125,
+          -3.14999986,
+          null,
+          7.17374
+        ],
+        [
+          -53.0,
+          -3.14999986,
+          null,
+          7.17374
+        ],
+        [
+          -52.875,
+          -3.14999986,
+          null,
+          7.17374
+        ],
+        [
+          -52.75,
+          -3.14999986,
+          null,
+          7.17374
+        ],
+        [
+          -52.625,
+          -3.14999986,
+          null,
+          7.17374
+        ],
+        [
+          -52.5,
+          -3.14999986,
+          null,
+          7.17373943
+        ],
+        [
+          -52.375,
+          -3.14999986,
+          null,
+          7.17373943
+        ],
+        [
+          -52.25,
+          -3.14999986,
+          null,
+          7.17373943
+        ],
+        [
+          -52.125,
+          -3.14999986,
+          null,
+          6.75714636
+        ],
+        [
+          -52.0,
+          -3.14999986,
+          3.6089325,
+          3.67591429
+        ],
+        [
+          -51.875,
+          -3.14999986,
+          0.42865032,
+          0.4956326
+        ],
+        [
+          -51.75,
+          -3.14999986,
+          0.42865032,
+          0.4956326
+        ],
+        [
+          -51.625,
+          -3.14999986,
+          0.42865032,
+          0.4956326
+        ],
+        [
+          -51.5,
+          -3.14999986,
+          2.59251547,
+          2.6594975
+        ],
+        [
+          -51.375,
+          -3.14999986,
+          2.59251547,
+          2.65949774
+        ],
+        [
+          -51.25,
+          -3.14999986,
+          2.59251547,
+          2.65949774
+        ],
+        [
+          -51.125,
+          -3.14999986,
+          2.59251547,
+          2.65949774
+        ],
+        [
+          -51.0,
+          -3.14999986,
+          2.59251547,
+          2.65949774
+        ],
+        [
+          -50.875,
+          -3.14999986,
+          2.59251547,
+          2.65949774
+        ],
+        [
+          -50.75,
+          -3.14999986,
+          0.42865026,
+          0.495632559
+        ],
+        [
+          -50.625,
+          -3.14999986,
+          0.42865026,
+          0.495632559
+        ],
+        [
+          -50.5,
+          -3.14999986,
+          0.45068118,
+          0.5176635
+        ],
+        [
+          -50.375,
+          -3.14999986,
+          3.608932,
+          3.67591429
+        ],
+        [
+          -50.25,
+          -3.14999986,
+          4.37760973,
+          4.41154861
+        ],
+        [
+          -50.125,
+          -3.14999986,
+          4.37760973,
+          4.41154861
+        ],
+        [
+          -50.0,
+          -3.14999986,
+          4.37760973,
+          4.41154861
+        ],
+        [
+          -49.875,
+          -3.14999986,
+          4.37760973,
+          4.41154861
+        ],
+        [
+          -49.75,
+          -3.14999986,
+          4.37760973,
+          4.41154861
+        ],
+        [
+          -49.625,
+          -3.14999986,
+          4.37760973,
+          4.41154766
+        ],
+        [
+          -49.5,
+          -3.14999986,
+          4.37760973,
+          4.41154766
+        ],
+        [
+          -49.375,
+          -3.14999986,
+          4.37760973,
+          4.41154766
+        ],
+        [
+          -49.25,
+          -3.14999986,
+          4.37760973,
+          4.41154766
+        ],
+        [
+          -49.125,
+          -3.14999986,
+          4.37760925,
+          4.41154766
+        ],
+        [
+          -49.0,
+          -3.14999986,
+          4.37760925,
+          4.41154766
+        ],
+        [
+          -48.875,
+          -3.14999986,
+          4.37760925,
+          4.41154766
+        ],
+        [
+          -48.75,
+          -3.14999986,
+          4.37760925,
+          4.41154766
+        ],
+        [
+          -48.625,
+          -3.14999986,
+          4.37760925,
+          4.41154766
+        ],
+        [
+          -48.5,
+          -3.14999986,
+          4.37760925,
+          4.41154766
+        ],
+        [
+          -48.375,
+          -3.14999986,
+          4.37760925,
+          4.41154766
+        ],
+        [
+          -48.25,
+          -3.14999986,
+          4.37760925,
+          4.41154766
+        ],
+        [
+          -48.125,
+          -3.14999986,
+          4.37760925,
+          4.411547
+        ],
+        [
+          -48.0,
+          -3.14999986,
+          4.37760925,
+          4.411547
+        ],
+        [
+          -47.875,
+          -3.14999986,
+          4.37760925,
+          4.411547
+        ],
+        [
+          -47.75,
+          -3.14999986,
+          4.37760925,
+          4.411547
+        ]
+      ],
+      "axis": [
+        "world Z",
+        "world Y",
+        "left wall distance",
+        "right wall distance"
+      ]
+    }
+  ],
+  "attempts": [
+    {
+      "run": "20261217T010321Z-r01-room-survey",
+      "stack": "Flight",
+      "commit": "c7e7fa7f7d4feecb9a0bc7d338cb85d0718f45d7",
+      "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+      "harness": "2f31db511787f54af619baf706b5be8ae55053a7e3c131917f5f352b5de31942",
+      "summary": "76f26a41aa1c998f1e806f39d9e6227b7fdff9f653228f547cb8589de51e78fb",
+      "verdict": "incomplete",
+      "checks": []
+    },
+    {
+      "run": "20261217T010355Z-r01-room-survey",
+      "stack": "Flight",
+      "commit": "c7e7fa7f7d4feecb9a0bc7d338cb85d0718f45d7",
+      "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+      "harness": "2f31db511787f54af619baf706b5be8ae55053a7e3c131917f5f352b5de31942",
+      "summary": "c41fb6e1116827e64a5940071d1e874627315756f59a87b3a448c5249659abd3",
+      "verdict": "passed",
+      "checks": [
+        {
+          "name": "product loaded and enabled",
+          "passed": true
+        },
+        {
+          "name": "product carrier write hook ready",
+          "passed": true
+        },
+        {
+          "name": "fixture is inside the isolated profile",
+          "passed": true
+        },
+        {
+          "name": "rooms: palace",
+          "passed": true,
+          "values": {
+            "count": 11657,
+            "probed": 23500,
+            "doors": 43
+          }
+        },
+        {
+          "name": "rooms: tavern",
+          "passed": true,
+          "values": {
+            "count": 266,
+            "probed": 314,
+            "doors": 3
+          }
+        },
+        {
+          "name": "rooms: caves",
+          "passed": true,
+          "values": {
+            "count": 1569,
+            "probed": 1746,
+            "doors": 3
+          }
+        },
+        {
+          "name": "rooms: staglord",
+          "passed": true,
+          "values": {
+            "count": 1544,
+            "probed": 1638,
+            "doors": 3
+          }
+        }
+      ]
+    },
+    {
+      "run": "20261217T010915Z-r01-room-baseline",
+      "stack": "Flight",
+      "commit": "cfa10a3dd464df8a0ccf199cb6324fe1c82f9d8f",
+      "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+      "harness": "2869171878ab3653da9e651fdd5f2083e1fad079cb812dfde2e69a2a671e026b",
+      "summary": "40d4c159df08706d006b1e9f37a64addf76dbb23dc22e484cb45d487354d2e45",
+      "verdict": "incomplete",
+      "checks": []
+    },
+    {
+      "run": "20261217T010948Z-r01-room-baseline",
+      "stack": "Flight",
+      "commit": "cfa10a3dd464df8a0ccf199cb6324fe1c82f9d8f",
+      "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+      "harness": "2869171878ab3653da9e651fdd5f2083e1fad079cb812dfde2e69a2a671e026b",
+      "summary": "30ba654f984d081f89752b9b5af29f3630f690d040219977f6516e573ffedac7",
+      "verdict": "failed",
+      "checks": [
+        {
+          "name": "product loaded and enabled",
+          "passed": true
+        },
+        {
+          "name": "product carrier write hook ready",
+          "passed": true
+        },
+        {
+          "name": "fixture is inside the isolated profile",
+          "passed": true
+        },
+        {
+          "name": "room: palace loaded",
+          "passed": true,
+          "values": {
+            "bystanders": 105
+          }
+        },
+        {
+          "name": "room: sampled carpet",
+          "passed": true,
+          "values": {
+            "region": "carpet",
+            "rows": 2404,
+            "missing": 0,
+            "lowest": 7.31257248,
+            "minFloor": 1.44002438,
+            "maxFloor": 1.4400245,
+            "placementConflicts": 0,
+            "largestSnap": 3.96270025e-06
+          }
+        },
+        {
+          "name": "timing: grounded",
+          "passed": true,
+          "values": {
+            "start": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "target": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -43.9891,
+              1.44,
+              -2.85
+            ],
+            "view": [
+              -43.9891,
+              1.44,
+              -2.85
+            ],
+            "carrier": 0.0,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.0,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 8.0,
+            "travel": 7.98908234,
+            "far": 7.98908234,
+            "miss": 0.0109176636,
+            "peak": 3.57627869e-07,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 94,
+            "medianMs": 28.4847012,
+            "p95Ms": 39.174,
+            "heapDelta": 991232,
+            "lowSamples": 0,
+            "bodySamples": 0,
+            "placementSamples": 0
+          }
+        },
+        {
+          "name": "timing: hover",
+          "passed": true,
+          "values": {
+            "start": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "target": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "view": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "carrier": 0.50000006,
+            "owned": 0.5,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.5,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 0.0,
+            "travel": 0.0,
+            "far": 0.0,
+            "miss": 0.0,
+            "peak": 5.96046448e-08,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 40,
+            "medianMs": 28.6731,
+            "p95Ms": 39.2913,
+            "heapDelta": 2723840,
+            "lowSamples": 0,
+            "bodySamples": 0,
+            "placementSamples": 0
+          }
+        },
+        {
+          "name": "timing: moving",
+          "passed": true,
+          "values": {
+            "start": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "target": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -44.0182,
+              1.94,
+              -2.85
+            ],
+            "view": [
+              -44.0182,
+              1.94,
+              -2.85
+            ],
+            "carrier": 0.50000006,
+            "owned": 0.5,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.5,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 8.0,
+            "travel": 8.018185,
+            "far": 8.018185,
+            "miss": 0.0181846619,
+            "peak": 5.96046448e-08,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 89,
+            "medianMs": 29.2958012,
+            "p95Ms": 38.1978,
+            "heapDelta": 6148096,
+            "lowSamples": 2080,
+            "bodySamples": 1992,
+            "placementSamples": 1992
+          }
+        },
+        {
+          "name": "access: same climb",
+          "passed": true,
+          "values": {
+            "origin": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "target": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "start": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "takeoff": true,
+            "height": 0.5,
+            "carrier": 0.50000006,
+            "request": 2.5,
+            "change": "higher airspace is unverified indoors. Try a low hover",
+            "rolls": 0,
+            "orders": 0,
+            "access": false
+          }
+        },
+        {
+          "name": "access: hall travel",
+          "passed": true,
+          "values": {
+            "start": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "target": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -44.0038,
+              1.94,
+              -2.85
+            ],
+            "view": [
+              -44.0038,
+              1.94,
+              -2.85
+            ],
+            "carrier": 0.50000006,
+            "owned": 0.5,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.5,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 8.0,
+            "travel": 8.00383,
+            "far": 8.00383,
+            "miss": 0.003829956,
+            "peak": 5.96046448e-08,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 89,
+            "medianMs": 28.9744987,
+            "p95Ms": 40.8997,
+            "heapDelta": -41529344,
+            "lowSamples": 2095,
+            "bodySamples": 2007,
+            "placementSamples": 2007
+          }
+        },
+        {
+          "name": "access: landing",
+          "passed": false,
+          "values": {
+            "start": [
+              -44.0038,
+              1.44,
+              -2.85
+            ],
+            "target": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -36.0302,
+              1.44,
+              -2.9065
+            ],
+            "view": [
+              -36.0302,
+              1.44,
+              -2.9065
+            ],
+            "carrier": 0.0,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.0,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 8.00383,
+            "travel": 8.385755,
+            "far": 7.97382164,
+            "miss": 0.06409398,
+            "peak": 0.0,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 105,
+            "medianMs": 28.7584,
+            "p95Ms": 38.1601,
+            "heapDelta": 520192,
+            "lowSamples": 0,
+            "bodySamples": 0,
+            "placementSamples": 0,
+            "placed": true
+          }
+        },
+        {
+          "name": "flight source",
+          "passed": true
+        },
+        {
+          "name": "room: atrium survey",
+          "passed": true,
+          "values": {
+            "open": false,
+            "closed": true,
+            "samples": 4725,
+            "intersections": 931,
+            "near": [
+              -45.0036,
+              1.44,
+              -1.3723
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "run": "20261217T011113Z-r01-room-baseline",
+      "stack": "CotW",
+      "commit": "cfa10a3dd464df8a0ccf199cb6324fe1c82f9d8f",
+      "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+      "harness": "2869171878ab3653da9e651fdd5f2083e1fad079cb812dfde2e69a2a671e026b",
+      "summary": "d012d3345584de432bda3cee8cae6814f3d7da6da5f7750ed530a54788a28b4e",
+      "verdict": "failed",
+      "checks": [
+        {
+          "name": "product loaded and enabled",
+          "passed": true
+        },
+        {
+          "name": "product carrier write hook ready",
+          "passed": true
+        },
+        {
+          "name": "fixture is inside the isolated profile",
+          "passed": true
+        },
+        {
+          "name": "room: palace loaded",
+          "passed": true,
+          "values": {
+            "bystanders": 105
+          }
+        },
+        {
+          "name": "room: sampled carpet",
+          "passed": true,
+          "values": {
+            "region": "carpet",
+            "rows": 2404,
+            "missing": 0,
+            "lowest": 7.31257248,
+            "minFloor": 1.44002438,
+            "maxFloor": 1.4400245,
+            "placementConflicts": 0,
+            "largestSnap": 3.96270025e-06
+          }
+        },
+        {
+          "name": "timing: grounded",
+          "passed": true,
+          "values": {
+            "start": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "target": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -44.0098,
+              1.44,
+              -2.85
+            ],
+            "view": [
+              -44.0098,
+              1.44,
+              -2.85
+            ],
+            "carrier": 0.0,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.0,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 8.0,
+            "travel": 8.009777,
+            "far": 8.009777,
+            "miss": 0.009777069,
+            "peak": 3.57627869e-07,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 91,
+            "medianMs": 30.1772,
+            "p95Ms": 38.7442,
+            "heapDelta": 925696,
+            "lowSamples": 0,
+            "bodySamples": 0,
+            "placementSamples": 0
+          }
+        },
+        {
+          "name": "timing: hover",
+          "passed": true,
+          "values": {
+            "start": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "target": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "view": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "carrier": 0.50000006,
+            "owned": 0.5,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.5,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 0.0,
+            "travel": 0.0,
+            "far": 0.0,
+            "miss": 0.0,
+            "peak": 5.96046448e-08,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 39,
+            "medianMs": 33.2508,
+            "p95Ms": 37.2016,
+            "heapDelta": 2523136,
+            "lowSamples": 0,
+            "bodySamples": 0,
+            "placementSamples": 0
+          }
+        },
+        {
+          "name": "timing: moving",
+          "passed": true,
+          "values": {
+            "start": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "target": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -44.0015,
+              1.94,
+              -2.85
+            ],
+            "view": [
+              -44.0015,
+              1.94,
+              -2.85
+            ],
+            "carrier": 0.50000006,
+            "owned": 0.5,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.5,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 8.0,
+            "travel": 8.001495,
+            "far": 8.001495,
+            "miss": 0.00149536133,
+            "peak": 5.96046448e-08,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 85,
+            "medianMs": 32.9441032,
+            "p95Ms": 37.5141029,
+            "heapDelta": 5726208,
+            "lowSamples": 2005,
+            "bodySamples": 1921,
+            "placementSamples": 1921
+          }
+        },
+        {
+          "name": "access: same climb",
+          "passed": true,
+          "values": {
+            "origin": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "target": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "start": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "takeoff": true,
+            "height": 0.5,
+            "carrier": 0.50000006,
+            "request": 2.5,
+            "change": "higher airspace is unverified indoors. Try a low hover",
+            "rolls": 0,
+            "orders": 0,
+            "access": false
+          }
+        },
+        {
+          "name": "access: hall travel",
+          "passed": true,
+          "values": {
+            "start": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "target": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -43.9936,
+              1.94,
+              -2.85
+            ],
+            "view": [
+              -43.9936,
+              1.94,
+              -2.85
+            ],
+            "carrier": 0.50000006,
+            "owned": 0.5,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.5,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 8.0,
+            "travel": 7.993641,
+            "far": 7.993641,
+            "miss": 0.00635910034,
+            "peak": 5.96046448e-08,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 84,
+            "medianMs": 33.211998,
+            "p95Ms": 36.6467,
+            "heapDelta": 5718016,
+            "lowSamples": 1975,
+            "bodySamples": 1892,
+            "placementSamples": 1892
+          }
+        },
+        {
+          "name": "access: landing",
+          "passed": false,
+          "values": {
+            "start": [
+              -43.9936,
+              1.44,
+              -2.85
+            ],
+            "target": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -36.0243,
+              1.44,
+              -2.9063
+            ],
+            "view": [
+              -36.0243,
+              1.44,
+              -2.9063
+            ],
+            "carrier": 0.0,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.0,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 7.993641,
+            "travel": 8.363403,
+            "far": 7.96949434,
+            "miss": 0.06131439,
+            "peak": 0.0,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 100,
+            "medianMs": 33.0235977,
+            "p95Ms": 38.4768,
+            "heapDelta": 1019904,
+            "lowSamples": 0,
+            "bodySamples": 0,
+            "placementSamples": 0,
+            "placed": true
+          }
+        },
+        {
+          "name": "flight source",
+          "passed": true
+        },
+        {
+          "name": "room: atrium survey",
+          "passed": true,
+          "values": {
+            "open": false,
+            "closed": true,
+            "samples": 4725,
+            "intersections": 931,
+            "near": [
+              -45.0175,
+              1.44,
+              -1.3596
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "run": "20261217T011557Z-r01-room-baseline",
+      "stack": "Flight",
+      "commit": "612902062f2c5a5b7547fc0c288b17a65f343795",
+      "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+      "harness": "c5adf29890e73d016a7c57b7b64ff9704619bc5e52595dbe499acae6b5b9843b",
+      "summary": "2c08646a0b49fcee170c7684ccf611f3b2fa1fed0dba52718cb7da26c39164d2",
+      "verdict": "failed",
+      "checks": [
+        {
+          "name": "product loaded and enabled",
+          "passed": true
+        },
+        {
+          "name": "product carrier write hook ready",
+          "passed": true
+        },
+        {
+          "name": "fixture is inside the isolated profile",
+          "passed": true
+        },
+        {
+          "name": "room: palace loaded",
+          "passed": true,
+          "values": {
+            "bystanders": 105
+          }
+        },
+        {
+          "name": "room: sampled carpet",
+          "passed": true,
+          "values": {
+            "region": "carpet",
+            "rows": 2404,
+            "missing": 0,
+            "lowest": 7.31257248,
+            "minFloor": 1.44002438,
+            "maxFloor": 1.4400245,
+            "placementConflicts": 0,
+            "largestSnap": 3.96270025e-06
+          }
+        },
+        {
+          "name": "room: sampled atrium",
+          "passed": true,
+          "values": {
+            "region": "atrium",
+            "rows": 176,
+            "missing": 0,
+            "lowest": 9.430573,
+            "minFloor": 1.43981564,
+            "maxFloor": 1.4537828,
+            "placementConflicts": 0,
+            "largestSnap": 4.76837158e-07
+          }
+        },
+        {
+          "name": "timing: grounded",
+          "passed": true,
+          "values": {
+            "start": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "target": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -44.0198,
+              1.44,
+              -2.85
+            ],
+            "view": [
+              -44.0198,
+              1.44,
+              -2.85
+            ],
+            "carrier": 0.0,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.0,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 8.0,
+            "travel": 8.019848,
+            "far": 8.019848,
+            "miss": 0.01984787,
+            "peak": 3.57627869e-07,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 94,
+            "medianMs": 28.4458,
+            "p95Ms": 38.0426025,
+            "heapDelta": 1019904,
+            "lowSamples": 0,
+            "bodySamples": 0,
+            "placementSamples": 0
+          }
+        },
+        {
+          "name": "timing: hover",
+          "passed": true,
+          "values": {
+            "start": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "target": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "view": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "carrier": 0.50000006,
+            "owned": 0.5,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.5,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 0.0,
+            "travel": 0.0,
+            "far": 0.0,
+            "miss": 0.0,
+            "peak": 5.96046448e-08,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 40,
+            "medianMs": 29.6161,
+            "p95Ms": 39.3807,
+            "heapDelta": 2760704,
+            "lowSamples": 0,
+            "bodySamples": 0,
+            "placementSamples": 0
+          }
+        },
+        {
+          "name": "timing: moving",
+          "passed": true,
+          "values": {
+            "start": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "target": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -44.0089,
+              1.94,
+              -2.85
+            ],
+            "view": [
+              -44.0089,
+              1.94,
+              -2.85
+            ],
+            "carrier": 0.50000006,
+            "owned": 0.5,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.5,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 8.0,
+            "travel": 8.008915,
+            "far": 8.008915,
+            "miss": 0.00891494751,
+            "peak": 5.96046448e-08,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 90,
+            "medianMs": 28.5978,
+            "p95Ms": 40.6057968,
+            "heapDelta": -40124416,
+            "lowSamples": 2110,
+            "bodySamples": 2021,
+            "placementSamples": 2021
+          }
+        },
+        {
+          "name": "access: same climb",
+          "passed": true,
+          "values": {
+            "origin": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "target": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "start": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "takeoff": true,
+            "height": 0.5,
+            "carrier": 0.50000006,
+            "request": 2.5,
+            "change": "higher airspace is unverified indoors. Try a low hover",
+            "rolls": 0,
+            "orders": 0,
+            "access": false
+          }
+        },
+        {
+          "name": "access: hall travel",
+          "passed": true,
+          "values": {
+            "start": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "target": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -44.013,
+              1.94,
+              -2.85
+            ],
+            "view": [
+              -44.013,
+              1.94,
+              -2.85
+            ],
+            "carrier": 0.50000006,
+            "owned": 0.5,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.5,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 8.0,
+            "travel": 8.013035,
+            "far": 8.013035,
+            "miss": 0.0130348206,
+            "peak": 5.96046448e-08,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 89,
+            "medianMs": 28.6631012,
+            "p95Ms": 37.3246,
+            "heapDelta": 4956160,
+            "lowSamples": 2088,
+            "bodySamples": 2000,
+            "placementSamples": 2000
+          }
+        },
+        {
+          "name": "access: landing",
+          "passed": false,
+          "values": {
+            "heading": 90.0,
+            "start": [
+              -44.013,
+              1.44,
+              -2.85
+            ],
+            "target": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -36.0184,
+              1.44,
+              -2.9052
+            ],
+            "view": [
+              -36.0184,
+              1.44,
+              -2.9052
+            ],
+            "carrier": 0.0,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.0,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 8.013035,
+            "travel": 7.99481153,
+            "far": 7.99481153,
+            "miss": 0.05815252,
+            "peak": 0.0,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 90,
+            "medianMs": 28.8844,
+            "p95Ms": 37.4548,
+            "heapDelta": 438272,
+            "lowSamples": 0,
+            "bodySamples": 0,
+            "placementSamples": 0,
+            "placed": true
+          }
+        },
+        {
+          "name": "flight source",
+          "passed": true
+        },
+        {
+          "name": "room: atrium survey",
+          "passed": true,
+          "values": {
+            "open": false,
+            "closed": true,
+            "samples": 4725,
+            "intersections": 931,
+            "near": [
+              -51.25,
+              1.3,
+              -2.85
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "run": "20261217T011724Z-r01-room-baseline",
+      "stack": "CotW",
+      "commit": "612902062f2c5a5b7547fc0c288b17a65f343795",
+      "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+      "harness": "c5adf29890e73d016a7c57b7b64ff9704619bc5e52595dbe499acae6b5b9843b",
+      "summary": "9921396c6e760e9acde27a8a4d23ed5c0b5bd94f51ec5877a964ba3c48f209d8",
+      "verdict": "failed",
+      "checks": [
+        {
+          "name": "product loaded and enabled",
+          "passed": true
+        },
+        {
+          "name": "product carrier write hook ready",
+          "passed": true
+        },
+        {
+          "name": "fixture is inside the isolated profile",
+          "passed": true
+        },
+        {
+          "name": "room: palace loaded",
+          "passed": true,
+          "values": {
+            "bystanders": 105
+          }
+        },
+        {
+          "name": "room: sampled carpet",
+          "passed": true,
+          "values": {
+            "region": "carpet",
+            "rows": 2404,
+            "missing": 0,
+            "lowest": 7.31257248,
+            "minFloor": 1.44002438,
+            "maxFloor": 1.4400245,
+            "placementConflicts": 0,
+            "largestSnap": 3.96270025e-06
+          }
+        },
+        {
+          "name": "room: sampled atrium",
+          "passed": true,
+          "values": {
+            "region": "atrium",
+            "rows": 176,
+            "missing": 0,
+            "lowest": 9.430573,
+            "minFloor": 1.43981564,
+            "maxFloor": 1.4537828,
+            "placementConflicts": 0,
+            "largestSnap": 4.76837158e-07
+          }
+        },
+        {
+          "name": "timing: grounded",
+          "passed": true,
+          "values": {
+            "start": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "target": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -43.9884,
+              1.44,
+              -2.85
+            ],
+            "view": [
+              -43.9884,
+              1.44,
+              -2.85
+            ],
+            "carrier": 0.0,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.0,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 8.0,
+            "travel": 7.98843765,
+            "far": 7.98843765,
+            "miss": 0.0115623474,
+            "peak": 3.57627869e-07,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 91,
+            "medianMs": 30.5505981,
+            "p95Ms": 38.8063,
+            "heapDelta": 933888,
+            "lowSamples": 0,
+            "bodySamples": 0,
+            "placementSamples": 0
+          }
+        },
+        {
+          "name": "timing: hover",
+          "passed": true,
+          "values": {
+            "start": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "target": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "view": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "carrier": 0.50000006,
+            "owned": 0.5,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.5,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 0.0,
+            "travel": 0.0,
+            "far": 0.0,
+            "miss": 0.0,
+            "peak": 5.96046448e-08,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 31,
+            "medianMs": 33.9386024,
+            "p95Ms": 90.3036,
+            "heapDelta": -34873344,
+            "lowSamples": 0,
+            "bodySamples": 0,
+            "placementSamples": 0
+          }
+        },
+        {
+          "name": "timing: moving",
+          "passed": true,
+          "values": {
+            "start": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "target": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -44.0216,
+              1.94,
+              -2.85
+            ],
+            "view": [
+              -44.0216,
+              1.94,
+              -2.85
+            ],
+            "carrier": 0.50000006,
+            "owned": 0.5,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.5,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 8.0,
+            "travel": 8.021606,
+            "far": 8.021606,
+            "miss": 0.0216064453,
+            "peak": 5.96046448e-08,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 84,
+            "medianMs": 33.8549,
+            "p95Ms": 39.2498,
+            "heapDelta": 1396736,
+            "lowSamples": 1960,
+            "bodySamples": 1877,
+            "placementSamples": 1877
+          }
+        },
+        {
+          "name": "access: same climb",
+          "passed": true,
+          "values": {
+            "origin": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "target": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "start": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "takeoff": true,
+            "height": 0.5,
+            "carrier": 0.50000006,
+            "request": 2.5,
+            "change": "higher airspace is unverified indoors. Try a low hover",
+            "rolls": 0,
+            "orders": 0,
+            "access": false
+          }
+        },
+        {
+          "name": "access: hall travel",
+          "passed": true,
+          "values": {
+            "start": [
+              -36.0,
+              1.94,
+              -2.85
+            ],
+            "target": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -44.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -44.0281,
+              1.94,
+              -2.85
+            ],
+            "view": [
+              -44.0281,
+              1.94,
+              -2.85
+            ],
+            "carrier": 0.50000006,
+            "owned": 0.5,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.5,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 8.0,
+            "travel": 8.028061,
+            "far": 8.028061,
+            "miss": 0.0280609131,
+            "peak": 5.96046448e-08,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 85,
+            "medianMs": 33.0038,
+            "p95Ms": 38.0543976,
+            "heapDelta": 4947968,
+            "lowSamples": 1983,
+            "bodySamples": 1899,
+            "placementSamples": 1899
+          }
+        },
+        {
+          "name": "access: landing",
+          "passed": false,
+          "values": {
+            "heading": 90.0,
+            "start": [
+              -44.0281,
+              1.44,
+              -2.85
+            ],
+            "target": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "snap": [
+              -36.0,
+              1.44,
+              -2.85
+            ],
+            "final": [
+              -36.0469,
+              1.44,
+              -2.905
+            ],
+            "view": [
+              -36.0469,
+              1.44,
+              -2.905
+            ],
+            "carrier": 0.0,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": 1.440024,
+            "endY": 1.44002438,
+            "height": 0.0,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 8.028061,
+            "travel": 7.981335,
+            "far": 7.981337,
+            "miss": 0.07226121,
+            "peak": 0.0,
+            "rolls": 0,
+            "orders": 0,
+            "frames": 85,
+            "medianMs": 32.8222,
+            "p95Ms": 37.638,
+            "heapDelta": 569344,
+            "lowSamples": 0,
+            "bodySamples": 0,
+            "placementSamples": 0,
+            "placed": true
+          }
+        },
+        {
+          "name": "flight source",
+          "passed": true
+        },
+        {
+          "name": "room: atrium survey",
+          "passed": true,
+          "values": {
+            "open": false,
+            "closed": true,
+            "samples": 4725,
+            "intersections": 931,
+            "near": [
+              -51.25,
+              1.3,
+              -2.85
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "run": "20261217T012227Z-r01-opening-survey",
+      "stack": "Flight",
+      "commit": "7cdf4addb0044e47b85881693ca8b13e7077dd0c",
+      "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+      "harness": "ebfc1399a889655bf92249e51f45ea8af28bdb905b90a143ee36ce441d0b132d",
+      "summary": "862d061d16d249b14f93ad70dbb8f881cab0cec495405a30cdcbc7d50e26b9cc",
+      "verdict": "passed",
+      "checks": [
+        {
+          "name": "product loaded and enabled",
+          "passed": true
+        },
+        {
+          "name": "product carrier write hook ready",
+          "passed": true
+        },
+        {
+          "name": "fixture is inside the isolated profile",
+          "passed": true
+        },
+        {
+          "name": "opening",
+          "passed": true
+        },
+        {
+          "name": "opening",
+          "passed": true
+        },
+        {
+          "name": "opening",
+          "passed": true
+        },
+        {
+          "name": "opening",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "run": "20261217T012721Z-r01-arch-audit",
+      "stack": "Flight",
+      "commit": "4c9714d4fa3fbac8707a0549dd604fa652c1e6d3",
+      "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+      "harness": "bc08b33441f0a2f8664c38509f6d2e9cf5b5166abfbc3600014eaeec61f3d58d",
+      "summary": "c4b103c7ec4a6ca10e86208aa273bca2d0bd8073def49288ce039de2bb0b2dff",
+      "verdict": "failed",
+      "checks": [
+        {
+          "name": "product loaded and enabled",
+          "passed": true
+        },
+        {
+          "name": "product carrier write hook ready",
+          "passed": true
+        },
+        {
+          "name": "fixture is inside the isolated profile",
+          "passed": true
+        },
+        {
+          "name": "arch: loaded",
+          "passed": true,
+          "values": {
+            "bystanders": 20
+          }
+        },
+        {
+          "name": "arch: section",
+          "passed": true,
+          "values": {
+            "columns": 1155,
+            "measured": 252,
+            "underside": -3.62662935,
+            "minFloor": -7.96386242,
+            "maxFloor": -7.861359,
+            "lift": 0.09718984,
+            "snap": 0.0
+          }
+        },
+        {
+          "name": "arch: northbound",
+          "passed": false,
+          "values": {
+            "start": [
+              -1.25,
+              -7.4639,
+              -53.75
+            ],
+            "target": [
+              -1.25,
+              -7.964,
+              -48.5
+            ],
+            "snap": [
+              -1.25,
+              -7.964,
+              -48.5
+            ],
+            "final": [
+              -1.248,
+              -7.4639,
+              -48.5059
+            ],
+            "view": [
+              -1.248,
+              -7.4639,
+              -48.5059
+            ],
+            "carrier": 0.50000006,
+            "owned": 0.5,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": -7.964,
+            "endY": -7.96386147,
+            "height": 0.5,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 5.25,
+            "travel": 5.24406052,
+            "far": 5.244061,
+            "miss": 0.00626735575,
+            "peak": 0.0985589,
+            "contactPeak": 1.13248825e-06,
+            "highestLift": 0.09855899,
+            "nativeEnd": [
+              -1.248,
+              -7.8126,
+              -48.4962
+            ],
+            "rolls": 0,
+            "orders": 0,
+            "frames": 55,
+            "medianMs": 32.1325,
+            "p95Ms": 38.555,
+            "heapDelta": 3497984,
+            "lowSamples": 0,
+            "bodySamples": 0,
+            "placementSamples": 0,
+            "began": true,
+            "down": [
+              -1.248,
+              -7.9639,
+              -48.5059
+            ]
+          }
+        },
+        {
+          "name": "arch: southbound",
+          "passed": false,
+          "values": {
+            "start": [
+              -1.25,
+              -7.4639,
+              -48.5
+            ],
+            "target": [
+              -1.25,
+              -7.964,
+              -53.75
+            ],
+            "snap": [
+              -1.25,
+              -7.964,
+              -53.75
+            ],
+            "final": [
+              -1.2412,
+              -7.4639,
+              -53.7059
+            ],
+            "view": [
+              -1.2412,
+              -7.4639,
+              -53.7059
+            ],
+            "carrier": 0.50000006,
+            "owned": 0.5,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": -7.964,
+            "endY": -7.96386147,
+            "height": 0.5,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 5.25,
+            "travel": 5.205879,
+            "far": 5.20587873,
+            "miss": 0.0449932553,
+            "peak": 0.09945011,
+            "contactPeak": 2.74181366e-06,
+            "highestLift": 0.09945002,
+            "nativeEnd": [
+              -1.2411,
+              -7.7972,
+              -53.7526
+            ],
+            "rolls": 0,
+            "orders": 0,
+            "frames": 61,
+            "medianMs": 29.7778015,
+            "p95Ms": 36.2441978,
+            "heapDelta": -23740416,
+            "lowSamples": 0,
+            "bodySamples": 0,
+            "placementSamples": 0,
+            "began": true,
+            "down": [
+              -1.2412,
+              -7.9639,
+              -53.7059
+            ]
+          }
+        },
+        {
+          "name": "flight source",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "run": "20261217T012828Z-r01-arch-audit",
+      "stack": "CotW",
+      "commit": "4c9714d4fa3fbac8707a0549dd604fa652c1e6d3",
+      "dll": "9f45202683b84f05f75f64010087f5427e01e949859c5e72bfb6cdf776182390",
+      "harness": "bc08b33441f0a2f8664c38509f6d2e9cf5b5166abfbc3600014eaeec61f3d58d",
+      "summary": "1b3e39677f7ee25e7d2e2dc0e09ac8e76ea02ea60b9c1e89a791859976ad6b44",
+      "verdict": "failed",
+      "checks": [
+        {
+          "name": "product loaded and enabled",
+          "passed": true
+        },
+        {
+          "name": "product carrier write hook ready",
+          "passed": true
+        },
+        {
+          "name": "fixture is inside the isolated profile",
+          "passed": true
+        },
+        {
+          "name": "arch: loaded",
+          "passed": true,
+          "values": {
+            "bystanders": 20
+          }
+        },
+        {
+          "name": "arch: section",
+          "passed": true,
+          "values": {
+            "columns": 1155,
+            "measured": 252,
+            "underside": -3.62662935,
+            "minFloor": -7.96386242,
+            "maxFloor": -7.861359,
+            "lift": 0.09718984,
+            "snap": 0.0
+          }
+        },
+        {
+          "name": "arch: northbound",
+          "passed": false,
+          "values": {
+            "start": [
+              -1.25,
+              -7.4639,
+              -53.75
+            ],
+            "target": [
+              -1.25,
+              -7.964,
+              -48.5
+            ],
+            "snap": [
+              -1.25,
+              -7.964,
+              -48.5
+            ],
+            "final": [
+              -1.248,
+              -7.4639,
+              -48.538
+            ],
+            "view": [
+              -1.248,
+              -7.4639,
+              -48.538
+            ],
+            "carrier": 0.50000006,
+            "owned": 0.5,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": -7.964,
+            "endY": -7.96386147,
+            "height": 0.5,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 5.25,
+            "travel": 5.211998,
+            "far": 5.21199846,
+            "miss": 0.038053982,
+            "peak": 0.0823893547,
+            "contactPeak": 1.31130219e-06,
+            "highestLift": 0.0823894441,
+            "nativeEnd": [
+              -1.248,
+              -7.8126,
+              -48.4962
+            ],
+            "rolls": 0,
+            "orders": 0,
+            "frames": 52,
+            "medianMs": 34.2846,
+            "p95Ms": 41.6152,
+            "heapDelta": 2359296,
+            "lowSamples": 0,
+            "bodySamples": 0,
+            "placementSamples": 0,
+            "began": true,
+            "down": [
+              -1.248,
+              -7.9639,
+              -48.538
+            ]
+          }
+        },
+        {
+          "name": "arch: southbound",
+          "passed": false,
+          "values": {
+            "start": [
+              -1.25,
+              -7.4639,
+              -48.5
+            ],
+            "target": [
+              -1.25,
+              -7.964,
+              -53.75
+            ],
+            "snap": [
+              -1.25,
+              -7.964,
+              -53.75
+            ],
+            "final": [
+              -1.2412,
+              -7.4639,
+              -53.7129
+            ],
+            "view": [
+              -1.2412,
+              -7.4639,
+              -53.7129
+            ],
+            "carrier": 0.50000006,
+            "owned": 0.5,
+            "ended": true,
+            "held": true,
+            "support": true,
+            "startY": -7.964,
+            "endY": -7.96386147,
+            "height": 0.5,
+            "body": 1.8,
+            "radius": 0.5,
+            "range": 5.25,
+            "travel": 5.21286,
+            "far": 5.21286,
+            "miss": 0.0381736271,
+            "peak": 0.09534979,
+            "contactPeak": 1.25169754e-06,
+            "highestLift": 0.09534982,
+            "nativeEnd": [
+              -1.2411,
+              -7.7972,
+              -53.7526
+            ],
+            "rolls": 0,
+            "orders": 0,
+            "frames": 57,
+            "medianMs": 31.7836,
+            "p95Ms": 35.9466,
+            "heapDelta": 2621440,
+            "lowSamples": 0,
+            "bodySamples": 0,
+            "placementSamples": 0,
+            "began": true,
+            "down": [
+              -1.2412,
+              -7.9639,
+              -53.7129
+            ]
+          }
+        },
+        {
+          "name": "flight source",
+          "passed": true
+        }
+      ]
+    }
+  ]
+}
