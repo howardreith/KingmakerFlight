@@ -117,8 +117,10 @@ namespace KingmakerFlight.RuntimeHarness
             sample["files"] = new JArray(Array.ConvertAll(Directory.GetFiles(dir), Path.GetFileName));
             sample["message"] = product.PlayerMessage;
             evidence.WriteJson("trial-" + label + ".json", trial);
+            // The game prepares its own SaveInfo for the request. Failure clears its folder.
             bool refused = LateHeader.Fired == fired + 1 && finished && settled && SaveBoundary.Prepared == ordinal + 1 &&
-                ReferenceEquals(actual, slot) && actual.OperationState == SaveInfo.StateType.None && actual.FolderName == null &&
+                actual != null && actual.Name == slot.Name && actual.OperationState == SaveInfo.StateType.None && actual.FolderName == null &&
+                ((string)sample["message"] ?? "").StartsWith("Flight stopped that save", StringComparison.Ordinal) &&
                 Directory.GetFiles(dir).Length == 1 && Evidence.Sha256(Path.Combine(dir, request.Save)) == SaveBoundary.LoadedHash;
             RequireSave(label + " refused", refused && sample["refusal"].Type == JTokenType.Null &&
                 (int)sample["ownedAtHeader"] == owned && (int)sample["ownedAfterTakeoff"] == owned + 1 && (bool)after["ok"], sample);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using Harmony12;
 using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
@@ -86,8 +87,17 @@ namespace KingmakerFlight.Native
             loading = null;
         }
 
+        // A save worker cannot log or show UI. Report its refusal here.
+        private static string rejected;
+
         internal static void CheckTimeout()
         {
+            string refusal = Interlocked.Exchange(ref rejected, null);
+            if (refusal != null)
+            {
+                Main.Log(refusal);
+                FlightInput.ShowMessage("Flight stopped that save because a flight changed while it was written. The previous save is kept.");
+            }
             if (notify && FlightApi.Active && LoadingProcess.Instance != null &&
                 !LoadingProcess.Instance.IsLoadingInProcess && !LoadingProcess.Instance.IsLoadingScreenActive)
             {
@@ -232,7 +242,12 @@ namespace KingmakerFlight.Native
 
         private static void Seal(ISaver __instance)
         {
-            jobs.Consume(__instance, job => job.Seal(__instance));
+            try { jobs.Consume(__instance, job => job.Seal(__instance)); }
+            catch (Exception error)
+            {
+                Interlocked.Exchange(ref rejected, "Flight save rejected before commit. " + error.Message);
+                throw;
+            }
         }
 
         // Success normally detached this job at Seal. If a worker failed
