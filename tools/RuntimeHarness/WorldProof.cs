@@ -80,6 +80,8 @@ namespace KingmakerFlight.RuntimeHarness
             string previous = product.PlayerMessage;
             int rolls = product.PilotCheckCounts[0], orders = product.AimOrdersCommitted;
             var cmd = stationary ? null : new UnitMoveTo(snap, 0f);
+            float contactPeak = 0f, highestLift = 0f;
+            Vector3? nativeEnd = null;
             long lows = Work.Low, bodies = Work.Bodies, contacts = Work.Contacts;
             Vector3 last = start;
             float deadline = Time.realtimeSinceStartup + (stationary ? 1.2f : refused ? 1.7f : 3f + range / a.CurrentSpeedMps);
@@ -91,6 +93,8 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return null;
                 times[frames++] = Time.unscaledDeltaTime * 1000f;
                 Vector3 p = a.Position;
+                var route = unit.AgentASP.Path?.vectorPath;
+                if (route != null && route.Count > 0) nativeEnd = route[route.Count - 1];
                 far = Mathf.Max(far, (p - start).To2D().magnitude);
                 length += (p - last).To2D().magnitude;
                 last = p;
@@ -98,6 +102,14 @@ namespace KingmakerFlight.RuntimeHarness
                 else
                 {
                     floor = hit.point.y;
+                    if (Physics.SphereCast(hit.point + Vector3.up * 0.65f, 0.4f, Vector3.down, out RaycastHit rim,
+                        1f, NativeProbe.GroundMask))
+                    {
+                        float lift = Mathf.Max(0f, 0.25f - rim.distance);
+                        highestLift = Mathf.Max(highestLift, lift);
+                        contactPeak = Mathf.Max(contactPeak, Mathf.Abs(p.y - floor - lift - height));
+                    }
+                    else supported = false;
                     peak = Mathf.Max(peak, Mathf.Abs(p.y - floor - height));
                     peak = Mathf.Max(peak, Mathf.Abs(unit.transform.position.y - floor - height));
                     peak = Mathf.Max(peak, Mathf.Abs(a.FlyHeight - height));
@@ -137,6 +149,9 @@ namespace KingmakerFlight.RuntimeHarness
             r["far"] = far;
             r["miss"] = miss;
             r["peak"] = peak;
+            r["contactPeak"] = contactPeak;
+            r["highestLift"] = highestLift;
+            if (nativeEnd.HasValue) r["nativeEnd"] = NativeProbe.V(nativeEnd.Value);
             r["rolls"] = product.PilotCheckCounts[0] - rolls;
             r["orders"] = product.AimOrdersCommitted - orders;
             r["feedback"] = message;

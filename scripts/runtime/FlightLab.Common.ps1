@@ -2437,6 +2437,16 @@ $script:RequiredChecks = @{
         'opening: VT2' = 1
         'opening: VT6' = 1
     }
+    'r01-arch-audit' = [ordered]@{
+        'product loaded and enabled' = 1
+        'product carrier write hook ready' = 1
+        'fixture is inside the isolated profile' = 1
+        'flight source:' = 1
+        'arch: loaded' = 1
+        'arch: section' = 1
+        'arch: southbound' = 1
+        'arch: northbound' = 1
+    }
     'r01-floor-guard' = [ordered]@{
         'product loaded and enabled' = 1
         'product carrier write hook ready' = 1
