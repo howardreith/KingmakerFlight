@@ -343,7 +343,8 @@ The rules, their sources and the evidence are in `docs/MANEUVERABILITY.md`. With
 
 A low hover puts your feet 0.5 m above the game's floor contact. Your head and shoulders must fit too. Flight checks the whole body on the walking route, including corners and the approach to each opening. The same checks apply with either control scheme. They cannot open a locked door or switch you to the floor above.
 
-- **Irovetti's palace.** Try the long red carpet beside the fountains. The measured middle of that strip has room for a 2.5 m hover on the tested human. Stay near the centre. Its edges, side rooms and the separate short carpet patch south of the atrium statue have different boundaries. The western double door must be accessible in the game.
+- **Irovetti's palace.** Try the long red carpet beside the fountains. The measured middle of that strip has room for a 2.5 m hover on the tested human. Stay near the centre. Its edges, side rooms and the separate short carpet patch south of the atrium statue have different boundaries. Only the western portion of that short patch is approved for a high hover. The western double door must be accessible in the game.
+- **Jamandi’s throne room.** In the narrow east aisle the two measured bays on opposite sides of a chandelier have room to climb. A 6.5 m hover fits the tested human in the bays and is too high to cross under the light. Descend to 0.5 m before crossing. These are small patches. Walkable floor by itself does not establish headroom.
 - **Vordakai's Tomb, level one.** The narrow strip through the middle of the open stone arch has room to rise on the two flat approaches. The projecting stone makes the central opening lower. Descend first. The raised threshold can lift the model briefly by about 10 cm. The level two overhang has no high grant. Avoid using the unprotected base game mod build here.
 - **Capital tavern and Old Sycamore.** Try a low hover in clear space. Land before the tavern stairs. A different floor above you cannot supply the room for a climb.
 - **Outside.** The usual 9 m maximum remains available on open ground with verified support. A platform, such as the Stag Lord watchtower, can still block your route.
@@ -352,7 +353,7 @@ Green applies to the displayed order. Wait for a route if the preview is neutral
 
 To cross a low opening, order a descent where you are, then order level travel. Climb again after arriving. With destinations on, clear any edited plan with Escape. Use PageDown and Enter, click the lower green destination, then use PageUp and Enter. On a gamepad, cancel the red mark with B / Circle, set a lower height with the D-pad and confirm with A / Cross. With both options off, the altitude keys act directly. Flight never ducks or lands automatically to make an order fit. Use the Wings icon or End for a deliberate landing, and land before saving.
 
-[Measured places and limitations](evidence/s11/AIRSPACE.md) · [Original return-walk misses](evidence/s11/RUNTIME.md) · [Passage results](evidence/s11/QUALIFICATION.md) · [Practice](evidence/s11/PLAYTEST.md)
+[Measured places and limitations](evidence/s11/AIRSPACE.md) · [Original return-walk misses](evidence/s11/RUNTIME.md) · [Current passage results](evidence/s11/FINAL.md) · [Practice](evidence/s11/PLAYTEST.md)
 
 ## Support boundary of this build
 

@@ -17,6 +17,19 @@ namespace KingmakerFlight.RuntimeHarness
         {
             public string Place;
             public int Draws;
+            public int Pairs;
+
+            // Disposable practice only. Place each caption just above its
+            // ground point and leave the actual click target unobstructed.
+            private static bool Caption(Camera camera, Vector3 floor, string label)
+            {
+                Vector3 q = camera.WorldToScreenPoint(floor);
+                float y = Screen.height - q.y;
+                if (q.z <= 0f || q.x < 41f || q.x > Screen.width - 41f || y < 92f || y > Screen.height - 12f)
+                    return false;
+                Box(new Rect(q.x - 40f, y - 36f, 80f, 25f), label);
+                return true;
+            }
             // Resolve the existing game UI method once. The harness never
             // ships the GUI module or needs a separate UI reference.
             private static readonly Action<Rect, string> Box = (Action<Rect, string>)Delegate.CreateDelegate(
@@ -30,6 +43,16 @@ namespace KingmakerFlight.RuntimeHarness
                 string text = seconds <= 30 ? "Land now and close menus" : "Land before the timer expires. Do not save.";
                 Box(new Rect(Screen.width / 2f - 220f, 6f, 440f, 46f),
                     "Flight lab   /   " + Place + "   /   " + seconds + " s\n" + text);
+                if (Place.StartsWith("Aisle", StringComparison.Ordinal))
+                {
+                    var camera = Game.GetCamera();
+                    if (camera != null)
+                    {
+                        bool home = Caption(camera, AisleHome, "South");
+                        bool far = Caption(camera, AisleGoal, "North");
+                        if (home && far) Pairs++;
+                    }
+                }
                 Draws++;
             }
         }
@@ -44,9 +67,9 @@ namespace KingmakerFlight.RuntimeHarness
                 LandIfHeld(a, b);
                 product.SetDestinationControls(prior);
             }));
-            foreach (bool fort in new[] { false, true })
+            foreach (bool aisle in new[] { false, true })
             {
-                var destination = CeilingPoints.All.Single(p => p.Id == (fort ? "SL5" : "PA1"));
+                var destination = CeilingPoints.All.Single(p => p.Id == (aisle ? "TR2" : "PA1"));
                 var setup = new JObject();
                 yield return VisitPoint(destination, setup);
                 if (!(bool)setup["loaded"] || a.View == null || product.OwnedCount != 0 || product.PilotEnabled)
@@ -60,16 +83,16 @@ namespace KingmakerFlight.RuntimeHarness
                     clearedBystanders.Add(u);
                     u.IsInGame = false;
                 }
-                product.SetDestinationControls(fort);
-                yield return WithSourceWatch(HandsOn(a, fort, clock), a, b);
+                product.SetDestinationControls(aisle);
+                yield return WithSourceWatch(HandsOn(a, aisle, clock), a, b);
                 if (clock.Place != null || product.OwnedCount != 0 || !LandedState(a)) yield break;
             }
         }
 
-        private IEnumerator HandsOn(UnitEntityData a, bool fort, PracticeClock clock)
+        private IEnumerator HandsOn(UnitEntityData a, bool aisle, PracticeClock clock)
         {
-            string name = fort ? "Watchtower" : "Gallery";
-            Vector3 start = fort ? new Vector3(15f, 0.07034f, 0.5f) : HallBegin;
+            string name = aisle ? "Aisle" : "Gallery";
+            Vector3 start = aisle ? AisleHome : HallBegin;
             yield return WorldStart(a, start, "practice-" + name);
             // Establish an actual source-bound launch before offering control.
             var up = Outcome(a, "ascend");
@@ -77,7 +100,7 @@ namespace KingmakerFlight.RuntimeHarness
             bool bound = up.Accepted && ReachedStep(a, 0.5f);
             var land = Outcome(a, "land");
             yield return Frames(8);
-            bool ready = bound && land.Accepted && LandedState(a) && product.DestinationControls == fort
+            bool ready = bound && land.Accepted && LandedState(a) && product.DestinationControls == aisle
                 && !product.PilotEnabled && (a.Position - start).magnitude <= 0.05f;
             Check("practice: " + name + " ready", ready, new JObject
             {
@@ -87,9 +110,9 @@ namespace KingmakerFlight.RuntimeHarness
             if (!ready) { clock.Place = "Setup incomplete"; yield break; }
 
             var area = Game.Instance.CurrentlyLoadedArea;
-            clock.Until = Time.realtimeSinceStartup + (fort ? 240f : 180f);
+            clock.Until = Time.realtimeSinceStartup + (aisle ? 240f : 180f);
             clock.Draws = 0;
-            clock.Place = name + (fort ? "   /   Destinations on" : "   /   Default controls");
+            clock.Place = name + (aisle ? "   /   Destinations on" : "   /   Default controls");
             yield return Frames(5);
             evidence.Shot("practice-" + name);
             while (Time.realtimeSinceStartup < clock.Until && Game.Instance.CurrentlyLoadedArea == area)
@@ -100,9 +123,9 @@ namespace KingmakerFlight.RuntimeHarness
                 && !a.View.MovementAgent.IsReallyMoving && !product.AimCapturing && !product.GamepadModeOpen
                 && product.OwnedCount == 0 && product.PendingReleaseCount == 0 && LandedState(a);
             while (Time.realtimeSinceStartup < grace && Game.Instance.CurrentlyLoadedArea == area && !Safe()) yield return null;
-            bool safe = Safe() && clock.Draws > 0;
+            bool safe = Safe() && clock.Draws > 0 && (!aisle || clock.Pairs > 0);
             Check("practice: " + name + " clear", safe,
-                new JObject { ["draws"] = clock.Draws, ["released"] = product.OwnedCount == 0, ["hardwareAssessed"] = false });
+                new JObject { ["draws"] = clock.Draws, ["bothLabels"] = clock.Pairs, ["released"] = product.OwnedCount == 0, ["hardwareAssessed"] = false });
             if (safe) clock.Place = null;
         }
     }

@@ -13,9 +13,17 @@ namespace KingmakerFlight.RuntimeHarness
 {
     internal sealed partial class ElevationScenario
     {
-        private IEnumerator Crossing(UnitEntityData a, UnitEntityData b, bool fort)
+        private const float AisleHigh = 6.5f;
+        private static Vector3 AisleHome => new Vector3(27.5f, 1.38257f, 1.5f);
+        private static Vector3 AisleGoal => new Vector3(27.5f, 1.38263f, 7.75f);
+        private static Vector3 AisleUnder => new Vector3(27.5f, 1.38266f, 4.5f);
+        private static Vector3 AisleWalk => new Vector3(25.75f, 1.38154f, 1.5f);
+        private enum Passage { Tower, Stone, Throne }
+
+        private IEnumerator Crossing(UnitEntityData a, UnitEntityData b, Passage passage)
         {
-            var site = CeilingPoints.All.Single(p => p.Id == (fort ? "SL5" : "VT2"));
+            string mark = passage == Passage.Throne ? "TR2" : passage == Passage.Tower ? "SL5" : "VT2";
+            var site = CeilingPoints.All.Single(p => p.Id == mark);
             var data = new JObject();
             yield return VisitPoint(site, data);
             if (!(bool)data["loaded"]) { Check("passage: loaded", false, data); yield break; }
@@ -29,26 +37,29 @@ namespace KingmakerFlight.RuntimeHarness
             var input = new DestinationSample { Ui = true };
             AimInjector.Destination = input;
             Check("passage: loaded", !product.PilotEnabled && product.DestinationControls && !product.OwnedAltitude(a).HasValue,
-                new JObject { ["fort"] = fort, ["area"] = Game.Instance.CurrentlyLoadedArea.AssetGuid, ["bystanders"] = clearedBystanders.Count });
+                new JObject { ["site"] = mark, ["area"] = Game.Instance.CurrentlyLoadedArea.AssetGuid, ["bystanders"] = clearedBystanders.Count });
             scenarioCleanups.Add(new KeyValuePair<string, Action>("land after crossing", () => LandIfHeld(a)));
-            yield return WithSourceWatch(CrossWithKeys(a, input, fort), a, b);
+            yield return WithSourceWatch(CrossWithKeys(a, input, passage), a, b);
         }
 
-        private IEnumerator Adjust(UnitEntityData a, DestinationSample input, string phase, int direction)
+        private IEnumerator Adjust(UnitEntityData a, DestinationSample input, string phase, int direction, float peak = 2.5f)
         {
             int orders = product.AimOrdersCommitted;
             int rolls = product.PilotCheckCounts[0];
             Vector3 before = a.Position;
-            float height = direction == 1 ? 2.5f : 0.5f;
+            float height = direction == 1 ? peak : 0.5f;
             input.Ui = true;
             input.Ground = null;
             yield return Frames(5);
-            input.Page = direction;
-            yield return Frames(6);
-            input.Page = direction;
+            int edits = Mathf.RoundToInt(peak - 0.5f);
+            for (int i = 0; i < edits; i++)
+            {
+                input.Page = direction;
+                yield return Frames(6);
+            }
             yield return Frames(8);
             var row = new JObject { ["before"] = NativeProbe.V(before), ["target"] = product.AimTarget,
-                ["line"] = product.AimLabel, ["sequence"] = product.AimSequenceName, ["direction"] = direction };
+                ["line"] = product.AimLabel, ["sequence"] = product.AimSequenceName, ["edits"] = edits, ["direction"] = direction };
             bool offered = product.DestinationExplicit && product.AimAllowed && product.AimPreviewDrawn
                 && product.AimSequenceName == "VerticalOnly" && Near(product.AimTarget ?? -1f, height)
                 && (a.Position - before).magnitude < 0.002f && product.AimOrdersCommitted == orders;
@@ -58,40 +69,47 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Frames(3);
                 input.Enter = true;
             }
-            yield return Seconds(0.85f);
+            yield return Seconds(peak > 2.5f ? 2f : 0.85f);
             row["offered"] = offered;
             row["after"] = NativeProbe.V(a.Position);
             row["orders"] = product.AimOrdersCommitted - orders;
             row["rolls"] = product.PilotCheckCounts[0] - rolls;
             row["reached"] = product.OwnedAltitude(a);
+            row["view"] = NativeProbe.V(a.View.transform.position);
+            row["carrier"] = a.FlyHeight;
             Check("passage: " + phase, offered && ReachedStep(a, height) && (a.Position - before).To2D().magnitude < 0.002f
                 && (int)row["orders"] == 1 && (int)row["rolls"] == 0 && !input.UiAcceptedSubmit, row);
         }
 
-        private IEnumerator CrossWithKeys(UnitEntityData a, DestinationSample input, bool fort)
+        private IEnumerator CrossWithKeys(UnitEntityData a, DestinationSample input, Passage passage)
         {
-            Vector3 home = fort ? new Vector3(15f, 0.07034f, 0.5f) : South;
-            Vector3 goal = fort ? new Vector3(16.5f, -0.05974f, -5.25f) : North;
+            bool fort = passage == Passage.Tower;
+            bool nave = passage == Passage.Throne;
+            float highFeet = nave ? AisleHigh : 2.5f;
+            Vector3 home = nave ? AisleHome : fort ? new Vector3(15f, 0.07034f, 0.5f) : South;
+            Vector3 goal = nave ? AisleGoal : fort ? new Vector3(16.5f, -0.05974f, -5.25f) : North;
             yield return WorldStart(a, home, "opening");
+            var originalView = a.View;
+            var originalArea = Game.Instance.CurrentlyLoadedArea;
             int all = product.AimOrdersCommitted, rolls = product.PilotCheckCounts[0];
             var launch = Outcome(a, "ascend");
             yield return Frames(12);
             bool ready = launch.Accepted && ReachedStep(a, 0.5f) && (a.Position - home).To2D().magnitude <= 0.05f;
             Check("passage: hover", ready, new JObject { ["start"] = NativeProbe.V(a.Position), ["ground"] = NativeProbe.V(home) });
             if (!ready) yield break;
-            yield return Adjust(a, input, "climb", 1);
+            yield return Adjust(a, input, "climb", 1, highFeet);
             foreach (bool reverse in new[] { false, true })
             {
-                if (!ReachedStep(a, 2.5f)) yield break;
+                if (!ReachedStep(a, highFeet)) yield break;
                 Vector3 start = reverse ? goal : home;
                 Vector3 end = reverse ? home : goal;
                 string side = reverse ? "back" : "out";
                 Focus(a);
                 yield return Frames(6);
                 float body = Mathf.Max(a.Corpulence * 2f, 1.8f * a.View.GetSizeScale());
-                var from = DecisionAt(start, 2.5f, a.Corpulence, body);
-                var to = DecisionAt(end, 2.5f, a.Corpulence, body);
-                var under = DecisionAt(fort ? new Vector3(15.75f, 0.064f, -2f) : new Vector3(-1.25f, -7.9f, -51f), 2.5f, a.Corpulence, body);
+                var from = DecisionAt(start, highFeet, a.Corpulence, body);
+                var to = DecisionAt(end, highFeet, a.Corpulence, body);
+                var under = DecisionAt(nave ? AisleUnder : fort ? new Vector3(15.75f, 0.064f, -2f) : new Vector3(-1.25f, -7.9f, -51f), highFeet, a.Corpulence, body);
                 var before = a.Position;
                 int orders = product.AimOrdersCommitted, clicks = input.ClicksSent;
                 input.Ui = false;
@@ -100,39 +118,42 @@ namespace KingmakerFlight.RuntimeHarness
                 yield return Seconds(0.9f);
                 var block = new JObject { ["from"] = from["profile"], ["to"] = to["profile"], ["middle"] = under["profile"],
                     ["fromRoom"] = from["remaining"], ["toRoom"] = to["remaining"], ["throughRoom"] = under["remaining"],
-                    ["middleTop"] = under["top"], ["middleSupport"] = under["support"], ["middleLift"] = under["lift"],
+                    ["startTop"] = from["top"], ["endTop"] = to["top"], ["middleTop"] = under["top"], ["middleSupport"] = under["support"], ["middleLift"] = under["lift"],
                     ["origin"] = NativeProbe.V(before), ["target"] = NativeProbe.V(end), ["snap"] = product.AimGround == null ? null : new JArray(product.AimGround),
                     ["line"] = product.AimLabel, ["height"] = product.AimTarget, ["allowed"] = product.AimAllowed,
                     ["red"] = product.AimDrawnRefused };
-                bool reason = (product.AimLabel ?? "").Contains(fort ? "watchtower" : "archway");
+                bool reason = (product.AimLabel ?? "").Contains(nave ? "chandelier" : fort ? "watchtower" : "archway");
                 evidence.Shot(side + "-refusal");
                 yield return Frames(4);
-                bool refused = !product.AimAllowed && product.AimDrawnRefused && Near(product.AimTarget ?? -1f, 2.5f);
+                bool refused = !product.AimAllowed && product.AimDrawnRefused && Near(product.AimTarget ?? -1f, highFeet);
+                refused &= !Game.Instance.Player.IsInCombat && !Game.Instance.IsPaused;
                 if (refused) input.Mouse = true;
                 yield return Seconds(0.6f);
                 block["clicks"] = input.ClicksSent - clicks;
+                block["exploration"] = !Game.Instance.Player.IsInCombat;
+                block["held"] = ReachedStep(a, highFeet);
                 block["travel"] = (a.Position - before).magnitude;
                 block["orders"] = product.AimOrdersCommitted - orders;
                 block["rolls"] = product.PilotCheckCounts[0] - rolls;
                 bool stayed = (float)block["travel"] < 0.002f && (int)block["orders"] == 0 && (int)block["rolls"] == 0
                     && !a.View.MovementAgent.IsReallyMoving;
-                Check("passage: " + side + " refusal", stayed && refused && reason && (int)block["clicks"] == 1
+                Check("passage: " + side + " refusal", stayed && refused && reason && (bool)block["held"] && (bool)block["exploration"] && (int)block["clicks"] == 1
                     && (string)from["limit"] == "None" && (string)to["limit"] == "None" && (string)under["limit"] == "Passage", block);
                 if (!stayed || !refused) yield break;
                 input.Ui = true;
                 input.Ground = null;
                 yield return Frames(6);
-                yield return Adjust(a, input, side + " descend", -1);
+                yield return Adjust(a, input, side + " descend", -1, highFeet);
                 if (!ReachedStep(a, 0.5f)) yield break;
                 var trip = new Trip();
                 yield return FlyOpening(a, input, side, start, end, trip);
                 if (!trip.Passed) yield break;
-                yield return Adjust(a, input, side + " rise", 1);
+                yield return Adjust(a, input, side + " rise", 1, highFeet);
                 evidence.Shot(side + "-high");
                 yield return Frames(6);
             }
 
-            bool high = ReachedStep(a, 2.5f);
+            bool high = ReachedStep(a, highFeet);
             var land = Outcome(a, "land");
             yield return Frames(10);
             var down = a.Position;
@@ -145,9 +166,13 @@ namespace KingmakerFlight.RuntimeHarness
             evidence.Shot("crossing-landed");
             yield return Frames(5);
             var walk = new Trip();
-            var away = fort ? new Vector3(15f, 0.1f, 2.5f) : new Vector3(-1.25f, -7.964f, -55.75f);
+            var away = nave ? AisleWalk : fort ? new Vector3(15f, 0.1f, 2.5f) : new Vector3(-1.25f, -7.964f, -55.75f);
             yield return ObserveTrip(a, away, down.y, 0f, walk);
-            Check("passage: walk", walk.Passed, walk.Row);
+            bool continuous = ReferenceEquals(a.View, originalView) && ReferenceEquals(originalArea, Game.Instance.CurrentlyLoadedArea);
+            walk.Row["sameViewAndArea"] = continuous;
+            Check("passage: walk", walk.Passed && continuous && LandedState(a), walk.Row);
+            evidence.Shot("crossing-walk");
+            yield return Frames(5);
         }
 
 
@@ -230,11 +255,16 @@ namespace KingmakerFlight.RuntimeHarness
             // leg if the actor actually arrived safely. Keep the original
             // independent height check on every frame, including the sill.
             bool supported = true, exactHeight = true, photographed = false;
+            var samples = new JArray();
+            Vector3? pathEnd = null;
+            float bodyHeight = Mathf.Max(2f * a.Corpulence, 1.8f * a.View.GetSizeScale());
             float until = Time.realtimeSinceStartup + 5.5f;
             while (Time.realtimeSinceStartup < until)
             {
                 yield return null;
                 Vector3 p = a.Position;
+                var route = a.View.AgentASP.Path?.vectorPath;
+                if (route != null && route.Count > 0) pathEnd = route[route.Count - 1];
                 length += (p - last).To2D().magnitude;
                 last = p;
                 if (!Beneath(p, floor, out RaycastHit contact) || !Physics.SphereCast(contact.point + Vector3.up * 0.65f,
@@ -245,6 +275,11 @@ namespace KingmakerFlight.RuntimeHarness
                     float extra = Mathf.Max(0f, 0.25f - rim.distance);
                     lift = Mathf.Max(lift, extra);
                     float error = p.y - floor - height;
+                    samples.Add(new JObject { ["frame"] = Time.frameCount, ["entity"] = NativeProbe.V(p),
+                        ["view"] = NativeProbe.V(a.View.transform.position), ["floor"] = floor, ["sphere"] = floor + extra,
+                        ["carrier"] = a.FlyHeight, ["bodyTop"] = p.y + bodyHeight, ["error"] = error,
+                        ["support"] = contact.collider.name, ["scene"] = contact.collider.gameObject.scene.name });
+                    peak = Mathf.Max(peak, Mathf.Abs(a.View.transform.position.y - floor - height));
                     peak = Mathf.Max(peak, Mathf.Abs(error));
                     corrected = Mathf.Max(corrected, Mathf.Abs(error - extra));
                 }
@@ -275,9 +310,15 @@ namespace KingmakerFlight.RuntimeHarness
             row["orders"] = product.AimOrdersCommitted - orders;
             row["rolls"] = product.PilotCheckCounts[0] - rolls;
             row["command"] = product.AimLastOrder;
+            row["frames"] = samples.Count;
+            row["samples"] = samples;
+            row["body"] = bodyHeight;
+            row["radius"] = a.Corpulence;
+            if (pathEnd.HasValue) row["pathEndpoint"] = NativeProbe.V(pathEnd.Value);
             trip.Passed = (float)row["fromError"] <= 0.05f && shown && supported && input.ClicksSent == clicks + 1 && (int)row["orders"] == 1
                 && (int)row["rolls"] == 0 && length >= range - 0.05f && miss <= 0.05f && photographed
-                && ReachedStep(a, height) && corrected <= 0.05f
+                && ReachedStep(a, height) && corrected <= 0.05f && pathEnd.HasValue && samples.Count >= 5
+                && !a.Commands.Raw.Any(c => c is UnitMoveTo && !c.IsFinished)
                 && !a.View.MovementAgent.IsReallyMoving && !product.AimCapturing;
             Check("passage: " + side + " arrival", trip.Passed, row);
             Check("passage: " + side + " height", trip.Passed && exactHeight && peak <= 0.05f && corrected <= 0.05f,
