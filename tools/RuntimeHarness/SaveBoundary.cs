@@ -42,6 +42,7 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             Guard("SaveRoutine", nameof(Request), false);
+            Guard("PrepareSave", nameof(BeforeSlot), false);
             Guard("PrepareSave", nameof(PreparedSlot), true);
         }
 
@@ -131,8 +132,38 @@ namespace KingmakerFlight.RuntimeHarness
             armed = true;
         }
 
+        private static bool refusingExit;
+        internal static int ExitProbes { get; private set; }
+
+        // These are observation windows for refusals only. No slot can be
+        // prepared. The permission for the three writes to B is unchanged.
+        internal static void ExpectExitRefusal()
+        {
+            Verify();
+            if (!Slots || armed || permit != null || refusingExit || Requests != 2 || Prepared != 2 ||
+                ExitProbes >= 2 || slot == null || !Game.Instance.SaveManager.IsSaveAllowed())
+                throw new InvalidOperationException("Unsafe transition probe.");
+            refusingExit = true;
+        }
+
+        private static void BeforeSlot(SaveInfo save)
+        {
+            Verify();
+            if (!Writer || permit == null || save == null || Requests != Prepared + 1 ||
+                Prepared >= Maximum || save.Type != Operation || save.Name != permit.Name)
+                throw new InvalidOperationException("Refused unarmed slot preparation.");
+        }
+
         private static bool Request(SaveInfo saveInfo, ref IEnumerator<object> __result)
         {
+            if (Slots && refusingExit && saveInfo != null && saveInfo.Type == SaveInfo.SaveType.Auto &&
+                !saveInfo.IsActuallySaved && !armed && permit == null && Requests == 2 && Prepared == 2)
+            {
+                Verify();
+                refusingExit = false;
+                ExitProbes++;
+                return true;
+            }
             if (Quick && moving != null && ReferenceEquals(moving, saveInfo) && !armed)
             {
                 Verify();

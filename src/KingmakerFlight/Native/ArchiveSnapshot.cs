@@ -17,7 +17,7 @@ namespace KingmakerFlight.Native
     {
         internal FlightSnapshot Row;
         internal Buff Buff;
-        internal float Carrier;
+        internal FlightCapture Capture;
         internal bool Found;
     }
 
@@ -61,14 +61,14 @@ namespace KingmakerFlight.Native
             using (var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None, MaxDepth = 512 })
                 root = JObject.Load(reader);
             var changes = new Dictionary<int, string>();
-            foreach (JObject o in root.Descendants().OfType<JObject>().Where(x => x["FlyHeight"] != null))
+            foreach (JObject o in root.DescendantsAndSelf().OfType<JObject>().Where(x => x["FlyHeight"] != null))
             {
                 SavedFlyer u = Units.SingleOrDefault(x => x.Row.Unit == (string)o["UniqueId"]);
                 if (u == null) continue;
                 FlightSnapshot r = u.Row;
-                if ((float)o["FlyHeight"] != u.Carrier || !(Math.Abs((float)o["Position"]["x"] - r.X) <= .05f)
-                    || !(Math.Abs((float)o["Position"]["z"] - r.Z) <= .05f) || (party && u.Found))
-                    throw new InvalidDataException("Conflicting airborne entity in the save.");
+                var position = o["Position"];
+                u.Capture.Validate((float)position["x"], (float)position["y"], (float)position["z"], (float)o["FlyHeight"]);
+                if (party && u.Found) throw new InvalidDataException("Duplicate party entity.");
                 if (party) u.Found = true;
                 Edit(o["FlyHeight"], 0);
                 foreach (string pos in new[] { "Position", "PreviousPosition" })
@@ -106,6 +106,9 @@ namespace KingmakerFlight.Native
                 throw new InvalidDataException(Error ?? "Missing grounded party records.");
             var payload = FlightSnapshot.Encode(Units.Select(x => x.Row).ToList(), Header, Player, PartyHash);
             FlightSnapshot.Decode(payload, Header, Player, PartyHash, Limits);
+            // The native JSON buffers are all frozen now. Check the whole
+            // group again, including units copied earlier than their peers.
+            foreach (var unit in Units) unit.Capture.RequireCurrent();
             zip.SaveBytes(FlightSnapshot.Member, payload);
         }
     }

@@ -190,7 +190,7 @@ namespace KingmakerFlight
                 () =>
                 {
                     if (!FlightPersistence.Remove()) return false;
-            bool removed = CarrierWriteHook.Remove();
+                    bool removed = CarrierWriteHook.Remove();
                     Log((removed ? "Carrier write hook " : "Unload refused: carrier write hook ") + CarrierWriteHook.Status + ".");
                     bool floorsRemoved = FloorGuard.Remove();
                     bool guardRemoved = ReachGuard.Remove();

@@ -11,6 +11,7 @@ using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.GameModes;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.View;
+using Kingmaker.Utility;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
@@ -311,9 +312,16 @@ namespace KingmakerFlight.RuntimeHarness
                     yield return Frames(4);
                     Select(flyer);
                 }
-                trial["heightChange"] = product.TrySetAltitude(flyer, OpenTrial ? 1.5f : .5f);
-                yield return Frames(8);
                 float moveHeight = OpenTrial ? 1.5f : .5f;
+                string refusal = product.TrySetAltitude(flyer, moveHeight);
+                trial["heightChange"] = refusal;
+                yield return Frames(8);
+                var ready = Snapshot(flyer, moveHeight);
+                trial["beforeTravel"] = ready;
+                RequireSave("height accepted and settled", refusal == null && (bool)ready["ok"] &&
+                    (long)ready["serial"] == (long)trial["first"]["serial"] && ReachedStep(flyer, moveHeight) &&
+                    Math.Abs((float)ready["x"] - (float)trial["first"]["x"]) < .001f &&
+                    Math.Abs((float)ready["z"] - (float)trial["first"]["z"]) < .001f, ready);
                 Vector3 goal = OpenTrial ? flyer.Position + Vector3.forward * 2 : AisleGoal;
                 if (PairTrial) goal += new Vector3(.4f, 0, -.4f);
                 yield return TravelAfterLoad(goal, moveHeight, "airMove");
@@ -364,10 +372,59 @@ namespace KingmakerFlight.RuntimeHarness
             Vector3 origin = a.Position;
             target.y = origin.y - height;
             var order = new UnitMoveTo(target, .3f);
+            bool crossing = label == "airMove" && !OpenTrial;
+            var samples = new JArray();
+            float peak = 0, corrected = 0, offset = 0, floor = origin.y - height;
+            int near = 0, frame = Time.frameCount;
+            bool continuous = true;
+            var view = a.View;
+            long flight = crossing ? product.FlightSerialOf(a) : -1;
             a.Commands.Run(order);
             float start = Time.realtimeSinceStartup;
-            while (!order.IsFinished && Time.realtimeSinceStartup - start < 20f) yield return null;
-            yield return Frames(8);
+            int settled = 0;
+            while (Time.realtimeSinceStartup - start < 20f && settled < 8)
+            {
+                yield return null;
+                if (order.IsFinished) settled++;
+                if (!crossing) continue;
+                Vector3 p = a.Position;
+                continuous &= Time.frameCount == frame + 1 && ReferenceEquals(a.View, view) &&
+                    product.FlightSerialOf(a) == flight && Near(product.OwnedAltitude(a) ?? -1f, height) &&
+                    Near(a.FlyHeight, height) && (a.View.transform.position - p).magnitude < .005f;
+                frame = Time.frameCount;
+                if (!Beneath(p, floor, out RaycastHit contact) || !Physics.SphereCast(contact.point + Vector3.up * .65f,
+                    .4f, Vector3.down, out RaycastHit rim, 1f, NativeProbe.GroundMask))
+                {
+                    continuous = false;
+                    continue;
+                }
+
+                floor = contact.point.y;
+                float extra = Mathf.Max(0f, .25f - rim.distance);
+                float error = p.y - floor - height;
+                peak = Mathf.Max(peak, Mathf.Abs(error), Mathf.Abs(a.View.transform.position.y - floor - height));
+                corrected = Mathf.Max(corrected, Mathf.Abs(error - extra));
+                float x = p.x - AisleUnder.x, z = p.z - AisleUnder.z;
+                offset = Mathf.Max(offset, Mathf.Abs(p.x - AisleHome.x), AisleHome.z - p.z, p.z - AisleGoal.z);
+                if (x * x + z * z <= a.Corpulence * a.Corpulence)
+                {
+                    near++;
+                    if (near == 1) evidence.Shot("cold-under");
+                }
+                samples.Add(new JObject { ["frame"] = frame, ["entity"] = NativeProbe.V(p),
+                    ["view"] = NativeProbe.V(a.View.transform.position), ["floor"] = floor, ["sphere"] = floor + extra,
+                    ["carrier"] = a.FlyHeight, ["bodyTop"] = p.y + Mathf.Max(2f * a.Corpulence, 1.8f * a.View.GetSizeScale()),
+                    ["error"] = error, ["support"] = contact.collider.name, ["scene"] = contact.collider.gameObject.scene.name });
+            }
+            if (crossing)
+            {
+                var passage = new JObject { ["peak"] = peak, ["corrected"] = corrected, ["offset"] = offset,
+                    ["nearLight"] = near, ["continuous"] = continuous, ["radius"] = a.Corpulence,
+                    ["under"] = NativeProbe.V(AisleUnder), ["samples"] = samples };
+                trial["passage"] = passage;
+                RequireSave("under chandelier", settled == 8 && ScenarioChecks.ColdPassage(samples.Count, near,
+                    peak, corrected, offset, continuous), passage);
+            }
             var state = Snapshot(a, height);
             state["target"] = NativeProbe.V(target);
             state["distance"] = HorizontalDistance(origin, a.Position);

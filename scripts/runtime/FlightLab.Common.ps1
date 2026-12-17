@@ -1864,6 +1864,8 @@ $script:RequiredChecks = @{
         'save: travel refused' = 1
     }
     's12-quick-read' = [ordered]@{
+        'save: height accepted and settled' = 1
+        'save: under chandelier' = 1
         'save: roster and process' = 1
         'save: immutable input' = 1
         'save: first control' = 1
@@ -1887,6 +1889,8 @@ $script:RequiredChecks = @{
         'save: native automatic' = 1
     }
     's12-exit-read' = [ordered]@{
+        'save: height accepted and settled' = 1
+        'save: under chandelier' = 1
         'save: roster and process' = 1
         'save: immutable input' = 1
         'save: first control' = 1
@@ -1899,6 +1903,14 @@ $script:RequiredChecks = @{
         'save: controlled landing' = 1
     }
     's12-slots' = [ordered]@{
+        'save: movingExit armed' = 1
+        'save: movingExit refused' = 1
+        'save: movingExit ready' = 1
+        'save: movingExit recovery' = 1
+        'save: pendingExit armed' = 1
+        'save: pendingExit refused' = 1
+        'save: pendingExit ready' = 1
+        'save: pendingExit recovery' = 1
         'save: roster and process' = 1
         'save: immutable input' = 1
         'save: first control' = 1
@@ -1920,6 +1932,8 @@ $script:RequiredChecks = @{
         'save: settled archive' = 1
     }
     's12-indoor-read' = [ordered]@{
+        'save: height accepted and settled' = 1
+        'save: under chandelier' = 1
         'save: roster and process' = 1
         'save: immutable input' = 1
         'save: first control' = 1
@@ -1961,6 +1975,7 @@ $script:RequiredChecks = @{
         'save: settled archive' = 1
     }
     's12-open-read' = [ordered]@{
+        'save: height accepted and settled' = 1
         'save: roster and process' = 1
         'save: immutable input' = 1
         'save: first control' = 1
@@ -2004,6 +2019,8 @@ $script:RequiredChecks = @{
         'save: independent party' = 1
     }
     's12-party-read' = [ordered]@{
+        'save: height accepted and settled' = 1
+        'save: under chandelier' = 1
         'save: cold grounded companion' = 1
         'save: roster and process' = 1
         'save: immutable input' = 1

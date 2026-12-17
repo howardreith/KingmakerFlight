@@ -9,6 +9,8 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.UnitLogic.Buffs;
 using Kingmaker.View;
+using Kingmaker.PubSubSystem;
+using Kingmaker.UI;
 using Kingmaker.Visual.LocalMap;
 using KingmakerFlight.Core;
 using Newtonsoft.Json;
@@ -60,8 +62,8 @@ namespace KingmakerFlight.Native
         internal static bool Remove()
         {
             Cancel();
+            if (FlightApi.OwnedCount != 0 || jobs.Serializing != null) return false;
             Ready = false;
-            if (jobs.Serializing != null) return false;
             try
             {
                 foreach (var method in hooks.Where(m => m != null))
@@ -99,11 +101,12 @@ namespace KingmakerFlight.Native
         }
         internal static void Observe(UnitEntityData unit, float value) => loading?.Observe(unit, value);
 
-        // For manual requests, refuse before PrepareSave can replace an existing
-        // slot. Never turn a native save prohibition into an allowed request.
+        // The game queues a before-exit save synchronously, then queues the
+        // area unload separately. Reject an unsafe write while the original
+        // slot is intact. Keep the transition and native prohibitions intact.
         private static bool Preflight(SaveManager __instance, SaveInfo saveInfo, ref IEnumerator<object> __result)
         {
-            if (!Ready || !FlightApi.Active || saveInfo == null || saveInfo.Type == SaveInfo.SaveType.Auto ||
+            if (!Ready || saveInfo == null ||
                 saveInfo.Type == SaveInfo.SaveType.ForImport || !__instance.IsSaveAllowed()) return true;
             try
             {
@@ -114,16 +117,23 @@ namespace KingmakerFlight.Native
             }
             catch (Exception e)
             {
-                FlightInput.ShowMessage("Flight could not save here. Stop on clear ground and land before saving.");
-                Main.Log("Flight save declined. " + e.Message);
                 __result = Enumerable.Empty<object>().GetEnumerator();
+                Main.Log("Flight save declined. " + e.Message);
+                try
+                {
+                    EventBus.RaiseEvent<IWarningNotificationUIHandler>(h => h.HandleWarning(WarningNotificationType.SavingError));
+                    FlightInput.ShowMessage(saveInfo.Type == SaveInfo.SaveType.Auto
+                        ? "Flight could not autosave. Stop and land before saving."
+                        : "Flight could not save here. Stop on clear ground and land before saving.");
+                }
+                catch (Exception notice) { Main.Log("Could not display save refusal. " + notice.Message); }
                 return false;
             }
         }
 
         private static void Prepared(SaveInfo save)
         {
-            if (!Ready || !FlightApi.Active || save?.Saver == null || save.Type == SaveInfo.SaveType.ForImport) return;
+            if (!Ready || save?.Saver == null || save.Type == SaveInfo.SaveType.ForImport) return;
             jobs.Prepare(save.Saver, new ArchiveSnapshot());
         }
 
@@ -134,9 +144,9 @@ namespace KingmakerFlight.Native
             if (FlightApi.OwnedCount == 0) { jobs.Cancel(__instance); return; }
             try
             {
+                jobs.Start(__instance, job);
                 job.Header = FlightSnapshot.HeaderDigest(json);
                 Capture(job);
-                jobs.Start(__instance, job);
             }
             catch (Exception error)
             {
@@ -147,6 +157,8 @@ namespace KingmakerFlight.Native
 
         private static void Capture(ArchiveSnapshot job)
         {
+            if (!FlightCapture.MaySave(FlightApi.Controller, FlightApi.Active))
+                throw new InvalidOperationException("Wait for landing to finish.");
             if (Game.Instance.Player.IsInCombat || FlightAim.LegCount != 0 || FlightAim.UnfinishedMoves != 0)
                 throw new InvalidOperationException("Stop travelling before saving.");
             job.Party = Game.Instance.Player.CrossSceneState;
@@ -157,22 +169,23 @@ namespace KingmakerFlight.Native
                 var unit = body.Unit;
                 Buff buff = FlightSourceRegistry.BuffFor(f.Source);
                 if (!FlightInput.PartyControllable(unit) || unit.View == null || unit.View.MovementAgent.IsReallyMoving
-                    || !body.Support.HasValue || f.Baseline != 0 || f.PlacementPending || f.UnknownWrite.HasValue
-                    || f.ForeignWriteSeen.HasValue || f.Releasing.HasValue || f.SourceLossLatched || f.Faulted
-                    || !f.HoldsOurValue(body.NativeHeight) || body.NativeWriterActive || f.Charge != null
+                    || !body.Support.HasValue || body.NativeWriterActive
                     || buff == null || !FlightSourceRegistry.IsActive(unit, f.Source) || body.CheckLanding() != null)
                     throw new InvalidOperationException("Flight ownership or landing uncertain.");
                 if (buff.TimeLeft <= TimeSpan.Zero) throw new InvalidOperationException("Wings expired.");
-                var row = Support(unit, body.Support.Value, f.Requested);
+                var position = unit.Position;
+                var capture = new FlightCapture(f, position.x, position.y, position.z, body.NativeHeight);
+                var row = Support(unit, body.Support.Value, f.Requested, position);
+                capture.RequireCurrent();
                 row.Source = buff.Blueprint.AssetGuid;
                 row.EndTicks = buff.EndTime.Ticks;
-                job.Units.Add(new SavedFlyer { Row = row, Buff = buff, Carrier = body.NativeHeight });
+                job.Units.Add(new SavedFlyer { Row = row, Buff = buff, Capture = capture });
             }
         }
 
-        internal static FlightSnapshot Support(UnitEntityData unit, float y, float height)
+        internal static FlightSnapshot Support(UnitEntityData unit, float y, float height, Vector3? captured = null)
         {
-            Vector3 p = unit.Position;
+            Vector3 p = captured ?? unit.Position;
             if (!FloorProbe.Low(p, y, out var hit) || hit.normal.y < .6f || Mathf.Abs(hit.point.y - y) > .05f)
                 throw new InvalidDataException("Unverified supporting surface.");
             if (unit.View.CharacterAvatar == null || unit.Descriptor.State.IsDead || !unit.IsInGame)
@@ -201,8 +214,16 @@ namespace KingmakerFlight.Native
         private static bool Copy(ISaver __instance, string fileName)
         {
             if (!jobs.Find(__instance, out var job)) return true;
+            if (job.Error != null) return false;
             try { return job.Copy(__instance, fileName); }
-            catch { jobs.Cancel(__instance); throw; }
+            catch (Exception error)
+            {
+                // Do not leave the game with serializer tasks still running.
+                // Skip remaining copies and reject at the pre-commit hook
+                // inside the game's own failed-save rollback.
+                job.Error = "Flight snapshot rejected. " + error.Message;
+                return false;
+            }
         }
 
         private static void Seal(ISaver __instance)

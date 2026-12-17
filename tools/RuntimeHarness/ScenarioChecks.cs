@@ -14,6 +14,13 @@ namespace KingmakerFlight.RuntimeHarness
     /// </summary>
     internal static class ScenarioChecks
     {
+        // A late clean endpoint cannot erase an airborne error. The near
+        // test uses the measured triangle in the same way as Crossing.
+        internal static bool ColdPassage(int samples, int nearLight, float peak, float corrected,
+            float maxOffset, bool continuous) =>
+            continuous && samples >= 5 && nearLight > 0 && peak >= 0 && peak <= HeightTolerance &&
+            corrected >= 0 && corrected <= HeightTolerance && maxOffset >= 0 && maxOffset <= .5f;
+
         public const float HeightTolerance = 0.05f;
         public const float GroundTolerance = 0.1f;
 
