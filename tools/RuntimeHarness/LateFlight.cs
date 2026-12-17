@@ -79,6 +79,24 @@ namespace KingmakerFlight.RuntimeHarness
                 product.OwnedCount == 2, airborne);
         }
 
+        // After the two-flyer save has finished, land and unload through the loader's callback.
+        private IEnumerator LateUnload()
+        {
+            var unload = new JObject { ["landFlyer"] = product.Land(flyer), ["landCompanion"] = product.Land(second) };
+            trial["unloadAfterWrite"] = unload;
+            yield return Frames(10);
+            unload["writing"] = SaveBoundary.Actual?.OperationState.ToString();
+            unload["result"] = product.InvokeRegisteredUnload();
+            yield return Frames(4);
+            unload["active"] = product.Active;
+            unload["owned"] = product.OwnedCount;
+            unload["pending"] = product.PendingReleaseCount;
+            unload["carriers"] = new JArray(flyer.FlyHeight, second.FlyHeight);
+            RequireSave("unload after write", (bool)unload["landFlyer"] && (bool)unload["landCompanion"] && (bool)unload["result"] &&
+                !(bool)unload["active"] && (int)unload["owned"] == 0 && (int)unload["pending"] == 0 &&
+                flyer.FlyHeight == 0 && second.FlyHeight == 0, unload);
+        }
+
         private IEnumerator LateRequest(string label, UnitEntityData target, float height, int owned)
         {
             yield return WaitFor("native save permission", 15, SaveAllowedNow);
@@ -98,6 +116,10 @@ namespace KingmakerFlight.RuntimeHarness
                 sample["ownedAtHeader"] = product.OwnedCount;
                 sample["refusal"] = product.TryTakeOff(target, height);
                 sample["ownedAfterTakeoff"] = product.OwnedCount;
+                // Pro S12 F5: the loader's own unload callback on the main thread while this write is headed.
+                sample["unloadDuringWrite"] = product.InvokeRegisteredUnload();
+                sample["activeAfterUnload"] = product.Active;
+                sample["ownedAfterUnload"] = product.OwnedCount;
             });
             bool finished = false;
             Game.Instance.SaveGame(slot, () => finished = true);
@@ -120,10 +142,12 @@ namespace KingmakerFlight.RuntimeHarness
             // The game prepares its own SaveInfo for the request. Failure clears its folder.
             bool refused = LateHeader.Fired == fired + 1 && finished && settled && SaveBoundary.Prepared == ordinal + 1 &&
                 actual != null && actual.Name == slot.Name && actual.OperationState == SaveInfo.StateType.None && actual.FolderName == null &&
-                ((string)sample["message"] ?? "").StartsWith("Flight stopped that save", StringComparison.Ordinal) &&
+                ((string)sample["message"] ?? "").StartsWith("Flight couldn't complete this save", StringComparison.Ordinal) &&
                 Directory.GetFiles(dir).Length == 1 && Evidence.Sha256(Path.Combine(dir, request.Save)) == SaveBoundary.LoadedHash;
             RequireSave(label + " refused", refused && (string)sample["refusal"] == null &&
                 (int)sample["ownedAtHeader"] == owned && (int)sample["ownedAfterTakeoff"] == owned + 1 && (bool)after["ok"], sample);
+            RequireSave(label + " unload refused", !(bool)sample["unloadDuringWrite"] && (bool)sample["activeAfterUnload"] &&
+                (int)sample["ownedAfterUnload"] == owned + 1, sample);
             SaveBoundary.Verify();
             evidence.Shot("late-" + label);
         }

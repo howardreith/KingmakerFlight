@@ -55,7 +55,7 @@ Each refusal logged `Flight save rejected before commit. Flight snapshot rejecte
 | CotW | 182302Z | flyer | 2.50000024 | 3.90840 | 1.40840 | 0 | 1.40840 | 1.40840 |
 | CotW | 182302Z | companion | 1.50000012 | 2.91060 | 1.41060 | 0 | 1.41060 | 1.41060 |
 
-The lab decoded both resume rows and resolved each to a distinct active, permanent Red Wings buff on its owner.
+The lab decoded both resume rows and resolved each to a distinct active, permanent Red Wings buff on its owner. Both units' native rows appear in each late-probe record's `archive.native` in the JSON. The companion's row was exported from the same retained archive in the next round, with no new measurement.
 
 ## Native gate inventory
 
