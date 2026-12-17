@@ -14,9 +14,9 @@ namespace KingmakerFlight.RuntimeHarness
     internal sealed partial class ElevationScenario
     {
         private const float AisleHigh = 6.5f;
-        private static Vector3 AisleHome => new Vector3(27.5f, 1.38257f, 1.5f);
-        private static Vector3 AisleGoal => new Vector3(27.5f, 1.38263f, 7.75f);
-        private static Vector3 AisleUnder => new Vector3(27.5f, 1.38266f, 4.5f);
+        private static Vector3 AisleHome => new Vector3(27.125f, 1.38162f, 1.5f);
+        private static Vector3 AisleGoal => new Vector3(27.125f, 1.38164f, 7.75f);
+        private static Vector3 AisleUnder => new Vector3(27.125f, 1.38164f, 4.5f);
         private static Vector3 AisleWalk => new Vector3(25.75f, 1.38154f, 1.5f);
         private enum Passage { Tower, Stone, Throne }
 
@@ -312,6 +312,9 @@ namespace KingmakerFlight.RuntimeHarness
             row["command"] = product.AimLastOrder;
             row["frames"] = samples.Count;
             row["samples"] = samples;
+            row["nearLight"] = samples.Count(v => (float)v["entity"][0] >= 27.25f - a.Corpulence
+                && (float)v["entity"][0] <= 29.75f + a.Corpulence && (float)v["entity"][2] >= 3.25f
+                && (float)v["entity"][2] <= 5.875f);
             row["body"] = bodyHeight;
             row["radius"] = a.Corpulence;
             if (pathEnd.HasValue) row["pathEndpoint"] = NativeProbe.V(pathEnd.Value);
