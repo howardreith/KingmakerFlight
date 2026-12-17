@@ -12,6 +12,23 @@ namespace KingmakerFlight.Tests
         private static AirColumn Sample(float x, float y = 0f, float top = 4.3f, float z = 0f) =>
             new AirColumn(Hall, false, x, z, y, y + top);
 
+        public static void MansionHasTwoSeparateBaysAndAnUnflyableHighSpan()
+        {
+            const string id = "0a89ba823d7eab045949d98cf22dcd2c";
+            var key = new AirspaceKey(id, id, "JamandisMansionThroneroom_Mechanics", "JamandisMansionThroneroom_Static");
+            AirColumn At(float z, float height) => new AirColumn(key, false, 27.5f, z, 1.3826f, 1.3826f + height + 1.8f);
+            var map = RoomBook.Reviewed;
+            foreach (float z in new[] { 1.5f, 7.75f })
+            {
+                var start = At(z, 6.5f);
+                Assert.True(map.Check(start, start, 0.5f).Allowed, "measured bay");
+                Assert.True(!map.Check(start, At(z, 9f), 0.5f).Allowed, "bounded overhead");
+                var denied = map.Check(start, At(9.25f - z, 6.5f), 0.5f);
+                Assert.True(denied.Limit == AirspaceLimit.Passage && denied.Region == "Chandelier", "suspended obstacle");
+                Assert.True(map.Check(At(z, 0.5f), At(9.25f - z, 0.5f), 0.5f).Allowed, "clear below");
+            }
+        }
+
         public static void ReviewedRoomsGrantOnlyTheSurveyedFloorAndFootprint()
         {
             Airspace map = RoomBook.Reviewed;

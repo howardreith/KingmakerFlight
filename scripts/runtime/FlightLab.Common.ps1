@@ -2458,6 +2458,9 @@ $script:RequiredChecks = @{
         'product carrier write hook ready' = 1
         'fixture is inside the isolated profile' = 1
         'survey: nave' = 1
+        'survey: overhead' = 1
+        'grant: nave north' = 1
+        'grant: nave south' = 1
     }
     'r01-floor-guard' = [ordered]@{
         'product loaded and enabled' = 1

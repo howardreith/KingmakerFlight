@@ -12,7 +12,7 @@ namespace KingmakerFlight.RuntimeHarness
 {
     internal sealed partial class ElevationScenario
     {
-        // Discovery only. Keep the actual suspended geometry, lower carrier
+        // Independent admission survey. Keep the actual suspended geometry, lower carrier
         // contact and higher cast distinct. No flight, unlock or route edits.
         private IEnumerator ChandelierSurvey()
         {
@@ -43,12 +43,12 @@ namespace KingmakerFlight.RuntimeHarness
                 Physics.SyncTransforms();
                 int mask = ~((1 << layer) | (1 << 4) | (1 << 9) | (1 << 10) | (1 << 15) | (1 << 16)
                     | (1 << 17) | (1 << 18) | (1 << 22));
-                for (int ix = 0; ix <= 60; ix++)
+                for (int ix = 0; ix <= 28; ix++)
                 {
                     if (ix % 4 == 0) yield return null;
-                    for (int iz = 0; iz <= 112; iz++)
+                    for (int iz = 0; iz <= 132; iz++)
                     {
-                        var p = new Vector3(21.5f + ix * 0.125f, center.y, -2.5f + iz * 0.125f);
+                        var p = new Vector3(26.5f + ix * 0.0625f, center.y, 0.5f + iz * 0.0625f);
                         if (!Beneath(p, center.y, out RaycastHit low)) continue;
                         var q = low.point;
                         var map = LocalMapArea.GetClosest(q);
@@ -81,6 +81,37 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 ["count"] = columns.Count, ["hangings"] = hanging.Count
             });
+            const string area = "0a89ba823d7eab045949d98cf22dcd2c";
+            foreach (bool south in new[] { true, false })
+            {
+                float begin = south ? 0.5f : 6.375f, end = south ? 2.75f : 8.75f;
+                var grid = new RoomAdmission(area, area, "JamandisMansionThroneroom_Mechanics",
+                    "JamandisMansionThroneroom_Static", 26.5f, 28.25f, begin, end, 1.35f, 1.42f,
+                    10.1f, 28, south ? 36 : 38, false);
+                int count = 0;
+                foreach (JArray v in columns)
+                {
+                    float z = (float)v[2];
+                    if (z < begin || z > end) continue;
+                    float? plane = (float?)v[3], visible = (float?)v[4], cast = (float?)v[7];
+                    grid.Add(new RoomAdmission.Sample
+                    {
+                        Area = (string)data["areaId"], Part = (string)v[9], Map = (string)v[10],
+                        Surface = (string)v[11], X = (float)v[0], Z = z, Floor = (float)v[1],
+                        Up = (float)v[14], Snap = (float)v[13], Lift = (float?)v[8],
+                        Placement = (bool)v[5] && (bool)v[6] && cast.HasValue && Mathf.Abs(cast.Value - (float)v[1]) <= 0.01f,
+                        Overhead = visible < plane ? visible : plane
+                    });
+                    count++;
+                }
+                Check("grant: nave " + (south ? "south" : "north"), grid.Refusal == null,
+                    new JObject { ["count"] = count, ["expected"] = grid.Expected, ["refusal"] = grid.Refusal });
+            }
+            var centre = columns.Children<JArray>().SingleOrDefault(v => (float)v[0] == 27.5f && (float)v[2] == 4.5f);
+            Check("survey: overhead", centre != null && (bool)centre[5] && !(bool)centre[6]
+                && (float?)centre[4] >= 8.9f && (float?)centre[4] <= 9.2f
+                && Mathf.Abs((float)centre[4] - (float)centre[7]) <= 0.01f,
+                new JObject { ["centre"] = centre });
             yield return ScreenCamera("nave-plan", center + Vector3.up * 13f, Quaternion.Euler(90f, 0f, 0f), true, 8f, 40f);
             yield return ScreenCamera("nave-level", new Vector3(27.5f, 3.1f, -1f), Quaternion.Euler(-35f, 0, 0), false, 93f, 43f);
         }
