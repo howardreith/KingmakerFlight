@@ -26,7 +26,7 @@
   "stackMatchesReceipt": true
  },
  "product": {
-  "assemblySha256": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+  "assemblySha256": "ef28ca7657caba09f972578d04714105bae5f7b36161b1023d14e041dc894a3c",
   "active": true,
   "pilot": false,
   "destinations": false,
@@ -71,7 +71,7 @@
    "passed": true,
    "data": {
     "unit": "u1",
-    "frame": 475,
+    "frame": 453,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
     "x": 20.008,
     "y": 1.40839732,
@@ -161,7 +161,7 @@
     "cast": {
      "result": "Success",
      "effects": [
-      "CallOfTheWild|FlyBuff|u5|5|299.176|True|False|True|True|-211199104"
+      "CallOfTheWild|FlyBuff|u5|5|299.276|True|False|True|True|-845365120"
      ],
      "slotsLeft": 0
     },
@@ -178,7 +178,7 @@
    "passed": true,
    "data": {
     "unit": "u5",
-    "frame": 856,
+    "frame": 732,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
     "x": 18.75,
     "y": 1.4084,
@@ -215,7 +215,7 @@
    "passed": true,
    "data": {
     "unit": "u1",
-    "frame": 856,
+    "frame": 732,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
     "x": 20.25,
     "y": 3.90839767,
@@ -242,7 +242,7 @@
      0,
      0
     ],
-    "pose": "posed frames=88; enabled=True; appliedFrame=855; weight=1.000; fold=0.000; travel=0.000; clearance=2.390; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "pose": "posed frames=78; enabled=True; appliedFrame=731; weight=1.000; fold=0.000; travel=0.000; clearance=2.374; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
     "hint": null,
     "ok": true
    }
@@ -252,7 +252,7 @@
    "passed": true,
    "data": {
     "unit": "u3",
-    "frame": 923,
+    "frame": 794,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
     "x": 19.625,
     "y": 2.910604,
@@ -279,7 +279,7 @@
      0,
      0
     ],
-    "pose": "posed frames=406; enabled=True; appliedFrame=922; weight=1.000; fold=0.000; travel=0.000; clearance=1.393; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "pose": "posed frames=301; enabled=True; appliedFrame=793; weight=1.000; fold=0.000; travel=0.000; clearance=1.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
     "hint": "Click to land from 1.5 m. Free out of combat.",
     "ok": true
    }
@@ -289,7 +289,7 @@
    "passed": true,
    "data": {
     "unit": "u1",
-    "frame": 923,
+    "frame": 794,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
     "x": 20.25,
     "y": 3.90839767,
@@ -316,7 +316,7 @@
      0,
      0
     ],
-    "pose": "posed frames=155; enabled=True; appliedFrame=922; weight=1.000; fold=0.000; travel=0.000; clearance=2.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+    "pose": "posed frames=140; enabled=True; appliedFrame=793; weight=1.000; fold=0.000; travel=0.000; clearance=2.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
     "hint": null,
     "ok": true
    }
@@ -326,10 +326,10 @@
    "passed": true,
    "data": {
     "file": "Manual_2_FLIGHT_S13_AIR.zks",
-    "sha256": "d82b3061d539e6662dbd4ec8a4b0da30df1281c10d19a894dcd803a68dc36054",
-    "bytes": 800166,
+    "sha256": "3b48d4c351b3c42eea14a321444b6c28d0050b93f56a6b3fe5a8d7251378a2e0",
+    "bytes": 816346,
     "problem": null,
-    "frame": 923
+    "frame": 794
    }
   },
   {
@@ -345,11 +345,11 @@
  ],
  "trial": {
   "writer": "",
-  "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
+  "harness": "1b4d430f79256264ed622261771edaa9becb844bdc92158f3055881ce1db980a",
   "inputSha256": "4735a069a2a29e91c22de9e4c16ce1ded088f3df75d373cb4459d26f1211f4d7",
   "first": {
    "unit": "u1",
-   "frame": 475,
+   "frame": 453,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.008,
    "y": 1.40839732,
@@ -382,7 +382,7 @@
   },
   "companion": {
    "unit": "u3",
-   "frame": 475,
+   "frame": 453,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.690237,
    "y": 1.40839732,
@@ -413,10 +413,10 @@
    "hint": null,
    "ok": true
   },
-  "countedHash": "23d489eaea0c9cb0b99b8377bb197a03ff4299c410b03d13ed0b3bea2cb9039e",
+  "countedHash": "068cbfa4d410250e0616446fbb6cc1accd0716bd0b41f02d578ec2a5323f993e",
   "idle": {
    "unit": "u1",
-   "frame": 485,
+   "frame": 463,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.008,
    "y": 1.40839732,
@@ -498,7 +498,7 @@
    "cast": {
     "result": "Success",
     "effects": [
-     "CallOfTheWild|FlyBuff|u5|5|299.176|True|False|True|True|-211199104"
+     "CallOfTheWild|FlyBuff|u5|5|299.276|True|False|True|True|-845365120"
     ],
     "slotsLeft": 0
    },
@@ -513,13 +513,13 @@
   "climb": null,
   "clip": {
    "file": "clips/s13-demo-cast-and-takeoff.gif",
-   "frames": 62,
-   "bytes": 2152476,
+   "frames": 44,
+   "bytes": 1553970,
    "failure": null
   },
   "before": {
    "unit": "u1",
-   "frame": 856,
+   "frame": 732,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.25,
    "y": 3.90839767,
@@ -546,13 +546,13 @@
     0,
     0
    ],
-   "pose": "posed frames=88; enabled=True; appliedFrame=855; weight=1.000; fold=0.000; travel=0.000; clearance=2.390; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "pose": "posed frames=78; enabled=True; appliedFrame=731; weight=1.000; fold=0.000; travel=0.000; clearance=2.374; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
    "hint": null,
    "ok": true
   },
   "other": {
    "unit": "u3",
-   "frame": 856,
+   "frame": 732,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 19.625,
    "y": 2.910604,
@@ -579,13 +579,13 @@
     0,
     0
    ],
-   "pose": "posed frames=339; enabled=True; appliedFrame=855; weight=1.000; fold=0.000; travel=0.000; clearance=1.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "pose": "posed frames=239; enabled=True; appliedFrame=731; weight=1.000; fold=0.000; travel=0.000; clearance=1.390; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
    "hint": "Click to land from 1.5 m. Free out of combat.",
    "ok": true
   },
   "third": {
    "unit": "u5",
-   "frame": 856,
+   "frame": 732,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 18.75,
    "y": 1.4084,
@@ -618,7 +618,7 @@
   },
   "after": {
    "unit": "u1",
-   "frame": 923,
+   "frame": 794,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 20.25,
    "y": 3.90839767,
@@ -645,7 +645,7 @@
     0,
     0
    ],
-   "pose": "posed frames=155; enabled=True; appliedFrame=922; weight=1.000; fold=0.000; travel=0.000; clearance=2.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "pose": "posed frames=140; enabled=True; appliedFrame=793; weight=1.000; fold=0.000; travel=0.000; clearance=2.394; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
    "hint": null,
    "ok": true
   },
@@ -653,7 +653,7 @@
   "settled": true,
   "afterOther": {
    "unit": "u3",
-   "frame": 923,
+   "frame": 794,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 19.625,
    "y": 2.910604,
@@ -680,13 +680,13 @@
     0,
     0
    ],
-   "pose": "posed frames=406; enabled=True; appliedFrame=922; weight=1.000; fold=0.000; travel=0.000; clearance=1.393; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
+   "pose": "posed frames=301; enabled=True; appliedFrame=793; weight=1.000; fold=0.000; travel=0.000; clearance=1.391; withheldFrame=-1; withheldFrames=0; leg colliders=2 on ClothCollider",
    "hint": "Click to land from 1.5 m. Free out of combat.",
    "ok": true
   },
   "afterThird": {
    "unit": "u5",
-   "frame": 923,
+   "frame": 794,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 18.75,
    "y": 1.4084,
@@ -719,10 +719,10 @@
   },
   "archive": {
    "file": "Manual_2_FLIGHT_S13_AIR.zks",
-   "sha256": "d82b3061d539e6662dbd4ec8a4b0da30df1281c10d19a894dcd803a68dc36054",
-   "bytes": 800166,
+   "sha256": "3b48d4c351b3c42eea14a321444b6c28d0050b93f56a6b3fe5a8d7251378a2e0",
+   "bytes": 816346,
    "problem": null,
-   "frame": 923
+   "frame": 794
   },
   "requests": 1,
   "prepared": 1,
@@ -730,6 +730,54 @@
   "loadErrors": []
  },
  "teardown": {
+  "participants": [
+   {
+    "unit": "u1",
+    "carrierBefore": 2.50000024,
+    "ownedBefore": 2.5,
+    "read": "done",
+    "released": true,
+    "release": "done",
+    "carrier": 0.0,
+    "owned": null,
+    "viewDelta": 0.0,
+    "grounded": true,
+    "verifiedFrame": 799
+   },
+   {
+    "unit": "u3",
+    "carrierBefore": 1.50000012,
+    "ownedBefore": 1.5,
+    "read": "done",
+    "released": true,
+    "release": "done",
+    "carrier": 0.0,
+    "owned": null,
+    "viewDelta": 0.0,
+    "grounded": true,
+    "verifiedFrame": 799
+   },
+   {
+    "unit": "u5",
+    "carrierBefore": 0.0,
+    "ownedBefore": null,
+    "read": "done",
+    "carrier": 0.0,
+    "owned": null,
+    "viewDelta": 2.74181366e-06,
+    "grounded": true,
+    "verifiedFrame": 799
+   }
+  ],
+  "readParty": "done",
+  "pausedAtStart": false,
+  "waitedSeconds": 0.0,
+  "pauseUndone": false,
+  "restorePause": "done",
+  "paused": false,
+  "verifyPause": "done",
+  "verifyFlyer": "done",
+  "verifyProduct": "done",
   "grounded": true
  },
  "stages": []

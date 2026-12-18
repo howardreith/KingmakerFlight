@@ -26,7 +26,7 @@
   "stackMatchesReceipt": true
  },
  "product": {
-  "assemblySha256": "626f1ffa8ed0fb669fe7487eb4631eaacb71859d3940ddad32cfe96dd6ae80b3",
+  "assemblySha256": "ef28ca7657caba09f972578d04714105bae5f7b36161b1023d14e041dc894a3c",
   "active": true,
   "pilot": false,
   "destinations": false,
@@ -71,15 +71,15 @@
    "passed": true,
    "data": {
     "unit": "u1",
-    "frame": 470,
+    "frame": 454,
     "area": "0a89ba823d7eab045949d98cf22dcd2c",
-    "x": 20.24569,
+    "x": 20.248745,
     "y": 1.40839744,
-    "z": 8.776357,
+    "z": 8.75748348,
     "view": [
-     20.2457,
+     20.2487,
      1.4084,
-     8.7764
+     8.7575
     ],
     "carrier": 0.0,
     "support": 1.40839732,
@@ -112,24 +112,24 @@
    "name": "save: spell flight after return",
    "passed": true,
    "data": {
-    "writer": "20261218T171847Z-s13-air-absent-write",
-    "pid": 39232,
-    "startUtc": "2026-12-18T17:19:54.0284539Z",
-    "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
-    "firstFrame": 382,
-    "inputSha256": "3e71a058b09136fdd830c9a93f030e884ff5a046b9ee148bfc519fb6121c5fd5",
-    "loadFrame": 382,
+    "writer": "20261218T200907Z-s13-air-absent-write",
+    "pid": 37040,
+    "startUtc": "2026-12-18T20:10:18.7250650Z",
+    "harness": "1b4d430f79256264ed622261771edaa9becb844bdc92158f3055881ce1db980a",
+    "firstFrame": 371,
+    "inputSha256": "1fea855bbe071434544388cc80babbbae29b178edc5b834cdc7d8a626d28959b",
+    "loadFrame": 371,
     "first": {
      "unit": "u1",
-     "frame": 470,
+     "frame": 454,
      "area": "0a89ba823d7eab045949d98cf22dcd2c",
-     "x": 20.24569,
+     "x": 20.248745,
      "y": 1.40839744,
-     "z": 8.776357,
+     "z": 8.75748348,
      "view": [
-      20.2457,
+      20.2487,
       1.4084,
-      8.7764
+      8.7575
      ],
      "carrier": 0.0,
      "support": 1.40839732,
@@ -154,7 +154,7 @@
     },
     "companion": {
      "unit": "u3",
-     "frame": 470,
+     "frame": 454,
      "area": "0a89ba823d7eab045949d98cf22dcd2c",
      "x": 19.625,
      "y": 1.410604,
@@ -185,18 +185,18 @@
      "hint": "Click to take off to 0.5 m. Free out of combat.",
      "ok": true
     },
-    "countedHash": "c7305a73becd5268614c412a68837cb01dfbd3c1ee2019c43df62615ba044616",
+    "countedHash": "ea3ed6ce68bca1a1680e0577acf53b10158c8336d3bd20fde16305e0fe6ef558",
     "idle": {
      "unit": "u1",
-     "frame": 480,
+     "frame": 464,
      "area": "0a89ba823d7eab045949d98cf22dcd2c",
-     "x": 20.24569,
+     "x": 20.248745,
      "y": 1.40839744,
-     "z": 8.776357,
+     "z": 8.75748348,
      "view": [
-      20.2457,
+      20.2487,
       1.4084,
-      8.7764
+      8.7575
      ],
      "carrier": 0.0,
      "support": 1.40839732,
@@ -220,9 +220,9 @@
      "ok": true
     },
     "effectAfterLoad": [
-     "CallOfTheWild|FlyBuff|u8|5|292.339|True|False|True|True|-474616832"
+     "CallOfTheWild|FlyBuff|u8|5|291.401|True|False|True|True|2114075008"
     ],
-    "shown": "6|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:52 left.|False",
+    "shown": "6|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:51 left.|False",
     "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
     "land": "Flight Tester|Land|landed."
    }
@@ -244,20 +244,20 @@
   }
  ],
  "trial": {
-  "writer": "20261218T171847Z-s13-air-absent-write",
-  "harness": "e3f50cea4dfce0fd7d80583b976d828f3e453ffd0a166807363d56f669f99233",
-  "inputSha256": "3e71a058b09136fdd830c9a93f030e884ff5a046b9ee148bfc519fb6121c5fd5",
+  "writer": "20261218T200907Z-s13-air-absent-write",
+  "harness": "1b4d430f79256264ed622261771edaa9becb844bdc92158f3055881ce1db980a",
+  "inputSha256": "1fea855bbe071434544388cc80babbbae29b178edc5b834cdc7d8a626d28959b",
   "first": {
    "unit": "u1",
-   "frame": 470,
+   "frame": 454,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
-   "x": 20.24569,
+   "x": 20.248745,
    "y": 1.40839744,
-   "z": 8.776357,
+   "z": 8.75748348,
    "view": [
-    20.2457,
+    20.2487,
     1.4084,
-    8.7764
+    8.7575
    ],
    "carrier": 0.0,
    "support": 1.40839732,
@@ -282,7 +282,7 @@
   },
   "companion": {
    "unit": "u3",
-   "frame": 470,
+   "frame": 454,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
    "x": 19.625,
    "y": 1.410604,
@@ -313,18 +313,18 @@
    "hint": "Click to take off to 0.5 m. Free out of combat.",
    "ok": true
   },
-  "countedHash": "c7305a73becd5268614c412a68837cb01dfbd3c1ee2019c43df62615ba044616",
+  "countedHash": "ea3ed6ce68bca1a1680e0577acf53b10158c8336d3bd20fde16305e0fe6ef558",
   "idle": {
    "unit": "u1",
-   "frame": 480,
+   "frame": 464,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
-   "x": 20.24569,
+   "x": 20.248745,
    "y": 1.40839744,
-   "z": 8.776357,
+   "z": 8.75748348,
    "view": [
-    20.2457,
+    20.2487,
     1.4084,
-    8.7764
+    8.7575
    ],
    "carrier": 0.0,
    "support": 1.40839732,
@@ -348,22 +348,22 @@
    "ok": true
   },
   "effectAfterLoad": [
-   "CallOfTheWild|FlyBuff|u8|5|292.339|True|False|True|True|-474616832"
+   "CallOfTheWild|FlyBuff|u8|5|291.401|True|False|True|True|2114075008"
   ],
-  "shown": "6|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:52 left.|False",
+  "shown": "6|Fly|Click to take off to 0.5 m on the Fly spell. Free out of combat. Fly: 4:51 left.|False",
   "takeoff": "Flight Tester|TakeOff|flying at 0.5 m.",
   "land": "Flight Tester|Land|landed.",
   "walk": {
    "unit": "u1",
-   "frame": 602,
+   "frame": 585,
    "area": "0a89ba823d7eab045949d98cf22dcd2c",
-   "x": 20.255127,
+   "x": 20.2549839,
    "y": 1.40839744,
-   "z": 10.7244272,
+   "z": 10.7253094,
    "view": [
-    20.2551,
+    20.255,
     1.4084,
-    10.7244
+    10.7253
    ],
    "carrier": 0.0,
    "support": 1.40839732,
@@ -390,8 +390,8 @@
     1.4084,
     10.75
    ],
-   "distance": 1.94809341,
-   "endError": 0.0260816514,
+   "distance": 1.96783578,
+   "endError": 0.0251886174,
    "finished": true
   },
   "requests": 0,
@@ -400,6 +400,50 @@
   "loadErrors": []
  },
  "teardown": {
+  "participants": [
+   {
+    "unit": "u1",
+    "carrierBefore": 0.0,
+    "ownedBefore": null,
+    "read": "done",
+    "carrier": 0.0,
+    "owned": null,
+    "viewDelta": 0.0,
+    "grounded": true,
+    "verifiedFrame": 591
+   },
+   {
+    "unit": "u3",
+    "carrierBefore": 0.0,
+    "ownedBefore": null,
+    "read": "done",
+    "carrier": 0.0,
+    "owned": null,
+    "viewDelta": 0.0,
+    "grounded": true,
+    "verifiedFrame": 591
+   },
+   {
+    "unit": "u8",
+    "carrierBefore": 0.0,
+    "ownedBefore": null,
+    "read": "done",
+    "carrier": 0.0,
+    "owned": null,
+    "viewDelta": 0.0,
+    "grounded": true,
+    "verifiedFrame": 591
+   }
+  ],
+  "readParty": "done",
+  "pausedAtStart": false,
+  "waitedSeconds": 0.0,
+  "pauseUndone": false,
+  "restorePause": "done",
+  "paused": false,
+  "verifyPause": "done",
+  "verifyFlyer": "done",
+  "verifyProduct": "done",
   "grounded": true
  },
  "stages": []

@@ -2332,19 +2332,8 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         # the Stage A fixtures are: the airborne writer and reader of each stack, the retry writer of each stack, the removal
         # and the return (Call of the Wild) and the practice (Flight alone).
         $dir = Join-Path $PSScriptRoot 'fixtures/s13d'
-        # Those records predate round 2's teardown record (Codex R1-F5): each is given the record that teardown writes when
-        # all of its own actors were read and verified on the ground with nothing to release. The requalified records carry
-        # their own and replace this when they are sanitized as fixtures.
-        function Teardown($Result) {
-            if ($null -ne $Result.teardown.PSObject.Properties['participants']) { return }
-            $members = @(foreach ($a in 'first', 'companion', 'third') {
-                $u = Get-OptionalValue $Result @('trial', $a, 'unit')
-                if ($u) { [pscustomobject]@{ unit = [string] $u; read = 'done'; carrierBefore = 0.0; ownedBefore = $null; grounded = $true; carrier = 0.0; owned = $null; viewDelta = 0.0; verifiedFrame = 1 } }
-            })
-            $Result.teardown = [pscustomobject]@{ participants = $members; readParty = 'done'; pausedAtStart = $false; waitedSeconds = 0.0; restorePause = 'done'; pauseUndone = $false
-                verifyPause = 'done'; paused = $false; verifyFlyer = 'done'; verifyProduct = 'done'; grounded = $true }
-        }
-        function Load([string] $Name) { $r = Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json; Teardown $r; return $r }
+        # The records are round 2's, from the combined build, each with its own teardown record (Codex R1-F5).
+        function Load([string] $Name) { return Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json }
         $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
             savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
         function Verdict($Result) {
@@ -2424,8 +2413,8 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         # The teardown (Codex R1-F5): each member read, released where owned, verified; the actors among them; the pause.
         Fails 's13-air-read.solo' { param($r) $r.teardown.participants = @($r.teardown.participants | Where-Object { $_.unit -cne $r.trial.companion.unit }) } 'a teardown that did not verify the companion'
         Fails 's13-air-read.cotw' { param($r) @($r.teardown.participants)[1].grounded = $false } 'a companion left airborne'
-        Fails 's13-air-write.solo' { param($r) $m = @($r.teardown.participants)[1]; $m.read = 'failed: boom'; $m | Add-Member -NotePropertyName error -NotePropertyValue 'read: boom; ' } 'a member whose read failed'
-        Fails 's13-air-write.cotw' { param($r) $m = @($r.teardown.participants)[0]; $m.ownedBefore = 2.5; $m | Add-Member -NotePropertyName release -NotePropertyValue 'failed: refused' } 'a flight whose release failed'
+        Fails 's13-air-write.solo' { param($r) $m = @($r.teardown.participants)[1]; $m.read = 'failed: boom'; $m | Add-Member -NotePropertyName error -NotePropertyValue 'read: boom; ' -Force } 'a member whose read failed'
+        Fails 's13-air-write.cotw' { param($r) $m = @($r.teardown.participants)[0]; $m.ownedBefore = 2.5; $m | Add-Member -NotePropertyName release -NotePropertyValue 'failed: refused' -Force } 'a flight whose release failed'
         Fails 's13-air-practice.solo' { param($r) $m = @($r.teardown.participants)[0]; $m.ownedBefore = 2.5 } 'an owned flight with no release attempted'
         Fails 's13-air-read.solo' { param($r) $r.teardown.participants = @($r.teardown.participants) + @(@($r.teardown.participants)[0]) } 'a member verified twice'
         Fails 's13-air-retry-write.solo' { param($r) $r.teardown.verifyPause = 'failed: pause read back True after the undo; captured False' } 'a pause not restored'
@@ -2436,8 +2425,8 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         # then the companion on the ground after the wait. The failure fails the gate; without it, the record passes.
         $mixed = Load 's13-air-read.solo'
         $m = @($mixed.teardown.participants)
-        $m[0].ownedBefore = 0.5; $m[0].carrierBefore = 0.5; $m[0] | Add-Member -NotePropertyName release -NotePropertyValue 'done'; $m[0] | Add-Member -NotePropertyName released -NotePropertyValue $true
-        $m[1].ownedBefore = 1.5; $m[1].carrierBefore = 1.5; $m[1] | Add-Member -NotePropertyName release -NotePropertyValue 'done'
+        $m[0].ownedBefore = 0.5; $m[0].carrierBefore = 0.5; $m[0] | Add-Member -NotePropertyName release -NotePropertyValue 'done' -Force; $m[0] | Add-Member -NotePropertyName released -NotePropertyValue $true -Force
+        $m[1].ownedBefore = 1.5; $m[1].carrierBefore = 1.5; $m[1] | Add-Member -NotePropertyName release -NotePropertyValue 'done' -Force
         $mixed.teardown.waitedSeconds = 0.5
         $v = Verdict $mixed
         Assert-That ($v.passed) "a mixed-party teardown with each member released and verified failed: $($v.problems -join '; ')"
