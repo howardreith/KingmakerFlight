@@ -119,6 +119,7 @@ namespace KingmakerFlight.RuntimeHarness
             double? lossAt = null, landedAt = null;
             float last = from;
             bool monotonic = true;
+            int ended = 0;
             for (float w = 0f; w < 90f; w += Time.unscaledDeltaTime)
             {
                 yield return null;
@@ -135,7 +136,19 @@ namespace KingmakerFlight.RuntimeHarness
                     break;
                 }
 
+                // The turns go on: the turn-based tick runs only unpaused, and every turn but the flyer's own while it
+                // drifts down is ended (the inactive enemy's, the Wizard's, and the flyer's while its effect waits to run out).
+                if (Game.Instance.IsPaused) Game.Instance.IsPaused = false;
+                TurnController live = CurrentTurn;
+                if (live != null && TurnBasedReady() && (live.Status == TurnController.TurnStatus.Preparing || live.Status == TurnController.TurnStatus.Acting)
+                    && !(live.Unit == a && descending))
+                {
+                    ended++;
+                    yield return EndTurn(live);
+                }
             }
+
+            into["turnsEnded"] = ended;
 
             yield return Frames(5);
             into["from"] = from;
