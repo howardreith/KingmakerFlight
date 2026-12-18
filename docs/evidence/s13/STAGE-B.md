@@ -51,10 +51,10 @@ All on the flyer's turn in the game's own turn-based combat, through the command
 | A 3 m move with a 1 m climb, exactly its displayed total available | Shown 5.0 m (H + 2V), charged 5.0 m, arrives at its point and height, at 60 and 40 ft | Shown 4.0 m (max(H,V) + V), charged 4.0 m, arrives |
 | 10 cm short | Refused before the click, nothing spent | The same |
 | A fresh 3 s move, 10 m level | Travels 10 m, leaves the rest | The same |
-| The whole move (18.287 m at 60 ft, 12.191 m at 40 ft: the budget less 1 mm for rounding) | Travelled exactly; nothing usable left; the engine's movement time 3.0 s; the last readings on the acting turn | The same |
-| A stopped order (10 m, stopped by the game's own stop) | Flew about 6 m; charged what it flew (within 15 cm); no further leg, nothing more charged | The same |
-| A right-angle corner from the order's heading | (pilot only) | Shown 4.524 m ("move 9.8 ft + 90° sharp 5 ft"), charged 4.69 m (the game's walk); its check rolled with the forced die and drawn in the readout: "Fly d20 20 +8 = 28 vs DC 15: success" |
-| An approval at 60 ft clicked on the frame Slowed halves the speed (still affordable) | Not carried out: nothing spent, nobody moved, nothing rolled ("the order's speed, source or turn changed since it was shown"). A fresh order with Slowed still on is carried out: 3 m, charged 0.988 s (3 m at 3.048 m/s) | The same; the next turn begun Slowed is judged at 9.144 m (one move at 30 ft) |
+| The whole move (18.287 m at 60 ft, 12.191 m at 40 ft: the budget less 1 mm for rounding) | Travelled exactly; 0 to 0.05 m left (Call of the Wild's 60 ft: charged 18.238 m by the game's walk); the engine's movement time 2.99–3.02 s; the last readings on the acting turn | The same: 0 m left; 3.00–3.02 s |
+| A stopped order (10 m, stopped by the game's own stop) | Stopped after 6.12–6.14 m and settled at 6.28–6.38 m flown (the game's stop carries on 0.16–0.24 m); charged exactly what it flew; no further leg, nothing more charged | Stopped after 6.33–6.42 m, settled at 6.55–6.60 m; the same |
+| A right-angle corner from the order's heading | (pilot only) | Shown 4.524 m ("move 9.8 ft + 90° sharp 5 ft"), charged 4.518 m on Flight alone and 4.561 m on Call of the Wild (the game's walk); its check rolled with the forced die and drawn in the readout: "Fly d20 20 +8 = 28 vs DC 15: success" |
+| An approval at 60 ft clicked on the frame Slowed halves the speed (still affordable) | Not carried out: nothing spent, nobody moved, nothing rolled ("the order's speed, source or turn changed since it was shown"). A fresh order with Slowed still on is carried out: 3 m, charged 0.987 s on Flight alone and 0.984 s on Call of the Wild (3 m at 3.048 m/s is 0.984 s) | The same: 0.993 s and 0.992 s; the next turn begun Slowed is judged at 9.144 m (one move at 30 ft) |
 | Landing by the command from 3 m (40 ft) | 1.5 m (half the drop); the same effect goes on | The same |
 | Take off again (40 ft) | 0.5 m charged at the spell's 4.064 m/s; read again after it: the cast's own effect (its blueprint, caster, caster level and instance, live, time not reset), the caster's uses unchanged (0) | The same |
 | Both sources in one turn (a fresh turn begun airborne on the spell, its threshold the spell's 18.288 m) | (pilot only) | The Fly command lands; the Wings are granted and switched on (test setup); the Wings take off to 1.5 m, charged 1.5 m with no check; 7 m flown on them is judged at the turn's own threshold (9.144 m on Flight alone, 12.192 m on Call of the Wild), not the spell's: forecast routine flight, the turn ends with no check |
@@ -70,7 +70,7 @@ All on the flyer's turn in the game's own turn-based combat, through the command
 
 The pilot's Fly check under the Wizard's CL 5 is **+8**: Dex +2, Good +4, half CL +2, no armor or load penalty, Medium size. CL 6's +9 is offline only. Every roll in these scenarios is a forced die (the harness's `ForcedDice`, 20 unless a 1 is queued).
 
-**Level orders and the engine's walk.** An order that changes height is settled at its displayed total (within 15 cm). A level order is charged by the game's own walk, which overran by up to 0.170 m here (a 10 m order 10.153 m, the corner 4.69 m for 4.524 m). The harness allows 20 cm for level orders.
+**Level orders and the engine's walk.** An order that changes height is settled at its displayed total (within 15 cm). A level order is charged by the game's own walk. On this build a 10 m level order was charged 9.969–10.126 m and the 4.524 m corner 4.518–4.561 m; earlier builds' walks overran by up to 0.17 m (10.153 m in `20261218T080636Z`, the corner 4.69 m in round 3's runs). The harness allows 20 cm for level orders.
 
 | Stack | Pilot off | Pilot on |
 |---|---|---|
