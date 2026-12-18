@@ -70,6 +70,9 @@ namespace KingmakerFlight.Native
             SpellSource spell = FlySpell.SourceOf(buff);
             if (SpellSources.ByBuffGuid(r.Source) != null && (spell == null || buff.Context?.Params == null || buff.Context.Params.CasterLevel <= 0))
                 throw new InvalidOperationException("The Fly effect is not the verified spell's own.");
+            // Only where spell flight is admitted (Codex R1-F6 of Stage B): elsewhere the saved flight on the spell is not
+            // resumed and the character is left on the ground by the save's own grounded projection.
+            if (spell != null && !FlySpell.FlightAdmitted) throw new InvalidOperationException("Spell flight is not admitted in this game.");
             if (spell != null) Main.Log("Fly effect resumed: caster level " + buff.Context.Params.CasterLevel + ", " + (int)buff.TimeLeft.TotalSeconds + " s left.");
             var body = new UnitFlightBody(unit);
             string token = FlightSourceRegistry.TokenFor(buff);
