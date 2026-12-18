@@ -92,6 +92,9 @@ namespace KingmakerFlight.Native
         /// <summary>Why an existing Fly is not recognized (null when verified or absent).</summary>
         public static string ExistingProblem { get; private set; }
 
+        /// <summary>The existing Fly's timing and duration-rank facts as read (diagnostics; null when there is none).</summary>
+        public static string ExistingFacts { get; private set; }
+
         /// <summary>The lists Flight's Fly joined at level 3 (names), and the lists it could not join with the reason.</summary>
         public static string[] Listed { get; private set; } = new string[0];
 
@@ -239,7 +242,11 @@ namespace KingmakerFlight.Native
                 return ExistingFly.Incompatible;
             }
 
-            problem = FlyGraph.Problem(Facts(a as BlueprintAbility, b as BlueprintBuff, list, s), s.Level);
+            FlyGraphFacts facts = Facts(a as BlueprintAbility, b as BlueprintBuff, list, s);
+            var ability = a as BlueprintAbility;
+            ExistingFacts = "action " + ability?.ActionType + (ability != null && ability.IsFullRoundAction ? " full-round" : "") + "; standard " + facts.StandardAction
+                + "; duration rank is the caster level " + facts.DurationRankIsCasterLevel + "; rank configs [" + string.Join(", ", facts.RankConfigs ?? new string[0]) + "]";
+            problem = FlyGraph.Problem(facts, s.Level);
             if (problem == null && others.Count > 0) problem = "another Fly is listed beside it: " + string.Join(", ", others.ToArray());
             return problem == null ? ExistingFly.Verified : ExistingFly.Incompatible;
         }
@@ -253,6 +260,26 @@ namespace KingmakerFlight.Native
             return name == "Fly" || name == "FlyAbility" || string.Equals(shown, "Fly", StringComparison.OrdinalIgnoreCase);
         }
 
+        // The ability's rank configs for one rank type: the cast's ranks start at its caster level (AbilityExecutionContext),
+        // and a config for that rank replaces it; only none, or one that is the caster level as is, keeps it the caster level.
+        private static bool RankIsCasterLevel(BlueprintComponent[] parts, AbilityRankType rank)
+        {
+            var configs = parts.OfType<Kingmaker.UnitLogic.Mechanics.Components.ContextRankConfig>().Where(c => Equals(Field(c, "m_Type"), rank)).ToList();
+            if (configs.Count == 0) return true;
+            if (configs.Count != 1) return false;
+            object c0 = configs[0];
+            return Field(c0, "m_BaseValueType")?.ToString() == "CasterLevel" && Field(c0, "m_Progression")?.ToString() == "AsIs"
+                && Equals(Field(c0, "m_UseMin"), false) && Equals(Field(c0, "m_UseMax"), false);
+        }
+
+        private static object Field(object target, string name) =>
+            target?.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)?.GetValue(target);
+
+        // Each rank config on the ability, as "type:base:progression:min:max" (the survey's record of the duration rank).
+        private static string[] RankConfigs(BlueprintComponent[] parts) =>
+            parts.OfType<Kingmaker.UnitLogic.Mechanics.Components.ContextRankConfig>().Select(c => Field(c, "m_Type") + ":" + Field(c, "m_BaseValueType") + ":" + Field(c, "m_Progression")
+                + ":" + (Equals(Field(c, "m_UseMin"), true) ? Field(c, "m_Min") : "-") + ":" + (Equals(Field(c, "m_UseMax"), true) ? Field(c, "m_Max") : "-")).ToArray();
+
         /// <summary>The facts <see cref="FlyGraph.Problem"/> decides on, read from the library's objects.</summary>
         internal static FlyGraphFacts Facts(BlueprintAbility ability, BlueprintBuff buff, BlueprintSpellList list, SpellSource expected)
         {
@@ -263,6 +290,7 @@ namespace KingmakerFlight.Native
             };
             if (ability == null || buff == null) return f;
             f.IsSpell = ability.Type == AbilityType.Spell;
+            f.StandardAction = ability.ActionType == UnitCommand.CommandType.Standard && !ability.IsFullRoundAction;
             f.TouchRange = ability.Range == AbilityRange.Touch;
             f.TargetsSelf = ability.CanTargetSelf;
             f.TargetsFriends = ability.CanTargetFriends;
@@ -290,8 +318,10 @@ namespace KingmakerFlight.Native
                 ContextDurationValue d = apply.DurationValue;
                 f.DurationScalesWithCasterLevel = d != null && d.BonusValue != null && d.BonusValue.ValueType == ContextValueType.Rank
                     && (d.DiceType == DiceType.Zero || d.DiceCountValue == null || (d.DiceCountValue.IsValueSimple && d.DiceCountValue.Value == 0));
+                f.DurationRankIsCasterLevel = d?.BonusValue != null && RankIsCasterLevel(parts, d.BonusValue.ValueRank);
             }
 
+            f.RankConfigs = RankConfigs(parts);
             f.BuffFlies = (buff.ComponentsArray ?? new BlueprintComponent[0]).Any(c => c != null && c.GetType().FullName == "CallOfTheWild.AddFlying" && c.GetType().Assembly.GetName().Name == "CallOfTheWild");
             return f;
         }

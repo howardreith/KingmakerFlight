@@ -137,6 +137,10 @@ namespace KingmakerFlight.Core
         public bool BuffIdentity;
 
         public bool IsSpell;
+
+        /// <summary>Cast as one standard action (not swift, move, free or full-round).</summary>
+        public bool StandardAction;
+
         public bool TouchRange;
         public bool TargetsSelf;
         public bool TargetsFriends;
@@ -166,11 +170,20 @@ namespace KingmakerFlight.Core
         /// <summary>The duration's rate ("Minutes" for Fly).</summary>
         public string DurationRate;
 
-        /// <summary>The duration's value is the cast's rank (caster level), with no fixed dice: it scales with the caster.</summary>
+        /// <summary>The duration's value is the cast's rank, with no fixed dice.</summary>
         public bool DurationScalesWithCasterLevel;
+
+        /// <summary>
+        /// That rank is the caster level as is: no rank config for it on the ability (the cast's ranks start at its caster
+        /// level), or one whose base value is the caster level with no progression, minimum or maximum.
+        /// </summary>
+        public bool DurationRankIsCasterLevel;
 
         /// <summary>The buff carries Call of the Wild's own AddFlying (from that mod's assembly).</summary>
         public bool BuffFlies;
+
+        /// <summary>The ability's rank configs as read (diagnostics: "type:base:progression:min:max").</summary>
+        public string[] RankConfigs;
     }
 
     /// <summary>Whether an existing Fly behaves as PF1 Fly where Flight depends on it (Sprint 13 R1-F4: fail closed).</summary>
@@ -182,13 +195,15 @@ namespace KingmakerFlight.Core
             if (!f.AbilityIdentity) return "the ability is not the expected one";
             if (!f.BuffIdentity) return "the buff is not the expected one";
             if (!f.IsSpell) return "the ability is not a spell";
+            if (!f.StandardAction) return "the spell is not cast as one standard action";
             if (!f.TouchRange || !f.TargetsFriends || !f.TargetsSelf || f.TargetsEnemies || f.TargetsPoint) return "the ability is not a harmless touch on self or an ally";
             if (!f.Transmutation) return "not a transmutation";
             if (f.ListComponentLevel != level) return "not a level " + level + " Sorcerer/Wizard spell";
             if (!f.Listed) return "not on the Sorcerer/Wizard list at level " + level;
             if (f.RunActions != 1 || f.Actions != 1 || !f.AppliesTheBuff) return "its effect is not one application of its buff";
             if (f.ToCaster) return "its buff goes to the caster, not the target";
-            if (f.Permanent || f.FixedSeconds || f.DurationRate != "Minutes" || !f.DurationScalesWithCasterLevel) return "its duration is not minutes per caster level";
+            if (f.Permanent || f.FixedSeconds || f.DurationRate != "Minutes" || !f.DurationScalesWithCasterLevel || !f.DurationRankIsCasterLevel)
+                return "its duration is not minutes per caster level";
             if (!f.FromSpell || f.NotDispelable) return "its buff is not a dispellable spell effect";
             if (!f.BuffFlies) return "its buff carries no AddFlying of Call of the Wild's";
             return null;

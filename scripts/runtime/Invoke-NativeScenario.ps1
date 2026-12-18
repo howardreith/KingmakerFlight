@@ -79,7 +79,8 @@ try {
 
         $trial = $Scenario -cin $script:SaveTrials
         $removed = $Scenario -cin $script:FlightAbsentTrials
-        if ($trial -and $summary.fixture_sha256 -ne $script:SeedHash) { throw 'The Sprint 12 fixture changed.' }
+        # The fast-start fixture's bytes are pinned for every trial and every Sprint 13 scenario (a file under the approved name is not enough).
+        if (($trial -or $Scenario -clike 's13-*') -and $summary.fixture_sha256 -ne $script:SeedHash) { throw 'The fast-start fixture changed.' }
         if ($WriterRunId) { $transfer = Get-VerifiedTransfer $lab $Scenario $WriterRunId $build $WithMods }
         $before = Get-OwnerStateInventory $lab
         Write-JsonFile (Join-Path $evidence 'owner-inventory-before.json') $before
@@ -109,7 +110,7 @@ try {
         $summary.third_party_mods = @(foreach ($name in $WithMods) { Copy-ThirdPartyMod $lab $name })
         $saveName = if ($makingFixture) { $null } else { 'Manual_1_FLIGHT_FIXTURE.zks' }
         if ($trial) { Assert-SaveRoster @($summary.third_party_mods) $WithMods }
-        elseif ($Scenario -like 's13-*') { Assert-SpellRun $Scenario $Fixture @($summary.third_party_mods) $WithMods }
+        elseif ($Scenario -like 's13-*') { Assert-SpellRun $Scenario $Fixture @($summary.third_party_mods) $WithMods $summary.fixture_sha256 }
         if ($WriterRunId) {
             $saveName = 'Manual_1_FLIGHT_TRANSFER.zks'
             $summary.fixture_staged_sha256 = Copy-FixtureVerified $fixturePath (Join-Path $profile 'seed.zks') $summary.fixture_sha256

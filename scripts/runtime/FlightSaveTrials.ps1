@@ -43,8 +43,9 @@ function Assert-SaveRoster($Mods, [string[]] $Requested) {
 }
 
 # Sprint 13 qualifies only the verified fast-start fixture and the pinned Call of the Wild build (or no third-party mod).
-function Assert-SpellRun([string] $Scenario, [string] $Fixture, $Mods, [string[]] $Requested) {
+function Assert-SpellRun([string] $Scenario, [string] $Fixture, $Mods, [string[]] $Requested, [string] $FixtureSha256) {
     if ($Fixture -cne 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks') { throw 'Sprint 13 scenarios need the verified fast-start fixture.' }
+    if ($FixtureSha256 -cne $script:SeedHash) { throw 'Sprint 13 scenarios need the verified fast-start fixture''s own bytes.' }
     Assert-SaveRoster $Mods $Requested
 }
 

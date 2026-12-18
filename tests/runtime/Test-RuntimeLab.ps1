@@ -2034,48 +2034,145 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         function Check([string] $Name, $Data) { [pscustomobject]@{ name = $Name; passed = $true; data = $Data } }
         function Stack([bool] $Cotw) { [pscustomobject]@{ requestedMods = $(if ($Cotw) { @('CallOfTheWild') } else { @() }) } }
         function Effect([string] $Owner, [string] $Caster, [string] $Level, [string] $Seconds) { "$Owner|FlyBuff|$Caster|$Level|$Seconds|True|False|True|True|1" }
-        function New-Cast([bool] $Cotw, [string] $Caster = 'wizard', [string] $Recipient = 'main') {
+        function Fails([string] $Scenario, $Result, [string] $What) { Assert-That (@(Get-SpellProblems $Scenario $Result).Count -gt 0) "$What passed" }
+        function Passes([string] $Scenario, $Result, [string] $What) { $p = @(Get-SpellProblems $Scenario $Result); Assert-That ($p.Count -eq 0) "$What failed: $($p -join '; ')" }
+        function Copy-Result($Result) { $Result | ConvertTo-Json -Depth 30 | ConvertFrom-Json }
+
+        # 1. The cast: a complete record on each stack, then each contradiction or omission alone.
+        function New-Cast([bool] $Cotw) {
             $owner = if ($Cotw) { 'CallOfTheWild' } else { 'Flight' }
             [pscustomobject]@{ modStack = Stack $Cotw; checks = @(
-                (Check 'fly cast: the Wizard''s cast spends one prepared slot and applies Fly for 5 minutes at caster level 5' ([pscustomobject]@{ effects = @(Effect $owner 'wizard' '5' '299.1'); caster = $Caster; recipient = $Recipient })),
-                (Check 'fly cast: the Sorcerer''s self cast spends one 3rd-level use and applies Fly for 6 minutes at caster level 6' ([pscustomobject]@{ effects = @(Effect $owner 'sorc' '6' '359.0'); caster = 'sorc'; recipient = 'sorc' })),
+                (Check 'fly cast: the Wizard prepares Fly in a 3rd-level slot' ([pscustomobject]@{ availableBeforeRest = 0; availableAfterRest = 1 })),
+                (Check 'fly cast: a cancelled cast spends nothing and applies nothing' ([pscustomobject]@{ actedBeforeCancel = $false; available = 1; effects = @() })),
+                (Check 'fly cast: the Wizard''s cast spends one prepared slot and applies Fly for 5 minutes at caster level 5' ([pscustomobject]@{ effects = @(Effect $owner 'wizard' '5' '299.1'); caster = 'wizard'; recipient = 'main'; mainCharacter = 'main'; availableBefore = 1; availableAfter = 0 })),
+                (Check 'fly cast: the Sorcerer''s self cast spends one 3rd-level use and applies Fly for 6 minutes at caster level 6' ([pscustomobject]@{ effects = @(Effect $owner 'sorc' '6' '359.0'); caster = 'sorc'; recipient = 'sorc'; usesBefore = 3; usesAfter = 2 })),
                 (Check 'fly cast: a real Dispel Magic removes the exact Fly instance' ([pscustomobject]@{ rules = @([pscustomobject]@{ success = $true; exact = $true }) }))) }
         }
-        foreach ($cotw in @($false, $true)) { Assert-That (@(Get-SpellProblems 's13-spell-cast' (New-Cast $cotw)).Count -eq 0) "a valid cast record failed (Call of the Wild: $cotw): $(Get-SpellProblems 's13-spell-cast' (New-Cast $cotw))" }
-        Assert-That (@(Get-SpellProblems 's13-spell-cast' (New-Cast $false 'someone-else')).Count -gt 0) 'a wrong caster passed'
-        Assert-That (@(Get-SpellProblems 's13-spell-cast' (New-Cast $false 'wizard' 'wizard')).Count -gt 0) 'the caster as recipient passed'
-        $other = New-Cast $true; $other.modStack = [pscustomobject]@{ requestedMods = @('OtherMod') }
-        Assert-That (@(Get-SpellProblems 's13-spell-cast' $other).Count -gt 0) 'an unsupported stack passed'
-        $wrongOwner = New-Cast $true; $wrongOwner.modStack = Stack $false
-        Assert-That (@(Get-SpellProblems 's13-spell-cast' $wrongOwner).Count -gt 0) 'Call of the Wild''s effect on the Flight-alone stack passed'
-        $empty = New-Cast $false; $empty.checks[0].data = [pscustomobject]@{}
-        Assert-That (@(Get-SpellProblems 's13-spell-cast' $empty).Count -gt 0) 'a passing label with an empty measurement passed'
+        foreach ($cotw in @($false, $true)) { Passes 's13-spell-cast' (New-Cast $cotw) "a valid cast record (Call of the Wild: $cotw)" }
+        $c = New-Cast $false; $c.checks[2].data.caster = 'someone-else'; Fails 's13-spell-cast' $c 'a wrong caster'
+        $c = New-Cast $false; $c.checks[2].data.recipient = 'wizard'; Fails 's13-spell-cast' $c 'the caster as recipient'
+        $c = New-Cast $false; $c.checks[2].data.recipient = 'bystander'; Fails 's13-spell-cast' $c 'a different non-caster recipient'
+        $c = New-Cast $false; $c.checks[2].data.PSObject.Properties.Remove('mainCharacter'); Fails 's13-spell-cast' $c 'a cast without the main character recorded'
+        $c = New-Cast $false; $c.checks[2].data.availableAfter = 1; Fails 's13-spell-cast' $c 'a Wizard cast that spent nothing'
+        $c = New-Cast $false; $c.checks[3].data.usesAfter = 3; Fails 's13-spell-cast' $c 'a Sorcerer cast that spent nothing'
+        $c = New-Cast $false; $c.checks[3].data.PSObject.Properties.Remove('usesBefore'); Fails 's13-spell-cast' $c 'a Sorcerer cast without its uses before'
+        $c = New-Cast $false; $c.checks[1].data.effects = @('x'); Fails 's13-spell-cast' $c 'a cancelled cast that applied an effect'
+        $c = New-Cast $false; $c.checks[1].data.PSObject.Properties.Remove('effects'); Fails 's13-spell-cast' $c 'a cancelled cast with no effect measurement'
+        $c = New-Cast $false; $c.checks[0].data = [pscustomobject]@{}; Fails 's13-spell-cast' $c 'a preparation with an empty measurement'
+        $c = New-Cast $true; $c.modStack = [pscustomobject]@{ requestedMods = @('OtherMod') }; Fails 's13-spell-cast' $c 'an unsupported stack'
+        $c = New-Cast $true; $c.modStack = Stack $false; Fails 's13-spell-cast' $c 'Call of the Wild''s effect on the Flight-alone stack'
 
-        function New-Trial([bool] $Cotw, [string] $Outcome, $Walk, $Difference, $Problem, $After) {
-            $trial = [pscustomobject]@{ outcome = $Outcome; walk = [pscustomobject]@{ ok = $Walk }; difference = $Difference; refusalProblem = $Problem; inputAfterSha256 = $After; unresolvedGuids = @() }
-            [pscustomobject]@{ modStack = Stack $Cotw; checks = @(); trial = $trial }
+        # The same checks through the normal verdict path: a complete passing run, then one with its measurement removed.
+        $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+            savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+        $full = New-Cast $false
+        $named = @($full.checks | ForEach-Object { $_.name })
+        $full.checks = @($full.checks) + @($script:RequiredChecks['s13-spell-cast'].Keys | Where-Object { $k = $_; -not @($named | Where-Object { $_.StartsWith($k) }) } | ForEach-Object { Check $_ $null })
+        $full | Add-Member -NotePropertyName status -NotePropertyValue 'passed'
+        $full | Add-Member -NotePropertyName isolation -NotePropertyValue $isolation
+        $full | Add-Member -NotePropertyName teardown -NotePropertyValue ([pscustomobject]@{ grounded = $true })
+        $verdict = Get-RunVerdict 's13-spell-cast' $full ([pscustomobject]@{ contention = $null; exit_code = 0; terminated = $false }) ([pscustomobject]@{ clean = $true })
+        Assert-That ($verdict.passed) "the complete cast run failed the verdict: $($verdict.problems -join '; ')"
+        $stripped = Copy-Result $full; $stripped.checks[2].data = [pscustomobject]@{}
+        $verdict = Get-RunVerdict 's13-spell-cast' $stripped ([pscustomobject]@{ contention = $null; exit_code = 0; terminated = $false }) ([pscustomobject]@{ clean = $true })
+        Assert-That (-not $verdict.passed -and @($verdict.problems | Where-Object { $_ -like 'cast:*' }).Count -gt 0) 'a passing label with its measurement removed passed the verdict'
+
+        # 2. The inventory: the graph, the Wings identities and the existing spell's facts.
+        function New-Inventory([bool] $Cotw) {
+            $granting = @(if ($Cotw) { [pscustomobject]@{ ability = 'FlyAbility'; abilityGuid = 'e70ed627e4ea48ceb44bb9c314d99994'; buffGuid = 'bc91b41bb7ff4e7b886dc96c171dd5fb'; lists = @('WizardSpellList@3') } })
+            [pscustomobject]@{ modStack = Stack $Cotw; checks = @(
+                (Check 'fly inventory: registration not requested, Flight''s own Fly off and its GUIDs unheld' ([pscustomobject]@{ registration = 'Off' })),
+                (Check 'fly inventory: the Wings identity set complete and the detector controlled' ([pscustomobject]@{ declared = 14; resolved = 14; recognizedWithSet = 14; ordinaryBuffRejected = $true })),
+                (Check 'fly inventory: the whole library read' ([pscustomobject]@{ blueprints = 81301; unreadable = @() })),
+                (Check 'fly inventory: the spells that grant flight by their effect, and where they are listed' ([pscustomobject]@{ granting = $granting; errors = @(); listedCount = $(if ($Cotw) { 1 } else { 0 }); onSorcererWizard3 = $(if ($Cotw) { @('FlyAbility') } else { @() }) })),
+                (Check 'fly inventory: the product''s verdict on an existing Fly' ([pscustomobject]@{ existing = $(if ($Cotw) { 'Verified' } else { 'Absent' }); facts = $(if ($Cotw) { 'action Standard; standard True; duration rank is the caster level True; rank configs []' } else { $null }) })),
+                (Check 'fly inventory: Flight''s spell hooks' ([pscustomobject]@{ before = ''; after = ''; textPresent = $false }))) }
         }
-        Assert-That (@(Get-SpellProblems 's13-learn-absent' (New-Trial $false 'refused' $null $null $null ('a' * 64))).Count -eq 0) 'the clean Flight-alone refusal failed'
-        Assert-That (@(Get-SpellProblems 's13-learn-absent' (New-Trial $false 'refused' $null $null $null $null)).Count -gt 0) 'a refusal without its archive proof passed'
-        Assert-That (@(Get-SpellProblems 's13-learn-absent' (New-Trial $false 'refused' $null $null 'the input archive changed' ('a' * 64))).Count -gt 0) 'an unclean refusal passed'
-        Assert-That (@(Get-SpellProblems 's13-learn-absent' (New-Trial $false 'loaded' $true $null $null $null)).Count -gt 0) 'a Flight-alone absent load passed as loaded'
-        Assert-That (@(Get-SpellProblems 's13-learn-absent' (New-Trial $true 'loaded' $true $null $null $null)).Count -eq 0) 'the Call of the Wild absent load failed'
-        Assert-That (@(Get-SpellProblems 's13-learn-absent' (New-Trial $true 'loaded' $false $null $null $null)).Count -gt 0) 'an absent load without its walk passed'
-        Assert-That (@(Get-SpellProblems 's13-learn-read' (New-Trial $true 'loaded' $true 'Wizard: spellbooks differ' $null $null)).Count -gt 0) 'a changed party passed'
-        Assert-That (@(Get-SpellProblems 's13-learn-return' (New-Trial $true 'refused' $true $null $null $null)).Count -gt 0) 'a refused return passed'
+        foreach ($cotw in @($false, $true)) { Passes 's13-spell-inventory' (New-Inventory $cotw) "a valid inventory (Call of the Wild: $cotw)" }
+        $i = New-Inventory $true; $i.checks[3].data.PSObject.Properties.Remove('granting'); Fails 's13-spell-inventory' $i 'an inventory without its graph'
+        $i = New-Inventory $true; $i.checks[3].data.granting = @(); Fails 's13-spell-inventory' $i 'an inventory whose graph lacks the existing Fly'
+        $i = New-Inventory $true; $i.checks[1].data.resolved = 0; Fails 's13-spell-inventory' $i 'an empty Wings identity set'
+        $i = New-Inventory $true; $i.checks[1].data.declared = 13; Fails 's13-spell-inventory' $i 'an incomplete Wings identity set'
+        $i = New-Inventory $true; $i.checks[4].data.facts = 'action Swift; standard False; duration rank is the caster level True'; Fails 's13-spell-inventory' $i 'a swift existing Fly'
+        $i = New-Inventory $true; $i.checks[4].data.facts = 'action Standard; standard True; duration rank is the caster level False'; Fails 's13-spell-inventory' $i 'an existing Fly of minutes per another rank'
+        $i = New-Inventory $false; $i.checks[2].data.unreadable = @('x|NullReferenceException'); Fails 's13-spell-inventory' $i 'an inventory with an unreadable blueprint'
+        $i = New-Inventory $false; $i.checks[2].data.PSObject.Properties.Remove('unreadable'); Fails 's13-spell-inventory' $i 'an inventory without its unreadable list'
 
+        # 3. The missing-mod chain: the writer's baseline, the affirmative comparison and the refusal's diagnostics.
+        function Member([string] $Unit, [string[]] $Bar, [string[]] $Effects, [string[]] $Level3Known = @(), [string[]] $Level3Prepared = @()) {
+            [pscustomobject]@{ unit = $Unit; name = $Unit; bar = $Bar; flyEffects = $Effects; state = [pscustomobject]@{ level = 5 }
+                books = @([pscustomobject]@{ book = 'b'; known = @(@(), @(), @(), $Level3Known, @(), @(), @(), @(), @(), @()); prepared = @(@(), @(), $Level3Prepared, @(), @(), @(), @(), @(), @()) }) }
+        }
+        function New-State([bool] $Cotw) {
+            $g = $script:SpellGuids[$Cotw]
+            [pscustomobject]@{ party = @(
+                (Member 'main' @('0|MechanicActionBarSlotAbility|a1|bound|usable') @("$($g.buff)|wiz|5|290.0|active|unsuppressed")),
+                (Member 'other' @() @()),
+                (Member 'wiz' @("0|MechanicActionBarSlotMemorizedSpell|$($g.ability)|bound|usable") @() @($g.ability) @($g.ability, "$($g.ability)|used")),
+                (Member 'sorc' @("0|MechanicActionBarSlotSpontaneusSpell|$($g.ability)|bound|usable") @("$($g.buff)|sorc|6|350.0|active|unsuppressed") @($g.ability))) }
+        }
+        function New-Writer([bool] $Cotw) {
+            [pscustomobject]@{ modStack = Stack $Cotw; checks = @(); trial = [pscustomobject]@{ outcome = 'loaded'; unresolvedGuids = @(); loadProblem = $null; archiveReferences = [pscustomobject]@{}
+                archive = [pscustomobject]@{ sha256 = ('a' * 64) }; state = (New-State $Cotw) } }
+        }
+        foreach ($cotw in @($false, $true)) { Passes 's13-learn-write' (New-Writer $cotw) "a valid writer (Call of the Wild: $cotw)" }
+        $w = New-Writer $false; $w.trial.state.party = @($w.trial.state.party[0..2]); Fails 's13-learn-write' $w 'a writer without the Sorcerer'
+        $w = New-Writer $false; $w.trial.state.PSObject.Properties.Remove('party'); Fails 's13-learn-write' $w 'a writer without its party state'
+        $w = New-Writer $false; $w.trial.state.party[0].flyEffects = @(($w.trial.state.party[0].flyEffects[0]) -replace 'unsuppressed', 'suppressed'); Fails 's13-learn-write' $w 'a writer with a suppressed effect'
+        $w = New-Writer $false; $w.trial.state.party[0].flyEffects = @(($w.trial.state.party[0].flyEffects[0]) -replace '\|wiz\|', '|other|'); Fails 's13-learn-write' $w 'a writer whose effect is from a non-caster'
+        $w = New-Writer $false; $w.trial.state.party[2].books[0].prepared[2] = @($script:SpellGuids[$false].ability, $script:SpellGuids[$false].ability); Fails 's13-learn-write' $w 'a writer whose slots contradict the cast'
+        $w = New-Writer $false; $w.trial.state.party[2].bar = @("0|MechanicActionBarSlotMemorizedSpell|$($script:SpellGuids[$false].ability)|misbound|usable"); Fails 's13-learn-write' $w 'a writer with a misbound shortcut'
+        $w = New-Writer $true; Fails 's13-learn-write' (New-Writer $false | ForEach-Object { $_.modStack = Stack $true; $_ }) 'a Flight-alone record on the Call of the Wild stack'
+
+        function New-Reader([bool] $Cotw) {
+            [pscustomobject]@{ modStack = Stack $Cotw; checks = @(); trial = [pscustomobject]@{ outcome = 'loaded'; walk = [pscustomobject]@{ ok = $true }; difference = $null; unresolvedGuids = @(); loadProblem = $null
+                archiveReferences = [pscustomobject]@{}; state = (New-State $Cotw) } }
+        }
+        Passes 's13-learn-read' (New-Reader $false) 'a valid Flight-alone reader'
+        Passes 's13-learn-absent' (New-Reader $true) 'the Call of the Wild absent load'
+        $r = New-Reader $true; $r.trial.PSObject.Properties.Remove('difference'); Fails 's13-learn-read' $r 'a reader without its comparison'
+        $r = New-Reader $true; $r.trial.difference = 'wiz: action bar differs'; Fails 's13-learn-read' $r 'a changed party'
+        $r = New-Reader $true; $r.trial.loadProblem = 'Warning|Failed to find blueprint'; Fails 's13-learn-read' $r 'a reader with a load warning'
+        $r = New-Reader $true; $r.trial.PSObject.Properties.Remove('loadProblem'); Fails 's13-learn-read' $r 'a reader without its load diagnostics'
+        $r = New-Reader $true; $r.trial.PSObject.Properties.Remove('unresolvedGuids'); Fails 's13-learn-read' $r 'a reader without its GUID scan'
+        $r = New-Reader $true; $r.trial.state.party = @(); Fails 's13-learn-read' $r 'a reader without its party state'
+        $r = New-Reader $true; $r.trial.walk.ok = $false; Fails 's13-learn-absent' $r 'an absent load without its walk'
+        Fails 's13-learn-absent' (New-Reader $false) 'a Flight-alone absent load passed as loaded'
+        $r = New-Reader $true; $r.trial.outcome = 'refused'; Fails 's13-learn-return' $r 'a refused return'
+
+        function New-Refusal {
+            $g = $script:SpellGuids[$false]
+            [pscustomobject]@{ modStack = Stack $false; checks = @(); trial = [pscustomobject]@{ outcome = 'refused'; refusalProblem = $null; inputSha256 = ('a' * 64); inputAfterSha256 = ('b' * 64)
+                loadGameException = $true; loadProblem = 'Exception|LoadGameException'; unresolvedGuids = @($g.buff, $g.ability); requests = 0; prepared = 0; denied = 0
+                archiveReferences = [pscustomobject]@{ 'party.json' = @(6, 4, 0, 0) } } }
+        }
+        Passes 's13-learn-absent' (New-Refusal) 'the clean Flight-alone refusal'
+        $f = New-Refusal; $f.trial.PSObject.Properties.Remove('refusalProblem'); Fails 's13-learn-absent' $f 'a refusal without its comparison'
+        $f = New-Refusal; $f.trial.refusalProblem = 'the input archive changed'; Fails 's13-learn-absent' $f 'an unclean refusal'
+        $f = New-Refusal; $f.trial.PSObject.Properties.Remove('inputAfterSha256'); Fails 's13-learn-absent' $f 'a refusal without its archive proof'
+        $f = New-Refusal; $f.trial.loadProblem = $null; Fails 's13-learn-absent' $f 'a refusal without its diagnostics'
+        $f = New-Refusal; $f.trial.loadGameException = $false; Fails 's13-learn-absent' $f 'a refusal without the game''s load failure'
+        $f = New-Refusal; $f.trial.unresolvedGuids = @($script:SpellGuids[$false].ability); Fails 's13-learn-absent' $f 'a refusal with one of Flight''s GUIDs resolved'
+        $f = New-Refusal; $f.trial.unresolvedGuids = @($script:SpellGuids[$false].ability, $script:SpellGuids[$false].buff, ('c' * 32)); Fails 's13-learn-absent' $f 'a refusal with another missing blueprint'
+        $f = New-Refusal; $f.trial.archiveReferences = [pscustomobject]@{}; Fails 's13-learn-absent' $f 'a refusal whose archive holds no Flight reference'
+        $f = New-Refusal; $f.trial.prepared = 1; Fails 's13-learn-absent' $f 'a refusal with a save prepared'
+
+        # 4. The survey's graph and list.
         $survey = [pscustomobject]@{ modStack = Stack $false; checks = @(
             (Check 'fly survey: registration' ([pscustomobject]@{ registration = 'Listed'; callOfTheWildVerified = $false })),
+            (Check 'fly survey: graph' ([pscustomobject]@{ matches = $true })),
             (Check 'fly survey: lists' ([pscustomobject]@{ lists = @('WizardSpellList@3') })),
             (Check 'fly survey: Flight''s spell hooks and text, and none of its spell hooks after the unload' ([pscustomobject]@{ before = 'localization'; after = '' }))) }
-        Assert-That (@(Get-SpellProblems 's13-spell-survey' $survey).Count -eq 0) "a valid survey failed: $(Get-SpellProblems 's13-spell-survey' $survey)"
-        $survey.checks[1].data.lists = @('WizardSpellList@3', 'ThassilonianAbjurationSpellList@3')
-        Assert-That (@(Get-SpellProblems 's13-spell-survey' $survey).Count -gt 0) 'a second list passed'
+        Passes 's13-spell-survey' $survey 'a valid survey'
+        $s = Copy-Result $survey; $s.checks[2].data.lists = @('WizardSpellList@3', 'ThassilonianAbjurationSpellList@3'); Fails 's13-spell-survey' $s 'a second list'
+        $s = Copy-Result $survey; $s.checks[1].data = [pscustomobject]@{}; Fails 's13-spell-survey' $s 'a survey without its graph'
 
+        # 5. The fixture: its approved name and its own bytes, for every Sprint 13 scenario.
         $fixture = 'FLIGHT_FIXTURE_NO_MODS_FASTSTART_DESKTOP.master.zks'
-        Assert-SpellRun 's13-spell-cast' $fixture @() @()
-        Assert-Throws { Assert-SpellRun 's13-spell-cast' 'FLIGHT_FIXTURE_NO_MODS_SEED.master.zks' @() @() } 'fast-start' 'another fixture'
-        Assert-Throws { Assert-SpellRun 's13-spell-cast' $fixture @([pscustomobject]@{ id = 'CallOfTheWild'; version = '1.14.4c-2.0'; assembly_sha256 = '0'; settings_sha256 = '0' }) @('CallOfTheWild') } 'Call of the Wild' 'another Call of the Wild build'
+        Assert-SpellRun 's13-spell-cast' $fixture @() @() $script:SeedHash
+        Assert-Throws { Assert-SpellRun 's13-spell-cast' 'FLIGHT_FIXTURE_NO_MODS_SEED.master.zks' @() @() $script:SeedHash } 'fast-start' 'another fixture'
+        Assert-Throws { Assert-SpellRun 's13-spell-inventory' $fixture @() @() ('0' * 64) } 'own bytes' 'other bytes under the approved name'
+        Assert-Throws { Assert-SpellRun 's13-spell-cast' $fixture @([pscustomobject]@{ id = 'CallOfTheWild'; version = '1.14.4c-2.0'; assembly_sha256 = '0'; settings_sha256 = '0' }) @('CallOfTheWild') $script:SeedHash } 'Call of the Wild' 'another Call of the Wild build'
     }
 
     Test-Case 'a fixture is chosen by file name only, and the native gate runs the verdict''s scenarios except the fixture tool' {

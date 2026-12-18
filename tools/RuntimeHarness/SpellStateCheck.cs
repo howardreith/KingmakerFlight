@@ -44,10 +44,29 @@ namespace KingmakerFlight.RuntimeHarness
                 for (int i = 0; i < e0.Length; i++)
                 {
                     string[] p = e0[i].Split('|'), q = e1[i].Split('|');
-                    if (p.Length != 4 || q.Length != 4) return who + ": malformed Fly effect";
+                    if (p.Length != 6 || q.Length != 6) return who + ": malformed Fly effect";
                     double left0 = double.Parse(p[3], System.Globalization.CultureInfo.InvariantCulture), left1 = double.Parse(q[3], System.Globalization.CultureInfo.InvariantCulture);
-                    if (p[0] != q[0] || p[1] != q[1] || p[2] != q[2] || left1 > left0 + 0.5 || left1 < left0 - 30) return who + ": Fly effect differs: " + e1[i] + " vs " + e0[i];
+                    if (p[0] != q[0] || p[1] != q[1] || p[2] != q[2] || p[4] != q[4] || p[5] != q[5] || left1 > left0 + 0.5 || left1 < left0 - 30)
+                        return who + ": Fly effect differs: " + e1[i] + " vs " + e0[i];
                 }
+            }
+
+            return null;
+        }
+
+        // What in a logged line bears on a load: a blueprint or GUID resolution, (de)serialization, or the game's load failure.
+        private static readonly string[] LoadKeywords = { "blueprint", "serializ", "LoadGameException", "PostLoad", "guid", "not found", "failed to load", "missing" };
+
+        /// <summary>
+        /// Null when no logged warning, error, assert or exception ("Type|message | stack") bears on the load; otherwise the
+        /// first that does. A warning about a missing reference counts as much as an error.
+        /// </summary>
+        internal static string LoadProblem(IEnumerable<string> lines)
+        {
+            foreach (string line in lines ?? new string[0])
+            {
+                if (string.IsNullOrEmpty(line)) continue;
+                if (LoadKeywords.Any(k => line.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)) return line.Length > 200 ? line.Substring(0, 200) : line;
             }
 
             return null;

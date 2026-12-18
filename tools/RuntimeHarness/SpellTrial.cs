@@ -44,13 +44,19 @@ namespace KingmakerFlight.RuntimeHarness
     {
         private bool SpellRemoval => request.Scenario == "s13-learn-absent" || request.Scenario == "s13-learn-absent-write";
         private readonly List<string> loadErrors = new List<string>();
+        private readonly int[] loadLogCounts = new int[3];
 
+        // Every warning, error, assert and exception logged from before the archive is opened until the load ends, as
+        // "Type|message | stack" (the first 200, each at most 600 characters); SpellStateCheck.LoadProblem decides which bear on it.
         private void LoadLog(string message, string stack, LogType type)
         {
-            if (type != LogType.Exception && type != LogType.Error) return;
-            string text = (message ?? "") + " | " + (stack ?? "");
-            if (!new[] { "blueprint", "Serializ", "LoadGameException", "PostLoad" }.Any(k => text.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)) return;
-            lock (loadErrors) if (loadErrors.Count < 40) loadErrors.Add(text.Length > 600 ? text.Substring(0, 600) : text);
+            if (type == LogType.Log) return;
+            lock (loadErrors)
+            {
+                loadLogCounts[type == LogType.Warning ? 0 : type == LogType.Exception ? 2 : 1]++;
+                string text = type + "|" + (message ?? "") + " | " + (stack ?? "");
+                if (loadErrors.Count < 200) loadErrors.Add(text.Length > 600 ? text.Substring(0, 600) : text);
+            }
         }
 
         private IEnumerator SpellTrial()
@@ -109,9 +115,9 @@ namespace KingmakerFlight.RuntimeHarness
             }
 
             trial["unresolvedGuids"] = new JArray(unresolved.OrderBy(g => g, StringComparer.Ordinal));
-            SaveInfo save = Game.Instance.SaveManager.LoadZipSave(path);
-            if (save == null) throw new InvalidDataException();
             Application.logMessageReceivedThreaded += LoadLog;
+            SaveInfo save = Game.Instance.SaveManager.LoadZipSave(path);
+            if (save == null) { Application.logMessageReceivedThreaded -= LoadLog; throw new InvalidDataException(); }
             bool loaded = false;
             float started = Time.realtimeSinceStartup;
             try
@@ -145,6 +151,9 @@ namespace KingmakerFlight.RuntimeHarness
             trial["outcome"] = loaded ? "loaded" : errorsSeen.Length > 0 ? "refused" : "timeout";
             trial["loadSeconds"] = Time.realtimeSinceStartup - started;
             trial["loadErrors"] = new JArray(errorsSeen);
+            lock (loadErrors) trial["loadLogCounts"] = new JObject { ["warnings"] = loadLogCounts[0], ["errors"] = loadLogCounts[1], ["exceptions"] = loadLogCounts[2] };
+            string loadProblem = SpellStateCheck.LoadProblem(errorsSeen);
+            trial["loadProblem"] = loadProblem;
             trial["loadGameException"] = errorsSeen.Any(e => e.Contains("LoadGameException"));
             // Flight's own references the archive holds that this process cannot resolve.
             bool flightReferences = references.Properties().Any(m => (int)m.Value[0] + (int)m.Value[1] > 0);
@@ -154,7 +163,7 @@ namespace KingmakerFlight.RuntimeHarness
             {
                 evidence.Shot("load-refused");
                 // Only the absent runs may end without a loaded game, and only by a recorded refusal.
-                RequireSave("load outcome", request.Scenario == "s13-learn-absent" && errorsSeen.Length > 0, new JObject { ["outcome"] = trial["outcome"], ["errors"] = trial["loadErrors"] });
+                RequireSave("load outcome", request.Scenario == "s13-learn-absent" && loadProblem != null, new JObject { ["outcome"] = trial["outcome"], ["errors"] = trial["loadErrors"] });
                 // The input after the attempt: byte-identical, or changed by the load counter alone.
                 byte[] afterBytes = File.ReadAllBytes(path);
                 string afterHash = Evidence.Sha256(path);
@@ -192,7 +201,7 @@ namespace KingmakerFlight.RuntimeHarness
                 trial["fixture"] = SpellState();
                 yield return LearnForSave();
                 trial["state"] = SpellState();
-                RequireSave("learned state recorded", true, trial["state"]);
+                RequireSave("learned state recorded", ((JArray)trial["state"]["party"]).Count >= 4, trial["state"]);
                 yield return SaveSpellOnce();
             }
             else
@@ -206,9 +215,9 @@ namespace KingmakerFlight.RuntimeHarness
                 string difference = SpellStateCheck.Difference(Members(saved), Members((JObject)trial["state"]));
                 trial["difference"] = difference;
                 if (SpellRemoval)
-                    RequireSave("absent load outcome as expected for this stack", WithCallOfTheWild && difference == null && unresolved.Count == 0 && errorsSeen.Length == 0,
+                    RequireSave("absent load outcome as expected for this stack", WithCallOfTheWild && difference == null && unresolved.Count == 0 && loadProblem == null,
                         new JObject { ["outcome"] = "loaded", ["difference"] = difference, ["unresolved"] = trial["unresolvedGuids"], ["warnings"] = trial["loadErrors"] });
-                else RequireSave("spells, slots, bars and effects as saved", difference == null && unresolved.Count == 0 && errorsSeen.Length == 0,
+                else RequireSave("spells, slots, bars and effects as saved", difference == null && unresolved.Count == 0 && loadProblem == null,
                     new JObject { ["difference"] = difference, ["unresolved"] = trial["unresolvedGuids"], ["warnings"] = trial["loadErrors"] });
                 yield return WalkAway();
                 RequireSave("walk away", (bool)trial["walk"]["ok"], trial["walk"]);
@@ -316,27 +325,41 @@ namespace KingmakerFlight.RuntimeHarness
                 {
                     MechanicActionBarSlot slot = slots[i];
                     if (slot == null || slot is MechanicActionBarSlotEmpty) continue;
-                    string spell = "-";
-                    bool usable;
+                    // Each entry: index, slot type, what it is bound to (the spell, ability, toggle or item blueprint), whether
+                    // that binding belongs to this character (the slot's unit, and the spellbook, caster or owner behind it),
+                    // and whether it is usable (a prepared slot still one of its spellbook's own; a spontaneous spell known).
+                    string identity;
+                    bool usable, bound = ReferenceEquals(slot.Unit, u);
                     if (slot is MechanicActionBarSlotMemorizedSpell memorized)
                     {
-                        spell = memorized.Spell?.Blueprint?.AssetGuid ?? "null";
-                        // Usable: its slot is one of its spellbook's own prepared slots (not a stale copy).
+                        identity = memorized.Spell?.Blueprint?.AssetGuid ?? "null";
+                        bound &= memorized.Spell?.Spellbook != null && ReferenceEquals(memorized.Spell.Spellbook.Owner, u.Descriptor);
                         usable = memorized.SpellSlot != null && memorized.Spell?.Spellbook != null
                             && memorized.Spell.Spellbook.GetMemorizedSpellSlots(memorized.SpellSlot.SpellLevel).Any(x => ReferenceEquals(x, memorized.SpellSlot));
                     }
                     else if (slot is MechanicActionBarSlotSpontaneusSpell spontaneous)
                     {
-                        spell = spontaneous.Spell?.Blueprint?.AssetGuid ?? "null";
+                        identity = spontaneous.Spell?.Blueprint?.AssetGuid ?? "null";
+                        bound &= spontaneous.Spell?.Spellbook != null && ReferenceEquals(spontaneous.Spell.Spellbook.Owner, u.Descriptor);
                         usable = spontaneous.Spell?.Spellbook != null && spontaneous.Spell.Spellbook.IsKnown(spontaneous.Spell.Blueprint);
                     }
-                    else usable = !slot.IsBad();
-                    bar.Add(i + "|" + slot.GetType().Name + "|" + spell + "|" + (usable ? "usable" : "unusable"));
+                    else
+                    {
+                        if (slot is MechanicActionBarSlotAbility ability) { identity = ability.Ability?.Blueprint?.AssetGuid ?? "null"; bound &= ReferenceEquals(ability.Ability?.Caster, u.Descriptor); }
+                        else if (slot is MechanicActionBarSlotActivableAbility toggle) { identity = toggle.ActivatableAbility?.Blueprint?.AssetGuid ?? "null"; bound &= ReferenceEquals(toggle.ActivatableAbility?.Owner, u.Descriptor); }
+                        else if (slot is MechanicActionBarSlotSpontaneusConvertedSpell converted) { identity = converted.Spell?.Blueprint?.AssetGuid ?? "null"; bound &= ReferenceEquals(converted.Spell?.Caster, u.Descriptor); }
+                        else if (slot is MechanicActionBarSlotItem item) identity = item.Item?.Blueprint?.AssetGuid ?? "null";
+                        else identity = "-";
+                        usable = !slot.IsBad();
+                    }
+
+                    bar.Add(i + "|" + slot.GetType().Name + "|" + identity + "|" + (bound ? "bound" : "misbound") + "|" + (usable ? "usable" : "unusable"));
                 }
 
                 var fly = u.Descriptor.Buffs.Enumerable.Where(bf => bf.Blueprint.AssetGuid == FlightFlyBuffGuid || bf.Blueprint.AssetGuid == CotwFlyBuffGuid)
                     .Select(bf => bf.Blueprint.AssetGuid + "|" + bf.Context?.MaybeCaster?.UniqueId + "|" + bf.Context?.Params?.CasterLevel + "|"
-                        + Math.Round(bf.TimeLeft.TotalSeconds, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                        + Math.Round(bf.TimeLeft.TotalSeconds, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + "|" + (bf.Active ? "active" : "inactive") + "|" + (bf.IsSuppressed ? "suppressed" : "unsuppressed")).ToArray();
                 var stats = new JObject();
                 foreach (Kingmaker.EntitySystem.Stats.StatType stat in new[] { Kingmaker.EntitySystem.Stats.StatType.Strength, Kingmaker.EntitySystem.Stats.StatType.Dexterity,
                     Kingmaker.EntitySystem.Stats.StatType.Constitution, Kingmaker.EntitySystem.Stats.StatType.Intelligence, Kingmaker.EntitySystem.Stats.StatType.Wisdom,

@@ -267,6 +267,9 @@ namespace KingmakerFlight.Native
         /// <summary>The existing Fly verdict: Absent, Verified or Incompatible, and why not verified.</summary>
         public static string ExistingFly => FlySpell.Existing + (FlySpell.ExistingProblem == null ? "" : ": " + FlySpell.ExistingProblem);
 
+        /// <summary>The existing Fly's timing and duration-rank facts as the product read them (null when there is none).</summary>
+        public static string ExistingFlyFacts => FlySpell.ExistingFacts;
+
         /// <summary>
         /// The recognized Fly effects on the unit, one line each:
         /// "owner|buffName|caster uniqueId|caster level|seconds left|active|suppressed|fromSpell|dispellable|instance".

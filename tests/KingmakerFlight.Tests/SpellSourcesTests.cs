@@ -53,9 +53,9 @@ namespace KingmakerFlight.Tests
 
         internal static FlyGraphFacts GenuineFly() => new FlyGraphFacts
         {
-            AbilityIdentity = true, BuffIdentity = true, IsSpell = true, TouchRange = true, TargetsSelf = true, TargetsFriends = true,
+            AbilityIdentity = true, BuffIdentity = true, IsSpell = true, StandardAction = true, TouchRange = true, TargetsSelf = true, TargetsFriends = true,
             Transmutation = true, ListComponentLevel = 3, Listed = true, RunActions = 1, Actions = 1, AppliesTheBuff = true,
-            FromSpell = true, DurationRate = "Minutes", DurationScalesWithCasterLevel = true, BuffFlies = true,
+            FromSpell = true, DurationRate = "Minutes", DurationScalesWithCasterLevel = true, DurationRankIsCasterLevel = true, BuffFlies = true,
         };
 
         public static void AnExistingFlyIsVerifiedOnlyWithItsWholeBehaviour()
@@ -66,6 +66,9 @@ namespace KingmakerFlight.Tests
                 Case("another ability under the GUID", f => { f.AbilityIdentity = false; return f; }),
                 Case("another buff under the GUID", f => { f.BuffIdentity = false; return f; }),
                 Case("not a spell", f => { f.IsSpell = false; return f; }),
+                Case("a swift, move or free action", f => { f.StandardAction = false; return f; }),
+                Case("a full-round cast", f => { f.StandardAction = false; return f; }),
+                Case("minutes per another rank (not the caster level as is)", f => { f.DurationRankIsCasterLevel = false; return f; }),
                 Case("a ranged, not touch, spell", f => { f.TouchRange = false; return f; }),
                 Case("cannot target an ally", f => { f.TargetsFriends = false; return f; }),
                 Case("can target an enemy", f => { f.TargetsEnemies = true; return f; }),

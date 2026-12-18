@@ -116,6 +116,8 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string ExistingFly => (string)Static("ExistingFly");
 
+        public string ExistingFlyFacts => (string)Static("ExistingFlyFacts");
+
         public string[] FlyEffects(UnitEntityData unit) => (string[])Call("FlyEffects", unit);
 
         public bool FlyEffectIsFlightSource(UnitEntityData unit) => (bool)Call("FlyEffectIsFlightSource", unit);

@@ -52,8 +52,24 @@ namespace KingmakerFlight.RuntimeHarness
             var lists = new List<BlueprintSpellList>();
             var abilities = new List<BlueprintAbility>();
             var named = new JArray();
+            // The Wings identities from the product's compiled declarations (not its resolution report, which a fresh process may
+            // not have filled yet): all 14 must be present and each must resolve to a buff in this library, or the scan is incomplete.
             var wingsGuids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string line in product.FlightSourcesReport() ?? new string[0]) wingsGuids.Add(line.Split('|')[0]);
+            foreach (string line in product.FlightSourceToggles() ?? new string[0]) { string g = line.Split('|')[0]; if (!string.IsNullOrEmpty(g)) wingsGuids.Add(g); }
+            var wingsResolved = wingsGuids.Select(g => ResourcesLibrary.TryGetBlueprint(g) as BlueprintBuff).Where(x => x != null).ToList();
+            // Positive control: the detector, given each resolved Wings buff, must say it flies (by identity), and an ordinary
+            // non-flight buff (Bull's Strength's) must not; an empty identity set must recognize none of the Wings buffs.
+            var bullsBuff = ((ResourcesLibrary.TryGetBlueprint(BullsStrengthGuid) as BlueprintAbility)?.ComponentsArray ?? new BlueprintComponent[0])
+                .OfType<AbilityEffectRunAction>().SelectMany(x => x.Actions?.Actions ?? new Kingmaker.ElementsSystem.GameAction[0])
+                .OfType<ContextActionApplyBuff>().Select(x => x.Buff).FirstOrDefault(x => x != null);
+            var empty = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int byEffectAlone = wingsResolved.Count(x => FliesBuff(x, empty));
+            Check("fly inventory: the Wings identity set complete and the detector controlled",
+                wingsGuids.Count == 14 && wingsResolved.Count == 14 && wingsResolved.All(x => FliesBuff(x, wingsGuids))
+                && bullsBuff != null && !FliesBuff(bullsBuff, wingsGuids),
+                new JObject { ["declared"] = wingsGuids.Count, ["resolved"] = wingsResolved.Count, ["recognizedWithSet"] = wingsResolved.Count(x => FliesBuff(x, wingsGuids)),
+                    ["recognizedByEffectAloneWithEmptySet"] = byEffectAlone, ["ordinaryBuffRejected"] = bullsBuff != null && !FliesBuff(bullsBuff, wingsGuids),
+                    ["names"] = new JArray(wingsResolved.Select(x => x.name).OrderBy(x => x, StringComparer.Ordinal)) });
             int flyingToggles = 0;
             foreach (BlueprintScriptableObject blueprint in ResourcesLibrary.LibraryObject.GetAllBlueprints().Where(b => b != null))
             {
@@ -129,12 +145,19 @@ namespace KingmakerFlight.RuntimeHarness
             Check("fly inventory: the debug jumps recorded and excluded", jumps.All(j => (bool)j["present"] && !(bool)j["listed"]),
                 new JObject { ["jumps"] = new JArray(jumps), ["named"] = named });
 
-            string existing = product.ExistingFly;
-            Check("fly inventory: the product's verdict on an existing Fly", WithCallOfTheWild ? existing == "Verified" : existing == "Absent", new JObject { ["existing"] = existing });
+            string existing = product.ExistingFly, existingFacts = product.ExistingFlyFacts;
+            // Call of the Wild's Fly: one standard action, minutes per caster level as is (no other rank).
+            bool factsOk = WithCallOfTheWild ? existingFacts != null && existingFacts.Contains("standard True") && existingFacts.Contains("duration rank is the caster level True")
+                : existingFacts == null;
+            Check("fly inventory: the product's verdict on an existing Fly", (WithCallOfTheWild ? existing == "Verified" : existing == "Absent") && factsOk,
+                new JObject { ["existing"] = existing, ["facts"] = existingFacts });
             yield return SpellHooksThroughUnload(false);
         }
 
         /// <summary>Whether a buff grants flight by what it carries: AddFlying (any assembly), a Wings identity, or the Airborne feature.</summary>
+        // Bull's Strength: its buff is an ordinary, non-flight spell effect (the detector's negative control).
+        private const string BullsStrengthGuid = "4c3d08935262b6544ae97599b3a9556d";
+
         private static bool FliesBuff(BlueprintBuff buff, HashSet<string> wingsGuids)
         {
             if (wingsGuids.Contains(buff.AssetGuid ?? "")) return true;
