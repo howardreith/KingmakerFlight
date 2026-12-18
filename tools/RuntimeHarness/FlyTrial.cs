@@ -162,7 +162,9 @@ namespace KingmakerFlight.RuntimeHarness
                 trial["beforeTravel"] = ready;
                 RequireSave("height accepted and settled", refusal == null && (bool)ready["ok"] && (long)ready["serial"] == (long)trial["first"]["serial"] && ReachedStep(flyer, .5f), ready);
                 DemoCaption.Text = "descend to 0.5 m and fly under the chandelier";
-                yield return TravelAfterLoad(AisleGoal, .5f, "airMove");
+                // The Wings companion hovers beside the aisle's goal: the goal is shifted as in the Sprint 12 pair trial, so the
+                // walk keeps to the aisle under the chandelier instead of routing around the companion.
+                yield return TravelAfterLoad(AisleGoal + new Vector3(.4f, 0, -.4f), .5f, "airMove");
                 RequireSave("resumed control", (bool)trial["airMove"]["ok"]);
                 DemoCaption.Text = "climb at the far end";
                 // Climb at the far end, as high as Flight allows there (4 m, else 3 m).
