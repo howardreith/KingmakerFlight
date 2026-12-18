@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UI.ActionBar;
 using Kingmaker.UnitLogic.ActivatableAbilities;
@@ -35,9 +37,11 @@ namespace KingmakerFlight.RuntimeHarness
             Focus(a);
             yield return Seconds(1f);
             record["sources"] = new JArray(product.ActiveSourceNames(a));
-            Vector3 forward = a.View.transform.forward;
-            forward.y = 0f;
-            forward.Normalize();
+            // The climbs run out and back along the heading whose 8 m route keeps farthest from every other unit (the Wizard
+            // recruited 4 m beside the recipient included). The first native run climbed along the recipient's facing after
+            // the cast: each outward climb was stopped by an interruption of the move before arriving (run
+            // 20261218T224819Z), while every return climb arrived.
+            Vector3 forward = ClearClimbHeading(a, 8f, record);
 
             var plain = new JObject();
             record["spellUninterrupted"] = plain;
@@ -68,6 +72,40 @@ namespace KingmakerFlight.RuntimeHarness
                 && rightIcon["heightAfter"].Type == JTokenType.Null, record);
             if (wings != null) wings.IsOn = false;
             yield return Seconds(1f);
+        }
+
+        /// <summary>
+        /// Of 16 headings, the one whose route of <paramref name="metres"/> from the unit (out and back) keeps the largest
+        /// horizontal distance from every other unit in the game within 20 m; recorded with that clearance and the units.
+        /// </summary>
+        private static Vector3 ClearClimbHeading(UnitEntityData a, float metres, JObject into)
+        {
+            Vector3 start = a.Position;
+            var others = Game.Instance.State.Units.Where(u => u != null && u != a && !u.Destroyed && u.IsInGame && HorizontalDistance(u.Position, start) < 20f).ToList();
+            Vector3 best = a.View.transform.forward;
+            float bestClearance = -1f;
+            for (int i = 0; i < 16; i++)
+            {
+                float angle = i * Mathf.PI / 8f;
+                var heading = new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle));
+                Vector3 end = start + heading * metres;
+                float clearance = others.Count == 0 ? float.MaxValue : others.Min(u => SegmentDistance(u.Position, start, end) - u.Corpulence);
+                if (clearance > bestClearance) { bestClearance = clearance; best = heading; }
+            }
+
+            into["climbHeading"] = new JArray(Math.Round(best.x, 3), Math.Round(best.z, 3));
+            into["climbClearance"] = others.Count == 0 ? (JToken)null : Math.Round(bestClearance, 3);
+            into["unitsNear"] = new JArray(others.Select(u => u.CharacterName + "|" + Math.Round(HorizontalDistance(u.Position, start), 2)));
+            return best;
+        }
+
+        // The horizontal distance from a point to the segment from a to b.
+        private static float SegmentDistance(Vector3 p, Vector3 a, Vector3 b)
+        {
+            var ab = new Vector2(b.x - a.x, b.z - a.z);
+            var ap = new Vector2(p.x - a.x, p.z - a.z);
+            float t = ab.sqrMagnitude < 1e-6f ? 0f : Mathf.Clamp01(Vector2.Dot(ap, ab) / ab.sqrMagnitude);
+            return (ap - ab * t).magnitude;
         }
 
         private static float Get(JObject c, string key) => c[key] == null || c[key].Type == JTokenType.Null ? -1f : (float)c[key];
@@ -110,7 +148,7 @@ namespace KingmakerFlight.RuntimeHarness
             c["heightAtHalf"] = product.OwnedAltitude(a);
             c["alongAtHalf"] = AlongRoute(route, a.Position);
             ActionBarSlot slot = pressOn == null ? null : pressOn == "fly" ? FlyUiSlot(a) : WingsSlot(a, wings);
-            int refusals = product.WingsHeldChangeRefusals;
+            int refusals = product.WingsHeldChangeRefusals, superseded = product.AimOrdersSuperseded;
             PointerEventData press = slot == null ? null : SlotDown(slot);
             c["pressed"] = press != null;
             c["heightAtPress"] = product.OwnedAltitude(a);
@@ -119,6 +157,9 @@ namespace KingmakerFlight.RuntimeHarness
             c["heightAtArrival"] = product.OwnedAltitude(a);
             c["alongAtArrival"] = AlongRoute(route, a.Position);
             c["lastOrder"] = product.AimLastOrder;
+            // What ended the order if not its arrival: the interruption and its caller, as the product recorded it.
+            c["superseded"] = product.AimOrdersSuperseded - superseded;
+            c["supersededBy"] = product.AimLastSuperseded;
             c["released"] = press != null && SlotRelease(slot, press);
             yield return Seconds(1.5f);
             c["flyClick"] = product.FlyCommandLastClick;
