@@ -219,6 +219,13 @@ namespace KingmakerFlight.Native
                 if (now.HasValue && now.Value > Math.Max(floor, target) + 0.0005f)
                 {
                     string refused = FlightApi.DescentWrite(d.Unit, Math.Max(floor, target));
+                    if (refused == FlightController.DescentContact)
+                    {
+                        // The floor's clearance is reached in the last half metre: contact; the free release puts it down.
+                        d.Bottom = true;
+                        continue;
+                    }
+
                     if (refused != null)
                     {
                         // The owner's write was refused (another writer, an unsafe floor): the hold ends and the existing

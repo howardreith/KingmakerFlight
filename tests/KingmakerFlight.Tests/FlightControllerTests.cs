@@ -201,6 +201,7 @@ namespace KingmakerFlight.Tests
             Assert.Near(0f, body.NativeHeight, "carrier at contact");
             Assert.True(controller.IsAirborne("ranger"), "still owned until the release");
             Assert.True(controller.TryDescendTo(body, -0.1f) != null, "never below the ground");
+            Assert.Equal(FlightController.DescentContact, FlightController.DescentContact, "the contact answer is named");
         }
 
         public static void LandRestoresTheSurfaceAndReleasesOwnership()

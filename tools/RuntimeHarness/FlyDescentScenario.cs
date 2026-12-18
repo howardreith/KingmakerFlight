@@ -574,11 +574,12 @@ namespace KingmakerFlight.RuntimeHarness
                         ["forcedDie"] = dice[i], ["boundBefore"] = product.SourcedFlightOf(a), ["effectBefore"] = TokenOf(FlyBuffOn(a)), ["heightBefore"] = product.OwnedAltitude(a),
                     };
                     int before = log.Rules.Count;
+                    // The die stays forced until the cast's rule has resolved (the cast command resolves frames later).
                     ForcedDice.Always = dice[i];
                     JObject cast = Cast(wizard, a, "DispelMagicTarget");
-                    ForcedDice.Always = null;
                     attempt["cast"] = cast;
-                    for (float w = 0f; w < 3f && log.Rules.Skip(before).Any(r => !(bool)r.Value["resolved"]); w += 0.1f) yield return Seconds(0.1f);
+                    for (float w = 0f; w < 6f && !(log.Rules.Count > before && log.Rules.Skip(before).All(r => (bool)r.Value["resolved"])); w += 0.1f) yield return Seconds(0.1f);
+                    ForcedDice.Always = null;
                     var rules = new JArray(log.Rules.Skip(before).Select(r => r.Value));
                     attempt["rules"] = rules;
                     JObject bound = rules.OfType<JObject>().FirstOrDefault(r => (string)r["buff"] == (string)attempt["effectBefore"]);
