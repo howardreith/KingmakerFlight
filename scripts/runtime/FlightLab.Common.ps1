@@ -3346,6 +3346,18 @@ $script:RequiredChecks = @{
         'save: roster and process' = 1; 'save: immutable input' = 1; 'save: spells, slots, bars and effects as saved' = 1; 'save: walk away' = 1
         'save: only the load counter changed' = 1; 'save: bounded operations' = 1
     }
+    's13-fly-budget-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly budget setup' = 1; 'fly budget speed' = 1; 'fly budget turn' = 1; 'fly budget height' = 1; 'fly budget exact' = 1; 'fly budget short' = 1
+        'fly budget fresh move' = 1; 'fly budget load' = 1; 'fly budget landing' = 1; 'fly budget again' = 1
+    }
+    's13-fly-budget-pilot-open' = [ordered]@{
+        'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
+        'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
+        'fly budget setup' = 1; 'fly budget speed' = 1; 'fly budget turn' = 1; 'fly budget height' = 1; 'fly budget exact' = 1; 'fly budget short' = 1
+        'fly budget fresh move' = 1; 'fly budget load' = 1; 'fly budget landing' = 1; 'fly budget again' = 1
+    }
     's13-spell-cast' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1
         'fly cast setup: the stack''s Fly, Wizard and Sorcerer classes and a caster body resolved' = 1

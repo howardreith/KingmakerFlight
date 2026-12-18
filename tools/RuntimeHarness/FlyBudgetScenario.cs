@@ -1,0 +1,336 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker;
+using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Classes;
+using Kingmaker.Blueprints.Items.Armors;
+using Kingmaker.Items;
+using Kingmaker.Blueprints.Root;
+using Kingmaker.Controllers.Rest;
+using Kingmaker.Controllers.Combat;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.EntitySystem.Stats;
+using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Abilities;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.Commands;
+using Kingmaker.UnitLogic.Commands.Base;
+using Kingmaker.Utility;
+using Newtonsoft.Json.Linq;
+using TurnBased.Controllers;
+using UnityEngine;
+
+namespace KingmakerFlight.RuntimeHarness
+{
+    /// <summary>
+    /// Sprint 13 stage B ("s13-fly-budget-open", pilot off, and "s13-fly-budget-pilot-open", pilot on), outdoors. A Wizard
+    /// recruit learns and prepares Fly (as in s13-spell-cast) and casts it on the main character, who has no Wings. The
+    /// recipient takes off through its own Fly command on the action bar (the slot's click, injected) and is raised to
+    /// 3.0 m by the ordinary altitude call. In native turn-based combat, on the flyer's own turn:
+    /// <list type="bullet">
+    /// <item>the airborne speed is the spell's 60 ft (6.096 m/s), with the ground speed unchanged before and after;</item>
+    /// <item>1 m up by the height call costs 2 m and 1 m down 0.5 m (pilot off and on: the pilot's climb check is forced to
+    /// 20 and shown);</item>
+    /// <item>an aimed 3 m move with a 1 m climb approved with exactly its displayed total completes; 10 cm short it is refused
+    /// and nothing is spent (H + 2V with the pilot off, max(H, V) + V on);</item>
+    /// <item>a fresh 3 s move: a level 10 m order from a 3 s budget travels 10 m and leaves the rest of 18.288 m;</item>
+    /// <item>in medium armor the speed is 40 ft and the same cases hold at 12.192 m per 3 s;</item>
+    /// <item>a medium load (Strength lowered, test setup) also gives 40 ft; an overload refuses a takeoff;</item>
+    /// <item>landing through the command costs half the drop and leaves the spell running (same instance, clock not reset,
+    /// no slot spent); taking off again through the command costs the 0.5 m at ground speed.</item>
+    /// </list>
+    /// </summary>
+    internal sealed partial class ElevationScenario
+    {
+        private const float FlySpeed60 = 6.096f, FlySpeed40 = 4.064f;
+
+        /// <summary>
+        /// A Wizard recruit (the sorcerer pregen's body, base Intelligence 16 as test setup) learns Fly at Wizard 5 through
+        /// the level-up's own offer, prepares it and casts it on <paramref name="target"/> as a game command.
+        /// </summary>
+        private IEnumerator CastFlyWithWizard(UnitEntityData target, JObject record, Action<UnitEntityData> done)
+        {
+            string flyGuid = product.FlySpellAbilityGuid;
+            var fly = flyGuid == null ? null : ResourcesLibrary.TryGetBlueprint(flyGuid) as BlueprintAbility;
+            BlueprintCharacterClass wizardClass = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintCharacterClass>().FirstOrDefault(c => c.name == "WizardClass");
+            BlueprintUnit pregen = BlueprintRoot.Instance.CharGen.GetPregens(DlcType.None).FirstOrDefault(p => p.name.IndexOf("Sorcerer", StringComparison.Ordinal) >= 0);
+            record["flySpell"] = product.FlySpellStatus;
+            if (fly == null || wizardClass == null || pregen == null) yield break;
+            UnitEntityData wizard = null;
+            yield return RecruitBody(pregen, target, target.Position + target.View.transform.right * 4f, u => wizard = u, record, "wizard");
+            if (wizard == null) yield break;
+            wizard.Stats.Intelligence.BaseValue = 16;
+            var levels = new JArray();
+            for (int level = 1; level <= 5; level++) levels.Add(LevelUp(wizard, wizardClass, level == 5 ? fly : null));
+            record["wizardLevels"] = levels;
+            Spellbook book = wizard.Descriptor.Spellbooks.FirstOrDefault(b => b.Blueprint.CharacterClass == wizardClass);
+            AbilityData known = book?.GetKnownSpells(3).FirstOrDefault(a => a.Blueprint == fly);
+            if (known == null) yield break;
+            book.UpdateAllSlotsSize();
+            book.Memorize(known);
+            RestController.ApplyRest(wizard.Descriptor);
+            SpellSlot slot = book.GetMemorizedSpells(3).FirstOrDefault(s => s.Spell?.Blueprint == fly && s.Available);
+            if (slot == null) yield break;
+            UnitCommand cast = UnitUseAbility.CreateCastCommand(slot.Spell, new TargetWrapper(target));
+            wizard.Commands.Run(cast);
+            for (float w = 0f; w < 20f && !cast.IsFinished; w += 0.1f) yield return Seconds(0.1f);
+            yield return Seconds(0.5f);
+            record["cast"] = new JObject { ["result"] = cast.Result.ToString(), ["effects"] = new JArray(product.FlyEffects(target)), ["slotsLeft"] = book.GetAvailableForCastSpellCount(known) };
+            record["wizardSlotsLeft"] = book.GetAvailableForCastSpellCount(known);
+            if (cast.Result == UnitCommand.ResultType.Success) done(wizard);
+        }
+
+        private static float MovedMetres(TurnController turn, float before, float speed) => (before - turn.GetRemainingTime()) * speed;
+
+        private IEnumerator FlyBudget(UnitEntityData a, bool pilot)
+        {
+            var record = new JObject();
+            stages.Add(new JObject { ["label"] = "fly-budget", ["record"] = record });
+            string mode = pilot ? "pilot on" : "pilot off";
+            EnsureMoveOrderCounter();
+            record["diceInstalled"] = ForcedDice.Install(harmony);
+            ForcedDice.Always = 20;
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("forcedDice", () => ForcedDice.Uninstall(harmony)));
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("landFlyBudget", () => { LandIfHeld(a); product.SetPilot(false); }));
+            Unarmour(a, record);
+            yield return Seconds(0.5f);
+            float groundBefore = a.CurrentSpeedMps;
+            record["groundSpeedBefore"] = groundBefore;
+            UnitEntityData wizard = null;
+            yield return CastFlyWithWizard(a, record, w => wizard = w);
+            record["pilotSwitch"] = pilot ? product.SetPilot(true) ?? "ok" : "off";
+            Select(a);
+            Focus(a);
+            yield return Seconds(1f);
+            string shown = product.FlyCommandShown(a);
+            record["commandShown"] = shown;
+            string click = product.ClickFlyCommand(a);
+            record["takeoffClick"] = click;
+            yield return Seconds(1.5f);
+            float air = a.CurrentSpeedMps;
+            int? feet = product.FlySpellSpeedFeet(a);
+            record["airSpeed"] = air;
+            record["airFeet"] = feet;
+            record["flyCheck"] = product.FlyCheckModifier(a);
+            bool tookOff = wizard != null && shown != null && shown.Contains("|Fly|Click to take off") && shown.Contains("left.") && click != null && click.Contains("|TakeOff|")
+                && product.FlyingOnSpell(a) && ReachedStep(a, PlayerTakeoffAltitude);
+            Check("fly budget setup: a Wizard's Fly on the main character, its Fly command shown on the recipient's bar and clicked: airborne at 0.5 m on that spell (" + mode + ")",
+                tookOff && (!pilot || (string)record["pilotSwitch"] == "ok"), record);
+            Check("fly budget speed: airborne on the spell the speed is 60 ft (6.096 m/s); the ground speed before was the character's own",
+                feet == 60 && Math.Abs(air - FlySpeed60) < 0.01f && groundBefore > 0f && Math.Abs(groundBefore - FlySpeed60) > 0.5f,
+                new JObject { ["air"] = air, ["feet"] = feet, ["ground"] = groundBefore });
+            if (!tookOff) yield break;
+
+            StartInjector();
+            var setup = new JObject();
+            yield return ClimbToStageAltitude(a, setup);
+            record["setup"] = setup;
+            Vector3 forward = AwayFromCamera(a);
+            Vector3 right = new Vector3(forward.z, 0f, -forward.x);
+            EnableTurnBased();
+            UnitEntityData enemy = SpawnEnemy(MeleeEnemyName, a.Position - forward * 9f);
+            if (enemy == null || !ClimbedToStageAltitude(setup))
+            {
+                Check("fly budget turn: native turn-based combat on the flyer's turn at 3.0 m", false, record);
+                yield break;
+            }
+
+            enemy.IsBrainActive = false;
+            RaiseHitPoints(enemy);
+            RaiseHitPoints(a);
+            StartCombat(enemy, a);
+            var wait = new JArray();
+            setup["turnBasedWait"] = wait;
+            yield return WaitForTurnBased(45f, wait);
+            TurnController turn = null;
+            for (int round = 0; round < 4 && turn?.Unit != a; round++)
+            {
+                TurnController seen = null;
+                yield return FlyerTurn(a, turn, t => seen = t);
+                if (seen != null) turn = seen;
+            }
+
+            Check("fly budget turn: native turn-based combat on the flyer's turn at 3.0 m", TurnBasedReady() && turn?.Unit == a && ReachedStep(a, 3f), record);
+            if (turn?.Unit != a) yield break;
+            Select(a);
+            yield return Seconds(1f);
+
+            // Height alone: 1 m up costs 2 m, 1 m down costs 0.5 m, at 60 ft.
+            var keys = new JObject();
+            record["keys"] = keys;
+            SetRemainingMetres(a, turn, 12f);
+            yield return Seconds(0.2f);
+            float before = turn.GetRemainingTime();
+            keys["up"] = product.TrySetAltitude(a, 4f) ?? "ok";
+            // Under the pilot the first request may only preview its check; the second confirms it (the dice are forced).
+            if (pilot && (string)keys["up"] != "ok")
+            {
+                yield return Seconds(0.3f);
+                keys["upConfirm"] = product.TrySetAltitude(a, 4f) ?? "ok";
+            }
+
+            yield return Seconds(1.2f);
+            keys["upSpent"] = MovedMetres(turn, before, FlySpeed60);
+            keys["roll"] = product.PilotLastCheck;
+            before = turn.GetRemainingTime();
+            keys["down"] = product.TrySetAltitude(a, 3f) ?? "ok";
+            yield return Seconds(1.2f);
+            keys["downSpent"] = MovedMetres(turn, before, FlySpeed60);
+            Check("fly budget height: on the flyer's turn 1 m up costs 2 m and 1 m down 0.5 m at 60 ft (" + mode + (pilot ? "; the steep climb's check rolled and shown" : "") + ")",
+                ((string)keys["up"] == "ok" || (string)keys["upConfirm"] == "ok") && (string)keys["down"] == "ok" && Math.Abs((float)keys["upSpent"] - 2f) < 0.02f && Math.Abs((float)keys["downSpent"] - 0.5f) < 0.02f
+                && (!pilot || ((string)keys["roll"] ?? "").Contains("Fly d20")), keys);
+
+            Vector3 home = Node(GroundOf(a)), away = Node(GroundOf(a) + forward * 3f), hop = Node(GroundOf(a) + forward * 1f);
+            var cases = new JArray();
+            record["cases"] = cases;
+            foreach (int f in new[] { 60, 40 })
+            {
+                if (f == 40) yield return WearMediumArmour(a, record);
+                foreach (string kind in new[] { "exact", "short" })
+                {
+                    var c = new JObject { ["feet"] = f, ["kind"] = kind };
+                    cases.Add(c);
+                    yield return BudgetCase(a, home, hop, false, away, kind == "short" ? -0.1f : 0f, null, c);
+                }
+
+                var move = new JObject { ["feet"] = f, ["kind"] = "fresh3s" };
+                cases.Add(move);
+                yield return FreshMove(a, home, forward, move);
+            }
+
+            List<JObject> all = cases.OfType<JObject>().ToList();
+            // Its displayed total at the spell's rates: route + 2 × rise with the pilot off, route + rise (max(H, V) + V, H > V) on.
+            Func<JObject, bool> priced = c => (bool?)c["observed"] == true && Math.Abs((float)c["speedMps"] / 0.1016f - (int)c["feet"]) < 0.5f
+                && c["probe"]?["routeMetres"] != null
+                && Math.Abs((float)c["displayedTotalMetres"] - ((float)c["probe"]["routeMetres"] + (pilot ? 1f : 2f) * (float)c["rise"])) < 0.05f;
+            Func<int, bool> exact = f => all.Any(c => (int)c["feet"] == f && (string)c["kind"] == "exact" && priced(c) && (int?)c["committed"] == 1
+                && (bool?)c["atPoint"] == true && (bool?)c["atHeight"] == true && (float)c["spentMetres"] <= (float)c["displayedTotalMetres"] + 0.001f
+                && (float)c["spentMetres"] >= (float)c["displayedTotalMetres"] - 0.15f);
+            Func<int, bool> refused = f => all.Any(c => (int)c["feet"] == f && (string)c["kind"] == "short" && priced(c) && (bool?)c["previewAllowed"] == false
+                && (int?)c["committed"] == 0 && Math.Abs((float)c["spentMetres"]) < 0.001f);
+            Check("fly budget exact: a 3 m move with a 1 m climb from 3.0 m, approved with exactly its displayed total at the spell's rates, completes at its endpoint and height, charged that total within 15 cm, at 60 and 40 ft (" + mode + ")",
+                exact(60) && exact(40), cases);
+            Check("fly budget short: 10 cm short of that total the order is refused before the click and nothing is spent, at 60 and 40 ft (" + mode + ")",
+                refused(60) && refused(40), cases);
+            Func<int, float, bool> fresh = (f, perMove) => all.Any(c => (int)c["feet"] == f && (string)c["kind"] == "fresh3s" && (bool?)c["observed"] == true
+                && Math.Abs((float)c["budgetMetres"] - perMove) < 0.02f && (float)c["travelled"] > 9.4f && Math.Abs((float)c["leftMetres"] - (perMove - (float)c["spentMetres"])) < 0.05f
+                && Math.Abs((float)c["spentMetres"] - (float)c["displayedTotalMetres"]) < 0.15f);
+            Check("fly budget fresh move: from a fresh 3 s budget (18.288 m at 60 ft, 12.192 m at 40 ft) a level 10 m order travels its route and leaves the rest of the budget (" + mode + ")",
+                fresh(60, 18.288f) && fresh(40, 12.192f), cases);
+
+            // Medium load: Strength lowered (test setup); armor removed first.
+            yield return LoadCase(a, record);
+            Check("fly budget load: with a medium or heavy load (and no armor) the airborne speed is 40 ft; Light again is 60 ft",
+                (int?)record["load"]?["feetLoaded"] == 40 && (int?)record["load"]?["feetLight"] == 60, record["load"]);
+
+            // Landing through the command, then a second takeoff through it, on the same spell.
+            var cycle = new JObject();
+            record["cycle"] = cycle;
+            string[] effectsBefore = product.FlyEffects(a);
+            SetRemainingMetres(a, turn, 12f);
+            yield return Seconds(0.2f);
+            float from = product.OwnedAltitude(a) ?? 0f;
+            before = turn.GetRemainingTime();
+            cycle["landClick"] = product.ClickFlyCommand(a);
+            yield return Seconds(2f);
+            cycle["landSpentMetres"] = MovedMetres(turn, before, FlySpeed60);
+            cycle["from"] = from;
+            cycle["groundSpeedAfter"] = a.CurrentSpeedMps;
+            string[] effectsAfter = product.FlyEffects(a);
+            cycle["effectsBefore"] = new JArray(effectsBefore);
+            cycle["effectsAfter"] = new JArray(effectsAfter);
+            bool sameEffect = effectsBefore.Length == 1 && effectsAfter.Length == 1 && effectsBefore[0].Split('|')[9] == effectsAfter[0].Split('|')[9]
+                && double.Parse(effectsAfter[0].Split('|')[4], System.Globalization.CultureInfo.InvariantCulture) <= double.Parse(effectsBefore[0].Split('|')[4], System.Globalization.CultureInfo.InvariantCulture);
+            Check("fly budget landing: the command lands the flyer from its height for half the drop, the spell goes on (same instance, clock not reset), and the ground speed is the character's own again",
+                product.OwnedAltitude(a) == null && ((string)cycle["landClick"] ?? "").Contains("|Land|") && Math.Abs((float)cycle["landSpentMetres"] - from * 0.5f) < 0.03f && sameEffect
+                && Math.Abs(a.CurrentSpeedMps - FlySpeed60) > 0.5f, cycle);
+            SetRemainingMetres(a, turn, 12f);
+            yield return Seconds(0.2f);
+            before = turn.GetRemainingTime();
+            float groundSpeed = a.CurrentSpeedMps;
+            cycle["againClick"] = product.ClickFlyCommand(a);
+            yield return Seconds(1.5f);
+            cycle["againSpentMetres"] = (before - turn.GetRemainingTime()) * groundSpeed;
+            cycle["wizardSlotsLeft"] = record["wizardSlotsLeft"];
+            Check("fly budget again: the command takes off again on the same spell for the 0.5 m takeoff at the ground speed, no slot spent and no new effect",
+                ((string)cycle["againClick"] ?? "").Contains("|TakeOff|") && product.FlyingOnSpell(a) && ReachedStep(a, PlayerTakeoffAltitude)
+                && Math.Abs((float)cycle["againSpentMetres"] - 0.5f) < 0.03f && product.FlyEffects(a).Length == 1 && (int?)record["wizardSlotsLeft"] == 0, cycle);
+        }
+
+        /// <summary>Puts a new item of a medium armor blueprint on the flyer (removed again by the equipment cleanup).</summary>
+        private IEnumerator WearMediumArmour(UnitEntityData a, JObject record)
+        {
+            var armour = ResourcesLibrary.LibraryObject.GetAllBlueprints().OfType<BlueprintItemArmor>()
+                .Where(b => b.ProficiencyGroup == ArmorProficiencyGroup.Medium && b.name.EndsWith("Standard", StringComparison.Ordinal)).OrderBy(b => b.name, StringComparer.Ordinal).FirstOrDefault();
+            var note = new JObject { ["armour"] = armour?.name };
+            record["mediumArmour"] = note;
+            if (armour == null) yield break;
+            try
+            {
+                if (a.Body.Armor.HasItem) a.Body.Armor.RemoveItem();
+                a.Body.Armor.InsertItem(armour.CreateEntity());
+            }
+            catch (Exception exception)
+            {
+                note["error"] = exception.GetType().Name + ": " + exception.Message;
+            }
+
+            yield return Seconds(0.5f);
+            note["feet"] = product.FlySpellSpeedFeet(a);
+            note["speed"] = a.CurrentSpeedMps;
+        }
+
+        /// <summary>
+        /// A fresh 3 s move: the budget set to exactly one move action at the airborne speed, then a level order 10 m out;
+        /// what it travelled, what it spent and the movement left.
+        /// </summary>
+        private IEnumerator FreshMove(UnitEntityData a, Vector3 home, Vector3 forward, JObject c)
+        {
+            TurnController turn = null;
+            yield return FlyerTurn(a, null, t => turn = t);
+            c["observed"] = false;
+            if (turn == null || turn.Unit != a) { c["why"] = "no acting turn"; yield break; }
+            Select(a);
+            yield return BudgetStart(a, turn, home, home, false, c);
+            float speed = a.CurrentSpeedMps;
+            float budget = speed * 3f;
+            SetRemainingMetres(a, turn, budget);
+            yield return Seconds(0.2f);
+            Vector3 far = Node(GroundOf(a) + forward * 10f);
+            yield return AimTo(a, far, 0f, c, "probe");
+            c["displayedTotalMetres"] = product.AimCostMetres ?? 0f;
+            c["level"] = product.AimTarget.HasValue && Math.Abs(product.AimTarget.Value - (product.OwnedAltitude(a) ?? 0f)) < 0.01f;
+            c["budgetMetres"] = turn.GetRemainingTime() * speed;
+            float before = turn.GetRemainingTime();
+            Vector3 start = a.Position;
+            yield return CommitAim(a, far, 0f, c);
+            for (float w = 0f; w < 20f && (product.AimDescentPending || w < 0.5f); w += 0.02f) yield return Seconds(0.02f);
+            yield return Seconds(1f);
+            c["observed"] = (int?)c["commit"]?["committed"] == 1;
+            c["travelled"] = (a.Position - start).To2D().magnitude;
+            c["spentMetres"] = (before - turn.GetRemainingTime()) * speed;
+            c["leftMetres"] = turn.GetRemainingTime() * speed;
+            c["speedMps"] = speed;
+        }
+
+        /// <summary>Strength lowered until the character's own load is medium or heavier (test setup), then restored.</summary>
+        private IEnumerator LoadCase(UnitEntityData a, JObject record)
+        {
+            var load = new JObject();
+            record["load"] = load;
+            try { if (a.Body.Armor.HasItem) a.Body.Armor.RemoveItem(); }
+            catch (Exception) { }
+            ModifiableValue.Modifier weak = a.Stats.Strength.AddModifier(-(a.Stats.Strength.ModifiedValue - 1), null, Kingmaker.Enums.ModifierDescriptor.UntypedStackable);
+            for (float w = 0f; w < 4f && a.Descriptor.Encumbrance == Encumbrance.Light; w += 0.2f) yield return Seconds(0.2f);
+            load["encumbrance"] = a.Descriptor.Encumbrance.ToString();
+            load["feetLoaded"] = product.FlySpellSpeedFeet(a);
+            load["speedLoaded"] = a.CurrentSpeedMps;
+            a.Stats.Strength.RemoveModifier(weak);
+            for (float w = 0f; w < 4f && a.Descriptor.Encumbrance != Encumbrance.Light; w += 0.2f) yield return Seconds(0.2f);
+            load["encumbranceAfter"] = a.Descriptor.Encumbrance.ToString();
+            load["feetLight"] = product.FlySpellSpeedFeet(a);
+        }
+    }
+}

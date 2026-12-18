@@ -122,6 +122,20 @@ namespace KingmakerFlight.RuntimeHarness
 
         public bool FlyEffectIsFlightSource(UnitEntityData unit) => (bool)Call("FlyEffectIsFlightSource", unit);
 
+        public string FlyCommandShown(UnitEntityData unit) => (string)Call("FlyCommandShown", unit);
+
+        public string ClickFlyCommand(UnitEntityData unit) => (string)Call("ClickFlyCommand", unit);
+
+        public string StoreFlyCommandForTest(UnitEntityData unit, int index) => (string)Call("StoreFlyCommandForTest", unit, index);
+
+        public int FlyCommandStoresRefused => (int)Static("FlyCommandStoresRefused");
+
+        public bool FlyingOnSpell(UnitEntityData unit) => (bool)Call("FlyingOnSpell", unit);
+
+        public int? FlySpellSpeedFeet(UnitEntityData unit) => (int?)Call("FlySpellSpeedFeet", unit);
+
+        public string FlyCheckModifier(UnitEntityData unit) => (string)Call("FlyCheckModifier", unit);
+
         public string[] FlightSourceToggles() => (string[])api.GetMethod("FlightSourceToggles").Invoke(null, null);
 
         public string ActiveFlightSource(UnitEntityData unit) => (string)Call("ActiveFlightSource", unit);

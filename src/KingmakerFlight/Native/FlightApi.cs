@@ -283,7 +283,54 @@ namespace KingmakerFlight.Native
                 + e.TimeLeft.TotalSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "|" + e.Active + "|" + e.Suppressed + "|"
                 + e.FromSpell + "|" + e.Dispellable + "|" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(e.Buff)).ToArray();
 
-        /// <summary>Whether the unit's active flight source is a Fly effect: never in Sprint 13 stage A (a Fly effect is not a source yet).</summary>
+        /// <summary>
+        /// The recipient's Fly command as the game's own bar asks for it (UnitUISettings.GetSlot at the command's slot):
+        /// "index|title|hint|lit", or null when the bar shows no Fly command for the unit (Sprint 13, tests).
+        /// </summary>
+        public static string FlyCommandShown(UnitEntityData unit)
+        {
+            int index = FlyActionBar.IndexFor(unit);
+            if (index < 0) return null;
+            var slot = unit.UISettings.GetSlot(index, unit) as FlyCommandSlot;
+            return slot == null ? null : index + "|" + slot.GetTitle() + "|" + slot.GetDescription() + "|" + slot.IsActive();
+        }
+
+        /// <summary>Clicks the unit's Fly command through the slot's own click (no pointer gesture); returns the outcome line, or null when none is shown.</summary>
+        public static string ClickFlyCommand(UnitEntityData unit)
+        {
+            int index = FlyActionBar.IndexFor(unit);
+            var slot = index < 0 ? null : unit.UISettings.GetSlot(index, unit) as FlyCommandSlot;
+            if (slot == null) return null;
+            slot.OnClick();
+            return FlyActionBar.LastClick;
+        }
+
+        /// <summary>Tries to store the unit's Fly command in a bar slot, as a drag would; returns what the slot holds afterwards (the type name).</summary>
+        public static string StoreFlyCommandForTest(UnitEntityData unit, int index)
+        {
+            FlyCommandSlot slot = FlyActionBar.CommandFor(unit);
+            if (slot == null) return null;
+            unit.UISettings.SetSlot(slot, index);
+            return unit.UISettings.Slots[index]?.GetType().Name;
+        }
+
+        public static int FlyCommandStoresRefused => FlyActionBar.StoresRefused;
+
+        /// <summary>Whether the flight's bound source is a Fly spell effect (Sprint 13).</summary>
+        public static bool FlyingOnSpell(UnitEntityData unit)
+        {
+            string token = SourcedFlightOf(unit);
+            return token != null && FlySpell.SourceOf(FlightSourceRegistry.BuffFor(token)) != null;
+        }
+
+        /// <summary>The Fly profile's check modifier as composed now (itemized), or null when the unit has no Fly profile.</summary>
+        public static string FlyCheckModifier(UnitEntityData unit)
+        {
+            ManeuverProfile profile = ProfileOf(unit);
+            return profile?.Spell == null ? null : FlyModifier.Compose(FlyReadings.Read(unit), profile).Describe();
+        }
+
+        /// <summary>Whether the unit's active flight source is a Fly effect (Sprint 13 stage B: the effect is a flight source).</summary>
         public static bool FlyEffectIsFlightSource(UnitEntityData unit)
         {
             var source = FlightSourceRegistry.ActiveSource(unit);
