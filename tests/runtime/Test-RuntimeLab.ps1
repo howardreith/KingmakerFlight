@@ -2142,6 +2142,63 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Assert-Throws { Assert-SpellRun 's13-spell-cast' $fixture @([pscustomobject]@{ id = 'CallOfTheWild'; version = '1.14.4c-2.0'; assembly_sha256 = '0'; settings_sha256 = '0' }) @('CallOfTheWild') $script:SeedHash } 'Call of the Wild' 'another Call of the Wild build'
     }
 
+    Test-Case 'the Stage B verdicts read the command, the speeds, the prices and the boundary, not only the labels' {
+        param($lab)
+        # The positive fixtures are Stage B's native records of both stacks (tests/runtime/fixtures/s13b), sanitized as the
+        # Stage A fixtures are.
+        $dir = Join-Path $PSScriptRoot 'fixtures/s13b'
+        function Load([string] $Name) { Get-Content -Raw -LiteralPath (Join-Path $dir "$Name.json") | ConvertFrom-Json }
+        $isolation = [pscustomobject]@{ unityPersistentDataPath = 'D:\Profile\AppData\LocalLow\KMFlightTest\Pathfinder Kingmaker'; unityConsoleLogPath = 'D:\Lab\evidence\native\r\player.log'
+            savePath = 'D:\Lab\runtime-profiles\r\Saved Games'; areaCache = 'D:\Lab\runtime-profiles\r\Areas'; steamReplicatorBlocked = @('Initialize', 'PullUpdates', 'RegisterSave', 'DeleteSave'); savesStorageUploadEnabled = $false }
+        function Verdict($Result, [string] $Scenario = '') {
+            $Result | Add-Member -NotePropertyName isolation -NotePropertyValue $isolation -Force
+            $name = if ($Scenario) { $Scenario } else { [string] $Result.scenario }
+            return Get-RunVerdict $name $Result ([pscustomobject]@{ contention = $null; exit_code = 0; terminated = $false }) ([pscustomobject]@{ clean = $true })
+        }
+        function StageOf($Result) { @($Result.stages | Where-Object { $_.label -like 'fly-*' })[0].record }
+        function Fails([string] $Name, [scriptblock] $Change, [string] $What, [string] $AsScenario = '') {
+            $r = Load $Name
+            & $Change $r
+            Assert-That (@($r.checks | Where-Object { $_.passed -ne $true }).Count -eq 0) "$What changed a label"
+            $v = Verdict $r $AsScenario
+            Assert-That (-not $v.passed -and @($v.problems | Where-Object { $_ -notlike 'check failed*' -and $_ -notlike 'required check missing*' }).Count -gt 0) "$What passed the verdict"
+        }
+        $names = @(Get-ChildItem -LiteralPath $dir -Filter '*.json' | ForEach-Object { $_.BaseName })
+        Assert-That ($names.Count -eq 7) "expected Stage B's 7 native records, found $($names.Count)"
+        foreach ($name in $names) { $v = Verdict (Load $name); Assert-That ($v.passed) "the native record $name failed the verdict: $($v.problems -join '; ')" }
+
+        # Removed or empty measurements.
+        Fails 's13-fly-play-open.solo' { param($r) (StageOf $r).PSObject.Properties.Remove('ui') } 'a play record without its UI observations'
+        Fails 's13-fly-play-open.cotw' { param($r) (StageOf $r).ui.hover.hint = '' } 'an empty hover text'
+        Fails 's13-fly-budget-open.solo' { param($r) (StageOf $r).PSObject.Properties.Remove('round2') } 'a budget record without its round-2 cells'
+        Fails 's13-fly-budget-pilot-open.cotw' { param($r) (StageOf $r).round2.PSObject.Properties.Remove('corner') } 'a pilot record without its corner'
+        Fails 's13-fly-play-open.solo' { param($r) $r.stages = @() } 'a play result without its record'
+        # Mismatched actor or effect.
+        Fails 's13-fly-play-open.solo' { param($r) $s = (StageOf $r).second; $s.tokens = @($s.tokens[0], $s.tokens[0]) } 'two flyers on one effect'
+        Fails 's13-fly-play-open.cotw' { param($r) (StageOf $r).both.commandSource = 'BuffWingsDraconicRed#1' } 'the Fly command on the Wings'
+        Fails 's13-fly-play-open.solo' { param($r) (StageOf $r).wingsToolbar.source = 'KingmakerFlightFlyBuff#4' } 'the Wings action on the spell'
+        # Exchanged pilot-mode payloads.
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) $r.scenario = 's13-fly-budget-open' } 'the pilot run as the pilot-off run' 's13-fly-budget-open'
+        Fails 's13-fly-budget-open.cotw' { param($r) $r.scenario = 's13-fly-budget-pilot-open' } 'the pilot-off run as the pilot run' 's13-fly-budget-pilot-open'
+        # Wrong-stack spell identity.
+        Fails 's13-fly-play-open.cotw' { param($r) $r.modStack.requestedMods = @() } 'Call of the Wild''s record on Flight alone'
+        Fails 's13-fly-budget-open.solo' { param($r) $r.modStack.requestedMods = @('CallOfTheWild') } 'Flight alone''s record on Call of the Wild'
+        # Stale cycle state.
+        Fails 's13-fly-budget-open.solo' { param($r) $c = (StageOf $r).cycle; $c.effectsAfter = @(($c.effectsAfter[0] -split '\|')[0..8] -join '|' | ForEach-Object { $_ + '|12345' }) } 'a second takeoff on another effect instance'
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) (StageOf $r).cycle.wizardSlotsLeft = 1 } 'a second takeoff that spent a fresh slot'
+        # Contradictory numerical results.
+        Fails 's13-fly-budget-open.cotw' { param($r) (StageOf $r).keys.upSpent = 1.0 } '1 m up charged 1 m on the spell'
+        Fails 's13-fly-budget-open.solo' { param($r) (StageOf $r).round2.takeoff.exactSpentSeconds = 0.164 } 'a takeoff charged at the ground speed'
+        Fails 's13-fly-budget-pilot-open.cotw' { param($r) (StageOf $r).round2.takeoff.flightNormalMove = 9.144 } 'a ground-start turn judged at the ground''s speed'
+        Fails 's13-fly-budget-open.solo' { param($r) (StageOf $r).round2.approval.stale.committed = 1 } 'a stale approval carried out'
+        Fails 's13-fly-budget-open.cotw' { param($r) (StageOf $r).round2.takeoff.overloadGrounded = $false } 'an overloaded takeoff'
+        Fails 's13-fly-budget-pilot-open.solo' { param($r) (StageOf $r).round2.full60.travelled = 12.0 } 'a full move that stopped short'
+        # The boundary.
+        Fails 's13-fly-unrequested-open.cotw' { param($r) (StageOf $r).admitted = $true } 'spell flight admitted without a request'
+        Fails 's13-fly-unrequested-open.cotw' { param($r) (StageOf $r).command = '3|Fly|Click to take off|False' } 'a command drawn without a request'
+        Fails 's13-fly-unrequested-open.cotw' { param($r) $r.modStack.requestedMods = @() } 'the negative control on Flight alone'
+    }
+
     Test-Case 'a fixture is chosen by file name only, and the native gate runs the verdict''s scenarios except the fixture tool' {
         param($lab)
         foreach ($name in @('FLIGHT_FIXTURE_NO_MODS_SEED.master.zks', 'a.zks', 'Fixture-2.desktop_1.zks')) { Assert-FixtureName $name }
