@@ -82,6 +82,10 @@ namespace KingmakerFlight.RuntimeHarness
             if (!learned) yield break;
 
             AbilityData known = wizardBook.GetKnownSpells(3).First(a => a.Blueprint == fly);
+            // Opening the spellbook window sizes the slots for the new level (SpellBookToggle); the level-up screen's
+            // commit does the same. Then Fly is memorized into a free 3rd-level slot, as the spellbook window does.
+            wizardBook.UpdateAllSlotsSize();
+            int level3Slots = wizardBook.GetMemorizedSpellSlots(3).Count();
             bool memorized = wizardBook.Memorize(known);
             int beforeRest = wizardBook.GetAvailableForCastSpellCount(known);
             RestController.ApplyRest(wizard.Descriptor);
@@ -89,7 +93,7 @@ namespace KingmakerFlight.RuntimeHarness
             int prepared = wizardBook.GetAvailableForCastSpellCount(known);
             int failureChance = Rulebook.Trigger(new RuleCalculateArcaneSpellFailureChance(wizard)).Result;
             Check("fly cast: the Wizard prepares Fly in a 3rd-level slot", memorized && beforeRest == 0 && prepared == 1 && slot != null,
-                new JObject { ["memorized"] = memorized, ["availableBeforeRest"] = beforeRest, ["availableAfterRest"] = prepared, ["slotLevel"] = slot?.SpellLevel, ["arcaneSpellFailure"] = failureChance });
+                new JObject { ["level3Slots"] = level3Slots, ["memorized"] = memorized, ["availableBeforeRest"] = beforeRest, ["availableAfterRest"] = prepared, ["slotLevel"] = slot?.SpellLevel, ["arcaneSpellFailure"] = failureChance });
             if (slot == null) yield break;
 
             // 2. A cast ordered and cancelled before its acted point.
