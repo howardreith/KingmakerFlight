@@ -554,7 +554,7 @@ The budget scenarios also measure (command path, with the game's own turn budget
 
 Rules: [FLY-SPELL.md](FLY-SPELL.md) (When the spell ends in flight). Results: [STAGE-C.md](evidence/s13/STAGE-C.md).
 
-**Setup.** As stage B. The spell's end is made by the game's own rules: its expiry by shortening the live effect's end time (test setup) and letting the game end it; in real time a dispel is the Wizard's own Dispel Magic cast with the game's natural dice, repeated until one succeeds; on the flyer's turn, the game's Dispel Magic rule against that effect with no check (test setup); a recast is the game's cast rule. Descents are sampled every frame: height, position, the game time each frame applied, and the game clock.
+**Setup.** As stage B. The spell's end is made by the game's own rules (test setup where named): its expiry by shortening the live effect's end time (test setup) and letting the game end it; in real time a dispel is the Wizard's own Dispel Magic cast twice with forced dice (test setup: a 1, then a 20), each dispel rule on the bound effect observed through its resolution (the failure leaves the flight as it was, the success starts the descent); on the flyer's turn, the game's Dispel Magic rule against that effect with no check (test setup); a recast is the game's cast rule. Descents are sampled every frame: height, position, the game time each frame applied, and the game clock.
 
 | Scenario | What it must show |
 |---|---|
