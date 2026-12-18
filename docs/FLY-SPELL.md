@@ -163,3 +163,29 @@ With the pilot on, the check is Dex + the signed armor and load penalty + size +
 The pilot's threshold for staying aloft (half a normal move) is the flight's: a turn begun on the ground and flown on the spell is judged at the spell's effective speed from its takeoff on (6 m flown at 60 ft is slow flight, not the routine flight it would be at a 30 ft ground speed). Only a takeoff on the spell sets it: a Wings flight keeps its turn's own threshold, as before, even when it lands and takes off again after a speed change.
 
 **Another stack's Fly may do more.** Call of the Wild's `FlyBuff` raises the recipient's ground speed (30 to 40 ft observed, on the ground in turn-based combat and out of it); that is the mod's own effect. Flight changes speed only while the recipient is airborne on the spell, so on that stack a ground-start takeoff is measured from a 40 ft ground speed.
+
+## When the spell ends in flight (Stage C)
+
+When the exact Fly effect a flight is bound to is removed, Flight decides at that moment why (`FlyDescent`, from the game's buff-removal event):
+
+| Cause | How it is told | What the flight does |
+|---|---|---|
+| **Dispelled** | A successful Dispel Magic rule naming that effect is running | Descends (below) |
+| **Expired** | No rule is running and the effect's end time has been reached | Descends (below) |
+| **Other** | Anything else: a recast or another caster's Fly replacing it, death, rest, a removal effect | The existing release, exactly as for a lost source: free, with no descent and no silent move to another source |
+
+Each end is resolved once. Voluntary landing, the pilot's failures, death, incapacitation, suppression, an area change, an unload and the real-time combat fallback keep their own existing outcomes.
+
+**The descent.** On expiry or a successful dispel the flight keeps its single owner:
+- Its order ends at once: the leg is dropped, the move stopped, and what it earned is settled once.
+- It drifts straight down at 60 ft per round (3.048 m/s) of game time through the owner's own uncharged height write: no player movement is spent and no extra turn is taken.
+- On the ground it is released free. From 9 m (the envelope's top) it takes 2.95 s of game time. The PF1 grace of 1d6 rounds (at least 60 ft) always covers the envelope.
+- The game's own time drives it. It pauses with the game. In turn-based combat the game's clock stands still during a turn and moves between turns, while each frame still passes game time as a move does: a descent begun on the flyer's own turn runs during that turn, and one begun between turns runs as the time passes.
+- While it lasts, the character's flight orders are refused ("the Fly spell has ended: the character is drifting down to the ground"); nothing needs to be pressed. The Fly command shows that text, lit.
+- A refused height write (another writer, an unsafe floor) ends the hold, and the existing guarded release decides.
+- A save asked for during the descent is refused by the save's own source check (Stage D measures it).
+- No fresh spell is ever made to finish a descent.
+
+**Recasts and other casters.** A recast, or a second caster's Fly, replaces the effect through the game's own stacking. The flight on the old effect takes the existing free release (no descent, no transfer), and the new effect is then available to the recipient's Fly command.
+
+**Wings beside the spell.** A flight on the spell whose effect runs out descends on the spell, even with Wings on; it is never moved onto the Wings. The Wings stay on and can take off afterwards.
