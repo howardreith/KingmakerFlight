@@ -45,12 +45,15 @@ namespace KingmakerFlight.RuntimeHarness
             UnitEntityData sorcerer = null;
             scenarioCleanups.Add(new KeyValuePair<string, Action>("landFlyPlay", () => { LandIfHeld(a); if (sorcerer != null) LandIfHeld(sorcerer); }));
             Unarmour(a, record);
-            float groundA = a.CurrentSpeedMps;
+            // The main character's ground speed before the cast and with the spell on, still on the ground (an observation:
+            // a stack's own Fly may change the ground speed; Flight changes it only while airborne on the spell).
+            record["groundBeforeCast"] = a.CurrentSpeedMps;
             UnitEntityData wizard = null;
             yield return CastFlyWithWizard(a, record, w => wizard = w);
             Select(a);
             Focus(a);
             yield return Seconds(1f);
+            record["groundWithSpell"] = a.CurrentSpeedMps;
 
             // 1. The command on the recipient's bar only, and never stored.
             string shown = product.FlyCommandShown(a), onCaster = wizard == null ? "no caster" : product.FlyCommandShown(wizard);
@@ -142,7 +145,9 @@ namespace KingmakerFlight.RuntimeHarness
 
             // The recruit's bar is built when the UI first shows the character (TryToInitialize, as on selection).
             sorcerer?.UISettings.TryToInitialize(sorcerer);
+            // Each one's ground speed just before its takeoff: after landing it is that again.
             float groundS = sorcerer?.CurrentSpeedMps ?? 0f;
+            float groundA = a.CurrentSpeedMps;
             second["clickA"] = product.ClickFlyCommand(a);
             second["clickS"] = sorcerer == null ? null : product.ClickFlyCommand(sorcerer);
             yield return Seconds(1.5f);
