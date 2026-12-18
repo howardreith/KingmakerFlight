@@ -1974,7 +1974,8 @@ function Get-DescentProblems($Descent, [string] $Cause, [string] $What, [string]
     $reported = Get-RawProperty $Descent 'reportedGameSeconds'
     $summary = Get-RawProperty $t 'durationGameSeconds'; $summaryDrift = Get-RawProperty $t 'maxDrift'
     $reportFrom = if ($last -match '\|from ([0-9]+\.[0-9]+)\|') { [double] $Matches[1] } else { -1.0 }
-    $bound = [string] (Get-RawProperty $Descent 'bound')
+    # (PowerShell names are not case-sensitive: the flight's token must not reuse the parameter's name.)
+    $flightToken = [string] (Get-RawProperty $Descent 'bound')
     $p = @()
     if (-not $monotonic -or $drift -gt 0.05 -or ($release - $removal) -lt 2 -or -not (Test-Near $sum ($from / 3.048) $tolerance) -or $lastHeight -gt [Math]::Max(0.05, $step + 0.01) -or
         $null -eq $reported -or -not (Test-Near $reported $sum $tolerance) -or $null -eq $summary -or -not (Test-Near $summary $sum 0.001) -or
@@ -1983,7 +1984,7 @@ function Get-DescentProblems($Descent, [string] $Cause, [string] $What, [string]
     }
     if (-not $last.Contains("|$Cause|") -or -not $last.Contains('|landed|') -or -not (Test-Near $reportFrom $from ($step + 0.01))) { $p += "descent: the product's report is not this $What's ($Cause, from its height, landed)" }
     # The flight's own token (the product's) and the effect instance it was bound to (blueprint and instance, as the effect lines give it).
-    if (-not $bound.Contains('#') -or -not $Bound -or [string] (Get-RawProperty $Descent 'boundEffect') -cne $Bound -or $bound.Split('#')[0] -cne $Bound.Split('#')[0]) { $p += "descent: the $What was not bound to the recorded effect" }
+    if (-not $flightToken.Contains('#') -or -not $Bound -or [string] (Get-RawProperty $Descent 'boundEffect') -cne $Bound -or $flightToken.Split('#')[0] -cne $Bound.Split('#')[0]) { $p += "descent: the $What was not bound to the recorded effect" }
     return $p
 }
 
@@ -3762,6 +3763,7 @@ $script:RequiredChecks = @{
         'open area: an outdoor area loaded by the game''s own transition, with a qualified spot' = 1
         'fly descent setup' = 1; 'fly descent expiry' = 1; 'fly descent walk' = 1; 'fly descent low' = 1; 'fly descent dispel' = 1; 'fly descent recast' = 1
         'fly descent second caster' = 1; 'fly descent wings' = 1
+        'fly descent controls' = 1; 'fly descent helpless' = 1; 'fly descent interrupted' = 1
     }
     's13-fly-descent-turn-open' = [ordered]@{
         'product carrier write hook ready' = 1; 'product loaded and enabled' = 1; 'fixture is inside the isolated profile' = 1

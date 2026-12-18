@@ -545,6 +545,146 @@ namespace KingmakerFlight.RuntimeHarness
             Outcome(a, "land", wingsCase, "wingsLand");
             yield return Seconds(1.5f);
             if (wings != null) wings.IsOn = false;
+            yield return Seconds(1f);
+
+            yield return DescentControls(a, wizard, record);
+            yield return HelplessRelease(a, wizard, record);
+            yield return InterruptedDescent(a, wizard, record);
+        }
+
+        /// <summary>
+        /// Codex R1-F2 of stage C: a move underway at the expiry stops at the removal; during the descent a new move (the
+        /// game's move order, as a ground click gives it), a direct height change and the ascend command are refused with
+        /// the descent's reason and move nothing; after landing the character walks again.
+        /// </summary>
+        private IEnumerator DescentControls(UnitEntityData a, UnitEntityData wizard, JObject record)
+        {
+            var c = new JObject();
+            record["controls"] = c;
+            yield return CastFlyAgain(wizard, a, c, "cast");
+            c["takeoff"] = product.ClickFlyCommand(a);
+            yield return Seconds(1.2f);
+            product.TrySetAltitude(a, 4f);
+            yield return Seconds(1.5f);
+            Vector3 forward = a.View.transform.forward, right = a.View.transform.right;
+            a.Commands.Run(new UnitMoveTo(a.Position + forward * 6f, 0.3f));
+            yield return Seconds(0.4f);
+            c["moveUnderway"] = a.View.MovementAgent.IsReallyMoving;
+            int refusedBefore = product.FlyDescentMovesRefused;
+            c["shortened"] = ShortenEffect(FlyBuffOn(a), 0.05f);
+            for (float w = 0f; w < 3f && !product.FlyDescending(a); w += 0.02f) yield return null;
+            c["descending"] = product.FlyDescending(a);
+            Vector3 atRemoval = a.Position;
+            yield return Seconds(0.3f);
+            c["movedAfterRemoval"] = (a.Position - atRemoval).To2D().magnitude;
+            a.Commands.Run(new UnitMoveTo(a.Position + right * 4f, 0.3f));
+            yield return Seconds(0.3f);
+            c["clickRefused"] = product.FlyDescentMovesRefused - refusedBefore;
+            c["movedAfterClick"] = (a.Position - atRemoval).To2D().magnitude;
+            c["heightChange"] = product.TrySetAltitude(a, 5f);
+            CommandOutcome ascend = Outcome(a, "ascend", c, "ascendDuring");
+            for (float w = 0f; w < 4f && product.FlyDescending(a); w += 0.05f) yield return Seconds(0.05f);
+            yield return Seconds(0.5f);
+            c["landed"] = product.OwnedAltitude(a) == null;
+            c["last"] = product.FlyDescentLast;
+            Vector3 before = a.Position;
+            a.Commands.Run(new UnitMoveTo(a.Position + right * 2f, 0.3f));
+            yield return Seconds(1.5f);
+            c["walkAfter"] = (a.Position - before).To2D().magnitude;
+            Check("fly descent controls: a move underway at the expiry stops at the removal; during the descent a new move, a direct height change and the ascend command are refused with its reason and move nothing; after landing the character walks",
+                (bool)c["moveUnderway"] && (bool)c["shortened"] && (bool)c["descending"] && (float)c["movedAfterRemoval"] < 0.05f && (int)c["clickRefused"] >= 1 && (float)c["movedAfterClick"] < 0.05f
+                && ((string)c["heightChange"] ?? "").Contains("drifting down") && ascend != null && !ascend.Accepted && (ascend.Refusal ?? "").Contains("drifting down")
+                && (bool)c["landed"] && ((string)c["last"] ?? "").Contains("|landed|") && (float)c["walkAfter"] > 1f, c);
+        }
+
+        /// <summary>
+        /// Codex R1-F5 of stage C: a movement-only restriction (the game's CantMove condition) leaves the spell flight up; a
+        /// loss of all actions (the game's Paralyzed condition, test setup) on a live effect is released free to the ground,
+        /// with no descent, the effect unchanged (no new spell) and no order; once it is removed the command takes off again.
+        /// </summary>
+        private IEnumerator HelplessRelease(UnitEntityData a, UnitEntityData wizard, JObject record)
+        {
+            var c = new JObject();
+            record["helpless"] = c;
+            yield return CastFlyAgain(wizard, a, c, "cast");
+            c["takeoff"] = product.ClickFlyCommand(a);
+            yield return Seconds(1.2f);
+            product.TrySetAltitude(a, 3f);
+            yield return Seconds(1.5f);
+            c["effectBefore"] = TokenOf(FlyBuffOn(a));
+            a.Descriptor.State.AddCondition(UnitCondition.CantMove);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("cantMove", () => a.Descriptor.State.RemoveConditionAll(UnitCondition.CantMove)));
+            yield return Seconds(0.8f);
+            c["cantMoveStillFlying"] = product.FlyingOnSpell(a) && Math.Abs((product.OwnedAltitude(a) ?? -1f) - 3f) < 0.01f;
+            a.Descriptor.State.RemoveConditionAll(UnitCondition.CantMove);
+            yield return Seconds(0.3f);
+            int released = product.FlyDescentReleasedHelpless;
+            a.Descriptor.State.AddCondition(UnitCondition.Paralyzed);
+            scenarioCleanups.Add(new KeyValuePair<string, Action>("paralyzed", () => a.Descriptor.State.RemoveConditionAll(UnitCondition.Paralyzed)));
+            bool sawDescent = false;
+            for (float w = 0f; w < 1.5f; w += 0.02f)
+            {
+                yield return null;
+                sawDescent |= product.FlyDescending(a);
+            }
+
+            c["helpless"] = a.Descriptor.State.IsHelpless;
+            c["grounded"] = product.OwnedAltitude(a) == null;
+            c["carrier"] = a.FlyHeight;
+            c["sawDescent"] = sawDescent;
+            c["last"] = product.FlyDescentLast;
+            c["released"] = product.FlyDescentReleasedHelpless - released;
+            c["effectAfter"] = TokenOf(FlyBuffOn(a));
+            a.Descriptor.State.RemoveConditionAll(UnitCondition.Paralyzed);
+            yield return Seconds(1f);
+            c["takeoffAgain"] = product.ClickFlyCommand(a);
+            yield return Seconds(1.2f);
+            c["onSpellAgain"] = product.FlyingOnSpell(a);
+            c["effectAgain"] = TokenOf(FlyBuffOn(a));
+            c["land"] = product.ClickFlyCommand(a);
+            yield return Seconds(1.5f);
+            Check("fly descent helpless: a movement-only restriction leaves the spell flight up; a loss of all actions on a live effect releases it free to the ground (no descent, the same effect, no new spell); afterwards the command takes off again on it",
+                (bool)c["cantMoveStillFlying"] && (bool)c["helpless"] && (bool)c["grounded"] && Math.Abs((float)c["carrier"]) < 0.01f && !(bool)c["sawDescent"]
+                && ((string)c["last"] ?? "").Contains("|LostAllActions|") && (int)c["released"] >= 1 && (string)c["effectAfter"] == (string)c["effectBefore"]
+                && ((string)c["takeoffAgain"] ?? "").Contains("|TakeOff|") && (bool)c["onSpellAgain"] && (string)c["effectAgain"] == (string)c["effectBefore"], c);
+        }
+
+        /// <summary>
+        /// Codex R1-F6 of stage C: a descent interrupted by another writer of the carrier (the harness, as a jump or a pit
+        /// would): Flight never overwrites it, lets the flight go, and reports the descent as released by another cause,
+        /// never as a landing; the harness then undoes its own write and the character walks.
+        /// </summary>
+        private IEnumerator InterruptedDescent(UnitEntityData a, UnitEntityData wizard, JObject record)
+        {
+            var c = new JObject();
+            record["interrupted"] = c;
+            yield return CastFlyAgain(wizard, a, c, "cast");
+            c["takeoff"] = product.ClickFlyCommand(a);
+            yield return Seconds(1.2f);
+            product.TrySetAltitude(a, 4f);
+            yield return Seconds(1.5f);
+            c["shortened"] = ShortenEffect(FlyBuffOn(a), 0.05f);
+            for (float w = 0f; w < 3f && !product.FlyDescending(a); w += 0.02f) yield return null;
+            yield return Seconds(0.3f);
+            c["descendingBefore"] = product.FlyDescending(a);
+            harnessCarrierWrite = 1.25f;
+            a.FlyHeight = 1.25f;
+            yield return Seconds(0.5f);
+            c["owned"] = product.OwnedAltitude(a);
+            c["descendingAfter"] = product.FlyDescending(a);
+            c["carrier"] = a.FlyHeight;
+            c["last"] = product.FlyDescentLast;
+            c["restored"] = RestoreHarnessCarrier();
+            yield return Seconds(0.5f);
+            c["carrierAfterRestore"] = a.FlyHeight;
+            Vector3 before = a.Position;
+            a.Commands.Run(new UnitMoveTo(a.Position + a.View.transform.right * 2f, 0.3f));
+            yield return Seconds(1.5f);
+            c["walkAfter"] = (a.Position - before).To2D().magnitude;
+            Check("fly descent interrupted: another writer of the carrier during the descent is never overwritten; the flight is let go and the descent reported as released by another cause, not landed; afterwards the character walks",
+                (bool)c["shortened"] && (bool)c["descendingBefore"] && c["owned"].Type == JTokenType.Null && !(bool)c["descendingAfter"] && Math.Abs((float)c["carrier"] - 1.25f) < 0.001f
+                && ((string)c["last"] ?? "").Contains("released by another cause") && !((string)c["last"] ?? "").Contains("|landed|") && (bool)c["restored"]
+                && Math.Abs((float)c["carrierAfterRestore"]) < 0.001f && (float)c["walkAfter"] > 1f, c);
         }
 
         /// <summary>The effect's end time shortened (test setup) as a descent's trigger, recorded in <paramref name="into"/>.</summary>

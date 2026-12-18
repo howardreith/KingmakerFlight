@@ -210,6 +210,8 @@ namespace KingmakerFlight.Native
                 }
 
                 if (d.Bottom) continue; // released by the source check on this frame or the next
+                // A paused game advances no descent (its frames may still report a game delta time).
+                if (Game.Instance?.IsPaused == true) continue;
                 d.Elapsed += Math.Max(0f, dt);
                 d.Frames++;
                 float target = MagicalDescent.HeightAfter(d.From, d.Elapsed);
