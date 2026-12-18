@@ -45,6 +45,9 @@ namespace KingmakerFlight.Native
             public int StartFrame;
             public int Frames;
             public bool Bottom;
+
+            // The owner's write was refused: why (the guarded release then decides; this is not a landing).
+            public string Refused;
         }
 
         private sealed class Listener : IUnitBuffHandler
@@ -73,6 +76,12 @@ namespace KingmakerFlight.Native
 
         public static int OtherEnds { get; private set; }
 
+        /// <summary>The player's move orders refused for a descending character (stage C, Codex R1-F2).</summary>
+        public static int MovesRefused { get; private set; }
+
+        /// <summary>Spell flights released because their character lost all its actions (Codex R1-F5).</summary>
+        public static int ReleasedHelpless { get; private set; }
+
         internal static void Subscribe()
         {
             if (listener != null) return;
@@ -94,6 +103,54 @@ namespace KingmakerFlight.Native
 
         /// <summary>Whether the unit is drifting down now (its orders are refused).</summary>
         internal static bool Descending(UnitEntityData unit) => unit != null && descents.ContainsKey(unit.UniqueId);
+
+        /// <summary>The flight <paramref name="serial"/> of the character <paramref name="unitId"/> is in a descent.</summary>
+        internal static bool DescendingId(string unitId, long serial) => unitId != null && descents.TryGetValue(unitId, out Descent d) && d.Serial == serial;
+
+        /// <summary>
+        /// A flight on the Fly spell whose character has lost all its actions (helpless, stunned, dazed or a can't-act condition,
+        /// read from the game's own state): it has no flight source left, so the existing free release puts it on the ground,
+        /// during a descent as well (Codex R1-F5; an adaptation pending general falling rules). Movement-only restrictions
+        /// (entangled, slowed, can't move) are not a loss of all actions; the Wings keep their own behavior.
+        /// </summary>
+        internal static bool LostAllActions(UnitEntityData unit, string token)
+        {
+            if (unit == null || token == null || FlySpell.SourceOf(FlightSourceRegistry.BuffFor(token)) == null) return false;
+            var state = unit.Descriptor.State;
+            bool lost = state.IsHelpless || state.HasCondition(Kingmaker.UnitLogic.UnitCondition.Stunned) || state.HasCondition(Kingmaker.UnitLogic.UnitCondition.Dazed)
+                || state.HasCondition(Kingmaker.UnitLogic.UnitCondition.CantAct);
+            if (lost)
+            {
+                ReleasedHelpless++;
+                Last = unit.CharacterName + "|LostAllActions|released (no descent)";
+            }
+
+            return lost;
+        }
+
+        /// <summary>
+        /// The game's move order for a descending character, given by the player (not one of Flight's own legs, not a
+        /// compulsory move): refused, with the descent's reason (stage C, Codex R1-F2). Never throws.
+        /// </summary>
+        internal static bool RefuseNativeMove(Kingmaker.UnitLogic.Commands.UnitCommands commands, Kingmaker.UnitLogic.Commands.Base.UnitCommand command, bool flightIssuing)
+        {
+            try
+            {
+                if (flightIssuing || descents.Count == 0 || !(command is Kingmaker.UnitLogic.Commands.UnitMoveTo)) return false;
+                foreach (Descent d in descents.Values)
+                {
+                    if (d.Bottom || d.Unit == null || !ReferenceEquals(d.Unit.Commands, commands) || !FlightPilot.PlayerDirected(d.Unit)) continue;
+                    MovesRefused++;
+                    FlightInput.ShowMessage(d.Unit.CharacterName + ": " + MagicalDescent.Refusal + ".");
+                    return true;
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            return false;
+        }
 
         private static void Removed(Buff buff)
         {
@@ -122,8 +179,18 @@ namespace KingmakerFlight.Native
                 UnitId = unit.UniqueId, Unit = unit, Token = token, Serial = serial.Value, Cause = cause, From = height.Value,
                 StartGameSeconds = Game.Instance.TimeController.GameTime.TotalSeconds, StartFrame = UnityEngine.Time.frameCount,
             };
-            // The order ends now; whatever it earned is settled once by its own accounting.
+            // The order ends now; whatever it earned is settled once by its own accounting. The move stops at the removal
+            // (its command and the agent's pending step), so the descent starts straight down from here (Codex R1-F1).
             FlightAim.EndFor(unit.UniqueId, "the Fly spell " + (cause == SpellEnd.Dispelled ? "was dispelled" : "ended"));
+            try
+            {
+                unit.Commands.InterruptMove();
+                unit.View?.MovementAgent?.Stop();
+            }
+            catch (Exception exception)
+            {
+                Main.Log("Fly descent: the move could not be stopped: " + exception.Message);
+            }
             FlightInput.ShowMessage(unit.CharacterName + ": the Fly spell " + (cause == SpellEnd.Dispelled ? "was dispelled" : "has ended") + "; drifting down to the ground.");
             Last = unit.CharacterName + "|" + cause + "|from " + height.Value.ToString("0.00") + "|descending";
         }
@@ -138,23 +205,35 @@ namespace KingmakerFlight.Native
                 // Released by something else meanwhile (death, area change, unload, another writer): the descent is over.
                 if (FlightApi.Controller?.FlightSerial(d.UnitId) != d.Serial || d.Unit == null)
                 {
-                    Finish(d, d.Bottom ? "landed" : "released by another cause");
+                    Finish(d, d.Refused != null ? "stopped: " + d.Refused + "; released by the guarded release" : d.Bottom ? "landed" : "released by another cause");
                     continue;
                 }
 
                 if (d.Bottom) continue; // released by the source check on this frame or the next
+                // A paused game advances no descent (its frames may still report a game delta time).
+                if (Game.Instance?.IsPaused == true) continue;
                 d.Elapsed += Math.Max(0f, dt);
                 d.Frames++;
                 float target = MagicalDescent.HeightAfter(d.From, d.Elapsed);
-                float floor = Main.Limits.Minimum;
+                // Down to contact (below the player's minimum height too), so the last half metre is part of the descent.
+                const float floor = 0f;
                 float? now = FlightApi.OwnedAltitude(d.Unit);
                 if (now.HasValue && now.Value > Math.Max(floor, target) + 0.0005f)
                 {
-                    string refused = FlightApi.FollowTrajectory(d.Unit, Math.Max(floor, target));
+                    string refused = FlightApi.DescentWrite(d.Unit, Math.Max(floor, target));
+                    if (refused == FlightController.DescentContact)
+                    {
+                        // The floor's clearance is reached in the last half metre: contact; the free release puts it down.
+                        d.Bottom = true;
+                        continue;
+                    }
+
                     if (refused != null)
                     {
-                        // The owner's write was refused (another writer, an unsafe floor): the existing guarded release decides.
+                        // The owner's write was refused (another writer, an unsafe floor): the hold ends and the existing
+                        // guarded release decides; recorded as stopped, never as a landing (Codex R1-F6).
                         d.Bottom = true;
+                        d.Refused = refused;
                         Last = d.Unit.CharacterName + "|" + d.Cause + "|from " + d.From.ToString("0.00") + "|stopped: " + refused;
                         continue;
                     }

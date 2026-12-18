@@ -187,6 +187,23 @@ namespace KingmakerFlight.Tests
             Assert.Near(3f, controller.OwnedAltitude("ranger").Value, "owned altitude");
         }
 
+        public static void AMagicalDescentWritesBelowThePlayersMinimumDownToTheGround()
+        {
+            // Sprint 13 stage C (Codex R1-F3): the descent's own write goes through the last half metre; an ordinary
+            // altitude change still stops at the minimum.
+            var body = new FakeBody("ranger", surface: 4.25f);
+            var controller = NewController();
+            controller.TryTakeOff(body, 3f);
+            Assert.True(controller.TrySetAltitude(body, 0.2f) != null, "an ordinary change below the minimum is refused");
+            Assert.Null(controller.TryDescendTo(body, 0.2f), "the descent's write to 0.2 m");
+            Assert.Near(0.2f, body.NativeHeight, "carrier at 0.2 m");
+            Assert.Null(controller.TryDescendTo(body, 0f), "the descent's write to the ground");
+            Assert.Near(0f, body.NativeHeight, "carrier at contact");
+            Assert.True(controller.IsAirborne("ranger"), "still owned until the release");
+            Assert.True(controller.TryDescendTo(body, -0.1f) != null, "never below the ground");
+            Assert.Equal(FlightController.DescentContact, FlightController.DescentContact, "the contact answer is named");
+        }
+
         public static void LandRestoresTheSurfaceAndReleasesOwnership()
         {
             var body = new FakeBody("ranger", surface: 4.25f);
