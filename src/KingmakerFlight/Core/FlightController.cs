@@ -683,9 +683,16 @@ namespace KingmakerFlight.Core
         public const string SourceEndedDuring = "the flight source ended during the command; the unit is released";
 
         /// <summary>Changes an owned unit's altitude within limits. Returns null on success, otherwise the refusal.</summary>
-        public string TrySetAltitude(IFlightBody body, float altitude) => Command(() => SetAltitude(body, altitude), NestedCommand);
+        public string TrySetAltitude(IFlightBody body, float altitude) => Command(() => SetAltitude(body, altitude, false), NestedCommand);
 
-        private string SetAltitude(IFlightBody body, float altitude)
+        /// <summary>
+        /// The owner's height write for a magical descent (Sprint 13 stage C): as <see cref="TrySetAltitude"/>, with every
+        /// guard (ownership, the source, the floor, another writer), except that it may go below the player's minimum height,
+        /// down to the ground, so the descent is continuous to contact. Never used for an order or a key.
+        /// </summary>
+        public string TryDescendTo(IFlightBody body, float altitude) => Command(() => SetAltitude(body, altitude, true), NestedCommand);
+
+        private string SetAltitude(IFlightBody body, float altitude, bool descent)
         {
             if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return "the unit is not airborne";
             // A latched loss, or the exact source no longer active after the command's preparation: the free release, and
@@ -696,7 +703,7 @@ namespace KingmakerFlight.Core
                 return SourceEndedDuring;
             }
 
-            if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
+            if (descent ? altitude < 0f || altitude > Limits.Maximum : !Limits.Contains(altitude)) return OutsideLimits(altitude);
             if (!Verify(record)) return "the unit's flight was released";
             string floorRefusal = (record.Body as IFloorClearance)?.CheckHeight(altitude);
             if (floorRefusal != null) return floorRefusal;

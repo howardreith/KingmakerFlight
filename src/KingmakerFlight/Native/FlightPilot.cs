@@ -337,6 +337,8 @@ namespace KingmakerFlight.Native
             try
             {
                 if (unit == null || turn == null || !FlightApi.PilotEnabled || !FlightApi.IsHeldAirborne(unit)) return;
+                // The Fly spell's descent is not flight the pilot judges (stage C, Codex R1-F4).
+                if (FlyDescent.Descending(unit)) return;
                 if (settledTurns.TryGetValue(turn, out object _)) return;
                 settledTurns.Add(turn, null);
                 ManeuverProfile profile = FlightApi.ProfileOf(unit);
@@ -361,6 +363,7 @@ namespace KingmakerFlight.Native
             // Still this flight, still held (not releasing: a lost source's restoration may be pending), still in
             // turn-based combat: otherwise nothing is rolled and nothing is said (owner review of S07).
             if (unit == null || FlightApi.FlightSerialOf(unit) != turn.Flight || !FlightApi.IsHeldAirborne(unit) || FlightInput.CurrentCombatMode() != CombatMode.TurnBased) return;
+            if (FlyDescent.Descending(unit)) return;
             SustainKind kind = SustainRules.Classify(true, turn.Airborne, turn.NormalMove, turn.AutomaticHover);
             int? dc = SustainRules.Dc(kind);
             if (!dc.HasValue) return;
@@ -406,6 +409,8 @@ namespace KingmakerFlight.Native
                 var waiting = new List<KeyValuePair<string, long>>();
                 foreach (KeyValuePair<string, long> landing in landings)
                 {
+                    // A queued landing of a flight now in the Fly spell's descent is obsolete: the descent lands it.
+                    if (FlyDescent.DescendingId(landing.Key, landing.Value)) continue;
                     string before = FlightInput.CurrentMessage;
                     int outcome = FlightApi.LandAfterFailedCheck(landing.Key, landing.Value);
                     if (outcome < 0) waiting.Add(landing); // inside one of Flight's own operations: next frame

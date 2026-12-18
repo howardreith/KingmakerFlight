@@ -206,6 +206,8 @@ namespace KingmakerFlight.Native
             // Under the pilot the game's own move order for the acting airborne flyer is refused before it starts (its
             // route would be neither priced nor checked); nothing else is ever held back (owner review of S07).
             if (FlightPilot.RefuseNativeMove(__instance, cmd, issuing > 0)) return false;
+            // While the Fly spell's descent runs, the player's own move orders for that character are refused (stage C).
+            if (FlyDescent.RefuseNativeMove(__instance, cmd, issuing > 0)) return false;
             try { NoteForeign(__instance, cmd, "replaced by a newer order"); }
             catch (Exception) { }
             return true;
