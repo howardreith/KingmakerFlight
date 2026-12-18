@@ -48,6 +48,26 @@ namespace KingmakerFlight.Tests
             Source = "red", Reference = "12", EndTicks = 128, Height = 2.5f
         };
 
+        public static void OnlyTheFloorsOwnClearanceNearTheSupportIsADescentsContact()
+        {
+            // Pro's reproduction (Sprint 13 stage C, Codex R1-F6): from 0.5 m to 0.22 m, then a missing, different or unverified
+            // floor stays a refusal at every height, and only the floor's own clearance within 0.15 m is contact.
+            foreach (string risk in new[] { FloorSafety.Missing, FloorSafety.Rebase, FloorSafety.Unknown, FloorSafety.Blocked })
+            foreach (float target in new[] { 0.151f, 0.15f, 0.10f, 0.01f })
+            {
+                var c = new FlightController(new AltitudeLimits(.5f, 9));
+                var b = new Body();
+                Assert.Null(c.TryTakeOff(b, .5f), "takeoff at 0.5 m");
+                Assert.Null(c.TryDescendTo(b, .22f), "the descent's write to 0.22 m");
+                b.Risk = risk;
+                string result = c.TryDescendTo(b, target);
+                bool contact = risk == FloorSafety.Blocked && target <= FlightController.DescentContactMetres;
+                Assert.Equal(contact ? FlightController.DescentContact : risk, result, risk + " at " + target);
+                Assert.Near(.22f, b.NativeHeight, "nothing written by the refused step (" + risk + " at " + target + ")");
+                Assert.True(c.IsAirborne("flyer"), "still owned until the release decides (" + risk + " at " + target + ")");
+            }
+        }
+
         public static void ColdLoadDoesNotReviveARejectedOrReplacedUnit()
         {
             foreach (string fault in new[] { "missing", "recast", "renewed", "higher", "roof", "secondZero", "writer", "gone", "moved", "clear" })

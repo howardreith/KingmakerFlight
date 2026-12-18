@@ -2225,6 +2225,57 @@ foreach ($n in @('OwnerInstall', 'OwnerData', 'TestData', 'SteamUserdata')) {{ "
         Fails 's13-fly-descent-turn-open.cotw' { param($r) (StageOf $r).dispelDescent.pendingReleases = 1 } 'a release still pending'
         Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).interrupted.admitted = $false } 'an interruption without its admission'
         Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aim.committed = 1 } 'an aim carried out during the descent'
+        # Round 4 (Codex R1-F9 of stage C): each drop is driven by the preceding sample's delta; the final partial step by
+        # the last owned sample's; the harness's time summary agrees with the samples when it states that rule.
+        function LastOwned($Descent) { return (Release $Descent) - 1 }
+        Fails 's13-fly-descent-open.solo' { param($r) $d = (StageOf $r).expiry; $k = Removal $d; $d.samples[$k + 10][1] = [double] $d.samples[$k + 10][1] * 2 } 'one frame''s delta not matching its drop'
+        Fails 's13-fly-descent-open.cotw' { param($r) $d = (StageOf $r).dispel; $d.samples[(LastOwned $d)][1] = 0.001 } 'a final partial step longer than its own frame''s drop'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) $d = (StageOf $r).expiry; $d.derived.durationGameSeconds = [double] $d.derived.durationGameSeconds + 0.04 } 'a time summary that disagrees with its samples'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $d = (StageOf $r).dispelDescent; $d.derived.appliedSeconds = [double] $d.derived.appliedSeconds - 0.04 } 'an applied-time summary that disagrees with its samples'
+        # (Codex R1-F11 of stage C) The support at the release within the ground-contact tolerance, and its summary.
+        Fails 's13-fly-descent-open.solo' { param($r) $d = (StageOf $r).low; $d.samples[(Release $d)][7] = 0.12; $d.derived.supportAtRelease = 0.12 } 'a positive release clearance'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).wings.derived.supportAtRelease = 0.03 } 'a support summary that disagrees with its samples'
+        # The aim's click and refusal evidence.
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aim.commit.PSObject.Properties.Remove('confirmFrame') } 'a missing aim confirmation'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aim.commit.refused = 0 } 'an aim click not refused'
+        Fails 's13-fly-descent-open.solo' { param($r) $a = (StageOf $r).aimSpellOnly; $a.commit.lastOrder = ([string] $a.commit.lastOrder) -replace 'the Fly spell has ended: the character is drifting down to the ground', 'no flight source'
+            $a.lastOrder = $a.commit.lastOrder } 'a spell-only aim refused for a missing source, not the descent'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aimSpellOnly.label = '4.0 m' } 'a spell-only aim preview without the refusal'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aimSpellOnly.commit.moveOrders = 1 } 'a spell-only aim that dispatched a move'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).aimSpellOnly.settlementsAdded = 1 } 'a spell-only aim that spent movement'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aimSpellOnly.activeSourceDuring = 'BuffWingsDraconicRed#3' } 'a spell-only aim with the Wings active'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).PSObject.Properties.Remove('aimSpellOnly') } 'a missing spell-only aim record'
+        # The cells bound to their actor, stack and effect.
+        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).controls; $c.effect = Field $c.effect 1 'FlyBuff' } 'controls on the other stack''s spell'
+        Fails 's13-fly-descent-open.cotw' { param($r) $c = (StageOf $r).aim; $c.effect = Field $c.effect 1 'KingmakerFlightFlyBuff' } 'an aim on the other stack''s spell'
+        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).controls; $c.effect = Field $c.effect 2 'u99' } 'controls on another caster''s effect'
+        Fails 's13-fly-descent-open.cotw' { param($r) $c = (StageOf $r).controls; $c.last = ([string] $c.last) -replace '^[^|]*', 'Somebody Else' } 'controls reported for another recipient'
+        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).interrupted; $c.takeoff = ([string] $c.takeoff) -replace '^[^|]*', 'Somebody Else' } 'an interruption taken off by another character'
+        Fails 's13-fly-descent-open.cotw' { param($r) $o = Load 's13-fly-descent-open.solo'; (StageOf $r).aim = (StageOf $o).aim } 'the aim cell substituted from the other stack'
+        # The recast's identities.
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).recast.PSObject.Properties.Remove('tokenBefore') } 'an absent old recast identity'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).recast.effectBefore = '' } 'a recast with no old effect'
+        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).recast; $c.effectBefore = @($c.effects)[0] } 'a recast that kept its effect instance'
+        # The paid order's approved terms, the click, the resolved rule and the receipt's components.
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) (StageOf $r).order.probe.allowed = $false } 'a contradictory paid probe'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $o = (StageOf $r).order; $o.probe.costMetres = [double] $o.quoted + 2 } 'a probe priced otherwise than the quote'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) $o = (StageOf $r).order; $o.commit.lastOrder = ([string] $o.commit.lastOrder) -replace '^[^|]*', 'Somebody Else' } 'a paid order by another actor'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) (StageOf $r).order.commit.PSObject.Properties.Remove('confirmFrame') } 'a paid order without its click'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) foreach ($rule in @((StageOf $r).order.rules)) { $rule.resolved = $false } } 'an unresolved turn dispel rule'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) $o = (StageOf $r).order; $rc = [string] $o.atSettlement.lastSettlement; $plain = [Globalization.CultureInfo]::InvariantCulture
+            $w = [double] [regex]::Match($rc, 'walked=([0-9.]+)').Groups[1].Value; $c = [double] [regex]::Match($rc, ' charged=([0-9.]+)').Groups[1].Value
+            $rc = ($rc -replace 'walked=[0-9.]+', ('walked=' + ($w + 0.5).ToString('0.0000', $plain))) -replace ' charged=[0-9.]+', (' charged=' + ($c - 0.5).ToString('0.0000', $plain))
+            $o.atSettlement.lastSettlement = $rc; $o.afterLanding.lastSettlement = $rc } 'the right total with wrong components'
+        Fails 's13-fly-descent-turn-open.cotw' { param($r) $o = (StageOf $r).order; $rc = ([string] $o.atSettlement.lastSettlement) -replace ' route=[0-9.]+', ' route=9.0000'
+            $o.atSettlement.lastSettlement = $rc; $o.afterLanding.lastSettlement = $rc } 'a receipt over another route'
+        Fails 's13-fly-descent-turn-open.solo' { param($r) (StageOf $r).order.heightBeforeOrder = 2.5 } 'a climb that does not match the height reached'
+        # (Codex R2-F1 of stage C) The interruption on the product's exact marked carrier, and the harness's own pauses.
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).interrupted.admission.carrierBits = '0x40555554' } 'an unmarked carrier at the interruption'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).interrupted.admission.paused = $true } 'an interruption while paused'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).interrupted.admission.refusal = 'not owned by the product' } 'an interruption with an admission refusal'
+        Fails 's13-fly-descent-open.solo' { param($r) $c = (StageOf $r).interrupted; $c.last = ([string] $c.last) -replace 'ForeignWriter', 'Other' } 'an interruption released by another cause than the foreign writer'
+        Fails 's13-fly-descent-open.cotw' { param($r) (StageOf $r).expiry.descentPauseUndo = 'kept for teardown: pause read back True after the undo; captured False' } 'a pause whose undo did not read back'
+        Fails 's13-fly-descent-open.solo' { param($r) (StageOf $r).aim.aimPausePausedBefore = $true } 'an aim pause the harness did not make'
     }
 
     Test-Case 'the Stage B verdicts read the command, the speeds, the prices, the terms and the boundary, not only the labels' {
