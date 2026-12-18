@@ -45,6 +45,7 @@ namespace KingmakerFlight
             Log("Wings action: " + WingsActionBar.Status + ".");
             FlyActionBar.Install(modEntry.Info.Id);
             Log("Fly command: " + FlyActionBar.Status + ".");
+            FlyDescent.Subscribe();
             FlightAim.Install(modEntry.Info.Id);
             DestinationBindings.Install(modEntry.Info.Id);
             Log("Flight aim: " + FlightAim.Status + ".");
@@ -195,6 +196,7 @@ namespace KingmakerFlight
                 },
                 () =>
                 {
+                    FlyDescent.Unsubscribe();
                     if (areaWatcher == null) return;
                     EventBus.Unsubscribe(areaWatcher);
                     areaWatcher = null;

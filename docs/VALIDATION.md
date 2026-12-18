@@ -549,3 +549,18 @@ The budget scenarios also measure (command path, with the game's own turn budget
 **Regressions on the same build:** `s12-late-write`, `s03-hover-unload`, `s07-budget-open`, `s08-aim-steady-open`, `s07-travel-open`, on both stacks.
 
 **Gate fixtures.** Stage B's cast records replace stage A's two cast fixtures (`tests/runtime/fixtures/s13`), sanitized by the same rule.
+
+## Sprint 13 · Fly spell, stage C
+
+Rules: [FLY-SPELL.md](FLY-SPELL.md) (When the spell ends in flight). Results: [STAGE-C.md](evidence/s13/STAGE-C.md).
+
+**Setup.** As stage B. The spell's end is made by the game's own rules (test setup where named): its expiry by shortening the live effect's end time (test setup) and letting the game end it; in real time a dispel is the Wizard's own Dispel Magic cast twice with forced dice (test setup: a 1, then a 20), each dispel rule on the bound effect observed through its resolution (the failure leaves the flight as it was, the success starts the descent); on the flyer's turn, the game's Dispel Magic rule against that effect with no check (test setup); a recast is the game's cast rule. Descents are sampled every frame: height, position, the game time each frame applied, and the game clock.
+
+| Scenario | What it must show |
+|---|---|
+| `s13-fly-descent-open` | Out of combat, every descent sampled each frame from before the removal through the release:<br>• the expiry from 0.5 m, continuous to contact;<br>• a 1 s pause midway, with nothing moving;<br>• a second Wizard's Fly replacing the first's: a free release, then the command on the second caster's effect;<br>• controls during a descent: a move underway stopped, a new move, a height change and the ascend refused, a walk after landing;<br>• CantMove keeps the flight; Paralyzed releases it free with the same effect;<br>• another writer mid-descent: let go, reported as released by another cause;<br>• the expiry from the envelope's top (9 m): orders refused and the command naming the descent, straight down at 3.048 m/s of game time (2.95 s), landed, then a walk;<br>• failed dispels leave the flight up; the successful one descends from 6 m the same way;<br>• a recast while airborne replaces the effect: the old flight is released free, with no descent, and the command takes off on the new effect;<br>• with Wings also on, the spell's expiry descends on the spell; the Wings stay on and take off afterwards |
+| `s13-fly-descent-turn-open` | In turn-based combat:<br>• a paid order on the flyer's turn ended by a dispel: no further leg, charged within its quote, orders refused, the game clock still; the descent runs on that turn's frames and lands;<br>• after a recast by the game's cast rule and a climb to 3 m, the effect runs out between turns and the flyer descends as the time passes;<br>• the flyer's next turn: on the ground, no Fly command, the takeoff refused, the turn ends normally |
+
+**Verdicts.** `Get-FlyDescentProblems` and `Get-FlyDescentTurnProblems` read each scenario's own record for its stack: the frame samples themselves (summed game time against height / 3.048, monotonic, drift, the last owned height before the release), the cause and the landing in the product's report, the bound flight and effect, the forced dice and the dispel rules on the bound effect, the second caster, the settlement readings on the flyer's turn, and the cells above. Their positive fixtures are Stage C's native records (`tests/runtime/fixtures/s13c`), and their negatives go through `Get-RunVerdict`.
+
+**Also on the same build:** `s13-fly-play-open`, `s13-fly-budget-pilot-open`, `s09-destinations-loss-open` (the Wings' loss in motion keeps its guarded release), `s12-late-write`, `s03-hover-unload`, on both stacks.

@@ -683,9 +683,22 @@ namespace KingmakerFlight.Core
         public const string SourceEndedDuring = "the flight source ended during the command; the unit is released";
 
         /// <summary>Changes an owned unit's altitude within limits. Returns null on success, otherwise the refusal.</summary>
-        public string TrySetAltitude(IFlightBody body, float altitude) => Command(() => SetAltitude(body, altitude), NestedCommand);
+        public string TrySetAltitude(IFlightBody body, float altitude) => Command(() => SetAltitude(body, altitude, false), NestedCommand);
 
-        private string SetAltitude(IFlightBody body, float altitude)
+        /// <summary>
+        /// The owner's height write for a magical descent (Sprint 13 stage C): as <see cref="TrySetAltitude"/>, with every
+        /// guard (ownership, the source, the floor, another writer), except that it may go below the player's minimum height,
+        /// down to the ground, so the descent is continuous to contact. Never used for an order or a key.
+        /// </summary>
+        public string TryDescendTo(IFlightBody body, float altitude) => Command(() => SetAltitude(body, altitude, true), NestedCommand);
+
+        /// <summary><see cref="TryDescendTo"/>'s answer when the floor's clearance is reached below the minimum height: contact.</summary>
+        public const string DescentContact = "the ground is reached";
+
+        /// <summary>The height below which a magical descent's floor-clearance refusal is contact (one frame's step and more).</summary>
+        public const float DescentContactMetres = 0.15f;
+
+        private string SetAltitude(IFlightBody body, float altitude, bool descent)
         {
             if (body == null || !owned.TryGetValue(body.Id, out FlightRecord record) || record.Releasing.HasValue) return "the unit is not airborne";
             // A latched loss, or the exact source no longer active after the command's preparation: the free release, and
@@ -696,10 +709,12 @@ namespace KingmakerFlight.Core
                 return SourceEndedDuring;
             }
 
-            if (!Limits.Contains(altitude)) return OutsideLimits(altitude);
+            if (descent ? altitude < 0f || altitude > Limits.Maximum : !Limits.Contains(altitude)) return OutsideLimits(altitude);
             if (!Verify(record)) return "the unit's flight was released";
             string floorRefusal = (record.Body as IFloorClearance)?.CheckHeight(altitude);
-            if (floorRefusal != null) return floorRefusal;
+            // A magical descent's write within a few centimetres of the support that the floor's clearance refuses has reached
+            // the ground; higher up (a missing or unsafe floor) it is a refusal like any other (Codex R1-F6).
+            if (floorRefusal != null) return descent && altitude <= DescentContactMetres ? DescentContact : floorRefusal;
             // Re-checked at the write boundary: a hook in the carrier read may have ended the source without calling Flight
             // (Codex round 16).
             if (SourceGone(record))

@@ -374,6 +374,7 @@ namespace KingmakerFlight.Native
                 EffectActive = active,
                 SecondsLeft = active ? effect.TimeLeft.TotalSeconds : 0,
                 LoadRefusal = FlySpellRules.LoadRefusal(FlyLoad.Overloaded(unit)),
+                Descending = FlyDescent.Descending(unit),
             };
         }
 

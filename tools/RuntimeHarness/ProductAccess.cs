@@ -124,6 +124,18 @@ namespace KingmakerFlight.RuntimeHarness
 
         public string FlyCommandShown(UnitEntityData unit) => (string)Call("FlyCommandShown", unit);
 
+        public string FlyDescentLast => (string)Static("FlyDescentLast");
+
+        public int FlyDescentMovesRefused => (int)Static("FlyDescentMovesRefused");
+
+        public int FlyDescentReleasedHelpless => (int)Static("FlyDescentReleasedHelpless");
+
+        public bool FlyDescending(UnitEntityData unit) => (bool)Call("FlyDescending", unit);
+
+        public int[] FlyEndsSeen => (int[])Static("FlyEndsSeen");
+
+        public int AimLegCount => (int)Static("AimLegCount");
+
         public string ClickFlyCommand(UnitEntityData unit) => (string)Call("ClickFlyCommand", unit);
 
         public string StoreFlyCommandForTest(UnitEntityData unit, int index) => (string)Call("StoreFlyCommandForTest", unit, index);
@@ -131,8 +143,6 @@ namespace KingmakerFlight.RuntimeHarness
         public int FlyCommandStoresRefused => (int)Static("FlyCommandStoresRefused");
 
         public string FlyCommandLastClick => (string)Static("FlyCommandLastClick");
-
-        public int AimLegCount => (int)Static("AimLegCount");
 
         public int FlyCommandDropsRefused => (int)Static("FlyCommandDropsRefused");
 
@@ -280,7 +290,6 @@ namespace KingmakerFlight.RuntimeHarness
         public int HoverPoseRigs => (int)api.GetProperty("HoverPoseRigs").GetValue(null, null);
 
         public string HoverPoseBoneOwnership(UnitEntityData unit) => (string)Call("HoverPoseBoneOwnership", unit);
-
 
         /// <summary>The product's developer override (see FlightApi.AllowUnsourcedFlight).</summary>
         public bool AllowUnsourcedFlight

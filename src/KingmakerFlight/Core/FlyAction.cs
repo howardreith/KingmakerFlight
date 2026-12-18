@@ -30,6 +30,9 @@ namespace KingmakerFlight.Core
 
         /// <summary>Why the spell cannot carry the character now (an overload), or null.</summary>
         public string LoadRefusal;
+
+        /// <summary>The spell has ended and the character is drifting down (Sprint 13 stage C): nothing is ordered.</summary>
+        public bool Descending;
     }
 
     /// <summary>
@@ -44,6 +47,12 @@ namespace KingmakerFlight.Core
         {
             refusal = null;
             if (!state.FlightActive || !state.PartyControllable) return WingsClick.Native;
+            if (state.Descending)
+            {
+                refusal = MagicalDescent.Refusal;
+                return WingsClick.Busy;
+            }
+
             if (state.TransitionPending)
             {
                 refusal = "already " + (state.PendingWhat ?? "changing height") + "; wait for it to finish";
